@@ -431,6 +431,22 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-invariants-seed/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `verifyPinnedDay` maps `PinnedDaySources` to `PinnedDayVerdict` without I/O effects.
+> `tooling/ci/pinned-day.test.ts` is its compiled typed witness.
+> The selected model is `formal/t31-today-clock/PinnedDay.tla` with `formal/t31-today-clock/PinnedDay.cfg`, checking `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `formal/t31-today-clock/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, B12/S1 — The history of FX rates.**
+> Source: B12/S1, #340 and `formal/b12-fx-rates-history/contract.md`.
+> `rateDaysToWrite` maps `Publication` lists, the date of a run and a start date for each currency to `RateDay` lists without I/O effects. It replaces `buildFxDailyRows` of B04/S3.
+> `packages/ledger/src/fx/fx.test.ts` is its compiled typed witness.
+> The selected model is `formal/b12-fx-rates-history/FxRatesHistory.tla` with `formal/b12-fx-rates-history/FxRatesHistory.cfg`, checking `LoadReachesEachCurrency`, `WholeHistoryHasNoGap`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-rates-history/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -669,6 +685,20 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > The replay of `seed/lanes/a.sql` corresponds to `RunSeed`, and preserves `ReplayKeepsStoredRows`.
 > `formal/b07-invariants-seed/InvariantsSeed.tla`, `formal/b07-invariants-seed/InvariantsSeed.cfg`, and `formal/b07-invariants-seed/spec-drift.json` record the finite correspondence and controls.
 > `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `createToday` corresponds to `AnswerPinned`, `RefuseMalformedPin`, `IgnorePin`, and `AnswerFromClock`, and preserves `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `verifyPinnedDay` holds the pins of `.env.example`, `.github/workflows/check.yml`, and `.github/workflows/production.yml` equal to `SEEDED_TODAY`.
+> `formal/t31-today-clock/PinnedDay.tla`, `formal/t31-today-clock/PinnedDay.cfg`, and `formal/t31-today-clock/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B12/S1 — The history of FX rates.**
+> Source: B12/S1, #340 and `formal/b12-fx-rates-history/contract.md`.
+> `backfillHistory` corresponds to `BackfillCurrency`, `readStoredSpans` to `ReadFrontiers`, `loadPublications` to `WriteLaterDay`, and the error of `runFxDaily` to `FailLoad`.
+> They preserve `LoadReachesEachCurrency`, `WholeHistoryHasNoGap`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-rates-history/FxRatesHistory.tla`, `formal/b12-fx-rates-history/FxRatesHistory.cfg`, and `formal/b12-fx-rates-history/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D4 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

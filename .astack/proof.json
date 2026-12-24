@@ -1,124 +1,359 @@
 {
   "version": 1,
-  "change": "B07/S8 Invariant suite, ledger seed, model cross-check, and cross-context boundary gate",
-  "base": "0cf22a6a935f2aad4c62654f571b03403256afa6",
+  "change": "B12/S1 FX rates history, per-currency backfill and carry, the rate read and the seeded rates, over the merged T31 clock",
+  "base": "44c9394154fbf903c610b4574bfc3b03167efde4",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
     },
     {
-      "path": "formal/b07-invariants-seed/*",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "path": "formal/b12-fx-rates-history/*",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
     },
     {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported"]
+      "path": "packages/supabase/supabase/schemas/26_fx_rates_history.sql",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported"]
+      "path": "packages/supabase/supabase/migrations/20261224003000_fx_rates_history.sql",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "packages/db/__tests__/invariants/*",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "packages/supabase/supabase/tests/fx_rates_history.test.sql",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "packages/db/src/queries/fx_rates.ts",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "packages/db/src/queries/fx_rates.test.ts",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
       "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B07-S8-LEDGER-SEED",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "packages/ledger/package.json",
+      "obligation": "B12-S1-CARRY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
-      "path": "packages/supabase/supabase/tests/ledger_seed.test.sql",
-      "obligation": "B07-S8-LEDGER-SEED",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "packages/ledger/src/fx/*",
+      "obligation": "B12-S1-CARRY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
-      "path": "packages/supabase/supabase/tests/accounts.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "packages/supabase/supabase/tests/account_balances_daily.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "apps/api/package.json",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
-      "path": "packages/supabase/supabase/tests/transactions.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "apps/api/src/services/fx/*.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "packages/supabase/supabase/tests/transaction_splits.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "apps/api/src/services/fx/__tests__/*",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
     },
     {
-      "path": "packages/supabase/supabase/tests/valuations.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "apps/api/src/services/fx/jobs/daily.ts",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap"]
     },
     {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "B07-S8-LEDGER-SEED",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency"]
     },
     {
-      "path": "docs/product/domain/model.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "apps/api/src/api/sqlstate.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatch.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatch.test.ts",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/fx/daily.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/fx-rates-writers.test.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "tooling/seed-fx-rates.ts",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/seed-fx-rates.test.ts",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/package.json",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/ci/test-timings.json",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/c.sql",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+      "obligation": "B12-S1-CARRY",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
     },
     {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
     },
     {
-      "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B12-S1-CARRY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
-      "path": "docs/product/pending/alex-b07-s8-invariants-ledger-seed.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "path": "docs/product/blocks/B12.md",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/product/pending/alex-b12-s1-fx-rates-history.md",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "formal/t31-today-clock/*",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/api/today.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/api/today.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/turbo.json",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": ".env.example",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": ".github/workflows/check.yml",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "packages/supabase/package.json",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "packages/supabase/src/index.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/ci/pinned-day.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/ci/pinned-day.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/dashboard/e2e/lane.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/dashboard/playwright.config.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/__tests__/harness.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/mcp/server.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/jobs/src/gated-cron.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "formal/b05-mcp/spec-drift.json",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/product/blocks/B06.md",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/product/blocks/B08.md",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/dashboard/src/test/pinned-day.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/boundaries.test.ts",
-      "symbol": "judgeServiceImport"
+      "path": "packages/ledger/src/fx/rate-days.ts",
+      "symbol": "rateDaysToWrite"
     },
-    "terms": ["Space", "Account", "Wallet", "Transaction", "Split", "Tag", "Locked fields"],
+    "terms": ["FX rate", "Effective date", "Base currency"],
     "invariants": [
       {
-        "name": "CrossingsAreContracts",
-        "modelRef": "CrossingsAreContracts"
+        "name": "LoadReachesEachCurrency",
+        "modelRef": "LoadReachesEachCurrency"
       },
       {
-        "name": "BreachesAreReported",
-        "modelRef": "BreachesAreReported"
+        "name": "WholeHistoryHasNoGap",
+        "modelRef": "WholeHistoryHasNoGap"
       },
       {
-        "name": "ReplayKeepsStoredRows",
-        "modelRef": "ReplayKeepsStoredRows"
+        "name": "NoRateAfterItsDay",
+        "modelRef": "NoRateAfterItsDay"
       }
     ],
     "adrs": [
@@ -128,8 +363,17 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-invariants-seed/spec-drift.json",
-      "criteria": ["B07-S8-INVARIANT-SUITE", "B07-S8-LEDGER-SEED", "B07-S8-CROSS-CONTEXT"]
+      "matrix": "formal/b12-fx-rates-history/spec-drift.json",
+      "criteria": [
+        "B12-S1-CURRENCY-FRONTIER",
+        "B12-S1-CURRENCY-ISOLATION",
+        "B12-S1-SHORT-HISTORY",
+        "B12-S1-DAY-COMMITS",
+        "B12-S1-CARRY",
+        "B12-S1-RATE-READ",
+        "B12-S1-SEED-RATES",
+        "B12-S1-RUN-DAY"
+      ]
     }
   },
   "category": {
@@ -138,147 +382,166 @@
     },
     "objects": [
       {
-        "name": "ServiceImport",
+        "name": "Publication",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "ServiceImport"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "Publication"
         }
       },
       {
-        "name": "ServiceImportVerdict",
+        "name": "RateDay",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "ServiceImportVerdict"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "RateDay"
         }
       }
     ],
     "arrows": [
       {
-        "name": "judgeServiceImport",
-        "from": "ServiceImport",
-        "to": "ServiceImportVerdict",
+        "name": "rateDaysToWrite",
+        "from": "Publication",
+        "to": "RateDay",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "rateDaysToWrite"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on ServiceImportVerdict values, ordered breach messages, query rows, and the md5 of the seeded rows.",
+    "equality": "Exact structural equality on ordered RateDay arrays and on ten-decimal rate strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/boundaries.test.ts"
+    "typedWitness": "packages/ledger/src/fx/fx.test.ts"
   },
   "abstraction": {
-    "hides": "Import-form parsing, path resolution and the map from a service directory to its context, behind judgeServiceImport.",
+    "hides": "The calendar arithmetic, the test for a skipped day, the frontier of each currency and the two sources behind one run of fx.daily.",
     "callersKnow": [
-      "A service reaches another context only through that context's read-contracts.ts or events.ts. services/jobs is outside the rule.",
-      "A service directory with no line in SERVICE_DIRECTORY_CONTEXTS is a breach as soon as an import crosses it.",
-      "From a directory with a context, an import by @sumdoor/api/ that names no service directory is a breach. The model holds that target as the unmapped directory.",
-      "seed/lanes/a.sql inserts fixed ids with on conflict do nothing, so a second run changes no row."
+      "rateDaysToWrite takes publications, the date of the run and one start date for each currency, and gives days in date order.",
+      "lookupRate gives a rate with its date, or null where a rate is missing.",
+      "fx.daily throws after its other currencies are stored, and the error names each currency or step that failed."
     ],
-    "deletionTest": "Without judgeServiceImport, services/ledger can import services/notifications/registry.ts and no gate fails.",
+    "deletionTest": "Without rateDaysToWrite the daily load, the backfill and the seed generator each repeat the carry rule, and the seeded rows can differ from the rows of a run.",
     "alternatives": [
       {
-        "name": "Match import lines with a regular expression",
-        "rejectedBecause": "A regular expression misses export-from, import types, import equals and dynamic imports. The parsed tree holds each form."
+        "name": "One frontier for all currencies",
+        "rejectedBecause": "A currency that a backfill moves ahead would hide the later publications of the other currencies."
       },
       {
-        "name": "Exempt an unmapped directory",
-        "rejectedBecause": "A new service directory would then cross contexts with no report."
+        "name": "One ambient transaction for the run",
+        "rejectedBecause": "The error that names a failed currency would roll back each stored currency."
+      },
+      {
+        "name": "Read each day from the ECB file only",
+        "rejectedBecause": "ADR 0012 D4 gives the daily load to Frankfurter v2, and one unreadable file would then stop the day's rates."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "backfillHistory"
         },
-        "modelAction": "AdmitImport"
+        "modelAction": "BackfillCurrency"
       },
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "readStoredSpans"
         },
-        "modelAction": "ReportBreach"
+        "modelAction": "ReadFrontiers"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "loadPublications"
+        },
+        "modelAction": "WriteLaterDay"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "runFxDaily"
+        },
+        "modelAction": "FailLoad"
       }
     ],
     "omitted": [
-      "The six named invariants run against Postgres in packages/db/__tests__/invariants and in the pgTAP files. The model does not restate them.",
-      "An import that reaches another context through a module outside apps/api/src/services is not followed."
+      "The model holds publication days only. fx.test.ts proves the carried days.",
+      "The model holds one load at a time beside any backfill. fx.daily.test.ts overlaps two complete runs.",
+      "A backfill beside a load has a history that ends at most one day before the date of that load. Two runs that overlap with an older history can leave a gap in a currency with no stored rows, and no code refuses it.",
+      "The T31 paths come from the merge of 992b3f27. formal/t31-today-clock holds their proof, and this change moves one of their test files."
     ]
   },
   "model": {
-    "module": "formal/b07-invariants-seed/InvariantsSeed.tla",
-    "config": "formal/b07-invariants-seed/InvariantsSeed.cfg",
+    "module": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+    "config": "formal/b12-fx-rates-history/FxRatesHistory.cfg",
     "dependencies": [],
     "bounds": [
-      "Five service directories, three target modules, at most two judged imports, two seeded ids and three row states."
+      "Three currencies, three publication days, one load, and a history file of any earlier day."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "CrossingsAreContracts",
-      "BreachesAreReported",
-      "ReplayKeepsStoredRows"
+      "LoadReachesEachCurrency",
+      "WholeHistoryHasNoGap",
+      "NoRateAfterItsDay"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-invariants-seed/InvariantsSeed.tla",
-    "action": "AdmitImport",
-    "original": "  /\\ Admissible(e)",
-    "replacement": "  /\\ TRUE",
-    "defect": "An admission with no test of the target lets a context import the registry of another context.",
+    "file": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+    "action": "WriteLaterDay",
+    "original": "d > frontier[c]",
+    "replacement": "d > MaxOf({frontier[q] : q \\in Currencies})",
+    "defect": "One frontier for all currencies loses the later days of each currency that did not move it.",
     "expect": {
       "kind": "invariant",
-      "name": "CrossingsAreContracts"
+      "name": "LoadReachesEachCurrency"
     }
   },
   "limits": [
-    "The finite model checks the admission rule and the replay rule. It does not parse TypeScript and does not run SQL.",
-    "boundaries.test.ts, the invariant suite, ledger_seed.test.sql and the replay hash give the implementation evidence."
+    "The finite model checks which days a run stores for each currency. It does not run TypeScript, SQL or Trigger.dev.",
+    "fx.test.ts, fx.daily.test.ts, rate-read.test.ts and fx_rates_history.test.sql give the implementation evidence."
   ]
 }

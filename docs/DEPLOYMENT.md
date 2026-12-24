@@ -196,6 +196,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `SENTRY_DSN` | No | No | No | Fly secret | error reporting, gated on `NODE_ENV=production` | B04 |
 | `POSTHOG_KEY`, `POSTHOG_HOST` | No (`https://eu.i.posthog.com`) | No | No | Fly secret | server-side fixed-name events (D62); uuid-only, and they stop on `analytics_consent = 'denied'` (DZ-81) | B04 |
 | `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Yes from B31 | `POSTHOG_PERSONAL_API_KEY` | No | Fly secret | deletes the PostHog person on erasure or objection (DZ-81) | B31 |
+| `SUMDOOR_TODAY` | No: never set on a hosted runtime | No | No | — | the pinned day of local stacks and CI (§5.4, §5.5). `today()` ignores it while `NODE_ENV` is `production` and logs one error for each process (DS-162) | T31 |
 
 **Forbidden on Fly:**
 
@@ -244,7 +245,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 
 Rule: **no job that runs PR code holds a hosted credential.**
 
-- `check.yml` carries only `GITHUB_TOKEN`, `TURBO_*` and `NEXT_TELEMETRY_DISABLED`, none of them a hosted credential.
+- `check.yml` carries only `GITHUB_TOKEN`, `TURBO_*`, `NEXT_TELEMETRY_DISABLED` and `SUMDOOR_TODAY`, none of them a hosted credential.
 - Production credentials live in the GitHub environments `production` and `screenshots`. Only workflow definitions from `main` use them: `production.yml`, including the `migrate` dispatch, and `screenshots-publish`.
 - `preview.yml` uses the `preview` environment, whose tokens reach branch databases and `sumdoor-api-pr-*` apps. It writes `supabase --experimental branches get <branch> -o env` to a temporary file, never to `$GITHUB_ENV`: that output also carries `POSTGRES_URL*`, the JWT secret and every `SUPABASE_<NAME>_KEY`, secret keys included. It keeps only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, masks them, and exports them as `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the step that runs `vercel build`; `--build-env` does nothing for a `--prebuilt` deploy ([R8](https://github.com/comonadhq/sumdoor/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)).
 
@@ -260,6 +261,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `TRIGGER_ACCESS_TOKEN`, `TRIGGER_PROJECT_REF` | Yes (`deploy-trigger`) | token only | No | environment `production` | `trigger.dev deploy` | B04 |
 | `TURBO_TOKEN`, `TURBO_TEAM` | No | token only | No | repo secrets | remote cache | B04 |
 | `TURBO_TELEMETRY_DISABLED`, `NEXT_TELEMETRY_DISABLED`, `STORYBOOK_DISABLE_TELEMETRY` | No (`"1"` in `check.yml` / `storybook:build`) | No | No | `check.yml` workflow `env:` / `packages/ui/package.json` | turn off turbo's, Next's and Storybook's anonymous usage telemetry on CI runs | B01 · B06 |
+| `SUMDOOR_TODAY` | Yes (`2026-10-31`, the last seeded day) | No | No | `check.yml` workflow `env:` and the `gates` job of `production.yml`, never a `migrate` or `deploy-*` job | the day `today()` answers in the gate jobs (DS-162). `tooling/ci/pinned-day.test.ts` holds it equal to `SEEDED_TODAY` of `@sumdoor/supabase` | T31 |
 | `PR_SCREENSHOTS_S3_KEY`, `PR_SCREENSHOTS_S3_SECRET`, `PR_SCREENSHOTS_S3_ENDPOINT` | Yes (`screenshots-publish`, D64) | Yes | No | environment `screenshots`: Supabase Storage S3 access keys | copies the PR artefact to `pr-screenshots/<pr>/<sha>/…`. These keys bypass RLS on **every** bucket, `vault` included, which is why only `main`-defined code holds them | B04 |
 | `MCP_CONTRACT_URL` | Yes (`contract`) | No | No | repo variable: the staging api origin | the Claude and ChatGPT connector handshake (discovery → DCR → PKCE → `tools/list`) | B05 (Claude) · B25 (ChatGPT) |
 | `GITHUB_TOKEN` | provided | — | No | — | `## Screenshots` / `## Hand-off` comments, labels, milestones | B03 |
@@ -276,6 +278,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `NEXT_PUBLIC_SUPABASE_URL` and the publishable / secret keys | the keys the local Supabase CLI prints at start, rewritten by `stack:new` or `dev-bootstrap`; never reproduced here |
 | `PORT` | `3502`, the port `apps/api` binds; unset or blank also means `3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
 | `SUMDOOR_WEBSITE_PORT`, `SUMDOOR_DASHBOARD_PORT`, `SUMDOOR_DOCS_PORT` | written by `stack:new` on a lane only: `3510`, `3511` and `3513` · `3520`, `3521` and `3523` · `3530`, `3531` and `3533` · `3540`, `3541` and `3543`. The `dev` and `start` scripts of `apps/website`, `apps/dashboard` and `apps/docs` read them from the `.env` in their own folder. They are not set on the default stack, where the three apps bind `3500`, `3501` and `3503` (DS-135, B04/S2) |
+| `SUMDOOR_TODAY` | `2026-10-31`, the last seeded day, on the default stack and on every lane. `today()` answers it for every time zone, and refuses a value that is not a calendar date. Playwright does not start without it. To read the real clock, remove the line (DS-162) |
 | `SUMDOOR_API_URL` | `http://localhost:3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
 | `NEXT_PUBLIC_API_URL` | unset on the default stack, where the dashboard calls `http://localhost:3502`; `stack:new` writes the lane's api origin (`3512` · `3522` · `3532` · `3542`), which `next build` inlines (B05/S2b) |
 | `SUMDOOR_APP_URL` | `https://app.sumdoor.localhost` on the default stack; a lane uses its raw dashboard origin |
@@ -371,7 +374,7 @@ The owner then checks the table below once per release that touches the surface.
 | `claude mcp add --transport http sumdoor https://api.sumdoor.com/mcp` → `/mcp` | sign-in completes; `tools/list` includes `profile_get`; the Claude.ai connector does the same |
 | `sumdoor auth login && sumdoor profile get --json` | the same profile, the same integers |
 | One Broadcast round-trip | a write in one browser tab appears in a second tab without reload |
-| Trigger `prod` | `fx.daily` ran since 17:30 CET and `max(fx_rates.date)` = the last ECB business day; no run older than its schedule |
+| Trigger `prod` | `fx.daily` ran since 17:30 CET, and the latest `date` of an `fx_rates` row with `provider = 'ecb'` is the last ECB business day; no run older than its schedule |
 | Resend inbound (from B19) | a test mail to the owner's `{slug}@inbox.sumdoor.com` becomes an Inbox item within 2 minutes |
 | Connection health (from B16) | every Connection `active`; the Salt Edge Test-status expiry and go-live gate dates shown |
 | Sentry / PostHog | one `API Request` event per probe; no new issue |

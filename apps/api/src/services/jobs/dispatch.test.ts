@@ -704,7 +704,7 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
             }),
           ).rejects.toThrow(/triggerTask/i);
 
-          const rollbackDate = "2026-01-03";
+          const rollbackDate = "1999-01-01";
           await expect(
             ctx.withTransaction(async (tx) => {
               await tx

@@ -33,7 +33,7 @@
     "apps/api/src/rest/rest-path-shadowing.test.ts": 23,
     "apps/api/src/rest/v1.test.ts": 136,
     "apps/api/src/routes/health.test.ts": 38,
-    "apps/api/src/services/fx/jobs/daily.test.ts": 251,
+    "apps/api/src/services/fx/__tests__/fx.daily.test.ts": 251,
     "apps/api/src/services/jobs/dispatch.test.ts": 283,
     "apps/api/src/services/ledger/events.test.ts": 475,
     "apps/api/src/services/notifications/events.test.ts": 98,
