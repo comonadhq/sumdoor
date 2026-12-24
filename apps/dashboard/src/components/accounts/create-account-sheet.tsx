@@ -93,6 +93,7 @@ export function CreateAccountSheet() {
         <div className="px-6">
           <LoadFailed
             message={t("create.loadError")}
+            queries={queries}
             onRetry={() => void Promise.all(queries.map(({ refetch }) => refetch()))}
           />
         </div>

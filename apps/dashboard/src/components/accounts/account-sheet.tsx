@@ -44,6 +44,7 @@ export function AccountSheet({ id }: SheetProps) {
         <SheetTitle>{t("title")}</SheetTitle>
         <LoadFailed
           message={t("loadError")}
+          queries={queries}
           onRetry={() => void Promise.all(queries.map(({ refetch }) => refetch()))}
         />
       </SheetHeader>

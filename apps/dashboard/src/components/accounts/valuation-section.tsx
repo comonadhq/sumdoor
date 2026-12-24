@@ -46,7 +46,11 @@ export function ValuationSection({
         </p>
       </div>
       {read.isLoadingError ? (
-        <LoadFailed message={t("ledger.valuation.loadError")} onRetry={() => void read.refetch()} />
+        <LoadFailed
+          message={t("ledger.valuation.loadError")}
+          queries={[read]}
+          onRetry={() => void read.refetch()}
+        />
       ) : read.data === undefined ? (
         <Skeleton className="h-40 w-full" />
       ) : (

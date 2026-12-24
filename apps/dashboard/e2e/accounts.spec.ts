@@ -488,6 +488,31 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     );
   });
 
+  test("a read that fails names its request id", async ({ page, mintedUser }) => {
+    const id = addAccount(mintedUser.id, { name: "Everyday" });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.route(/\/trpc\/accounts\.valuations\?/, (route) =>
+      route.fulfill({
+        status: 500,
+        headers: { "access-control-allow-origin": stack.dashboard.origin },
+        json: {
+          error: {
+            json: {
+              message: "Internal error",
+              code: -32603,
+              data: { code: "INTERNAL", requestId: "request-of-the-test", httpStatus: 500 },
+            },
+          },
+        },
+      }),
+    );
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    const failure = sheetOf(page).getByRole("alert");
+    await expect(failure).toContainText("The Valuations did not load.", { timeout: 20_000 });
+    await failure.getByRole("button", { name: "Error" }).click();
+    await expect(page.getByText("request-of-the-test")).toBeVisible();
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,

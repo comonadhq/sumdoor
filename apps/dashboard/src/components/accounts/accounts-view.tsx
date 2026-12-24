@@ -43,6 +43,7 @@ export function AccountsView({
         {title}
         <LoadFailed
           message={t("ledger.accounts.loadError")}
+          queries={queries}
           onRetry={() => void Promise.all(queries.map(({ refetch }) => refetch()))}
         />
       </div>
