@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { minorFromInput } from "./amount-input";
+import { amountExample, minorFromInput } from "./amount-input";
 
 describe("minorFromInput", () => {
   test.each([
@@ -17,6 +17,14 @@ describe("minorFromInput", () => {
   ])("reads %p in %s with exponent %i as %i", (text, locale, exponent, minor) => {
     expect(minorFromInput(text, locale, exponent)).toBe(minor);
   });
+
+  test.each(["ar-EG", "fa-IR", "hi-IN", "mr-IN", "de-CH", "fr-FR", "en-GB"])(
+    "reads the example that the form shows in %s",
+    (locale) => {
+      expect(minorFromInput(amountExample(locale, 2), locale, 2)).toBe(123_450);
+      expect(minorFromInput(amountExample(locale, 3), locale, 3)).toBe(1_234_500);
+    },
+  );
 
   test.each([
     ["", "en-GB", 2],

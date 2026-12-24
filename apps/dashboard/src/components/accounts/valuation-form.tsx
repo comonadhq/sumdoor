@@ -7,13 +7,11 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { useTRPC } from "../../trpc/client";
-import { minorFromInput } from "./amount-input";
+import { amountExample, minorFromInput } from "./amount-input";
 import type { Account, Valuation } from "./door-types";
 import { Field, FormMessage, SelectField } from "./field";
 import { calendarDate, HistoryStart, isAfter, movesHistoryStart } from "./history-start";
 import type { MoneyFormat } from "./use-money-format";
-
-const EXAMPLE_AMOUNT = 1234.5;
 
 export function ValuationForm({
   account,
@@ -112,10 +110,7 @@ export function ValuationForm({
             <p id={`${formId}-amount-hint`} role="alert" className="text-xs text-danger-ink">
               {t("amountInvalid", {
                 currency,
-                example: new Intl.NumberFormat(format.locale, {
-                  minimumFractionDigits: exponent,
-                  maximumFractionDigits: exponent,
-                }).format(EXAMPLE_AMOUNT),
+                example: amountExample(format.locale, exponent),
               })}
             </p>
           ) : account.classification === "liability" ? (

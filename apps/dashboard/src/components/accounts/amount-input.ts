@@ -1,11 +1,22 @@
 import { decimalToMinor, MoneyError } from "@sumdoor/ledger/money";
 
+const EXAMPLE_AMOUNT = 1234.5;
 const SPACES = /\s/g;
 const MINUS_SIGNS = /^[\u2212\u2013]/;
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const numberFormat = (locale: string, options: Intl.NumberFormatOptions) =>
+  new Intl.NumberFormat(locale, { ...options, numberingSystem: "latn" });
+
+export function amountExample(locale: string, exponent: number): string {
+  return numberFormat(locale, {
+    minimumFractionDigits: exponent,
+    maximumFractionDigits: exponent,
+  }).format(EXAMPLE_AMOUNT);
+}
+
 function separatorsOf(locale: string) {
-  const parts = new Intl.NumberFormat(locale, { useGrouping: true }).formatToParts(1234567.8);
+  const parts = numberFormat(locale, { useGrouping: true }).formatToParts(1234567.8);
   const valueOf = (type: "group" | "decimal") => parts.find((part) => part.type === type)?.value;
   return { group: valueOf("group")?.replace(SPACES, ""), decimal: valueOf("decimal") ?? "." };
 }
