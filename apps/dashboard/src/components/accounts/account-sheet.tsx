@@ -38,7 +38,7 @@ export function AccountSheet({ id }: SheetProps) {
       </SheetHeader>
     );
   }
-  if (queries.some(({ isError }) => isError)) {
+  if (queries.some(({ isLoadingError }) => isLoadingError)) {
     return (
       <SheetHeader>
         <SheetTitle>{t("title")}</SheetTitle>

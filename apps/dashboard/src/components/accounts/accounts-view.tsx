@@ -37,7 +37,7 @@ export function AccountsView({
     </Button>
   );
 
-  if (queries.some(({ isError }) => isError)) {
+  if (queries.some(({ isLoadingError }) => isLoadingError)) {
     return (
       <div className="space-y-6">
         {title}

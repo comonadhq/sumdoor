@@ -80,7 +80,7 @@ export function CreateAccountSheet() {
         <SheetTitle>{t("create.title")}</SheetTitle>
         <SheetDescription>{t("create.body")}</SheetDescription>
       </SheetHeader>
-      {queries.some(({ isError }) => isError) ? (
+      {queries.some(({ isLoadingError }) => isLoadingError) ? (
         <div className="px-6">
           <LoadFailed
             message={t("create.loadError")}

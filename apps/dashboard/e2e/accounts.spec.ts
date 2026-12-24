@@ -399,6 +399,35 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("a background read that fails keeps what the User typed in the Account sheet", async ({
+    page,
+    mintedUser,
+  }) => {
+    const id = addAccount(mintedUser.id, { name: "Everyday" });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    const sheet = sheetOf(page);
+    const name = sheet.getByLabel("Name", { exact: true });
+    const amount = sheet.getByLabel("Balance at the end of the day (GBP)");
+    await name.fill("Typed name");
+    await amount.fill("12.50");
+
+    const failed = { "accounts.get": 0, "accounts.valuations": 0 };
+    for (const read of ["accounts.get", "accounts.valuations"] as const) {
+      await page.route(new RegExp(`/trpc/${read}\\?`), async (route) => {
+        failed[read] += 1;
+        await route.abort();
+      });
+    }
+    await sheet.getByRole("switch", { name: "In use" }).click();
+    await expect
+      .poll(() => failed, { timeout: 20_000 })
+      .toEqual({ "accounts.get": 3, "accounts.valuations": 4 });
+    await expect(sheet.getByRole("switch", { name: "In use" })).toBeEnabled();
+    await expect(name).toHaveValue("Typed name");
+    await expect(amount).toHaveValue("12.50");
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,
