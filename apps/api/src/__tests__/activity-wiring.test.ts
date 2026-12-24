@@ -53,6 +53,8 @@ const ACTIVITY = z.object({
   userId: z.string().nullable(),
 });
 
+const MUTATION_LINE = z.object({ event: z.literal("API Mutation") });
+
 type Person = {
   readonly user: MintedUser;
   readonly spaceId: string;
@@ -217,6 +219,12 @@ async function mintKey(who: Person, scopes: readonly string[], requestId: string
       }),
     })
     .parse(await res.json()).result.data.json;
+}
+
+async function revokedKey(): Promise<string> {
+  const { key } = await mintKey(owner, ["read"], "wiring-key-revoked");
+  await trpc(owner.jwt, "developer.apiKeys.revoke", { id: key.id }, "wiring-key-revoked-first");
+  return key.id;
 }
 
 const noted = (name: string, payload: DomainEvent["payload"] = {}): DomainEvent => ({
@@ -633,6 +641,36 @@ describe("the events of a privileged Door (T27)", () => {
       await auditCount("wiring-denied"),
     ]).toEqual([[], [], 0]);
   });
+
+  test.each([
+    ["developer.apiKeys.revoke", async () => ({ id: await revokedKey() })],
+    ["developer.oauthClients.revoke", () => Promise.resolve({ clientId: "wiring-no-grant" })],
+  ])(
+    "%s that finds nothing to revoke reports a mutation with no event and writes no row",
+    async (door, inputOf) => {
+      const input = await inputOf();
+      const requestId = `wiring-noop-${crypto.randomUUID()}`;
+      const infoLog = spyOn(console, "info").mockImplementation(() => {});
+      try {
+        expect((await trpc(owner.jwt, door, input, requestId)).status).toBe(200);
+        const lines = infoLog.mock.calls.map(([line]): unknown => JSON.parse(String(line)));
+        expect(lines.filter((line) => MUTATION_LINE.safeParse(line).success)).toEqual([
+          {
+            level: "info",
+            event: "API Mutation",
+            door,
+            activityEvents: [],
+            authKind: "user",
+            requestId,
+          },
+        ]);
+      } finally {
+        infoLog.mockRestore();
+      }
+      expect(await activitiesOf(owner.spaceId, requestId)).toEqual([]);
+      expect(await auditCount(requestId)).toBe(0);
+    },
+  );
 
   test("a privileged Door that throws after its audit row leaves neither trail", async () => {
     const caller = callAs(owner.principal, "wiring-privileged-failed");

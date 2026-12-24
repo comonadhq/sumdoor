@@ -10,7 +10,11 @@ import {
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { afterPrivilegedMutation, type PrivilegedMutationContext } from "../../api/after-mutation";
+import {
+  afterMutation,
+  afterPrivilegedMutation,
+  type PrivilegedMutationContext,
+} from "../../api/after-mutation";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import type { Transaction } from "../../trpc/context";
 import type { DomainEvent } from "../emission";
@@ -391,6 +395,7 @@ export async function revokeApiKey(ctx: RevokingContext, id: string): Promise<Re
   if (parsed.revoked_at === null) {
     return { ok: false, refusal: "forbidden" };
   }
+  afterMutation(ctx, []);
   return { ok: true, result: { id: parsed.id, revokedAt: parsed.revoked_at } };
 }
 
@@ -462,7 +467,9 @@ export async function revokeOAuthClient(
   const hashes = tokens.map((token) => token.token_hash);
   const grants = [...tokens, ...revokedCodes.map((row) => REVOKED_GRANT_ROW.parse(row))];
 
-  if (grants.length > 0) {
+  if (grants.length === 0) {
+    afterMutation(ctx, []);
+  } else {
     evictAfterCommit(ctx, hashes);
     const [client] = await ctx.db.execute(
       sql`select name from private.oauth_clients where client_id = ${clientId}`,
