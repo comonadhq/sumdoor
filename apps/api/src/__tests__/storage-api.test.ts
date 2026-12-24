@@ -40,7 +40,7 @@ describe("the Storage API of the local stack", () => {
       expect(read.status).toBe(200);
       expect(await read.bytes()).toEqual(bytes);
 
-      const refused = await storage(`/object/${object}`, {}, "not-a-key");
+      const refused = await storage("/bucket/vault", {}, "not-a-key");
       expect(await codeOf(refused)).toBe("AccessDenied");
 
       const signed = await storage(`/object/sign/${object}`, {
