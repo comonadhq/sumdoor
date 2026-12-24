@@ -4,6 +4,8 @@ EXTENDS Naturals
 Keys == {"taxes", "council-tax"}
 Facts == {1, 2}
 Rows == 0..2
+Scopes == {"global", "space"}
+SpaceRows == [k \in Keys |-> IF k = "taxes" THEN 2 ELSE 0]
 
 VARIABLES
   reference,
@@ -12,10 +14,9 @@ VARIABLES
   newestMigration,
   admitted,
   database,
-  deployed,
-  spaceRow
+  deployed
 
-vars == <<reference, verified, seedFiles, newestMigration, admitted, database, deployed, spaceRow>>
+vars == <<reference, verified, seedFiles, newestMigration, admitted, database, deployed>>
 
 Generated == [k \in Keys |-> IF k \in verified THEN reference[k] ELSE 0]
 
@@ -27,21 +28,20 @@ TypeOK ==
   /\ seedFiles \in [Keys -> Rows]
   /\ newestMigration \in [Keys -> Rows]
   /\ admitted \in BOOLEAN
-  /\ database \in [Keys -> Rows]
+  /\ database \in [Scopes -> [Keys -> Rows]]
   /\ deployed \in BOOLEAN
-  /\ spaceRow \in Facts
 
 AdmittedOutputsEqualReference ==
   admitted => /\ seedFiles = Generated
               /\ newestMigration = Generated
 
-DeployedRowsEqualReference == deployed => database = Generated
+DeployedRowsEqualReference == deployed => database["global"] = Generated
 
-ReloadChangesNoRow == deployed => Load(database, seedFiles) = database
+ReloadChangesNoRow == deployed => Load(database["global"], newestMigration) = database["global"]
 
-UnverifiedNeverSeeded == \A k \in Keys: database[k] # 0 => k \in verified
+UnverifiedNeverSeeded == \A k \in Keys: database["global"][k] # 0 => k \in verified
 
-SpaceRowUntouched == spaceRow = 1
+SpaceRowUntouched == database["space"] = SpaceRows
 
 Init ==
   /\ reference = [k \in Keys |-> 1]
@@ -49,44 +49,44 @@ Init ==
   /\ seedFiles = [k \in Keys |-> 0]
   /\ newestMigration = [k \in Keys |-> 0]
   /\ admitted = FALSE
-  /\ database = [k \in Keys |-> 0]
+  /\ database = [s \in Scopes |-> IF s = "space" THEN SpaceRows ELSE [k \in Keys |-> 0]]
   /\ deployed = FALSE
-  /\ spaceRow = 1
 
 EditReference(k, fact) ==
   /\ reference' = [reference EXCEPT ![k] = fact]
   /\ admitted' = FALSE
   /\ deployed' = FALSE
-  /\ UNCHANGED <<verified, seedFiles, newestMigration, database, spaceRow>>
+  /\ UNCHANGED <<verified, seedFiles, newestMigration, database>>
 
 VerifyRecord(k) ==
   /\ verified' = verified \cup {k}
   /\ admitted' = FALSE
   /\ deployed' = FALSE
-  /\ UNCHANGED <<reference, seedFiles, newestMigration, database, spaceRow>>
+  /\ UNCHANGED <<reference, seedFiles, newestMigration, database>>
 
 WriteSeedFilesOnly ==
   /\ seedFiles' = Generated
   /\ admitted' = FALSE
   /\ deployed' = FALSE
-  /\ UNCHANGED <<reference, verified, newestMigration, database, spaceRow>>
+  /\ UNCHANGED <<reference, verified, newestMigration, database>>
 
 WriteSeed ==
   /\ seedFiles' = Generated
   /\ newestMigration' = Generated
   /\ admitted' = FALSE
   /\ deployed' = FALSE
-  /\ UNCHANGED <<reference, verified, database, spaceRow>>
+  /\ UNCHANGED <<reference, verified, database>>
 
 CheckDrift ==
   /\ admitted' = (seedFiles = Generated /\ newestMigration = Generated)
-  /\ UNCHANGED <<reference, verified, seedFiles, newestMigration, database, deployed, spaceRow>>
+  /\ UNCHANGED <<reference, verified, seedFiles, newestMigration, database, deployed>>
 
 ApplyMigration ==
   /\ admitted
-  /\ database' = Load(database, newestMigration)
+  /\ database' = [s \in Scopes |->
+       IF s \in {"global"} THEN Load(database[s], newestMigration) ELSE database[s]]
   /\ deployed' = TRUE
-  /\ UNCHANGED <<reference, verified, seedFiles, newestMigration, admitted, spaceRow>>
+  /\ UNCHANGED <<reference, verified, seedFiles, newestMigration, admitted>>
 
 Next ==
   \/ \E k \in Keys, fact \in Facts: EditReference(k, fact)

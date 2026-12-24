@@ -103,7 +103,7 @@
       "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261224192000_seed_markets.sql",
+      "path": "packages/supabase/supabase/migrations/*_seed_markets.sql",
       "obligation": "B10-S2-SEED-DRIFT",
       "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
     },
@@ -324,7 +324,7 @@
     "config": "formal/b10-market-seeds/MarketSeeds.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Category keys, two facts for each key, one record that starts unverified, and one Space row with the slug of a seeded Category."
+      "Two Category keys, two facts for each key, one record that starts unverified, and a global and a Space scope. The Space holds a Category with the slug of a seeded one."
     ],
     "fairness": [],
     "invariants": [
@@ -337,17 +337,30 @@
     ],
     "properties": []
   },
-  "negative": {
-    "file": "formal/b10-market-seeds/MarketSeeds.tla",
-    "action": "CheckDrift",
-    "original": "  /\\ admitted' = (seedFiles = Generated /\\ newestMigration = Generated)",
-    "replacement": "  /\\ admitted' = (seedFiles = Generated)",
-    "defect": "A drift gate that reads the seed files only admits regenerated files with no new seed migration.",
-    "expect": {
-      "kind": "invariant",
-      "name": "AdmittedOutputsEqualReference"
+  "negative": [
+    {
+      "file": "formal/b10-market-seeds/MarketSeeds.tla",
+      "action": "CheckDrift",
+      "original": "  /\\ admitted' = (seedFiles = Generated /\\ newestMigration = Generated)",
+      "replacement": "  /\\ admitted' = (seedFiles = Generated)",
+      "defect": "A drift gate that reads the seed files only admits regenerated files with no new seed migration.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AdmittedOutputsEqualReference"
+      }
+    },
+    {
+      "file": "formal/b10-market-seeds/MarketSeeds.tla",
+      "action": "ApplyMigration",
+      "original": "IF s \\in {\"global\"} THEN",
+      "replacement": "IF s \\in Scopes THEN",
+      "defect": "An upsert that matches the slug alone, without space_id is null, overwrites the Category of a Space.",
+      "expect": {
+        "kind": "invariant",
+        "name": "SpaceRowUntouched"
+      }
     }
-  },
+  ],
   "limits": [
     "The finite model covers the order of edit, generation, drift check and migration for global rows. It does not read SQL.",
     "PostgreSQL conflict handling, key resolution and the row content are verified by seed-reference.test.ts and market_seeds.test.sql on a local stack and in CI."
