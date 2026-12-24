@@ -215,12 +215,12 @@
       "dependencies": {
         "@sumdoor/permissions": "workspace:*",
         "use-intl": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "oxc-parser": "catalog:",
-        "zod": "catalog:",
       },
     },
     "packages/jobs": {

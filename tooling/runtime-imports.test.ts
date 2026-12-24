@@ -1,0 +1,140 @@
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { builtinModules } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+
+import { z } from "zod";
+
+const ROOT = resolve(import.meta.dir, "..");
+const API = "@sumdoor/api";
+
+const Manifest = z.object({
+  name: z.string(),
+  exports: z.record(z.string(), z.unknown()).default({}),
+  dependencies: z.record(z.string(), z.string()).default({}),
+});
+
+type Package = z.output<typeof Manifest> & { readonly dir: string };
+
+const transpilers = {
+  ts: new Bun.Transpiler({ loader: "ts" }),
+  tsx: new Bun.Transpiler({ loader: "tsx" }),
+};
+const builtins = new Set(["bun", ...builtinModules]);
+
+const isBuiltin = (specifier: string) =>
+  /^(?:node|bun):/.test(specifier) || builtins.has(specifier);
+
+const isPath = (entry: unknown): entry is string => typeof entry === "string";
+
+const packageNameOf = (specifier: string) =>
+  specifier
+    .split("/")
+    .slice(0, specifier.startsWith("@") ? 2 : 1)
+    .join("/");
+
+function workspacePackages(root: string): ReadonlyMap<string, Package> {
+  const manifests = [...new Bun.Glob("{apps,packages}/*/package.json").scanSync({ cwd: root })];
+  return new Map(
+    manifests.map((path) => {
+      const manifest = Manifest.parse(JSON.parse(readFileSync(join(root, path), "utf8")));
+      return [manifest.name, { ...manifest, dir: join(root, dirname(path)) }];
+    }),
+  );
+}
+
+function productionGraph(packages: ReadonlyMap<string, Package>): readonly Package[] {
+  const reached = new Set<Package>();
+  const visit = (name: string) => {
+    const found = packages.get(name);
+    if (found === undefined || reached.has(found)) return;
+    reached.add(found);
+    for (const dependency of Object.keys(found.dependencies)) visit(dependency);
+  };
+  visit(API);
+  return [...reached];
+}
+
+function undeclaredImports({ name, dir, exports, dependencies }: Package) {
+  const entries = Object.values(exports).filter(isPath);
+  if (name === API) entries.push("./src/index.ts");
+  const files = entries
+    .flatMap((entry) => [...new Bun.Glob(entry.replace(/^\.\//, "")).scanSync({ cwd: dir })])
+    .filter((path) => !/\.test\.tsx?$/.test(path))
+    .map((path) => join(dir, path));
+  const seen = new Set<string>();
+  const undeclared: string[] = [];
+  for (const file of files) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!/\.tsx?$/.test(file)) continue;
+    const source = readFileSync(file, "utf8");
+    for (const { path } of transpilers[file.endsWith("x") ? "tsx" : "ts"].scanImports(source)) {
+      if (path.startsWith(".")) {
+        files.push(Bun.resolveSync(path, dirname(file)));
+      } else if (!isBuiltin(path)) {
+        const imported = packageNameOf(path);
+        if (imported !== name && !Object.hasOwn(dependencies, imported)) {
+          undeclared.push(`${name} ${relative(dir, file)}: ${imported}`);
+        }
+      }
+    }
+  }
+  return { files: seen.size, undeclared };
+}
+
+const findingsIn = (root: string) =>
+  productionGraph(workspacePackages(root)).map((entry) => ({
+    name: entry.name,
+    ...undeclaredImports(entry),
+  }));
+
+describe("the runtime imports of the API image", () => {
+  test("each package that the API installs in production declares what it imports", () => {
+    const findings = findingsIn(ROOT);
+    expect(findings.flatMap(({ undeclared }) => undeclared)).toEqual([]);
+    expect(findings.map(({ name }) => name)).toContain("@sumdoor/i18n");
+    expect(findings.filter(({ files }) => files === 0)).toEqual([]);
+  });
+
+  test("an import of a devDependency is refused, and a type or a declared package is not", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "sumdoor-runtime-imports-")));
+    try {
+      const write = (path: string, text: string) => {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), text);
+      };
+      write(
+        "apps/api/package.json",
+        JSON.stringify({ name: API, dependencies: { "@sumdoor/one": "workspace:*" } }),
+      );
+      write("apps/api/src/index.ts", 'import { one } from "@sumdoor/one";\none();\n');
+      write(
+        "packages/one/package.json",
+        JSON.stringify({
+          name: "@sumdoor/one",
+          exports: { ".": "./src/index.ts" },
+          dependencies: { declared: "1.0.0" },
+          devDependencies: { planted: "1.0.0" },
+        }),
+      );
+      write("packages/one/src/index.ts", 'export { one } from "./one";\n');
+      write(
+        "packages/one/src/one.ts",
+        [
+          'import { join } from "node:path";',
+          'import type { Shape } from "typed";',
+          'import { declared } from "declared/sub";',
+          'import { planted } from "planted";',
+          "export const one = (shape: Shape) => join(declared(shape), planted());",
+        ].join("\n"),
+      );
+      expect(findingsIn(root).flatMap(({ undeclared }) => undeclared)).toEqual([
+        "@sumdoor/one src/one.ts: planted",
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
