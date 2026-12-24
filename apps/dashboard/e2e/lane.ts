@@ -9,6 +9,9 @@ export const REPO_ROOT = join(import.meta.dirname, "../../..");
 
 const NO_LANE = ".env names no lane stack this worktree rendered; run bun run stack:new <lane>";
 
+const NO_PINNED_DAY =
+  "SUMDOOR_TODAY is no calendar date in the shell or in the root .env; add the SUMDOOR_TODAY line of .env.example to .env";
+
 const LaneEnv = z.object({
   SUMDOOR_STACK_LANE: z.string().regex(/^[a-z]+$/),
   SUMDOOR_DASHBOARD_PORT: z.coerce.number().int().positive(),
@@ -35,6 +38,14 @@ export type Lane = {
   readonly secretKey: string;
   readonly mailpit: URL;
 };
+
+export function requirePinnedDay(): void {
+  const path = join(REPO_ROOT, ".env");
+  const file = parseEnv(existsSync(path) ? readFileSync(path, "utf8") : "");
+  if (!z.iso.date().safeParse(process.env.SUMDOOR_TODAY ?? file.SUMDOOR_TODAY).success) {
+    throw new Error(NO_PINNED_DAY);
+  }
+}
 
 export function lane(): Lane {
   const path = join(REPO_ROOT, ".env");
