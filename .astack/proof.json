@@ -177,6 +177,16 @@
       "path": "formal/b05-mcp/spec-drift.json",
       "obligation": "T31-ONE-CLOCK",
       "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "docs/product/blocks/B06.md",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "docs/product/blocks/B08.md",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     }
   ],
   "domain": {
