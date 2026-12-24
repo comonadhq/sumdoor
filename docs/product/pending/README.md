@@ -61,5 +61,8 @@ Appended by the board's docs PR; a row is never edited once a fragment may use i
 | 2026-10-09 | `ops` | DS-101–DS-120 | second ops block; allocated by the board on 2026-10-09 because B02/S3 reached DS-80 |
 | 2026-10-11 | `ops` | DS-121–DS-160 | third ops block; allocated by the board on 2026-10-11 with eight ids left in the second, because one session (B02/S4) took ten |
 | 2026-10-21 | board | DS-161–DS-200 | second board block; allocated by the board's B08–B13 settle because the first block ends at DS-100 |
+| 2026-12-24 | `a` | DS-201–DS-240 | second lane `a` block; allocated at the 2026-12-24 fold because B05/S1–S2 filled DS-1–DS-20 |
+| 2026-12-24 | `b` | DS-241–DS-280 | second lane `b` block; allocated at the 2026-12-24 fold because B06/S1 filled DS-21–DS-40 |
+| 2026-12-24 | `ops` | DS-281–DS-320 | fourth `ops` block; allocated at the 2026-12-24 fold with 11 ids left in DS-121–DS-160 after B07/S3 (DS-149) |
 
 The next block per lane is allocated beside the first fold that finds a lane within ten ids of its ceiling; a lane with two blocks spends the older first (rule 3).
