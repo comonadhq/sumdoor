@@ -190,6 +190,7 @@
     "callersKnow": [
       "A service reaches another context only through that context's read-contracts.ts or events.ts. services/jobs is outside the rule.",
       "A service directory with no line in SERVICE_DIRECTORY_CONTEXTS is a breach as soon as an import crosses it.",
+      "From a directory with a context, an import by @sumdoor/api/ that names no service directory is a breach. The model holds that target as the unmapped directory.",
       "seed/lanes/a.sql inserts fixed ids with on conflict do nothing, so a second run changes no row."
     ],
     "deletionTest": "Without judgeServiceImport, services/ledger can import services/notifications/registry.ts and no gate fails.",

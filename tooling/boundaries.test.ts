@@ -1348,6 +1348,12 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
   if (specifier === null) {
     return { kind: "breach", message: `${file}: a computed import path hides its context` };
   }
+  if (target === null && specifier.startsWith("@sumdoor/api/")) {
+    return {
+      kind: "breach",
+      message: `${file}: "${specifier}" hides its context behind a package export`,
+    };
+  }
   if (
     target === null ||
     target.directory === fromDirectory ||
@@ -1900,7 +1906,7 @@ void defaultActivityRegistry;`,
     });
   });
 
-  test("[control:B07-S8-CROSS-CONTEXT-FORMS] cross-context-via-contracts-only reds on every import form, a directory import, a nested file with a contract's name, a computed path and an unmapped directory", () => {
+  test("[control:B07-S8-CROSS-CONTEXT-FORMS] cross-context-via-contracts-only reds on every import form, a directory import, a nested file with a contract's name, a package export, a computed path and an unmapped directory", () => {
     const planted = plantFiles("sumdoor-boundary-cross-context-forms-", {
       "access/a.ts": `export { audit } from "../platform/audit";`,
       "access/b.ts": `export * from "../platform";`,
@@ -1909,8 +1915,9 @@ void defaultActivityRegistry;`,
       "access/e.ts": `export const audit = require("../platform/audit");`,
       "access/f.ts": `import audit = require("../platform/audit");
 export { audit };`,
-      "access/g.ts": `import type { Audit } from "@sumdoor/api/services/platform/audit";
-export type A = Audit;`,
+      "access/g.ts": `import { runFxDaily } from "@sumdoor/api/jobs/fx-daily";
+import type { Audit } from "@sumdoor/api/services/platform/audit";
+export const run = (audit: Audit) => runFxDaily(audit);`,
       "access/h.ts": `export { audit } from "../platform/internal/events";`,
       "access/i.ts": `export const load = (name: string) => import(name);`,
       "access/j.ts": `export { trip } from "../trips/events";`,
@@ -1927,6 +1934,7 @@ export type A = Audit;`,
         breach("d", "../platform/audit"),
         breach("e", "../platform/audit"),
         breach("f", "../platform/audit"),
+        'access/g.ts: "@sumdoor/api/jobs/fx-daily" hides its context behind a package export',
         breach("g", "@sumdoor/api/services/platform/audit"),
         breach("h", "../platform/internal/events"),
         "access/i.ts: a computed import path hides its context",
