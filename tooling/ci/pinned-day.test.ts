@@ -166,10 +166,13 @@ describe("the pinned day", () => {
     });
   });
 
-  test("refuses a workflow it cannot read", () => {
-    expect(verifyPinnedDay({ ...REAL, checkYaml: "jobs: [\n" })).toEqual({
+  test.each([
+    ["check.yml", { checkYaml: "jobs: [\n" }],
+    ["production.yml", { productionYaml: "jobs: [\n" }],
+  ])("names %s when it is not valid YAML", (file, sources) => {
+    expect(verifyPinnedDay({ ...REAL, ...sources })).toEqual({
       ok: false,
-      violations: [`check.yml env does not set SUMDOOR_TODAY to SEEDED_TODAY ${SEEDED_TODAY}`],
+      violations: [`${file} is not valid YAML`],
     });
   });
 });
