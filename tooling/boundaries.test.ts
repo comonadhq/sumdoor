@@ -1365,7 +1365,7 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
   }
   if (target.directory === EMISSION_MODULE && target.module === "") return admitted;
   if (file === `${EMISSION_MODULE}.ts`) {
-    return SERVICE_CONTRACT_MODULES.has(target.module)
+    return target.module === "events"
       ? admitted
       : { kind: "breach", message: `${file}: "${specifier}" is not the events.ts of a context` };
   }
@@ -1918,7 +1918,8 @@ void defaultActivityRegistry;`,
     const planted = plantFiles("sumdoor-boundary-emission-", {
       "emission.ts": `import "./access/events";
 export { emit } from "./notifications/events";
-export { audit } from "./platform/audit";`,
+export { audit } from "./platform/audit";
+export { baseCurrency } from "./access/read-contracts";`,
       "ledger/a.ts": `import { emit } from "../emission";
 export const send = emit;`,
       "ledger/b.ts": `export { emit } from "../emission/internal";`,
@@ -1927,6 +1928,7 @@ export const send = emit;`,
       crossings: [],
       breaches: [
         'emission.ts: "./platform/audit" is not the events.ts of a context',
+        'emission.ts: "./access/read-contracts" is not the events.ts of a context',
         "ledger/b.ts: services/emission names no context",
       ],
     });
