@@ -22,6 +22,7 @@ const DATABASE_BACKED = [
   "src/queries/tags.test.ts",
   "src/queries/transactions.test.ts",
   "src/queries/transactions.timing.test.ts",
+  "src/queries/valuations.test.ts",
   "src/queries/wallets.test.ts",
   "src/retry.test.ts",
   "src/test/owner.test.ts",
