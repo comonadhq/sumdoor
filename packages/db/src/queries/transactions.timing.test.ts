@@ -42,6 +42,7 @@ const MEASURED_CALLS = 20;
 const EXTRA_FILTER_CALLS = 5;
 const EXTRA_SEARCH_CALLS = 3;
 const MAX_MEDIAN_MS = 50;
+const MAX_EVERY_ROW_SEARCH_MS = 500;
 const NON_NEGATIVE_INT_PATTERN = /^\d+$/;
 
 let helper: OwnerTestDb;
@@ -805,6 +806,7 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
           expect(r.matchMode).toBe("fts");
           return r.items.length;
         });
+        expect(extraTimings.searchFtsEveryRow.maxMs).toBeLessThan(MAX_EVERY_ROW_SEARCH_MS);
 
         const searchFirst = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "card",
