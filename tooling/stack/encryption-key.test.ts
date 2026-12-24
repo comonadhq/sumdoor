@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { LANE_PORTS } from "./lanes";
-import { bootstrapEntries, generateEncryptionKey, parseEnv, renderEnv } from "./render";
+import { bootstrapEntries, generateEncryptionKey, renderEnv } from "./render";
 
 const KEY = "0123456789abcdef".repeat(4);
 
@@ -27,15 +27,22 @@ describe("bootstrapEntries", () => {
     ["a blank encryption key", "SUMDOOR_ENCRYPTION_KEY=\n"],
     ["a quoted blank encryption key", 'SUMDOOR_ENCRYPTION_KEY=""\n'],
     ["an encryption key of spaces, which the api reads as blank", "SUMDOOR_ENCRYPTION_KEY=  \n"],
+    ["a single-quoted blank encryption key", "SUMDOOR_ENCRYPTION_KEY=''\n"],
+    ["a comment in place of the encryption key", "SUMDOOR_ENCRYPTION_KEY= # openssl rand\n"],
   ])("[control:BOOTSTRAP-FILL] adds a generated key to an .env with %s", (_, env) => {
-    expect([...bootstrapEntries(parseEnv(env), minted, () => KEY)]).toEqual([
+    expect([...bootstrapEntries(env, minted, () => KEY)]).toEqual([
       ...minted,
       ["SUMDOOR_ENCRYPTION_KEY", KEY],
     ]);
   });
 
-  test("[control:BOOTSTRAP-KEEP] leaves the encryption key that .env holds", () => {
-    const env = parseEnv("SUMDOOR_ENCRYPTION_KEY=mine\n");
+  test.each([
+    "SUMDOOR_ENCRYPTION_KEY=mine\n",
+    "export SUMDOOR_ENCRYPTION_KEY=mine\n",
+    "SUMDOOR_ENCRYPTION_KEY = mine\n",
+    "  SUMDOOR_ENCRYPTION_KEY=mine\n",
+    "SUMDOOR_ENCRYPTION_KEY=mine\r\n",
+  ])("[control:BOOTSTRAP-KEEP] leaves the encryption key that .env holds as %j", (env) => {
     expect([...bootstrapEntries(env, minted, () => KEY)]).toEqual([...minted]);
   });
 });

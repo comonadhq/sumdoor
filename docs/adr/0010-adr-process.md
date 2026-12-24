@@ -425,7 +425,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 
 > **Note 2026-12-24, S0 — An encryption key in each local stack `.env` (#572).**
 > Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
-> `renderEnv` maps the example text, the lane, its ports and a key generator to `Rendered`, and `bootstrapEntries` maps the `.env` entries, the minted entries and a key generator to the entries to write, without I/O effects for a pure generator.
+> `renderEnv` maps the example text, the lane, its ports and a key generator to `Rendered`, and `bootstrapEntries` maps the `.env` text, the minted entries and a key generator to the entries to write, without I/O effects for a pure generator.
 > `tooling/stack/encryption-key.test.ts` is their compiled typed witness.
 > The selected model is `formal/stack-encryption-key/StackEncryptionKey.tla` with `formal/stack-encryption-key/StackEncryptionKey.cfg`, checking `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
 > `formal/stack-encryption-key/spec-drift.json` links the implementation controls.

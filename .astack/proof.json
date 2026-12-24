@@ -68,7 +68,7 @@
     },
     "objects": [
       {
-        "name": "EnvEntries",
+        "name": "EnvText",
         "link": {
           "path": "tooling/stack/render.ts",
           "symbol": "parseEnv"
@@ -109,7 +109,7 @@
       },
       {
         "name": "bootstrapEntries",
-        "from": "EnvEntries",
+        "from": "EnvText",
         "to": "BootstrapEntries",
         "link": {
           "path": "tooling/stack/render.ts",

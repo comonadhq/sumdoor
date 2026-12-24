@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { parseEnv as loadEnv } from "node:util";
 
 import {
   appPorts,
@@ -223,11 +224,11 @@ export function mintedEnv(status: ReadonlyMap<string, string>): Minted {
 }
 
 export function bootstrapEntries(
-  current: ReadonlyMap<string, string>,
+  current: string,
   minted: ReadonlyMap<string, string>,
   generateKey: () => string,
 ): ReadonlyMap<string, string> {
-  if ((current.get(ENCRYPTION_KEY) ?? "").trim() !== "") return minted;
+  if ((loadEnv(current)[ENCRYPTION_KEY] ?? "").trim() !== "") return minted;
   return new Map([...minted, [ENCRYPTION_KEY, generateKey()]]);
 }
 
@@ -270,7 +271,7 @@ async function bootstrapEnv(): Promise<number> {
   }
   writeFileSync(
     ".env",
-    setEnv(current, bootstrapEntries(old, minted.entries, generateEncryptionKey)),
+    setEnv(current, bootstrapEntries(current, minted.entries, generateEncryptionKey)),
   );
   return 0;
 }
