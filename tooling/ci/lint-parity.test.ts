@@ -9,6 +9,7 @@ import {
   type PackageLintScript,
   type PackageTypecheckScript,
 } from "./lint-parity";
+import { discoverTrackedFiles, discoverWorkspacePackages } from "./select-affected";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -112,11 +113,14 @@ describe("Bun + Oxlint single-pass lint parity", () => {
   test("[control:CI-TOOL-SINGLE-PASS] real repository runs bun fmt (with sortImports), bun check, and single-pass Oxlint with zero Biome leftovers", () => {
     const config = readCurrentLintConfig();
     expect(config.packageLintScripts.length).toBeGreaterThanOrEqual(15);
-    const typedPackages = ["apps/*", "packages/*", "tooling"].flatMap((workspace) => [
-      ...new Bun.Glob(`${workspace}/tsconfig.json`).scanSync({ cwd: ROOT }),
-    ]);
+    const tracked = discoverTrackedFiles(ROOT);
+    const packagesWithTypeScript = discoverWorkspacePackages(ROOT)
+      .filter(({ dir }) =>
+        tracked.some((file) => file.startsWith(`${dir}/`) && /\.tsx?$/.test(file)),
+      )
+      .map(({ dir }) => `${dir}/package.json`);
     expect(config.packageTypecheckScripts.map(({ packagePath }) => packagePath).sort()).toEqual(
-      typedPackages.map((path) => path.replace("tsconfig.json", "package.json")).sort(),
+      packagesWithTypeScript.sort(),
     );
     expect(checkLintConfig(config)).toEqual({
       ok: true,
