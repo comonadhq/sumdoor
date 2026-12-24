@@ -53,13 +53,15 @@ export type Person = {
   readonly jwt: string;
 };
 
+export type Home = { readonly homeCountry: string; readonly baseCurrency: string };
+
 export type FourDoors = {
   readonly call: (door: DoorName, call: Call) => Promise<Answer>;
   readonly cli: (
     bearer: string,
     argv: readonly string[],
   ) => Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>;
-  readonly mintPerson: (label: string, options?: { onboarded: boolean }) => Promise<Person>;
+  readonly mintPerson: (label: string, onboardedIn: Home | null) => Promise<Person>;
   readonly mintKey: (person: Person, scopes: readonly string[]) => Promise<string>;
   readonly close: () => Promise<void>;
 };
@@ -223,19 +225,19 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
   return {
     call: (door, call) => callOn[door](call),
     cli: (bearer, argv) => runCommand(bearer, argv),
-    mintPerson: async (label, { onboarded } = { onboarded: true }) => {
+    mintPerson: async (label, onboardedIn) => {
       const user = await mintUser(`${label}-${crypto.randomUUID()}@sumdoor.localhost`);
       const person = {
         user,
         spaceId: await spaceIdOf(database, user.id),
         jwt: await jwks.sign(user.id, "aal2"),
       };
-      if (onboarded) {
+      if (onboardedIn !== null) {
         dataOf(
           await onTrpc({
             bearer: person.jwt,
             procedure: "profile.update",
-            input: { homeCountry: "GB", baseCurrency: "GBP" },
+            input: onboardedIn,
           }),
         );
       }

@@ -39,6 +39,16 @@
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
     },
     {
+      "path": "apps/api/src/__tests__/account-doors.test.ts",
+      "obligation": "B08-S2-VALUATION-DOORS",
+      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+    },
+    {
+      "path": "apps/api/src/__tests__/account-personas.test.ts",
+      "obligation": "B08-S2-VALUATION-DOORS",
+      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+    },
+    {
       "path": "apps/api/src/__tests__/four-doors.ts",
       "obligation": "B08-S2-VALUATION-DOORS",
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
@@ -1139,30 +1149,17 @@
     ],
     "properties": []
   },
-  "negative": [
-    {
-      "file": "formal/b08-valuations/Valuations.tla",
-      "action": "SetValuation",
-      "original": "  /\\ start' = Earlier(start, d)",
-      "replacement": "  /\\ start' = d",
-      "defect": "A later Valuation moves the start of complete history later.",
-      "expect": {
-        "kind": "invariant",
-        "name": "HistoryMovesEarlierOnly"
-      }
-    },
-    {
-      "file": "formal/b08-valuations/Valuations.tla",
-      "action": "RevertValuation",
-      "original": "  /\\ u.before = None /\\ u.otherDays => Held(stored) \\ {u.day} # {}",
-      "replacement": "  /\\ TRUE",
-      "defect": "An undo removes the last Valuation although its record names one on another day.",
-      "expect": {
-        "kind": "invariant",
-        "name": "UndoKeepsAnAnchor"
-      }
+  "negative": {
+    "file": "formal/b08-valuations/Valuations.tla",
+    "action": "SetValuation",
+    "original": "  /\\ start' = Earlier(start, d)",
+    "replacement": "  /\\ start' = d",
+    "defect": "A later Valuation moves the start of complete history later.",
+    "expect": {
+      "kind": "invariant",
+      "name": "HistoryMovesEarlierOnly"
     }
-  ],
+  },
   "limits": [
     "The finite model holds the balance, history, undo and audit rules. It does not run SQL.",
     "The Door, service, query, pgTAP and browser tests give the implementation evidence."

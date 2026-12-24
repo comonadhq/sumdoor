@@ -9,6 +9,7 @@ import { VALUATIONS_READ } from "../services/ledger/valuations";
 import { dataOf, DOORS, type FourDoors, openFourDoors, type Person, refusalOf } from "./four-doors";
 import { asServiceRole, openDatabase, withPinnedDay } from "./harness";
 
+const HOME = { homeCountry: "GB", baseCurrency: "GBP" };
 const TODAY = "2026-06-15";
 const TOMORROW = "2026-06-16";
 const database = openDatabase();
@@ -24,7 +25,7 @@ const people: Person[] = [];
 const pinned = <T>(run: () => Promise<T>) => withPinnedDay(TODAY, run);
 
 async function person(label: string): Promise<Person> {
-  const minted = await doors.mintPerson(label);
+  const minted = await doors.mintPerson(label, HOME);
   people.push(minted);
   return minted;
 }
