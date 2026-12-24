@@ -24,7 +24,6 @@ import {
 const database = openDatabase();
 const HOME = { homeCountry: "GB", baseCurrency: "GBP" };
 const STALE = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
-const FORBIDDEN = { ok: false, refusal: { code: "FORBIDDEN" } } as const;
 
 const ACTIVITY = z.object({
   type: z.string(),
@@ -206,7 +205,7 @@ describe("the inverse operations [control:B10-S5-UNDO]", () => {
       events: [{ event: "category.deleted", undo: null }],
     });
     expect(await storedRow(made.id)).toBeUndefined();
-    expect(await asUser((db) => undoCategoryCreated(db, who.spaceId, undo))).toEqual(FORBIDDEN);
+    expect(await asUser((db) => undoCategoryCreated(db, who.spaceId, undo))).toEqual(STALE);
   });
 
   test("an update is undone while its fields still hold what it wrote, and restores a null", async () => {
@@ -247,6 +246,15 @@ describe("the inverse operations [control:B10-S5-UNDO]", () => {
     ).toEqual({ ok: false, refusal: { code: "CONFLICT", reason: "category_exists" } });
   });
 
+  test("an update of a Category that is gone is stale", async () => {
+    const { made } = await create({ name: "Updated then deleted" });
+    const { activities } = await run("update", { id: made.id, icon: "leaf" });
+    await run("delete", { id: made.id });
+    expect(await asUser((db) => undoCategoryUpdated(db, who.spaceId, activities[0]?.undo))).toEqual(
+      STALE,
+    );
+  });
+
   test("a delete is undone by the same row, slug and derived colour included, and once only", async () => {
     const { made } = await create({ name: "Before rename", flowTypeDefault: "fees_interest" });
     await run("update", { id: made.id, name: "Undo delete" });
@@ -273,16 +281,16 @@ describe("the inverse operations [control:B10-S5-UNDO]", () => {
     );
   });
 
-  test("an undo of another Space changes nothing", async () => {
+  test("an undo of another Space is stale and changes nothing", async () => {
     const { made, undo } = await create({ name: "Not yours" });
     const { activities } = await run("update", { id: made.id, name: "Still not yours" });
     const before = await storedRow(made.id);
     expect(await asUser((db) => undoCategoryCreated(db, other.spaceId, undo), other)).toEqual(
-      FORBIDDEN,
+      STALE,
     );
     expect(
       await asUser((db) => undoCategoryUpdated(db, other.spaceId, activities[0]?.undo), other),
-    ).toEqual(FORBIDDEN);
+    ).toEqual(STALE);
     expect(await storedRow(made.id)).toEqual(before);
   });
 

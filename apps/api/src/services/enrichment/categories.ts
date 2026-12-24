@@ -380,10 +380,14 @@ export async function deleteCategory(
   };
 }
 
+const STALE_FOR_UNDO: ReadonlySet<DoorError["code"]> = new Set(["FORBIDDEN", "BAD_REQUEST"]);
+
 function asUndo<Written extends { readonly ok: true; readonly events: readonly DomainEvent[] }>(
   written: Written | Refused,
 ): Written | Refused {
-  if (!written.ok) return written.refusal.code === "BAD_REQUEST" ? refused(UNDO_STALE) : written;
+  if (!written.ok) {
+    return STALE_FOR_UNDO.has(written.refusal.code) ? refused(UNDO_STALE) : written;
+  }
   return { ...written, events: written.events.map((event) => ({ ...event, undo: null })) };
 }
 
@@ -403,8 +407,7 @@ export async function undoCategoryUpdated(
 ): Promise<CategoryWritten> {
   const { categoryId, before, after } = UNDO_OF_UPDATE.parse(undo);
   const stored = await lockCategory(db, spaceId, categoryId);
-  if (stored === null) return NO_ROW;
-  if (differing(stored, after).length > 0) return refused(UNDO_STALE);
+  if (stored === null || differing(stored, after).length > 0) return refused(UNDO_STALE);
   return asUndo(await updateCategory(db, spaceId, categoryId, before));
 }
 
