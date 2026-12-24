@@ -1,17 +1,17 @@
 import { expect, test } from "bun:test";
 
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
+import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { I18nClientProvider } from "../../i18n/client-provider";
 import { FlowTypeChip } from "./flow-type-chip";
 import { FLOW_TYPES } from "./messages";
 
 const chipOf = (flowType: (typeof FLOW_TYPES)[number]) =>
   renderToStaticMarkup(
-    <I18nClientProvider locale="en-GB" messages={selectClientMessages(enGB)} strict={true}>
+    <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
       <FlowTypeChip flowType={flowType} />
-    </I18nClientProvider>,
+    </NextIntlClientProvider>,
   );
 
 test("[control:B10-S5-CHIP] each Flow type shows its own word and its own tone", () => {
