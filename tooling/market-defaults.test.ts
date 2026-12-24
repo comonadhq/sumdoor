@@ -22,7 +22,12 @@ const EXEMPT = [
 ].map((pattern) => new Bun.Glob(pattern));
 
 const QUOTES = ["'", '"', "`"];
-const DEFAULTS = ["GBP", "GB", ["Europe", "London"].join("/"), ["en", "GB"].join("-")];
+const DEFAULTS = [
+  ["G", "BP"].join(""),
+  ["G", "B"].join(""),
+  ["Europe", "London"].join("/"),
+  ["en-G", "B"].join(""),
+];
 const TAX_YEAR = ["6", "April"].join(" ");
 const TAX_YEAR_START = new RegExp(`(?<!\\d)${TAX_YEAR}`);
 const QUOTED = DEFAULTS.flatMap((value) => QUOTES.map((quote) => `${quote}${value}${quote}`));
@@ -69,6 +74,10 @@ describe("[control:B10-S2-MARKET-LITERALS] market defaults", () => {
   test("the first day of the GB tax year reds, and a later day that ends in the same digit passes", () => {
     expect(literalsIn(`starts on ${TAX_YEAR}`)).toEqual([TAX_YEAR]);
     expect(literalsIn(`due on 1${TAX_YEAR} or 2${TAX_YEAR}`)).toEqual([]);
+  });
+
+  test("this file holds no market literal of its own", () => {
+    expect(literalsIn(readFileSync(import.meta.path, "utf8"))).toEqual([]);
   });
 
   test("a longer word that holds a literal's letters passes", () => {
