@@ -513,6 +513,30 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(page.getByText("request-of-the-test")).toBeVisible();
   });
 
+  test("an Account with a Transaction says why its type cannot change", async ({
+    page,
+    mintedUser,
+  }) => {
+    const id = addAccount(mintedUser.id, { name: "Everyday" });
+    runPsql(
+      stack.dbUrl,
+      `INSERT INTO public.transactions (space_id, account_id, booked_date, amount_minor, currency, status)
+       SELECT space_id, id, date '2026-05-01', -100, 'GBP', 'posted' FROM public.accounts WHERE id = '${id}';`,
+    );
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    const sheet = sheetOf(page);
+    const type = sheet.getByRole("combobox", { name: "Type" });
+    await expect(type).toHaveAccessibleDescription(
+      "The type can change only while the account has no transactions or balances.",
+    );
+    await choose(page, type, "Liability");
+    await sheet.getByRole("button", { name: "Save changes" }).click();
+    await expect(sheet.getByRole("alert")).toHaveText(
+      "The type is fixed once the account has transactions or balances.",
+    );
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,

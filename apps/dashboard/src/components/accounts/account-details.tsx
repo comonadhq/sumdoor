@@ -168,7 +168,7 @@ export function AccountDetails({
               ? t("ledger.sheet.connectionFed")
               : hasValuations
                 ? t("ledger.sheet.classificationFixed")
-                : undefined
+                : t("ledger.sheet.classificationOpen")
           }
           value={classification}
           disabled={isFed || hasValuations}

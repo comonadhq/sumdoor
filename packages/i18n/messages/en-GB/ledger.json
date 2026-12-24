@@ -70,6 +70,7 @@
   "sheet": {
     "body": "See and change the details of this account.",
     "classificationFixed": "The type is fixed once the account has transactions or balances.",
+    "classificationOpen": "The type can change only while the account has no transactions or balances.",
     "connectionFed": "Your bank connection sets the name, kind and type of this account.",
     "connectionFedError": "A bank connection feeds this account, so only its Wallet and use can change.",
     "enabledHint": "An account that is not in use keeps its history and leaves your totals.",
