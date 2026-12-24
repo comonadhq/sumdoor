@@ -124,6 +124,31 @@ describe("gatewayProvider", () => {
     },
   );
 
+  test("prints nothing when the reply carries warnings", () => {
+    const body = {
+      ...reply('{"date":"Booked"}'),
+      warnings: [
+        { type: "other", message: "the reply names its model" },
+        { type: "deprecated", setting: "topK", message: "use topP" },
+      ],
+    };
+    const script = `
+      import { z } from "zod";
+      import { gatewayProvider } from "./gateway";
+      const fetch = async () => Response.json(${JSON.stringify(body)});
+      const provider = gatewayProvider({ apiKey: "key", models: { fast: "${MODEL_ID}" }, fetch });
+      const request = ${JSON.stringify(REQUEST)};
+      const schema = z.strictObject({ date: z.string() });
+      const result = await provider.extract({ role: "fast", schema, request });
+      process.stdout.write(JSON.stringify(result));
+    `;
+    const run = Bun.spawnSync([process.execPath, "-e", script], { cwd: import.meta.dir });
+    expect({ stdout: run.stdout.toString(), stderr: run.stderr.toString() }).toEqual({
+      stdout: '{"ok":true,"answer":{"date":"Booked"}}',
+      stderr: "",
+    });
+  });
+
   test("refuses a call that passes its time limit with unavailable", async () => {
     const { fetch } = stubFetch(
       ({ signal }) =>

@@ -122,6 +122,7 @@ export function gatewayProvider(settings: GatewaySettings): ExtractionProvider {
           output: Output.object<z.output<typeof schema>>({ schema }),
           timeout: settings.timeoutMs,
           telemetry: { isEnabled: false },
+          onWarning: () => undefined,
           providerOptions: gatewayOptions(),
         });
         return { ok: true, answer: output };
