@@ -8,7 +8,8 @@
     "apps/api/src/services/ledger/__tests__/valuations.test.ts",
     "apps/dashboard/src/components/accounts/accounts-table.test.tsx",
     "packages/db/src/queries/valuations.test.ts",
-    "tooling/boundaries.test.ts"
+    "tooling/boundaries.test.ts",
+    "tooling/runtime-imports.test.ts"
   ],
   "links": [
     {
@@ -50,6 +51,12 @@
       "criterion": "B08-S2-TODAY",
       "controls": [
         "B08-S2-TODAY"
+      ]
+    },
+    {
+      "criterion": "B08-S2-API-IMAGE",
+      "controls": [
+        "B08-S2-API-IMPORTS"
       ]
     },
     {

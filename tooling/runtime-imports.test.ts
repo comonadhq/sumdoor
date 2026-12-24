@@ -91,7 +91,7 @@ const findingsIn = (root: string) =>
   }));
 
 describe("the runtime imports of the API image", () => {
-  test("each package that the API installs in production declares what it imports", () => {
+  test("[control:B08-S2-API-IMPORTS] each package that the API installs in production declares what it imports", () => {
     const findings = findingsIn(ROOT);
     expect(findings.flatMap(({ undeclared }) => undeclared)).toEqual([]);
     expect(findings.map(({ name }) => name)).toContain("@sumdoor/i18n");

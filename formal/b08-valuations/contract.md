@@ -9,4 +9,5 @@
   - `[criterion:B08-S2-UNDO]`: `revertValuation` locks the Account and compares the stored Valuation with the `after` of the undo. It refuses to remove the last Valuation when the undo records one on another day (`UndoKeepsAnAnchor`). The model takes only an undo whose `after` still stands. It omits the refusal `undo_stale` of that comparison, and the control `B08-S2-UNDO-STALE` holds it.
   - `[criterion:B08-S2-KINDS]`: `accounts.kinds` names each kind through the read contracts of Access and Platform. The merge of B10/S2 brings those names, their seeds and their gates.
   - `[criterion:B08-S2-TODAY]`: the last day that a Valuation can have is `today()` in the time zone of the User. The merge of T31 brings that clock and its pins.
+  - `[criterion:B08-S2-API-IMAGE]`: each package that the API installs in production declares what its modules import at run time. `accounts.kinds` brought `packages/i18n` into that image. The model does not cover an install.
   - `[criterion:B08-S2-PAGE]`: a row of `components/accounts/registry.ts` renders in its own place, and a place with no row renders no element.

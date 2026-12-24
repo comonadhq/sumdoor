@@ -462,6 +462,8 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `apps/api/src/services/ledger/__tests__/valuations.test.ts` is its compiled typed witness.
 > The selected model is `formal/b08-valuations/Valuations.tla` with `formal/b08-valuations/Valuations.cfg`, checking `HistoryMovesEarlierOnly`, `CurrentFollowsLatest`, `UndoKeepsAnAnchor`, and `EachWriteIsAudited`.
 > `formal/b08-valuations/spec-drift.json` links the implementation controls.
+> `undeclaredImports` of `tooling/runtime-imports.test.ts` maps one package and its module files to the ordered imports that `packages/i18n/package.json`, or the manifest of another package, does not declare. Its one effect is the file read.
+> `REPO_INVARIANT_TESTS` of `tooling/ci/select-affected.ts` is a constant list, so CI selects that test on each change.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
 #### Implementation correspondence
