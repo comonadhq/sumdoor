@@ -12,10 +12,12 @@ import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { emitCommitted } from "../../api/emit-committed";
+import { sqlstateOf } from "../../api/errors";
 import type { UserPrincipal } from "../../api/resolve-principal";
 import { asService, serviceContextStatement } from "../../api/roles";
+import { captureUnhandledException } from "../../instrument";
 import { isValidCodeChallenge, verifyPkceS256 } from "../../utils/pkce";
-import { assertEmittable, type DomainEvent, emit, type EnvelopedEvents } from "../emission";
+import { assertEmittable, type DomainEvent, type EnvelopedEvents } from "../emission";
 
 // Source: ADR 0011 D3–D4; DZ-78; DZ-81; B05 Contracts › OAuth AS.
 const NON_GRANTABLE_SCOPES: ReadonlySet<string> = new Set([
@@ -622,7 +624,13 @@ async function recordClientAuthorised(
     readonly requestId: string;
   },
 ): Promise<void> {
-  await asService(database, "read write", async (service) => {
+  const grant = {
+    clientId: input.clientId,
+    clientName: input.clientName,
+    scopes: input.scopes,
+    resource: input.resource,
+  };
+  const recorded = await asService(database, "read write", async (service) => {
     await lockClientGrant(service, input.clientId, input.userId, input.spaceId);
     const existing = await service.execute(sql`select 1 as found
       from private.platform_audit
@@ -631,14 +639,8 @@ async function recordClientAuthorised(
         and target_id = ${input.clientId}
         and space_id = ${input.spaceId}::uuid
       limit 1`);
-    if (existing.length > 0) return;
-    const payload = JSON.stringify({
-      event: "oauth.client_authorised",
-      clientId: input.clientId,
-      clientName: input.clientName,
-      scopes: input.scopes,
-      resource: input.resource,
-    });
+    if (existing.length > 0) return false;
+    const payload = JSON.stringify({ event: "oauth.client_authorised", ...grant });
     await service.execute(sql`select private.record_platform_operation(
       null,
       'oauth.authorize',
@@ -649,28 +651,24 @@ async function recordClientAuthorised(
       ${payload}::jsonb,
       ${input.requestId}
     )`);
-    await emit(
-      service,
+    return true;
+  });
+  if (!recorded) return;
+  await emitCommitted(database, serviceContextStatement(null), {
+    envelope: {
+      actorKind: "user",
+      actorId: input.userId,
+      spaceId: input.spaceId,
+      door: null,
+      correlationId: input.requestId,
+    },
+    events: [
       {
-        actorKind: "user",
-        actorId: input.userId,
-        spaceId: input.spaceId,
-        door: null,
-        correlationId: input.requestId,
+        event: "oauth.client_authorised",
+        keyParts: [input.clientId, "oauth.client_authorised"],
+        payload: grant,
       },
-      [
-        {
-          event: "oauth.client_authorised",
-          keyParts: [input.clientId, "oauth.client_authorised"],
-          payload: {
-            clientId: input.clientId,
-            clientName: input.clientName,
-            scopes: input.scopes,
-            resource: input.resource,
-          },
-        },
-      ],
-    );
+    ],
   });
 }
 
@@ -759,15 +757,18 @@ export async function decideAuthorization(
       resource: preview.resource,
       requestId: safeRequestId,
     });
-  } catch {
+  } catch (error) {
+    const sqlstate = sqlstateOf(error);
     console.error(
       JSON.stringify({
         level: "error",
         event: "oauth_audit_emit_failed",
         requestId: safeRequestId,
         clientId: preview.client.clientId,
+        sqlstate,
       }),
     );
+    captureUnhandledException(error, { requestId: safeRequestId, sqlstate });
   }
 
   const redirect = new URL(preview.client.redirectUri);

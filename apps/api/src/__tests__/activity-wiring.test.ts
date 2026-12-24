@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, type Mock, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 
+import * as Sentry from "@sentry/bun";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -644,18 +645,20 @@ describe("the events of a privileged Door (T27)", () => {
 describe("the OAuth grant's events (T27)", () => {
   const clientId = `sumdoor_client_wiring_${crypto.randomUUID().slice(0, 8)}`;
 
-  beforeAll(() =>
+  const addClient = (id: string, scopes: readonly string[]) =>
     asServiceRole(
       database,
       sql`insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
-        values (${clientId}, 'Wiring Client', array[${REDIRECT_URI}]::text[], '{profile.read}', 'dcr')`,
-    ),
-  );
-  afterAll(() =>
-    asServiceRole(database, sql`delete from private.oauth_clients where client_id = ${clientId}`),
-  );
+        values (${id}, 'Wiring Client', array[${REDIRECT_URI}]::text[],
+          string_to_array(${scopes.join(" ")}, ' '), 'dcr')`,
+    );
+  const dropClient = (id: string) =>
+    asServiceRole(database, sql`delete from private.oauth_clients where client_id = ${id}`);
 
-  async function allow(requestId: string): Promise<string> {
+  beforeAll(() => addClient(clientId, ["profile.read"]));
+  afterAll(() => dropClient(clientId));
+
+  async function allow(requestId: string, client = clientId): Promise<string> {
     const res = await app.request("/oauth/authorize", {
       method: "POST",
       headers: {
@@ -664,7 +667,7 @@ describe("the OAuth grant's events (T27)", () => {
         "x-request-id": requestId,
       },
       body: JSON.stringify({
-        client_id: clientId,
+        client_id: client,
         redirect_uri: REDIRECT_URI,
         state: "wiring",
         code_challenge: computeS256Challenge(VERIFIER),
@@ -747,6 +750,70 @@ describe("the OAuth grant's events (T27)", () => {
     expect(await activitiesOf(owner.spaceId, "wiring-revoke-3")).toEqual([
       { ...revoked, ...byUser, door: "trpc", payload: grant },
     ]);
+  });
+
+  async function allowWhileRefusing(table: "activities" | "platform_audit") {
+    const client = `sumdoor_client_refused_${crypto.randomUUID().slice(0, 8)}`;
+    const requestId = `wiring-refused-${table}-${crypto.randomUUID()}`;
+    const [target, column] =
+      table === "activities"
+        ? [sql`public.activities`, sql`correlation_id`]
+        : [sql`private.platform_audit`, sql`request_id`];
+    const maintenance = openDatabase(loginAs("postgres", "postgres"));
+    const capture = spyOn(Sentry, "captureException").mockImplementation(() => "event-id");
+    await addClient(client, ["profile.read"]);
+    try {
+      await maintenance.execute(sql`alter table ${target} add constraint wiring_refuses_one_request
+        check (${column} <> ${sql.raw(`'${requestId}'`)}) not valid`);
+      errorLog.mockClear();
+      const code = await allow(requestId, client);
+      return { client, requestId, code, logged: loggedEvents(), captured: [...capture.mock.calls] };
+    } finally {
+      await maintenance.execute(
+        sql`alter table ${target} drop constraint if exists wiring_refuses_one_request`,
+      );
+      await maintenance.$client.end();
+      capture.mockRestore();
+      await dropClient(client);
+    }
+  }
+
+  test("an Allow whose Activity Postgres refuses keeps its platform_audit row and reports the failure", async () => {
+    const { client, requestId, code, logged, captured } = await allowWhileRefusing("activities");
+    expect(code).toStartWith("sumdoor_code_");
+    expect(await auditCount(requestId)).toBe(1);
+    expect(await activitiesOf(owner.spaceId, requestId)).toEqual([]);
+    expect(logged).toEqual([
+      {
+        level: "error",
+        event: "activity_emit_failed",
+        requestId,
+        spaceId: owner.spaceId,
+        events: ["oauth.client_authorised"],
+        sqlstate: "23514",
+      },
+    ]);
+    expect(captured).toEqual([[expect.any(Error), { tags: { requestId, sqlstate: "23514" } }]]);
+    expect(Bun.inspect(captured)).not.toContain(client);
+  });
+
+  test("an Allow whose platform_audit row Postgres refuses writes no Activity and reports the failure", async () => {
+    const { client, requestId, code, logged, captured } =
+      await allowWhileRefusing("platform_audit");
+    expect(code).toStartWith("sumdoor_code_");
+    expect(await auditCount(requestId)).toBe(0);
+    expect(await activitiesOf(owner.spaceId, requestId)).toEqual([]);
+    expect(logged).toEqual([
+      {
+        level: "error",
+        event: "oauth_audit_emit_failed",
+        requestId,
+        clientId: client,
+        sqlstate: "23514",
+      },
+    ]);
+    expect(captured).toEqual([[expect.any(Error), { tags: { requestId, sqlstate: "23514" } }]]);
+    expect(Bun.inspect(captured)).not.toContain(client);
   });
 });
 
