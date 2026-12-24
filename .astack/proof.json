@@ -187,6 +187,11 @@
       "path": "docs/product/blocks/B08.md",
       "obligation": "T31-TODAY-CLOCK",
       "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/dashboard/src/test/pinned-day.test.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     }
   ],
   "domain": {
@@ -360,8 +365,7 @@
     ],
     "omitted": [
       "The model holds no time zone. today.test.ts proves the date at fixed instants in five zones.",
-      "read-contracts.test.ts proves the row-level isolation of timeZone on Postgres. The model does not restate it.",
-      "The Playwright refusal has a command transcript in the PR and no test, because the e2e folder runs only with a lane stack."
+      "read-contracts.test.ts proves the row-level isolation of timeZone on Postgres. The model does not restate it."
     ]
   },
   "model": {
