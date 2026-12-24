@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "Point lint and format docs and formal review-loop R-scope at bun fmt, oxlint, and root config files",
-  "base": "0cf22a6a935f2aad4c62654f571b03403256afa6",
+  "base": "4696a659b372bb21d625f5d8288e5e9b432a3a39",
   "scope": [
     {
       "path": ".astack/proof.json",
