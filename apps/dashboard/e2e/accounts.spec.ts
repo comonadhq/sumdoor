@@ -342,6 +342,29 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "Everyday")).toBeVisible();
   });
 
+  test("only an Account kept by hand says that its history starts at the date", async ({
+    page,
+    mintedUser,
+  }) => {
+    const byHand = addAccount(mintedUser.id, { name: "By hand", manual: true });
+    const imported = addAccount(mintedUser.id, { name: "Imported", manual: false });
+    await signInWithLink(stack, page, mintedUser.email);
+    const form = sheetOf(page).locator('[data-slot="valuation-form"]');
+    const sentence = form.locator('[data-slot="history-start"]');
+
+    await page.goto(`/accounts?sheet=account&id=${byHand}`);
+    await form.getByLabel("Date").fill("2026-04-30");
+    await expect(sentence).toHaveText(
+      "History counts as complete from 30 Apr 2026. This start never moves later.",
+    );
+
+    await page.goto(`/accounts?sheet=account&id=${imported}`);
+    await form.getByLabel("Date").fill("2026-04-30");
+    await expect(form.getByLabel("Date")).toHaveValue("2026-04-30");
+    await expect(form.getByRole("alert")).toHaveCount(0);
+    await expect(sentence).toHaveCount(0);
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,
