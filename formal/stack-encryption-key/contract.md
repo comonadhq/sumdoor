@@ -6,7 +6,7 @@ Source: issue #572 and `docs/DEPLOYMENT.md` §5.5.
 
 - `[criterion:KEY-FORMAT]` `generateEncryptionKey` returns 32 random bytes as 64 lowercase hex characters.
 - `[criterion:LANE-KEY]` `renderEnv` writes one generated key into the `.env` of a lane. A second render writes a different key.
-- `[criterion:BOOTSTRAP-FILL]` `bootstrapEntries` adds a generated key when `.env` has no key or a blank key. `dev-bootstrap` then moves no file aside.
+- `[criterion:BOOTSTRAP-FILL]` `bootstrapEntries` adds a generated key when `.env` has no key or a blank key. This write alone moves no file aside.
 - `[criterion:BOOTSTRAP-KEEP]` `bootstrapEntries` leaves a key that `.env` holds, in each form that Bun loads.
 
 `RenderLane` corresponds to `renderEnv`. `BootstrapFill` and `BootstrapKeep` correspond to the two branches of `bootstrapEntries`.
