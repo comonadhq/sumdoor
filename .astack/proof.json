@@ -240,7 +240,7 @@
       {
         "concrete": {
           "path": "tooling/boundaries.test.ts",
-          "symbol": "collectServiceImports"
+          "symbol": "judgeServiceImport"
         },
         "modelAction": "ReportBreach"
       }

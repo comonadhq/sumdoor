@@ -665,7 +665,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-12-24, B07/S8 — Invariant suite, ledger seed, and `cross-context-via-contracts-only`.**
 > Source: B07/S8, #286 and `formal/b07-invariants-seed/contract.md`.
-> `judgeServiceImport` and `collectServiceImports` correspond to `AdmitImport` and `ReportBreach`, and preserve `CrossingsAreContracts` and `BreachesAreReported`.
+> `judgeServiceImport` corresponds to `AdmitImport` and `ReportBreach`, and preserves `CrossingsAreContracts` and `BreachesAreReported`.
 > The replay of `seed/lanes/a.sql` corresponds to `RunSeed`, and preserves `ReplayKeepsStoredRows`.
 > `formal/b07-invariants-seed/InvariantsSeed.tla`, `formal/b07-invariants-seed/InvariantsSeed.cfg`, and `formal/b07-invariants-seed/spec-drift.json` record the finite correspondence and controls.
 > `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
