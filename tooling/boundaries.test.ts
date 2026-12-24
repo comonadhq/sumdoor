@@ -1,5 +1,13 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
@@ -1264,6 +1272,137 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
   return violations;
 }
 
+const GLOBAL_TABLES = [
+  "institutions",
+  "provider_routes",
+  "cost_basis_rules",
+  "price_sources",
+  "fx_rates",
+  "currencies",
+  "countries",
+  "country_profiles",
+  "account_kind_labels",
+  "account_wrappers",
+  "tax_rules",
+  "credit_market_rules",
+  "student_loan_plans",
+  "import_presets",
+  "category_mappings",
+] as const;
+const MERCHANT_TABLE = /^merchants(?:_[a-z0-9_]+)?$/;
+const TABLES_WITH_SPACE_ROWS: ReadonlySet<string> = new Set([
+  "categories",
+  "securities",
+  "security_prices",
+]);
+const GLOBAL_WRITERS = /^apps\/api\/src\/services\/(?:platform\/|[^/]+\/jobs\/)/;
+const DRIZZLE_WRITES: ReadonlySet<string> = new Set(["insert", "update", "delete"]);
+const SQL_WRITE =
+  /\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+(?:only\s+)?(?:"?public"?\s*\.\s*)?"?([a-z_][a-z0-9_]*)"?/gi;
+const NAMES_A_SPACE = /\bspace_?id\b/i;
+const NAMES_NO_SPACE =
+  /\bspace_id\s+is\s+null\b|\bspaceId\s*:\s*null\b|\bisNull\(\s*[\w.]*\bspaceId\s*\)/i;
+
+const sqlNameOf = (camelCase: string) =>
+  camelCase.replace(/[A-Z]/g, (hump) => `_${hump.toLowerCase()}`);
+
+function globalWriteProblem(table: string, statement: string): string | null {
+  if (GLOBAL_TABLES.some((name) => name === table) || MERCHANT_TABLE.test(table)) {
+    return `writes the global table ${table}`;
+  }
+  if (!TABLES_WITH_SPACE_ROWS.has(table)) return null;
+  return NAMES_A_SPACE.test(statement) && !NAMES_NO_SPACE.test(statement)
+    ? null
+    : `writes ${table} and names no Space`;
+}
+
+function sourceSlice(content: string, node: AstNode): string {
+  return typeof node.start === "number" && typeof node.end === "number"
+    ? content.slice(node.start, node.end)
+    : "";
+}
+
+function sqlTextOf(
+  template: AstNode,
+  content: string,
+  imports: ReadonlyMap<string, ImportBinding>,
+): string {
+  const { quasis, expressions } = template;
+  if (!Array.isArray(quasis) || !Array.isArray(expressions)) return "";
+  return quasis
+    .map((quasi, index) => {
+      const cooked = isNode(quasi) && isNode(quasi.value) ? quasi.value.cooked : "";
+      const expression: unknown = expressions[index];
+      if (!isNode(expression)) return String(cooked);
+      const table = resolveCallee(expression, imports);
+      const isImported = table !== null && table.source !== null;
+      return `${String(cooked)}${isImported ? sqlNameOf(table.imported) : `\${${sourceSlice(content, expression)}}`}`;
+    })
+    .join("");
+}
+
+/** Enforces `globals-written-by-platform-or-jobs` over application code (context-map.md §5, model.md R8). */
+export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] {
+  const violations: string[] = [];
+  const files = ["apps", "packages"]
+    .map((root) => join(repoRoot, root))
+    .filter((root) => existsSync(root))
+    .flatMap((root) =>
+      readdirSync(root, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, "src")))
+        .flatMap((entry) =>
+          collectSourceFiles(join(root, entry.name, "src"), { includeTests: false }),
+        ),
+    );
+  for (const filePath of files) {
+    const file = relative(repoRoot, filePath).replaceAll("\\", "/");
+    if (GLOBAL_WRITERS.test(file)) continue;
+    const content = readFileSync(filePath, "utf8");
+    const parsed = parseModule(filePath, content);
+    if (parsed.errors.length > 0) {
+      violations.push(`${file}: cannot parse`);
+      continue;
+    }
+    const imports = collectImportBindings(parsed.program);
+    const parents = new Map<AstNode, AstNode>();
+    const report = (table: string, statement: string) => {
+      const problem = globalWriteProblem(table, statement);
+      if (problem !== null) violations.push(`${file}: ${problem}`);
+    };
+    const reportSql = (text: string) => {
+      for (const match of text.matchAll(SQL_WRITE)) report((match[1] ?? "").toLowerCase(), text);
+    };
+    walkAst(parsed.program, (node, { parent }) => {
+      if (parent !== null) parents.set(node, parent);
+      if (node.type === "TaggedTemplateExpression" && isNode(node.quasi)) {
+        reportSql(sqlTextOf(node.quasi, content, imports));
+      }
+      if (node.type !== "CallExpression" || !Array.isArray(node.arguments)) return;
+      const callee = unwrapExpression(node.callee);
+      if (!isNode(callee) || callee.type !== "MemberExpression") return;
+      const method = propertyName(callee.property, callee.computed === true);
+      const [argument]: unknown[] = node.arguments;
+      const text = stringLiteralValue(argument);
+      if (text !== null && (method === "raw" || method === "unsafe" || method === "execute")) {
+        reportSql(text);
+      }
+      if (method === null || !DRIZZLE_WRITES.has(method)) return;
+      const table = resolveCallee(argument, imports);
+      if (table === null || table.source === null) return;
+      let chain = node;
+      for (let above = parents.get(chain); above !== undefined; above = parents.get(chain)) {
+        const isSameChain =
+          (above.type === "MemberExpression" && above.object === chain) ||
+          (above.type === "CallExpression" && above.callee === chain);
+        if (!isSameChain) break;
+        chain = above;
+      }
+      report(sqlNameOf(table.imported), sourceSlice(content, chain));
+    });
+  }
+  return violations.sort();
+}
+
 describe("boundary rules (docs/product/domain/context-map.md §5)", () => {
   test("[control:B07-S4-BOUNDARY-MONEY] money-through-minor-units is green on packages/db/src/schema and reds on planted breaches", () => {
     expect(checkMoneyThroughMinorUnits(SCHEMA_DIR)).toEqual([]);
@@ -1431,6 +1570,66 @@ export const floats = [
       "bad.ts: forbidden Number() conversion in schema file",
       "bad.ts: forbidden new Number() conversion in schema file",
     ]);
+  });
+
+  test("[control:B10-S5-GLOBALS] globals-written-by-platform-or-jobs is green on the tree and reds on planted writes", () => {
+    expect(checkGlobalsWrittenByPlatformOrJobs(REPO_ROOT)).toEqual([]);
+
+    const drizzle = `import { categories, categoryMappings as map, fxRates } from "@sumdoor/db/schema";
+import * as schema from "@sumdoor/db";
+import { sql } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
+`;
+    const service = "apps/api/src/services";
+    const planted = plantFiles("sumdoor-globals-", {
+      [`${service}/enrichment/mappings.ts`]: `${drizzle}
+export const a = (db: Db) => db.insert(map).values({ provider: "ofx" });`,
+      [`${service}/enrichment/namespace.ts`]: `${drizzle}
+export const b = (db: Db) => db.update(schema.categoryMappings).set({ match: "exact" });`,
+      [`${service}/enrichment/statement.ts`]: `${drizzle}
+export const c = (db: Db) => db.execute(sql\`delete from public.category_mappings where id = \${1}\`);`,
+      [`${service}/enrichment/interpolated.ts`]: `${drizzle}
+export const d = (db: Db) => db.execute(sql\`insert into \${map} (provider) values ('ofx')\`);`,
+      [`${service}/enrichment/raw.ts`]: `${drizzle}
+export const e = (db: Db) => db.execute(sql.raw("update merchants set status = 'approved'"));`,
+      [`${service}/enrichment/tree.ts`]: `${drizzle}
+export const f = (db: Db) => db.update(categories).set({ icon: "x" }).where(eq(categories.id, "1"));
+export const g = (db: Db) => db.delete(categories).where(isNull(categories.spaceId));
+export const h = (db: Db) => db.execute(sql\`insert into categories (id, slug) values ('1', 'a')\`);
+export const i = (db: Db) => db.execute(sql\`update categories set icon = 'x' where space_id is null\`);`,
+      "packages/db/src/queries/rates.ts": `${drizzle}
+export const j = (db: Db) => db.insert(fxRates).values([]);`,
+      [`${service}/platform/rates.ts`]: `${drizzle}
+export const k = (db: Db) => db.insert(fxRates).values([]);`,
+      [`${service}/enrichment/jobs/daily.ts`]: `${drizzle}
+export const l = (db: Db) => db.insert(map).values([]);`,
+      [`${service}/enrichment/own.ts`]: `${drizzle}
+export const m = (db: Db, spaceId: string) =>
+  db.update(categories).set({ icon: "x" }).where(eq(categories.spaceId, spaceId));
+export const n = (db: Db, spaceId: string) =>
+  db.execute(sql\`insert into public.categories (id, space_id) values ('1', \${spaceId})\`);
+export const o = (db: Db) => db.select().from(map);
+export const p = new Set([1]).delete(1);`,
+      [`${service}/enrichment/seen.test.ts`]: `${drizzle}
+export const q = (db: Db) => db.insert(map).values([]);`,
+    });
+    const mappings = "writes the global table category_mappings";
+    const tree = `${service}/enrichment/tree.ts: writes categories and names no Space`;
+    expect(checkGlobalsWrittenByPlatformOrJobs(planted)).toEqual([
+      `${service}/enrichment/interpolated.ts: ${mappings}`,
+      `${service}/enrichment/mappings.ts: ${mappings}`,
+      `${service}/enrichment/namespace.ts: ${mappings}`,
+      `${service}/enrichment/raw.ts: writes the global table merchants`,
+      `${service}/enrichment/statement.ts: ${mappings}`,
+      tree,
+      tree,
+      tree,
+      tree,
+      "packages/db/src/queries/rates.ts: writes the global table fx_rates",
+    ]);
+    expect(readFileSync(CONTEXT_MAP, "utf8")).toMatch(
+      /\| `globals-written-by-platform-or-jobs` \|[^\n]*\| active · B10 \|/,
+    );
   });
 
   test("[control:B07-S4-BOUNDARY-PURE] pure-packages-have-no-io is green on packages/ledger and reds on planted breaches", () => {
