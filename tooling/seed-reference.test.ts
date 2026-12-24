@@ -87,7 +87,7 @@ const ZZ_CATEGORY = `
 `;
 
 describe("the committed seed files", () => {
-  test("equal what the reference files generate, and so does the newest seed migration", () => {
+  test("[control:B10-S2-SEED-DRIFT] equal what the reference files generate, and so does the newest seed migration", () => {
     expect(seedDrift(ROOT, committed.files)).toEqual([]);
   });
 
@@ -108,13 +108,13 @@ describe("the committed seed files", () => {
     expect(allStatements.join("\n")).not.toMatch(/\b(?:delete from|drop|alter|create|truncate)\b/i);
   });
 
-  test("name the records that generate no row", () => {
+  test("[control:B10-S2-VERIFIED-ONLY] name the records that generate no row", () => {
     expect(committed.skipped).toEqual(["categories.yaml: comunidad", "tax_rules.yaml: gb.jisa"]);
     expect(allStatements.join("\n")).not.toMatch(/comunidad|gb\.jisa/);
   });
 });
 
-describe("drift between the reference files and the generated SQL", () => {
+describe("[control:B10-S2-SEED-DRIFT-RED] drift between the reference files and the generated SQL", () => {
   test("planted: a reference file changed without regenerating reds both outputs", () => {
     const root = scratchRoot();
     edit(root, `${REFERENCE_DIR}/categories.yaml`, "Council tax", "Council Tax");
@@ -227,7 +227,7 @@ describe("writeSeed", () => {
   });
 });
 
-describe("what the generator refuses", () => {
+describe("[control:B10-S2-REFERENCE-REFUSED] what the generator refuses", () => {
   const CATEGORIES = "categories.yaml";
   const WRAPPERS = "account_wrappers.yaml";
   const PROFILES = "country_profiles.yaml";
@@ -526,25 +526,29 @@ describe(`the seeded rows of the database at ${DATABASE.host}`, () => {
     )),
   ];
 
-  test.each([...TABLES])("%s holds exactly the global rows the files generate", async (table) => {
-    const { rows, key } = expectedRows(table);
-    const actual = await owner.withRolledBackTransaction(async (tx) => {
-      const slugs = new Map(
-        (await globalRows(tx, "categories")).map(({ row }) => [row.id, row.slug ?? null]),
-      );
-      return (await globalRows(tx, table)).map(({ row }) => {
-        const { id: _id, space_id: _space, ...rest } = row;
-        for (const column of ["parent_id", "category_id"]) {
-          if (typeof rest[column] === "string") rest[column] = slugs.get(rest[column]) ?? "unknown";
-        }
-        return rest;
+  test.each([...TABLES])(
+    "[control:B10-S2-SEED-ROWS] %s holds exactly the global rows the files generate",
+    async (table) => {
+      const { rows, key } = expectedRows(table);
+      const actual = await owner.withRolledBackTransaction(async (tx) => {
+        const slugs = new Map(
+          (await globalRows(tx, "categories")).map(({ row }) => [row.id, row.slug ?? null]),
+        );
+        return (await globalRows(tx, table)).map(({ row }) => {
+          const { id: _id, space_id: _space, ...rest } = row;
+          for (const column of ["parent_id", "category_id"]) {
+            if (typeof rest[column] === "string")
+              rest[column] = slugs.get(rest[column]) ?? "unknown";
+          }
+          return rest;
+        });
       });
-    });
-    expect(rows.length).toBeGreaterThan(0);
-    expect(sorted(actual, key)).toEqual(rows);
-  });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(sorted(actual, key)).toEqual(rows);
+    },
+  );
 
-  test("a load changes no row, twice, beside Space Categories with the slugs of seeded ones", async () => {
+  test("[control:B10-S2-SEED-REPLAY] a load changes no row, twice, beside Space Categories with the slugs of seeded ones", async () => {
     await owner.withRolledBackTransaction(async (tx) => {
       await tx.execute(sql`insert into public.categories (space_id, parent_id, name) values
         (${spaceId}, null, 'Taxes'),

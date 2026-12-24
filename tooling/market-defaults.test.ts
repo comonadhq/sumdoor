@@ -50,7 +50,7 @@ const baseline = readFileSync(join(ROOT, BASELINE), "utf8")
   .split("\n")
   .filter((line) => line !== "");
 
-describe("market defaults", () => {
+describe("[control:B10-S2-MARKET-LITERALS] market defaults", () => {
   test("only the files of the baseline hold a market literal, and each of them still does", () => {
     expect(filesWithMarketLiteral()).toEqual(baseline.map((line) => line.split(" ")[0] ?? ""));
   });

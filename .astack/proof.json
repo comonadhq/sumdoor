@@ -1,35 +1,182 @@
 {
   "version": 1,
-  "change": "S0 pre-push guard against skip-CI directives in branch commit messages",
-  "base": "9ba0f545d912bab565056bd8bb9953da440f3cf1",
+  "change": "B10/S2 Market reference files, generated seeds, their drift and replay gates, and the market literal gate",
+  "base": "0cf22a6a935f2aad4c62654f571b03403256afa6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-HOOKS-CONFIG",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
     },
     {
-      "path": "tooling/ci/**",
-      "obligation": "CI-HOOKS-RUNTIME",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "path": "formal/b10-market-seeds/*",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
+    },
+    {
+      "path": "tooling/seed-reference.ts",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
+    },
+    {
+      "path": "tooling/seed-reference.test.ts",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
+    },
+    {
+      "path": "tooling/market-defaults.test.ts",
+      "obligation": "B10-S2-MARKET-LITERALS",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "tooling/market-defaults.baseline.txt",
+      "obligation": "B10-S2-MARKET-LITERALS",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
+    },
+    {
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
+    },
+    {
+      "path": "tooling/ci/*",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
+    },
+    {
+      "path": "tooling/package.json",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "packages/categories/**",
+      "obligation": "B10-S2-REFERENCE-REFUSED",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/reference/*",
+      "obligation": "B10-S2-REFERENCE-REFUSED",
+      "modelRefs": ["AdmittedOutputsEqualReference", "UnverifiedNeverSeeded"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/markets/*",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261224192000_seed_markets.sql",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/market_seeds.test.sql",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
+    },
+    {
+      "path": "apps/api/src/services/platform/*",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B10-S2-REFERENCE-REFUSED",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "docs/product/blocks/B10.md",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "docs/product/pending/alex-b10-s2-categories-seeds.md",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/lint-parity.ts",
-      "symbol": "checkLintConfig"
+      "path": "tooling/seed-reference.ts",
+      "symbol": "generate"
     },
-    "terms": ["Gate run"],
+    "terms": ["Category", "Category mapping", "Wrapper", "Tax year"],
     "invariants": [
       {
-        "name": "AdmittedSingleLinterAndFormatter",
-        "modelRef": "AdmittedSingleLinterAndFormatter"
+        "name": "AdmittedOutputsEqualReference",
+        "modelRef": "AdmittedOutputsEqualReference"
       },
       {
-        "name": "AdmittedNestedAndHooksParity",
-        "modelRef": "AdmittedNestedAndHooksParity"
+        "name": "DeployedRowsEqualReference",
+        "modelRef": "DeployedRowsEqualReference"
+      },
+      {
+        "name": "ReloadChangesNoRow",
+        "modelRef": "ReloadChangesNoRow"
+      },
+      {
+        "name": "UnverifiedNeverSeeded",
+        "modelRef": "UnverifiedNeverSeeded"
+      },
+      {
+        "name": "SpaceRowUntouched",
+        "modelRef": "SpaceRowUntouched"
       }
     ],
     "adrs": [
@@ -39,14 +186,13 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-oxlint-hooks/spec-drift.json",
+      "matrix": "formal/b10-market-seeds/spec-drift.json",
       "criteria": [
-        "CI-TOOL-SINGLE-PASS",
-        "CI-TOOL-STRICT-WARNINGS",
-        "CI-TOOL-PARITY",
-        "CI-HOOKS-CONFIG",
-        "CI-HOOKS-PARITY",
-        "CI-HOOKS-RUNTIME"
+        "B10-S2-SEED-DRIFT",
+        "B10-S2-SEED-REPLAY",
+        "B10-S2-VERIFIED-ONLY",
+        "B10-S2-REFERENCE-REFUSED",
+        "B10-S2-MARKET-LITERALS"
       ]
     }
   },
@@ -56,136 +202,154 @@
     },
     "objects": [
       {
-        "name": "LintConfigInput",
+        "name": "ReferenceInput",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigInput"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "ReferenceInput"
         }
       },
       {
-        "name": "LintConfigVerdict",
+        "name": "Generated",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigVerdict"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "Generated"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkLintConfig",
-        "from": "LintConfigInput",
-        "to": "LintConfigVerdict",
+        "name": "generate",
+        "from": "ReferenceInput",
+        "to": "Generated",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "generate"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on LintConfigVerdict, HooksConfigVerdict, and ordered violation arrays.",
+    "equality": "Structural equality on Generated: the ordered statements of each seed file, the parts and the problems.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ci/lint-parity.test.ts"
+    "typedWitness": "tooling/seed-reference.test.ts"
   },
   "abstraction": {
-    "hides": "Oxlint rule parity, Bun fmt import sorting ownership, Lefthook piped pre-commit checks, and React Doctor workspace scoping behind checkLintConfig and verifyHooksConfig.",
+    "hides": "File formats, the checks across the reference files, SQL literals, the parent order and the upsert of each seeded table, behind generate.",
     "callersKnow": [
-      "checkLintConfig admits the repo only when bun fmt owns formatting and import sorting, Oxlint owns single-pass linting with nested apps/jobs no-console, and Biome is fully removed.",
-      "verifyHooksConfig admits lefthook.yml only when pre-commit runs piped bun fmt, oxlint, and react-doctor across all four React workspaces and pre-push composes format, lint, and typecheck."
+      "generate returns every statement, or every problem and no statement.",
+      "A record keeps its key for life. A changed record changes its row in place through one new seed migration.",
+      "A record marked verified: false generates no row, and the generator names it."
     ],
-    "deletionTest": "Deleting checkLintConfig or verifyHooksConfig lets Biome leftovers return, lets apps/jobs drop no-console, or lets Lefthook pre-commit skip React Doctor or oxlint.",
+    "deletionTest": "Without seedDrift, a changed reference file or a missing seed migration merges, and the databases keep the earlier facts.",
     "alternatives": [
       {
-        "name": "Invoke react-doctor through bunx outside bun.lock",
-        "rejectedBecause": "Running an unlocked tool through bunx bypasses ADR 0001 D4's automated licence audit; declaring react-doctor@0.9.23 in root devDependencies with owner-approved dev-only EXCEPTIONS rows in tooling/licenses.ts keeps every hook dependency lockfile-pinned and audited."
+        "name": "Load the seed files from config.toml or the seed script",
+        "rejectedBecause": "Hosted databases receive migrations only, so the market rows would never reach staging or production (DS-91)."
       },
       {
-        "name": "Keep Biome 2.5.15 alongside bun fmt",
-        "rejectedBecause": "Biome 2.6.9 fails on Tailwind v4 @theme resets while Oxlint 1.96.0 (MIT) runs faster, requires no pin-back, and catches additional React and accessibility defects."
+        "name": "Write literal ids for global rows",
+        "rejectedBecause": "Each database gives its own ids, and every reader recognises a global row by its key (B10 Open question 52)."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "writeSeed"
         },
-        "modelAction": "AdmitOxlintToolchain"
+        "modelAction": "WriteSeed"
       },
       {
         "concrete": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "verifyHooksConfig"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "seedDrift"
         },
-        "modelAction": "RejectIncompleteToolchain"
+        "modelAction": "CheckDrift"
+      },
+      {
+        "concrete": {
+          "path": "tooling/seed-reference.ts",
+          "symbol": "statement"
+        },
+        "modelAction": "ApplyMigration"
       }
     ],
     "omitted": [
-      "react-doctor@0.9.23 uses --scope lines instead of --scope changed alongside --staged because react-doctor refuses --staged --scope changed."
+      "Row content, the bands, the hints and the sourced amounts. market_seeds.test.sql and the generator tests examine them directly."
     ]
   },
   "model": {
-    "module": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "config": "formal/ci-oxlint-hooks/OxlintHooks.cfg",
+    "module": "formal/b10-market-seeds/MarketSeeds.tla",
+    "config": "formal/b10-market-seeds/MarketSeeds.cfg",
     "dependencies": [],
-    "bounds": ["Five boolean toolchain predicates and one admission boolean."],
+    "bounds": [
+      "Two Category keys, two facts for each key, one record that starts unverified, and one Space row with the slug of a seeded Category."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"],
+    "invariants": [
+      "TypeOK",
+      "AdmittedOutputsEqualReference",
+      "DeployedRowsEqualReference",
+      "ReloadChangesNoRow",
+      "UnverifiedNeverSeeded",
+      "SpaceRowUntouched"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "action": "RejectIncompleteToolchain",
-    "original": "  /\\ admitted' = FALSE",
-    "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting an incomplete Oxlint or Lefthook configuration violates AdmittedSingleLinterAndFormatter and AdmittedNestedAndHooksParity.",
+    "file": "formal/b10-market-seeds/MarketSeeds.tla",
+    "action": "CheckDrift",
+    "original": "  /\\ admitted' = (seedFiles = Generated /\\ newestMigration = Generated)",
+    "replacement": "  /\\ admitted' = (seedFiles = Generated)",
+    "defect": "A drift gate that reads the seed files only admits regenerated files with no new seed migration.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedSingleLinterAndFormatter"
+      "name": "AdmittedOutputsEqualReference"
     }
   },
   "limits": [
-    "Finite model verifies toolchain and hook configuration invariants; runtime Oxlint, Bun fmt, and Lefthook checks execute on every commit and CI run."
+    "The finite model covers the order of edit, generation, drift check and migration for global rows. It does not read SQL.",
+    "PostgreSQL conflict handling, key resolution and the row content are verified by seed-reference.test.ts and market_seeds.test.sql on a local stack and in CI."
   ]
 }
