@@ -4,13 +4,18 @@ import { ACCOUNT_KINDS } from "@sumdoor/db/vocabularies";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { afterMutation } from "../api/after-mutation";
 import {
   ACCOUNT,
+  ACCOUNT_CREATE,
   ACCOUNTS_READ,
   changeAccount,
+  createManualAccount,
+  readAccounts,
   revertAccountChange,
 } from "../services/ledger/accounts";
 import { revertWalletChange, WALLET, WALLETS_READ } from "../services/ledger/wallets";
+import { createCallerFactory, router, spaceProcedure } from "../trpc/init";
 import {
   accountRowsOf,
   dataOf,
@@ -20,7 +25,7 @@ import {
   type Person,
   refusalOf,
 } from "./four-doors";
-import { asServiceRole, openDatabase } from "./harness";
+import { asServiceRole, contextFor, openDatabase, userPrincipal } from "./harness";
 
 const database = openDatabase();
 const NO_BALANCE = { state: "not_available", reason: "no_balance" };
@@ -688,7 +693,35 @@ describe("every mutation leaves an audit-band Activity after commit (I13)", () =
     }
   });
 
-  test("[control:B08-S1-ROLL-BACK] a mutation that rolls back leaves no Activity and no row", async () => {
+  test("[control:B08-S1-ROLL-BACK] a mutation that fails after its write and its events leaves no Activity and no row", async () => {
+    const who = await person("audit-rolled-back");
+    const seenBeforeFailure: string[] = [];
+    const doorsThatFail = createCallerFactory(
+      router({
+        createThenFail: spaceProcedure.input(ACCOUNT_CREATE).mutation(async ({ ctx, input }) => {
+          const made = await createManualAccount(ctx.db, ctx.principal.spaceId, input);
+          if (!made.ok) throw new Error("the fixture was refused");
+          afterMutation(ctx, made.events);
+          const { data } = await readAccounts(ctx.db, ctx.principal.spaceId);
+          seenBeforeFailure.push(...data.map(({ name }) => name));
+          await ctx.db.execute(sql`select pg_sleep(0.5)`);
+          throw new Error("after the event");
+        }),
+      }),
+    );
+    const caller = doorsThatFail({
+      ...contextFor(database, userPrincipal(who.user.id, who.spaceId, "aal2")),
+      requestId: "audit-rolled-back",
+    });
+    await expect(
+      caller.createThenFail({ name: "Never", kind: "checking", currency: "GBP" }),
+    ).rejects.toThrow("Internal error");
+    expect(seenBeforeFailure).toEqual(["Never"]);
+    expect(await activitiesOf(who, "audit-rolled-back")).toEqual([]);
+    expect(await accountRowsOf(database, who.spaceId)).toEqual([]);
+  });
+
+  test("a mutation that is refused leaves no Activity and no row", async () => {
     const who = await person("audit-refused");
     const answer = await doors.call("trpc", {
       bearer: who.jwt,
