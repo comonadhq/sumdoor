@@ -4,12 +4,18 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 
 import { createAccount } from "../../src/queries/accounts";
-import { createAttachment } from "../../src/queries/attachments";
+import {
+  createAttachment,
+  deleteAttachment,
+  getAttachmentById,
+  listAttachmentsByTransaction,
+} from "../../src/queries/attachments";
 import type { Db } from "../../src/queries/db";
 import { listSplitsByTransaction, replaceTransactionSplits } from "../../src/queries/splits";
 import {
   addTransactionTags,
   findOrCreateTagByName,
+  listTagsForTransaction,
   removeTransactionTags,
   setTransactionTags,
 } from "../../src/queries/tags";
@@ -19,7 +25,7 @@ import {
   searchTransactions,
   updateTransactions,
 } from "../../src/queries/transactions";
-import { transactions } from "../../src/schema";
+import { attachments, transactions, transactionSplits, transactionTags } from "../../src/schema";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../../src/test/roles";
 
 let helper: RoleTestDb;
@@ -68,6 +74,28 @@ function storedRow(tx: Db, id: string) {
   return tx.select().from(transactions).where(eq(transactions.id, id));
 }
 
+async function storedDetails(tx: Db, id: string) {
+  return {
+    transaction: await storedRow(tx, id),
+    tags: await tx.select().from(transactionTags).where(eq(transactionTags.transactionId, id)),
+    splits: await tx
+      .select()
+      .from(transactionSplits)
+      .where(eq(transactionSplits.transactionId, id))
+      .orderBy(transactionSplits.id),
+    attachments: await tx.select().from(attachments).where(eq(attachments.transactionId, id)),
+  };
+}
+
+async function readDetails(tx: Db, spaceId: string, id: string, attachmentId: string) {
+  return {
+    tags: (await listTagsForTransaction(tx, spaceId, id)).length,
+    splits: (await listSplitsByTransaction(tx, spaceId, id)).length,
+    attachments: (await listAttachmentsByTransaction(tx, spaceId, id)).length,
+    attachmentById: (await getAttachmentById(tx, spaceId, attachmentId))?.id ?? null,
+  };
+}
+
 describe("I14_no_resurrection", () => {
   test("a merged row is absent from the list, both searches and the read by id, and stays in the table", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
@@ -94,13 +122,45 @@ describe("I14_no_resurrection", () => {
     });
   });
 
-  test("[control:B07-S8-I14] no mutation query writes to a merged row or brings it back", async () => {
+  test("[control:B07-S8-I14] no mutation query writes to a merged row or brings it back, and its Tag, Splits and Attachment are hidden and stay in their tables", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const { spaceId } = personas.owner;
       const { winner, loser } = await insertDuplicates(tx);
       const { tag } = await findOrCreateTagByName(tx, spaceId, "I14 Tag");
+      const { tag: otherTag } = await findOrCreateTagByName(tx, spaceId, "I14 Other Tag");
+      await setTransactionTags(tx, spaceId, loser, [tag.id]);
+      await replaceTransactionSplits(tx, spaceId, loser, [
+        { amountMinor: -1_000 },
+        { amountMinor: -250 },
+      ]);
+      const created = await createAttachment(tx, spaceId, {
+        transactionId: loser,
+        path: `${spaceId}/i14-stored.pdf`,
+        kind: "receipt",
+      });
+      if (created === null) throw new Error("expected an Attachment on a visible Transaction");
+      const attachmentId = created.attachment.id;
+      expect(await readDetails(tx, spaceId, loser, attachmentId)).toEqual({
+        tags: 1,
+        splits: 2,
+        attachments: 1,
+        attachmentById: attachmentId,
+      });
+
       await tx.update(transactions).set({ mergedIntoId: winner }).where(eq(transactions.id, loser));
-      const before = await storedRow(tx, loser);
+      const before = await storedDetails(tx, loser);
+      expect(before).toMatchObject({
+        transaction: [{ id: loser, mergedIntoId: winner }],
+        tags: [{ tagId: tag.id }],
+        splits: [{ transactionId: loser }, { transactionId: loser }],
+        attachments: [{ id: attachmentId }],
+      });
+      expect(await readDetails(tx, spaceId, loser, attachmentId)).toEqual({
+        tags: 0,
+        splits: 0,
+        attachments: 0,
+        attachmentById: null,
+      });
 
       const update = await updateTransactions(tx, spaceId, {
         ids: [loser],
@@ -111,8 +171,8 @@ describe("I14_no_resurrection", () => {
       expect(
         await replaceTransactionSplits(tx, spaceId, loser, [{ amountMinor: -1_250 }]),
       ).toBeNull();
-      expect(await setTransactionTags(tx, spaceId, loser, [tag.id])).toBeNull();
-      expect((await addTransactionTags(tx, spaceId, [loser], [tag.id])).events).toEqual([]);
+      expect(await setTransactionTags(tx, spaceId, loser, [otherTag.id])).toBeNull();
+      expect((await addTransactionTags(tx, spaceId, [loser], [otherTag.id])).events).toEqual([]);
       expect((await removeTransactionTags(tx, spaceId, [loser], [tag.id])).events).toEqual([]);
       expect(
         await createAttachment(tx, spaceId, {
@@ -121,9 +181,12 @@ describe("I14_no_resurrection", () => {
           kind: "receipt",
         }),
       ).toBeNull();
+      expect(await deleteAttachment(tx, spaceId, attachmentId)).toBeNull();
+      expect(
+        await deleteAttachment(tx, spaceId, attachmentId, { transactionId: loser }),
+      ).toBeNull();
 
-      expect(await storedRow(tx, loser)).toEqual(before);
-      expect(await listSplitsByTransaction(tx, spaceId, loser)).toEqual([]);
+      expect(await storedDetails(tx, loser)).toEqual(before);
     });
   });
 
