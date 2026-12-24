@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { encryptionKeys, maskedEnv } from "../stack/fixture";
 import {
   type Bootstrap,
   bootstrapEnv,
@@ -40,6 +41,7 @@ describe("bun run dev-bootstrap", () => {
   test("run twice, starts the stack and each app once, writes .env and prints the URL map with a new sign-in link", () => {
     const { repo } = box;
     const pkg = `${repo.root}/packages/supabase`;
+    const env = join(repo.root, ".env");
     const first = box.run();
     expect(first).toEqual({
       exitCode: 0,
@@ -52,16 +54,35 @@ describe("bun run dev-bootstrap", () => {
       GENERATE_LINK,
     ]);
     expect(devCalls(repo)).toEqual(["dev|api", "dev|dashboard"]);
-    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(bootstrapEnv(box.supabase));
+    expect(maskedEnv(env)).toBe(bootstrapEnv(box.supabase));
     expect(readlinkSync(join(repo.root, "apps/api/.env"))).toBe("../../.env");
     expect(readlinkSync(join(repo.root, "apps/dashboard/.env"))).toBe("../../.env");
 
+    const keys = encryptionKeys(env);
     const second = box.run();
     expect(second).toEqual({ ...first, stdout: urlMap(box.supabase, "hash2") });
     expect(readdirSync(repo.root).filter((name) => name.startsWith(".env.bak-"))).toEqual([]);
     expect(devCalls(repo)).toEqual(["dev|api", "dev|dashboard"]);
-    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(bootstrapEnv(box.supabase));
+    expect(maskedEnv(env)).toBe(bootstrapEnv(box.supabase));
+    expect(encryptionKeys(env)).toEqual(keys);
   });
+
+  test.each([
+    ["no encryption key", (env: string) => env.replace(/^SUMDOOR_ENCRYPTION_KEY=.*\n/m, "")],
+    [
+      "a blank encryption key",
+      (env: string) => env.replace(/^(SUMDOOR_ENCRYPTION_KEY=).*$/m, "$1"),
+    ],
+  ])(
+    "[control:DEV-BOOTSTRAP-FILL] writes a key into an .env with %s and moves no file aside",
+    (_, without) => {
+      const env = join(box.repo.root, ".env");
+      writeFileSync(env, without(bootstrapEnv(box.supabase)));
+      expect(box.run().exitCode).toBe(0);
+      expect(maskedEnv(env)).toBe(bootstrapEnv(box.supabase));
+      expect(readdirSync(box.repo.root).filter((name) => name.startsWith(".env.bak-"))).toEqual([]);
+    },
+  );
 
   for (const [app, other] of [
     ["api", "dashboard"],
@@ -83,18 +104,22 @@ describe("bun run dev-bootstrap", () => {
     });
   }
 
-  test("moves an .env with other keys aside, keeps its other lines and rewrites the keys", () => {
+  test("[control:DEV-BOOTSTRAP-KEEP] moves an .env with other keys aside, keeps its other lines and rewrites the keys", () => {
     const env = join(box.repo.root, ".env");
-    writeFileSync(env, "SUPABASE_SECRET_KEY=stale\nAI_GATEWAY_API_KEY=kept\n");
+    writeFileSync(
+      env,
+      "SUPABASE_SECRET_KEY=stale\nSUMDOOR_ENCRYPTION_KEY=kept\nAI_GATEWAY_API_KEY=kept\n",
+    );
     expect(box.run().exitCode).toBe(0);
     const backups = readdirSync(box.repo.root).filter((name) => name.startsWith(".env.bak-"));
     expect(backups).toHaveLength(1);
     expect(readFileSync(join(box.repo.root, backups[0] ?? ""), "utf8")).toBe(
-      "SUPABASE_SECRET_KEY=stale\nAI_GATEWAY_API_KEY=kept\n",
+      "SUPABASE_SECRET_KEY=stale\nSUMDOOR_ENCRYPTION_KEY=kept\nAI_GATEWAY_API_KEY=kept\n",
     );
     expect(readFileSync(env, "utf8")).toBe(
       [
         "SUPABASE_SECRET_KEY=sb_secret_fixture",
+        "SUMDOOR_ENCRYPTION_KEY=kept",
         "AI_GATEWAY_API_KEY=kept",
         `SUPABASE_URL=${box.supabase}`,
         `NEXT_PUBLIC_SUPABASE_URL=${box.supabase}`,

@@ -1,35 +1,54 @@
 {
   "version": 1,
-  "change": "S0 pre-push guard against skip-CI directives in branch commit messages",
-  "base": "9ba0f545d912bab565056bd8bb9953da440f3cf1",
+  "change": "S0 encryption key in local stack .env files (#572)",
+  "base": "0cf22a6a935f2aad4c62654f571b03403256afa6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-HOOKS-CONFIG",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "obligation": "LANE-KEY",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     },
     {
-      "path": "tooling/ci/**",
-      "obligation": "CI-HOOKS-RUNTIME",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "path": "docs/**",
+      "obligation": "LANE-KEY",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
+    },
+    {
+      "path": "formal/stack-encryption-key/**",
+      "obligation": "KEY-FORMAT",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
+    },
+    {
+      "path": "tooling/scripts/**",
+      "obligation": "BOOTSTRAP-FILL",
+      "modelRefs": ["ToolAlwaysLeavesKey", "BootstrapKeepsHeldKey"]
+    },
+    {
+      "path": "tooling/stack/**",
+      "obligation": "LANE-KEY",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/lint-parity.ts",
-      "symbol": "checkLintConfig"
+      "path": "tooling/stack/render.ts",
+      "symbol": "renderEnv"
     },
-    "terms": ["Gate run"],
+    "terms": ["Stack", "Confirm token"],
     "invariants": [
       {
-        "name": "AdmittedSingleLinterAndFormatter",
-        "modelRef": "AdmittedSingleLinterAndFormatter"
+        "name": "ToolAlwaysLeavesKey",
+        "modelRef": "ToolAlwaysLeavesKey"
       },
       {
-        "name": "AdmittedNestedAndHooksParity",
-        "modelRef": "AdmittedNestedAndHooksParity"
+        "name": "RenderTakesFreshKey",
+        "modelRef": "RenderTakesFreshKey"
+      },
+      {
+        "name": "BootstrapKeepsHeldKey",
+        "modelRef": "BootstrapKeepsHeldKey"
       }
     ],
     "adrs": [
@@ -39,15 +58,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-oxlint-hooks/spec-drift.json",
-      "criteria": [
-        "CI-TOOL-SINGLE-PASS",
-        "CI-TOOL-STRICT-WARNINGS",
-        "CI-TOOL-PARITY",
-        "CI-HOOKS-CONFIG",
-        "CI-HOOKS-PARITY",
-        "CI-HOOKS-RUNTIME"
-      ]
+      "matrix": "formal/stack-encryption-key/spec-drift.json",
+      "criteria": ["KEY-FORMAT", "LANE-KEY", "BOOTSTRAP-FILL", "BOOTSTRAP-KEEP"]
     }
   },
   "category": {
@@ -56,136 +68,160 @@
     },
     "objects": [
       {
-        "name": "LintConfigInput",
+        "name": "EnvEntries",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigInput"
+          "path": "tooling/stack/render.ts",
+          "symbol": "parseEnv"
         }
       },
       {
-        "name": "LintConfigVerdict",
+        "name": "StackBases",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigVerdict"
+          "path": "tooling/stack/render.ts",
+          "symbol": "laneEnv"
+        }
+      },
+      {
+        "name": "Rendered",
+        "link": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "Rendered"
+        }
+      },
+      {
+        "name": "BootstrapEntries",
+        "link": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkLintConfig",
-        "from": "LintConfigInput",
-        "to": "LintConfigVerdict",
+        "name": "renderEnv",
+        "from": "StackBases",
+        "to": "Rendered",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/stack/render.ts",
+          "symbol": "renderEnv"
+        },
+        "effects": []
+      },
+      {
+        "name": "bootstrapEntries",
+        "from": "EnvEntries",
+        "to": "BootstrapEntries",
+        "link": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on LintConfigVerdict, HooksConfigVerdict, and ordered violation arrays.",
+    "equality": "Exact structural equality on the rendered text and on the ordered entries, for one given key generator.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/lint-parity.test.ts"
+    "typedWitness": "tooling/stack/encryption-key.test.ts"
   },
   "abstraction": {
-    "hides": "Oxlint rule parity, Bun fmt import sorting ownership, Lefthook piped pre-commit checks, and React Doctor workspace scoping behind checkLintConfig and verifyHooksConfig.",
+    "hides": "The name, the format and the source of the key, and the rule for when a local stack gets a new one.",
     "callersKnow": [
-      "checkLintConfig admits the repo only when bun fmt owns formatting and import sorting, Oxlint owns single-pass linting with nested apps/jobs no-console, and Biome is fully removed.",
-      "verifyHooksConfig admits lefthook.yml only when pre-commit runs piped bun fmt, oxlint, and react-doctor across all four React workspaces and pre-push composes format, lint, and typecheck."
+      "renderEnv always gives a lane .env a new key.",
+      "bootstrapEntries adds a key only when .env holds no key or a blank key."
     ],
-    "deletionTest": "Deleting checkLintConfig or verifyHooksConfig lets Biome leftovers return, lets apps/jobs drop no-console, or lets Lefthook pre-commit skip React Doctor or oxlint.",
+    "deletionTest": "Without bootstrapEntries, dev-bootstrap either leaves Confirm tokens without a key or replaces the key that encrypted local data.",
     "alternatives": [
       {
-        "name": "Invoke react-doctor through bunx outside bun.lock",
-        "rejectedBecause": "Running an unlocked tool through bunx bypasses ADR 0001 D4's automated licence audit; declaring react-doctor@0.9.23 in root devDependencies with owner-approved dev-only EXCEPTIONS rows in tooling/licenses.ts keeps every hook dependency lockfile-pinned and audited."
+        "name": "One fixed development key in .env.example",
+        "rejectedBecause": "ADR 0005 D6 and DEPLOYMENT §5.5 give each worktree a random value, and a committed key is a shared secret in Git."
       },
       {
-        "name": "Keep Biome 2.5.15 alongside bun fmt",
-        "rejectedBecause": "Biome 2.6.9 fails on Tailwind v4 @theme resets while Oxlint 1.96.0 (MIT) runs faster, requires no pin-back, and catches additional React and accessibility defects."
+        "name": "Keep the key of the previous lane .env on --force",
+        "rejectedBecause": "A lane .env is rendered and never copied. The backup file still holds the old key."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/stack/render.ts",
+          "symbol": "renderEnv"
         },
-        "modelAction": "AdmitOxlintToolchain"
+        "modelAction": "RenderLane"
       },
       {
         "concrete": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "verifyHooksConfig"
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
         },
-        "modelAction": "RejectIncompleteToolchain"
+        "modelAction": "BootstrapKeep"
       }
     ],
     "omitted": [
-      "react-doctor@0.9.23 uses --scope lines instead of --scope changed alongside --staged because react-doctor refuses --staged --scope changed."
+      "The entropy of randomBytes, the .env parser and the file writes are outside the model. Tests examine them."
     ]
   },
   "model": {
-    "module": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "config": "formal/ci-oxlint-hooks/OxlintHooks.cfg",
+    "module": "formal/stack-encryption-key/StackEncryptionKey.tla",
+    "config": "formal/stack-encryption-key/StackEncryptionKey.cfg",
     "dependencies": [],
-    "bounds": ["Five boolean toolchain predicates and one admission boolean."],
+    "bounds": ["Four numbered keys and one .env."],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"],
+    "invariants": ["TypeOK", "ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "action": "RejectIncompleteToolchain",
-    "original": "  /\\ admitted' = FALSE",
-    "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting an incomplete Oxlint or Lefthook configuration violates AdmittedSingleLinterAndFormatter and AdmittedNestedAndHooksParity.",
+    "file": "formal/stack-encryption-key/StackEncryptionKey.tla",
+    "action": "BootstrapKeep",
+    "original": "  /\\ key' = key\n",
+    "replacement": "  /\\ key' = next\n",
+    "defect": "dev-bootstrap replaces a key that .env holds, so local data encrypted with that key cannot be decrypted.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedSingleLinterAndFormatter"
+      "name": "BootstrapKeepsHeldKey"
     }
   },
   "limits": [
-    "Finite model verifies toolchain and hook configuration invariants; runtime Oxlint, Bun fmt, and Lefthook checks execute on every commit and CI run."
+    "The finite model examines when a key is written. It does not prove randomness or file writes."
   ]
 }

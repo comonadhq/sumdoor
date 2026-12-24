@@ -117,7 +117,9 @@ What is **not** automated:
 - Supabase Dashboard settings: Auth providers, MFA, spend cap, custom domain (RUNBOOK §supabase).
 - Auth email templates: pushed by an owner-run script with byte read-back.
 - DNS.
-- Fly, Vercel and Trigger secrets: set by the owner from §5.
+- Fly, Vercel and Trigger secrets: set by the owner from §5, before the deploy that first needs each one.
+  - The first deploy that carries B10/S5 needs `SUMDOOR_ENCRYPTION_KEY` on `sumdoor-api`. First run `fly secrets list -a sumdoor-api`. If it shows the name, stop: a new value makes stored ciphertext unreadable (§6).
+  - If it does not show the name, run `key=$(openssl rand -hex 32)`. Save the value in the offline escrow (RUNBOOK §backup), because Fly never shows it again. Then run `fly secrets set -a sumdoor-api --stage SUMDOOR_ENCRYPTION_KEY="$key"`. The next deploy applies it.
 - Salt Edge and Plaid dashboard registrations (RUNBOOK §saltedge, §plaid).
 
 ## 4. Hosted migrations rule
@@ -168,7 +170,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `SUPABASE_URL` | Yes | No | No | Fly secret | JWKS derivation; Storage base URL for signed URLs | B04 |
 | `SUPABASE_JWKS_URL` | Cond.: when `SUPABASE_URL` is not set | No | No | Fly secret | JWKS verification (DS-3) | B04 |
 | `SUPABASE_SECRET_KEY` | Cond.: Storage service operations only (`vault` signed upload/download URLs, `vault` logo-upload validation and the override write by `merchants_override` (B18/S5), `media` writes by the superadmin door, by `merchants_update` (B18/S4) and by `merchants.sync_logo` through `internalProcedure`, and Vault prefix deletes on erasure); never for auth users, which `private.erase_auth_user` deletes (DZ-81). A Door that needs it answers 503 when it is unset; boot never throws for it | Yes | No | Fly secret, Dashboard → API keys | bypasses RLS; never on Vercel or Trigger | B04 (`vault` from B19) |
-| `SUMDOOR_ENCRYPTION_KEY` | Yes | Yes | No | Fly secret, `openssl rand -hex 32` | AES-256-GCM for Provider credentials in `private.*` (the cipher in `apps/api/src/services/connections/credentials.ts`); decryption happens only here (ADR 0009) | B13 |
+| `SUMDOOR_ENCRYPTION_KEY` | Yes. The owner sets it before the first deploy that carries B10/S5 | Yes | No | Fly secret, `openssl rand -hex 32` (64 hex characters) | signs the Confirm token of each destructive Door (ADR 0006 D6, ADR 0011 D5): while it is unset or blank, such a Door answers 500 and changes nothing. Also AES-256-GCM for Provider credentials in `private.*` (the cipher in `apps/api/src/services/connections/credentials.ts`); decryption happens only here (ADR 0009) | B10/S5 (Confirm tokens) · B13 (Provider credentials) |
 | `SUMDOOR_ENCRYPTION_KEY_NEXT` | *planned*: present only during a rotation (§6) | Yes | No | Fly secret | the re-encrypt job writes with it while reads try both keys | B31 |
 | `INTERNAL_API_KEY` | Yes | Yes | No | Fly secret, `openssl rand -hex 32`; same value on Trigger | `internalProcedure` (`x-internal-key`) for jobs → api | B04 |
 | `SUMDOOR_API_URL` | Yes | No | No | `fly.toml [env]`, `https://api.sumdoor.com` | OAuth issuer and URLs, `.well-known/*`, MCP 401 `resource_metadata`, OpenAPI server URL | B05 |
@@ -284,7 +286,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | unset, so `/login` shows no provider button. The local Auth has no Google or Apple provider |
 | `SMTP_URL` | `smtp://127.0.0.1:54825` (Mailpit); carries notification email when `RESEND_API_KEY` is unset (DZ-76) |
 | `SUMDOOR_EMAIL_LINK_SECRET` | a per-worktree random value |
-| `SUMDOOR_ENCRYPTION_KEY` | a per-worktree random value |
+| `SUMDOOR_ENCRYPTION_KEY` | a per-worktree random value of 64 hex characters. `stack:new` writes a new one each time it renders a lane. `dev-bootstrap` writes one only when `.env` has none or a blank one |
 | `INTERNAL_API_KEY` | `local` |
 | `SUMDOOR_MODEL_FAST`, `SUMDOOR_MODEL_SMART` | `anthropic/claude-haiku-5.5`, `anthropic/claude-sonnet-5.5` (the production defaults) |
 | `AI_GATEWAY_API_KEY` | **unset** (the `fake` provider) |
