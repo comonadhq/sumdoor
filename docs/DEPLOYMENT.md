@@ -119,7 +119,7 @@ What is **not** automated:
 - DNS.
 - Fly, Vercel and Trigger secrets: set by the owner from §5, before the deploy that first needs each one.
   - The first deploy that carries B10/S5 needs `SUMDOOR_ENCRYPTION_KEY` on `sumdoor-api`. First run `fly secrets list -a sumdoor-api`. If it shows the name, stop: a new value makes stored ciphertext unreadable (§6).
-  - If it does not show the name, run `key=$(openssl rand -hex 32); echo "$key"`. Save the printed value in the owner's password manager, because Fly never shows it again. That copy is the escrow of RUNBOOK §backup until B31 fixes the store. Then run `fly secrets set -a sumdoor-api --stage SUMDOOR_ENCRYPTION_KEY="$key"`. The next deploy applies it.
+  - If it does not show the name, run `key=$(openssl rand -hex 32); echo "$key"`. Save the printed value in the owner's password manager, because Fly never shows it again. That copy is temporary. Keep it only until an offline copy of the key exists, because ADR 0009 D3 puts the escrow of this key offline. Then run `fly secrets set -a sumdoor-api --stage SUMDOOR_ENCRYPTION_KEY="$key"`. The next deploy applies it.
 - Salt Edge and Plaid dashboard registrations (RUNBOOK §saltedge, §plaid).
 
 ## 4. Hosted migrations rule
