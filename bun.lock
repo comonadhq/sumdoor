@@ -310,6 +310,7 @@
         "@sumdoor/api": "workspace:*",
         "@sumdoor/cli": "workspace:*",
         "@sumdoor/db": "workspace:*",
+        "@sumdoor/ledger": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
         "@sumdoor/supabase": "workspace:*",
         "@sumdoor/tsconfig": "workspace:*",
