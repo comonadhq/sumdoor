@@ -340,7 +340,10 @@ describe("the snapshot columns per persona (ADR 0009 D1)", () => {
       const row = booked("EUR", -1000, "2026-10-30");
 
       await tx.execute(rlsContextStatement(userPrincipal(theirs.userId, theirs.spaceId)));
-      expect(await fillAbsentSnapshots(tx, mine.spaceId, [id])).toEqual([]);
+      expect(await fillAbsentSnapshots(tx, mine.spaceId, [id])).toEqual({
+        events: [],
+        unconvertibleIds: [],
+      });
       expect(await snapshotBase(tx, mine.spaceId, row)).toEqual(NO_SNAPSHOT);
       await expect(resnapshotTransactions(tx, mine.spaceId, [id])).rejects.toThrow(
         `the Space has no Transaction ${id}`,
@@ -365,7 +368,7 @@ describe("the snapshot columns per persona (ADR 0009 D1)", () => {
       }
       const [mine = "", theirs = ""] = ids;
       await tx.execute(sql`select set_config('role', 'sumdoor_jobs', true)`);
-      expect(await fillAbsentSnapshots(tx, first.spaceId, ids)).toHaveLength(1);
+      expect((await fillAbsentSnapshots(tx, first.spaceId, ids)).events).toHaveLength(1);
       expect([await storedSnapshot(tx, mine), await storedSnapshot(tx, theirs)]).toEqual([
         inGbp(-800, "0.8000000000", "2026-10-30"),
         NO_SNAPSHOT,

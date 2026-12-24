@@ -42,6 +42,12 @@
       ]
     },
     {
+      "criterion": "B12-S2-UNCONVERTIBLE-ROW",
+      "controls": [
+        "B12-S2-UNCONVERTIBLE-ROW"
+      ]
+    },
+    {
       "criterion": "B12-S2-RETRY-TRIGGER",
       "controls": [
         "B12-S2-RETRY-TRIGGER"

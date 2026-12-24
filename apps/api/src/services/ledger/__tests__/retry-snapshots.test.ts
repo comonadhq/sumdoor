@@ -20,7 +20,10 @@ import { createJobDispatcher } from "../../jobs/dispatch";
 import { INLINE_BODIES } from "../../jobs/inline-bodies";
 import { resnapshotTransactions, snapshotBase, snapshotBaseOfRows } from "../fx";
 import { run as runRetry } from "../jobs/retry-snapshots";
-import { run as runRetrySpace } from "../jobs/retry-snapshots-space";
+import {
+  run as runRetrySpace,
+  UnconvertibleTransactionsError,
+} from "../jobs/retry-snapshots-space";
 import {
   insertRow,
   mintAccount,
@@ -39,6 +42,13 @@ const inGbp = (baseAmountMinor: number, fxRateDate: keyof typeof EUR_IN_GBP) => 
   fxRate: EUR_IN_GBP[fxRateDate],
   fxRateDate,
 });
+
+const GBP_1000_IN_JPY = {
+  baseAmountMinor: -2107,
+  baseCurrency: "JPY",
+  fxRate: "210.6980091149",
+  fxRateDate: "2026-10-30",
+} as const;
 
 let stores: FxStores;
 let owner: Database;
@@ -202,6 +212,58 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
       expect(new Set(events.map(([spaceId]) => spaceId))).toEqual(new Set([space.spaceId]));
     });
   }, 30_000);
+
+  describe("[control:B12-S2-UNCONVERTIBLE-ROW] a row whose amount in the Base currency is out of range", () => {
+    const unconvertible = {
+      id: "00000000-0000-4000-8000-0000000b1252",
+      amountMinor: -9_000_000_000_000_000,
+    };
+
+    async function mintedInJpy(tx: Transaction) {
+      const { spaceId } = await mintSpace(tx, "JPY");
+      const accountId = await mintAccount(tx, spaceId, "GBP");
+      const space = { spaceId, accountId, currency: "GBP" };
+      await insertRow(tx, { ...space, ...unconvertible });
+      return space;
+    }
+
+    test("stays blocked and fails the run by its id, and the row beside it takes its snapshot", async () => {
+      await stores.withRolledBack(async (tx) => {
+        const space = await mintedInJpy(tx);
+        const beside = await insertRow(tx, space);
+        const { ctx, events, logs } = retryRunIn(tx, "sumdoor_jobs", { healthy: [] });
+        const error = await runRetrySpace({ spaceId: space.spaceId }, ctx).catch(
+          (caught: unknown) => caught,
+        );
+        expect(await storedSnapshot(tx, beside)).toEqual(GBP_1000_IN_JPY);
+        expect(await storedSnapshot(tx, unconvertible.id)).toEqual(NO_SNAPSHOT);
+        expect(events.map(([, { payload }]) => payload.transactionId)).toEqual([beside]);
+        expect(error).toBeInstanceOf(UnconvertibleTransactionsError);
+        expect(error).toMatchObject({ transactionIds: [unconvertible.id] });
+        expect(logs).toEqual([
+          {
+            event: "ledger.retry_snapshots_space.failed",
+            ids: { spaceId: space.spaceId, filled: 1, failed: [unconvertible.id] },
+          },
+        ]);
+      });
+    });
+
+    test("stops no later chunk of the Space", async () => {
+      await stores.withRolledBack(async (tx) => {
+        const space = await mintedInJpy(tx);
+        await tx.execute(sql`insert into public.transactions
+            (space_id, account_id, currency, booked_date, amount_minor, status)
+          select ${space.spaceId}, ${space.accountId}, 'GBP', '2026-10-30', -n, 'posted'
+          from generate_series(1, 200) n`);
+        const { ctx, events } = retryRunIn(tx, "sumdoor_jobs", { healthy: [] });
+        await expect(runRetrySpace({ spaceId: space.spaceId }, ctx)).rejects.toThrow(
+          unconvertible.id,
+        );
+        expect(new Set(events.map(([, { payload }]) => payload.transactionId)).size).toBe(200);
+      });
+    }, 30_000);
+  });
 
   test("gives each seeded Transaction its four columns at its own date, and a second run changes nothing", async () => {
     await stores.withRolledBack(async (tx) => {
