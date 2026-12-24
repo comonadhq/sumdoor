@@ -10,7 +10,7 @@
   - `[criterion:B10-S5-AUDIT]`: each committed mutation leaves one audit-band Activity with its `undo` (`EachCommitIsAudited`).
   - `[criterion:B10-S5-UNDO]`: each inverse operation restores the earlier row, or refuses and changes nothing.
   - `[criterion:B10-S5-READ-BACK]`: a write on one Door reads back the same on all four.
-  - `[criterion:B10-S5-LIST-REACH]`: `seeded` splits the list in two parts that MCP returns in full.
+  - `[criterion:B10-S5-LIST-REACH]`: `seeded` splits the list in two parts. MCP returns each part up to its response limit, which holds the seeded Categories of one country.
   - `[criterion:B10-S5-ONE-400]`: each refused `parentId` answers one body.
   - `[criterion:B10-S5-ONE-403]`: a missing, a foreign and a seeded Category answer one body, and no row changes.
   - `[criterion:B10-S5-MAPPING-COUNTRY]`: the map row of the home country wins over the row for every market.

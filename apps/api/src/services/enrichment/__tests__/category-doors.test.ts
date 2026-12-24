@@ -13,8 +13,11 @@ import {
   type Person,
   refusalOf,
 } from "../../../__tests__/four-doors";
-import { asServiceRole, openDatabase } from "../../../__tests__/harness";
+import { asServiceRole, openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { buildRegistry } from "../../../api/registry";
+import { rlsContextStatement } from "../../../api/roles";
 import { MAX_LIST_RESPONSE_CHARS } from "../../../mcp/limits";
+import { appRouter } from "../../../trpc/routers/_app";
 import { CATEGORIES_READ, CATEGORY, type Category } from "../categories";
 
 const database = openDatabase();
@@ -77,6 +80,11 @@ async function seeded(slug: string): Promise<string> {
   );
   return z.object({ id: z.string() }).parse(row).id;
 }
+
+const LISTED = z.object({
+  data: z.array(CATEGORY),
+  meta: z.object({ truncated: z.literal(true), returnedItems: z.number() }).optional(),
+});
 
 describe("categories.list", () => {
   const namesIn = async (who: Person) => new Set((await listed(who)).map(({ name }) => name));
@@ -175,6 +183,43 @@ describe("categories.list", () => {
       ]);
     }
   });
+});
+
+test("past the MCP limit each part of the list is cut and says so, and REST gives it in full", async () => {
+  const OWN = 120;
+  const who = await person("own-limit");
+  const key = await doors.mintKey(who, ["all"]);
+  await database.transaction(async (tx) => {
+    await tx.execute(rlsContextStatement(userPrincipal(who.user.id, who.spaceId)));
+    await tx.execute(sql`insert into public.categories (space_id, name)
+      select ${who.spaceId}, 'Own Category number ' || n from generate_series(1, ${OWN}::int) n`);
+  });
+  for (const slug of ["estimated-tax", "hoa-dues", "property-tax"]) {
+    await created(who, { name: `Under ${slug}`, parentId: await seeded(slug) });
+  }
+  const listOver = async (door: "mcp" | "rest", isSeeded: boolean) =>
+    LISTED.parse(
+      dataOf(
+        await doors.call(door, {
+          bearer: key,
+          procedure: "categories.list",
+          input: { seeded: isSeeded },
+        }),
+      ),
+    );
+  for (const isSeeded of [true, false]) {
+    const cut = await listOver("mcp", isSeeded);
+    const full = await listOver("rest", isSeeded);
+    expect(cut.meta).toEqual({ truncated: true, returnedItems: cut.data.length });
+    expect(full.meta).toBeUndefined();
+    expect(cut.data).toEqual(full.data.slice(0, cut.data.length));
+    expect(cut.data.length).toBeLessThan(full.data.length);
+    expect(cut.data.length).toBeGreaterThan(80);
+  }
+  const list = buildRegistry(appRouter).find(({ path }) => path === "categories.list");
+  expect(list?.mcp?.description).toContain(
+    "holds about 100 Categories, and a truncated part has no next page",
+  );
 });
 
 describe("read-back on the four Doors", () => {

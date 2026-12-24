@@ -83,7 +83,7 @@
   {
     "name": "categories_list",
     "title": "List the Categories",
-    "description": "Lists the Category tree of the Space, each Category after its parent: the seeded Categories of the home country and the Space's own. A seeded Category cannot be changed. When the answer is truncated, call twice, with seeded true and with seeded false.",
+    "description": "Lists the Category tree of the Space, each Category after its parent: the seeded Categories of the home country and the Space's own. A seeded Category cannot be changed. When the answer is truncated, call twice, with seeded true and with seeded false. Each part holds about 100 Categories, and a truncated part has no next page, whatever its meta says.",
     "inputSchema": {
       "type": "object",
       "properties": {
