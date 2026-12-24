@@ -428,6 +428,26 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(amount).toHaveValue("12.50");
   });
 
+  test("the saved message leaves when the next Valuation is refused", async ({
+    page,
+    mintedUser,
+  }) => {
+    const id = addAccount(mintedUser.id, { name: "Everyday" });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    const form = sheetOf(page).locator('[data-slot="valuation-form"]');
+    const amount = form.getByLabel("Balance at the end of the day (GBP)");
+    await amount.fill("10");
+    await form.getByRole("button", { name: "Save Valuation" }).click();
+    await expect(form.getByRole("status")).toHaveText("Valuation saved.");
+    await amount.fill("ten");
+    await form.getByRole("button", { name: "Save Valuation" }).click();
+    await expect(form.getByRole("alert")).toHaveText(
+      "Enter an amount in GBP, for example 1,234.50.",
+    );
+    await expect(form.getByRole("status")).toHaveCount(0);
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,

@@ -54,6 +54,7 @@ export function ValuationForm({
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setValuation.reset();
     if (amountMinor === null) {
       setIsInvalid(true);
       return;
