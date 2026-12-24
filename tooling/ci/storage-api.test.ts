@@ -32,6 +32,8 @@ const STEPS = "    steps:\n";
 const RESET_STEP = "    - name: supabase db reset\n";
 const START_STEP = "    - name: supabase start with the Storage API\n";
 const PROBE_STEP = "    - name: Storage API answers\n";
+const URL_EXPORT = `        echo "SUPABASE_URL=$url" >> "$GITHUB_ENV"\n`;
+const KEY_EXPORT = `        echo "SUPABASE_SECRET_KEY=$key" >> "$GITHUB_ENV"\n`;
 
 function probeBeforeReset(action: string): string {
   const reset = action.indexOf(RESET_STEP);
@@ -65,6 +67,11 @@ describe("the Storage API in the gate jobs", () => {
     {
       defect: "an exclusion in a second --exclude",
       setupAction: swapped(REAL.setupAction, EXCLUDE, `-x storage-api ${EXCLUDE}`),
+      violations: ["setup-supabase must not exclude storage-api"],
+    },
+    {
+      defect: "an exclusion in a -x with no space",
+      setupAction: swapped(REAL.setupAction, EXCLUDE, `-xstorage-api ${EXCLUDE}`),
       violations: ["setup-supabase must not exclude storage-api"],
     },
     {
@@ -103,6 +110,40 @@ describe("the Storage API in the gate jobs", () => {
       violations: [
         "setup-supabase must read the vault bucket in each job and fail the job when it cannot",
       ],
+    },
+    {
+      defect: "a start that hides its failure",
+      setupAction: swapped(REAL.setupAction, "vector,supavisor\n", "vector,supavisor || true\n"),
+      violations: [
+        "setup-supabase must start the stack in each job and fail the job when it cannot",
+      ],
+    },
+    {
+      defect: "a probe that hides its failure",
+      setupAction: swapped(REAL.setupAction, ".public == false'\n", ".public == false' || true\n"),
+      violations: [
+        "setup-supabase must read the vault bucket in each job and fail the job when it cannot",
+      ],
+    },
+    {
+      defect: "a probe that accepts an HTTP error",
+      setupAction: swapped(REAL.setupAction, "curl --fail ", "curl "),
+      violations: ["setup-supabase must read the vault bucket with curl --fail"],
+    },
+    {
+      defect: "a probe that accepts another bucket",
+      setupAction: swapped(REAL.setupAction, "jq -e ", "jq "),
+      violations: ["setup-supabase must check the vault bucket with jq -e"],
+    },
+    {
+      defect: "a probe that exports no URL",
+      setupAction: swapped(REAL.setupAction, URL_EXPORT, ""),
+      violations: ["setup-supabase must export SUPABASE_URL"],
+    },
+    {
+      defect: "a probe that exports no secret key",
+      setupAction: swapped(REAL.setupAction, KEY_EXPORT, ""),
+      violations: ["setup-supabase must export SUPABASE_SECRET_KEY"],
     },
     {
       defect: "no probe of the vault bucket",

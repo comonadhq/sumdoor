@@ -41,7 +41,13 @@ const REQUIRED: ReadonlySet<string> = new Set(["storage-api", "kong", "gotrue"])
 const FULL_START = /\bsupabase\s+start\b/g;
 const ANY_START = /\bsupabase\s+(?:db\s+)?start\b/;
 const RESET = /\bsupabase\s+db\s+reset\b/;
-const EXCLUDE_FLAG = /(?:^|\s)(?:--exclude|-x)[=\s]\s*(\S+)/g;
+const EXCLUDE_FLAG = /(?:^|\s)(?:--exclude[=\s]|-x=?)\s*(\S+)/g;
+const PROBE_PARTS = [
+  { part: /\bcurl\s[^|]*--fail(?=\s)/, duty: "read the vault bucket with curl --fail" },
+  { part: /\bjq\s+-e\s/, duty: "check the vault bucket with jq -e" },
+  { part: /\bSUPABASE_URL=.*>>\s*"\$GITHUB_ENV"/, duty: "export SUPABASE_URL" },
+  { part: /\bSUPABASE_SECRET_KEY=.*>>\s*"\$GITHUB_ENV"/, duty: "export SUPABASE_SECRET_KEY" },
+] as const;
 const DATABASE_TESTS = [
   /\bshard-tests\.ts\s+--run\s+--pool\s+db\b/,
   /\bbun run test(?![:\w-])/,
@@ -81,7 +87,9 @@ function exclusionViolations(run: string): readonly string[] {
 }
 
 function mandatoryViolations(purpose: string, step: Mapping): readonly string[] {
-  return step.if === EVERY_RUN && step["continue-on-error"] === undefined
+  return step.if === EVERY_RUN &&
+    step["continue-on-error"] === undefined &&
+    !runOf(step).includes("||")
     ? []
     : [`${SETUP} must ${purpose} in each job and fail the job when it cannot`];
 }
@@ -107,6 +115,9 @@ function setupViolations(text: string): readonly string[] {
       ? [`${SETUP} must read the vault bucket through the Storage API`]
       : [
           ...mandatoryViolations("read the vault bucket", probeStep),
+          ...PROBE_PARTS.filter(({ part }) => !part.test(runOf(probeStep))).map(
+            ({ duty }) => `${SETUP} must ${duty}`,
+          ),
           ...(probe < steps.findIndex((step) => RESET.test(runOf(step)))
             ? [`${SETUP} must read the vault bucket after supabase db reset`]
             : []),
