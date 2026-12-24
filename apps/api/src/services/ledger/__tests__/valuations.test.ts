@@ -4,6 +4,7 @@ import type { Db } from "@sumdoor/db/queries/db";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
 import { accounts, activities, transactions, valuations } from "@sumdoor/db/schema";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "@sumdoor/db/test/roles";
+import type { VALUATION_KINDS } from "@sumdoor/db/vocabularies";
 import { eq } from "drizzle-orm";
 
 import { withPinnedDay } from "../../../__tests__/harness";
@@ -33,7 +34,11 @@ type Bench = {
   readonly tx: Db;
   readonly spaceId: string;
   readonly accountId: string;
-  readonly write: (date: string, amountMinor: number, note?: string) => Promise<DomainEvent>;
+  readonly write: (
+    date: string,
+    amountMinor: number,
+    details?: { readonly kind?: (typeof VALUATION_KINDS)[number]; readonly note?: string },
+  ) => Promise<DomainEvent>;
   readonly revert: (event: DomainEvent) => ReturnType<typeof revertValuation>;
   readonly addFlow: (row: Partial<typeof transactions.$inferInsert>) => Promise<void>;
   readonly state: () => Promise<unknown>;
@@ -63,9 +68,9 @@ function onAccount(
         tx,
         spaceId,
         accountId,
-        write: async (date, amountMinor, note) => {
+        write: async (date, amountMinor, details) => {
           const value = { amountMinor, currency: "GBP" };
-          const set = { id: accountId, date, value, kind: "current_anchor", note };
+          const set = { id: accountId, date, value, kind: "current_anchor", ...details };
           const written = await setValuation(tx, spaceId, VALUATION_SET.parse(set));
           if (!written.ok) throw new Error(`refused: ${JSON.stringify(written.refusal)}`);
           const [event] = written.events;
@@ -91,9 +96,10 @@ function onAccount(
             .from(accounts)
             .where(eq(accounts.id, accountId));
           const { data } = await readValuations(tx, spaceId, accountId);
-          const held = data.valuations.map(({ date, value, note }) => [
+          const held = data.valuations.map(({ date, value, kind, note }) => [
             date,
             value.amountMinor,
+            kind,
             note,
           ]);
           return { ...account, held };
@@ -214,14 +220,19 @@ describe("the inverse of a Valuation", () => {
 
   test("restores the value, kind and note it replaced", async () => {
     await onAccount({}, async ({ write, revert, state }) => {
-      await write("2026-06-01", 500, "first");
+      await write("2026-06-01", 500, { kind: "opening_anchor", note: "first" });
       const before = await state();
-      const event = await write("2026-06-01", 700);
+      expect(before).toMatchObject({ held: [["2026-06-01", 500, "opening_anchor", "first"]] });
+      const event = await write("2026-06-01", 700, { kind: "reconciliation" });
       const reverted = await revert(event);
       expect(reverted).toMatchObject({
         ok: true,
         events: [
-          { event: "valuation.anchored", payload: { value: { amountMinor: 500 } }, undo: null },
+          {
+            event: "valuation.anchored",
+            payload: { value: { amountMinor: 500 }, kind: "opening_anchor" },
+            undo: null,
+          },
         ],
       });
       expect(await state()).toEqual(before);
@@ -241,7 +252,7 @@ describe("the inverse of a Valuation", () => {
   test("[control:B08-S2-UNDO-STALE] changes nothing after a later write to that day", async () => {
     await onAccount({}, async ({ write, revert, state }) => {
       const first = await write("2026-06-01", 500);
-      const second = await write("2026-06-01", 500, "a note");
+      const second = await write("2026-06-01", 500, { note: "a note" });
       const third = await write("2026-06-01", 700);
       const before = await state();
       expect(await revert(first)).toEqual(UNDO_STALE);
@@ -249,6 +260,16 @@ describe("the inverse of a Valuation", () => {
       expect(await state()).toEqual(before);
       expect(await revert(third)).toMatchObject({ ok: true });
       expect(await revert(third)).toEqual(UNDO_STALE);
+    });
+  });
+
+  test("changes nothing after a later write that gave the day another kind only", async () => {
+    await onAccount({}, async ({ write, revert, state }) => {
+      const event = await write("2026-06-01", 500, { kind: "current_anchor", note: "same" });
+      await write("2026-06-01", 500, { kind: "reconciliation", note: "same" });
+      const before = await state();
+      expect(await revert(event)).toEqual(UNDO_STALE);
+      expect(await state()).toEqual(before);
     });
   });
 
