@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b12-fx-rates-history/contract.md"
+  ],
+  "tests": [
+    "packages/ledger/src/fx/fx.test.ts",
+    "apps/api/src/services/fx/__tests__/fx.daily.test.ts",
+    "apps/api/src/services/fx/__tests__/rate-read.test.ts",
+    "tooling/seed-fx-rates.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B12-S1-CURRENCY-FRONTIER",
+      "controls": [
+        "B12-S1-CURRENCY-FRONTIER"
+      ]
+    },
+    {
+      "criterion": "B12-S1-CURRENCY-ISOLATION",
+      "controls": [
+        "B12-S1-CURRENCY-ISOLATION"
+      ]
+    },
+    {
+      "criterion": "B12-S1-CARRY",
+      "controls": [
+        "B12-S1-CARRY"
+      ]
+    },
+    {
+      "criterion": "B12-S1-RATE-READ",
+      "controls": [
+        "B12-S1-RATE-READ"
+      ]
+    },
+    {
+      "criterion": "B12-S1-SEED-RATES",
+      "controls": [
+        "B12-S1-SEED-RATES",
+        "B12-S1-SEED-OWN-PART"
+      ]
+    },
+    {
+      "criterion": "B12-S1-RUN-DAY",
+      "controls": [
+        "T31-FX-DAY"
+      ]
+    }
+  ],
+  "exemptions": []
+}

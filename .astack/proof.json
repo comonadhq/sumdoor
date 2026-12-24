@@ -1,219 +1,339 @@
 {
   "version": 1,
-  "change": "S0 T31 today() clock, SEEDED_TODAY pin, and Access timeZone read contract",
-  "base": "0cf22a6a935f2aad4c62654f571b03403256afa6",
+  "change": "B12/S1 FX rates history, per-currency backfill and carry, the rate read and the seeded rates, over the merged T31 clock",
+  "base": "44c9394154fbf903c610b4574bfc3b03167efde4",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
     },
     {
-      "path": "formal/t31-today-clock/*",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "formal/b12-fx-rates-history/*",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
     },
     {
-      "path": "apps/api/src/api/today.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "packages/supabase/supabase/schemas/26_fx_rates_history.sql",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/api/today.test.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "packages/supabase/supabase/migrations/20261224003000_fx_rates_history.sql",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "packages/supabase/supabase/tests/fx_rates_history.test.sql",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "packages/db/src/queries/fx_rates.ts",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/turbo.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "packages/db/src/queries/fx_rates.test.ts",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": ".env.example",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": ".github/workflows/check.yml",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "packages/ledger/package.json",
+      "obligation": "B12-S1-CARRY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "T31-HOSTED-UNPINNED",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "packages/ledger/src/fx/*",
+      "obligation": "B12-S1-CARRY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
-      "path": "packages/supabase/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "packages/supabase/src/index.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "apps/api/package.json",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "apps/api/src/services/fx/*.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "tooling/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/e2e/lane.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "apps/api/src/services/fx/__tests__/*",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
     },
     {
       "path": "apps/api/src/services/fx/jobs/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap"]
     },
     {
       "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency"]
     },
     {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "apps/api/src/services/jobs/dispatch.test.ts",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
       "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
       "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/seed-fx-rates.ts",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/seed-fx-rates.test.ts",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/package.json",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/ci/test-timings.json",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/c.sql",
+      "obligation": "B12-S1-SEED-RATES",
+      "modelRefs": ["WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+      "obligation": "B12-S1-CARRY",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "B12-S1-RATE-READ",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B12-S1-CARRY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/product/blocks/B12.md",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/product/pending/alex-b12-s1-fx-rates-history.md",
+      "obligation": "B12-S1-CURRENCY-FRONTIER",
+      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "formal/t31-today-clock/*",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/api/today.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/api/today.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/turbo.json",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": ".env.example",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": ".github/workflows/check.yml",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "packages/supabase/package.json",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "packages/supabase/src/index.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/ci/pinned-day.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "tooling/ci/pinned-day.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/dashboard/e2e/lane.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/dashboard/playwright.config.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/__tests__/harness.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/mcp/server.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
       "path": "apps/jobs/src/gated-cron.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
       "path": "formal/b05-mcp/spec-drift.json",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
       "path": "docs/product/blocks/B06.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
       "path": "docs/product/blocks/B08.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
     },
     {
       "path": "apps/dashboard/src/test/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "B12-S1-RUN-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/api/today.ts",
-      "symbol": "createToday"
+      "path": "packages/ledger/src/fx/rate-days.ts",
+      "symbol": "rateDaysToWrite"
     },
-    "terms": ["Gate run", "Space", "User"],
+    "terms": ["FX rate", "Effective date", "Base currency"],
     "invariants": [
       {
-        "name": "ProductionReadsClock",
-        "modelRef": "ProductionReadsClock"
+        "name": "LoadReachesEachCurrency",
+        "modelRef": "LoadReachesEachCurrency"
       },
       {
-        "name": "MalformedPinNeverAnswers",
-        "modelRef": "MalformedPinNeverAnswers"
+        "name": "WholeHistoryHasNoGap",
+        "modelRef": "WholeHistoryHasNoGap"
       },
       {
-        "name": "IgnoredPinReportedOnce",
-        "modelRef": "IgnoredPinReportedOnce"
+        "name": "NoRateAfterItsDay",
+        "modelRef": "NoRateAfterItsDay"
       }
     ],
     "adrs": [
@@ -223,13 +343,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/t31-today-clock/spec-drift.json",
+      "matrix": "formal/b12-fx-rates-history/spec-drift.json",
       "criteria": [
-        "T31-TODAY-CLOCK",
-        "T31-TIME-ZONE",
-        "T31-PINNED-DAY",
-        "T31-HOSTED-UNPINNED",
-        "T31-ONE-CLOCK"
+        "B12-S1-CURRENCY-FRONTIER",
+        "B12-S1-CURRENCY-ISOLATION",
+        "B12-S1-CARRY",
+        "B12-S1-RATE-READ",
+        "B12-S1-SEED-RATES",
+        "B12-S1-RUN-DAY"
       ]
     }
   },
@@ -239,162 +360,165 @@
     },
     "objects": [
       {
-        "name": "PinnedDaySources",
+        "name": "Publication",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDaySources"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "Publication"
         }
       },
       {
-        "name": "PinnedDayVerdict",
+        "name": "RateDay",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDayVerdict"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "RateDay"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyPinnedDay",
-        "from": "PinnedDaySources",
-        "to": "PinnedDayVerdict",
+        "name": "rateDaysToWrite",
+        "from": "Publication",
+        "to": "RateDay",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "verifyPinnedDay"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "rateDaysToWrite"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on PinnedDayVerdict, on ordered violation arrays, and on the YYYY-MM-DD strings that today() gives.",
+    "equality": "Exact structural equality on ordered RateDay arrays and on ten-decimal rate strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/pinned-day.test.ts"
+    "typedWitness": "packages/ledger/src/fx/fx.test.ts"
   },
   "abstraction": {
-    "hides": "The time-zone arithmetic, the precedence of the pin over the clock and the once-only error behind today(), and the reading of three pin sources behind verifyPinnedDay.",
+    "hides": "The calendar arithmetic, the test for a skipped day, the frontier of each currency and the two sources behind one run of fx.daily.",
     "callersKnow": [
-      "today(timeZone) gives YYYY-MM-DD, and takes Etc/UTC for a null zone.",
-      "Outside production SUMDOOR_TODAY is the day for every zone. In production it has no effect on the answer.",
-      "timeZone(db, spaceId) gives null for a User with no time zone and for a Space that the caller cannot see."
+      "rateDaysToWrite takes publications, the date of the run and one start date for each currency, and gives days in date order.",
+      "lookupRate gives a rate with its date, or null where a rate is missing.",
+      "fx.daily throws after its other currencies are stored, and the error names each currency or step that failed."
     ],
-    "deletionTest": "Without createToday each service computes a day from the clock, so a test against the seeded months changes its result each day. Without verifyPinnedDay the seeded day can move while CI keeps the old pin.",
+    "deletionTest": "Without rateDaysToWrite the daily load, the backfill and the seed generator each repeat the carry rule, and the seeded rows can differ from the rows of a run.",
     "alternatives": [
       {
-        "name": "Fall back to the clock on a malformed pin",
-        "rejectedBecause": "A typing error in .env would then give results that change each day, with no message."
+        "name": "One frontier for all currencies",
+        "rejectedBecause": "A currency that a backfill moves ahead would hide the later publications of the other currencies."
       },
       {
-        "name": "Refuse the pin at import in production",
-        "rejectedBecause": "A throw at import stops the API before it binds its port, and Fly reports only a health-check timeout (AGENTS.md §9)."
+        "name": "One ambient transaction for the run",
+        "rejectedBecause": "The error that names a failed currency would roll back each stored currency."
       },
       {
-        "name": "Set the pin for the whole production workflow",
-        "rejectedBecause": "The deploy jobs would then hold a pin that belongs to the gate jobs only."
+        "name": "Read each day from the ECB file only",
+        "rejectedBecause": "ADR 0012 D4 gives the daily load to Frankfurter v2, and one unreadable file would then stop the day's rates."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "backfillHistory"
         },
-        "modelAction": "AnswerPinned"
+        "modelAction": "BackfillCurrency"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "readStoredSpans"
         },
-        "modelAction": "RefuseMalformedPin"
+        "modelAction": "ReadFrontiers"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "loadPublications"
         },
-        "modelAction": "IgnorePin"
+        "modelAction": "WriteLaterDays"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "runFxDaily"
         },
-        "modelAction": "AnswerFromClock"
+        "modelAction": "FailLoad"
       }
     ],
     "omitted": [
-      "The model holds no time zone. today.test.ts proves the date at fixed instants in five zones.",
-      "read-contracts.test.ts proves the row-level isolation of timeZone on Postgres. The model does not restate it."
+      "The model holds publication days only. fx.test.ts proves the carried days.",
+      "The model holds one load at a time beside any backfill. fx.daily.test.ts overlaps two complete runs.",
+      "The T31 paths come from the merge of 992b3f27. formal/t31-today-clock holds their proof, and this change moves one of their test files."
     ]
   },
   "model": {
-    "module": "formal/t31-today-clock/PinnedDay.tla",
-    "config": "formal/t31-today-clock/PinnedDay.cfg",
+    "module": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+    "config": "formal/b12-fx-rates-history/FxRatesHistory.cfg",
     "dependencies": [],
-    "bounds": ["Two runtimes, three pin states and at most three calls of today() in one process."],
+    "bounds": [
+      "Three currencies, three publication days, one load, and a history file that is at most one day old."
+    ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "ProductionReadsClock",
-      "MalformedPinNeverAnswers",
-      "IgnoredPinReportedOnce"
+      "LoadReachesEachCurrency",
+      "WholeHistoryHasNoGap",
+      "NoRateAfterItsDay"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/t31-today-clock/PinnedDay.tla",
-    "action": "AnswerPinned",
-    "original": "  /\\ ~production\n",
-    "replacement": "",
-    "defect": "A clock that does not test the runtime answers the pinned day in production.",
+    "file": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+    "action": "WriteLaterDays",
+    "original": "d > frontier[c]",
+    "replacement": "d > MaxOf({frontier[q] : q \\in Currencies})",
+    "defect": "One frontier for all currencies loses the later days of each currency that did not move it.",
     "expect": {
       "kind": "invariant",
-      "name": "ProductionReadsClock"
+      "name": "LoadReachesEachCurrency"
     }
   },
   "limits": [
-    "The finite model checks the choice between the pin and the clock and the count of reports. It does not run TypeScript, SQL or GitHub Actions.",
-    "today.test.ts, read-contracts.test.ts and pinned-day.test.ts give the implementation evidence."
+    "The finite model checks which days a run stores for each currency. It does not run TypeScript, SQL or Trigger.dev.",
+    "fx.test.ts, fx.daily.test.ts, rate-read.test.ts and fx_rates_history.test.sql give the implementation evidence."
   ]
 }

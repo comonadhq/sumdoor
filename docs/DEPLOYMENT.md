@@ -374,7 +374,7 @@ The owner then checks the table below once per release that touches the surface.
 | `claude mcp add --transport http sumdoor https://api.sumdoor.com/mcp` → `/mcp` | sign-in completes; `tools/list` includes `profile_get`; the Claude.ai connector does the same |
 | `sumdoor auth login && sumdoor profile get --json` | the same profile, the same integers |
 | One Broadcast round-trip | a write in one browser tab appears in a second tab without reload |
-| Trigger `prod` | `fx.daily` ran since 17:30 CET and `max(fx_rates.date)` = the last ECB business day; no run older than its schedule |
+| Trigger `prod` | `fx.daily` ran since 17:30 CET, and the latest `date` of an `fx_rates` row with `provider = 'ecb'` is the last ECB business day; no run older than its schedule |
 | Resend inbound (from B19) | a test mail to the owner's `{slug}@inbox.sumdoor.com` becomes an Inbox item within 2 minutes |
 | Connection health (from B16) | every Connection `active`; the Salt Edge Test-status expiry and go-live gate dates shown |
 | Sentry / PostHog | one `API Request` event per probe; no new issue |

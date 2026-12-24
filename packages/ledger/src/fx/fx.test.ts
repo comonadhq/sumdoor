@@ -100,7 +100,7 @@ describe("rateDaysToWrite (ADR 0012 D4)", () => {
     ).toEqual(["2026-04-01 ecb GBP=0.87113", "2026-04-02 ecb GBP=0.87253 ISK=144.4"]);
   });
 
-  test("I10_missing_rate_blocks: runs on each day of a range write what one run at its end writes", () => {
+  test("[control:B12-S1-CARRY] I10_missing_rate_blocks: runs on each day of a range write what one run at its end writes", () => {
     const start = { GBP: "2026-04-01", ISK: "2026-04-01" };
     const daily: string[] = [];
     let nextStart = "2026-04-01";

@@ -31,7 +31,7 @@ async function withRates(run: (tx: Transaction) => Promise<void>): Promise<void>
   });
 }
 
-describe("lookupRate (I10, ADR 0003 D3, ADR 0012 D4)", () => {
+describe("[control:B12-S1-RATE-READ] lookupRate (I10, ADR 0003 D3, ADR 0012 D4)", () => {
   test.each([
     ["a stored pair", "EUR", "GBP", "2026-10-30", "0.8338000000", "2026-10-30"],
     ["the inverse of a stored pair", "GBP", "EUR", "2026-10-30", "1.1993283761", "2026-10-30"],
