@@ -3,7 +3,7 @@ import { crc32, inflateRawSync } from "node:zlib";
 import { isValidIsoCalendarDate } from "@sumdoor/jobs";
 import type { Publication } from "@sumdoor/ledger/fx";
 
-import { type FetchLike, publishedRate } from "./publication-rate";
+import { type FetchLike, publishedRate, requestSignal } from "./publication-rate";
 
 // Source: https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/
 export const ECB_HISTORY_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip";
@@ -102,7 +102,7 @@ export async function readEcbHistory(deps: {
   readonly signal: AbortSignal;
   readonly quotable: ReadonlySet<string>;
 }): Promise<EcbHistory> {
-  const response = await deps.fetch(ECB_HISTORY_URL, { signal: deps.signal });
+  const response = await deps.fetch(ECB_HISTORY_URL, { signal: requestSignal(deps.signal) });
   if (!response.ok) {
     throw new Error(`ECB history request failed with status ${response.status}`);
   }

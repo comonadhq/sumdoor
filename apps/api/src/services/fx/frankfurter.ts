@@ -2,7 +2,7 @@ import { isValidIsoCalendarDate } from "@sumdoor/jobs";
 import type { Publication } from "@sumdoor/ledger/fx";
 import { z } from "zod";
 
-import { type FetchLike, FX_BASE_CURRENCY, publishedRate } from "./publication-rate";
+import { type FetchLike, FX_BASE_CURRENCY, publishedRate, requestSignal } from "./publication-rate";
 
 // Source: https://api.frankfurter.dev/v2 (rates of the ECB, no key); docs/DEPLOYMENT.md §1.
 export const FRANKFURTER_V2_RATES_URL = "https://api.frankfurter.dev/v2/rates";
@@ -40,7 +40,7 @@ export function createFrankfurterClient(deps: {
   async function read(params: Readonly<Record<string, string>>): Promise<readonly Publication[]> {
     const query = new URLSearchParams({ base: FX_BASE_CURRENCY, providers: "ecb", ...params });
     const response = await deps.fetch(`${FRANKFURTER_V2_RATES_URL}?${query}`, {
-      signal: deps.signal,
+      signal: requestSignal(deps.signal),
     });
     if (!response.ok) {
       throw new Error(`Frankfurter v2 request failed with status ${response.status}`);

@@ -1,8 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import { csvFromZip, parseEcbHistory, readEcbHistory } from "../ecb-history";
 import { createFrankfurterClient } from "../frankfurter";
-import { quotableCurrencies } from "../publication-rate";
+import { type FetchLike, quotableCurrencies } from "../publication-rate";
 import { zipOf } from "./fake-ecb";
 
 const quotable = quotableCurrencies(["EUR", "XXX", "GBP", "IDR", "USD"]);
@@ -84,6 +84,48 @@ describe("the Frankfurter v2 client (ADR 0003 D3)", () => {
     ],
   ])("refuses an answer with %s", async (_name, body, message) => {
     await expect(clientOver(body).latest("2026-10-31")).rejects.toThrow(message);
+  });
+});
+
+describe("the limit of each request", () => {
+  const range = { from: "2026-10-29", to: "2026-10-30" };
+  const unanswered: FetchLike = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    });
+
+  test.each([
+    [
+      "the ECB history",
+      (caller: AbortSignal) => readEcbHistory({ fetch: unanswered, signal: caller, quotable }),
+    ],
+    [
+      "Frankfurter's latest publication",
+      (caller: AbortSignal) =>
+        createFrankfurterClient({ fetch: unanswered, signal: caller, quotable }).latest(range.to),
+    ],
+    [
+      "a range of Frankfurter",
+      (caller: AbortSignal) =>
+        createFrankfurterClient({ fetch: unanswered, signal: caller, quotable }).between(range),
+    ],
+  ])("ends %s after 60 s, or when the run stops", async (_name, request) => {
+    const limit = new AbortController();
+    const timeout = spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    try {
+      const timedOut = request(signal);
+      limit.abort(new Error("no answer in time"));
+      await expect(timedOut).rejects.toThrow("no answer in time");
+      expect(timeout.mock.calls).toEqual([[60_000]]);
+
+      timeout.mockReturnValue(new AbortController().signal);
+      const run = new AbortController();
+      const stopped = request(run.signal);
+      run.abort(new Error("the run stopped"));
+      await expect(stopped).rejects.toThrow("the run stopped");
+    } finally {
+      timeout.mockRestore();
+    }
   });
 });
 

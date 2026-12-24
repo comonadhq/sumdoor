@@ -2,6 +2,12 @@ import { fxRateToDriver } from "@sumdoor/db";
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
+const REQUEST_TIMEOUT_MS = 60_000;
+
+export function requestSignal(run: AbortSignal): AbortSignal {
+  return AbortSignal.any([run, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
+}
+
 // Source: ADR 0003 D3, ADR 0012 D4 (the ECB publishes units of a currency for one euro).
 export const FX_BASE_CURRENCY = "EUR";
 const UNASSIGNED_CURRENCY = "XXX";
