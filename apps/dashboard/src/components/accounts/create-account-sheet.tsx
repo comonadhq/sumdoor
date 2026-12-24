@@ -14,27 +14,22 @@ import { useTRPC } from "../../trpc/client";
 import { SheetLoading } from "../sheets/sheet-loading";
 import type { AccountKind } from "./door-types";
 import { Field, FormMessage, SelectField } from "./field";
-import {
-  HistoryStart,
-  isAfter,
-  LAST_DATE,
-  movesHistoryStart,
-  useCalendarDate,
-} from "./history-start";
+import { calendarDate, HistoryStart, isAfter, LAST_DATE, movesHistoryStart } from "./history-start";
 import { LoadFailed } from "./load-failed";
 import { refusalOf } from "./refusal";
+import { useMoneyFormat } from "./use-money-format";
 import { useWalletChoice, WalletField } from "./wallet-choice";
 
 export function CreateAccountSheet() {
   const t = useTranslations("ledger");
   const formId = useId();
   const copyLocale = useLocale();
-  const calendarDate = useCalendarDate();
   const trpc = useTRPC();
   const { closeWithCreated } = useSheet();
   const kinds = useQuery(trpc.accounts.kinds.queryOptions());
   const wallets = useQuery(trpc.wallets.list.queryOptions());
-  const options = useQuery(trpc.profile.options.queryOptions());
+  const { format, queries: formatQueries } = useMoneyFormat();
+  const [, options] = formatQueries;
   const createAccount = useMutation(trpc.accounts.createManual.mutationOptions());
   const wallet = useWalletChoice(null);
 
@@ -58,7 +53,7 @@ export function CreateAccountSheet() {
   const manual = isCash || wantsManual;
   const isTooLate = isAfter(openedAt, LAST_DATE);
   const startsHistory = manual && !isTooLate && movesHistoryStart(openedAt, null);
-  const queries = [kinds, wallets, options];
+  const queries = [kinds, wallets, ...formatQueries];
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -89,7 +84,7 @@ export function CreateAccountSheet() {
         <SheetTitle>{t("create.title")}</SheetTitle>
         <SheetDescription>{t("create.body")}</SheetDescription>
       </SheetHeader>
-      {queries.some(({ isLoadingError }) => isLoadingError) ? (
+      {format === null || queries.some(({ isLoadingError }) => isLoadingError) ? (
         <div className="px-6">
           <LoadFailed
             message={t("create.loadError")}
@@ -155,10 +150,14 @@ export function CreateAccountSheet() {
               hint={
                 isTooLate ? (
                   <p id={`${formId}-opened-hint`} role="alert" className="text-xs text-danger-ink">
-                    {t("valuation.dateTooLate", { date: calendarDate(LAST_DATE) })}
+                    {t("valuation.dateTooLate", { date: calendarDate(LAST_DATE, format.locale) })}
                   </p>
                 ) : startsHistory ? (
-                  <HistoryStart id={`${formId}-opened-hint`} date={openedAt} />
+                  <HistoryStart
+                    id={`${formId}-opened-hint`}
+                    date={openedAt}
+                    locale={format.locale}
+                  />
                 ) : undefined
               }
             >

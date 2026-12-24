@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { useTRPC } from "../../trpc/client";
 import type { Account, Valuation } from "./door-types";
 import { hasCurrency } from "./has-currency";
-import { useCalendarDate } from "./history-start";
+import { calendarDate } from "./history-start";
 import { LoadFailed } from "./load-failed";
 import { MoneyOrNa } from "./money-or-na";
 import type { MoneyFormat } from "./use-money-format";
@@ -29,7 +29,6 @@ export function ValuationSection({
 }) {
   const t = useTranslations();
   const trpc = useTRPC();
-  const calendarDate = useCalendarDate();
   const isFed = account.connectionId !== null;
   const read = useQuery(trpc.accounts.valuations.queryOptions({ id: account.id }));
 
@@ -68,7 +67,7 @@ export function ValuationSection({
               {read.data.data.valuations.map(({ date, value, kind, note }) => (
                 <li key={date} className="flex items-start justify-between gap-4 py-2 text-sm">
                   <div className="min-w-0">
-                    <p>{calendarDate(date)}</p>
+                    <p>{calendarDate(date, format.locale)}</p>
                     <p className="text-xs text-muted-foreground">{t(VALUATION_KIND_KEYS[kind])}</p>
                     {note === null ? null : (
                       <p className="text-xs text-muted-foreground wrap-anywhere">{note}</p>

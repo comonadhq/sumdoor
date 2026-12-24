@@ -11,7 +11,7 @@ import { useTRPC } from "../../trpc/client";
 import type { Account, AccountKind, Wallet } from "./door-types";
 import { Field, FormMessage, SelectField } from "./field";
 import { hasCurrency } from "./has-currency";
-import { useCalendarDate } from "./history-start";
+import { calendarDate } from "./history-start";
 import { MoneyOrNa } from "./money-or-na";
 import { refusalOf } from "./refusal";
 import type { MoneyFormat } from "./use-money-format";
@@ -42,7 +42,6 @@ export function AccountDetails({
   const t = useTranslations();
   const formId = useId();
   const trpc = useTRPC();
-  const calendarDate = useCalendarDate();
   const updateAccount = useMutation(trpc.accounts.update.mutationOptions());
   const toggleAccount = useMutation(trpc.accounts.update.mutationOptions());
   const valuations = useQuery(trpc.accounts.valuations.queryOptions({ id: account.id }));
@@ -111,12 +110,14 @@ export function AccountDetails({
           {account.manual ? t("ledger.sheet.manualYes") : t("ledger.sheet.manualNo")}
         </Fact>
         {account.openedAt === null ? null : (
-          <Fact term={t("ledger.field.openedAt")}>{calendarDate(account.openedAt)}</Fact>
+          <Fact term={t("ledger.field.openedAt")}>
+            {calendarDate(account.openedAt, format.locale)}
+          </Fact>
         )}
         <Fact term={t("ledger.field.historyFrom")}>
           {account.historyCompleteFrom === null
             ? t("ledger.sheet.notKnown")
-            : calendarDate(account.historyCompleteFrom)}
+            : calendarDate(account.historyCompleteFrom, format.locale)}
         </Fact>
       </dl>
 

@@ -1,11 +1,11 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 
-export function useCalendarDate() {
-  const format = useFormatter();
-  return (date: string) =>
-    format.dateTime(new Date(`${date}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
+export function calendarDate(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
 }
 
 export const LAST_DATE = "9999-12-31";
@@ -18,12 +18,19 @@ export function movesHistoryStart(date: string, historyCompleteFrom: string | nu
   return date !== "" && (historyCompleteFrom === null || date < historyCompleteFrom);
 }
 
-export function HistoryStart({ id, date }: { readonly id: string; readonly date: string }) {
+export function HistoryStart({
+  id,
+  date,
+  locale,
+}: {
+  readonly id: string;
+  readonly date: string;
+  readonly locale: string;
+}) {
   const t = useTranslations("ledger");
-  const calendarDate = useCalendarDate();
   return (
     <p id={id} data-slot="history-start" className="text-xs text-muted-foreground">
-      {t("historyStart", { date: calendarDate(date) })}
+      {t("historyStart", { date: calendarDate(date, locale) })}
     </p>
   );
 }

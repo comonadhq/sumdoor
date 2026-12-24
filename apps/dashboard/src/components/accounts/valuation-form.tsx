@@ -10,7 +10,7 @@ import { useTRPC } from "../../trpc/client";
 import { minorFromInput } from "./amount-input";
 import type { Account, Valuation } from "./door-types";
 import { Field, FormMessage, SelectField } from "./field";
-import { HistoryStart, isAfter, movesHistoryStart, useCalendarDate } from "./history-start";
+import { calendarDate, HistoryStart, isAfter, movesHistoryStart } from "./history-start";
 import type { MoneyFormat } from "./use-money-format";
 
 const EXAMPLE_AMOUNT = 1234.5;
@@ -27,7 +27,6 @@ export function ValuationForm({
   const t = useTranslations("ledger.valuation");
   const formId = useId();
   const trpc = useTRPC();
-  const calendarDate = useCalendarDate();
   const setValuation = useMutation(trpc.accounts.setValuation.mutationOptions());
 
   const [chosenDate, setChosenDate] = useState<string | null>(null);
@@ -41,9 +40,9 @@ export function ValuationForm({
   const date = chosenDate ?? asOf;
   const earliest = manual ? null : historyCompleteFrom;
   const dateProblem = isAfter(date, asOf)
-    ? t("dateTooLate", { date: calendarDate(asOf) })
+    ? t("dateTooLate", { date: calendarDate(asOf, format.locale) })
     : earliest !== null && date !== "" && date < earliest
-      ? t("dateTooEarly", { date: calendarDate(earliest) })
+      ? t("dateTooEarly", { date: calendarDate(earliest, format.locale) })
       : null;
   const amountMinor = minorFromInput(amount, format.locale, exponent);
   const isAmountRefused = isInvalid && amountMinor === null;
@@ -89,7 +88,7 @@ export function ValuationForm({
               {dateProblem}
             </p>
           ) : startsHistory ? (
-            <HistoryStart id={`${formId}-date-hint`} date={date} />
+            <HistoryStart id={`${formId}-date-hint`} date={date} locale={format.locale} />
           ) : undefined
         }
       >
