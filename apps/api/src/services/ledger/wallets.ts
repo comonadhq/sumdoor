@@ -9,7 +9,7 @@ import {
 import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
-import { LEDGER_NAME, type Refused, UNDO_STALE } from "./accounts";
+import { LEDGER_NAME, type Refused, UNDO_STALE, withNullUndo } from "./accounts";
 
 export const WALLET = z.object({
   id: z.guid(),
@@ -68,5 +68,6 @@ export async function revertWalletChange(
   const stored = await lockWallet(db, spaceId, walletId);
   if (stored === null) return { ok: false, refusal: { code: "FORBIDDEN" } };
   if (stored.name !== after.name) return UNDO_STALE;
-  return upsertWallet(db, spaceId, { id: walletId, name: before.name });
+  const reverted = await upsertWallet(db, spaceId, { id: walletId, name: before.name });
+  return reverted.ok ? { ...reverted, events: withNullUndo(reverted.events) } : reverted;
 }

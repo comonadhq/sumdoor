@@ -8,15 +8,18 @@ import { eq } from "drizzle-orm";
 
 import {
   ACCOUNT_CREATE,
+  type AccountWritten,
   changeAccount,
   createManualAccount,
   readAccount,
   revertAccountChange,
 } from "../accounts";
 import { accountCount, linkCandidates } from "../read-contracts";
-import { readWallets, revertWalletChange, upsertWallet } from "../wallets";
+import { readWallets, revertWalletChange, upsertWallet, type WalletWritten } from "../wallets";
 
 const UNDO_STALE = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
+const undosOf = (written: AccountWritten | WalletWritten) =>
+  written.ok ? written.events.map(({ undo }) => undo) : written.refusal;
 const ROLES = ["authenticated", "sumdoor_service"] as const;
 type Role = (typeof ROLES)[number];
 
@@ -172,7 +175,8 @@ describe("the inverse of an update, run as the caller", () => {
         enabled: false,
       });
       if (!changed.ok) throw new Error("the change was refused");
-      await revertAccountChange(tx, spaceId, changed.events[0]?.undo);
+      const reverted = await revertAccountChange(tx, spaceId, changed.events[0]?.undo);
+      expect(undosOf(reverted)).toEqual([null]);
       expect(await readAccount(tx, spaceId, account.id)).toEqual(account);
     });
   });
@@ -185,7 +189,8 @@ describe("the inverse of an update, run as the caller", () => {
       const changed = await changeAccount(tx, spaceId, account.id, { walletId: null });
       if (!changed.ok) throw new Error("the change was refused");
       expect(changed.account.walletId).toBeNull();
-      await revertAccountChange(tx, spaceId, changed.events[0]?.undo);
+      const reverted = await revertAccountChange(tx, spaceId, changed.events[0]?.undo);
+      expect(undosOf(reverted)).toEqual([null]);
       expect(await readAccount(tx, spaceId, account.id)).toEqual(account);
     });
   });
@@ -221,7 +226,8 @@ describe("the inverse of an update, run as the caller", () => {
       const { wallet } = saved;
       const renamed = await upsertWallet(tx, spaceId, { id: wallet.id, name: "After" });
       if (!renamed.ok) throw new Error("the rename was refused");
-      await revertWalletChange(tx, spaceId, renamed.events[0]?.undo);
+      const reverted = await revertWalletChange(tx, spaceId, renamed.events[0]?.undo);
+      expect(undosOf(reverted)).toEqual([null]);
       expect(await readWallets(tx, spaceId)).toMatchObject({
         data: expect.arrayContaining([wallet]),
       });

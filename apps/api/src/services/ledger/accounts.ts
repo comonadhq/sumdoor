@@ -152,6 +152,9 @@ export type AccountWritten =
 
 const refused = (refusal: DoorError): Refused => ({ ok: false, refusal });
 
+export const withNullUndo = (events: readonly DomainEvent[]): readonly DomainEvent[] =>
+  events.map((event) => ({ ...event, undo: null }));
+
 export const UNDO_STALE = refused({ code: "CONFLICT", reason: "undo_stale" });
 
 function figure(
@@ -288,5 +291,6 @@ export async function revertAccountChange(
   const stored = await lockAccount(db, spaceId, accountId);
   if (stored === null) return refused({ code: "FORBIDDEN" });
   if (changeOf(stored, after).fields.length > 0) return UNDO_STALE;
-  return changeAccount(db, spaceId, accountId, before);
+  const reverted = await changeAccount(db, spaceId, accountId, before);
+  return reverted.ok ? { ...reverted, events: withNullUndo(reverted.events) } : reverted;
 }
