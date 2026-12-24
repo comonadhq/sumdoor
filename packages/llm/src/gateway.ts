@@ -27,6 +27,8 @@ export type GatewayModel =
   | { readonly ok: true; readonly model: ReturnType<GatewayProvider> }
   | { readonly ok: false; readonly refusal: "unavailable" };
 
+const BLANK_VERCEL_TOKEN = { "x-vercel-oidc-token": "" };
+
 const SDK_REJECTED_KEY_ERROR_NAMES: ReadonlySet<string> = new Set([
   "GatewayAuthenticationError",
   "GatewayError",
@@ -63,7 +65,8 @@ export function gatewayModel(settings: GatewaySettings, role: ModelRole): Gatewa
   const { apiKey, fetch } = settings;
   const modelId = settings.models[role];
   if (!isPresent(apiKey) || !isPresent(modelId)) return { ok: false, refusal: "unavailable" };
-  return { ok: true, model: createGateway({ apiKey, fetch })(modelId) };
+  const provider = createGateway({ apiKey, fetch, headers: BLANK_VERCEL_TOKEN });
+  return { ok: true, model: provider(modelId) };
 }
 
 function toMessagePart(part: ExtractionPart): TextPart | FilePart {

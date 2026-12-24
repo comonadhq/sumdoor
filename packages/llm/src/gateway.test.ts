@@ -51,6 +51,7 @@ const extract = (settings: Partial<GatewaySettings>) =>
 const savedEnv = {
   NODE_ENV: process.env.NODE_ENV,
   AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
+  VERCEL: process.env.VERCEL,
   VERCEL_OIDC_TOKEN: process.env.VERCEL_OIDC_TOKEN,
 };
 afterEach(() => {
@@ -86,6 +87,14 @@ describe("gatewayProvider", () => {
         gateway: { zeroDataRetention: true, only: ["anthropic", "claudeaws"] },
       },
     });
+  });
+
+  test("[control:T33-NO-VERCEL-TOKEN] sends no Vercel token beside the key on Vercel", async () => {
+    Object.assign(process.env, { VERCEL: "1", VERCEL_OIDC_TOKEN: "env-token" });
+    const { sent, fetch } = stubFetch(() => answered('{"date":"Booked"}'));
+    await extract({ fetch });
+    expect(sent[0]?.headers.get("authorization")).toBe("Bearer key");
+    expect(sent[0]?.headers.get("x-vercel-oidc-token")).toBe("");
   });
 
   test.each([
