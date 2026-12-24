@@ -95,8 +95,8 @@ On the **shared default stack, never** run `supabase db reset` or the `db:reset`
 
 | Persona | Who | Proves |
 |---|---|---|
-| `owner@sumdoor.localhost` | the owner's Space, onboarded GBP / GB / `en-GB` / `Europe/London` (D58). It has no Accounts yet. B07/S8 adds its Accounts and twelve months of synthetic Transactions in `seed/lanes/a.sql`, which every stack loads (DS-130) | ALLOW rows |
-| `other@sumdoor.localhost` | a second User with their own Space, onboarded EUR / DE / `de-DE` / `Europe/Berlin`. B07/S8 adds their three Accounts | DENY = absence |
+| `owner@sumdoor.localhost` | the owner's Space, onboarded GBP / GB / `en-GB` / `Europe/London` (D58). Its seven Accounts in GBP, EUR and USD, one Wallet and twelve months of synthetic Transactions (2025-11 to 2026-10) are in `seed/lanes/a.sql`, which every stack loads (DS-130) | ALLOW rows |
+| `other@sumdoor.localhost` | a second User with their own Space, onboarded EUR / DE / `de-DE` / `Europe/Berlin`, with three Accounts and one Transaction on each in `seed/lanes/a.sql` | DENY = absence |
 | `admin@sumdoor.localhost` | a User onboarded GBP / GB / `en-GB` / `Europe/London`, whose row is in `private.platform_admin` (`governance`). It has no TOTP factor, because the local `[auth.mfa.totp]` is off (DS-131) | FORBIDDEN below AAL2. The `(admin)` plane at AAL2 waits for a Session with `config.toml` in its Files to turn TOTP on and seed a verified factor (DS-131) |
 | `fresh@sumdoor.localhost` | signed up, not onboarded (`home_country`, `base_currency` and `onboarded_at` null; DZ-77); in `seed/screenshots.sql`; read-only, never written by a test | `/onboarding` screenshots |
 | `empty@sumdoor.localhost` | onboarded `US` / `USD` / `en-US` / `America/New_York`, no Accounts; in `seed/screenshots.sql`; read-only, never written by a test | empty-state screenshots on non-UK formats (`design-system.md` §4.1) |

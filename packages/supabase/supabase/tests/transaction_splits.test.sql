@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(52);
+select plan(54);
 
 select has_table('public', 'transaction_splits', 'public.transaction_splits exists');
 select columns_are(
@@ -229,6 +229,26 @@ select throws_ok(
   '23514', null,
   'I12_account_identity_and_currency: changing Transaction account_id and currency with Splits in the old currency is refused (23514)'
 );
+
+set local role sumdoor_jobs;
+select throws_ok(
+  $$ set constraints all deferred;
+     delete from public.transaction_splits where transaction_id = '31000000-0000-4000-8000-000000000002';
+     insert into public.transaction_splits (space_id, transaction_id, amount_minor, currency)
+     select space_id, '31000000-0000-4000-8000-000000000002', -500, 'USD' from p where who = 'a';
+     set constraints all immediate $$,
+  '23514', null,
+  'I12_account_identity_and_currency: sumdoor_jobs cannot store a Split in another currency than its Transaction (23514)'
+);
+select lives_ok(
+  $$ set constraints all deferred;
+     delete from public.transaction_splits where transaction_id = '31000000-0000-4000-8000-000000000002';
+     insert into public.transaction_splits (space_id, transaction_id, amount_minor, currency)
+     select space_id, '31000000-0000-4000-8000-000000000002', -500, 'GBP' from p where who = 'a';
+     set constraints all immediate $$,
+  'I12_account_identity_and_currency: sumdoor_jobs stores a Split in the currency of its Transaction (positive control)'
+);
+reset role;
 
 select throws_ok(
   $$ insert into public.transaction_splits (space_id, transaction_id, amount_minor, currency)

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B10/S2 Market reference files, generated seeds, their drift and replay gates, and the market literal gate",
-  "base": "4696a659b372bb21d625f5d8288e5e9b432a3a39",
+  "base": "232c2147f872cac1345d7ef2a8a2b3d98aedb1a3",
   "scope": [
     {
       "path": ".astack/proof.json",

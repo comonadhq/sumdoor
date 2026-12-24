@@ -432,6 +432,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-bun-upgrade/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B07/S8 — Invariant suite, ledger seed, and `cross-context-via-contracts-only`.**
+> Source: B07/S8, #286 and `formal/b07-invariants-seed/contract.md`.
+> `judgeServiceImport` maps one `ServiceImport` to its `ServiceImportVerdict` without I/O effects.
+> `tooling/boundaries.test.ts` is its compiled typed witness.
+> The selected model is `formal/b07-invariants-seed/InvariantsSeed.tla` with `formal/b07-invariants-seed/InvariantsSeed.cfg`, checking `CrossingsAreContracts`, `BreachesAreReported`, and `ReplayKeepsStoredRows`.
+> `formal/b07-invariants-seed/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -669,6 +677,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `checkLintConfig` and `verifyHooksConfig` correspond to `AdmitOxlintToolchain` and `RejectIncompleteToolchain`, preserving `AdmittedSingleLinterAndFormatter` and `AdmittedNestedAndHooksParity` across `package.json`, `bunfig.toml`, `.oxlintrc.json`, `apps/jobs/.oxlintrc.json`, `lefthook.yml`, and `tooling/ci/pre-push.sh`.
 > `formal/ci-oxlint-hooks/OxlintHooks.tla`, `formal/ci-oxlint-hooks/OxlintHooks.cfg`, and `formal/ci-oxlint-hooks/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B07/S8 — Invariant suite, ledger seed, and `cross-context-via-contracts-only`.**
+> Source: B07/S8, #286 and `formal/b07-invariants-seed/contract.md`.
+> `judgeServiceImport` corresponds to `AdmitImport` and `ReportBreach`, and preserves `CrossingsAreContracts` and `BreachesAreReported`.
+> The replay of `seed/lanes/a.sql` corresponds to `RunSeed`, and preserves `ReplayKeepsStoredRows`.
+> `formal/b07-invariants-seed/InvariantsSeed.tla`, `formal/b07-invariants-seed/InvariantsSeed.cfg`, and `formal/b07-invariants-seed/spec-drift.json` record the finite correspondence and controls.
+> `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
