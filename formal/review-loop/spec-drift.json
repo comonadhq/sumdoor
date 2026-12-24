@@ -36,6 +36,16 @@
       "reason": "The B03 proof in formal/b03 links this control. This change does not touch the Depends-on inverse rule."
     },
     {
+      "control": "B07-S7-UNCATALOGUED-EVENT",
+      "kind": "shared",
+      "reason": "The B07/S7 audit-band proof links this control. This change does not touch event cataloguing."
+    },
+    {
+      "control": "B07-S7-UNLISTED-ACTIVITY-TYPE",
+      "kind": "shared",
+      "reason": "The B07/S7 audit-band proof links this control. This change does not touch activity-type cataloguing."
+    },
+    {
       "control": "C-mirror",
       "kind": "shared",
       "reason": "The B04 chain proof in formal/b04-chain links this control. This change does not touch the brief and programme mirror."
