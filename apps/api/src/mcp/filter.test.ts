@@ -15,15 +15,17 @@ import {
   serveJwks,
   spaceIdOf,
   type TestJwks,
+  withPinnedDay,
 } from "../__tests__/harness";
 import { buildRegistry } from "../api/registry";
 import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
+import { createToday } from "../api/today";
 import { createApp } from "../app";
 import type { AuthVariables } from "../rest/middleware/auth";
 import { mcpRouter } from "../rest/routers/mcp";
 import { readMcpInstructionContext } from "../services/access/read-contracts";
 import { appRouter } from "../trpc/routers/_app";
-import { formatDateInTimezone, resolveMcpInstructions } from "./server";
+import { resolveMcpInstructions } from "./server";
 
 const MODERN_META = {
   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -279,20 +281,22 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(await unknownHidden.json()).toMatchObject({ code: "FORBIDDEN" });
   });
 
-  test("server/discover embeds instructions with date, locale, timezone, and base currency, and profile_get executes with redacted telemetry", async () => {
-    const discoverRes = await app.fetch(
-      mcpPost(
-        { jsonrpc: "2.0", id: 3, method: "server/discover", params: { _meta: MODERN_META } },
-        {
-          authorization: `Bearer ${readOnlyKey}`,
-          "mcp-protocol-version": "2026-07-28",
-          "mcp-method": "server/discover",
-        },
+  test("[control:T31-MCP-DAY] server/discover embeds instructions with the pinned day, locale, timezone, and base currency, and profile_get executes with redacted telemetry", async () => {
+    const discoverRes = await withPinnedDay("2026-10-31", async () =>
+      app.fetch(
+        mcpPost(
+          { jsonrpc: "2.0", id: 3, method: "server/discover", params: { _meta: MODERN_META } },
+          {
+            authorization: `Bearer ${readOnlyKey}`,
+            "mcp-protocol-version": "2026-07-28",
+            "mcp-method": "server/discover",
+          },
+        ),
       ),
     );
     expect(discoverRes.status).toBe(200);
     const discover = DISCOVER.parse(await discoverRes.json());
-    expect(discover.result.instructions).toContain("2026-11-24");
+    expect(discover.result.instructions).toContain("Today is 2026-10-31.");
     expect(discover.result.instructions).toContain("GBP");
 
     const beforeCount = telemetry.length;
@@ -504,16 +508,15 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
   });
 
   test("instruction context preserves baseCurrency when locale/timezone are null, formats date in User timezone, and enforces RLS", async () => {
-    expect(formatDateInTimezone(new Date("2026-11-25T00:30:00Z"), "America/Los_Angeles")).toBe(
-      "2026-11-24",
-    );
-    expect(formatDateInTimezone(new Date("2026-11-25T00:30:00Z"), "Invalid/Zone")).toBe(
-      "2026-11-25",
-    );
+    const dayIn = createToday({
+      env: {},
+      now: () => new Date("2026-11-25T00:30:00Z"),
+      onIgnoredPin: () => {},
+    });
 
     const withNullLocaleTz = resolveMcpInstructions(
       { locale: null, timezone: null, baseCurrency: "GBP" },
-      new Date("2026-11-25T00:30:00Z"),
+      dayIn,
     );
     expect(withNullLocaleTz).toContain("Space base currency: GBP.");
     expect(withNullLocaleTz).toContain("User locale: en-GB.");
@@ -522,7 +525,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
 
     const withLosAngeles = resolveMcpInstructions(
       { locale: "en-US", timezone: "America/Los_Angeles", baseCurrency: "USD" },
-      new Date("2026-11-25T00:30:00Z"),
+      dayIn,
     );
     expect(withLosAngeles).toContain("Today is 2026-11-24.");
     expect(withLosAngeles).toContain("Space base currency: USD.");

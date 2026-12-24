@@ -132,6 +132,51 @@
       "path": "docs/product/pending/alex-s0-t31-today-clock.md",
       "obligation": "T31-TODAY-CLOCK",
       "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/services/fx/jobs/daily.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/__tests__/harness.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/mcp/server.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/fx/daily.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/jobs/src/gated-cron.test.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "formal/b05-mcp/spec-drift.json",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     }
   ],
   "domain": {
@@ -164,7 +209,13 @@
     ],
     "controls": {
       "matrix": "formal/t31-today-clock/spec-drift.json",
-      "criteria": ["T31-TODAY-CLOCK", "T31-TIME-ZONE", "T31-PINNED-DAY", "T31-HOSTED-UNPINNED"]
+      "criteria": [
+        "T31-TODAY-CLOCK",
+        "T31-TIME-ZONE",
+        "T31-PINNED-DAY",
+        "T31-HOSTED-UNPINNED",
+        "T31-ONE-CLOCK"
+      ]
     }
   },
   "category": {
