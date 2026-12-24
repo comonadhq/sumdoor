@@ -17,7 +17,7 @@ import {
 import { DOOR_USAGE, type DoorFlag, type DoorUsage, GROUP_DESCRIPTIONS } from "./door-usage";
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 import { type CliCommandEvent, requestRestDoor } from "./http";
-import { formatOutput, resolveOutputMode } from "./output";
+import { formatOutput, printable, resolveOutputMode } from "./output";
 
 export const CLI_VERSION = "0.1.0";
 
@@ -519,11 +519,11 @@ export async function runCli(argv: readonly string[], io: CliRuntimeIo = {}): Pr
       if (error.requiredScope !== undefined) parts.push(`Required scope: ${error.requiredScope}`);
       if (error.hint !== undefined) parts.push(`Hint: ${error.hint}`);
       if (error.requestId !== undefined) parts.push(`Request ID: ${error.requestId}`);
-      stderr(`${parts.join("\n")}\n`);
+      stderr(`${parts.map(printable).join("\n")}\n`);
       return error.exitCode;
     }
     const message = error instanceof Error ? error.message : String(error);
-    stderr(`${message}\n`);
+    stderr(`${printable(message)}\n`);
     return EXIT_CODES.ERROR;
   }
 }

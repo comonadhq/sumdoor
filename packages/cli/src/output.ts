@@ -30,7 +30,8 @@ function shownValue(value: unknown): unknown {
 
 const TERMINAL_CONTROL = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
 
-const printable = (text: string) => text.replace(TERMINAL_CONTROL, "\ufffd");
+/** Replaces each control and bidirectional override character, so that no text can steer the terminal. */
+export const printable = (text: string) => text.replace(TERMINAL_CONTROL, "\ufffd");
 
 function stringifyCell(cell: unknown): string {
   const value = shownValue(cell);

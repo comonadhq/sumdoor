@@ -874,6 +874,34 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect(JSON.parse(formatOutput(rows, "json", false))).toEqual(rows);
   });
 
+  test("an API refusal reaches stderr on its own lines with no control character", async () => {
+    const configPath = join(makeTempDir("sumdoor-cli-stderr-"), "config.json");
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.sumdoor.test",
+          authKind: "api_key",
+          apiKey: "sumdoor_pat_x",
+        },
+      },
+    });
+    const err: string[] = [];
+    const code = await runCli(["node", "sumdoor", "accounts", "list"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
+      stderr: (text) => err.push(text),
+      fetch: async () =>
+        Response.json(
+          { error: "Conflict\u001b[2J", code: "CONFLICT", reason: "a\u0007b", requestId: "r-1" },
+          { status: 409 },
+        ),
+    });
+    expect([code, err.join("")]).toEqual([
+      EXIT_CODES.ERROR,
+      "Conflict\ufffd[2J\nReason: a\ufffdb\nRequest ID: r-1\n",
+    ]);
+  });
+
   test("rejects cleartext non-loopback http:// apiUrl across auth and REST requests", async () => {
     const dir = makeTempDir("sumdoor-cli-http-");
     const configPath = join(dir, "config.json");
