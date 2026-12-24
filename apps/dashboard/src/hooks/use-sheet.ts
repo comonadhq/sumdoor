@@ -16,22 +16,25 @@ const SHEET_STATE = {
   createdAccount: createdAccountParser,
 };
 
+const OPEN = { history: "push" } as const;
+const CLOSE = { history: "replace" } as const;
+
 export function useSheet() {
   const [{ sheet, id }, setState] = useQueryStates(SHEET_STATE);
   const openAccount = useCallback(
-    (accountId: string) => setState({ sheet: ACCOUNT_SHEET, id: accountId }),
+    (accountId: string) => setState({ sheet: ACCOUNT_SHEET, id: accountId }, OPEN),
     [setState],
   );
 
   return {
     sheet,
     id,
-    close: () => setState({ sheet: null, id: null }),
-    openAddData: () => setState({ sheet: "add-data", id: null }),
+    close: () => setState({ sheet: null, id: null }, CLOSE),
+    openAddData: () => setState({ sheet: "add-data", id: null }, OPEN),
     openAccount,
     openCreateAccount: () =>
-      setState({ sheet: ACCOUNT_CREATE_SHEET, id: null, createdAccount: null }),
+      setState({ sheet: ACCOUNT_CREATE_SHEET, id: null, createdAccount: null }, OPEN),
     closeWithCreated: (accountId: string) =>
-      setState({ sheet: null, id: null, createdAccount: accountId }),
+      setState({ sheet: null, id: null, createdAccount: accountId }, CLOSE),
   };
 }

@@ -318,6 +318,30 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(opener).toBeFocused();
   });
 
+  test("the Back button closes the open sheet and stays on the page", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    await page.getByTestId("account-open").click();
+    await expect(page).toHaveURL(/\/accounts\?sheet=account&id=[0-9a-f-]{36}$/);
+    await page.goBack();
+    await expect(sheetOf(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts$/);
+
+    await page.getByRole("button", { name: "Add your data" }).click();
+    await sheetOf(page).getByRole("button", { name: "Add an account by hand" }).click();
+    await expect(page).toHaveURL(/\/accounts\?sheet=account-create$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/accounts\?sheet=add-data$/);
+    await page.goBack();
+    await expect(sheetOf(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(rowOf(page, "Everyday")).toBeVisible();
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,
