@@ -81,40 +81,47 @@ function yaml(file: string, input: ReferenceInput): { value: unknown; problems: 
 const issues = (where: string, error: z.ZodError): string[] =>
   error.issues.map(({ path, message: text }) => `${where}: ${[...path, text].join(": ")}`);
 
-const MARK = { verified: z.boolean().optional(), note: z.string().min(1).optional() };
+const VERIFIED = { verified: z.literal(true).optional() };
 
-function marked<T extends { verified?: boolean | undefined; note?: string | undefined }>(
-  schema: z.ZodType<T>,
-): z.ZodType<T> {
-  return schema.refine(({ verified, note }) => (verified === false) === (note !== undefined), {
-    message: "a record carries a note when, and only when, it is `verified: false`",
-  });
-}
+const nameSchema = z.looseObject({
+  key: z.string().optional(),
+  code: z.string().optional(),
+  verified: z.unknown().optional(),
+});
 
-function readRecords<T extends { verified?: boolean | undefined }>(
+function readRecords<T>(
   file: string,
   value: unknown,
-  schema: z.ZodType<T>,
-  keyOf: (record: T) => string,
+  shape: z.ZodRawShape,
+  verified: z.ZodType<T>,
 ): Records<T> {
   if (!Array.isArray(value)) {
     return { records: [], skipped: [], problems: [`${file}: is not a list of records`] };
   }
+  const unverified = z
+    .strictObject(shape)
+    .partial()
+    .extend({ verified: z.literal(false), note: z.string().trim().min(1) });
   const records: T[] = [];
   const skipped: string[] = [];
   const problems: string[] = [];
   value.forEach((item: unknown, index) => {
-    const named = z.looseObject({ key: z.string().optional(), code: z.string().optional() });
-    const names = named.safeParse(item).data;
-    const parsed = schema.safeParse(item);
-    if (!parsed.success) {
-      const name = names?.key ?? names?.code ?? `record ${index + 1}`;
-      problems.push(...issues(`${file}: ${name}`, parsed.error));
-    } else if (parsed.data.verified === false) {
-      skipped.push(`${file}: ${keyOf(parsed.data)}`);
-    } else {
-      records.push(parsed.data);
+    const names = nameSchema.safeParse(item).data;
+    const name = names?.key ?? names?.code;
+    if (name === undefined) {
+      problems.push(`${file}: record ${index + 1} has no key`);
+      return;
     }
+    const where = `${file}: ${name}`;
+    if (names?.verified === false) {
+      const parsed = unverified.safeParse(item);
+      if (parsed.success) skipped.push(where);
+      else problems.push(...issues(where, parsed.error));
+      return;
+    }
+    const parsed = verified.safeParse(item);
+    if (parsed.success) records.push(parsed.data);
+    else problems.push(...issues(where, parsed.error));
   });
   return { records, skipped, problems };
 }
@@ -135,44 +142,41 @@ const labelsSchema = ({ source, tags }: ReferenceInput["locales"]) =>
 const CATEGORIES = "categories.yaml";
 const NO_DEFAULT = "none";
 
-const categorySchema = (locales: ReferenceInput["locales"]) =>
-  marked(
-    z.strictObject({
-      key: SLUG,
-      parent: SLUG.optional(),
-      labels: labelsSchema(locales),
-      icon: SLUG.optional(),
-      flow_type_default: z.enum([...CATEGORY_FLOW_TYPE_DEFAULTS, NO_DEFAULT]),
-      system: z.boolean().default(false),
-      country_codes: z.array(COUNTRY).default([]),
-      cadence_hint: z
-        .unknown()
-        .optional()
-        .transform((hint, context) => {
-          if (hint === undefined) return null;
-          const parsed = parseCadenceHint(hint);
-          if (parsed.ok) return parsed.value;
-          context.addIssue(parsed.problem);
-          return z.NEVER;
-        }),
-      amount_agnostic: z.boolean().default(false),
-      payee_hints: z
-        .unknown()
-        .optional()
-        .transform((hints, context) => {
-          const parsed = parsePayeeHints(hints ?? []);
-          if (parsed.ok) return parsed.value;
-          context.addIssue(parsed.problem);
-          return z.NEVER;
-        }),
-      ...MARK,
+const categoryShape = (locales: ReferenceInput["locales"]) => ({
+  key: SLUG,
+  parent: SLUG.optional(),
+  labels: labelsSchema(locales),
+  icon: SLUG.optional(),
+  flow_type_default: z.enum([...CATEGORY_FLOW_TYPE_DEFAULTS, NO_DEFAULT]),
+  system: z.boolean().default(false),
+  country_codes: z.array(COUNTRY).default([]),
+  cadence_hint: z
+    .unknown()
+    .optional()
+    .transform((hint, context) => {
+      if (hint === undefined) return null;
+      const parsed = parseCadenceHint(hint);
+      if (parsed.ok) return parsed.value;
+      context.addIssue(parsed.problem);
+      return z.NEVER;
     }),
-  );
+  amount_agnostic: z.boolean().default(false),
+  payee_hints: z
+    .unknown()
+    .optional()
+    .transform((hints, context) => {
+      const parsed = parsePayeeHints(hints ?? []);
+      if (parsed.ok) return parsed.value;
+      context.addIssue(parsed.problem);
+      return z.NEVER;
+    }),
+});
 
 function readCategories(input: ReferenceInput) {
   const { value, problems } = yaml(CATEGORIES, input);
   if (problems.length > 0) return { records: [], skipped: [], problems };
-  return readRecords(CATEGORIES, value, categorySchema(input.locales), ({ key }) => key);
+  const shape = categoryShape(input.locales);
+  return readRecords(CATEGORIES, value, shape, z.strictObject({ ...shape, ...VERIFIED }));
 }
 
 const categories: ReferenceSource = {
@@ -266,8 +270,8 @@ const categoryMappings: ReferenceSource = {
         problems.push(`${where}: ${category} is not a Category that ${CATEGORIES} generates`);
         return;
       }
-      if (match === "exact" && target.country_codes.length > 0) {
-        problems.push(`${where}: ${category} is a country commitment, which no code maps exactly`);
+      if (target.country_codes.length > 0) {
+        problems.push(`${where}: ${category} is a country commitment, which no code reaches`);
       }
       if (input.codeLists.get(provider)?.has(provider_code) === false) {
         problems.push(`${where}: ${provider_code} is not in the ${provider} code list`);
@@ -319,26 +323,23 @@ function profileSchemas(locales: ReferenceInput["locales"]) {
   const accountKind = z.enum(ACCOUNT_KINDS);
   return {
     kinds: z.record(accountKind, labels),
-    country: marked(
-      z.strictObject({
-        code: COUNTRY,
-        currency_default: z.string().regex(/^[A-Z]{3}$/, "is not a currency code"),
-        locale_default: z.string().refine(isCanonicalLocale, "is not a canonical BCP 47 tag"),
-        timezone_default: z.string().refine(isTimeZone, "is not a time zone"),
-        tax_year_start: z.strictObject({
-          month: z.int().min(1).max(12),
-          day: z.int().min(1).max(31),
-        }),
-        account_kinds: z.partialRecord(accountKind, labels).default({}),
-        subdivisions: z
-          .record(
-            z.string().regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/, "is not a subdivision code"),
-            z.strictObject({ replace: z.record(SLUG, SLUG) }),
-          )
-          .default({}),
-        ...MARK,
+    country: {
+      code: COUNTRY,
+      currency_default: z.string().regex(/^[A-Z]{3}$/, "is not a currency code"),
+      locale_default: z.string().refine(isCanonicalLocale, "is not a canonical BCP 47 tag"),
+      timezone_default: z.string().refine(isTimeZone, "is not a time zone"),
+      tax_year_start: z.strictObject({
+        month: z.int().min(1).max(12),
+        day: z.int().min(1).max(31),
       }),
-    ),
+      account_kinds: z.partialRecord(accountKind, labels).default({}),
+      subdivisions: z
+        .record(
+          z.string().regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/, "is not a subdivision code"),
+          z.strictObject({ replace: z.record(SLUG, SLUG) }),
+        )
+        .default({}),
+    },
   };
 }
 
@@ -355,7 +356,12 @@ const countryProfiles: ReferenceSource = {
       return { parts: [], skipped: [], problems: issues(COUNTRY_PROFILES, file.error) };
     }
     const { account_kinds: everyMarket, countries } = file.data;
-    const read = readRecords(COUNTRY_PROFILES, countries, schemas.country, ({ code }) => code);
+    const read = readRecords(
+      COUNTRY_PROFILES,
+      countries,
+      schemas.country,
+      z.strictObject({ ...schemas.country, ...VERIFIED }),
+    );
     const tree = new Set(readCategories(input).records.map(({ key }) => key));
     const unknownKeys = read.records.flatMap(({ code, subdivisions }) =>
       Object.values(subdivisions)
@@ -405,41 +411,40 @@ const countryProfiles: ReferenceSource = {
 const ACCOUNT_WRAPPERS = "account_wrappers.yaml";
 const REPORTABLE_KINDS: readonly string[] = ["investment", "pension"];
 
-const wrapperSchema = (locales: ReferenceInput["locales"]) =>
-  marked(
-    z.strictObject({
-      code: CODE,
-      country: COUNTRY,
-      kind: z.enum(ACCOUNT_KINDS),
-      net_worth_group: z.enum(ACCOUNT_KINDS),
-      liquidity: z.enum(WRAPPER_LIQUIDITIES),
-      tax: z.strictObject({
-        in: z.enum(["pre_tax", "post_tax"]).optional(),
-        growth: z.enum(["exempt", "deferred", "taxable"]).optional(),
-        out: z.enum(["exempt", "taxable"]).optional(),
-      }),
-      tax_source: z.url(),
-      allowance_group: CODE.optional(),
-      available_from: z.iso.date().optional(),
-      available_to: z.iso.date().optional(),
-      provider_subtypes: z.record(z.string(), z.array(z.string().min(1)).min(1)).default({}),
-      labels: labelsSchema(locales),
-      ...MARK,
-    }),
-  )
+const wrapperShape = (locales: ReferenceInput["locales"]) => ({
+  code: CODE,
+  country: COUNTRY,
+  kind: z.enum(ACCOUNT_KINDS),
+  net_worth_group: z.enum(ACCOUNT_KINDS),
+  liquidity: z.enum(WRAPPER_LIQUIDITIES),
+  tax: z.strictObject({
+    in: z.enum(["pre_tax", "post_tax"]).optional(),
+    growth: z.enum(["exempt", "deferred", "taxable"]).optional(),
+    out: z.enum(["exempt", "taxable"]).optional(),
+  }),
+  tax_source: z.url(),
+  allowance_group: CODE.optional(),
+  available_from: z.iso.date().optional(),
+  available_to: z.iso.date().optional(),
+  provider_subtypes: z.record(z.string(), z.array(z.string().min(1)).min(1)).default({}),
+  labels: labelsSchema(locales),
+});
+
+const wrapperSchema = (shape: ReturnType<typeof wrapperShape>) =>
+  z
+    .strictObject({ ...shape, ...VERIFIED })
     .refine(({ code, country }) => code.startsWith(`${country.toLowerCase()}.`), {
       message: "its code does not start with its country",
     })
-    .refine(
-      ({ kind, tax, verified }) =>
-        verified === false || tax.growth !== undefined || !REPORTABLE_KINDS.includes(kind),
-      { message: "an investment or pension wrapper states tax.growth or is `verified: false`" },
-    );
+    .refine(({ kind, tax }) => tax.growth !== undefined || !REPORTABLE_KINDS.includes(kind), {
+      message: "an investment or pension wrapper states tax.growth or is `verified: false`",
+    });
 
 function readWrappers(input: ReferenceInput) {
   const { value, problems } = yaml(ACCOUNT_WRAPPERS, input);
   if (problems.length > 0) return { records: [], skipped: [], problems };
-  return readRecords(ACCOUNT_WRAPPERS, value, wrapperSchema(input.locales), ({ code }) => code);
+  const shape = wrapperShape(input.locales);
+  return readRecords(ACCOUNT_WRAPPERS, value, shape, wrapperSchema(shape));
 }
 
 const accountWrappers: ReferenceSource = {
@@ -483,70 +488,67 @@ const accountWrappers: ReferenceSource = {
 const TAX_RULES = "tax_rules.yaml";
 const [ALLOWANCE, ATTRIBUTION] = TAX_RULE_KINDS;
 
-const ruleSchema = marked(
-  z
+const ruleShape = {
+  code: CODE,
+  country: COUNTRY,
+  kind: z.enum(TAX_RULE_KINDS),
+  group: CODE,
+  limit_minor: z.int().positive().optional(),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/, "is not a currency code")
+    .optional(),
+  condition: z
     .strictObject({
-      code: CODE,
-      country: COUNTRY,
-      kind: z.enum(TAX_RULE_KINDS),
-      group: CODE,
-      limit_minor: z.int().positive().optional(),
-      currency: z
-        .string()
-        .regex(/^[A-Z]{3}$/, "is not a currency code")
+      age_lt: z.int().positive().optional(),
+      age_gte: z.int().positive().optional(),
+      // Source: docs/product/domain/model.md §2, external_flows (transfers never count).
+      flow_kinds: z
+        .array(z.enum(["contribution", "withdrawal", "employer", "tax_relief", "government_bonus"]))
+        .min(1)
         .optional(),
-      condition: z
-        .strictObject({
-          age_lt: z.int().positive().optional(),
-          age_gte: z.int().positive().optional(),
-          // Source: docs/product/domain/model.md §2, external_flows (transfers never count).
-          flow_kinds: z
-            .array(
-              z.enum(["contribution", "withdrawal", "employer", "tax_relief", "government_bonus"]),
-            )
-            .min(1)
-            .optional(),
-          wrapper_codes: z.array(CODE).min(1).optional(),
-        })
-        .default({}),
-      attribution: z
-        .union([
-          z.literal("return_due_date_excl_extensions"),
-          z.strictObject({
-            day_of_next_year: z.int().min(1).max(366),
-            weekend: z.literal("next_business_day"),
-          }),
-        ])
-        .optional(),
-      effective_from: z.iso.date(),
-      effective_to: z.iso.date().optional(),
-      source_url: z.url(),
-      ...MARK,
+      wrapper_codes: z.array(CODE).min(1).optional(),
     })
-    .refine(
-      ({ kind, limit_minor, currency, attribution }) =>
-        (limit_minor !== undefined) === (kind === ALLOWANCE) &&
-        (currency !== undefined) === (kind === ALLOWANCE) &&
-        (attribution !== undefined) === (kind === ATTRIBUTION),
-      {
-        message:
-          "an allowance states limit_minor and currency, and an attribution rule only attribution",
-      },
-    )
-    .refine(({ code, group }) => code === group || code.startsWith(`${group}.`), {
-      message: "its code is neither its group nor under it",
-    })
-    .refine(({ country, group }) => group.startsWith(`${country.toLowerCase()}.`), {
-      message: "its group does not start with its country",
-    }),
-);
+    .default({}),
+  attribution: z
+    .union([
+      z.literal("return_due_date_excl_extensions"),
+      z.strictObject({
+        day_of_next_year: z.int().min(1).max(366),
+        weekend: z.literal("next_business_day"),
+      }),
+    ])
+    .optional(),
+  effective_from: z.iso.date(),
+  effective_to: z.iso.date().optional(),
+  source_url: z.url(),
+};
+
+const ruleSchema = z
+  .strictObject({ ...ruleShape, ...VERIFIED })
+  .refine(
+    ({ kind, limit_minor, currency, attribution }) =>
+      (limit_minor !== undefined) === (kind === ALLOWANCE) &&
+      (currency !== undefined) === (kind === ALLOWANCE) &&
+      (attribution !== undefined) === (kind === ATTRIBUTION),
+    {
+      message:
+        "an allowance states limit_minor and currency, and an attribution rule only attribution",
+    },
+  )
+  .refine(({ code, group }) => code === group || code.startsWith(`${group}.`), {
+    message: "its code is neither its group nor under it",
+  })
+  .refine(({ country, group }) => group.startsWith(`${country.toLowerCase()}.`), {
+    message: "its group does not start with its country",
+  });
 
 const taxRules: ReferenceSource = {
   file: TAX_RULES,
   read(input) {
     const { value, problems } = yaml(TAX_RULES, input);
     if (problems.length > 0) return { parts: [], skipped: [], problems };
-    const read = readRecords(TAX_RULES, value, ruleSchema, ({ code }) => code);
+    const read = readRecords(TAX_RULES, value, ruleShape, ruleSchema);
     const wrappers = readWrappers(input).records;
     const ungrouped = read.records.flatMap(({ code, country, group, condition }) => {
       const grouped = wrappers
@@ -761,7 +763,8 @@ export function newestSeedMigration(names: readonly string[]): string | undefine
     .at(-1);
 }
 
-const withoutHeader = (sql: string): string => sql.replace(/^(?:--[^\n]*\n)+\n/, "");
+const withoutHeader = (sql: string): string =>
+  sql.replace(/^-- stack lane: [a-z]+\n-- Context: [^\n]+\n\n/, "");
 
 /** Every way the committed seed files and the newest seed migration differ from the reference files. */
 export function seedDrift(root: string, files: ReadonlyMap<string, readonly string[]>): string[] {
@@ -787,15 +790,14 @@ export function seedDrift(root: string, files: ReadonlyMap<string, readonly stri
       ];
 }
 
-/** The first free version of the lane's minute decade, from `now`, above every seed migration. */
+/** The first version of the lane's minute decade, from `now`, above every migration. */
 export function nextVersion(lane: Lane, now: Date, migrations: readonly string[]): string {
-  const used = new Set(migrations.map((name) => name.slice(0, 14)));
-  const newest = newestSeedMigration(migrations)?.slice(0, 14) ?? "";
+  const newest = migrations.map((name) => name.slice(0, 14)).reduce((a, b) => (a > b ? a : b), "");
   for (let hour = now.getTime(); ; hour += 3_600_000) {
     const prefix = new Date(hour).toISOString().slice(0, 13).replace(/\D/g, "");
     for (let minute = 0; minute < 10; minute += 1) {
       const version = `${prefix}${LANE_MINUTES[lane]}${minute}00`;
-      if (version > newest && !used.has(version)) return version;
+      if (version > newest) return version;
     }
   }
 }

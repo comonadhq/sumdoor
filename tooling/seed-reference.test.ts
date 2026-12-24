@@ -112,6 +112,23 @@ describe("the committed seed files", () => {
     expect(committed.skipped).toEqual(["categories.yaml: comunidad", "tax_rules.yaml: gb.jisa"]);
     expect(allStatements.join("\n")).not.toMatch(/comunidad|gb\.jisa/);
   });
+
+  test("take an unverified wrapper and rule that have no source yet, and give them no row", () => {
+    const input = readReference(ROOT);
+    const added = (file: string, record: string) =>
+      `${input.texts.get(file) ?? ""}\n${record}\n  verified: false\n  note: "No source read yet."\n`;
+    const texts = new Map(input.texts)
+      .set("account_wrappers.yaml", added("account_wrappers.yaml", "- code: ie.prsa"))
+      .set("tax_rules.yaml", added("tax_rules.yaml", "- code: ie.prsa\n  kind: allowance"));
+    const generated = generate({ ...input, texts });
+    expect(generated).toMatchObject({ ok: true, files: committed.files });
+    expect(generated.ok ? generated.skipped : []).toEqual([
+      "categories.yaml: comunidad",
+      "account_wrappers.yaml: ie.prsa",
+      "tax_rules.yaml: gb.jisa",
+      "tax_rules.yaml: ie.prsa",
+    ]);
+  });
 });
 
 describe("[control:B10-S2-SEED-DRIFT-RED] drift between the reference files and the generated SQL", () => {
@@ -140,9 +157,12 @@ describe("[control:B10-S2-SEED-DRIFT-RED] drift between the reference files and 
     const root = scratchRoot();
     const newest = newestSeedMigration(readdirSync(join(root, MIGRATIONS_DIR))) ?? "";
     edit(root, `${MIGRATIONS_DIR}/${newest}`, "2000000", "2000001");
-    expect(seedDrift(root, committed.files)).toEqual([
-      `${newest}: the newest seed migration is not what the reference files generate`,
-    ]);
+    const red = [`${newest}: the newest seed migration is not what the reference files generate`];
+    expect(seedDrift(root, committed.files)).toEqual(red);
+    edit(root, `${MIGRATIONS_DIR}/${newest}`, "2000001", "2000000");
+    expect(seedDrift(root, committed.files)).toEqual([]);
+    edit(root, `${MIGRATIONS_DIR}/${newest}`, "\n\n", "\n-- edited\n\n");
+    expect(seedDrift(root, committed.files)).toEqual(red);
   });
 
   test("planted: regenerated seed files with no new seed migration red", () => {
@@ -159,7 +179,7 @@ describe("[control:B10-S2-SEED-DRIFT-RED] drift between the reference files and 
 });
 
 describe("writeSeed", () => {
-  test("writes one migration for changed rows, and none on the next run", () => {
+  test("writes one migration for changed rows, and only drops a stray seed file on the next run", () => {
     const root = scratchRoot();
     edit(root, `${REFERENCE_DIR}/categories.yaml`, "Council tax", "Council Tax");
     const { files } = mustGenerate(root);
@@ -170,7 +190,9 @@ describe("writeSeed", () => {
       "-- Context: Enrichment · Platform · Block: B10/S2 · Band: 30–32",
       "",
     ]);
+    writeFileSync(join(root, MARKETS_DIR, "zz.sql"), "select 1;\n");
     expect(writeSeed(root, files, IDENTITY, NOW)).toEqual({ kind: "unchanged", migration });
+    expect(seedDrift(root, files)).toEqual([]);
   });
 
   test("writes nothing for changed rows when no lane, Block and band are given", () => {
@@ -219,10 +241,11 @@ describe("writeSeed", () => {
     expect(readFileSync(join(root, MIGRATIONS_DIR, migration), "utf8")).toContain(row);
   });
 
-  test("takes the first free minute of the lane's decade above every seed migration", () => {
+  test("takes the first free minute of the lane's decade above every migration", () => {
     expect(nextVersion("b", NOW, [])).toBe("20990102032000");
     expect(nextVersion("ops", NOW, [])).toBe("20990102030000");
     expect(nextVersion("b", NOW, ["20990102032000_other.sql"])).toBe("20990102032100");
+    expect(nextVersion("b", NOW, ["20990102032500_table.sql"])).toBe("20990102032600");
     expect(nextVersion("b", NOW, ["20990102033500_seed_x.sql"])).toBe("20990102042000");
   });
 });
@@ -354,6 +377,27 @@ describe("[control:B10-S2-REFERENCE-REFUSED] what the generator refuses", () => 
       "tax.growth",
     ],
     [
+      "an investment wrapper that does not say how growth is taxed",
+      WRAPPERS,
+      'tax: { growth: exempt }\n  tax_source: https://www.gov.uk/individual-savings-accounts/how-isas-work\n  allowance_group: gb.isa\n  provider_subtypes: { plaid: ["isa"] }',
+      'tax: {}\n  tax_source: https://www.gov.uk/individual-savings-accounts/how-isas-work\n  allowance_group: gb.isa\n  provider_subtypes: { plaid: ["isa"] }',
+      "tax.growth",
+    ],
+    [
+      "a wrapper with no source",
+      WRAPPERS,
+      "  tax_source: https://www.service-public.gouv.fr/particuliers/vosdroits/F2365\n",
+      "",
+      "tax_source",
+    ],
+    [
+      "a wrapper code outside its country",
+      WRAPPERS,
+      "code: gb.sipp\n  country: GB",
+      "code: gb.sipp\n  country: US",
+      "does not start with its country",
+    ],
+    [
       "a net worth group that is no Account kind",
       WRAPPERS,
       "net_worth_group: cash",
@@ -373,6 +417,27 @@ describe("[control:B10-S2-REFERENCE-REFUSED] what the generator refuses", () => 
       "code: ca.tfsa\n  country: CA\n  kind: allowance\n  group: ca.tfsa",
       "code: ca.fhsa\n  country: CA\n  kind: allowance\n  group: ca.fhsa",
       "allowance_group of no CA wrapper",
+    ],
+    [
+      "a rule code outside its group",
+      RULES,
+      "- code: gb.isa.lifetime",
+      "- code: gb.lisa",
+      "neither its group nor under it",
+    ],
+    [
+      "a rule with no source",
+      RULES,
+      "  source_url: https://www.irs.gov/publications/p590a\n",
+      "",
+      "source_url",
+    ],
+    [
+      "a verified record with a note",
+      RULES,
+      "  attribution: return_due_date_excl_extensions\n",
+      "  attribution: return_due_date_excl_extensions\n  note: x\n",
+      "note",
     ],
     [
       "a sub-limit over a wrapper outside the group",
@@ -414,6 +479,13 @@ describe("[control:B10-S2-REFERENCE-REFUSED] what the generator refuses", () => 
       MAP,
       "mcc,9311,*,taxes,parent_only",
       "mcc,9311,GB,council-tax,exact",
+      "a country commitment",
+    ],
+    [
+      "a map to a country commitment that calls itself a parent",
+      MAP,
+      "mcc,9311,*,taxes,parent_only",
+      "mcc,9311,GB,council-tax,parent_only",
       "a country commitment",
     ],
     [
