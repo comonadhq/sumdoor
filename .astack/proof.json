@@ -194,6 +194,13 @@
           "path": "tooling/stack/render.ts",
           "symbol": "bootstrapEntries"
         },
+        "modelAction": "BootstrapFill"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
+        },
         "modelAction": "BootstrapKeep"
       }
     ],
