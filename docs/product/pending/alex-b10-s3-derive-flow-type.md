@@ -6,7 +6,7 @@ Stack lane: `b`
 
 | Block | Status |
 |---|---|
-| B10 | in progress (S3) — [#289](https://github.com/comonadhq/sumdoor/issues/289) |
+| B10 | in progress (S3) — [#564](https://github.com/comonadhq/sumdoor/pull/564) |
 
 ## decision-log.md
 
