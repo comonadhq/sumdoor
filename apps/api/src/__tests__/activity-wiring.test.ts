@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, type Mock, spyOn, test } from "bun:test";
-import { createHash } from "node:crypto";
 
 import * as Sentry from "@sentry/bun";
 import { sql } from "drizzle-orm";
@@ -583,9 +582,13 @@ describe("the events of a privileged Door (T27)", () => {
       { ...createdRow, band: "audit", priority: 4, userId: null, dedupKey: createdKey },
       { ...createdRow, band: "notify", priority: 2, userId: owner.user.id, dedupKey: createdKey },
     ]);
-    const hash = createHash("sha256").update(secret).digest("hex");
+    const [storedKey] = await asServiceRole(
+      database,
+      sql`select hash from private.api_keys where id = ${key.id}::uuid`,
+    );
+    const storedHash = z.object({ hash: z.string().min(1) }).parse(storedKey).hash;
     expect(JSON.stringify(created)).not.toContain(secret);
-    expect(JSON.stringify(created)).not.toContain(hash);
+    expect(JSON.stringify(created)).not.toContain(storedHash);
     expect(await auditCount("wiring-key-create")).toBe(1);
 
     await trpc(owner.jwt, "developer.apiKeys.revoke", { id: key.id }, "wiring-key-revoke");
