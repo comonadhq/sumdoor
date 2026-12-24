@@ -1,11 +1,15 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { lockAccount } from "@sumdoor/db/queries/accounts";
 import { ACCOUNT_KINDS } from "@sumdoor/db/vocabularies";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { ACCOUNT, ACCOUNTS_READ, revertAccountChange } from "../services/ledger/accounts";
+import {
+  ACCOUNT,
+  ACCOUNTS_READ,
+  changeAccount,
+  revertAccountChange,
+} from "../services/ledger/accounts";
 import { revertWalletChange, WALLET, WALLETS_READ } from "../services/ledger/wallets";
 import {
   accountRowsOf,
@@ -408,7 +412,10 @@ describe("accounts.update", () => {
       });
     await database.transaction(async (tx) => {
       await tx.execute(sql`set local role sumdoor_service`);
-      expect(await lockAccount(tx, who.spaceId, id)).toMatchObject({ id });
+      expect(await changeAccount(tx, who.spaceId, id, { name: "Held" })).toMatchObject({
+        ok: true,
+        account: { id, name: "Held" },
+      });
       await expect(insertWithin("100ms")).rejects.toMatchObject({ cause: { code: "55P03" } });
     });
     await insertWithin("5s");
