@@ -96,6 +96,11 @@ type RefusedPattern = readonly [RegExp, string];
 
 const ANTHROPIC_FILES_PATH: RefusedPattern = [/\bv1\/files\b/g, "uses the Files API (DZ-81)"];
 
+const MODEL_HOSTS: RefusedPattern = [
+  /\bai-gateway\.vercel\.sh\b|\bapi\.anthropic\.com\b/g,
+  "is a model host: call it through @sumdoor/llm/gateway (DS-179)",
+];
+
 const REFUSED_TEXT: readonly RefusedPattern[] = [
   [/\bmessages\/batches\b|\bmessage-batches-\d{4}/g, "uses Batches (DZ-81)"],
   [/\bfiles-api-\d{4}/g, "uses the Files API (DZ-81)"],
@@ -114,6 +119,7 @@ const GATEWAY_SDK = "@ai-sdk/gateway";
 const ANTHROPIC_SDK = "@ai-sdk/anthropic";
 const GATEWAY_MODULE = "packages/llm/src/gateway.ts";
 const OPTIONS_MODULE = "packages/llm/src/gateway-options.ts";
+const LLM_PACKAGE = "packages/llm/";
 const LLM_SOURCE = "packages/llm/src/";
 const SELF: ReadonlySet<string> = new Set(["tooling/model-ids.ts", "tooling/model-ids.test.ts"]);
 const UNREAD_ROOTS = ["docs/", "formal/", ".astack/", ".claude/"] as const;
@@ -553,14 +559,16 @@ function modelIdMessage(id: string): string | null {
   return `${id} is retired or is not a Gateway id of D36`;
 }
 
-function textFindings(text: string): readonly Finding[] {
+function textFindings({ path, text }: Source): readonly Finding[] {
   const ids = [...text.matchAll(MODEL_ID)].flatMap((match) => {
     const message = modelIdMessage(match[0].replace(/[.:/@-]+$/, ""));
     return message === null ? [] : [{ at: match.index, message }];
   });
-  const patterns = NAMES_ANTHROPIC_BASE.test(text)
-    ? [...REFUSED_TEXT, ANTHROPIC_FILES_PATH]
-    : REFUSED_TEXT;
+  const patterns = [
+    ...REFUSED_TEXT,
+    ...(NAMES_ANTHROPIC_BASE.test(text) ? [ANTHROPIC_FILES_PATH] : []),
+    ...(path.startsWith(LLM_PACKAGE) ? [] : [MODEL_HOSTS]),
+  ];
   const refused = patterns.flatMap(([pattern, reason]) =>
     [...text.matchAll(pattern)].map((match) => ({
       at: match.index,
@@ -580,7 +588,7 @@ export function checkModelIds(sources: readonly Source[]): ModelIdsReport {
         ? codeFindings(source)
         : { calls: [], findings: [] };
     calls.push(...code.calls.map((at) => `${source.path}:${lineOf(at)}`));
-    const found = [...textFindings(source.text), ...code.findings].sort((a, b) => a.at - b.at);
+    const found = [...textFindings(source), ...code.findings].sort((a, b) => a.at - b.at);
     problems.push(...found.map(({ at, message }) => `${source.path}:${lineOf(at)}: ${message}`));
   }
   return { calls, problems };

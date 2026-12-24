@@ -643,6 +643,16 @@ export const search = anthropic.tools.toolSearchBm25_20251119();
     ).toEqual([]);
   });
 
+  test.each([
+    ["ai-gateway.vercel.sh", 'fetch("https://ai-gateway.vercel.sh/v1/messages", init);'],
+    ["api.anthropic.com", 'const base = "https://api.anthropic.com";'],
+  ])("[control:T33-GATE-HOSTS] refuses the host %s outside the seam's package", (host, code) => {
+    expect(problemsOf(`${code}\n`)).toEqual([
+      `1: ${host} is a model host: call it through @sumdoor/llm/gateway (DS-179)`,
+    ]);
+    expect(problemsOf(`${code}\n`, "packages/llm/src/gateway.ts")).toEqual([]);
+  });
+
   test("[control:T33-GATE-MIDDLEWARE] refuses middleware outside the seam, since it can drop the key", () => {
     const text = `import { createProviderRegistry, wrapLanguageModel } from "ai";
 wrapLanguageModel({ model, middleware });
