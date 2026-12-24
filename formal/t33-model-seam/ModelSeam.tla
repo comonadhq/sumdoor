@@ -7,14 +7,14 @@ vars == <<configured, seamOptions, reply, sent, outcome>>
 TypeOK ==
   /\ configured \in BOOLEAN
   /\ seamOptions \in BOOLEAN
-  /\ reply \in {"valid", "malformed", "error"}
+  /\ reply \in {"valid", "off_schema", "error"}
   /\ sent \in BOOLEAN
   /\ outcome \in {"pending", "gate_refused", "answer", "invalid_answer", "unavailable"}
 
 Init ==
   /\ configured \in BOOLEAN
   /\ seamOptions \in BOOLEAN
-  /\ reply \in {"valid", "malformed", "error"}
+  /\ reply \in {"valid", "off_schema", "error"}
   /\ sent = FALSE
   /\ outcome = "pending"
 
@@ -49,7 +49,7 @@ GiveAnswer ==
 RefuseAnswer ==
   /\ outcome = "pending"
   /\ sent
-  /\ reply = "malformed"
+  /\ reply = "off_schema"
   /\ outcome' = "invalid_answer"
   /\ UNCHANGED <<configured, seamOptions, reply, sent>>
 
