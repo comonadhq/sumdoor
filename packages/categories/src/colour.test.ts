@@ -5,17 +5,19 @@ import { CATEGORY_COLOURS, type CategoryColour } from "@sumdoor/db/vocabularies"
 import { categoryColour } from "./index";
 
 const GOLDEN: readonly (readonly [slug: string, colour: CategoryColour])[] = [
-  ["cash", "chart-1"],
-  ["salary", "chart-2"],
-  ["taxes", "chart-2"],
-  ["rent", "chart-3"],
-  ["0b7c9d52-5a0e-4a53-9f0e-0f7a4a6f7c11", "chart-3"],
-  ["mortgage", "chart-4"],
-  ["bank-fees", "chart-5"],
-  ["housing", "chart-6"],
-  ["council-tax", "chart-7"],
-  ["groceries", "chart-7"],
-  ["water", "chart-8"],
+  ["taxes", "chart-1"],
+  ["water", "chart-1"],
+  ["council-tax", "chart-2"],
+  ["0b7c9d52-5a0e-4a53-9f0e-0f7a4a6f7c11", "chart-2"],
+  ["salary", "chart-3"],
+  ["bank-fees", "chart-4"],
+  ["income", "chart-5"],
+  ["cash", "chart-6"],
+  ["groceries", "chart-6"],
+  ["mortgage", "chart-6"],
+  ["rent", "chart-6"],
+  ["medical-care", "chart-7"],
+  ["housing", "chart-8"],
 ];
 
 describe("[control:B10-S3-COLOUR] categoryColour", () => {
@@ -32,5 +34,17 @@ describe("[control:B10-S3-COLOUR] categoryColour", () => {
       Array.from({ length: 1000 }, (_, n) => categoryColour(`category-${n}`)),
     );
     expect([...colours].sort()).toEqual([...CATEGORY_COLOURS]);
+  });
+
+  test("the 676 slugs of two letters reach each of the eight tokens, each at least 60 times", () => {
+    const letters = [..."abcdefghijklmnopqrstuvwxyz"];
+    const colours = letters.flatMap((first) =>
+      letters.map((second) => categoryColour(`${first}${second}`)),
+    );
+    const scarce = CATEGORY_COLOURS.filter(
+      (token) => colours.filter((colour) => colour === token).length < 60,
+    );
+    expect(colours).toHaveLength(676);
+    expect(scarce).toEqual([]);
   });
 });
