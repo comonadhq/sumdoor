@@ -135,6 +135,7 @@ describe("I14_no_resurrection", () => {
       for (const [, table] of source.matchAll(/\b(?:db|tx)\s*\.delete\(\s*(\w+)\s*\)/g)) {
         removed.push(`${file}: ${table}`);
       }
+      expect(source).not.toMatch(/\.delete\(\s*(?:\w+\.)?transactions\s*\)/);
       expect(source).not.toMatch(/\b(?:delete\s+from|truncate)\b/i);
     }
     expect([...new Set(removed)].sort()).toEqual([
