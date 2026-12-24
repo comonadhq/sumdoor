@@ -113,7 +113,7 @@ const NAMES_ANTHROPIC_BASE =
 const PROVIDER_OUTSIDE_AI_SDK_SCOPE = /^@(?:anthropic-ai|openrouter)\/|ai-sdk-provider/;
 
 const MODEL_ID =
-  /(?:[a-z0-9]+[./])?claude-(?:v?\d|instant|haiku|sonnet|opus|fable|mythos|[a-z0-9-]*-\d{8})[a-z0-9._@:-]*/gi;
+  /\banthropic\/claude-[a-z0-9._@:-]+|(?:[a-z0-9]+[./])?claude-(?:v?\d|instant|haiku|sonnet|opus|fable|mythos|[a-z0-9-]*-\d{8})[a-z0-9._@:-]*/gi;
 
 const GATEWAY_SDK = "@ai-sdk/gateway";
 const ANTHROPIC_SDK = "@ai-sdk/anthropic";

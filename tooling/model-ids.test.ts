@@ -191,6 +191,8 @@ describe("model ids (D36, DZ-81)", () => {
     ["claude-v2", "is retired or is not a Gateway id of D36"],
     ["claude-nova-20270101", "has a date suffix (D36)"],
     ["models/claude-haiku-5.5", "is retired or is not a Gateway id of D36"],
+    ["anthropic/claude-nova-1", "is retired or is not a Gateway id of D36"],
+    ["anthropic/claude-next", "is retired or is not a Gateway id of D36"],
     ["claude-instant-1", "is retired or is not a Gateway id of D36"],
     ["anthropic/claude-haiku-5-5", "is retired or is not a Gateway id of D36"],
     ["claude-haiku-5.5", "is retired or is not a Gateway id of D36"],
