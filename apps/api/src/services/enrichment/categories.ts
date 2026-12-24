@@ -14,15 +14,14 @@ import type { DomainEvent } from "../emission";
 import { CATEGORY_COLUMNS, categoryName, type CategoryRow, shownColour } from "./category-row";
 
 const VISIBLE_CHARACTER = /[^\s\p{Cc}\p{Cf}\p{Cs}]/u;
-const LONE_SURROGATE = /\p{Cs}/u;
+const CONTROL_OR_LONE_SURROGATE = /[\p{Cc}\p{Cs}]/u;
 
 const isStorableName = (name: string) =>
-  VISIBLE_CHARACTER.test(name) && !name.includes("\u0000") && !LONE_SURROGATE.test(name);
+  VISIBLE_CHARACTER.test(name) && !CONTROL_OR_LONE_SURROGATE.test(name);
 
-const NAME = z
-  .string()
-  .trim()
-  .refine(isStorableName, { error: "a name is valid text with at least one visible character" });
+const NAME = z.string().trim().refine(isStorableName, {
+  error: "a name is text with a visible character and no control character",
+});
 const CATEGORY_ID = z.guid().toLowerCase();
 const ICON = z
   .string()

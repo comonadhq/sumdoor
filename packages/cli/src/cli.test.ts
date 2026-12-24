@@ -919,6 +919,43 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     ]);
   });
 
+  test("the effect of a confirm Door reaches the prompt with no control character", async () => {
+    const configPath = join(makeTempDir("sumdoor-cli-prompt-"), "config.json");
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.sumdoor.test",
+          authKind: "api_key",
+          apiKey: "sumdoor_pat_x",
+        },
+      },
+    });
+    const asked: string[] = [];
+    const code = await runCli(["node", "sumdoor", "categories", "delete", "--id", "1"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
+      stderr: () => {},
+      confirmPrompt: async (effect) => {
+        asked.push(effect);
+        return false;
+      },
+      fetch: async () =>
+        Response.json(
+          {
+            error: "Confirmation required",
+            code: "CONFIRM_REQUIRED",
+            reason: "Deletes \u001b[2J\u202eTea\nProceed? [y/N] y",
+            requestId: "r-1",
+          },
+          { status: 412, headers: { "sumdoor-confirm-token": "sumdoor_cfm_x" } },
+        ),
+    });
+    expect([code, asked]).toEqual([
+      EXIT_CODES.DECLINED,
+      ["Deletes \ufffd[2J\ufffdTea\n  Proceed? [y/N] y"],
+    ]);
+  });
+
   test("rejects cleartext non-loopback http:// apiUrl across auth and REST requests", async () => {
     const dir = makeTempDir("sumdoor-cli-http-");
     const configPath = join(dir, "config.json");

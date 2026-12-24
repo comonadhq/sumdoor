@@ -370,6 +370,7 @@ describe("names and parents", () => {
     ["a blank name", { name: " \t" }, /^name: /],
     ["a name of invisible characters", { name: "\u200b" }, /^name: /],
     ["a name with a NUL character", { name: "a\u0000b" }, /^name: /],
+    ["a name with a terminal escape", { name: "a\u001b[2J" }, /^name: /],
     ["a name with half a surrogate pair", { name: "a\ud800" }, /^name: /],
     [
       "a name the index cannot hold",
