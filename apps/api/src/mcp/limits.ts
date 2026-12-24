@@ -128,18 +128,32 @@ function safeJsonLength(value: unknown): number | null {
   }
 }
 
-function largestArrayKey(record: Record<string, unknown>): string | null {
-  let bestKey: string | null = null;
-  let bestSize = -1;
-  for (const [key, entry] of Object.entries(record)) {
-    if (!Array.isArray(entry)) continue;
-    const size = safeJsonLength(entry) ?? Number.MAX_SAFE_INTEGER;
-    if (size > bestSize) {
-      bestKey = key;
-      bestSize = size;
-    }
-  }
-  return bestKey;
+type NestedList = {
+  readonly items: readonly unknown[];
+  readonly withItems: (items: readonly unknown[]) => Record<string, unknown>;
+};
+
+function listsOf(record: Record<string, unknown>): readonly NestedList[] {
+  return Object.entries(record).flatMap(([key, entry]) =>
+    Array.isArray(entry)
+      ? [{ items: entry, withItems: (items) => ({ ...record, [key]: items }) }]
+      : [],
+  );
+}
+
+function largestList(envelope: Record<string, unknown>): NestedList | null {
+  const { data } = envelope;
+  const inData = isRecord(data)
+    ? listsOf(data).map(({ items, withItems }) => ({
+        items,
+        withItems: (kept: readonly unknown[]) => ({ ...envelope, data: withItems(kept) }),
+      }))
+    : [];
+  const sizeOf = ({ items }: NestedList) => safeJsonLength(items) ?? Number.MAX_SAFE_INTEGER;
+  return [...listsOf(envelope), ...inData].reduce<NestedList | null>(
+    (largest, list) => (largest === null || sizeOf(list) > sizeOf(largest) ? list : largest),
+    null,
+  );
 }
 
 function fitPrefix<T>(
@@ -195,14 +209,11 @@ export function truncateListResponse(
     return fittedLen !== null && fittedLen <= maxChars ? fitted : emptyTruncatedEnvelope();
   }
   if (isRecord(value)) {
-    const key = largestArrayKey(value);
-    if (key === null) return emptyTruncatedEnvelope();
-    const list = value[key];
-    if (!Array.isArray(list)) return emptyTruncatedEnvelope();
+    const list = largestList(value);
+    if (list === null) return emptyTruncatedEnvelope();
     const existingMeta = isRecord(value.meta) ? value.meta : {};
     const build = (slice: readonly unknown[]) => ({
-      ...value,
-      [key]: slice,
+      ...list.withItems(slice),
       meta: {
         ...existingMeta,
         truncated: true,
@@ -215,7 +226,7 @@ export function truncateListResponse(
     if (emptyLen === null || emptyLen > maxChars) {
       return emptyTruncatedEnvelope();
     }
-    return build(fitPrefix(list, build, maxChars));
+    return build(fitPrefix(list.items, build, maxChars));
   }
   return emptyTruncatedEnvelope();
 }
