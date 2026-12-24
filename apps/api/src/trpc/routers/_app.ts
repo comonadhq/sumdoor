@@ -2,8 +2,10 @@ import { buildRegistry } from "../../api/registry";
 import { mcpDescriptors } from "../../api/translate";
 import type { DeveloperToolDescriptor } from "../../services/access/api-keys";
 import { router } from "../init";
+import { accountsRouter } from "./accounts";
 import { developerRouter } from "./developer";
 import { profileRouter } from "./profile";
+import { walletsRouter } from "./wallets";
 
 // TODO(B08/S1): Access reads Ledger's accountCount read contract (B07 Open question 44).
 const NO_ACCOUNT_YET = { accountCount: () => Promise.resolve(0) };
@@ -24,6 +26,8 @@ function listRegisteredTools(): readonly DeveloperToolDescriptor[] {
 export const appRouter = router({
   profile: profileRouter(NO_ACCOUNT_YET),
   developer: developerRouter(listRegisteredTools),
+  accounts: accountsRouter,
+  wallets: walletsRouter,
 });
 
 export type AppRouter = typeof appRouter;
