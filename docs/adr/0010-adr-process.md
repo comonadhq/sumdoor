@@ -423,6 +423,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-bun-upgrade/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, S0 — An encryption key in each local stack `.env` (#572).**
+> Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
+> `renderEnv` maps the example text, the lane, its ports and a key generator to `Rendered`, and `bootstrapEntries` maps the `.env` text, the minted entries and a key generator to the entries to write, without I/O effects for a pure generator.
+> `tooling/stack/encryption-key.test.ts` is their compiled typed witness.
+> The selected model is `formal/stack-encryption-key/StackEncryptionKey.tla` with `formal/stack-encryption-key/StackEncryptionKey.cfg`, checking `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
+> `formal/stack-encryption-key/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -654,6 +662,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `checkLintConfig` and `verifyHooksConfig` correspond to `AdmitOxlintToolchain` and `RejectIncompleteToolchain`, preserving `AdmittedSingleLinterAndFormatter` and `AdmittedNestedAndHooksParity` across `package.json`, `bunfig.toml`, `.oxlintrc.json`, `apps/jobs/.oxlintrc.json`, `lefthook.yml`, and `tooling/ci/pre-push.sh`.
 > `formal/ci-oxlint-hooks/OxlintHooks.tla`, `formal/ci-oxlint-hooks/OxlintHooks.cfg`, and `formal/ci-oxlint-hooks/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 — An encryption key in each local stack `.env` (#572).**
+> Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
+> `renderEnv` corresponds to `RenderLane`, and `bootstrapEntries` corresponds to `BootstrapFill` and `BootstrapKeep`, preserving `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
+> `formal/stack-encryption-key/StackEncryptionKey.tla`, `formal/stack-encryption-key/StackEncryptionKey.cfg`, and `formal/stack-encryption-key/spec-drift.json` record the finite correspondence and controls.
+> ADR 0005 D6 governs the per-worktree value and stays Proposed. ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

@@ -1,121 +1,65 @@
 {
   "version": 1,
-  "change": "Point lint and format docs and formal review-loop R-scope at bun fmt, oxlint, and root config files",
-  "base": "4696a659b372bb21d625f5d8288e5e9b432a3a39",
+  "change": "S0 encryption key in local stack .env files (#572)",
+  "base": "b4d29f8b68324373683b5c389a30bbb29799738e",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "R-scope",
-      "modelRefs": ["ProofHeld", "RunCI"]
+      "obligation": "LANE-KEY",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     },
     {
-      "path": "AGENTS.md",
-      "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
+      "path": "docs/**",
+      "obligation": "LANE-KEY",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     },
     {
-      "path": "README.md",
-      "obligation": "R-scope",
-      "modelRefs": ["ProofHeld", "RunCI"]
+      "path": "formal/stack-encryption-key/**",
+      "obligation": "KEY-FORMAT",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     },
     {
-      "path": "REVIEW.md",
-      "obligation": "R-scope",
-      "modelRefs": [
-        "ProductPath",
-        "DocsPath",
-        "CriticalBlocks",
-        "ImportantResolved",
-        "RecurringTicketed",
-        "ProofHeld"
-      ]
+      "path": "tooling/scripts/**",
+      "obligation": "BOOTSTRAP-FILL",
+      "modelRefs": ["ToolAlwaysLeavesKey", "BootstrapKeepsHeldKey"]
     },
     {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "R-scope",
-      "modelRefs": ["ProofHeld", "RunCI"]
-    },
-    {
-      "path": "docs/adr/0027-*.md",
-      "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
-    },
-    {
-      "path": "docs/product/blocks/B03.md",
-      "obligation": "R-scope",
-      "modelRefs": [
-        "ProductPath",
-        "DocsPath",
-        "CriticalBlocks",
-        "ImportantResolved",
-        "RecurringTicketed"
-      ]
-    },
-    {
-      "path": "docs/product/sessions.md",
-      "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
-    },
-    {
-      "path": "formal/review-loop/*",
-      "obligation": "R-scope",
-      "modelRefs": [
-        "ProofHeld",
-        "OtherNone",
-        "CriticalBlocks",
-        "ProductPath",
-        "DocsPath",
-        "RecurringTicketed"
-      ]
+      "path": "tooling/stack/**",
+      "obligation": "LANE-KEY",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     }
   ],
   "domain": {
     "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/proof-scope.ts",
-      "symbol": "ProofScope"
+      "path": "tooling/stack/render.ts",
+      "symbol": "renderEnv"
     },
-    "terms": ["Gate", "Session", "Decision", "Ticket", "ADR"],
+    "terms": ["Stack", "Confirm token"],
     "invariants": [
       {
-        "name": "ProofHeld",
-        "modelRef": "ProofHeld"
+        "name": "ToolAlwaysLeavesKey",
+        "modelRef": "ToolAlwaysLeavesKey"
       },
       {
-        "name": "OtherNone",
-        "modelRef": "OtherNone"
+        "name": "RenderTakesFreshKey",
+        "modelRef": "RenderTakesFreshKey"
       },
       {
-        "name": "CriticalBlocks",
-        "modelRef": "CriticalBlocks"
-      },
-      {
-        "name": "ImportantResolved",
-        "modelRef": "ImportantResolved"
-      },
-      {
-        "name": "ProductPath",
-        "modelRef": "ProductPath"
-      },
-      {
-        "name": "DocsPath",
-        "modelRef": "DocsPath"
-      },
-      {
-        "name": "RecurringTicketed",
-        "modelRef": "RecurringTicketed"
+        "name": "BootstrapKeepsHeldKey",
+        "modelRef": "BootstrapKeepsHeldKey"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D6"
+        "decision": "D4"
       }
     ],
     "controls": {
-      "matrix": "formal/review-loop/spec-drift.json",
-      "criteria": ["R-scope", "R-cover", "R-base", "R-step", "R-log"]
+      "matrix": "formal/stack-encryption-key/spec-drift.json",
+      "criteria": ["KEY-FORMAT", "LANE-KEY", "BOOTSTRAP-FILL", "BOOTSTRAP-KEEP"]
     }
   },
   "category": {
@@ -124,140 +68,167 @@
     },
     "objects": [
       {
-        "name": "ChangedPaths",
+        "name": "EnvText",
         "link": {
-          "path": "tooling/proof-scope.ts",
-          "symbol": "ChangedPaths"
+          "path": "tooling/stack/render.ts",
+          "symbol": "parseEnv"
         }
       },
       {
-        "name": "ProofScope",
+        "name": "StackBases",
         "link": {
-          "path": "tooling/proof-scope.ts",
-          "symbol": "ProofScope"
+          "path": "tooling/stack/render.ts",
+          "symbol": "laneEnv"
+        }
+      },
+      {
+        "name": "Rendered",
+        "link": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "Rendered"
+        }
+      },
+      {
+        "name": "BootstrapEntries",
+        "link": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
         }
       }
     ],
     "arrows": [
       {
-        "name": "proofScope",
-        "from": "ChangedPaths",
-        "to": "ProofScope",
+        "name": "renderEnv",
+        "from": "StackBases",
+        "to": "Rendered",
         "link": {
-          "path": "tooling/proof-scope.ts",
-          "symbol": "proofScope"
+          "path": "tooling/stack/render.ts",
+          "symbol": "renderEnv"
+        },
+        "effects": []
+      },
+      {
+        "name": "bootstrapEntries",
+        "from": "EnvText",
+        "to": "BootstrapEntries",
+        "link": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on ProofScope, with the same kind and the same ordered list of matching paths.",
+    "equality": "Exact structural equality on the rendered text and on the ordered entries, for one given key generator.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/proof-scope.test.ts"
+    "typedWitness": "tooling/stack/encryption-key.test.ts"
   },
   "abstraction": {
-    "hides": "The glob list of the gates, the proof record and the formal models, and the match of each changed path against it.",
+    "hides": "The name, the format and the source of the key, and the rule for when a local stack gets a new one.",
     "callersKnow": [
-      "Supply the changed paths of one PR or one push.",
-      "Read required with its paths, or not_required."
+      "renderEnv always gives a lane .env a new key.",
+      "bootstrapEntries adds a key only when .env holds no key or a blank key."
     ],
-    "deletionTest": "Deleting proofScope would move the path list into the workflow as untested shell globs. No wrapper is introduced.",
+    "deletionTest": "Without bootstrapEntries, dev-bootstrap either leaves Confirm tokens without a key or replaces the key that encrypted local data.",
     "alternatives": [
       {
-        "name": "Model each glob of the path list",
-        "rejectedBecause": "The P-scope and P-cover controls check the list against the real tree. The model needs only the class of a change."
+        "name": "One fixed development key in .env.example",
+        "rejectedBecause": "ADR 0005 D6 and DEPLOYMENT §5.5 give each worktree a random value, and a committed key is a shared secret in Git."
+      },
+      {
+        "name": "Keep the key of the previous lane .env on --force",
+        "rejectedBecause": "A lane .env is rendered and never copied. The backup file still holds the old key."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/proof-scope.ts",
-          "symbol": "proofScope"
+          "path": "tooling/stack/render.ts",
+          "symbol": "renderEnv"
         },
-        "modelAction": "RunCI"
+        "modelAction": "RenderLane"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
+        },
+        "modelAction": "BootstrapFill"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
+        },
+        "modelAction": "BootstrapKeep"
       }
     ],
     "omitted": [
-      "The model reads a change as four classes, not as paths. The P-scope and P-cover controls check the paths.",
-      "The model reads review findings as one Critical and one Important flag. It does not model Minor findings or their count.",
-      "The proof run in RunCI always passes in the model. A failing proof makes check red, so the PR cannot merge."
+      "The entropy of randomBytes, the .env parser and the file writes are outside the model. Tests examine them."
     ]
   },
   "model": {
-    "module": "formal/review-loop/ReviewLoop.tla",
-    "config": "formal/review-loop/ReviewLoop.cfg",
+    "module": "formal/stack-encryption-key/StackEncryptionKey.tla",
+    "config": "formal/stack-encryption-key/StackEncryptionKey.cfg",
     "dependencies": [],
-    "bounds": [
-      "Two PR kinds, every nonempty set of four change classes for a product PR and of the record and other classes for a docs PR, two hardening iterations, one review, and fix and re-check rounds while a re-check finds a new Important finding in a fix."
-    ],
+    "bounds": ["Four numbered keys and one .env."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "ProofHeld",
-      "OtherNone",
-      "CriticalBlocks",
-      "ImportantResolved",
-      "ProductPath",
-      "DocsPath",
-      "RecurringTicketed"
-    ],
+    "invariants": ["TypeOK", "ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"],
     "properties": []
   },
   "negative": {
-    "file": "formal/review-loop/ReviewLoop.tla",
-    "action": "RunCI",
-    "original": "proof' = NeedsProof(changes)",
-    "replacement": "proof' = FALSE",
-    "defect": "The change-proof step passes after a skip for a PR that changes a gate or a state machine.",
+    "file": "formal/stack-encryption-key/StackEncryptionKey.tla",
+    "action": "BootstrapKeep",
+    "original": "  /\\ key' = key\n",
+    "replacement": "  /\\ key' = next\n",
+    "defect": "dev-bootstrap replaces a key that .env holds, so local data encrypted with that key cannot be decrypted.",
     "expect": {
       "kind": "invariant",
-      "name": "ProofHeld"
+      "name": "BootstrapKeepsHeldKey"
     }
   },
   "limits": [
-    "Finite selected review and proof-scope safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
-    "The model assumes a correct classification of each changed path. The proof-scope controls check it separately.",
-    "Review, not CI, holds the state machine rule."
+    "The finite model examines when a key is written. It does not prove randomness or file writes."
   ]
 }

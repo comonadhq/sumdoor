@@ -100,6 +100,7 @@ export const bootstrapEnv = (supabase: string) =>
     `NEXT_PUBLIC_SUPABASE_URL=${supabase}`,
     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture",
     "SUPABASE_SECRET_KEY=sb_secret_fixture",
+    "SUMDOOR_ENCRYPTION_KEY=<64 hex>",
     "",
   ].join("\n");
 

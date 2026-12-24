@@ -60,6 +60,16 @@ export interface Run {
   readonly stderr: string;
 }
 
+const ENCRYPTION_KEY = /^SUMDOOR_ENCRYPTION_KEY=([0-9a-f]{64})$/gm;
+
+export function encryptionKeys(envFile: string): string[] {
+  return [...readFileSync(envFile, "utf8").matchAll(ENCRYPTION_KEY)].map(([, key = ""]) => key);
+}
+
+export function maskedEnv(envFile: string): string {
+  return readFileSync(envFile, "utf8").replace(ENCRYPTION_KEY, "SUMDOOR_ENCRYPTION_KEY=<64 hex>");
+}
+
 function write(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);

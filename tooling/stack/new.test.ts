@@ -11,7 +11,7 @@ import {
 import { join } from "node:path";
 
 import { parseDownArgs } from "./down";
-import { type StackRepo, stackRepo } from "./fixture";
+import { encryptionKeys, maskedEnv, type StackRepo, stackRepo } from "./fixture";
 import { type Lane, LANE_PORTS, type StackBases } from "./lanes";
 import { parseArgs, refusals, resolveBases, type Situation } from "./new";
 
@@ -285,6 +285,7 @@ const LANE_ENV = [
   "SUMDOOR_DASHBOARD_PORT=3591",
   "SUMDOOR_DOCS_PORT=3593",
   "NEXT_PUBLIC_API_URL=http://localhost:3592",
+  "SUMDOOR_ENCRYPTION_KEY=<64 hex>",
   "",
 ].join("\n");
 const PORT_MAP = [
@@ -309,7 +310,7 @@ describe("bun run stack:new", () => {
 
   const stackNew = (args: readonly string[]) => repo.bun(["--no-env-file", NEW, ...args]);
 
-  test("--no-start renders the lane config, its links and .env, and starts nothing", () => {
+  test("[control:LANE-RENDER] --no-start renders the lane config, its links and .env, and starts nothing", () => {
     const run = stackNew([...FREE, "--no-start"]);
     expect(run).toEqual({ exitCode: 0, stdout: PORT_MAP, stderr: "" });
     const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
@@ -323,7 +324,7 @@ describe("bun run stack:new", () => {
       project_id: "sumdoor-c",
       db: { port: 59922, shadow_port: 59920 },
     });
-    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(LANE_ENV);
+    expect(maskedEnv(join(repo.root, ".env"))).toBe(LANE_ENV);
     for (const dir of ["apps/api", "apps/dashboard", "packages/db"]) {
       expect(readlinkSync(join(repo.root, dir, ".env"))).toBe("../../.env");
     }
@@ -351,7 +352,7 @@ describe("bun run stack:new", () => {
           `psql|postgresql://postgres:postgres@127.0.0.1:59922/postgres -X -q -v ON_ERROR_STOP=1 -f .stack/c/supabase/${file}`,
       ),
     ]);
-    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(
+    expect(maskedEnv(join(repo.root, ".env"))).toBe(
       `${LANE_ENV}SUPABASE_URL=http://127.0.0.1:59921\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:59921\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture\nSUPABASE_SECRET_KEY=sb_secret_fixture\n`,
     );
     expect(run.stdout.endsWith(PORT_MAP)).toBe(true);
@@ -384,10 +385,10 @@ describe("bun run stack:new", () => {
     expect(backups).toHaveLength(1);
     expect(backups[0]).toMatch(/^\.env\.bak-\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     expect(readFileSync(join(repo.root, backups[0] ?? ""), "utf8")).toBe("OLD=1\n");
-    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(LANE_ENV);
+    expect(maskedEnv(join(repo.root, ".env"))).toBe(LANE_ENV);
   });
 
-  test("--force renders a lane again over its own render and keeps one link of each", () => {
+  test("[control:LANE-RERENDER] --force renders a lane again with a new encryption key and keeps one link of each", () => {
     expect(stackNew([...FREE, "--no-start"]).exitCode).toBe(0);
     expect(stackNew([...FREE, "--no-start", "--force"])).toEqual({
       exitCode: 0,
@@ -403,7 +404,9 @@ describe("bun run stack:new", () => {
     expect(copiedTemplates(stack)).toEqual(["x.sql"]);
     const backups = readdirSync(repo.root).filter((name) => name.startsWith(".env.bak-"));
     expect(backups).toHaveLength(1);
-    expect(readFileSync(join(repo.root, backups[0] ?? ""), "utf8")).toBe(LANE_ENV);
+    const files = [".env", backups[0] ?? ""].map((name) => join(repo.root, name));
+    expect(files.map(maskedEnv)).toEqual([LANE_ENV, LANE_ENV]);
+    expect(new Set(files.flatMap(encryptionKeys)).size).toBe(2);
   });
 
   test("refuses each .env file bun or Next loads over .env, and --force moves each aside", () => {
