@@ -134,10 +134,28 @@ describe("the committed seed files", () => {
 describe("[control:B10-S2-SEED-DRIFT-RED] drift between the reference files and the generated SQL", () => {
   test("planted: a reference file changed without regenerating reds both outputs", () => {
     const root = scratchRoot();
+    const newest = newestSeedMigration(readdirSync(join(root, MIGRATIONS_DIR)));
     edit(root, `${REFERENCE_DIR}/categories.yaml`, "Council tax", "Council Tax");
     expect(seedDrift(root, mustGenerate(root).files)).toEqual([
       "_global.sql: is not what the reference files generate",
-      expect.stringMatching(/_seed_markets\.sql: the newest seed migration is not what/),
+      `${newest}: the newest seed migration is not what the reference files generate`,
+    ]);
+  });
+
+  test("planted: a newest seed migration with the slug of a data PR is green in sync and reds on drift", () => {
+    const root = scratchRoot();
+    edit(root, `${REFERENCE_DIR}/categories.yaml`, "Council tax", "Council Tax");
+    const { files } = mustGenerate(root);
+    const migration = "20990102032000_seed_markets_ie.sql";
+    expect(writeSeed(root, files, { ...IDENTITY, slug: "markets_ie" }, NOW)).toEqual({
+      kind: "written",
+      migration,
+    });
+    expect(seedDrift(root, files)).toEqual([]);
+    edit(root, `${REFERENCE_DIR}/categories.yaml`, "Council Tax", "Council TAX");
+    expect(seedDrift(root, mustGenerate(root).files)).toEqual([
+      "_global.sql: is not what the reference files generate",
+      `${migration}: the newest seed migration is not what the reference files generate`,
     ]);
   });
 
