@@ -409,23 +409,22 @@ describe("a mutation Door's events reach emit() after commit with the envelope (
     ]);
   });
 
-  test("a second command under a reused request id keeps one row and reports the row it did not write", async () => {
+  test("a caller that reuses its request id cannot keep a second change off the audit band", async () => {
     errorLog.mockClear();
     const caller = callAs(owner.principal, "wiring-reused");
     await caller.rename({ name: "twice" });
-    expect(loggedEvents()).toEqual([]);
     await caller.rename({ name: "twice" });
-    expect(await activitiesOf(owner.spaceId, "wiring-reused")).toHaveLength(1);
-    expect(loggedEvents()).toEqual([
-      {
-        level: "error",
-        event: "activity_not_written",
-        requestId: "wiring-reused",
-        spaceId: owner.spaceId,
-        events: ["profile.home_country_changed"],
-        types: ["home_country_changed"],
-      },
+    const rows = await asServiceRole(
+      database,
+      sql`select correlation_id from public.activities
+        where space_id = ${owner.spaceId} and correlation_id like 'wiring-reused%'
+        order by length(correlation_id)`,
+    );
+    expect([...rows]).toEqual([
+      { correlation_id: "wiring-reused" },
+      { correlation_id: expect.stringMatching(/^wiring-reused:[0-9a-f-]{36}$/) },
     ]);
+    expect(loggedEvents()).toEqual([]);
   });
 
   test("the owner reads their rows and another User reads none of them", async () => {

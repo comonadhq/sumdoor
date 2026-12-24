@@ -9,6 +9,7 @@ export {
   assertEmittable,
   type DomainEvent,
   emit,
+  type EmittedActivity,
 } from "./notifications/events";
 
 export type SpaceEvents = { readonly spaceId: string; readonly events: readonly DomainEvent[] };
