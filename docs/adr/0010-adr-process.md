@@ -448,6 +448,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b08-account-doors/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `verifyPinnedDay` maps `PinnedDaySources` to `PinnedDayVerdict` without I/O effects.
+> `tooling/ci/pinned-day.test.ts` is its compiled typed witness.
+> The selected model is `formal/t31-today-clock/PinnedDay.tla` with `formal/t31-today-clock/PinnedDay.cfg`, checking `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `formal/t31-today-clock/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -701,6 +709,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > The model counts `services/jobs` and each module outside `services` as `outside`, which a context can import and `emission.ts` cannot.
 > `formal/b08-account-doors/AccountDoors.tla`, `formal/b08-account-doors/AccountDoors.cfg`, and `formal/b08-account-doors/spec-drift.json` record the finite correspondence and controls.
 > `docs/product/domain/context-map.md` §5 governs the import rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `createToday` corresponds to `AnswerPinned`, `RefuseMalformedPin`, `IgnorePin`, and `AnswerFromClock`, and preserves `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `verifyPinnedDay` holds the pins of `.env.example`, `.github/workflows/check.yml`, and `.github/workflows/production.yml` equal to `SEEDED_TODAY`.
+> `formal/t31-today-clock/PinnedDay.tla`, `formal/t31-today-clock/PinnedDay.cfg`, and `formal/t31-today-clock/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
