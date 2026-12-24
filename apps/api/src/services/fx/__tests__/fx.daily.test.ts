@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { createDatabase, type Database, fxRates } from "@sumdoor/db";
 import { TASK_PAYLOADS } from "@sumdoor/jobs";
-import { nextDay, type Publication, rateDaysToWrite } from "@sumdoor/ledger/fx";
 import { eq, sql } from "drizzle-orm";
 
 import { DATABASE_URL, loginAs, withPinnedDay } from "../../../__tests__/harness";
@@ -360,7 +359,7 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
       );
       await acceptInserts(store);
 
-      const friday = fakeEcb({ history: thursday, frankfurter: THREE });
+      const friday = fakeEcb({ history: THREE, frankfurter: THREE });
       let isOverlapped = false;
       const recovery = await runFxDaily({ date: "2026-10-30" }, store.ctx, {
         fetch: async (input, init) => {
@@ -376,22 +375,17 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
     });
   });
 
-  test("[control:B12-S1-CURRENCY-FRONTIER] one global frontier would miss the daily rates of the currencies that did not move it", () => {
-    const publications: readonly Publication[] = Object.entries(THREE).map(([date, rates]) => ({
-      date,
-      rates: new Map(Object.entries(rates)),
-    }));
-    const frontiers = { GBP: "2026-10-29", JPY: "2026-10-30", USD: "2026-10-29" };
-    const written = (startOf: (frontier: string) => string) =>
-      rateDaysToWrite({
-        publications,
-        runDate: "2026-10-30",
-        startDates: new Map(
-          Object.entries(frontiers).map(([quote, frontier]) => [quote, startOf(frontier)]),
-        ),
-      }).flatMap(({ rates }) => [...rates.keys()]);
-    expect(written(nextDay)).toEqual(["GBP", "USD"]);
-    expect(written(() => nextDay(frontiers.JPY))).toEqual([]);
+  test("[control:B12-S1-CURRENCY-FRONTIER] a backfill that moves one currency ahead does not hide the day's rates of the others", async () => {
+    await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+      const thursday = upTo(THREE, "2026-10-29");
+      await refuseInserts(store, "JPY");
+      await failureOf(runOn(store, "2026-10-29", thursday));
+      await acceptInserts(store);
+      const { fetch } = fakeEcb({ history: THREE, frankfurter: THREE });
+      const output = await runFxDaily({ date: "2026-10-30" }, store.ctx, { fetch });
+      expect([output.backfilled, output.backfillWritten, output.written]).toEqual([["JPY"], 3, 2]);
+      expect(await store.rows()).toEqual(wholeStore);
+    });
   });
 });
 
