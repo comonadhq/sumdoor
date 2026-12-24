@@ -171,6 +171,7 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
           {},
           {
             db,
+            recordEvents: refuseEvents,
             callApi: async () => {
               throw new Error("unused");
             },
