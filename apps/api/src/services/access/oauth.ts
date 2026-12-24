@@ -11,9 +11,13 @@ import {
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { emitCommitted } from "../../api/emit-committed";
 import type { UserPrincipal } from "../../api/resolve-principal";
-import { asService } from "../../api/roles";
+import { asService, serviceContextStatement } from "../../api/roles";
+import { sqlstateOf } from "../../api/sqlstate";
+import { captureUnhandledException } from "../../instrument";
 import { isValidCodeChallenge, verifyPkceS256 } from "../../utils/pkce";
+import { assertEmittable, type DomainEvent, type EnvelopedEvents } from "../emission";
 
 // Source: ADR 0011 D3–D4; DZ-78; DZ-81; B05 Contracts › OAuth AS.
 const NON_GRANTABLE_SCOPES: ReadonlySet<string> = new Set([
@@ -84,6 +88,15 @@ const REFRESH_ROW = z.object({
 });
 
 const TOKEN_HASH_ROW = z.object({ token_hash: z.string() });
+export const REVOKED_GRANT_ROW = z.object({
+  scopes: z.array(z.string()),
+  resource: z.string().nullable(),
+});
+const REVOKED_TOKEN_ROW = REVOKED_GRANT_ROW.extend({
+  token_hash: z.string(),
+  client_id: z.string(),
+  client_name: z.string(),
+});
 const GRANT_SCOPE_ROW = z.object({
   client_id: z.string(),
   user_id: z.guid(),
@@ -157,6 +170,24 @@ export type TokenPayload = {
 
 export type TokenExchangeResult =
   { readonly ok: true; readonly token: TokenPayload } | OAuthFailure;
+
+type RevokedGrant = z.output<typeof REVOKED_GRANT_ROW>;
+
+export function oauthTokenRevoked(
+  client: { readonly clientId: string; readonly clientName: string },
+  grants: readonly RevokedGrant[],
+): DomainEvent {
+  const resources = [...new Set(grants.map((grant) => grant.resource))];
+  return {
+    event: "oauth.token_revoked",
+    keyParts: [client.clientId, "oauth.token_revoked"],
+    payload: {
+      ...client,
+      scopes: [...new Set(grants.flatMap((grant) => grant.scopes))].sort(),
+      resource: resources.length === 1 ? (resources[0] ?? null) : null,
+    },
+  };
+}
 
 export type EvictCredential = (credentialHash: string) => void;
 
@@ -593,7 +624,13 @@ async function recordClientAuthorised(
     readonly requestId: string;
   },
 ): Promise<void> {
-  await asService(database, "read write", async (service) => {
+  const grant = {
+    clientId: input.clientId,
+    clientName: input.clientName,
+    scopes: input.scopes,
+    resource: input.resource,
+  };
+  const recorded = await asService(database, "read write", async (service) => {
     await lockClientGrant(service, input.clientId, input.userId, input.spaceId);
     const existing = await service.execute(sql`select 1 as found
       from private.platform_audit
@@ -602,14 +639,8 @@ async function recordClientAuthorised(
         and target_id = ${input.clientId}
         and space_id = ${input.spaceId}::uuid
       limit 1`);
-    if (existing.length > 0) return;
-    const payload = JSON.stringify({
-      event: "oauth.client_authorised",
-      clientId: input.clientId,
-      clientName: input.clientName,
-      scopes: input.scopes,
-      resource: input.resource,
-    });
+    if (existing.length > 0) return false;
+    const payload = JSON.stringify({ event: "oauth.client_authorised", ...grant });
     await service.execute(sql`select private.record_platform_operation(
       null,
       'oauth.authorize',
@@ -620,6 +651,24 @@ async function recordClientAuthorised(
       ${payload}::jsonb,
       ${input.requestId}
     )`);
+    return true;
+  });
+  if (!recorded) return;
+  await emitCommitted(database, serviceContextStatement(null), {
+    envelope: {
+      actorKind: "user",
+      actorId: input.userId,
+      spaceId: input.spaceId,
+      door: null,
+      correlationId: input.requestId,
+    },
+    events: [
+      {
+        event: "oauth.client_authorised",
+        keyParts: [input.clientId, "oauth.client_authorised"],
+        payload: grant,
+      },
+    ],
   });
 }
 
@@ -708,15 +757,18 @@ export async function decideAuthorization(
       resource: preview.resource,
       requestId: safeRequestId,
     });
-  } catch {
+  } catch (error) {
+    const sqlstate = sqlstateOf(error);
     console.error(
       JSON.stringify({
         level: "error",
         event: "oauth_audit_emit_failed",
         requestId: safeRequestId,
         clientId: preview.client.clientId,
+        sqlstate,
       }),
     );
+    captureUnhandledException(error, { requestId: safeRequestId, sqlstate });
   }
 
   const redirect = new URL(preview.client.redirectUri);
@@ -1016,31 +1068,47 @@ export async function revokeOAuthToken(
   database: Database,
   evict: EvictCredential,
   params: Readonly<Record<string, string | undefined>>,
+  requestId: string,
 ): Promise<void> {
   const { token, client_id: clientId } = params;
   if (!token) return;
   const hash = sha256(token);
-  const revokedHashes = await asService(database, "read write", async (service) => {
+  const ofClient =
+    clientId !== undefined && clientId !== "" ? sql`and t.client_id = ${clientId}` : sql``;
+  const revoked = await asService(database, "read write", async (service) => {
     const [scopeRow] = await service.execute(sql`select client_id, user_id, space_id
       from private.oauth_tokens
       where token_hash = ${hash} or refresh_token_hash = ${hash}`);
-    if (scopeRow === undefined) return [];
+    if (scopeRow === undefined) return null;
     const grant = GRANT_SCOPE_ROW.parse(scopeRow);
     await lockClientGrant(service, grant.client_id, grant.user_id, grant.space_id);
-    const rows =
-      clientId !== undefined && clientId !== ""
-        ? await service.execute(sql`update private.oauth_tokens
-            set revoked_at = now()
-            where (token_hash = ${hash} or refresh_token_hash = ${hash})
-              and client_id = ${clientId}
-              and revoked_at is null
-            returning token_hash`)
-        : await service.execute(sql`update private.oauth_tokens
-            set revoked_at = now()
-            where (token_hash = ${hash} or refresh_token_hash = ${hash})
-              and revoked_at is null
-            returning token_hash`);
-    return rows.map((row) => TOKEN_HASH_ROW.parse(row).token_hash);
+    const [row] = await service.execute(sql`update private.oauth_tokens t
+      set revoked_at = now()
+      from private.oauth_clients c
+      where (t.token_hash = ${hash} or t.refresh_token_hash = ${hash})
+        and c.client_id = t.client_id
+        ${ofClient}
+        and t.revoked_at is null
+      returning t.token_hash, t.client_id, c.name as client_name, t.scopes, t.resource`);
+    if (row === undefined) return null;
+    const found = REVOKED_TOKEN_ROW.parse(row);
+    const event = oauthTokenRevoked({ clientId: found.client_id, clientName: found.client_name }, [
+      found,
+    ]);
+    const emission: EnvelopedEvents = {
+      envelope: {
+        actorKind: "agent",
+        actorId: grant.user_id,
+        spaceId: grant.space_id,
+        door: null,
+        correlationId: requestId,
+      },
+      events: [{ ...event, payload: { ...event.payload, credentialId: found.client_id } }],
+    };
+    assertEmittable(emission.envelope, emission.events);
+    return { tokenHash: found.token_hash, emission };
   });
-  evictAll(evict, revokedHashes);
+  if (revoked === null) return;
+  evict(revoked.tokenHash);
+  await emitCommitted(database, serviceContextStatement(null), revoked.emission);
 }
