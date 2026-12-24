@@ -44,6 +44,31 @@
       "modelRefs": ["ReplayKeepsStoredRows"]
     },
     {
+      "path": "packages/supabase/supabase/tests/accounts.test.sql",
+      "obligation": "B07-S8-INVARIANT-SUITE",
+      "modelRefs": ["ReplayKeepsStoredRows"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/account_balances_daily.test.sql",
+      "obligation": "B07-S8-INVARIANT-SUITE",
+      "modelRefs": ["ReplayKeepsStoredRows"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/transactions.test.sql",
+      "obligation": "B07-S8-INVARIANT-SUITE",
+      "modelRefs": ["ReplayKeepsStoredRows"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/transaction_splits.test.sql",
+      "obligation": "B07-S8-INVARIANT-SUITE",
+      "modelRefs": ["ReplayKeepsStoredRows"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/valuations.test.sql",
+      "obligation": "B07-S8-INVARIANT-SUITE",
+      "modelRefs": ["ReplayKeepsStoredRows"]
+    },
+    {
       "path": "docs/RUNBOOK.md",
       "obligation": "B07-S8-LEDGER-SEED",
       "modelRefs": ["ReplayKeepsStoredRows"]
