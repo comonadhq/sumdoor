@@ -281,7 +281,6 @@ export async function changeAccount(
   });
 }
 
-/** Restores the values that the `undo` of an `account.updated` event holds, under the same refusals as the update. */
 export async function revertAccountChange(
   db: Db,
   spaceId: string,

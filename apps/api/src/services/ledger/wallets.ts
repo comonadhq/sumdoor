@@ -58,7 +58,6 @@ export async function upsertWallet(
   return { ok: true, wallet: walletOf(written.wallet), events: written.events };
 }
 
-/** Restores the name that the `undo` of a `wallet.updated` event holds. */
 export async function revertWalletChange(
   db: Db,
   spaceId: string,
