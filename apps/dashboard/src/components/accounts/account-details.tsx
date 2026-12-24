@@ -55,6 +55,12 @@ export function AccountDetails({
   const [isSaving, setIsSaving] = useState(false);
 
   const isFed = account.connectionId !== null;
+  const changes = {
+    ...(name.trim() === account.name ? {} : { name: name.trim() }),
+    ...(kind === account.kind ? {} : { kind }),
+    ...(classification === account.classification ? {} : { classification }),
+  };
+  const isChanged = wallet.isChanged || Object.keys(changes).length > 0;
   const hasValuations = (valuations.data?.data.valuations.length ?? 0) > 0;
 
   const refusalText = (reason: string | undefined): string => {
@@ -77,8 +83,8 @@ export function AccountDetails({
     try {
       await updateAccount.mutateAsync({
         id: account.id,
-        walletId: await wallet.resolve(),
-        ...(isFed ? {} : { name: name.trim(), kind, classification }),
+        ...changes,
+        ...(wallet.isChanged ? { walletId: await wallet.resolve() } : {}),
       });
       setOutcome({ kind: "saved" });
     } catch (error) {
@@ -176,7 +182,10 @@ export function AccountDetails({
         ) : (
           <FormMessage tone="error">{refusalText(outcome.reason)}</FormMessage>
         )}
-        <Button type="submit" disabled={isSaving || name.trim() === "" || !wallet.isNamed}>
+        <Button
+          type="submit"
+          disabled={isSaving || !isChanged || name.trim() === "" || !wallet.isNamed}
+        >
           {isSaving ? t("ledger.sheet.saving") : t("ledger.sheet.save")}
         </Button>
       </form>

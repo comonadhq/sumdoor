@@ -23,6 +23,7 @@ export function useWalletChoice(initialWalletId: string | null) {
     setChoice,
     newName,
     setNewName,
+    isChanged: choice !== (initialWalletId ?? NO_WALLET),
     isNamed: choice !== NEW_WALLET || newName.trim() !== "",
     resolve: async (): Promise<string | null> => {
       if (choice === NO_WALLET) return null;

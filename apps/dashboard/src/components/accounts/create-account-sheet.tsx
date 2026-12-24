@@ -48,6 +48,7 @@ export function CreateAccountSheet() {
 
   const isCash = kind === "cash";
   const manual = isCash || wantsManual;
+  const startsHistory = manual && movesHistoryStart(openedAt, null);
   const queries = [kinds, wallets, options];
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -142,7 +143,7 @@ export function CreateAccountSheet() {
               id={`${formId}-opened`}
               label={t("field.openedAt")}
               hint={
-                movesHistoryStart(openedAt, null) ? (
+                startsHistory ? (
                   <HistoryStart id={`${formId}-opened-hint`} date={openedAt} />
                 ) : undefined
               }
@@ -151,7 +152,7 @@ export function CreateAccountSheet() {
                 id={`${formId}-opened`}
                 type="date"
                 value={openedAt}
-                aria-describedby={`${formId}-opened-hint`}
+                aria-describedby={startsHistory ? `${formId}-opened-hint` : undefined}
                 onChange={(event) => setOpenedAt(event.target.value)}
               />
             </Field>

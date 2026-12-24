@@ -47,6 +47,10 @@ export function ValuationForm({
         ? t("dateTooEarly", { date: calendarDate(earliest) })
         : null;
   const amountMinor = minorFromInput(amount, format.locale, exponent);
+  const isAmountRefused = isInvalid && amountMinor === null;
+  const startsHistory = manual && movesHistoryStart(date, historyCompleteFrom);
+  const hasDateHint = dateProblem !== null || startsHistory;
+  const hasAmountHint = isAmountRefused || account.classification === "liability";
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -84,7 +88,7 @@ export function ValuationForm({
             <p id={`${formId}-date-hint`} role="alert" className="text-xs text-danger-ink">
               {dateProblem}
             </p>
-          ) : manual && movesHistoryStart(date, historyCompleteFrom) ? (
+          ) : startsHistory ? (
             <HistoryStart id={`${formId}-date-hint`} date={date} />
           ) : undefined
         }
@@ -97,7 +101,7 @@ export function ValuationForm({
           min={earliest ?? undefined}
           required
           aria-invalid={dateProblem !== null}
-          aria-describedby={`${formId}-date-hint`}
+          aria-describedby={hasDateHint ? `${formId}-date-hint` : undefined}
           onChange={(event) => setChosenDate(event.target.value)}
         />
       </Field>
@@ -105,7 +109,7 @@ export function ValuationForm({
         id={`${formId}-amount`}
         label={t("amountLabel", { currency })}
         hint={
-          isInvalid && amountMinor === null ? (
+          isAmountRefused ? (
             <p id={`${formId}-amount-hint`} role="alert" className="text-xs text-danger-ink">
               {t("amountInvalid", {
                 currency,
@@ -126,8 +130,8 @@ export function ValuationForm({
           required
           autoComplete="off"
           className="font-mono tabular-nums"
-          aria-invalid={isInvalid && amountMinor === null}
-          aria-describedby={`${formId}-amount-hint`}
+          aria-invalid={isAmountRefused}
+          aria-describedby={hasAmountHint ? `${formId}-amount-hint` : undefined}
           onChange={(event) => setAmount(event.target.value)}
         />
       </Field>

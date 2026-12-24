@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
+import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { I18nClientProvider } from "../../i18n/client-provider";
 import { sanitizeTableSettings } from "../../lib/table-settings";
 import { AccountsTable } from "./accounts-table";
 import { accountsTableDefaults } from "./accounts-table-config";
@@ -43,7 +43,7 @@ const planted = (place: AccountPlace): AccountPlaceFiller => ({
 
 function tableOf(accounts: readonly Account[], places: readonly AccountPlaceFiller[]): string {
   return renderToStaticMarkup(
-    <I18nClientProvider locale="en-GB" messages={selectClientMessages(enGB)} strict>
+    <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
       <AccountsTable
         accounts={accounts}
         wallets={[]}
@@ -54,7 +54,7 @@ function tableOf(accounts: readonly Account[], places: readonly AccountPlaceFill
         empty={{ title: "empty", action: <span /> }}
         onOpenAccount={() => {}}
       />
-    </I18nClientProvider>,
+    </NextIntlClientProvider>,
   );
 }
 
