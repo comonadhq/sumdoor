@@ -165,15 +165,15 @@ export async function setValuation(
   spaceId: string,
   input: ValuationSet,
 ): Promise<ValuationWritten> {
-  const { id: accountId, date, value, kind, note = null } = input;
-  const account = await lockAccount(db, spaceId, accountId);
+  const { date, value, kind, note = null } = input;
+  const account = await lockAccount(db, spaceId, input.id);
   if (account === null) return refused({ code: "FORBIDDEN" });
   const refusal = judgeValuation(account, input, await dayIn(db, spaceId));
   if (refusal !== null) return refused(refusal);
 
+  const { id: accountId, currency } = account;
   const replaced = await getValuation(db, spaceId, accountId, date);
   const otherDays = await hasValuationOnAnotherDay(db, spaceId, accountId, date);
-  const { currency } = account;
   const row = { spaceId, accountId, date, valueMinor: value.amountMinor, currency, kind, note };
   await saveValuation(db, row);
 

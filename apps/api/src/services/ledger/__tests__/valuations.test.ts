@@ -297,6 +297,28 @@ describe("the inverse of a Valuation", () => {
   });
 });
 
+test("an id in upper case gives the stored id to the key, the payload and the undo", async () => {
+  await onAccount({}, async ({ tx, spaceId, accountId }) => {
+    const input = VALUATION_SET.parse({
+      id: accountId.toUpperCase(),
+      date: "2026-06-01",
+      value: { amountMinor: 500, currency: "GBP" },
+      kind: "current_anchor",
+    });
+    expect(input.id).not.toBe(accountId);
+    expect(await setValuation(tx, spaceId, input)).toMatchObject({
+      ok: true,
+      events: [
+        {
+          keyParts: [accountId, "2026-06-01"],
+          payload: { accountId },
+          undo: { accountId },
+        },
+      ],
+    });
+  });
+});
+
 test("one event passed twice with one correlation id leaves one Activity, and a second Valuation a second", async () => {
   await onAccount({}, async ({ tx, spaceId, write }) => {
     const send = (event: DomainEvent, correlationId: string) =>
