@@ -9,7 +9,13 @@ import { eq } from "drizzle-orm";
 import { withPinnedDay } from "../../../__tests__/harness";
 import { emit } from "../../emission";
 import { ACCOUNT_CREATE, createManualAccount } from "../accounts";
-import { readValuations, revertValuation, setValuation, VALUATION_SET } from "../valuations";
+import {
+  judgeValuation,
+  readValuations,
+  revertValuation,
+  setValuation,
+  VALUATION_SET,
+} from "../valuations";
 
 const TODAY = "2026-06-15";
 const UNDO_STALE = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
@@ -96,6 +102,44 @@ function onAccount(
     }),
   );
 }
+
+describe("judgeValuation", () => {
+  const account = {
+    connectionId: null,
+    currency: "GBP",
+    manual: false,
+    historyCompleteFrom: "2026-05-01",
+  };
+  const input = VALUATION_SET.parse({
+    id: crypto.randomUUID(),
+    date: TODAY,
+    value: { amountMinor: 1, currency: "GBP" },
+    kind: "current_anchor",
+  });
+
+  test("[control:B08-S2-REFUSAL-ORDER] gives the first refusal that stands, and none for a Valuation it admits", () => {
+    const wrong = { ...input, date: "2026-06-16", value: { amountMinor: 1, currency: "EUR" } };
+    const fed = { ...account, connectionId: crypto.randomUUID(), currency: "XXX" };
+    const reasons = [
+      judgeValuation(fed, wrong, TODAY),
+      judgeValuation({ ...fed, connectionId: null }, wrong, TODAY),
+      judgeValuation(account, wrong, TODAY),
+      judgeValuation(account, { ...input, date: "2026-06-16" }, TODAY),
+      judgeValuation(account, { ...input, date: "2026-04-30" }, TODAY),
+      judgeValuation({ ...account, manual: true }, { ...input, date: "2026-04-30" }, TODAY),
+      judgeValuation(account, input, TODAY),
+    ].map((refusal) => (refusal !== null && "reason" in refusal ? refusal.reason : null));
+    expect(reasons).toEqual([
+      "account_has_connection",
+      "id: the currency of this Account is not known",
+      "value.currency: this Account is kept in GBP",
+      `date: no date after ${TODAY}`,
+      "date: no date before 2026-05-01",
+      null,
+      null,
+    ]);
+  });
+});
 
 describe("the current balance a Valuation gives", () => {
   test("[control:B08-S2-CURRENT] follows the latest Valuation, and an earlier one leaves it", async () => {

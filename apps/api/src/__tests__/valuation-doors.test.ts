@@ -270,7 +270,7 @@ describe("accounts.setValuation refuses", () => {
   });
 });
 
-test("today is the day in the time zone of the User", async () => {
+test("[control:B08-S2-TODAY] today is the day in the time zone of the User", async () => {
   const traveller = await person("valuations-auckland");
   const { id } = await accountOf(traveller);
   const before = process.env.SUMDOOR_TODAY;

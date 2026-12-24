@@ -244,8 +244,11 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(await listFor(ownerJwt)).toEqual([
       "accounts_create_manual",
       "accounts_get",
+      "accounts_kinds",
       "accounts_list",
+      "accounts_set_valuation",
       "accounts_update",
+      "accounts_valuations",
       "profile_get",
       "profile_options",
       "profile_update",

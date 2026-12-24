@@ -104,8 +104,13 @@ const storedOf = ({ valueMinor, kind, note }: ValuationRow): Stored => ({ valueM
 const isSame = (a: Stored, b: Stored) =>
   a.valueMinor === b.valueMinor && a.kind === b.kind && a.note === b.note;
 
-function refusalOf(
-  account: AccountRow,
+type ValuedAccount = Pick<
+  AccountRow,
+  "connectionId" | "currency" | "manual" | "historyCompleteFrom"
+>;
+
+export function judgeValuation(
+  account: ValuedAccount,
   { date, value }: ValuationSet,
   asOf: string,
 ): DoorError | null {
@@ -163,7 +168,7 @@ export async function setValuation(
   const { id: accountId, date, value, kind, note = null } = input;
   const account = await lockAccount(db, spaceId, accountId);
   if (account === null) return refused({ code: "FORBIDDEN" });
-  const refusal = refusalOf(account, input, await dayIn(db, spaceId));
+  const refusal = judgeValuation(account, input, await dayIn(db, spaceId));
   if (refusal !== null) return refused(refusal);
 
   const replaced = await getValuation(db, spaceId, accountId, date);
