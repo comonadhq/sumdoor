@@ -17,6 +17,7 @@ import { afterPrivilegedMutation } from "../api/after-mutation";
 import { type ErrorBody, errorBody } from "../api/errors";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import { createApp } from "../app";
+import { createManualAccount } from "../services/ledger/accounts";
 import type { Transaction } from "../trpc/context";
 import {
   createCallerFactory,
@@ -26,11 +27,11 @@ import {
   spaceProcedure,
 } from "../trpc/init";
 import { appRouter } from "../trpc/routers/_app";
-import { profileRouter } from "../trpc/routers/profile";
 import {
   asServiceRole,
   contextFor,
   keepPatReadLastUsed,
+  loginAs,
   type MintedUser,
   mintUser,
   openDatabase,
@@ -254,54 +255,135 @@ describe("profile.update on /v1 with the User's JWT", () => {
   });
 });
 
-describe("profile.update once the Space has an Account", () => {
-  const accountRouter = router({
-    profile: profileRouter({ accountCount: () => Promise.resolve(1) }),
-  });
-  const withAccount = createCallerFactory(accountRouter);
+describe("profile.update reads the Accounts of the Space through Ledger", () => {
+  let jwtApp: ReturnType<typeof createApp>;
   let user: MintedUser;
   let principal: SpacePrincipal;
+  let neighbour: MintedUser;
 
-  beforeAll(async () => {
-    user = await mintUser(`locked-${crypto.randomUUID()}@sumdoor.localhost`);
-    principal = userPrincipal(user.id, await spaceIdOf(database, user.id));
-    await callApp(contextFor(database, principal)).profile.update({ baseCurrency: "EUR" });
-  });
-  afterAll(() => user.drop());
+  const callerOf = (who: SpacePrincipal) => callApp(contextFor(database, who));
+  const CHECKING = { name: "Checking", kind: "checking", currency: "GBP" } as const;
 
-  test("PATCH /v1/profile refuses a new Base currency with 409 base_currency_locked and writes nothing [control:P-locked]", async () => {
-    const accountApp = createApp({
-      database,
-      env: { SUPABASE_URL: jwks.supabaseUrl },
-      router: accountRouter,
-    });
-    const res = await accountApp.request("/v1/profile", {
+  async function onboardedUser(label: string) {
+    const minted = await mintUser(`${label}-${crypto.randomUUID()}@sumdoor.localhost`);
+    const who = userPrincipal(minted.id, await spaceIdOf(database, minted.id));
+    await callerOf(who).profile.update({ homeCountry: "GB", baseCurrency: "EUR" });
+    return { minted, who };
+  }
+
+  async function patch(requestId: string, input: Record<string, string>) {
+    const res = await jwtApp.request("/v1/profile", {
       method: "PATCH",
       headers: {
         authorization: `Bearer ${await jwks.sign(user.id)}`,
         "content-type": "application/json",
-        "x-request-id": "req-locked",
+        "x-request-id": requestId,
       },
-      body: JSON.stringify({ baseCurrency: "USD" }),
+      body: JSON.stringify(input),
     });
-    expect([res.status, await res.json()]).toEqual([
-      409,
-      {
-        error: "Conflict",
-        code: "CONFLICT",
-        reason: "base_currency_locked",
-        requestId: "req-locked",
-      },
-    ]);
-    expect(
-      await readAsService(sql`select base_currency as value from public.spaces
-      where id = ${principal.spaceId}`),
-    ).toBe("EUR");
+    return [res.status, await res.json()];
+  }
+
+  const lockedAnswer = (requestId: string) => [
+    409,
+    { error: "Conflict", code: "CONFLICT", reason: "base_currency_locked", requestId },
+  ];
+
+  const storedProfile = async () => {
+    const { fullName, space } = await callerOf(principal).profile.get();
+    return { fullName, baseCurrency: space.baseCurrency };
+  };
+
+  const activitiesOf = (requestId: string) =>
+    countOf(sql`select count(*)::int as n from public.activities
+      where space_id = ${principal.spaceId} and correlation_id = ${requestId}`);
+
+  beforeAll(async () => {
+    jwtApp = createApp({
+      database,
+      env: { SUPABASE_URL: jwks.supabaseUrl },
+      router: appRouter,
+    });
+    const withAccount = await onboardedUser("neighbour");
+    neighbour = withAccount.minted;
+    await callerOf(withAccount.who).accounts.createManual(CHECKING);
+  });
+  afterAll(() => neighbour.drop());
+  beforeEach(async () => {
+    const { minted, who } = await onboardedUser("locked");
+    user = minted;
+    principal = who;
+  });
+  afterEach(() => user.drop());
+
+  test.each([
+    ["an active Account", true],
+    ["only a disabled Account", false],
+  ])(
+    "PATCH /v1/profile of a Space with %s refuses a new Base currency with 409 base_currency_locked and writes nothing [control:P-locked]",
+    async (_case, enabled) => {
+      const caller = callerOf(principal);
+      const account = await caller.accounts.createManual(CHECKING);
+      if (!enabled) await caller.accounts.update({ id: account.id, enabled });
+
+      expect(await patch("req-locked", { baseCurrency: "USD", fullName: "Ada" })).toEqual(
+        lockedAnswer("req-locked"),
+      );
+      expect(await storedProfile()).toEqual({ fullName: null, baseCurrency: "EUR" });
+      expect(await activitiesOf("req-locked")).toBe(0);
+    },
+  );
+
+  test("a Space with no Account takes a new Base currency while another Space has one", async () => {
+    const [status] = await patch("req-open", { baseCurrency: "USD" });
+
+    expect(status).toBe(200);
+    expect(await storedProfile()).toEqual({ fullName: null, baseCurrency: "USD" });
+    expect(await activitiesOf("req-open")).toBe(1);
   });
 
-  test("admits the Base currency the Space already has", async () => {
-    const caller = withAccount(contextFor(database, principal));
-    expect((await caller.profile.update({ baseCurrency: "EUR" })).space.baseCurrency).toBe("EUR");
+  test("a Space with an Account takes the other fields beside the Base currency it already has", async () => {
+    const caller = callerOf(principal);
+    await caller.accounts.createManual(CHECKING);
+    const fields = {
+      fullName: "Ada Lovelace",
+      locale: "fr-FR",
+      timezone: "Europe/Paris",
+      dateFormat: "dd/MM/yyyy",
+      numberFormat: "1 234,5",
+    };
+
+    await caller.profile.update({ ...fields, homeCountry: "FR", baseCurrency: "EUR" });
+
+    expect(await caller.profile.get()).toMatchObject({
+      ...fields,
+      space: { homeCountry: "FR", baseCurrency: "EUR" },
+    });
+  });
+
+  test("a new Base currency waits for an Account that another transaction creates, then is refused", async () => {
+    const maintenance = openDatabase(loginAs("postgres", "postgres"));
+    const waiters = async () => {
+      const [row] = await maintenance.execute(sql`select count(*)::int as n from pg_stat_activity
+        where wait_event_type = 'Lock' and usename = 'sumdoor_api'`);
+      return row?.n;
+    };
+    try {
+      let saving: Promise<unknown> = Promise.resolve();
+      await maintenance.transaction(async (db) => {
+        await createManualAccount(db, principal.spaceId, CHECKING);
+        saving = patch("req-race", { baseCurrency: "USD" });
+        for (let tries = 0; (await waiters()) === 0 && tries < 100; tries += 1) {
+          await Bun.sleep(20);
+        }
+        expect(await waiters()).toBe(1);
+      });
+      expect(await saving).toEqual(lockedAnswer("req-race"));
+      expect(await storedProfile()).toEqual({ fullName: null, baseCurrency: "EUR" });
+      expect(await activitiesOf("req-race")).toBe(0);
+    } finally {
+      await maintenance.$client.end();
+    }
   });
 });
 
