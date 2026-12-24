@@ -448,6 +448,30 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(form.getByRole("status")).toHaveCount(0);
   });
 
+  test("a year of five digits gets a message in both forms and never a broken date", async ({
+    page,
+    mintedUser,
+  }) => {
+    const id = addAccount(mintedUser.id, { name: "Everyday", historyFrom: "2026-05-01" });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts?sheet=account-create");
+    const sheet = sheetOf(page);
+    await sheet.getByRole("switch", { name: "Kept by hand" }).click();
+    const opened = sheet.getByLabel("Opened on");
+    await expect(opened).toHaveAttribute("max", "9999-12-31");
+    await opened.fill("12026-02-03");
+    await expect(sheet.getByRole("alert")).toHaveText("Choose a date no later than 31 Dec 9999.");
+    await expect(sheet.locator('[data-slot="history-start"]')).toHaveCount(0);
+    await opened.fill("2026-02-03");
+    await expect(sheet.getByRole("alert")).toHaveCount(0);
+    await expect(sheet.locator('[data-slot="history-start"]')).toContainText("3 Feb 2026");
+
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    const form = sheet.locator('[data-slot="valuation-form"]');
+    await form.getByLabel("Date").fill("12026-02-03");
+    await expect(form.getByRole("alert")).toHaveText("Choose a date no later than 31 Oct 2026.");
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,

@@ -8,6 +8,12 @@ export function useCalendarDate() {
     format.dateTime(new Date(`${date}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
 }
 
+export const LAST_DATE = "9999-12-31";
+
+export function isAfter(date: string, limit: string): boolean {
+  return date.length > limit.length || date > limit;
+}
+
 export function movesHistoryStart(date: string, historyCompleteFrom: string | null): boolean {
   return date !== "" && (historyCompleteFrom === null || date < historyCompleteFrom);
 }

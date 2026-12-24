@@ -14,7 +14,13 @@ import { useTRPC } from "../../trpc/client";
 import { SheetLoading } from "../sheets/sheet-loading";
 import type { AccountKind } from "./door-types";
 import { Field, FormMessage, SelectField } from "./field";
-import { HistoryStart, movesHistoryStart } from "./history-start";
+import {
+  HistoryStart,
+  isAfter,
+  LAST_DATE,
+  movesHistoryStart,
+  useCalendarDate,
+} from "./history-start";
 import { LoadFailed } from "./load-failed";
 import { useWalletChoice, WalletField } from "./wallet-choice";
 
@@ -22,6 +28,7 @@ export function CreateAccountSheet() {
   const t = useTranslations("ledger");
   const formId = useId();
   const copyLocale = useLocale();
+  const calendarDate = useCalendarDate();
   const trpc = useTRPC();
   const { closeWithCreated } = useSheet();
   const kinds = useQuery(trpc.accounts.kinds.queryOptions());
@@ -48,7 +55,8 @@ export function CreateAccountSheet() {
 
   const isCash = kind === "cash";
   const manual = isCash || wantsManual;
-  const startsHistory = manual && movesHistoryStart(openedAt, null);
+  const isTooLate = isAfter(openedAt, LAST_DATE);
+  const startsHistory = manual && !isTooLate && movesHistoryStart(openedAt, null);
   const queries = [kinds, wallets, options];
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -143,7 +151,11 @@ export function CreateAccountSheet() {
               id={`${formId}-opened`}
               label={t("field.openedAt")}
               hint={
-                startsHistory ? (
+                isTooLate ? (
+                  <p id={`${formId}-opened-hint`} role="alert" className="text-xs text-danger-ink">
+                    {t("valuation.dateTooLate", { date: calendarDate(LAST_DATE) })}
+                  </p>
+                ) : startsHistory ? (
                   <HistoryStart id={`${formId}-opened-hint`} date={openedAt} />
                 ) : undefined
               }
@@ -152,7 +164,9 @@ export function CreateAccountSheet() {
                 id={`${formId}-opened`}
                 type="date"
                 value={openedAt}
-                aria-describedby={startsHistory ? `${formId}-opened-hint` : undefined}
+                max={LAST_DATE}
+                aria-invalid={isTooLate}
+                aria-describedby={isTooLate || startsHistory ? `${formId}-opened-hint` : undefined}
                 onChange={(event) => setOpenedAt(event.target.value)}
               />
             </Field>

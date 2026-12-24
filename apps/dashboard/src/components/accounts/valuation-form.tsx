@@ -10,7 +10,7 @@ import { useTRPC } from "../../trpc/client";
 import { minorFromInput } from "./amount-input";
 import type { Account, Valuation } from "./door-types";
 import { Field, FormMessage, SelectField } from "./field";
-import { HistoryStart, movesHistoryStart, useCalendarDate } from "./history-start";
+import { HistoryStart, isAfter, movesHistoryStart, useCalendarDate } from "./history-start";
 import type { MoneyFormat } from "./use-money-format";
 
 const EXAMPLE_AMOUNT = 1234.5;
@@ -40,12 +40,11 @@ export function ValuationForm({
   const { exponent } = format.currencyOf(currency);
   const date = chosenDate ?? asOf;
   const earliest = manual ? null : historyCompleteFrom;
-  const dateProblem =
-    date > asOf
-      ? t("dateTooLate", { date: calendarDate(asOf) })
-      : earliest !== null && date !== "" && date < earliest
-        ? t("dateTooEarly", { date: calendarDate(earliest) })
-        : null;
+  const dateProblem = isAfter(date, asOf)
+    ? t("dateTooLate", { date: calendarDate(asOf) })
+    : earliest !== null && date !== "" && date < earliest
+      ? t("dateTooEarly", { date: calendarDate(earliest) })
+      : null;
   const amountMinor = minorFromInput(amount, format.locale, exponent);
   const isAmountRefused = isInvalid && amountMinor === null;
   const startsHistory = manual && movesHistoryStart(date, historyCompleteFrom);
