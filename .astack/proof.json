@@ -9,6 +9,11 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
       "path": "apps/api/package.json",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
