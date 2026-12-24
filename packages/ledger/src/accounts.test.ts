@@ -75,7 +75,7 @@ describe("judgeAccountChange", () => {
     const verdicts = [CLASSIFICATION, TO_CASH, BOTH].map((change) =>
       judgeAccountChange(state, change),
     );
-    expect(verdicts.map(({ refusal }): string | null => refusal)).toEqual(refusals);
+    expect(verdicts.map(({ refusal }): string | null => refusal)).toEqual([...refusals]);
     expect(judgeAccountChange(state, WALLET_AND_ENABLED)).toEqual({ changeable, refusal: null });
   });
 
