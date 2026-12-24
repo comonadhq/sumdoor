@@ -28,6 +28,7 @@
   "create": {
     "body": "Add an account that no bank connection feeds.",
     "createError": "The account was not created. Check the fields and try again.",
+    "createRefused": "The account was not created. Reason: {reason}",
     "currencyHint": "The currency of an account never changes after you create it.",
     "currencyPlaceholder": "Choose a currency",
     "kindPlaceholder": "Choose a kind",

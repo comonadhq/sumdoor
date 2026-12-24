@@ -472,6 +472,22 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(form.getByRole("alert")).toHaveText("Choose a date no later than 31 Oct 2026.");
   });
 
+  test("the create sheet shows the reason that the Door gives for a refusal", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts?sheet=account-create");
+    const sheet = sheetOf(page);
+    await sheet.getByLabel("Name", { exact: true }).fill("\u200b");
+    await choose(page, sheet.getByRole("combobox", { name: "Kind" }), "Savings");
+    await choose(page, sheet.getByRole("combobox", { name: "Currency" }), /\(GBP\)$/);
+    await sheet.getByRole("button", { name: "Create account" }).click();
+    await expect(sheet.getByRole("alert")).toHaveText(
+      "The account was not created. Reason: name: a name is valid text with at least one visible character",
+    );
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,

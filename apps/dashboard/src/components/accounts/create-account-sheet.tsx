@@ -22,6 +22,7 @@ import {
   useCalendarDate,
 } from "./history-start";
 import { LoadFailed } from "./load-failed";
+import { refusalOf } from "./refusal";
 import { useWalletChoice, WalletField } from "./wallet-choice";
 
 export function CreateAccountSheet() {
@@ -42,7 +43,7 @@ export function CreateAccountSheet() {
   const [currency, setCurrency] = useState<string | null>(null);
   const [wantsManual, setWantsManual] = useState(false);
   const [openedAt, setOpenedAt] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{ readonly reason?: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const currencyItems = useMemo(
@@ -62,7 +63,7 @@ export function CreateAccountSheet() {
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (kind === null || currency === null) return;
-    setFailed(false);
+    setFailure(null);
     setIsSaving(true);
     try {
       const account = await createAccount.mutateAsync({
@@ -74,8 +75,8 @@ export function CreateAccountSheet() {
         ...(manual && openedAt !== "" ? { openedAt } : {}),
       });
       await closeWithCreated(account.id);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure({ reason: refusalOf(error)?.reason });
     } finally {
       setIsSaving(false);
     }
@@ -171,7 +172,13 @@ export function CreateAccountSheet() {
               />
             </Field>
           ) : null}
-          {failed ? <FormMessage tone="error">{t("create.createError")}</FormMessage> : null}
+          {failure === null ? null : (
+            <FormMessage tone="error">
+              {failure.reason === undefined
+                ? t("create.createError")
+                : t("create.createRefused", { reason: failure.reason })}
+            </FormMessage>
+          )}
           <Button
             type="submit"
             className="w-full"
