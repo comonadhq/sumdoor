@@ -63,7 +63,7 @@ Every capability in Sumdoor ships once as a typed **Door** — an annotated tRPC
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) (`1.4.2`, pinned in root [`package.json`](./package.json))
+- [Bun](https://bun.sh) (`1.4.5`, pinned in root [`package.json`](./package.json))
 - [Docker](https://www.docker.com) and the [Supabase CLI](https://supabase.com/docs/guides/cli)
 
 ### Run Locally
@@ -84,7 +84,7 @@ bun dev
 
 ```bash
 bun run typecheck
-bun run lint:root
+bun run lint
 bun run test
 bun run docs:check
 ```
@@ -102,7 +102,7 @@ See [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) for local ports, seeded personas and 
 - `Hono` + `tRPC v11`
 - `Drizzle ORM` (derived from declarative SQL schemas in `packages/supabase`)
 - `@modelcontextprotocol/server` v2 (stateless MCP)
-- `Biome` + `Playwright` + `pgTAP`
+- `oxlint` + `bun fmt` + `Playwright` + `pgTAP`
 
 ### Hosting
 

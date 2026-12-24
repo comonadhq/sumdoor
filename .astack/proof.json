@@ -1,53 +1,121 @@
 {
   "version": 1,
-  "change": "S0 pre-push guard against skip-CI directives in branch commit messages",
-  "base": "9ba0f545d912bab565056bd8bb9953da440f3cf1",
+  "change": "Point lint and format docs and formal review-loop R-scope at bun fmt, oxlint, and root config files",
+  "base": "4696a659b372bb21d625f5d8288e5e9b432a3a39",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-HOOKS-CONFIG",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "obligation": "R-scope",
+      "modelRefs": ["ProofHeld", "RunCI"]
     },
     {
-      "path": "tooling/ci/**",
-      "obligation": "CI-HOOKS-RUNTIME",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "path": "AGENTS.md",
+      "obligation": "R-scope",
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
+    },
+    {
+      "path": "README.md",
+      "obligation": "R-scope",
+      "modelRefs": ["ProofHeld", "RunCI"]
+    },
+    {
+      "path": "REVIEW.md",
+      "obligation": "R-scope",
+      "modelRefs": [
+        "ProductPath",
+        "DocsPath",
+        "CriticalBlocks",
+        "ImportantResolved",
+        "RecurringTicketed",
+        "ProofHeld"
+      ]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "R-scope",
+      "modelRefs": ["ProofHeld", "RunCI"]
+    },
+    {
+      "path": "docs/adr/0027-*.md",
+      "obligation": "R-scope",
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
+    },
+    {
+      "path": "docs/product/blocks/B03.md",
+      "obligation": "R-scope",
+      "modelRefs": [
+        "ProductPath",
+        "DocsPath",
+        "CriticalBlocks",
+        "ImportantResolved",
+        "RecurringTicketed"
+      ]
+    },
+    {
+      "path": "docs/product/sessions.md",
+      "obligation": "R-scope",
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
+    },
+    {
+      "path": "formal/review-loop/*",
+      "obligation": "R-scope",
+      "modelRefs": [
+        "ProofHeld",
+        "OtherNone",
+        "CriticalBlocks",
+        "ProductPath",
+        "DocsPath",
+        "RecurringTicketed"
+      ]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/lint-parity.ts",
-      "symbol": "checkLintConfig"
+      "path": "tooling/proof-scope.ts",
+      "symbol": "ProofScope"
     },
-    "terms": ["Gate run"],
+    "terms": ["Gate", "Session", "Decision", "Ticket", "ADR"],
     "invariants": [
       {
-        "name": "AdmittedSingleLinterAndFormatter",
-        "modelRef": "AdmittedSingleLinterAndFormatter"
+        "name": "ProofHeld",
+        "modelRef": "ProofHeld"
       },
       {
-        "name": "AdmittedNestedAndHooksParity",
-        "modelRef": "AdmittedNestedAndHooksParity"
+        "name": "OtherNone",
+        "modelRef": "OtherNone"
+      },
+      {
+        "name": "CriticalBlocks",
+        "modelRef": "CriticalBlocks"
+      },
+      {
+        "name": "ImportantResolved",
+        "modelRef": "ImportantResolved"
+      },
+      {
+        "name": "ProductPath",
+        "modelRef": "ProductPath"
+      },
+      {
+        "name": "DocsPath",
+        "modelRef": "DocsPath"
+      },
+      {
+        "name": "RecurringTicketed",
+        "modelRef": "RecurringTicketed"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D4"
+        "decision": "D6"
       }
     ],
     "controls": {
-      "matrix": "formal/ci-oxlint-hooks/spec-drift.json",
-      "criteria": [
-        "CI-TOOL-SINGLE-PASS",
-        "CI-TOOL-STRICT-WARNINGS",
-        "CI-TOOL-PARITY",
-        "CI-HOOKS-CONFIG",
-        "CI-HOOKS-PARITY",
-        "CI-HOOKS-RUNTIME"
-      ]
+      "matrix": "formal/review-loop/spec-drift.json",
+      "criteria": ["R-scope", "R-cover", "R-base", "R-step", "R-log"]
     }
   },
   "category": {
@@ -56,136 +124,140 @@
     },
     "objects": [
       {
-        "name": "LintConfigInput",
+        "name": "ChangedPaths",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigInput"
+          "path": "tooling/proof-scope.ts",
+          "symbol": "ChangedPaths"
         }
       },
       {
-        "name": "LintConfigVerdict",
+        "name": "ProofScope",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigVerdict"
+          "path": "tooling/proof-scope.ts",
+          "symbol": "ProofScope"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkLintConfig",
-        "from": "LintConfigInput",
-        "to": "LintConfigVerdict",
+        "name": "proofScope",
+        "from": "ChangedPaths",
+        "to": "ProofScope",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/proof-scope.ts",
+          "symbol": "proofScope"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on LintConfigVerdict, HooksConfigVerdict, and ordered violation arrays.",
+    "equality": "Structural equality on ProofScope, with the same kind and the same ordered list of matching paths.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       }
     ],
-    "typedWitness": "tooling/ci/lint-parity.test.ts"
+    "typedWitness": "tooling/proof-scope.test.ts"
   },
   "abstraction": {
-    "hides": "Oxlint rule parity, Bun fmt import sorting ownership, Lefthook piped pre-commit checks, and React Doctor workspace scoping behind checkLintConfig and verifyHooksConfig.",
+    "hides": "The glob list of the gates, the proof record and the formal models, and the match of each changed path against it.",
     "callersKnow": [
-      "checkLintConfig admits the repo only when bun fmt owns formatting and import sorting, Oxlint owns single-pass linting with nested apps/jobs no-console, and Biome is fully removed.",
-      "verifyHooksConfig admits lefthook.yml only when pre-commit runs piped bun fmt, oxlint, and react-doctor across all four React workspaces and pre-push composes format, lint, and typecheck."
+      "Supply the changed paths of one PR or one push.",
+      "Read required with its paths, or not_required."
     ],
-    "deletionTest": "Deleting checkLintConfig or verifyHooksConfig lets Biome leftovers return, lets apps/jobs drop no-console, or lets Lefthook pre-commit skip React Doctor or oxlint.",
+    "deletionTest": "Deleting proofScope would move the path list into the workflow as untested shell globs. No wrapper is introduced.",
     "alternatives": [
       {
-        "name": "Invoke react-doctor through bunx outside bun.lock",
-        "rejectedBecause": "Running an unlocked tool through bunx bypasses ADR 0001 D4's automated licence audit; declaring react-doctor@0.9.23 in root devDependencies with owner-approved dev-only EXCEPTIONS rows in tooling/licenses.ts keeps every hook dependency lockfile-pinned and audited."
-      },
-      {
-        "name": "Keep Biome 2.5.15 alongside bun fmt",
-        "rejectedBecause": "Biome 2.6.9 fails on Tailwind v4 @theme resets while Oxlint 1.96.0 (MIT) runs faster, requires no pin-back, and catches additional React and accessibility defects."
+        "name": "Model each glob of the path list",
+        "rejectedBecause": "The P-scope and P-cover controls check the list against the real tree. The model needs only the class of a change."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/proof-scope.ts",
+          "symbol": "proofScope"
         },
-        "modelAction": "AdmitOxlintToolchain"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "verifyHooksConfig"
-        },
-        "modelAction": "RejectIncompleteToolchain"
+        "modelAction": "RunCI"
       }
     ],
     "omitted": [
-      "react-doctor@0.9.23 uses --scope lines instead of --scope changed alongside --staged because react-doctor refuses --staged --scope changed."
+      "The model reads a change as four classes, not as paths. The P-scope and P-cover controls check the paths.",
+      "The model reads review findings as one Critical and one Important flag. It does not model Minor findings or their count.",
+      "The proof run in RunCI always passes in the model. A failing proof makes check red, so the PR cannot merge."
     ]
   },
   "model": {
-    "module": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "config": "formal/ci-oxlint-hooks/OxlintHooks.cfg",
+    "module": "formal/review-loop/ReviewLoop.tla",
+    "config": "formal/review-loop/ReviewLoop.cfg",
     "dependencies": [],
-    "bounds": ["Five boolean toolchain predicates and one admission boolean."],
+    "bounds": [
+      "Two PR kinds, every nonempty set of four change classes for a product PR and of the record and other classes for a docs PR, two hardening iterations, one review, and fix and re-check rounds while a re-check finds a new Important finding in a fix."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"],
+    "invariants": [
+      "TypeOK",
+      "ProofHeld",
+      "OtherNone",
+      "CriticalBlocks",
+      "ImportantResolved",
+      "ProductPath",
+      "DocsPath",
+      "RecurringTicketed"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "action": "RejectIncompleteToolchain",
-    "original": "  /\\ admitted' = FALSE",
-    "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting an incomplete Oxlint or Lefthook configuration violates AdmittedSingleLinterAndFormatter and AdmittedNestedAndHooksParity.",
+    "file": "formal/review-loop/ReviewLoop.tla",
+    "action": "RunCI",
+    "original": "proof' = NeedsProof(changes)",
+    "replacement": "proof' = FALSE",
+    "defect": "The change-proof step passes after a skip for a PR that changes a gate or a state machine.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedSingleLinterAndFormatter"
+      "name": "ProofHeld"
     }
   },
   "limits": [
-    "Finite model verifies toolchain and hook configuration invariants; runtime Oxlint, Bun fmt, and Lefthook checks execute on every commit and CI run."
+    "Finite selected review and proof-scope safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
+    "The model assumes a correct classification of each changed path. The proof-scope controls check it separately.",
+    "Review, not CI, holds the state machine rule."
   ]
 }
