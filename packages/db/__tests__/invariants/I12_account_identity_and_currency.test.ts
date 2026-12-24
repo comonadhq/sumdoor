@@ -109,21 +109,22 @@ describe("I12_account_identity_and_currency", () => {
         const accountId = await openAccount(tx, "GBP");
         const dated = { spaceId, accountId, date: "2026-05-04" };
         const writers: Readonly<Record<string, (db: Db, currency: string) => Promise<unknown>>> = {
-          transactions: (db, currency) => insertTransaction(db, accountId, currency),
-          account_balances_daily: async (db, currency) =>
+          transactions_account_currency_fkey: (db, currency) =>
+            insertTransaction(db, accountId, currency),
+          account_balances_daily_account_fkey: async (db, currency) =>
             await db
               .insert(accountBalancesDaily)
               .values({ ...dated, balanceMinor: 100, currency, source: "derived" }),
-          valuations: async (db, currency) =>
+          valuations_account_fkey: async (db, currency) =>
             await db
               .insert(valuations)
               .values({ ...dated, valueMinor: 100, currency, kind: "opening_anchor" }),
         };
-        for (const [table, write] of Object.entries(writers)) {
+        for (const [constraint, write] of Object.entries(writers)) {
           await expect(
             tx.transaction((savepoint) => write(savepoint, "EUR")),
           ).rejects.toMatchObject({
-            cause: { code: "23503", constraint_name: expect.stringMatching(`^${table}_account_`) },
+            cause: { code: "23503", constraint_name: constraint },
           });
           await write(tx, "GBP");
         }
