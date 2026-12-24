@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/t39-storage-ci/contract.md"
+  ],
+  "tests": [
+    "tooling/ci/storage-api.test.ts",
+    "apps/api/src/__tests__/storage-api.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "T39-STORAGE-STARTS",
+      "controls": [
+        "T39-STORAGE-STARTS"
+      ]
+    },
+    {
+      "criterion": "T39-STORAGE-SERVES",
+      "controls": [
+        "T39-STORAGE-SERVES"
+      ]
+    }
+  ],
+  "exemptions": []
+}
