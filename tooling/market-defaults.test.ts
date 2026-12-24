@@ -24,15 +24,15 @@ const EXEMPT = [
 const QUOTES = ["'", '"', "`"];
 const DEFAULTS = ["GBP", "GB", ["Europe", "London"].join("/"), ["en", "GB"].join("-")];
 const TAX_YEAR = ["6", "April"].join(" ");
-const LITERALS = [
-  ...DEFAULTS.flatMap((value) => QUOTES.map((quote) => `${quote}${value}${quote}`)),
-  TAX_YEAR,
-];
+const TAX_YEAR_START = new RegExp(`(?<!\\d)${TAX_YEAR}`);
+const QUOTED = DEFAULTS.flatMap((value) => QUOTES.map((quote) => `${quote}${value}${quote}`));
 
 const scanned = (path: string): boolean => !EXEMPT.some((glob) => glob.match(path));
 
-const literalsIn = (source: string): string[] =>
-  LITERALS.filter((literal) => source.includes(literal));
+const literalsIn = (source: string): string[] => [
+  ...QUOTED.filter((literal) => source.includes(literal)),
+  ...(TAX_YEAR_START.exec(source) ?? []),
+];
 
 function filesWithMarketLiteral(): string[] {
   return execFileSync(
@@ -62,8 +62,13 @@ describe("[control:B10-S2-MARKET-LITERALS] market defaults", () => {
     );
   });
 
-  test.each(LITERALS)("planted: %s reds in code", (literal) => {
+  test.each([...QUOTED, TAX_YEAR])("planted: %s reds in code", (literal) => {
     expect(literalsIn(`const market = ${literal};`)).toContain(literal);
+  });
+
+  test("the first day of the GB tax year reds, and a later day that ends in the same digit passes", () => {
+    expect(literalsIn(`starts on ${TAX_YEAR}`)).toEqual([TAX_YEAR]);
+    expect(literalsIn(`due on 1${TAX_YEAR} or 2${TAX_YEAR}`)).toEqual([]);
   });
 
   test("a longer word that holds a literal's letters passes", () => {
