@@ -55,6 +55,16 @@
       "modelRefs": ["OverrideTerminal"]
     },
     {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
+    },
+    {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
+    },
+    {
       "path": "packages/categories/src/index.ts",
       "obligation": "B10-S3-PRECEDENCE",
       "modelRefs": [
