@@ -111,9 +111,17 @@ async function backfillHistory(
   const backfilled: string[] = [];
   const counts: WriteCounts[] = [];
   const failures: Failure[] = [];
+  const lastDate = history.publications.findLast(({ date }) => date <= runDate)?.date;
   for (const [quote, firstDate] of [...history.firstDates].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const span = stored.get(quote);
     if (firstDate > runDate || (span !== undefined && span.earliest <= firstDate)) continue;
+    if (span !== undefined && (lastDate === undefined || lastDate < span.latestPublished)) {
+      failures.push({
+        failed: quote,
+        error: new Error(`The ECB history ends before the last stored publication of ${quote}`),
+      });
+      continue;
+    }
     const days = rateDaysToWrite({
       publications: history.publications,
       runDate,

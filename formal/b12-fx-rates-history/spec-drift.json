@@ -23,6 +23,12 @@
       ]
     },
     {
+      "criterion": "B12-S1-SHORT-HISTORY",
+      "controls": [
+        "B12-S1-SHORT-HISTORY"
+      ]
+    },
+    {
       "criterion": "B12-S1-CARRY",
       "controls": [
         "B12-S1-CARRY"

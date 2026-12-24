@@ -309,6 +309,33 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
     });
   });
 
+  test.each([
+    ["a run by hand on an earlier date", "2026-10-29", AUTUMN],
+    ["a history file that ends early", "2026-11-02", upTo(AUTUMN, "2026-10-29")],
+  ])(
+    "[control:B12-S1-SHORT-HISTORY] %s writes no history before a later stored rate, and the next good run leaves no gap",
+    async (_name, date, history) => {
+      await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+        await store.asOwner(sql`insert into public.fx_rates (date, base, quote, rate, provider) values
+          ('2026-11-02', 'EUR', 'GBP', 0.8358, 'ecb'), ('2026-11-02', 'EUR', 'USD', 1.1216, 'ecb')`);
+        const error = await failureOf(runOn(store, date, AUTUMN, history));
+        expect(String(error)).toBe("FxDailyError: fx.daily failed for GBP, USD");
+        expect(await store.rows()).toEqual([
+          "2026-11-02 EUR GBP 0.8358 ecb",
+          "2026-11-02 EUR USD 1.1216 ecb",
+        ]);
+        await runOn(store, "2026-11-02", AUTUMN);
+        expect((await store.rows()).filter((row) => row.includes("GBP"))).toEqual([
+          "2026-10-29 EUR GBP 0.83578 ecb",
+          "2026-10-30 EUR GBP 0.8338 ecb",
+          "2026-10-31 EUR GBP 0.8338 ecb-carry",
+          "2026-11-01 EUR GBP 0.8338 ecb-carry",
+          "2026-11-02 EUR GBP 0.8358 ecb",
+        ]);
+      });
+    },
+  );
+
   const THREE: PublishedRates = {
     "2026-10-28": { GBP: "0.83785", JPY: "176.1", USD: "1.1101" },
     "2026-10-29": { GBP: "0.83578", JPY: "175.9", USD: "1.113" },

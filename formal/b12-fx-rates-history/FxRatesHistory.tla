@@ -34,7 +34,9 @@ Publish ==
 
 BackfillCurrency(c, fileDay) ==
   /\ 1 \notin stored[c]
-  /\ fileDay \in {day, day - 1} \ {0}
+  /\ fileDay <= day
+  /\ fileDay >= MaxOf(stored[c])
+  /\ loading => fileDay >= runDay - 1
   /\ stored' = [stored EXCEPT ![c] = @ \cup 1..fileDay]
   /\ UNCHANGED <<day, loading, runDay, frontier, loadedDay>>
 

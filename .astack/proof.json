@@ -347,6 +347,7 @@
       "criteria": [
         "B12-S1-CURRENCY-FRONTIER",
         "B12-S1-CURRENCY-ISOLATION",
+        "B12-S1-SHORT-HISTORY",
         "B12-S1-CARRY",
         "B12-S1-RATE-READ",
         "B12-S1-SEED-RATES",
@@ -487,6 +488,7 @@
     "omitted": [
       "The model holds publication days only. fx.test.ts proves the carried days.",
       "The model holds one load at a time beside any backfill. fx.daily.test.ts overlaps two complete runs.",
+      "A backfill beside a load has a history that ends at most one day before the date of that load. Two runs that overlap with an older history can leave a gap in a currency with no stored rows, and no code refuses it.",
       "The T31 paths come from the merge of 992b3f27. formal/t31-today-clock holds their proof, and this change moves one of their test files."
     ]
   },
@@ -495,7 +497,7 @@
     "config": "formal/b12-fx-rates-history/FxRatesHistory.cfg",
     "dependencies": [],
     "bounds": [
-      "Three currencies, three publication days, one load, and a history file that is at most one day old."
+      "Three currencies, three publication days, one load, and a history file of any earlier day."
     ],
     "fairness": [],
     "invariants": [
