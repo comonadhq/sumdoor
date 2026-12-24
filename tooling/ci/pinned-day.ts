@@ -22,12 +22,18 @@ function mapping(value: unknown): Mapping {
     : {};
 }
 
-function workflow(yamlText: string): Mapping {
+function workflowViolations(
+  file: string,
+  yamlText: string,
+  check: (workflow: Mapping) => string[],
+): string[] {
+  let parsed: unknown;
   try {
-    return mapping(Bun.YAML.parse(yamlText));
+    parsed = Bun.YAML.parse(yamlText);
   } catch {
-    return {};
+    return [`${file} is not valid YAML`];
   }
+  return check(mapping(parsed));
 }
 
 const pinOf = (node: unknown): unknown => mapping(mapping(node).env)[PIN];
@@ -52,9 +58,17 @@ function jobPins(file: string, jobs: Mapping): string[] {
     .map(([name]) => `${file} job ${name} must not set ${PIN}`);
 }
 
-function productionPins(production: Mapping): string[] {
+function checkPins(check: Mapping, seededToday: string): string[] {
+  return [
+    ...mismatch("check.yml env", pinOf(check), seededToday),
+    ...jobPins("check.yml", mapping(check.jobs)),
+  ];
+}
+
+function productionPins(production: Mapping, seededToday: string): string[] {
   const { [GATES_JOB]: gates, ...hosted } = mapping(production.jobs);
   return [
+    ...mismatch(`production.yml ${GATES_JOB} job`, pinOf(gates), seededToday),
     ...(pinOf(production) === undefined
       ? []
       : [`production.yml env must not set ${PIN} for every job`]),
@@ -67,15 +81,12 @@ function productionPins(production: Mapping): string[] {
 
 export function verifyPinnedDay(sources: PinnedDaySources): PinnedDayVerdict {
   const { seededToday } = sources;
-  const check = workflow(sources.checkYaml);
-  const production = workflow(sources.productionYaml);
-  const gates = mapping(production.jobs)[GATES_JOB];
   const violations = [
     ...mismatch(".env.example", parseEnv(sources.envExample).get(PIN), seededToday),
-    ...mismatch("check.yml env", pinOf(check), seededToday),
-    ...mismatch(`production.yml ${GATES_JOB} job`, pinOf(gates), seededToday),
-    ...jobPins("check.yml", mapping(check.jobs)),
-    ...productionPins(production),
+    ...workflowViolations("check.yml", sources.checkYaml, (check) => checkPins(check, seededToday)),
+    ...workflowViolations("production.yml", sources.productionYaml, (production) =>
+      productionPins(production, seededToday),
+    ),
   ];
   return violations.length === 0 ? { ok: true, day: seededToday } : { ok: false, violations };
 }
