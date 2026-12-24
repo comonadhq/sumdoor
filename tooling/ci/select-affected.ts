@@ -92,6 +92,7 @@ export const REPO_INVARIANT_TESTS = [
   "tooling/lint/copy-literals.test.ts",
   "tooling/lint/logo-img.test.ts",
   "tooling/lint/ui-sdk.test.ts",
+  "tooling/market-defaults.test.ts",
   "tooling/mcp-boundaries.test.ts",
   "tooling/never-build.test.ts",
   "tooling/never-name.test.ts",
@@ -283,6 +284,7 @@ const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
     "packages/i18n/src/catalogue.test.ts",
     "packages/i18n/src/runtime.test.ts",
     "tooling/lint/copy-literals.test.ts",
+    "tooling/seed-reference.test.ts",
   ],
   "tooling/pg-tap.ts": ["tooling/pg-tap.test.ts"],
   "tooling/auth/sign-in-link.ts": [

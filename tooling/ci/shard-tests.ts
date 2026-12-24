@@ -76,6 +76,7 @@ const DB_EXACT_FILES = new Set([
   "tooling/stack/db-types.test.ts",
   "tooling/contract/mcp-handshake.test.ts",
   "tooling/auth/mint-user.test.ts",
+  "tooling/seed-reference.test.ts",
 ]);
 
 const DB_PREFIXES = ["packages/db/", "apps/api/", "apps/jobs/"] as const;
