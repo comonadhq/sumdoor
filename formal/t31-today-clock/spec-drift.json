@@ -7,13 +7,14 @@
     "apps/api/src/services/fx/jobs/daily.test.ts",
     "apps/api/src/mcp/filter.test.ts",
     "apps/jobs/src/trigger-context.test.ts",
+    "apps/dashboard/src/test/pinned-day.test.ts",
     "tooling/ci/pinned-day.test.ts"
   ],
   "links": [
     { "criterion": "T31-TODAY-CLOCK", "controls": ["T31-TODAY-CLOCK"] },
     { "criterion": "T31-ONE-CLOCK", "controls": ["T31-FX-DAY", "T31-MCP-DAY", "T31-CRON-DAY"] },
     { "criterion": "T31-TIME-ZONE", "controls": ["T31-TIME-ZONE"] },
-    { "criterion": "T31-PINNED-DAY", "controls": ["T31-PINNED-DAY"] },
+    { "criterion": "T31-PINNED-DAY", "controls": ["T31-PINNED-DAY", "T31-PLAYWRIGHT-DAY"] },
     { "criterion": "T31-HOSTED-UNPINNED", "controls": ["T31-HOSTED-UNPINNED"] }
   ],
   "exemptions": [

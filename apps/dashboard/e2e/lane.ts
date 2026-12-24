@@ -39,17 +39,23 @@ export type Lane = {
   readonly mailpit: URL;
 };
 
-export function requirePinnedDay(): void {
+export function pinnedDay(shell: string | undefined, envFile: string): string {
+  const day = z.iso.date().safeParse(shell ?? parseEnv(envFile).SUMDOOR_TODAY);
+  if (!day.success) throw new Error(NO_PINNED_DAY);
+  return day.data;
+}
+
+function rootEnvFile(): string {
   const path = join(REPO_ROOT, ".env");
-  const file = parseEnv(existsSync(path) ? readFileSync(path, "utf8") : "");
-  if (!z.iso.date().safeParse(process.env.SUMDOOR_TODAY ?? file.SUMDOOR_TODAY).success) {
-    throw new Error(NO_PINNED_DAY);
-  }
+  return existsSync(path) ? readFileSync(path, "utf8") : "";
+}
+
+export function requirePinnedDay(): void {
+  pinnedDay(process.env.SUMDOOR_TODAY, rootEnvFile());
 }
 
 export function lane(): Lane {
-  const path = join(REPO_ROOT, ".env");
-  const env = LaneEnv.safeParse(parseEnv(existsSync(path) ? readFileSync(path, "utf8") : ""));
+  const env = LaneEnv.safeParse(parseEnv(rootEnvFile()));
   if (!env.success) throw new Error(NO_LANE);
   const status = spawnSync(
     "supabase",
