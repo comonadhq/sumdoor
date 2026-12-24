@@ -725,7 +725,7 @@
     "config": "formal/b10-category-doors/CategoryDoors.cfg",
     "dependencies": [],
     "bounds": [
-      "One Category, one token and at most four commits. Three writers and two sorts of row."
+      "One Category, one token and at most four commits. Three writers and three sorts of row."
     ],
     "fairness": [],
     "invariants": [

@@ -2,14 +2,15 @@
 EXTENDS Integers
 
 Writers == {"service", "platform", "job"}
-Rows == {"global", "space"}
+Rows == {"global", "jobGlobal", "space"}
 MaxCommits == 4
 
 Writes == [by : Writers, row : Rows]
 
 GateAdmits(w) ==
   \/ w.row = "space"
-  \/ w.by \in {"platform", "job"}
+  \/ w.by = "platform"
+  \/ w.by = "job" /\ w.row = "jobGlobal"
 
 VARIABLES
   stored,
@@ -121,6 +122,7 @@ EachCommitIsAudited ==
   audits + pending = commits
 
 GlobalsKeepTheirWriters ==
-  \A w \in admitted : w.row = "global" => w.by # "service"
+  /\ \A w \in admitted : w.row = "global" => w.by = "platform"
+  /\ \A w \in admitted : w.row = "jobGlobal" => w.by # "service"
 
 ====

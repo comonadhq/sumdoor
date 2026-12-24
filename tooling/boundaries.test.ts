@@ -1295,7 +1295,14 @@ const TABLES_WITH_SPACE_ROWS: ReadonlySet<string> = new Set([
   "securities",
   "security_prices",
 ]);
-const GLOBAL_WRITERS = /^apps\/api\/src\/services\/(?:platform\/|[^/]+\/jobs\/)/;
+const PLATFORM_SERVICE = /^apps\/api\/src\/services\/platform\//;
+const JOB_BODY = /^apps\/api\/src\/services\/[^/]+\/jobs\//;
+// Source: ADR 0005 D3.
+const GLOBAL_TABLES_OF_JOBS: ReadonlySet<string> = new Set([
+  "fx_rates",
+  "institutions",
+  "security_prices",
+]);
 const DRIZZLE_WRITES: ReadonlySet<string> = new Set(["insert", "update", "delete"]);
 const SQL_WRITE =
   /\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+(?:only\s+)?(?:"?public"?\s*\.\s*)?"?([a-z_][a-z0-9_]*)"?/gi;
@@ -1356,7 +1363,8 @@ export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] 
     );
   for (const filePath of files) {
     const file = relative(repoRoot, filePath).replaceAll("\\", "/");
-    if (GLOBAL_WRITERS.test(file)) continue;
+    const isJobBody = JOB_BODY.test(file);
+    if (PLATFORM_SERVICE.test(file) && !isJobBody) continue;
     const content = readFileSync(filePath, "utf8");
     const parsed = parseModule(filePath, content);
     if (parsed.errors.length > 0) {
@@ -1366,6 +1374,7 @@ export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] 
     const imports = collectImportBindings(parsed.program);
     const parents = new Map<AstNode, AstNode>();
     const report = (table: string, statement: string) => {
+      if (isJobBody && GLOBAL_TABLES_OF_JOBS.has(table)) return;
       const problem = globalWriteProblem(table, statement);
       if (problem !== null) violations.push(`${file}: ${problem}`);
     };
@@ -1601,8 +1610,22 @@ export const i = (db: Db) => db.execute(sql\`update categories set icon = 'x' wh
 export const j = (db: Db) => db.insert(fxRates).values([]);`,
       [`${service}/platform/rates.ts`]: `${drizzle}
 export const k = (db: Db) => db.insert(fxRates).values([]);`,
-      [`${service}/enrichment/jobs/daily.ts`]: `${drizzle}
-export const l = (db: Db) => db.insert(map).values([]);`,
+      [`${service}/platform/tree.ts`]: `${drizzle}
+export const s = (db: Db) => db.update(categories).set({ icon: "x" }).where(isNull(categories.spaceId));`,
+      [`${service}/fx/jobs/daily.ts`]: `${drizzle}
+export const l = (db: Db) => db.insert(fxRates).values([]);
+export const r = (db: Db) => db.execute(sql\`update institutions set name = 'x'\`);
+export const t = (db: Db) => db.execute(sql\`insert into security_prices (price) values ('1')\`);`,
+      [`${service}/platform/jobs/institutions.ts`]: `${drizzle}
+export const y = (db: Db) => db.execute(sql\`update institutions set name = 'x'\`);
+export const z = (db: Db) => db.insert(map).values([]);`,
+      [`${service}/enrichment/jobs/mappings.ts`]: `${drizzle}
+export const u = (db: Db) => db.insert(map).values([]);`,
+      [`${service}/enrichment/jobs/tree.ts`]: `${drizzle}
+export const v = (db: Db) => db.update(categories).set({ icon: "x" }).where(isNull(categories.spaceId));
+export const w = (db: Db) => db.execute(sql\`insert into categories (id, slug) values ('1', 'a')\`);
+export const x = (db: Db, spaceId: string) =>
+  db.update(categories).set({ icon: "x" }).where(eq(categories.spaceId, spaceId));`,
       [`${service}/enrichment/own.ts`]: `${drizzle}
 export const m = (db: Db, spaceId: string) =>
   db.update(categories).set({ icon: "x" }).where(eq(categories.spaceId, spaceId));
@@ -1615,8 +1638,12 @@ export const q = (db: Db) => db.insert(map).values([]);`,
     });
     const mappings = "writes the global table category_mappings";
     const tree = `${service}/enrichment/tree.ts: writes categories and names no Space`;
+    const jobTree = `${service}/enrichment/jobs/tree.ts: writes categories and names no Space`;
     expect(checkGlobalsWrittenByPlatformOrJobs(planted)).toEqual([
       `${service}/enrichment/interpolated.ts: ${mappings}`,
+      `${service}/enrichment/jobs/mappings.ts: ${mappings}`,
+      jobTree,
+      jobTree,
       `${service}/enrichment/mappings.ts: ${mappings}`,
       `${service}/enrichment/namespace.ts: ${mappings}`,
       `${service}/enrichment/raw.ts: writes the global table merchants`,
@@ -1625,6 +1652,7 @@ export const q = (db: Db) => db.insert(map).values([]);`,
       tree,
       tree,
       tree,
+      `${service}/platform/jobs/institutions.ts: ${mappings}`,
       "packages/db/src/queries/rates.ts: writes the global table fx_rates",
     ]);
     expect(readFileSync(CONTEXT_MAP, "utf8")).toMatch(

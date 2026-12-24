@@ -16,5 +16,5 @@
   - `[criterion:B10-S5-MAPPING-COUNTRY]`: the map row of the home country wins over the row for every market.
   - `[criterion:B10-S5-BY-IDS]`: `categoriesByIds` gives no Category of another Space to a role that RLS does not filter.
   - `[criterion:B10-S5-MAP-COVERAGE]`: each Provider code of the two lists has a map row.
-  - `[criterion:B10-S5-GLOBALS]`: only the Platform services and job bodies write a global table (`GlobalsKeepTheirWriters`).
+  - `[criterion:B10-S5-GLOBALS]`: only the Platform services write a global table, and a job body writes only the three globals of ADR 0005 D3 (`GlobalsKeepTheirWriters`).
   - `[criterion:B10-S5-CHIP]`: each Flow type shows its own word and its own tone.
