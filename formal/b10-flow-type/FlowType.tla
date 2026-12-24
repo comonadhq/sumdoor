@@ -46,7 +46,9 @@ TransferHidden == (derived /\ override = "none" /\ kind = "transfer") => flow = 
 
 OnlyInstitutionFeeIsFee ==
   (derived /\ override = "none" /\ kind = "standard" /\ flow = "fees_interest")
-    => (FeeSignal \/ (sign = "out" /\ default = "fees_interest"))
+    => \/ code = "bank_fee"
+       \/ code \in {"none", "laundry"} /\ mode = "fee"
+       \/ sign = "out" /\ default = "fees_interest"
 
 RefundNeverIncome ==
   (derived /\ override = "none" /\ kind = "refund") => flow \in {"refund", "fees_interest"}
