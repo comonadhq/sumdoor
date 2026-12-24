@@ -280,6 +280,96 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect(confirmAttempt).toBe(2);
   });
 
+  describe("--dry-run on a command that asks for a Confirm token", () => {
+    const EFFECT = "Deletes the Category “Tea”.";
+    const answerWith =
+      (status: number, body: unknown, headers: Record<string, string> = {}) =>
+      () =>
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { "content-type": "application/json", ...headers },
+        });
+
+    async function dryRunDelete(answer: () => Response, ...flags: string[]) {
+      const configPath = join(makeTempDir("sumdoor-cli-dry-confirm-"), "config.json");
+      writeCliConfig(configPath, {
+        activeProfile: "default",
+        profiles: {
+          default: { apiUrl: "https://api.sumdoor.test", authKind: "api_key", apiKey: "the-key" },
+        },
+      });
+      const sent: { method: string; url: string; bearer: string | null; token: string | null }[] =
+        [];
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      const argv = ["--dry-run", "--json", ...flags, "categories", "delete", "--id", "the-id"];
+      const exitCode = await runCli(["node", "sumdoor", ...argv], {
+        env: { SUMDOOR_CONFIG_PATH: configPath },
+        stdout: (text) => stdout.push(text),
+        stderr: (text) => stderr.push(text),
+        confirmPrompt: async () => {
+          throw new Error("a dry run asked for a confirmation");
+        },
+        fetch: async (url, init) => {
+          const headers = new Headers(init?.headers);
+          sent.push({
+            method: String(init?.method),
+            url: String(url),
+            bearer: headers.get("authorization"),
+            token: headers.get("sumdoor-confirm-token"),
+          });
+          return answer();
+        },
+      });
+      return { exitCode, sent, stdout: stdout.join(""), stderr: stderr.join("") };
+    }
+
+    const FIRST_CALL = {
+      method: "DELETE",
+      url: "https://api.sumdoor.test/v1/categories/the-id",
+      bearer: "Bearer the-key",
+      token: null,
+    };
+
+    test.each([[[]], [["--yes"]], [["--agent"]]])(
+      "with the flags %j it sends the first call only and prints the effect",
+      async (flags) => {
+        const asked = answerWith(
+          412,
+          { error: "Confirmation required", code: "CONFIRM_REQUIRED", reason: EFFECT },
+          { "sumdoor-confirm-token": "the-token" },
+        );
+        const ran = await dryRunDelete(asked, ...flags);
+        expect(ran.sent).toEqual([FIRST_CALL]);
+        expect([ran.exitCode, ran.stderr]).toEqual([EXIT_CODES.OK, ""]);
+        expect(JSON.parse(ran.stdout)).toEqual({
+          dryRun: true,
+          method: "DELETE",
+          path: "/v1/categories/the-id",
+          effect: EFFECT,
+        });
+      },
+    );
+
+    test("it reports the refusal that the real command gets", async () => {
+      const refused = answerWith(409, {
+        error: "Conflict",
+        code: "CONFLICT",
+        reason: "category_in_use",
+      });
+      const ran = await dryRunDelete(refused);
+      expect(ran.sent).toEqual([FIRST_CALL]);
+      expect([ran.exitCode, ran.stdout]).toEqual([EXIT_CODES.ERROR, ""]);
+      expect(ran.stderr).toContain("category_in_use");
+    });
+
+    test("it fails when the API made the change and asked for no token", async () => {
+      const ran = await dryRunDelete(answerWith(200, { id: "the-id" }));
+      expect([ran.exitCode, ran.stdout]).toEqual([EXIT_CODES.ERROR, ""]);
+      expect(ran.stderr).toContain("The API made this change and asked for no confirmation");
+    });
+  });
+
   test("[control:B05-CLI-LOOPBACK] loopback login completes PKCE S256, refreshes expired tokens, and aborts without writing on wrong state or timeout", async () => {
     const dir = makeTempDir("sumdoor-cli-oauth-");
     const configPath = join(dir, "config.json");

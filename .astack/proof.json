@@ -20,6 +20,11 @@
       "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
     },
     {
+      "path": ".claude/skills/add-capability-all-doors/SKILL.md",
+      "obligation": "B10-S5-CONFIRM",
+      "modelRefs": ["DeleteNeedsToken"]
+    },
+    {
       "path": ".github/workflows/production.yml",
       "obligation": "B10-S5-READ-BACK",
       "modelRefs": ["TypeOK"]
@@ -513,6 +518,16 @@
       "path": "tooling/docs-check.test.ts",
       "obligation": "B10-S5-AUDIT",
       "modelRefs": ["EachCommitIsAudited"]
+    },
+    {
+      "path": "tooling/parity/doors.test.ts",
+      "obligation": "B10-S5-CONFIRM",
+      "modelRefs": ["DeleteNeedsToken"]
+    },
+    {
+      "path": "tooling/parity/doors.ts",
+      "obligation": "B10-S5-CONFIRM",
+      "modelRefs": ["DeleteNeedsToken"]
     },
     {
       "path": "tooling/parity/report.md",

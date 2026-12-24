@@ -36,8 +36,8 @@ If a capability is legitimately browser-only, omit `rest` and `mcp` and record i
 
 Until B25 replaces the hand-written table with the OpenAPI generator:
 
-1. Add the command entry to your lane section of `packages/cli/src/commands.ts` matching the exact `operationId`, `method`, `path`, and `scope`.
-2. Wire the command handler in `packages/cli/src/cli.ts` using `requestRestDoor` and the global flags (`--json`, `--table`, `--agent`, `--profile`, `--yes`, `--dry-run`, `--stdin`).
+1. Add the command entry to your lane section of `packages/cli/src/commands.ts` matching the exact `operationId`, `method`, `path`, and `scope`. Add `confirm: true` when the `.meta` of the Door has it (`parity:doors` refuses a difference).
+2. Wire the command handler in `packages/cli/src/cli.ts` using `requestRestDoor` and the global flags (`--json`, `--table`, `--agent`, `--profile`, `--yes`, `--dry-run`, `--stdin`). A row in `packages/cli/src/door-usage.ts` wires it for you. A handler that you write yourself passes `confirm` to `requestRestDoor`, so `--dry-run` shows the effect.
 
 ## 4. Regenerate snapshots and run gates
 

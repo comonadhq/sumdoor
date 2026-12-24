@@ -333,6 +333,15 @@ describe("read-back on the four Doors", () => {
       data: [top],
     });
 
+    const previewed = await run("--dry-run categories delete --id", made.id);
+    expect(JSON.parse(previewed.stdout)).toEqual({
+      dryRun: true,
+      method: "DELETE",
+      path: `/v1/categories/${made.id}`,
+      effect: "Deletes the Category “Vet”. No other Category, Transaction or Split uses it.",
+    });
+    expect(await categoryRowsOf(database, who.spaceId)).toHaveLength(1);
+
     const declined = await run("categories delete --id", made.id);
     expect([declined.exitCode, declined.stdout]).toEqual([4, ""]);
     expect(await categoryRowsOf(database, who.spaceId)).toHaveLength(1);

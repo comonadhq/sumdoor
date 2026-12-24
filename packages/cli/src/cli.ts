@@ -478,8 +478,9 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         const globals = readGlobalOptions(cmd);
         const fromStdin = globals.stdin === true ? await readStdinObject() : {};
         const request = doorRequest(door, { ...fromStdin, ...flagInput(usage.flags, localOpts) });
-        const isPreview = globals.dryRun === true && door.method !== "GET";
-        const { token, apiUrl } = isPreview
+        const staysOffline =
+          globals.dryRun === true && door.method !== "GET" && door.confirm !== true;
+        const { token, apiUrl } = staysOffline
           ? { token: "", apiUrl: resolveApiUrl(globals) }
           : await resolveAuthenticated(globals);
         const data = await requestRestDoor({
@@ -487,6 +488,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
           method: door.method,
           ...request,
           token,
+          confirm: door.confirm,
           yes: globals.yes,
           dryRun: globals.dryRun,
           agent: globals.agent,

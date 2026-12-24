@@ -5,6 +5,7 @@ export type CliCommandEntry = Readonly<{
   readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   readonly path: string;
   readonly scope: string;
+  readonly confirm?: boolean;
 }>;
 
 export const CLI_COMMANDS = [
@@ -61,6 +62,7 @@ export const CLI_COMMANDS = [
     method: "DELETE",
     path: "/categories/{id}",
     scope: "categories.write",
+    confirm: true,
   },
 
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D8) ═════════════════════════════════ */
