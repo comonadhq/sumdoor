@@ -102,7 +102,7 @@ function asDoorError(error: TRPCError): DoorError | undefined {
   }
 }
 
-function sqlstateOf(error: unknown): string | null {
+export function sqlstateOf(error: unknown): string | null {
   const seen = new Set<unknown>();
   for (let at: unknown = error; at instanceof Error && !seen.has(at); at = at.cause) {
     seen.add(at);
