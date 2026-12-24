@@ -26,6 +26,17 @@ function without(text: string, line: string): string {
   return text.replace(line, "");
 }
 
+function plantedIn(yaml: string, job: string, anchor: string, planted: string): string {
+  const start = yaml.indexOf(`\n  ${job}:\n`);
+  const at = yaml.indexOf(anchor, start);
+  if (start < 0 || at < 0) throw new Error(`no ${JSON.stringify(anchor)} in job ${job}`);
+  return `${yaml.slice(0, at)}${planted}${yaml.slice(at + anchor.length)}`;
+}
+
+const STEPS = "    steps:\n";
+const FLY_BUILD_ARG = '--build-arg "SUMDOOR_BUILD_SHA';
+const TEST_STEP = "      - name: test\n";
+
 describe("the pinned day", () => {
   test("[control:T31-PINNED-DAY] .env.example, check.yml and production.yml's gates job pin SEEDED_TODAY, the last seeded day", () => {
     expect(SEEDED_TODAY).toBe("2026-10-31");
@@ -84,6 +95,74 @@ describe("the pinned day", () => {
     ).toEqual({
       ok: false,
       violations: ["production.yml env must not set SUMDOOR_TODAY for every job"],
+    });
+  });
+
+  test.each([
+    {
+      pin: "a line for $GITHUB_ENV in migrate",
+      sources: {
+        productionYaml: plantedIn(
+          REAL.productionYaml,
+          "migrate",
+          STEPS,
+          `${STEPS}      - run: echo "SUMDOOR_TODAY=2026-10-31" >> "$GITHUB_ENV"\n`,
+        ),
+      },
+      violation: "production.yml job migrate must not set SUMDOOR_TODAY",
+    },
+    {
+      pin: "flyctl deploy --env in deploy-api",
+      sources: {
+        productionYaml: plantedIn(
+          REAL.productionYaml,
+          "deploy-api",
+          FLY_BUILD_ARG,
+          `--env SUMDOOR_TODAY=2026-10-31 ${FLY_BUILD_ARG}`,
+        ),
+      },
+      violation: "production.yml job deploy-api must not set SUMDOOR_TODAY",
+    },
+    {
+      pin: "flyctl secrets set in deploy-api",
+      sources: {
+        productionYaml: plantedIn(
+          REAL.productionYaml,
+          "deploy-api",
+          STEPS,
+          `${STEPS}      - run: flyctl secrets set SUMDOOR_TODAY=2026-10-31 -a sumdoor-api\n`,
+        ),
+      },
+      violation: "production.yml job deploy-api must not set SUMDOOR_TODAY",
+    },
+    {
+      pin: "another day on the test step of gates",
+      sources: {
+        productionYaml: plantedIn(
+          REAL.productionYaml,
+          "gates",
+          TEST_STEP,
+          `${TEST_STEP}        env:\n          SUMDOOR_TODAY: "2026-11-30"\n`,
+        ),
+      },
+      violation: "production.yml job gates must not set SUMDOOR_TODAY outside its env",
+    },
+    {
+      pin: "another day on the db-test job of check.yml",
+      sources: {
+        checkYaml: plantedIn(
+          REAL.checkYaml,
+          "db-test",
+          STEPS,
+          `    env:\n      SUMDOOR_TODAY: "2026-11-30"\n${STEPS}`,
+        ),
+      },
+      violation: "check.yml job db-test must not set SUMDOOR_TODAY",
+    },
+  ])("refuses $pin", ({ sources, violation }) => {
+    expect(verifyPinnedDay({ ...REAL, ...sources })).toEqual({
+      ok: false,
+      violations: [violation],
     });
   });
 
