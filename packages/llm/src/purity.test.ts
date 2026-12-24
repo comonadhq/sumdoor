@@ -2,11 +2,13 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 const AMBIENT =
-  /\b(?:process|Bun|fetch|require|import\.meta|globalThis|Deno|XMLHttpRequest|WebSocket)\b/;
+  /\b(?:process|Bun|console|fetch|require|import\.meta|globalThis|Deno|XMLHttpRequest|WebSocket)\b/;
 
-async function reach(entry: string) {
+async function reach(entry: string, files: Record<string, string> = {}) {
   const build = await Bun.build({
     entrypoints: [join(import.meta.dir, entry)],
+    files,
+    define: { "process.env.NODE_ENV": "process.env.NODE_ENV" },
     packages: "external",
     target: "bun",
   });
@@ -25,4 +27,12 @@ test("the same reading finds the SDK and fetch behind the gateway export", async
     packages: ["@ai-sdk/gateway", "ai", "zod"],
     ambient: "fetch",
   });
+});
+
+test.each([
+  ["NODE_ENV", "export const mode = process.env.NODE_ENV;", "process"],
+  ["the console", 'export const log = () => console.log("sent");', "console"],
+])("the same reading finds %s in a planted file", async (_, code, ambient) => {
+  const planted = { [join(import.meta.dir, "planted.ts")]: code };
+  expect(await reach("planted.ts", planted)).toEqual({ packages: [], ambient });
 });
