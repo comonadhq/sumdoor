@@ -513,6 +513,11 @@
       "path": "tooling/parity/report.md",
       "obligation": "B10-S5-READ-BACK",
       "modelRefs": ["TypeOK"]
+    },
+    {
+      "path": "apps/api/src/mcp/guard.ts",
+      "obligation": "B10-S5-CONFIRM-DOOR",
+      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
     }
   ],
   "domain": {

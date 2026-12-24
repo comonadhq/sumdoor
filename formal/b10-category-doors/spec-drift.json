@@ -99,5 +99,21 @@
       ]
     }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "MCP-confirm",
+      "kind": "shared",
+      "reason": "The B05/S4 proof in formal/b05-mcp links this control. This change moves its file and keeps its claim."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The B07/S4 proof links this control. This change does not touch the money rule."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The B07/S4 proof links this control. This change does not touch the pure package rule."
+    }
+  ]
 }
