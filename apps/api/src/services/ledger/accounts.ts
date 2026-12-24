@@ -126,18 +126,22 @@ export const ACCOUNT_UPDATE = ACCOUNT_CHANGES.extend({ id: ACCOUNT_ID }).refine(
   { error: `name at least one of ${CHANGE_FIELD.options.join(", ")}` },
 );
 
+const UNDO_VALUES = z
+  .strictObject({
+    name: z.string(),
+    wallet_id: z.guid().nullable(),
+    kind: KIND,
+    classification: CLASSIFICATION,
+    enabled: z.boolean(),
+  })
+  .partial()
+  .transform(({ wallet_id: walletId, ...values }): UpdateAccountPatch => ({ ...values, walletId }));
+
 const ACCOUNT_UPDATE_UNDO = z.object({
   op: z.literal("account.update"),
   accountId: z.guid(),
-  before: z
-    .strictObject({
-      name: z.string(),
-      wallet_id: z.guid().nullable(),
-      kind: KIND,
-      classification: CLASSIFICATION,
-      enabled: z.boolean(),
-    })
-    .partial(),
+  before: UNDO_VALUES,
+  after: UNDO_VALUES,
 });
 
 export type Refused = { readonly ok: false; readonly refusal: DoorError };
@@ -147,6 +151,8 @@ export type AccountWritten =
   | Refused;
 
 const refused = (refusal: DoorError): Refused => ({ ok: false, refusal });
+
+export const UNDO_STALE = refused({ code: "CONFLICT", reason: "undo_stale" });
 
 function figure(
   amountMinor: number | null,
@@ -278,7 +284,9 @@ export async function revertAccountChange(
   spaceId: string,
   undo: unknown,
 ): Promise<AccountWritten> {
-  const { accountId, before } = ACCOUNT_UPDATE_UNDO.parse(undo);
-  const { wallet_id: walletId, ...patch } = before;
-  return changeAccount(db, spaceId, accountId, { ...patch, walletId });
+  const { accountId, before, after } = ACCOUNT_UPDATE_UNDO.parse(undo);
+  const stored = await lockAccount(db, spaceId, accountId);
+  if (stored === null) return refused({ code: "FORBIDDEN" });
+  if (changeOf(stored, after).fields.length > 0) return UNDO_STALE;
+  return changeAccount(db, spaceId, accountId, before);
 }

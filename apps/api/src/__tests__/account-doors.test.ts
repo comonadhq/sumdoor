@@ -5,8 +5,8 @@ import { ACCOUNT_KINDS } from "@sumdoor/db/vocabularies";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { ACCOUNT, ACCOUNTS_READ } from "../services/ledger/accounts";
-import { WALLET, WALLETS_READ } from "../services/ledger/wallets";
+import { ACCOUNT, ACCOUNTS_READ, revertAccountChange } from "../services/ledger/accounts";
+import { revertWalletChange, WALLET, WALLETS_READ } from "../services/ledger/wallets";
 import {
   accountRowsOf,
   dataOf,
@@ -528,6 +528,47 @@ describe("Wallets", () => {
       sorted(wallets),
     );
   });
+});
+
+describe("the inverse of an update", () => {
+  test.each([
+    [
+      "Account",
+      async (who: Person) => (await created(who, { name: "Now", currency: "GBP" })).id,
+      revertAccountChange,
+      (accountId: string) => ({ op: "account.update", accountId }),
+      sql`public.accounts`,
+    ],
+    [
+      "Wallet",
+      async (who: Person) => (await savedWallet(who, { name: "Now" })).id,
+      revertWalletChange,
+      (walletId: string) => ({ op: "wallet.update", walletId }),
+      sql`public.wallets`,
+    ],
+  ])(
+    "holds the %s from the test of its values to the end of the transaction",
+    async (_case, make, revert, target, table) => {
+      const who = await person("undo-lock");
+      const id = await make(who);
+      const renameWithin = (timeout: string) =>
+        database.transaction(async (tx) => {
+          await tx.execute(sql`select set_config('role', 'sumdoor_service', true),
+            set_config('lock_timeout', ${timeout}, true)`);
+          await tx.execute(sql`update ${table} set name = 'Later' where id = ${id}`);
+        });
+      const stale = { ...target(id), before: { name: "Before" }, after: { name: "After" } };
+      await database.transaction(async (tx) => {
+        await tx.execute(sql`set local role sumdoor_service`);
+        expect(await revert(tx, who.spaceId, stale)).toEqual({
+          ok: false,
+          refusal: { code: "CONFLICT", reason: "undo_stale" },
+        });
+        await expect(renameWithin("100ms")).rejects.toMatchObject({ cause: { code: "55P03" } });
+      });
+      await renameWithin("5s");
+    },
+  );
 });
 
 const ACTIVITY = z.object({

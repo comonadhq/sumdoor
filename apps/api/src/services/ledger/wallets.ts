@@ -2,13 +2,14 @@ import type { Db } from "@sumdoor/db/queries/db";
 import {
   createWallet,
   listWallets,
+  lockWallet,
   updateWallet,
   type WalletRow,
 } from "@sumdoor/db/queries/wallets";
 import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
-import { LEDGER_NAME, type Refused } from "./accounts";
+import { LEDGER_NAME, type Refused, UNDO_STALE } from "./accounts";
 
 export const WALLET = z.object({
   id: z.guid(),
@@ -25,10 +26,13 @@ export const WALLETS_READ = z.discriminatedUnion("state", [
 
 export const WALLET_UPSERT = z.strictObject({ id: z.guid().optional(), name: LEDGER_NAME });
 
+const UNDO_VALUES = z.strictObject({ name: z.string() });
+
 const WALLET_UPDATE_UNDO = z.object({
   op: z.literal("wallet.update"),
   walletId: z.guid(),
-  before: z.strictObject({ name: z.string() }),
+  before: UNDO_VALUES,
+  after: UNDO_VALUES,
 });
 
 export type WalletWritten =
@@ -60,6 +64,9 @@ export async function revertWalletChange(
   spaceId: string,
   undo: unknown,
 ): Promise<WalletWritten> {
-  const { walletId, before } = WALLET_UPDATE_UNDO.parse(undo);
+  const { walletId, before, after } = WALLET_UPDATE_UNDO.parse(undo);
+  const stored = await lockWallet(db, spaceId, walletId);
+  if (stored === null) return { ok: false, refusal: { code: "FORBIDDEN" } };
+  if (stored.name !== after.name) return UNDO_STALE;
   return upsertWallet(db, spaceId, { id: walletId, name: before.name });
 }

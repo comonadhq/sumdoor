@@ -16,7 +16,9 @@
         "B08-S1-READ-BACK",
         "B08-S1-ROW-LOCK",
         "B08-S1-ONE-403",
-        "B08-S1-UNDO"
+        "B08-S1-UNDO",
+        "B08-S1-UNDO-STALE",
+        "B08-S1-UNDO-STALE-WALLET"
       ]
     },
     {

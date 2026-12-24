@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 import * as dbRoot from "../index";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
-import { createWallet, getWalletById, listWallets, updateWallet } from "./wallets";
+import { createWallet, getWalletById, listWallets, lockWallet, updateWallet } from "./wallets";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../../..");
 const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
@@ -129,6 +129,7 @@ describe("packages/db/src/queries/wallets.ts", () => {
         ownerWallet.id,
       );
       expect(await getWalletById(tx, personas.other.spaceId, ownerWallet.id)).toBeNull();
+      expect(await lockWallet(tx, personas.other.spaceId, ownerWallet.id)).toBeNull();
 
       expect(
         await updateWallet(tx, personas.other.spaceId, ownerWallet.id, { name: "Hijacked" }),

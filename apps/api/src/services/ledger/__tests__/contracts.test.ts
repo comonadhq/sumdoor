@@ -16,6 +16,7 @@ import {
 import { accountCount, linkCandidates } from "../read-contracts";
 import { readWallets, revertWalletChange, upsertWallet } from "../wallets";
 
+const UNDO_STALE = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 const ROLES = ["authenticated", "sumdoor_service"] as const;
 type Role = (typeof ROLES)[number];
 
@@ -223,6 +224,50 @@ describe("the inverse of an update, run as the caller", () => {
       await revertWalletChange(tx, spaceId, renamed.events[0]?.undo);
       expect(await readWallets(tx, spaceId)).toMatchObject({
         data: expect.arrayContaining([wallet]),
+      });
+    });
+  });
+
+  test("[control:B08-S1-UNDO-STALE] refuses the undo of an Account whose field changed again, and keeps the later value", async () => {
+    await runAs("authenticated", async (tx, spaceId) => {
+      const { id } = await openAccount(tx, spaceId, "A");
+      const first = await changeAccount(tx, spaceId, id, { name: "B", enabled: false });
+      if (!first.ok) throw new Error("the first change was refused");
+      const second = await changeAccount(tx, spaceId, id, { name: "C" });
+      if (!second.ok) throw new Error("the second change was refused");
+      expect(await revertAccountChange(tx, spaceId, first.events[0]?.undo)).toEqual(UNDO_STALE);
+      expect(await readAccount(tx, spaceId, id)).toEqual(second.account);
+    });
+  });
+
+  test("refuses the undo of an Account that moved to another Wallet, and keeps that Wallet", async () => {
+    await runAs("authenticated", async (tx, spaceId) => {
+      const { id } = await openAccount(tx, spaceId, "Moved twice");
+      const move = async (name: string) => {
+        const saved = await upsertWallet(tx, spaceId, { name });
+        if (!saved.ok) throw new Error("the Wallet was refused");
+        const moved = await changeAccount(tx, spaceId, id, { walletId: saved.wallet.id });
+        if (!moved.ok) throw new Error("the move was refused");
+        return moved;
+      };
+      const first = await move("B");
+      const second = await move("C");
+      expect(await revertAccountChange(tx, spaceId, first.events[0]?.undo)).toEqual(UNDO_STALE);
+      expect(await readAccount(tx, spaceId, id)).toEqual(second.account);
+    });
+  });
+
+  test("[control:B08-S1-UNDO-STALE-WALLET] refuses the undo of a Wallet that was renamed again, and keeps the later name", async () => {
+    await runAs("authenticated", async (tx, spaceId) => {
+      const saved = await upsertWallet(tx, spaceId, { name: "A" });
+      if (!saved.ok) throw new Error("the Wallet was refused");
+      const { id } = saved.wallet;
+      const first = await upsertWallet(tx, spaceId, { id, name: "B" });
+      if (!first.ok) throw new Error("the first rename was refused");
+      await upsertWallet(tx, spaceId, { id, name: "C" });
+      expect(await revertWalletChange(tx, spaceId, first.events[0]?.undo)).toEqual(UNDO_STALE);
+      expect(await readWallets(tx, spaceId)).toMatchObject({
+        data: expect.arrayContaining([{ ...saved.wallet, name: "C" }]),
       });
     });
   });

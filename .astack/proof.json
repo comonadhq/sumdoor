@@ -329,6 +329,16 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
+      "path": "packages/db/src/queries/wallets.test.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "packages/db/src/queries/wallets.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
       "path": "packages/db/src/vocabularies.ts",
       "obligation": "B08-S1-AUDIT",
       "modelRefs": ["EachCommitIsAudited"]
