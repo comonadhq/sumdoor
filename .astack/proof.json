@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 T39 Storage API in the CI jobs that run database tests",
-  "base": "992b3f273e4119fba6afdb5ec7071bb48c4ce617",
+  "base": "f90e73396e83b399b867d576cb813aaca7d27e5b",
   "scope": [
     {
       "path": ".astack/proof.json",
