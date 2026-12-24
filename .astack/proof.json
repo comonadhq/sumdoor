@@ -1,35 +1,154 @@
 {
   "version": 1,
-  "change": "S0 pre-push guard against skip-CI directives in branch commit messages",
-  "base": "9ba0f545d912bab565056bd8bb9953da440f3cf1",
+  "change": "S0 T33 model seam package, model-ids gate and AI SDK pin",
+  "base": "0cf22a6a935f2aad4c62654f571b03403256afa6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-HOOKS-CONFIG",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
     },
     {
-      "path": "tooling/ci/**",
-      "obligation": "CI-HOOKS-RUNTIME",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "path": "formal/t33-model-seam/*",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/package.json",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/tsconfig.json",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/index.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/purity.test.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/request.ts",
+      "obligation": "T33-REQUEST-ANONYMOUS",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/fake.ts",
+      "obligation": "T33-FAKE-REPLAY",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/fake.test.ts",
+      "obligation": "T33-FAKE-REPLAY",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/provider.ts",
+      "obligation": "T33-REFUSALS",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/gateway.ts",
+      "obligation": "T33-REFUSALS",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/gateway.test.ts",
+      "obligation": "T33-REFUSALS",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/gateway-options.ts",
+      "obligation": "T33-ZERO-RETENTION",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/gateway-options.test.ts",
+      "obligation": "T33-ZERO-RETENTION",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/model-ids.ts",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/model-ids.test.ts",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/gates.test.ts",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "docs/product/pending/alex-s0-t33-model-seam-evals.md",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/docs-check.test.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/ci/lint-parity.test.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/lint-parity.ts",
-      "symbol": "checkLintConfig"
+      "path": "tooling/model-ids.ts",
+      "symbol": "checkModelIds"
     },
-    "terms": ["Gate run"],
+    "terms": ["Gate run", "Zero data retention", "Extraction"],
     "invariants": [
       {
-        "name": "AdmittedSingleLinterAndFormatter",
-        "modelRef": "AdmittedSingleLinterAndFormatter"
+        "name": "SentWithZeroRetention",
+        "modelRef": "SentWithZeroRetention"
       },
       {
-        "name": "AdmittedNestedAndHooksParity",
-        "modelRef": "AdmittedNestedAndHooksParity"
+        "name": "UnconfiguredSendsNothing",
+        "modelRef": "UnconfiguredSendsNothing"
+      },
+      {
+        "name": "AnswerMeetsSchema",
+        "modelRef": "AnswerMeetsSchema"
       }
     ],
     "adrs": [
@@ -39,14 +158,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-oxlint-hooks/spec-drift.json",
+      "matrix": "formal/t33-model-seam/spec-drift.json",
       "criteria": [
-        "CI-TOOL-SINGLE-PASS",
-        "CI-TOOL-STRICT-WARNINGS",
-        "CI-TOOL-PARITY",
-        "CI-HOOKS-CONFIG",
-        "CI-HOOKS-PARITY",
-        "CI-HOOKS-RUNTIME"
+        "T33-FAKE-REPLAY",
+        "T33-REQUEST-ANONYMOUS",
+        "T33-ZERO-RETENTION",
+        "T33-REFUSALS",
+        "T33-ROOT-PURE",
+        "T33-GATE"
       ]
     }
   },
@@ -56,136 +175,178 @@
     },
     "objects": [
       {
-        "name": "LintConfigInput",
+        "name": "Source",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigInput"
+          "path": "tooling/model-ids.ts",
+          "symbol": "Source"
         }
       },
       {
-        "name": "LintConfigVerdict",
+        "name": "ModelIdsReport",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigVerdict"
+          "path": "tooling/model-ids.ts",
+          "symbol": "ModelIdsReport"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkLintConfig",
-        "from": "LintConfigInput",
-        "to": "LintConfigVerdict",
+        "name": "checkModelIds",
+        "from": "Source",
+        "to": "ModelIdsReport",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/model-ids.ts",
+          "symbol": "checkModelIds"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on LintConfigVerdict, HooksConfigVerdict, and ordered violation arrays.",
+    "equality": "Exact structural equality on the ordered problems and calls of ModelIdsReport, and on the Extraction that each provider gives.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ci/lint-parity.test.ts"
+    "typedWitness": "tooling/model-ids.test.ts"
   },
   "abstraction": {
-    "hides": "Oxlint rule parity, Bun fmt import sorting ownership, Lefthook piped pre-commit checks, and React Doctor workspace scoping behind checkLintConfig and verifyHooksConfig.",
+    "hides": "The SDK call, its error classes and its key lookup behind ExtractionProvider, and the reading of imports, call sites and model ids behind checkModelIds.",
     "callersKnow": [
-      "checkLintConfig admits the repo only when bun fmt owns formatting and import sorting, Oxlint owns single-pass linting with nested apps/jobs no-console, and Biome is fully removed.",
-      "verifyHooksConfig admits lefthook.yml only when pre-commit runs piped bun fmt, oxlint, and react-doctor across all four React workspaces and pre-push composes format, lint, and typecheck."
+      "extract gives a parsed answer, or one refusal of invalid_answer, no_golden and unavailable.",
+      "fakeProvider answers only a request that equals the request of a golden.",
+      "Each generate, stream or agent call writes providerOptions from gatewayOptions() in the call itself."
     ],
-    "deletionTest": "Deleting checkLintConfig or verifyHooksConfig lets Biome leftovers return, lets apps/jobs drop no-console, or lets Lefthook pre-commit skip React Doctor or oxlint.",
+    "deletionTest": "Without gatewayProvider each caller maps the SDK errors and can read a key from the environment. Without checkModelIds a new call can send data with no zero data retention, and no gate turns red.",
     "alternatives": [
       {
-        "name": "Invoke react-doctor through bunx outside bun.lock",
-        "rejectedBecause": "Running an unlocked tool through bunx bypasses ADR 0001 D4's automated licence audit; declaring react-doctor@0.9.23 in root devDependencies with owner-approved dev-only EXCEPTIONS rows in tooling/licenses.ts keeps every hook dependency lockfile-pinned and audited."
+        "name": "Add the eval leg with evalite",
+        "rejectedBecause": "The stable version does not run on Bun, and the licenses leg refuses both versions, because neither declares a licence (DS-290)."
       },
       {
-        "name": "Keep Biome 2.5.15 alongside bun fmt",
-        "rejectedBecause": "Biome 2.6.9 fails on Tailwind v4 @theme resets while Oxlint 1.96.0 (MIT) runs faster, requires no pin-back, and catches additional React and accessibility defects."
+        "name": "Wait for the model-ids leg of B03/S2",
+        "rejectedBecause": "DZ-100 defers B03/S2, and B11/S2 needs the refusals of DS-179 before its first model call."
+      },
+      {
+        "name": "Follow variables to find the options of a call",
+        "rejectedBecause": "A reassigned or spread variable can drop the gateway key, so the gate accepts only options that the call itself writes."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/model-ids.ts",
+          "symbol": "checkModelIds"
         },
-        "modelAction": "AdmitOxlintToolchain"
+        "modelAction": "RefuseCallSite"
       },
       {
         "concrete": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "verifyHooksConfig"
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayModel"
         },
-        "modelAction": "RejectIncompleteToolchain"
+        "modelAction": "RefuseUnconfigured"
+      },
+      {
+        "concrete": {
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayProvider"
+        },
+        "modelAction": "Send"
+      },
+      {
+        "concrete": {
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayProvider"
+        },
+        "modelAction": "GiveAnswer"
+      },
+      {
+        "concrete": {
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayProvider"
+        },
+        "modelAction": "RefuseAnswer"
+      },
+      {
+        "concrete": {
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayProvider"
+        },
+        "modelAction": "RefuseError"
       }
     ],
     "omitted": [
-      "react-doctor@0.9.23 uses --scope lines instead of --scope changed alongside --staged because react-doctor refuses --staged --scope changed."
+      "The model holds no golden. fake.test.ts proves the replay and the no_golden refusal.",
+      "The model holds one request. The retries of the SDK repeat the same request with the same options.",
+      "The gate does not evaluate a model id that code joins from parts."
     ]
   },
   "model": {
-    "module": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "config": "formal/ci-oxlint-hooks/OxlintHooks.cfg",
+    "module": "formal/t33-model-seam/ModelSeam.tla",
+    "config": "formal/t33-model-seam/ModelSeam.cfg",
     "dependencies": [],
-    "bounds": ["Five boolean toolchain predicates and one admission boolean."],
+    "bounds": ["One call, two settings, two kinds of options and three kinds of reply."],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"],
+    "invariants": [
+      "TypeOK",
+      "SentWithZeroRetention",
+      "UnconfiguredSendsNothing",
+      "AnswerMeetsSchema"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "action": "RejectIncompleteToolchain",
-    "original": "  /\\ admitted' = FALSE",
-    "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting an incomplete Oxlint or Lefthook configuration violates AdmittedSingleLinterAndFormatter and AdmittedNestedAndHooksParity.",
+    "file": "formal/t33-model-seam/ModelSeam.tla",
+    "action": "Send",
+    "original": "  /\\ seamOptions\n",
+    "replacement": "",
+    "defect": "A call without gatewayOptions() is sent, so the model provider can keep its content.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedSingleLinterAndFormatter"
+      "name": "SentWithZeroRetention"
     }
   },
   "limits": [
-    "Finite model verifies toolchain and hook configuration invariants; runtime Oxlint, Bun fmt, and Lefthook checks execute on every commit and CI run."
+    "The finite model checks the order of the gate, the settings, the send and the refusals. It does not run TypeScript or the SDK.",
+    "gateway.test.ts reads the request that the SDK writes through an injected fetch. No test calls the Gateway.",
+    "The account-wide ZDR setting is T7's and stays outside this proof."
   ]
 }

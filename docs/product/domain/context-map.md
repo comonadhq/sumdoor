@@ -34,6 +34,7 @@ Spine files `00–09` are B02's: `00_extensions`, `01_schemas_roles`, `02_curren
 | `packages/jobs` | task ids, zod payloads, typed `triggerTask` |
 | `packages/permissions` | Scopes, aliases, portal-only list, flags, the `Read<T>` discriminant ([`../module-map.md`](../module-map.md) §1) |
 | `packages/cache` | LRU interface |
+| `packages/llm` (`@sumdoor/llm`) | the model seam (DS-179, ADR 0022 D7). The root export holds `ExtractionProvider`, `fakeProvider` with `goldenSchema`, and `gatewayOptions()`. It is pure and imports `zod` only. `@sumdoor/llm/gateway` is the one module that imports `@ai-sdk/gateway`. It builds the provider and the model handle of a role from a key and a map of role to model id |
 | `08_functions.sql`, `05_private_helpers.sql` | base SQL functions and RLS helpers |
 | generic integrity triggers | `freeze_columns`, `append_only`, `same_space_lineage` |
 | `packages/ui` | the kit, tokens and gates of [`../design-system.md`](../design-system.md) |
