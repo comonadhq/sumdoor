@@ -423,6 +423,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-bun-upgrade/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `verifyPinnedDay` maps `PinnedDaySources` to `PinnedDayVerdict` without I/O effects.
+> `tooling/ci/pinned-day.test.ts` is its compiled typed witness.
+> The selected model is `formal/t31-today-clock/PinnedDay.tla` with `formal/t31-today-clock/PinnedDay.cfg`, checking `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `formal/t31-today-clock/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -653,6 +661,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: `formal/ci-oxlint-hooks/contract.md`, `tooling/ci/lint-parity.ts`, and `tooling/ci/hooks-config.ts`.
 > `checkLintConfig` and `verifyHooksConfig` correspond to `AdmitOxlintToolchain` and `RejectIncompleteToolchain`, preserving `AdmittedSingleLinterAndFormatter` and `AdmittedNestedAndHooksParity` across `package.json`, `bunfig.toml`, `.oxlintrc.json`, `apps/jobs/.oxlintrc.json`, `lefthook.yml`, and `tooling/ci/pre-push.sh`.
 > `formal/ci-oxlint-hooks/OxlintHooks.tla`, `formal/ci-oxlint-hooks/OxlintHooks.cfg`, and `formal/ci-oxlint-hooks/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `createToday` corresponds to `AnswerPinned`, `RefuseMalformedPin`, `IgnorePin`, and `AnswerFromClock`, and preserves `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `verifyPinnedDay` holds the pins of `.env.example`, `.github/workflows/check.yml`, and `.github/workflows/production.yml` equal to `SEEDED_TODAY`.
+> `formal/t31-today-clock/PinnedDay.tla`, `formal/t31-today-clock/PinnedDay.cfg`, and `formal/t31-today-clock/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.

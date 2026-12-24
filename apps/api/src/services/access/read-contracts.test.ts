@@ -1,0 +1,80 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import type { Db } from "@sumdoor/db/queries/db";
+import { sql } from "drizzle-orm";
+
+import {
+  asServiceRole,
+  type MintedUser,
+  mintUser,
+  openDatabase,
+  OWNER_ID,
+  spaceIdOf,
+  userPrincipal,
+} from "../../__tests__/harness";
+import type { SpacePrincipal } from "../../api/resolve-principal";
+import { asService, rlsContextStatement } from "../../api/roles";
+import { timeZone } from "./read-contracts";
+
+const database = openDatabase();
+let travellerUser: MintedUser;
+let newcomerUser: MintedUser;
+let traveller: SpacePrincipal;
+let newcomer: SpacePrincipal;
+let owner: SpacePrincipal;
+
+function asUser<R>(principal: SpacePrincipal, read: (db: Db) => Promise<R>): Promise<R> {
+  return database.transaction(async (tx) => {
+    await tx.execute(rlsContextStatement(principal));
+    return read(tx);
+  });
+}
+
+beforeAll(async () => {
+  travellerUser = await mintUser(`traveller-${crypto.randomUUID()}@sumdoor.localhost`);
+  newcomerUser = await mintUser(`newcomer-${crypto.randomUUID()}@sumdoor.localhost`);
+  traveller = userPrincipal(travellerUser.id, await spaceIdOf(database, travellerUser.id));
+  newcomer = userPrincipal(newcomerUser.id, await spaceIdOf(database, newcomerUser.id));
+  owner = userPrincipal(OWNER_ID, await spaceIdOf(database, OWNER_ID));
+  await asUser(traveller, (db) =>
+    db.execute(sql`update public.users set timezone = 'Pacific/Auckland'
+      where id = ${travellerUser.id}`),
+  );
+});
+afterAll(async () => {
+  await travellerUser?.drop();
+  await newcomerUser?.drop();
+  await database.$client.end();
+});
+
+describe("timeZone", () => {
+  test("answers the time zone of the Space's User, for that User and for a service read", async () => {
+    expect([
+      await asUser(traveller, (db) => timeZone(db, traveller.spaceId)),
+      await asUser(owner, (db) => timeZone(db, owner.spaceId)),
+      await asService(database, "read only", (db) => timeZone(db, traveller.spaceId)),
+    ]).toEqual(["Pacific/Auckland", "Europe/London", "Pacific/Auckland"]);
+  });
+
+  test("answers null while the User has set no time zone", async () => {
+    const [stored] = await asServiceRole(
+      database,
+      sql`select timezone from public.users where id = ${newcomerUser.id}`,
+    );
+    expect(stored).toEqual({ timezone: null });
+    expect(await asUser(newcomer, (db) => timeZone(db, newcomer.spaceId))).toBeNull();
+  });
+
+  test("[control:T31-TIME-ZONE] answers null to a User for the Space of another User", async () => {
+    expect(await asUser(owner, (db) => timeZone(db, traveller.spaceId))).toBeNull();
+    expect(await asUser(traveller, (db) => timeZone(db, owner.spaceId))).toBeNull();
+  });
+
+  test("answers no role that has not entered the User or the service plane", async () => {
+    const refusal = await timeZone(database, traveller.spaceId).then(
+      () => undefined,
+      (error: unknown) => (error instanceof Error ? error.cause : error),
+    );
+    expect(refusal).toMatchObject({ code: "42501" });
+  });
+});
