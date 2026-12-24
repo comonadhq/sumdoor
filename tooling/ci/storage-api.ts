@@ -54,6 +54,7 @@ const DATABASE_TESTS = [
   /\bpg-tap\.ts\b/,
   /\bsupabase\s+test\s+db\b/,
   /\bplaywright\s+test\b/,
+  /\b(?:bun|turbo)\s(?:[^\n;&|]*\s)?(?!-)[\w:-]*\be2e\b[\w:-]*(?![\w:/.-])/,
 ] as const;
 
 function mapping(value: unknown): Mapping {

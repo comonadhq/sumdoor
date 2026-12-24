@@ -202,6 +202,24 @@ describe("the Storage API in the gate jobs", () => {
     expect(verifyStorageApi({ ...REAL, ...sources })).toEqual({ ok: false, violations });
   });
 
+  test.each([
+    "bun run test:e2e",
+    "bun run e2e",
+    "bun --filter @sumdoor/dashboard e2e",
+    "bunx turbo run e2e:shard --filter=@sumdoor/dashboard",
+  ])("refuses %s in a job with no stack", (run) => {
+    const checkYaml = `${REAL.checkYaml}\n  e2e:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ${run}\n`;
+    expect(verifyStorageApi({ ...REAL, checkYaml })).toEqual({
+      ok: false,
+      violations: ["check.yml e2e must use setup-supabase before its database tests"],
+    });
+  });
+
+  test("accepts a job with no stack that only names an e2e path", () => {
+    const checkYaml = `${REAL.checkYaml}\n  screens:\n    runs-on: ubuntu-latest\n    steps:\n      - run: bun tooling/screenshots/upload.ts apps/dashboard/e2e/screens\n`;
+    expect(verifyStorageApi({ ...REAL, checkYaml })).toEqual(verifyStorageApi(REAL));
+  });
+
   test("refuses a workflow with no database test and a file that is not valid YAML", () => {
     expect(verifyStorageApi({ ...REAL, checkYaml: "jobs: {}\n" })).toEqual({
       ok: false,
