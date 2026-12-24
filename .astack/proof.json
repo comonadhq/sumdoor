@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B07/S8 Invariant suite, ledger seed, model cross-check, and cross-context boundary gate",
-  "base": "4696a659b372bb21d625f5d8288e5e9b432a3a39",
+  "base": "b4d29f8b68324373683b5c389a30bbb29799738e",
   "scope": [
     {
       "path": ".astack/proof.json",
