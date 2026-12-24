@@ -94,6 +94,8 @@ const REFUSED_TEXT: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bcode[-_]execution[-_]\d{4,}|\bcodeExecution_\d{4,}/g, "uses code execution (DZ-81)"],
 ];
 
+const PROVIDER_OUTSIDE_AI_SDK_SCOPE = /^@(?:anthropic-ai|openrouter)\/|ai-sdk-provider/;
+
 const MODEL_ID =
   /(?:[a-z0-9]+[./])?claude-(?:v?\d|instant|haiku|sonnet|opus|fable|mythos|[a-z0-9-]*-\d{8})[a-z0-9._@:-]*/gi;
 
@@ -108,13 +110,19 @@ const UNREAD_EXTENSIONS: ReadonlySet<string> = new Set([".lock", ".md", ".mdx"])
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const TEST_FILE = /\.(?:test|spec)\.(?:[cm]?[jt]s|[jt]sx)$/;
 const MENTIONS_MODEL_CODE =
-  /["'`]ai(?:\/[^"'`]*)?["'`]|@ai-sdk\/|@anthropic-ai\/sdk|zeroDataRetention|providerOptions|doGenerate|doStream/;
+  /["'`]ai(?:\/[^"'`]*)?["'`]|@ai-sdk\/|@anthropic-ai\/|@openrouter\/|ai-sdk-provider|zeroDataRetention|providerOptions|doGenerate|doStream/;
 
 const isNode = (value: unknown): value is AstNode =>
   typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
 
 const nodes = (value: unknown): readonly AstNode[] =>
   Array.isArray(value) ? value.filter(isNode) : [];
+
+const packageOf = (source: string): string =>
+  source
+    .split("/")
+    .slice(0, source.startsWith("@") ? 2 : 1)
+    .join("/");
 
 const matches = (source: string, name: string): boolean =>
   source === name || source.startsWith(`${name}/`);
@@ -327,9 +335,9 @@ function moduleFindings(path: string, node: AstNode): readonly Finding[] {
       { at: node.start, message: `imports ${GATEWAY_SDK} outside @sumdoor/llm/gateway (DS-179)` },
     ];
   }
-  const sdkPackage = from.split("/").slice(0, 2).join("/");
+  const sdkPackage = packageOf(from);
   const skipsGateway =
-    sdkPackage === "@anthropic-ai/sdk" ||
+    PROVIDER_OUTSIDE_AI_SDK_SCOPE.test(sdkPackage) ||
     (sdkPackage === ANTHROPIC_SDK
       ? !isStatic
       : sdkPackage.startsWith("@ai-sdk/") &&

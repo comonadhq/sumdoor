@@ -523,6 +523,21 @@ describe("other routes to a model (D36, DS-179)", () => {
     ]);
   });
 
+  test.each([
+    ["@anthropic-ai/bedrock-sdk", 'import AnthropicBedrock from "@anthropic-ai/bedrock-sdk";'],
+    ["@anthropic-ai/vertex-sdk", 'const sdk = await import("@anthropic-ai/vertex-sdk/client");'],
+    [
+      "@openrouter/ai-sdk-provider",
+      'import { createOpenRouter } from "@openrouter/ai-sdk-provider";',
+    ],
+    ["@openrouter/sdk", 'export { OpenRouter } from "@openrouter/sdk";'],
+    ["workers-ai-sdk-provider", 'import { createWorkersAI } from "workers-ai-sdk-provider/v2";'],
+    ["@acme/ai-sdk-provider", 'require("@acme/ai-sdk-provider");'],
+    ["ai-sdk-provider-claude-code", 'import { claudeCode } from "ai-sdk-provider-claude-code";'],
+  ])("[control:T33-GATE-PROVIDER-PACKAGES] refuses the provider package %s", (name, code) => {
+    expect(problemsOf(`${code}\n`)).toEqual([`1: imports ${name}, which skips the Gateway (D36)`]);
+  });
+
   test("accepts the tools of the Anthropic provider and the packages that hold no model", () => {
     expect(
       problemsOf(`import { anthropic } from "@ai-sdk/anthropic";
