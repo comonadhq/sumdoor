@@ -30,7 +30,7 @@ export async function absentSnapshotIds(db: Db, spaceId: string): Promise<readon
   return rows.map((row) => row.id);
 }
 
-/** Locks visible Transactions of a Space in id order, then reads the inputs of their FX snapshot (I5). */
+/** Locks visible Transactions of a Space in id order, then reads the inputs of their FX snapshot (I10). */
 export async function lockSnapshotInputs(db: Db, spaceId: string, ids: readonly string[]) {
   return db
     .select({
@@ -40,7 +40,6 @@ export async function lockSnapshotInputs(db: Db, spaceId: string, ids: readonly 
       authorizedDate: transactions.authorizedDate,
       bookedDate: transactions.bookedDate,
       baseAmountMinor: transactions.baseAmountMinor,
-      lockedFields: transactions.lockedFields,
     })
     .from(transactions)
     .where(

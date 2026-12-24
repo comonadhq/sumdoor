@@ -1278,6 +1278,8 @@ const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map(
 // Source: ADR 0005 D1, the job dispatcher.
 const SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS: ReadonlySet<string> = new Set(["jobs"]);
 const SERVICE_CONTRACT_MODULES: ReadonlySet<string> = new Set(["read-contracts", "events"]);
+// Source: DS-46, the one entry to emit(), which loads the events.ts of each context.
+const EMISSION_MODULE = "emission";
 
 export type ServiceImport = {
   readonly file: string;
@@ -1360,6 +1362,12 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
     SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS.has(target.directory)
   ) {
     return admitted;
+  }
+  if (target.directory === EMISSION_MODULE && target.module === "") return admitted;
+  if (file === `${EMISSION_MODULE}.ts`) {
+    return SERVICE_CONTRACT_MODULES.has(target.module)
+      ? admitted
+      : { kind: "breach", message: `${file}: "${specifier}" is not the events.ts of a context` };
   }
   const from = SERVICE_DIRECTORY_CONTEXTS.get(fromDirectory);
   const to = SERVICE_DIRECTORY_CONTEXTS.get(target.directory);
@@ -1902,6 +1910,24 @@ void defaultActivityRegistry;`,
       crossings: ["ledger/ok.ts -> notifications/events", "ledger/ok.ts -> access/read-contracts"],
       breaches: [
         'ledger/registry.ts: Ledger imports "../notifications/registry" of Notifications & Audit, not its read-contracts.ts or events.ts',
+      ],
+    });
+  });
+
+  test("[control:B12-S2-EMISSION-ENTRY] services/emission.ts is open to each context, and loads only the events.ts of a context", () => {
+    const planted = plantFiles("sumdoor-boundary-emission-", {
+      "emission.ts": `import "./access/events";
+export { emit } from "./notifications/events";
+export { audit } from "./platform/audit";`,
+      "ledger/a.ts": `import { emit } from "../emission";
+export const send = emit;`,
+      "ledger/b.ts": `export { emit } from "../emission/internal";`,
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: [],
+      breaches: [
+        'emission.ts: "./platform/audit" is not the events.ts of a context',
+        "ledger/b.ts: services/emission names no context",
       ],
     });
   });

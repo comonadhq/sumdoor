@@ -1,10 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
 import { currencyExponents, lockSnapshotInputs } from "@sumdoor/db/queries/fx_snapshots";
-import {
-  TRANSACTION_FX_SNAPSHOT_COLUMNS,
-  updateTransactions,
-} from "@sumdoor/db/queries/transactions";
+import { updateTransactions } from "@sumdoor/db/queries/transactions";
 import {
   type DatedRate,
   effectiveDateOf,
@@ -84,7 +81,7 @@ export async function snapshotBaseOfRows(
       continue;
     }
     const effectiveDate = effectiveDateOf(row);
-    const rate = await rateOf(row.currency, effectiveDate);
+    const rate = amountMinor === null ? null : await rateOf(row.currency, effectiveDate);
     snapshots.push(snapshotAtEffectiveDate({ amountMinor, currency, effectiveDate, base, rate }));
   }
   return snapshots;
@@ -97,15 +94,11 @@ export async function snapshotBase(db: Db, spaceId: string, row: SnapshotRow): P
   return snapshot;
 }
 
-const isSnapshotLocked = ({ lockedFields }: SnapshotInputs) =>
-  TRANSACTION_FX_SNAPSHOT_COLUMNS.some((column) => lockedFields.includes(column));
-
 async function writeSnapshots(
   db: Db,
   spaceId: string,
-  locked: readonly SnapshotInputs[],
+  rows: readonly SnapshotInputs[],
 ): Promise<readonly DomainEvent[]> {
-  const rows = locked.filter((row) => !isSnapshotLocked(row));
   const snapshots = await snapshotBaseOfRows(db, spaceId, rows);
   const events: DomainEvent[] = [];
   for (const [index, row] of rows.entries()) {

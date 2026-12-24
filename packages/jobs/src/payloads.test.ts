@@ -35,6 +35,18 @@ describe("[control:B04-JOBS-PAYLOADS] packages/jobs payload schema gate (ADR 000
     }
   });
 
+  test("the two snapshot retries take one date and one Space, and refuse another shape", () => {
+    const date = TASK_PAYLOADS["ledger.retry_snapshots"];
+    const space = TASK_PAYLOADS["ledger.retry_snapshots_space"];
+    const spaceId = "11111111-1111-4111-8111-111111111111";
+    expect([date.parse({ date: "2026-10-30" }), space.parse({ spaceId })]).toEqual([
+      { date: "2026-10-30" },
+      { spaceId },
+    ]);
+    expect(date.safeParse({}).success).toBe(false);
+    expect(space.safeParse({ spaceId: "owner" }).success).toBe(false);
+  });
+
   test("closed primitives accept valid IDs, cursors, ISO dates, currency codes, enums and small ints", () => {
     const schema = z.object({
       spaceId: jobUuid(),
