@@ -1350,6 +1350,11 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
   if (specifier === null) {
     return { kind: "breach", message: `${file}: a computed import path hides its context` };
   }
+  if (file === `${EMISSION_MODULE}.ts`) {
+    return target?.module === "events" && SERVICE_DIRECTORY_CONTEXTS.has(target.directory)
+      ? admitted
+      : { kind: "breach", message: `${file}: "${specifier}" is not the events.ts of a context` };
+  }
   if (target === null && specifier.startsWith("@sumdoor/api/")) {
     return {
       kind: "breach",
@@ -1364,11 +1369,6 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
     return admitted;
   }
   if (target.directory === EMISSION_MODULE && target.module === "") return admitted;
-  if (file === `${EMISSION_MODULE}.ts`) {
-    return target.module === "events"
-      ? admitted
-      : { kind: "breach", message: `${file}: "${specifier}" is not the events.ts of a context` };
-  }
   const from = SERVICE_DIRECTORY_CONTEXTS.get(fromDirectory);
   const to = SERVICE_DIRECTORY_CONTEXTS.get(target.directory);
   if (from === undefined || to === undefined) {
@@ -1919,7 +1919,10 @@ void defaultActivityRegistry;`,
       "emission.ts": `import "./access/events";
 export { emit } from "./notifications/events";
 export { audit } from "./platform/audit";
-export { baseCurrency } from "./access/read-contracts";`,
+export { baseCurrency } from "./access/read-contracts";
+export { INLINE_BODIES } from "./jobs/inline-bodies";
+export { profileRouter } from "../trpc/routers/profile";
+import "./investments/events";`,
       "ledger/a.ts": `import { emit } from "../emission";
 export const send = emit;`,
       "ledger/b.ts": `export { emit } from "../emission/internal";`,
@@ -1929,6 +1932,9 @@ export const send = emit;`,
       breaches: [
         'emission.ts: "./platform/audit" is not the events.ts of a context',
         'emission.ts: "./access/read-contracts" is not the events.ts of a context',
+        'emission.ts: "./jobs/inline-bodies" is not the events.ts of a context',
+        'emission.ts: "../trpc/routers/profile" is not the events.ts of a context',
+        'emission.ts: "./investments/events" is not the events.ts of a context',
         "ledger/b.ts: services/emission names no context",
       ],
     });
