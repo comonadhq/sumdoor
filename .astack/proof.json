@@ -1,226 +1,372 @@
 {
   "version": 1,
-  "change": "B08/S5 the null amount of a held Transaction, the one insert and the I7 fixtures",
-  "base": "15575ed3ec14b9fc98b478f5617a6109f798ba86",
+  "change": "B09/S1 transactions_list on four Doors and /transactions table on B06 kit",
+  "base": "3bc6d9a012cc0d611239f2105c22956e30dc2d01",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B08-S5-NULL-AMOUNT",
+      "obligation": "B09-S1-COVERAGE",
       "modelRefs": [
-        "UnknownIsHeld",
-        "NoSplitOfAnUnknownAmount",
-        "BatchLandsWhole",
-        "PostedIsRegisteredOnce"
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
       ]
     },
     {
-      "path": "formal/b08-needs-review/*",
-      "obligation": "B08-S5-NULL-AMOUNT",
+      "path": "formal/b09-transactions-table/*",
+      "obligation": "B09-S1-COVERAGE",
       "modelRefs": [
-        "UnknownIsHeld",
-        "NoSplitOfAnUnknownAmount",
-        "BatchLandsWhole",
-        "PostedIsRegisteredOnce"
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
       ]
     },
     {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B08-S5-NULL-AMOUNT",
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "docs/product/pending/alex-b09-s1-transactions-table.md",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "docs/product/glossary.md",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "tooling/docs-check.test.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/seeded-flow-types.test.ts",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/transactions.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "apps/api/src/__tests__/*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/api/src/mcp/*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/**",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "tooling/parity/**",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/a.sql",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "NoFilterNeverPartial"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/transactions*",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["NoFilterNeverPartial", "PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/*",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/transactions.spec.ts",
+      "obligation": "B09-S1-SURFACE",
       "modelRefs": [
-        "UnknownIsHeld",
-        "NoSplitOfAnUnknownAmount",
-        "BatchLandsWhole",
-        "PostedIsRegisteredOnce"
+        "PartialNeverNoData",
+        "NoFilterNeverPartial",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
       ]
     },
     {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": [
-        "UnknownIsHeld",
-        "NoSplitOfAnUnknownAmount",
-        "BatchLandsWhole",
-        "PostedIsRegisteredOnce"
-      ]
+      "path": "apps/dashboard/e2e/screens/*",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "docs/product/pending/alex-b08-s5-i7-insert-needs-review.md",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": [
-        "UnknownIsHeld",
-        "NoSplitOfAnUnknownAmount",
-        "BatchLandsWhole",
-        "PostedIsRegisteredOnce"
-      ]
+      "path": "packages/i18n/**",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/13_transactions_needs_review.sql",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": ".claude/skills/add-capability-all-doors/SKILL.md",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261225081000_transactions_needs_review.sql",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
     },
     {
-      "path": "packages/supabase/supabase/tests/transactions_needs_review.test.sql",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/api/*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/supabase/supabase/tests/transactions.test.sql",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/app.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/logger.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/rest/**",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/db/src/schema/transactions.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/services/emission.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/db/src/queries/splits.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/services/jobs/dispatch.test.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/db/src/queries/splits.test.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/services/enrichment/**",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
     },
     {
-      "path": "packages/ledger/src/fingerprint.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/trpc/context.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/ledger/src/fingerprint.test.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/unknown-amount.test.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/api/src/trpc/routers/categories.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B08-S5-INSERT",
-      "modelRefs": ["BatchLandsWhole"]
+      "path": "apps/dashboard/package.json",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B08-S5-INSERT",
-      "modelRefs": ["BatchLandsWhole"]
+      "path": "apps/dashboard/e2e/categories.spec.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "packages/db/src/queries/transactions.insert.test.ts",
-      "obligation": "B08-S5-INSERT",
-      "modelRefs": ["BatchLandsWhole"]
+      "path": "apps/dashboard/e2e/shell.spec.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B08-S5-POSTED",
-      "modelRefs": ["PostedIsRegisteredOnce"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/settings/categories/page.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "apps/api/src/services/ledger/events.test.ts",
-      "obligation": "B08-S5-POSTED",
-      "modelRefs": ["PostedIsRegisteredOnce"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B08-S5-POSTED",
-      "modelRefs": ["PostedIsRegisteredOnce"]
+      "path": "apps/dashboard/src/components/categories/*",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "B08-S5-I7",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/dashboard/src/components/design-system/*",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "packages/ledger/src/balances-fixtures.ts",
-      "obligation": "B08-S5-I7",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/dashboard/src/components/main-menu.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "packages/ledger/src/balances.test.ts",
-      "obligation": "B08-S5-I7",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/dashboard/src/components/tables/core/*",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "packages/db/package.json",
-      "obligation": "B08-S5-I7",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "apps/dashboard/src/lib/nav*",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/categories.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B08-S5-I7",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
     },
     {
-      "path": "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
-      "obligation": "B08-S5-I7",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
-      "obligation": "B08-S5-I7",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "docs/adr/*",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
     },
     {
-      "path": "apps/dashboard/e2e/accounts.spec.ts",
-      "obligation": "B08-S5-I7",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+      "path": "docs/product/blocks/B10.md",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B08-S5-INSERT",
-      "modelRefs": ["BatchLandsWhole"]
+      "path": "docs/product/domain/*",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "docs/product/pending/alex-b10-*",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "formal/b05-mcp/*",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "formal/b07-derived-fingerprint/*",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "formal/b10-category-doors/*",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "formal/b10-flow-type/*",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "packages/categories/**",
+      "obligation": "B09-S1-SEED",
+      "modelRefs": ["UnknownAmountHidesBaseRate"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "packages/ui/src/components/icons.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "tooling/ci/select-affected*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/queries/transactions.ts",
-      "symbol": "insertTransactions"
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "symbol": "readTransactions"
     },
     "terms": [
       "Space",
       "Account",
       "Transaction",
-      "Split",
-      "Fingerprint",
-      "Daily balance",
-      "Activity"
+      "History complete from",
+      "Needs review",
+      "Nice name",
+      "Category",
+      "Empty state"
     ],
     "invariants": [
       {
-        "name": "UnknownIsHeld",
-        "modelRef": "UnknownIsHeld"
+        "name": "NoFilterNeverPartial",
+        "modelRef": "NoFilterNeverPartial"
       },
       {
-        "name": "NoSplitOfAnUnknownAmount",
-        "modelRef": "NoSplitOfAnUnknownAmount"
+        "name": "PartialNeverNoData",
+        "modelRef": "PartialNeverNoData"
       },
       {
-        "name": "BatchLandsWhole",
-        "modelRef": "BatchLandsWhole"
+        "name": "UnknownAmountHidesBaseRate",
+        "modelRef": "UnknownAmountHidesBaseRate"
       },
       {
-        "name": "PostedIsRegisteredOnce",
-        "modelRef": "PostedIsRegisteredOnce"
+        "name": "MissingRateNeverReady",
+        "modelRef": "MissingRateNeverReady"
       }
     ],
     "adrs": [
@@ -230,8 +376,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b08-needs-review/spec-drift.json",
-      "criteria": ["B08-S5-NULL-AMOUNT", "B08-S5-INSERT", "B08-S5-POSTED", "B08-S5-I7"]
+      "matrix": "formal/b09-transactions-table/spec-drift.json",
+      "criteria": [
+        "B09-S1-COVERAGE",
+        "B09-S1-MONEY-STATES",
+        "B09-S1-DOORS",
+        "B09-S1-SEED",
+        "B09-S1-SURFACE"
+      ]
     }
   },
   "category": {
@@ -240,164 +392,149 @@
     },
     "objects": [
       {
-        "name": "FingerprintInput",
+        "name": "TransactionsParams",
         "link": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "FingerprintInput"
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "TransactionsParams"
         }
       },
       {
-        "name": "TransactionFingerprint",
+        "name": "TransactionsQuery",
         "link": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "TransactionFingerprint"
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "TransactionsQuery"
         }
       }
     ],
     "arrows": [
       {
-        "name": "fingerprint",
-        "from": "FingerprintInput",
-        "to": "TransactionFingerprint",
+        "name": "transactionsQuery",
+        "from": "TransactionsParams",
+        "to": "TransactionsQuery",
         "link": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "fingerprint"
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "transactionsQuery"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on the fingerprint, the stored rows, the returned ids and the rolled days.",
+    "equality": "Exact structural equality on the query, coverage state, absent-money figures and rendered surface state.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/fingerprint.test.ts"
+    "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "The ids, the statements of one call, their size and the savepoint, behind insertTransactions.",
+    "hides": "Period coverage derivation, absent-money figure wrapping and Category resolution behind readTransactions, and table column settings, places and preview rendering behind TransactionsTable.",
     "callersKnow": [
-      "One call lands each of its rows or none, and gives the ids in the order given.",
-      "Each row states its amount, its fingerprint and its FX snapshot.",
-      "A null amount needs the status needs_review, no fingerprint and no snapshot.",
-      "The caller builds the event of its own run."
+      "A query with no date filter never answers partial.",
+      "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
+      "A partial answer with zero rows renders no_match under the banner and never no_data.",
+      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow."
     ],
-    "deletionTest": "Without insertTransactions, the add Door, the Import and each sync state the ids, the row limit and the stated values again.",
+    "deletionTest": "Without readTransactions and TransactionsTable, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding and virtual card rendering.",
     "alternatives": [
       {
-        "name": "Read the ids with RETURNING",
-        "rejectedBecause": "PostgreSQL does not promise the order of RETURNING, and a caller joins the ids to its rows."
+        "name": "Return JSON null or 0 for missing base or held amounts",
+        "rejectedBecause": "A reader cannot tell a missing FX rate or held row from a real zero or distinguish the reason."
       },
       {
-        "name": "Store 0 for an amount that is not known",
-        "rejectedBecause": "A reader cannot tell it from a true 0, and the Daily balance would count it."
+        "name": "Default /transactions to the current calendar month",
+        "rejectedBecause": "The dashboard reads no wall clock for default periods and Open question 43 requires no default date filter."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "insertTransactions"
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "readTransactions"
         },
-        "modelAction": "RunStatement"
+        "modelAction": "ReadList"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "updateTransactions"
+          "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
+          "symbol": "TransactionsView"
         },
-        "modelAction": "StateAmount"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/splits.ts",
-          "symbol": "replaceTransactionSplits"
-        },
-        "modelAction": "WriteSplit"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/registry.ts",
-          "symbol": "createActivityRegistry"
-        },
-        "modelAction": "RegisterPosted"
+        "modelAction": "RenderSurface"
       }
     ],
     "omitted": [
-      "The model holds no amount and no date. The fixtures of @sumdoor/ledger/balances-fixtures hold them.",
-      "The constraint trigger is SQL. JudgeClear and JudgeSplit are its two halves, and pgTAP and B08-S5-HELD-RACE run it.",
-      "The roles, the Spaces and the order of the ids are in the insert tests.",
-      "The journey on /accounts runs in Playwright."
+      "Cursor pagination, Space RLS isolation and REST array coercion are verified by transaction-doors.test.ts.",
+      "Category seed derivation is verified by seeded-flow-types.test.ts.",
+      "Column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions.spec.ts."
     ]
   },
   "model": {
-    "module": "formal/b08-needs-review/NeedsReview.tla",
-    "config": "formal/b08-needs-review/NeedsReview.cfg",
+    "module": "formal/b09-transactions-table/TransactionsList.tla",
+    "config": "formal/b09-transactions-table/TransactionsList.cfg",
     "dependencies": [],
     "bounds": [
-      "One Transaction, two writers of it, one call of two statements and two sections of the registry."
+      "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "UnknownIsHeld",
-      "NoSplitOfAnUnknownAmount",
-      "BatchLandsWhole",
-      "PostedIsRegisteredOnce"
+      "NoFilterNeverPartial",
+      "PartialNeverNoData",
+      "UnknownAmountHidesBaseRate",
+      "MissingRateNeverReady"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b08-needs-review/NeedsReview.tla",
-    "action": "JudgeSplit",
-    "original": "  /\\ dividing = \"written\"\n  /\\ locker = \"none\"",
-    "replacement": "  /\\ dividing = \"written\"",
-    "defect": "The guard judges a new Split and does not wait for the lock of the Transaction.",
+    "file": "formal/b09-transactions-table/TransactionsList.tla",
+    "action": "RenderSurface",
+    "original": "  /\\ surface' = SurfaceOf",
+    "replacement": "  /\\ surface' = IF answer.state = \"partial\" /\\ ~hasRows THEN \"no_data\" ELSE SurfaceOf",
+    "defect": "A partial answer with zero rows falls through to the no_data empty state instead of no_match under the banner.",
     "expect": {
       "kind": "invariant",
-      "name": "NoSplitOfAnUnknownAmount"
+      "name": "PartialNeverNoData"
     }
   },
   "limits": [
-    "The finite model holds the states and the lock of one Transaction. It runs no SQL and holds no amount.",
-    "The pgTAP, race, query, service, pure and Playwright tests give the implementation evidence."
+    "The finite model checks coverage states, absent-money states and empty-state selection over two Accounts and one representative row.",
+    "API Door, seed, unit and Playwright tests provide the runtime, isolation, cursor and visual evidence."
   ]
 }

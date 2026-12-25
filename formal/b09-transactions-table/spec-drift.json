@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b09-transactions-table/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/transaction-doors.test.ts",
+    "apps/api/src/services/ledger/__tests__/seeded-flow-types.test.ts",
+    "apps/api/src/services/ledger/__tests__/transactions.test.ts",
+    "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
+    "apps/dashboard/src/lib/search-params/transactions.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B09-S1-COVERAGE",
+      "controls": [
+        "B09-S1-COVERAGE",
+        "B09-S1-PARTIAL"
+      ]
+    },
+    {
+      "criterion": "B09-S1-MONEY-STATES",
+      "controls": [
+        "B09-S1-MONEY-STATES",
+        "B09-S1-ROW-WORDS"
+      ]
+    },
+    {
+      "criterion": "B09-S1-DOORS",
+      "controls": [
+        "B09-S1-DOORS",
+        "B09-S1-CURSOR",
+        "B09-S1-ARRAY-FILTER",
+        "B09-S1-CLI",
+        "B09-S1-ISOLATION",
+        "B09-S1-CATEGORY",
+        "B09-S1-REFUSALS",
+        "B09-S1-MCP-PAGE"
+      ]
+    },
+    {
+      "criterion": "B09-S1-SEED",
+      "controls": [
+        "B09-S1-SEED-FLOW"
+      ]
+    },
+    {
+      "criterion": "B09-S1-SURFACE",
+      "controls": [
+        "B09-S1-URL-PERIOD",
+        "B09-S1-PLACES",
+        "B09-S1-PLACE-EMPTY",
+        "B09-S1-PREVIEW"
+      ]
+    }
+  ],
+  "exemptions": []
+}
