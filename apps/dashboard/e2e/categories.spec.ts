@@ -716,6 +716,37 @@ test.describe("the Category picker in the gallery", { tag: "@lane:b" }, () => {
     });
   }
 
+  test("a create in the bulk bar that ends after Clear selection does not replace a later choice", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(GALLERY);
+    const held = await holdCreateAnswer(page);
+    const selectRow = page.getByRole("checkbox", { name: "Select row picker-row-3" });
+    const bulkTrigger = page.locator('[data-slot="table-bulk-bar"] [data-placement="bulk"]');
+    const cell = cellTrigger(page, "picker-row-3");
+    await selectRow.click();
+    await startInlineCreate(page, bulkTrigger, "Beekeeping");
+    await held.answered;
+    await page.keyboard.press("Escape");
+    await expect(picker(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Clear selection" }).click();
+    await expect(bulkTrigger).toHaveCount(0);
+
+    await selectRow.click();
+    await bulkTrigger.click();
+    await picker(page).getByRole("combobox").fill("groceries");
+    await option(picker(page), "Groceries").click();
+    await expect(cell).toHaveText("Groceries");
+    await expect(picker(page)).toHaveCount(0);
+    await bulkTrigger.click();
+    held.release();
+
+    await expect(option(picker(page), "Beekeeping")).toBeVisible();
+    await expect(cell).toHaveText("Groceries");
+  });
+
   test("the gallery shows none_yet, and axe finds no violation on it, in both themes", async ({
     page,
     mintedUser,

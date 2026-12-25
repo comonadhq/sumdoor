@@ -16,7 +16,15 @@ import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { type ComponentType, useCallback, useId, useMemo, useRef, useState } from "react";
+import {
+  type ComponentType,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useTRPC } from "../../trpc/client";
 import { CategoryMark } from "./category-mark";
@@ -189,19 +197,20 @@ export function CategoryCombobox({
   const style = PLACEMENTS[placement];
 
   const turns = useRef({ last: 0, applied: 0 });
-  const takeTurn = () => {
+  const takeTurn = useCallback(() => {
     turns.current.last += 1;
     return turns.current.last;
-  };
+  }, []);
   const applyUnlessLaterTurnApplied = (turn: number, categoryId: string | null) => {
     if (turn < turns.current.applied) return;
     turns.current.applied = turn;
     if (categoryId === null) clear?.onClear();
     else onSelect(categoryId);
   };
-  const dropEarlierTurns = () => {
+  const dropEarlierTurns = useCallback(() => {
     turns.current.applied = takeTurn();
-  };
+  }, [takeTurn]);
+  useEffect(() => dropEarlierTurns, [dropEarlierTurns]);
   const choose = (categoryId: string | null) => {
     setOpen(false);
     applyUnlessLaterTurnApplied(takeTurn(), categoryId);
