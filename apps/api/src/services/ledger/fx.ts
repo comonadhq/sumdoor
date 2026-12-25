@@ -176,11 +176,6 @@ export async function resnapshotTransactions(
   return events;
 }
 
-/**
- * Gives an FX snapshot to those of the Transactions that still lack one under their row lock (I10).
- * A row that another writer completed or locked since the caller read its id stays as it is.
- * A row whose amount does not convert stays blocked, stops no other row, and comes back by its id.
- */
 export async function fillAbsentSnapshots(
   db: Db,
   spaceId: string,
