@@ -138,10 +138,11 @@ export function CommandMenuView({
     [registrations],
   );
   const activePage = commandPages.find(({ id }) => id === state.pages.at(-1));
+  const loadingSourceIds = new Set(state.loadingSources);
   const isLoading =
     state.open &&
     activePage === undefined &&
-    resultSources.some(({ id }) => state.loadingSources.includes(id));
+    resultSources.some(({ id }) => loadingSourceIds.has(id));
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -195,6 +196,9 @@ export function CommandMenuView({
       <CommandDialog
         open={state.open}
         onOpenChange={setOpen}
+        onOpenChangeComplete={(open) => {
+          if (!open) dispatch({ type: "close-completed" });
+        }}
         query={state.query}
         onQueryChange={(query) => dispatch({ type: "query-changed", query })}
         pages={state.pages}
@@ -202,101 +206,99 @@ export function CommandMenuView({
         filter={filterCommandItem}
         status={isLoading ? "loading" : "idle"}
       >
-        {state.open ? (
-          activePage === undefined ? (
-            <>
-              <CommandInput ref={inputRef} placeholder={t("shell.command.placeholder")} />
-              <CommandEmpty>{t("shell.command.empty")}</CommandEmpty>
-              <CommandList>
-                <CommandGroup heading={t("shell.command.groupNavigate")}>
-                  {NAV_MANIFEST.map((item) => {
-                    const label = t(item.key);
-                    return (
-                      <CommandItem
-                        key={item.href}
-                        value={item.href}
-                        label={label}
-                        onSelect={() => navigate(item.href)}
-                      >
-                        {label}
-                      </CommandItem>
-                    );
-                  })}
-                </CommandGroup>
-                <CommandSeparator />
-                <CommandGroup heading={t("shell.command.groupTheme")}>
-                  <CommandItem
-                    value="theme-light"
-                    label={t("common.theme.light")}
-                    onSelect={() => {
-                      onSelectTheme("light");
-                      close();
-                    }}
-                  >
-                    <SunIcon aria-hidden="true" />
-                    {t("common.theme.light")}
-                  </CommandItem>
-                  <CommandItem
-                    value="theme-dark"
-                    label={t("common.theme.dark")}
-                    onSelect={() => {
-                      onSelectTheme("dark");
-                      close();
-                    }}
-                  >
-                    <MoonIcon aria-hidden="true" />
-                    {t("common.theme.dark")}
-                  </CommandItem>
-                </CommandGroup>
-                <CommandSeparator />
-                <CommandGroup heading={t("shell.command.groupAccount")}>
-                  <CommandItem
-                    value="sign-out"
-                    label={t("common.signOut")}
-                    onSelect={() => {
-                      close();
-                      onSignOut();
-                    }}
-                  >
-                    <LogOutIcon aria-hidden="true" />
-                    {t("common.signOut")}
-                  </CommandItem>
-                </CommandGroup>
-                {commandPages.length > 0 ? (
-                  <>
-                    <CommandSeparator />
-                    <CommandGroup>
-                      {commandPages.map(({ id, labelKey }) => {
-                        const label = t(labelKey);
-                        return (
-                          <CommandItem key={id} value={`page:${id}`} label={label} page={id}>
-                            {label}
-                          </CommandItem>
-                        );
-                      })}
-                    </CommandGroup>
-                  </>
-                ) : null}
-                {resultSources.map(({ id, component }) => (
-                  <Suspense key={id} fallback={null}>
-                    <MountedResultSource
-                      id={id}
-                      component={component}
-                      query={state.query}
-                      onNavigate={navigate}
-                      onClose={close}
-                      dispatch={dispatch}
-                    />
-                  </Suspense>
-                ))}
-              </CommandList>
-            </>
-          ) : (
-            <Suspense key={activePage.id} fallback={null}>
-              <activePage.component onBack={back} onClose={close} />
-            </Suspense>
-          )
-        ) : null}
+        {activePage === undefined ? (
+          <>
+            <CommandInput ref={inputRef} placeholder={t("shell.command.placeholder")} />
+            <CommandEmpty>{t("shell.command.empty")}</CommandEmpty>
+            <CommandList>
+              <CommandGroup heading={t("shell.command.groupNavigate")}>
+                {NAV_MANIFEST.map((item) => {
+                  const label = t(item.key);
+                  return (
+                    <CommandItem
+                      key={item.href}
+                      value={item.href}
+                      label={label}
+                      onSelect={() => navigate(item.href)}
+                    >
+                      {label}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+              <CommandSeparator />
+              <CommandGroup heading={t("shell.command.groupTheme")}>
+                <CommandItem
+                  value="theme-light"
+                  label={t("common.theme.light")}
+                  onSelect={() => {
+                    onSelectTheme("light");
+                    close();
+                  }}
+                >
+                  <SunIcon aria-hidden="true" />
+                  {t("common.theme.light")}
+                </CommandItem>
+                <CommandItem
+                  value="theme-dark"
+                  label={t("common.theme.dark")}
+                  onSelect={() => {
+                    onSelectTheme("dark");
+                    close();
+                  }}
+                >
+                  <MoonIcon aria-hidden="true" />
+                  {t("common.theme.dark")}
+                </CommandItem>
+              </CommandGroup>
+              <CommandSeparator />
+              <CommandGroup heading={t("shell.command.groupAccount")}>
+                <CommandItem
+                  value="sign-out"
+                  label={t("common.signOut")}
+                  onSelect={() => {
+                    close();
+                    onSignOut();
+                  }}
+                >
+                  <LogOutIcon aria-hidden="true" />
+                  {t("common.signOut")}
+                </CommandItem>
+              </CommandGroup>
+              {commandPages.length > 0 ? (
+                <>
+                  <CommandSeparator />
+                  <CommandGroup>
+                    {commandPages.map(({ id, labelKey }) => {
+                      const label = t(labelKey);
+                      return (
+                        <CommandItem key={id} value={`page:${id}`} label={label} page={id}>
+                          {label}
+                        </CommandItem>
+                      );
+                    })}
+                  </CommandGroup>
+                </>
+              ) : null}
+              {resultSources.map(({ id, component }) => (
+                <Suspense key={id} fallback={null}>
+                  <MountedResultSource
+                    id={id}
+                    component={component}
+                    query={state.query}
+                    onNavigate={navigate}
+                    onClose={close}
+                    dispatch={dispatch}
+                  />
+                </Suspense>
+              ))}
+            </CommandList>
+          </>
+        ) : (
+          <Suspense key={activePage.id} fallback={null}>
+            <activePage.component onBack={back} onClose={close} />
+          </Suspense>
+        )}
       </CommandDialog>
     </>
   );

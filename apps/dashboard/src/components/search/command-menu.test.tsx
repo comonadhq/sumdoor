@@ -530,6 +530,7 @@ function createTestDom() {
   html.appendChild(body);
 
   const windowListeners = new Map<string, Set<(event: DomEvent) => void>>();
+  const pendingFrames = new Set<ReturnType<typeof setTimeout>>();
   const win = {
     document: doc,
     navigator: { userAgent: "bun", platform: "MacIntel", maxTouchPoints: 0 },
@@ -568,9 +569,24 @@ function createTestDom() {
       overflowY: "visible",
       scrollPaddingTop: "0",
       scrollPaddingBottom: "0",
+      transitionDuration: "0.15s",
+      transitionDelay: "0s",
+      animationDuration: "0s",
+      animationDelay: "0s",
+      animationIterationCount: "1",
     }),
-    requestAnimationFrame: (callback: () => void) => setTimeout(callback, 0),
-    cancelAnimationFrame: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
+    requestAnimationFrame: (callback: () => void) => {
+      const id = setTimeout(() => {
+        pendingFrames.delete(id);
+        callback();
+      }, 0);
+      pendingFrames.add(id);
+      return id;
+    },
+    cancelAnimationFrame: (id: ReturnType<typeof setTimeout>) => {
+      pendingFrames.delete(id);
+      clearTimeout(id);
+    },
   };
   doc.defaultView = win;
 
@@ -616,13 +632,23 @@ function createTestDom() {
     win,
     install,
     reset() {
+      for (const id of pendingFrames) {
+        clearTimeout(id);
+      }
+      pendingFrames.clear();
       for (const child of Array.from(body.childNodes)) {
         body.removeChild(child);
       }
       doc.activeElement = body;
       windowListeners.clear();
     },
-    restore,
+    restore() {
+      for (const id of pendingFrames) {
+        clearTimeout(id);
+      }
+      pendingFrames.clear();
+      restore();
+    },
   };
 }
 
@@ -857,6 +883,7 @@ async function mountLiveMenu(registrations: readonly SearchRegistration[] = PLAN
         await act(async () => {
           root.unmount();
         });
+        await new Promise((resolve) => setTimeout(resolve, 0));
       } finally {
         testDom.restore();
       }
@@ -981,8 +1008,11 @@ describe("CommandMenu registrations", () => {
     menu.dispatch({ type: "query-changed", query: "arrow" });
 
     only(mounted.pages).onClose();
-    expect(menu.state()).toEqual(CLOSED_COMMAND_MENU);
+    expect(menu.state().open).toBe(false);
     expect(mounted).toEqual({ results: [], pages: [] });
+
+    menu.dispatch({ type: "close-completed" });
+    expect(menu.state()).toEqual(CLOSED_COMMAND_MENU);
 
     menu.dispatch({ type: "toggled" });
     expect(only(mounted.results).query).toBe("");
@@ -1253,6 +1283,125 @@ describe("CommandMenu live cmdk wiring", () => {
         "combobox input",
       );
       expect(testDom.doc.activeElement).toBe(combobox);
+    } finally {
+      await live.unmount();
+    }
+  });
+
+  test("keeps registered rows unmounted before open and keeps content mounted during the close transition", async () => {
+    let sourceMounts = 0;
+    const trackedRegistrations: readonly SearchRegistration[] = [
+      {
+        kind: "results",
+        id: "tracked-hits",
+        block: "B09",
+        component: (props) => {
+          sourceMounts += 1;
+          return (
+            <CommandItem
+              value={searchResultValue("tracked-hits", "tx-1")}
+              label="Tesco Extra"
+              onSelect={() => props.onNavigate("/transactions?id=1")}
+            >
+              Tracked for “{props.query}”
+            </CommandItem>
+          );
+        },
+      },
+      {
+        kind: "page",
+        id: "tracked-page",
+        block: "B09",
+        labelKey: "shell.sheets.quickSheetTitle",
+        component: (props) => (
+          <div>
+            <p>Tracked page body</p>
+            <button type="button" data-testid="tracked-close" onClick={props.onClose}>
+              Close
+            </button>
+          </div>
+        ),
+      },
+    ];
+
+    const live = await mountLiveMenu(trackedRegistrations);
+    try {
+      expect(sourceMounts).toBe(0);
+      expect(live.container.querySelector('[role="dialog"]')).toBeNull();
+
+      await live.click(
+        requireElement(live.container.querySelector('[data-testid="command-trigger"]'), "trigger"),
+      );
+      await live.type("monzo");
+      expect(live.visibleOptionLabels()).toEqual(["Tracked for “monzo”"]);
+
+      const dialog = requireElement(live.container.querySelector('[role="dialog"]'), "dialog");
+      let finishExit: (() => void) | undefined;
+      dialog.animations = [
+        {
+          finished: new Promise<void>((resolve) => {
+            finishExit = resolve;
+          }),
+        },
+      ];
+
+      await act(async () => {
+        testDom.win.dispatchEvent(
+          new DomEvent("keydown", { key: "k", metaKey: true, cancelable: true }),
+        );
+      });
+
+      expect(live.state().open).toBe(false);
+      expect(live.container.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(live.container.querySelector('[role="combobox"]')).not.toBeNull();
+      expect(live.visibleOptionLabels()).toEqual(["Tracked for “monzo”"]);
+
+      await act(async () => {
+        finishExit?.();
+        await Promise.resolve();
+      });
+      expect(live.container.querySelector('[role="dialog"]')).toBeNull();
+      expect(live.state()).toEqual(CLOSED_COMMAND_MENU);
+
+      await live.click(
+        requireElement(live.container.querySelector('[data-testid="command-trigger"]'), "trigger"),
+      );
+      expect(live.state().query).toBe("");
+      expect(live.state().pages).toEqual([]);
+
+      const pageOption = requireElement(
+        live.container
+          .querySelectorAll('[role="option"]')
+          .find((option) => option.getAttribute("id")?.includes("-option-page:tracked-page")),
+        "tracked page option",
+      );
+      await live.click(pageOption);
+      expect(live.container.textContent).toContain("Tracked page body");
+
+      const mountsBeforePageClose = sourceMounts;
+      const pageDialog = requireElement(live.container.querySelector('[role="dialog"]'), "dialog");
+      let finishPageExit: (() => void) | undefined;
+      pageDialog.animations = [
+        {
+          finished: new Promise<void>((resolve) => {
+            finishPageExit = resolve;
+          }),
+        },
+      ];
+
+      await live.click(
+        requireElement(live.container.querySelector('[data-testid="tracked-close"]'), "close"),
+      );
+      expect(live.state().open).toBe(false);
+      expect(live.container.textContent).toContain("Tracked page body");
+      expect(sourceMounts).toBe(mountsBeforePageClose);
+
+      await act(async () => {
+        finishPageExit?.();
+        await Promise.resolve();
+      });
+      expect(live.container.querySelector('[role="dialog"]')).toBeNull();
+      expect(live.state()).toEqual(CLOSED_COMMAND_MENU);
     } finally {
       await live.unmount();
     }

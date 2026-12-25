@@ -8,6 +8,7 @@ export interface CommandMenuState {
 export type CommandMenuAction =
   | { readonly type: "toggled" }
   | { readonly type: "open-changed"; readonly open: boolean }
+  | { readonly type: "close-completed" }
   | { readonly type: "query-changed"; readonly query: string }
   | { readonly type: "pages-changed"; readonly pages: string[] }
   | { readonly type: "source-loading-changed"; readonly id: string; readonly loading: boolean };
@@ -29,7 +30,9 @@ export function reduceCommandMenu(
     case "open-changed":
       return action.open
         ? { open: true, query: "", pages: [], loadingSources: [] }
-        : CLOSED_COMMAND_MENU;
+        : { ...state, open: false, loadingSources: [] };
+    case "close-completed":
+      return state.open ? state : CLOSED_COMMAND_MENU;
     case "query-changed":
       return { ...state, query: action.query };
     case "pages-changed":
