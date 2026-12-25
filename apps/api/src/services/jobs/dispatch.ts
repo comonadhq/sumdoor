@@ -21,6 +21,7 @@ import {
 } from "@sumdoor/jobs";
 
 import { doorError } from "../../api/errors";
+import { sqlstateOf } from "../../api/sqlstate";
 import type { OnAfterCommit } from "../../trpc/init";
 import {
   createInlineExplicitContext,
@@ -122,13 +123,6 @@ function defaultCallApi(): InternalApiCaller {
   return async (procedure) => {
     throw new Error(`Internal API caller is not configured for procedure "${procedure}"`);
   };
-}
-
-function sqlstateOf(error: unknown): string | null {
-  for (let at: unknown = error; at instanceof Error; at = at.cause) {
-    if (at.name === "PostgresError" && "code" in at && typeof at.code === "string") return at.code;
-  }
-  return null;
 }
 
 function errorMessage(error: unknown): string {
