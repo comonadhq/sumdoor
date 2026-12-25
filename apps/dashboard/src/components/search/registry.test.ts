@@ -18,7 +18,18 @@ const REACT_LAZY_TYPE = Symbol.for("react.lazy");
 const REACT_MEMO_TYPE = Symbol.for("react.memo");
 const REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
 
+function isLoadableFunction(value: unknown): boolean {
+  return (
+    typeof value === "function" &&
+    (Reflect.get(value, "displayName") === "LoadableComponent" ||
+      value.name === "LoadableComponent")
+  );
+}
+
 function isLazyComponent(component: unknown): boolean {
+  if (isLoadableFunction(component)) {
+    return true;
+  }
   if (typeof component !== "object" || component === null) {
     return false;
   }
@@ -30,8 +41,7 @@ function isLazyComponent(component: unknown): boolean {
     return isLazyComponent(Reflect.get(component, "type"));
   }
   if (tag === REACT_FORWARD_REF_TYPE) {
-    const render: unknown = Reflect.get(component, "render");
-    return typeof render === "function" && render.name === "LoadableComponent";
+    return isLoadableFunction(Reflect.get(component, "render"));
   }
   return false;
 }
