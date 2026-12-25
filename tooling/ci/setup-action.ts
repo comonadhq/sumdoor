@@ -1,0 +1,73 @@
+export type SetupActionYaml = string;
+
+export type BuildCacheVerdict =
+  | {
+      readonly ok: true;
+      readonly paths: readonly string[];
+      readonly keyPrefix: "build-v2-";
+      readonly restorePrefix: "build-v2-";
+    }
+  | { readonly ok: false; readonly violations: readonly string[] };
+
+const ACTION = ".github/actions/setup/action.yml";
+const REQUIRED_PATHS = [".turbo/cache", "packages/ui/node_modules/.cache/storybook"] as const;
+const KEY_PREFIX = "build-v2-";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function cachePaths(path: string): string[] {
+  return path
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
+export function verifyBuildCache(yamlText: SetupActionYaml): BuildCacheVerdict {
+  let parsed: unknown;
+  try {
+    parsed = Bun.YAML.parse(yamlText);
+  } catch {
+    return { ok: false, violations: [`${ACTION}: invalid YAML`] };
+  }
+  if (!isRecord(parsed) || !isRecord(parsed.runs) || !Array.isArray(parsed.runs.steps)) {
+    return { ok: false, violations: [`${ACTION}: has no runs.steps`] };
+  }
+
+  let step: Record<string, unknown> | undefined;
+  for (const candidate of parsed.runs.steps) {
+    if (isRecord(candidate) && candidate.id === "build-cache") {
+      step = candidate;
+      break;
+    }
+  }
+  if (step === undefined) {
+    return { ok: false, violations: [`${ACTION}: has no build-cache step`] };
+  }
+
+  const withBlock = isRecord(step.with) ? step.with : {};
+  const path = typeof withBlock.path === "string" ? withBlock.path : "";
+  const key = typeof withBlock.key === "string" ? withBlock.key : "";
+  const restoreKeys =
+    typeof withBlock["restore-keys"] === "string" ? withBlock["restore-keys"] : "";
+  const paths = cachePaths(path);
+  const violations: string[] = [];
+
+  if (paths.some((entry) => entry.includes(".next/cache"))) {
+    violations.push(`${ACTION}: build-cache must omit apps/*/.next/cache`);
+  }
+  if (paths.join("\n") !== REQUIRED_PATHS.join("\n")) {
+    violations.push(`${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`);
+  }
+  if (!key.startsWith(KEY_PREFIX)) {
+    violations.push(`${ACTION}: build-cache key must use ${KEY_PREFIX}`);
+  }
+  if (!restoreKeys.trim().startsWith(KEY_PREFIX)) {
+    violations.push(`${ACTION}: build-cache restore-keys must use ${KEY_PREFIX}`);
+  }
+
+  if (violations.length > 0) {
+    return { ok: false, violations };
+  }
+  return { ok: true, paths: REQUIRED_PATHS, keyPrefix: KEY_PREFIX, restorePrefix: KEY_PREFIX };
+}

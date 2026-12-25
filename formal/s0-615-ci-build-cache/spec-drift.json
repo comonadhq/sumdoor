@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-615-ci-build-cache/contract.md"],
+  "tests": ["tooling/ci/setup-action.test.ts"],
+  "links": [
+    { "criterion": "S615-OMIT-NEXT", "controls": ["S615-BUILD-CACHE"] },
+    { "criterion": "S615-KEEP-TURBO-STORYBOOK", "controls": ["S615-BUILD-CACHE"] },
+    { "criterion": "S615-KEY-V2", "controls": ["S615-BUILD-CACHE"] },
+    { "criterion": "S615-BUILD-CACHE", "controls": ["S615-BUILD-CACHE"] }
+  ],
+  "exemptions": []
+}
