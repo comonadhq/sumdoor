@@ -4,6 +4,7 @@ import { baseCurrencyRuns, transactions } from "@sumdoor/db";
 import { STALE_RUN_MINUTES } from "@sumdoor/db/queries/base_currency_runs";
 import { snapshotCountsIn } from "@sumdoor/db/queries/base_currency_snapshots";
 import { TRANSACTION_FX_SNAPSHOT_COLUMNS } from "@sumdoor/db/queries/transactions";
+import { MoneyError } from "@sumdoor/ledger/money";
 import { eq, not, sql } from "drizzle-orm";
 
 import { userPrincipal } from "../../../__tests__/harness";
@@ -15,7 +16,13 @@ import {
   mintSpaceWithAccount,
 } from "../../ledger/__tests__/recompute-fixture";
 import { insertRow } from "../../ledger/__tests__/snapshot-fixture";
-import { baseCurrencyRead, baseCurrencyRun, baseCurrencySwitchCounts } from "../read-contracts";
+import {
+  baseCurrencyRead,
+  baseCurrencyRun,
+  baseCurrencySwitchCounts,
+  convertOn,
+  rateOn,
+} from "../read-contracts";
 import { type FxStores, openFxStores } from "./fx-store";
 
 let stores: FxStores;
@@ -173,6 +180,102 @@ describe("[control:B12-S3-AGGREGATE] I10_missing_rate_blocks: an aggregate in th
       data: -5,
       reason: "missing_rate",
       detail: "The last change of the Base currency to EUR failed",
+    });
+  });
+});
+
+const NO_RATE = { state: "not_available", reason: "missing_rate" } as const;
+
+async function withMoneyFixtureRates(run: (tx: Transaction) => Promise<void>): Promise<void> {
+  await stores.withRolledBack(async (tx) => {
+    await tx.execute(sql`delete from public.fx_rates`);
+    await tx.execute(sql`insert into public.fx_rates (date, base, quote, rate, provider) values
+      ('2026-10-29', 'EUR', 'GBP', 0.855, 'ecb'),
+      ('2026-10-29', 'EUR', 'JPY', 162.8775, 'ecb'),
+      ('2026-10-30', 'EUR', 'GBP', 0.855, 'ecb'),
+      ('2026-10-30', 'EUR', 'JPY', 171, 'ecb'),
+      ('2026-10-30', 'EUR', 'USD', 1.0891719745, 'ecb')`);
+    await run(tx);
+  });
+}
+
+describe("[control:B12-S4-RATE] rateOn (I10, B12 Contracts › Read contracts)", () => {
+  test("is ready with the rate string and the date of its row, also for a later day", async () => {
+    await withMoneyFixtureRates(async (tx) => {
+      const ready = {
+        state: "ready",
+        data: { rate: "0.0050000000", rateDate: "2026-10-30" },
+      } as const;
+      expect(await rateOn(tx, { base: "JPY", quote: "GBP", date: "2026-10-30" })).toEqual(ready);
+      expect(await rateOn(tx, { base: "JPY", quote: "GBP", date: "2026-11-15" })).toEqual(ready);
+    });
+  });
+
+  test.each([
+    ["a day before the first row", "EUR", "GBP", "2026-10-28"],
+    ["a currency with no row on the day", "USD", "GBP", "2026-10-29"],
+    ["a currency with no series", "BHD", "GBP", "2026-10-30"],
+    ["XXX into itself", "XXX", "XXX", "2026-10-30"],
+  ])("I10_missing_rate_blocks: has no figure for %s", async (_name, base, quote, date) => {
+    await withMoneyFixtureRates(async (tx) => {
+      expect(await rateOn(tx, { base, quote, date })).toEqual(NO_RATE);
+    });
+  });
+});
+
+describe("[control:B12-S4-CONVERT] convertOn (I10, B12 Contracts › Read contracts)", () => {
+  test.each([
+    [3, "JPY", "GBP", "2026-10-30", 2, "0.0050000000"],
+    [-3, "JPY", "GBP", "2026-10-30", -2, "0.0050000000"],
+    [300, "GBP", "JPY", "2026-10-29", 572, "190.5000000000"],
+    [100, "EUR", "GBP", "2026-10-30", 86, "0.8550000000"],
+    [300, "USD", "GBP", "2026-10-30", 236, "0.7850000000"],
+  ])("%d %s in %s on %s is %d", async (amountMinor, currency, to, date, convertedMinor, rate) => {
+    await withMoneyFixtureRates(async (tx) => {
+      expect(await convertOn(tx, { amountMinor, currency, to, date })).toEqual({
+        state: "ready",
+        data: { amountMinor: convertedMinor, currency: to, rate, rateDate: date },
+      });
+    });
+  });
+
+  test("gives the same amount at rate 1 for a currency into itself, with no stored rate", async () => {
+    await stores.withRolledBack(async (tx) => {
+      await tx.execute(sql`delete from public.fx_rates`);
+      const amount = { amountMinor: -1234, currency: "BHD", to: "BHD", date: "2026-10-30" };
+      expect(await convertOn(tx, amount)).toEqual({
+        state: "ready",
+        data: {
+          amountMinor: -1234,
+          currency: "BHD",
+          rate: "1.0000000000",
+          rateDate: "2026-10-30",
+        },
+      });
+    });
+  });
+
+  test.each([
+    ["no row on the day", 300, "USD", "GBP", "2026-10-29"],
+    ["no series", 300, "BHD", "GBP", "2026-10-30"],
+    ["XXX into itself", 300, "XXX", "XXX", "2026-10-30"],
+    ["an amount of 0 with no rate", 0, "USD", "GBP", "2026-10-29"],
+  ])(
+    "I10_missing_rate_blocks: never answers 1:1 for %s",
+    async (_name, amountMinor, currency, to, date) => {
+      await withMoneyFixtureRates(async (tx) => {
+        expect(await convertOn(tx, { amountMinor, currency, to, date })).toEqual(NO_RATE);
+      });
+    },
+  );
+
+  test("throws a MoneyError when the converted amount is no safe integer", async () => {
+    await withMoneyFixtureRates(async (tx) => {
+      const amount = { currency: "GBP", to: "JPY", date: "2026-10-29" };
+      const tooLarge = convertOn(tx, { ...amount, amountMinor: Number.MAX_SAFE_INTEGER });
+      const error = await tooLarge.catch((thrown: unknown) => thrown);
+      expect(error).toBeInstanceOf(MoneyError);
+      expect(error).toMatchObject({ code: "out_of_range" });
     });
   });
 });
