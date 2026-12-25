@@ -3,6 +3,7 @@ import { mcpDescriptors } from "../../api/translate";
 import type { DeveloperToolDescriptor } from "../../services/access/api-keys";
 import { router } from "../init";
 import { developerRouter } from "./developer";
+import { fxRouter } from "./fx";
 import { profileRouter } from "./profile";
 
 // TODO(B08/S1): Access reads Ledger's accountCount read contract (B07 Open question 44).
@@ -24,6 +25,7 @@ function listRegisteredTools(): readonly DeveloperToolDescriptor[] {
 export const appRouter = router({
   profile: profileRouter(NO_ACCOUNT_YET),
   developer: developerRouter(listRegisteredTools),
+  fx: fxRouter,
 });
 
 export type AppRouter = typeof appRouter;

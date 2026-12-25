@@ -79,5 +79,83 @@
     "confirm": false,
     "scope": "profile.read",
     "operationId": "profile.options"
+  },
+  {
+    "name": "fx_rates_get",
+    "title": "Read an FX rate",
+    "description": "Reads how many units of quote one unit of base buys on a day, as a decimal string. A rate that is missing reads not_available with the reason missing_rate, never 1. Source: European Central Bank (ECB) euro foreign exchange reference rates. A rate that does not start from EUR is calculated from these euro rates.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "The currency that the rate prices, one unit of it."
+        },
+        "quote": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "The currency that the rate is given in."
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "The day of the rate. Without it, today in the time zone of the User."
+        }
+      },
+      "required": ["base", "quote"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "reports.read",
+    "operationId": "fx.ratesGet"
+  },
+  {
+    "name": "fx_rates_convert",
+    "title": "Convert an amount",
+    "description": "Converts an amount in minor units into another currency at the rate of a day, and gives the converted amount in minor units. An amount with no rate reads not_available with the reason missing_rate, never the same figure. Source: European Central Bank (ECB) euro foreign exchange reference rates. A rate that does not start from EUR is calculated from these euro rates.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "amountMinor": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The amount in minor units of `currency`."
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "The currency of the amount."
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "The currency to convert into."
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "The day of the rate. Without it, today in the time zone of the User."
+        }
+      },
+      "required": ["amountMinor", "currency", "to"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "reports.read",
+    "operationId": "fx.ratesConvert"
   }
 ]
