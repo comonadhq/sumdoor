@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(118);
+select plan(119);
 
 select has_table('public', 'transactions', 'public.transactions exists');
 select columns_are(
@@ -416,6 +416,12 @@ select lives_ok(
      update public.transactions set notes = 'Jobs' where id = 'aaaaaaaa-4011-4000-8000-000000000011';
      delete from public.transactions where id = 'aaaaaaaa-4011-4000-8000-000000000011' $$,
   'sumdoor_jobs holds SELECT, INSERT, UPDATE and DELETE on transactions'
+);
+select throws_ok(
+  $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, status)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -200, 'USD', 'posted'
+     from txn_actor where who = 'owner' $$,
+  '23503', null, 'I12_account_identity_and_currency: sumdoor_jobs cannot store a Transaction in another currency than its Account (23503)'
 );
 reset role;
 

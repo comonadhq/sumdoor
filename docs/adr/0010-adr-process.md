@@ -351,6 +351,15 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-audit-band/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B10/S2: market reference files, generated seeds and the market literal gate.**
+> Source: B10/S2, #288 and `formal/b10-market-seeds/contract.md`.
+> `generate` maps `ReferenceInput` to `Generated` without I/O effects.
+> `tooling/seed-reference.test.ts` is its compiled typed witness.
+> The selected model is `formal/b10-market-seeds/MarketSeeds.tla` with `formal/b10-market-seeds/MarketSeeds.cfg`.
+> It checks `AdmittedOutputsEqualReference`, `DeployedRowsEqualReference`, `ReloadChangesNoRow`, `UnverifiedNeverSeeded` and `SpaceRowUntouched`.
+> `formal/b10-market-seeds/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor or monad.
+
 > **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
 > Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
 > `verifyCheckWorkflow` maps workflow YAML text to `CheckWorkflowVerdict` without I/O effects.
@@ -421,6 +430,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `tooling/ci/lint-parity.test.ts` is its compiled typed witness.
 > The selected model is `formal/ci-bun-upgrade/BunToolchain.tla` with `formal/ci-bun-upgrade/BunToolchain.cfg`, checking `AdmittedToolchainSingleFormatter` and `AdmittedToolchainStrictChecks`.
 > `formal/ci-bun-upgrade/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, B07/S8 — Invariant suite, ledger seed, and `cross-context-via-contracts-only`.**
+> Source: B07/S8, #286 and `formal/b07-invariants-seed/contract.md`.
+> `judgeServiceImport` maps one `ServiceImport` to its `ServiceImportVerdict` without I/O effects.
+> `tooling/boundaries.test.ts` is its compiled typed witness.
+> The selected model is `formal/b07-invariants-seed/InvariantsSeed.tla` with `formal/b07-invariants-seed/InvariantsSeed.cfg`, checking `CrossingsAreContracts`, `BreachesAreReported`, and `ReplayKeepsStoredRows`.
+> `formal/b07-invariants-seed/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
 > **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
@@ -603,6 +620,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/b07-audit-band/AuditBand.tla`, `formal/b07-audit-band/AuditBand.cfg`, and `formal/b07-audit-band/spec-drift.json` record the finite correspondence and controls.
 > ADR 0006 D6, ADR 0014 D7, ADR 0019 D1, and `docs/product/domain/context-map.md` §5 govern post-commit audit-band emission, reversible `undo` payloads, User-edit `locked_fields`, activity-type separation, and the `events-are-catalogued` gate; §D4 above ratified those ADR records, which stay Proposed.
 
+> **Note 2026-12-24, B10/S2: market reference files, generated seeds and the market literal gate.**
+> Source: B10/S2, #288 and `formal/b10-market-seeds/contract.md`.
+> `writeSeed` corresponds to `WriteSeed`, `seedDrift` to `CheckDrift`, and `statement` to `ApplyMigration`.
+> `formal/b10-market-seeds/MarketSeeds.tla`, `formal/b10-market-seeds/MarketSeeds.cfg` and `formal/b10-market-seeds/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D1, ADR 0012 D7 and ADR 0012 D8 govern the reference files and their rows. §D4 above ratified that record, which stays Proposed.
+
 > **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
 > Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
 > `verifyCheckWorkflow` corresponds to `CompleteAllPass`, `CompleteWithFailure`, and `CancelSupersededPr`, preserving `ProtectedEventsNeverCancel` and `AggregatorRequiresAllSuccess` across the five parallel jobs and aggregating `check` job of `.github/workflows/check.yml`.
@@ -662,6 +685,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `checkLintConfig` and `verifyHooksConfig` correspond to `AdmitOxlintToolchain` and `RejectIncompleteToolchain`, preserving `AdmittedSingleLinterAndFormatter` and `AdmittedNestedAndHooksParity` across `package.json`, `bunfig.toml`, `.oxlintrc.json`, `apps/jobs/.oxlintrc.json`, `lefthook.yml`, and `tooling/ci/pre-push.sh`.
 > `formal/ci-oxlint-hooks/OxlintHooks.tla`, `formal/ci-oxlint-hooks/OxlintHooks.cfg`, and `formal/ci-oxlint-hooks/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B07/S8 — Invariant suite, ledger seed, and `cross-context-via-contracts-only`.**
+> Source: B07/S8, #286 and `formal/b07-invariants-seed/contract.md`.
+> `judgeServiceImport` corresponds to `AdmitImport` and `ReportBreach`, and preserves `CrossingsAreContracts` and `BreachesAreReported`.
+> The replay of `seed/lanes/a.sql` corresponds to `RunSeed`, and preserves `ReplayKeepsStoredRows`.
+> `formal/b07-invariants-seed/InvariantsSeed.tla`, `formal/b07-invariants-seed/InvariantsSeed.cfg`, and `formal/b07-invariants-seed/spec-drift.json` record the finite correspondence and controls.
+> `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
 > **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
 > Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.

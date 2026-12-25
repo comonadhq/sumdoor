@@ -154,13 +154,14 @@ describe("the database-backed tests under `bun run test`", () => {
     }
   });
 
-  test("the db and api tests are given DATABASE_URL, and the api tests CI and SUMDOOR_TODAY, which turbo's strict mode otherwise withholds", () => {
+  test("the db, api and tooling tests are given DATABASE_URL, and the api tests CI and SUMDOOR_TODAY, which turbo's strict mode otherwise withholds", () => {
     // packages/db/src/test/database.ts reads DATABASE_URL and falls back to the default stack.
     // Without this the tests of a shell that names another database ran, green, against the default
     // stack.
     const passed = [
       ["@sumdoor/api", ["CI", "DATABASE_URL", "SUMDOOR_TODAY"]],
       ["@sumdoor/db", ["DATABASE_URL"]],
+      ["@sumdoor/tooling", ["CI", "DATABASE_URL", "MCP_CONTRACT_OWNER_JWT", "MCP_CONTRACT_URL"]],
     ] as const;
     for (const [name, variables] of passed) {
       const { envMode, passThroughEnv } = resolvedTestTask(name);

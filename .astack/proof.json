@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 T31 today() clock, SEEDED_TODAY pin, and Access timeZone read contract",
-  "base": "4696a659b372bb21d625f5d8288e5e9b432a3a39",
+  "base": "2578e71ef86462be13eb645ccab67765f16ff6ce",
   "scope": [
     {
       "path": ".astack/proof.json",

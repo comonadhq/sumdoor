@@ -79,7 +79,7 @@ All London (D12). Every third-party contract is signed by Comonad Limited, UK (D
 `check.yml` runs on every PR and every push to `main`. The jobs are:
 
 - `plan`: paths filter, lane grep, docs-only decision.
-- `static`: biome, `typecheck`, `docs:check` (env-inventory, boundaries, model-ids, migration-versions, deploy-filters, workflow-parity, forbidden words, `never-build`, `never-name`, `licenses`) and `parity:doors`. Each step runs under `if: ${{ !cancelled() }}`.
+- `static`: lint (`bun run lint`: `bun fmt --check` and `oxlint --deny-warnings .`), `typecheck`, `docs:check` (env-inventory, boundaries, model-ids, migration-versions, deploy-filters, workflow-parity, forbidden words, `never-build`, `never-name`, `licenses`) and `parity:doors`. Each step runs under `if: ${{ !cancelled() }}`.
 - `test`, on a local Supabase: pgTAP from scratch, package tests and goldens, `schema-drift`, OpenAPI and MCP inventory snapshots, evalite with the `fake` provider, and `tooling/contract/mcp-handshake.test.ts` against the local stack (ADR 0011 D6).
 - `e2e` shards: the built artefact, lane-tagged; a draft PR runs the narrowed `check-draft` set.
 - `screenshots`: renders the PR's PNGs and uploads them as a workflow artefact (D64). It holds no credential.
