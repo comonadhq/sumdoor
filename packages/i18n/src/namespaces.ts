@@ -9,6 +9,7 @@ import onboarding from "../messages/en-GB/onboarding.json";
 import pushSpine from "../messages/en-GB/push/spine.json";
 import settings from "../messages/en-GB/settings.json";
 import shell from "../messages/en-GB/shell.json";
+import statusA from "../messages/en-GB/status/a.json";
 import statusSpine from "../messages/en-GB/status/spine.json";
 import uiA from "../messages/en-GB/ui/a.json";
 import uiSpine from "../messages/en-GB/ui/spine.json";
@@ -71,6 +72,7 @@ const uiMessages = {
 } as const;
 
 const statusMessages = {
+  ...statusA,
   ...statusSpine,
 } as const;
 
@@ -90,7 +92,13 @@ deepMergeUnique(
   ],
   "ui",
 );
-deepMergeUnique([{ lane: "spine", tree: statusSpine }], "status");
+deepMergeUnique(
+  [
+    { lane: "a", tree: statusA },
+    { lane: "spine", tree: statusSpine },
+  ],
+  "status",
+);
 deepMergeUnique(
   [
     { lane: "a", tree: commonA },

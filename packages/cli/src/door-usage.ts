@@ -11,6 +11,22 @@ export type DoorUsage = Readonly<{
   readonly flags: readonly DoorFlag[];
 }>;
 
+type FlagSpec = Readonly<{
+  readonly description: string;
+  readonly takes: DoorFlag["takes"];
+  readonly flag?: string;
+  readonly within?: string;
+}>;
+
+const kebab = (field: string) => field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+const flagsOf = (specs: Readonly<Record<string, FlagSpec>>): readonly DoorFlag[] =>
+  Object.entries(specs).map(([field, { flag, ...rest }]) => ({
+    field,
+    flag: flag ?? kebab(field),
+    ...rest,
+  }));
+
 const text = (field: string, flag: string, description: string): DoorFlag => ({
   field,
   flag,
@@ -44,15 +60,18 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["tx", "Read your Transactions"],
 ]);
 
-const anyOf = (flag: DoorFlag): DoorFlag => ({
-  ...flag,
-  description: `${flag.description}; repeat the flag for more than one`,
+const textFlag = (description: string, flag?: string): FlagSpec => ({
+  description,
+  takes: "text",
+  flag,
+});
+
+const anyOf = (description: string): FlagSpec => ({
+  description: `${description}; repeat the flag for more than one`,
   takes: "text_list",
 });
 
-const wholeNumber = (field: string, flag: string, description: string): DoorFlag => ({
-  field,
-  flag,
+const wholeNumber = (description: string): FlagSpec => ({
   description,
   takes: "integer",
 });
@@ -175,21 +194,21 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     "transactions.list",
     {
       description: "List the Transactions of the Space, newest first",
-      flags: [
-        text("dateFrom", "from", "First effective date, YYYY-MM-DD"),
-        text("dateTo", "to", "Last effective date, YYYY-MM-DD"),
-        anyOf(text("accountId", "account-id", "Account id")),
-        anyOf(text("currency", "currency", "ISO 4217 currency code")),
-        anyOf(text("status", "status", "pending, posted, excluded or needs_review")),
-        anyOf(text("kind", "kind", "Kind, for example standard or refund")),
-        anyOf(text("flowType", "flow-type", "Flow type, for example income")),
-        anyOf(text("tagId", "tag-id", "Tag id")),
-        text("importBatchId", "import-batch-id", "Import batch id"),
-        wholeNumber("amountMinMinor", "amount-min-minor", "Lowest amount in minor units"),
-        wholeNumber("amountMaxMinor", "amount-max-minor", "Highest amount in minor units"),
-        text("cursor", "cursor", "nextCursor of the page before"),
-        wholeNumber("limit", "limit", "Rows to a page, from 1 to 200; 50 when left out"),
-      ],
+      flags: flagsOf({
+        dateFrom: textFlag("First effective date, YYYY-MM-DD", "from"),
+        dateTo: textFlag("Last effective date, YYYY-MM-DD", "to"),
+        accountId: anyOf("Account id"),
+        currency: anyOf("ISO 4217 currency code"),
+        status: anyOf("pending, posted, excluded or needs_review"),
+        kind: anyOf("Kind, for example standard or refund"),
+        flowType: anyOf("Flow type, for example income"),
+        tagId: anyOf("Tag id"),
+        importBatchId: textFlag("Import batch id"),
+        amountMinMinor: wholeNumber("Lowest amount in minor units"),
+        amountMaxMinor: wholeNumber("Highest amount in minor units"),
+        cursor: textFlag("nextCursor of the page before"),
+        limit: wholeNumber("Rows to a page, from 1 to 200; 50 when left out"),
+      }),
     },
   ],
   [
