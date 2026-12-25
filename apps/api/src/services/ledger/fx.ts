@@ -41,6 +41,7 @@ export type FilledSnapshots = {
 
 export type RecomputedSnapshots = {
   readonly recomputed: number;
+  readonly changed: number;
   readonly unconvertibleIds: readonly string[];
 };
 
@@ -225,7 +226,7 @@ export async function fillAbsentSnapshots(
 
 /**
  * Takes the snapshot of each unlocked Transaction again in `baseCurrencyCode`, at its own Effective date (ADR 0012 D2).
- * It drops the per-row events, because a recompute writes one Activity for the whole run (ADR 0019 D3).
+ * It only counts the per-row events, one for each changed row, because a recompute writes one Activity for the whole run (ADR 0019 D3).
  */
 export async function recomputeSnapshots(
   db: Db,
@@ -237,6 +238,10 @@ export async function recomputeSnapshots(
   if (exponent === undefined) throw new RangeError(`currencies holds no code ${baseCurrencyCode}`);
   const rows = (await lockSnapshotInputs(db, spaceId, ids)).filter(isSnapshotUnlocked);
   const base = { code: baseCurrencyCode, exponent };
-  const { unconvertibleIds } = await writeConverted(db, spaceId, base, rows);
-  return { recomputed: rows.length - unconvertibleIds.length, unconvertibleIds };
+  const { events, unconvertibleIds } = await writeConverted(db, spaceId, base, rows);
+  return {
+    recomputed: rows.length - unconvertibleIds.length,
+    changed: events.length,
+    unconvertibleIds,
+  };
 }

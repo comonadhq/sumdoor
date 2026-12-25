@@ -28,7 +28,7 @@ export class RecomputeRunEndedError extends Error {
 
 /**
  * Takes the snapshot of each unlocked Transaction of one Account again, in the new Base currency of the run.
- * Each chunk holds the run open and its rows locked until it commits, then a second transaction writes the progress (ADR 0012 D2).
+ * Each chunk holds the run open and its rows locked until it commits, then a second transaction adds the rows that changed to the progress, so a second attempt counts no row twice (ADR 0012 D2).
  */
 export async function run(
   payload: TaskPayload<"ledger.recompute_base_account">,
@@ -49,7 +49,7 @@ export async function run(
       return { ...result, last: ids.at(-1) ?? null };
     });
     if (chunk.last === null) break;
-    await ctx.withTransaction((db) => recordBaseCurrencyRunProgress(db, runId, chunk.recomputed));
+    await ctx.withTransaction((db) => recordBaseCurrencyRunProgress(db, runId, chunk.changed));
     recomputed += chunk.recomputed;
     failed.push(...chunk.unconvertibleIds);
     after = chunk.last;

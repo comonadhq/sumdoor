@@ -454,6 +454,40 @@ describe("[control:B12-S3-FAILED-RUN] ledger.recompute_base: a run that stops pa
     });
   });
 
+  test("a second attempt of one child counts no row twice", async () => {
+    await stores.withRolledBack(async (tx) => {
+      const space = await mintSpaceWithAccount(tx, "GBP", "GBP");
+      const { spaceId, accountId } = space;
+      const ids = [
+        await insertInBase(tx, space),
+        await insertInBase(tx, space, { bookedDate: "2026-10-29" }),
+        await insertInBase(tx, space, { authorizedDate: "2026-10-29" }),
+        await insertInBase(tx, space, { removedAt: "2026-10-31T00:00:00Z" }),
+        await insertInBase(tx, space, { bookedDate: "2026-11-01" }),
+      ];
+      const locked = await insertInBase(tx, space, { lockedFields: ["fx_rate"] });
+      const runId = crypto.randomUUID();
+      await insertOpenBaseCurrencyRun(tx, { id: runId, spaceId, ...GBP_TO_EUR, rowsTotal: 10 });
+      const { ctx } = recomputeRunIn(tx, "sumdoor_jobs");
+      for (const attempt of [1, 2]) {
+        expect(await runRecomputeAccount({ runId, accountId }, ctx)).toEqual({
+          runId,
+          accountId,
+          recomputed: 5,
+        });
+        expect([attempt, (await storedRun(tx, runId))?.rowsRecomputed]).toEqual([attempt, 5]);
+      }
+      expect(await snapshotsOf(tx, [...ids, locked])).toEqual([
+        inEur(-1199, "2026-10-30"),
+        inEur(-1196, "2026-10-29"),
+        inEur(-1196, "2026-10-29"),
+        inEur(-1199, "2026-10-30"),
+        NO_SNAPSHOT,
+        atParity("GBP", -1000, "2026-10-30"),
+      ]);
+    });
+  });
+
   test("a cancelled run stops before its next chunk and ends as failed", async () => {
     await stores.withRolledBack(async (tx) => {
       const space = await mintSpaceWithAccount(tx, "GBP", "GBP");
