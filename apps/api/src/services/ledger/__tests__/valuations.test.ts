@@ -312,6 +312,21 @@ describe("the inverse of a Valuation", () => {
     });
   });
 
+  test("leaves the balance where the one that now stands is before the start of complete history", async () => {
+    await onAccount({ manual: false }, async ({ tx, accountId, write, revert, state }) => {
+      await write("2026-05-01", 300);
+      const event = await write("2026-06-01", 500);
+      const historyCompleteFrom = "2026-05-15";
+      await tx.update(accounts).set({ historyCompleteFrom }).where(eq(accounts.id, accountId));
+      expect(await revert(event)).toMatchObject({ ok: true });
+      expect(await state()).toEqual({
+        current: 500,
+        start: "2026-05-15",
+        held: [["2026-05-01", 300, "current_anchor", null]],
+      });
+    });
+  });
+
   test("gives back the earlier balance after the last one, also where a later flow exists", async () => {
     await onAccount({}, async ({ tx, accountId, addFlow, write, revert, state }) => {
       await tx.update(accounts).set({ currentMinor: 42 }).where(eq(accounts.id, accountId));
