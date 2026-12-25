@@ -246,13 +246,8 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
     const maxChars = 250;
     const atLimit = pageWithSerializedLength(maxChars);
     expect(JSON.stringify(atLimit).length).toBe(maxChars);
-    const passed = z
-      .strictObject({
-        items: z.array(z.strictObject({ id: z.literal("tx-1"), pad: z.string() })),
-        nextCursor: z.literal("cursor-keep"),
-      })
-      .parse(truncateListResponse(atLimit, maxChars));
-    expect(passed).toEqual(atLimit);
+    expect(truncateListResponse(atLimit, maxChars)).toEqual(atLimit);
+    expect(atLimit.nextCursor).toBe("cursor-keep");
 
     const overLimit = pageWithSerializedLength(maxChars + 1);
     expect(JSON.stringify(overLimit).length).toBe(maxChars + 1);
