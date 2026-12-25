@@ -51,6 +51,14 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
     await cmdDialog.getByRole("option", { name: "Transactions" }).click();
     await page.waitForURL("/transactions");
 
+    await page.goto("/transactions?sheet=add-data");
+    const addDataSheet = page.getByRole("dialog", { name: "Add data" });
+    await expect(addDataSheet).toBeVisible();
+    await expect(addDataSheet.locator('[data-slot="add-data-sheet"]')).toBeVisible();
+    await addDataSheet.getByRole("button", { name: "Close" }).click();
+    await expect(addDataSheet).toHaveCount(0);
+    await expect(page).toHaveURL("/transactions");
+
     await page.getByTestId("theme-switch").click();
     await page.getByRole("menuitemradio", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);

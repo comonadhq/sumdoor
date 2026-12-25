@@ -41,13 +41,18 @@ function CommandDialog({
   children,
   className,
   showCloseButton = true,
+  query,
+  onQueryChange,
+  pages,
+  onPagesChange,
   ...props
-}: React.ComponentProps<typeof Dialog> & {
-  title?: string;
-  description?: string;
-  className?: string;
-  showCloseButton?: boolean;
-}) {
+}: React.ComponentProps<typeof Dialog> &
+  Pick<CommandProps, "query" | "onQueryChange" | "pages" | "onPagesChange"> & {
+    title?: string;
+    description?: string;
+    className?: string;
+    showCloseButton?: boolean;
+  }) {
   const labels = useUiLabels();
   return (
     <Dialog {...props}>
@@ -59,7 +64,13 @@ function CommandDialog({
           <DialogTitle>{title ?? labels.commandTitle}</DialogTitle>
           <DialogDescription>{description ?? labels.commandDescription}</DialogDescription>
         </DialogHeader>
-        <Command className="**:data-[slot=command-input-wrapper]:h-12 **:data-[slot=command-input]:h-12 **:data-[slot=command-item]:px-2 **:data-[slot=command-item]:py-3">
+        <Command
+          query={query}
+          onQueryChange={onQueryChange}
+          pages={pages}
+          onPagesChange={onPagesChange}
+          className="**:data-[slot=command-input-wrapper]:h-12 **:data-[slot=command-input]:h-12 **:data-[slot=command-item]:px-2 **:data-[slot=command-item]:py-3"
+        >
           {children}
         </Command>
       </DialogContent>

@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { Command, CommandEmpty, CommandItem, CommandList } from "./command";
+import {
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "./command";
 import {
   Select,
   SelectContent,
@@ -38,5 +45,23 @@ describe("CommandEmpty and SelectEmpty", () => {
     );
     expect(selectMarkup).toContain("data-empty:py-4");
     expect(selectMarkup).not.toMatch(/class="[^"]*(?:^|\s)py-4(?:\s|")/);
+  });
+
+  test("CommandDialog forwards controlled query to its CommandInput", () => {
+    const markup = renderToStaticMarkup(
+      <CommandDialog
+        open
+        query="tesco"
+        onQueryChange={() => {}}
+        pages={[]}
+        onPagesChange={() => {}}
+      >
+        <CommandInput />
+        <CommandList>
+          <CommandItem value="home">Home</CommandItem>
+        </CommandList>
+      </CommandDialog>,
+    );
+    expect(markup).toContain('value="tesco"');
   });
 });
