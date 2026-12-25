@@ -258,6 +258,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "profile_options",
       "profile_update",
       "reports_net_worth",
+      "transactions_list",
       "wallets_list",
       "wallets_upsert",
     ]);

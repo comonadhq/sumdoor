@@ -2833,6 +2833,945 @@
         }
       }
     },
+    "/v1/transactions": {
+      "get": {
+        "operationId": "transactions.list",
+        "summary": "List the Transactions",
+        "x-sumdoor-scope": "transactions.read",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+              }
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["pending", "posted", "excluded", "needs_review"]
+              }
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "standard",
+                  "transfer",
+                  "cc_payment",
+                  "cash_advance",
+                  "balance_transfer",
+                  "loan_payment",
+                  "loan_interest",
+                  "refund",
+                  "adjustment",
+                  "cash_withdrawal"
+                ]
+              }
+            }
+          },
+          {
+            "name": "flowType",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "income",
+                  "essential_regular",
+                  "discretionary_irregular",
+                  "fees_interest",
+                  "savings_investment",
+                  "loan_principal",
+                  "refund",
+                  "transfer",
+                  "uncategorised"
+                ]
+              }
+            }
+          },
+          {
+            "name": "tagId",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+              }
+            }
+          },
+          {
+            "name": "importBatchId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "amountMinMinor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "amountMaxMinor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the Transactions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "ready"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "accountId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "accountName": {
+                                    "type": "string"
+                                  },
+                                  "effectiveDate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "bookedDate": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "authorizedDate": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": ["pending", "posted", "excluded", "needs_review"]
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "standard",
+                                      "transfer",
+                                      "cc_payment",
+                                      "cash_advance",
+                                      "balance_transfer",
+                                      "loan_payment",
+                                      "loan_interest",
+                                      "refund",
+                                      "adjustment",
+                                      "cash_withdrawal"
+                                    ]
+                                  },
+                                  "flowType": {
+                                    "type": "string",
+                                    "enum": [
+                                      "income",
+                                      "essential_regular",
+                                      "discretionary_irregular",
+                                      "fees_interest",
+                                      "savings_investment",
+                                      "loan_principal",
+                                      "refund",
+                                      "transfer",
+                                      "uncategorised"
+                                    ]
+                                  },
+                                  "category": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "icon": {
+                                            "type": ["string", "null"]
+                                          },
+                                          "colour": {
+                                            "type": "string",
+                                            "enum": [
+                                              "chart-1",
+                                              "chart-2",
+                                              "chart-3",
+                                              "chart-4",
+                                              "chart-5",
+                                              "chart-6",
+                                              "chart-7",
+                                              "chart-8"
+                                            ]
+                                          }
+                                        },
+                                        "required": ["id", "name", "icon", "colour"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "displayName": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "rawDescription": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "counterpartyName": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "currency": {
+                                    "type": "string"
+                                  },
+                                  "amountMinor": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "ready"
+                                          },
+                                          "data": {
+                                            "type": "object",
+                                            "properties": {
+                                              "amountMinor": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "currency": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["amountMinor", "currency"],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": ["state", "data"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "not_available"
+                                          },
+                                          "reason": {
+                                            "type": "string",
+                                            "enum": [
+                                              "needs_review",
+                                              "missing_rate",
+                                              "no_original_amount"
+                                            ]
+                                          }
+                                        },
+                                        "required": ["state", "reason"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "baseAmountMinor": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "ready"
+                                          },
+                                          "data": {
+                                            "type": "object",
+                                            "properties": {
+                                              "amountMinor": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "currency": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["amountMinor", "currency"],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": ["state", "data"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "not_available"
+                                          },
+                                          "reason": {
+                                            "type": "string",
+                                            "enum": [
+                                              "needs_review",
+                                              "missing_rate",
+                                              "no_original_amount"
+                                            ]
+                                          }
+                                        },
+                                        "required": ["state", "reason"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "originalAmountMinor": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "ready"
+                                          },
+                                          "data": {
+                                            "type": "object",
+                                            "properties": {
+                                              "amountMinor": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "currency": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["amountMinor", "currency"],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": ["state", "data"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "not_available"
+                                          },
+                                          "reason": {
+                                            "type": "string",
+                                            "enum": [
+                                              "needs_review",
+                                              "missing_rate",
+                                              "no_original_amount"
+                                            ]
+                                          }
+                                        },
+                                        "required": ["state", "reason"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "fxRate": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "fxRateDate": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "manual": {
+                                    "type": "boolean"
+                                  },
+                                  "synthetic": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "accountId",
+                                  "accountName",
+                                  "effectiveDate",
+                                  "bookedDate",
+                                  "authorizedDate",
+                                  "status",
+                                  "kind",
+                                  "flowType",
+                                  "category",
+                                  "displayName",
+                                  "rawDescription",
+                                  "counterpartyName",
+                                  "currency",
+                                  "amountMinor",
+                                  "baseAmountMinor",
+                                  "originalAmountMinor",
+                                  "fxRate",
+                                  "fxRateDate",
+                                  "manual",
+                                  "synthetic"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "nextCursor": {
+                              "type": ["string", "null"]
+                            }
+                          },
+                          "required": ["items", "nextCursor"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["state", "data"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "partial"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "accountId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "accountName": {
+                                    "type": "string"
+                                  },
+                                  "effectiveDate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "bookedDate": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "authorizedDate": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": ["pending", "posted", "excluded", "needs_review"]
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "standard",
+                                      "transfer",
+                                      "cc_payment",
+                                      "cash_advance",
+                                      "balance_transfer",
+                                      "loan_payment",
+                                      "loan_interest",
+                                      "refund",
+                                      "adjustment",
+                                      "cash_withdrawal"
+                                    ]
+                                  },
+                                  "flowType": {
+                                    "type": "string",
+                                    "enum": [
+                                      "income",
+                                      "essential_regular",
+                                      "discretionary_irregular",
+                                      "fees_interest",
+                                      "savings_investment",
+                                      "loan_principal",
+                                      "refund",
+                                      "transfer",
+                                      "uncategorised"
+                                    ]
+                                  },
+                                  "category": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "icon": {
+                                            "type": ["string", "null"]
+                                          },
+                                          "colour": {
+                                            "type": "string",
+                                            "enum": [
+                                              "chart-1",
+                                              "chart-2",
+                                              "chart-3",
+                                              "chart-4",
+                                              "chart-5",
+                                              "chart-6",
+                                              "chart-7",
+                                              "chart-8"
+                                            ]
+                                          }
+                                        },
+                                        "required": ["id", "name", "icon", "colour"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "displayName": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "rawDescription": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "counterpartyName": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "currency": {
+                                    "type": "string"
+                                  },
+                                  "amountMinor": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "ready"
+                                          },
+                                          "data": {
+                                            "type": "object",
+                                            "properties": {
+                                              "amountMinor": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "currency": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["amountMinor", "currency"],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": ["state", "data"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "not_available"
+                                          },
+                                          "reason": {
+                                            "type": "string",
+                                            "enum": [
+                                              "needs_review",
+                                              "missing_rate",
+                                              "no_original_amount"
+                                            ]
+                                          }
+                                        },
+                                        "required": ["state", "reason"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "baseAmountMinor": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "ready"
+                                          },
+                                          "data": {
+                                            "type": "object",
+                                            "properties": {
+                                              "amountMinor": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "currency": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["amountMinor", "currency"],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": ["state", "data"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "not_available"
+                                          },
+                                          "reason": {
+                                            "type": "string",
+                                            "enum": [
+                                              "needs_review",
+                                              "missing_rate",
+                                              "no_original_amount"
+                                            ]
+                                          }
+                                        },
+                                        "required": ["state", "reason"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "originalAmountMinor": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "ready"
+                                          },
+                                          "data": {
+                                            "type": "object",
+                                            "properties": {
+                                              "amountMinor": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "currency": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["amountMinor", "currency"],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": ["state", "data"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "const": "not_available"
+                                          },
+                                          "reason": {
+                                            "type": "string",
+                                            "enum": [
+                                              "needs_review",
+                                              "missing_rate",
+                                              "no_original_amount"
+                                            ]
+                                          }
+                                        },
+                                        "required": ["state", "reason"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "fxRate": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "fxRateDate": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "manual": {
+                                    "type": "boolean"
+                                  },
+                                  "synthetic": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "accountId",
+                                  "accountName",
+                                  "effectiveDate",
+                                  "bookedDate",
+                                  "authorizedDate",
+                                  "status",
+                                  "kind",
+                                  "flowType",
+                                  "category",
+                                  "displayName",
+                                  "rawDescription",
+                                  "counterpartyName",
+                                  "currency",
+                                  "amountMinor",
+                                  "baseAmountMinor",
+                                  "originalAmountMinor",
+                                  "fxRate",
+                                  "fxRateDate",
+                                  "manual",
+                                  "synthetic"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "nextCursor": {
+                              "type": ["string", "null"]
+                            }
+                          },
+                          "required": ["items", "nextCursor"],
+                          "additionalProperties": false
+                        },
+                        "completeFrom": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "const": "history_shallow"
+                        }
+                      },
+                      "required": ["state", "data", "reason"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "empty"
+                        }
+                      },
+                      "required": ["state"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/categories": {
       "get": {
         "operationId": "categories.list",

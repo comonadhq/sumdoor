@@ -120,6 +120,13 @@
     "scope": "reports.read"
   },
   {
+    "operationId": "transactions.list",
+    "command": "tx list",
+    "method": "GET",
+    "path": "/transactions",
+    "scope": "transactions.read"
+  },
+  {
     "operationId": "wallets.list",
     "command": "wallets list",
     "method": "GET",

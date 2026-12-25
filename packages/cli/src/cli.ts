@@ -94,6 +94,12 @@ function optionsOf({ flag, description, takes }: DoorFlag): readonly Option[] {
     case "text":
     case "integer":
       return [new Option(`--${flag} <value>`, description)];
+    case "text_list":
+      return [
+        new Option(`--${flag} <value>`, description).argParser(
+          (value: string, earlier: readonly string[] | undefined) => [...(earlier ?? []), value],
+        ),
+      ];
     case "boolean":
       return [new Option(`--${flag} <value>`, description).choices(["true", "false"])];
     case "text_or_null":
@@ -128,7 +134,7 @@ function flagInput(
 ): Record<string, unknown> {
   const input: Record<string, unknown> = { ...fromStdin };
   for (const flag of flags) {
-    const value = opts[flag.field];
+    const value = opts[new Option(`--${flag.flag}`).attributeName()];
     if (value === undefined) continue;
     if (flag.within === undefined) {
       input[flag.field] = flagValue(flag, value);
