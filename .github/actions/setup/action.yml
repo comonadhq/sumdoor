@@ -14,7 +14,7 @@ inputs:
     required: false
     default: "default"
   cache-next:
-    description: Include Next.js and Storybook build caches with the Turborepo cache
+    description: Include the Storybook build cache with the Turborepo cache
     required: false
     default: "false"
 runs:
@@ -66,10 +66,7 @@ runs:
       with:
         path: |
           .turbo/cache
-          apps/dashboard/.next/cache
-          apps/website/.next/cache
-          apps/docs/.next/cache
           packages/ui/node_modules/.cache/storybook
-        key: build-v1-${{ runner.os }}-${{ inputs.turbo-scope }}-${{ hashFiles('bun.lock', 'turbo.json', 'packages/tsconfig/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+        key: build-v2-${{ runner.os }}-${{ inputs.turbo-scope }}-${{ hashFiles('bun.lock', 'turbo.json', 'packages/tsconfig/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
-          build-v1-${{ runner.os }}-${{ inputs.turbo-scope }}-${{ hashFiles('bun.lock', 'turbo.json', 'packages/tsconfig/**') }}-
+          build-v2-${{ runner.os }}-${{ inputs.turbo-scope }}-${{ hashFiles('bun.lock', 'turbo.json', 'packages/tsconfig/**') }}-

@@ -1,239 +1,59 @@
 {
   "version": 1,
-  "change": "S0 T31 today() clock, SEEDED_TODAY pin, and Access timeZone read contract",
-  "base": "2578e71ef86462be13eb645ccab67765f16ff6ce",
+  "change": "S0 stop caching cross-branch .next/cache in CI setup action",
+  "base": "107d5711b60390dc9a5536dbc6f56475c6f8ea4a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "S615-BUILD-CACHE",
+      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
     },
     {
-      "path": "formal/t31-today-clock/*",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": ".github/actions/setup/action.yml",
+      "obligation": "S615-BUILD-CACHE",
+      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
     },
     {
-      "path": "apps/api/src/api/today.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "tooling/ci/setup-action.ts",
+      "obligation": "S615-BUILD-CACHE",
+      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
     },
     {
-      "path": "apps/api/src/api/today.test.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "tooling/ci/setup-action.test.ts",
+      "obligation": "S615-BUILD-CACHE",
+      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/turbo.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".env.example",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "T31-HOSTED-UNPINNED",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "packages/supabase/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "packages/supabase/src/index.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/deploy-filters.ts",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/deploy-filters.test.ts",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "formal/ci-deploy/spec-drift.json",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/e2e/lane.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "formal/s0-615-ci-build-cache/*",
+      "obligation": "S615-BUILD-CACHE",
+      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/gated-cron.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "formal/b05-mcp/spec-drift.json",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/src/test/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "S615-BUILD-CACHE",
+      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/api/today.ts",
-      "symbol": "createToday"
+      "path": "tooling/ci/setup-action.ts",
+      "symbol": "verifyBuildCache"
     },
-    "terms": ["Gate run", "Space", "User"],
+    "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "ProductionReadsClock",
-        "modelRef": "ProductionReadsClock"
+        "name": "AdmittedBuildCacheIsSafe",
+        "modelRef": "AdmittedBuildCacheIsSafe"
       },
       {
-        "name": "MalformedPinNeverAnswers",
-        "modelRef": "MalformedPinNeverAnswers"
+        "name": "NextCacheNeverAdmitted",
+        "modelRef": "NextCacheNeverAdmitted"
       },
       {
-        "name": "IgnoredPinReportedOnce",
-        "modelRef": "IgnoredPinReportedOnce"
+        "name": "OldKeyNeverAdmitted",
+        "modelRef": "OldKeyNeverAdmitted"
       }
     ],
     "adrs": [
@@ -243,15 +63,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/t31-today-clock/spec-drift.json",
-      "criteria": [
-        "T31-TODAY-CLOCK",
-        "T31-TIME-ZONE",
-        "T31-PINNED-DAY",
-        "T31-HOSTED-UNPINNED",
-        "T31-ONE-CLOCK",
-        "T31-TRIGGER-INPUTS"
-      ]
+      "matrix": "formal/s0-615-ci-build-cache/spec-drift.json",
+      "criteria": ["S615-OMIT-NEXT", "S615-KEEP-TURBO-STORYBOOK", "S615-KEY-V2", "S615-BUILD-CACHE"]
     }
   },
   "category": {
@@ -260,162 +73,164 @@
     },
     "objects": [
       {
-        "name": "PinnedDaySources",
+        "name": "SetupActionYaml",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDaySources"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "SetupActionYaml"
         }
       },
       {
-        "name": "PinnedDayVerdict",
+        "name": "BuildCacheVerdict",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDayVerdict"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "BuildCacheVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyPinnedDay",
-        "from": "PinnedDaySources",
-        "to": "PinnedDayVerdict",
+        "name": "verifyBuildCache",
+        "from": "SetupActionYaml",
+        "to": "BuildCacheVerdict",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "verifyPinnedDay"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on PinnedDayVerdict, on ordered violation arrays, and on the YYYY-MM-DD strings that today() gives.",
+    "equality": "Exact structural equality on BuildCacheVerdict, on ordered path lists, and on the build-v2- key prefixes.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/pinned-day.test.ts"
+    "typedWitness": "tooling/ci/setup-action.test.ts"
   },
   "abstraction": {
-    "hides": "The time-zone arithmetic, the precedence of the pin over the clock and the once-only error behind today(), and the reading of three pin sources behind verifyPinnedDay.",
+    "hides": "The YAML parse of the setup action and the read of the build-cache path, key and restore-keys behind verifyBuildCache.",
     "callersKnow": [
-      "today(timeZone) gives YYYY-MM-DD, and takes Etc/UTC for a null zone.",
-      "Outside production SUMDOOR_TODAY is the day for every zone. In production it has no effect on the answer.",
-      "timeZone(db, spaceId) gives null for a User with no time zone and for a Space that the caller cannot see."
+      "verifyBuildCache admits the setup action only when build-cache omits apps/*/.next/cache.",
+      "The admitted cache still holds .turbo/cache and packages/ui/node_modules/.cache/storybook.",
+      "The admitted key and restore-keys use the build-v2- prefix."
     ],
-    "deletionTest": "Without createToday each service computes a day from the clock, so a test against the seeded months changes its result each day. Without verifyPinnedDay the seeded day can move while CI keeps the old pin.",
+    "deletionTest": "Without verifyBuildCache a later edit can restore a cross-branch .next/cache and CI can panic in Turbopack again.",
     "alternatives": [
       {
-        "name": "Fall back to the clock on a malformed pin",
-        "rejectedBecause": "A typing error in .env would then give results that change each day, with no message."
+        "name": "Keep .next/cache and key the cache on the UI package hash",
+        "rejectedBecause": "A restore-keys prefix match can still restore a cache from another branch."
       },
       {
-        "name": "Refuse the pin at import in production",
-        "rejectedBecause": "A throw at import stops the API before it binds its port, and Fly reports only a health-check timeout (AGENTS.md §9)."
+        "name": "Drop the whole build-cache step",
+        "rejectedBecause": "CI would then lose the turbo and Storybook caches that do not panic Turbopack."
       },
       {
-        "name": "Set the pin for the whole production workflow",
-        "rejectedBecause": "The deploy jobs would then hold a pin that belongs to the gate jobs only."
+        "name": "Keep build-v1- after removing .next/cache",
+        "rejectedBecause": "CI would restore a previously saved build-v1- archive that still holds .next/cache."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
         },
-        "modelAction": "AnswerPinned"
+        "modelAction": "AdmitSafeBuildCache"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
         },
-        "modelAction": "RefuseMalformedPin"
+        "modelAction": "RejectNextCache"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
         },
-        "modelAction": "IgnorePin"
+        "modelAction": "RejectOldKey"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
         },
-        "modelAction": "AnswerFromClock"
+        "modelAction": "RejectDroppedCache"
       }
     ],
     "omitted": [
-      "The model holds no time zone. today.test.ts proves the date at fixed instants in five zones.",
-      "read-contracts.test.ts proves the row-level isolation of timeZone on Postgres. The model does not restate it."
+      "The model holds Boolean flags for the cache paths and the key prefix. setup-action.test.ts proves the real setup action YAML.",
+      "The model does not run next build or GitHub Actions."
     ]
   },
   "model": {
-    "module": "formal/t31-today-clock/PinnedDay.tla",
-    "config": "formal/t31-today-clock/PinnedDay.cfg",
+    "module": "formal/s0-615-ci-build-cache/BuildCache.tla",
+    "config": "formal/s0-615-ci-build-cache/BuildCache.cfg",
     "dependencies": [],
-    "bounds": ["Two runtimes, three pin states and at most three calls of today() in one process."],
+    "bounds": [
+      "One build-cache verdict over next-cache, key prefix, turbo cache and Storybook cache flags."
+    ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "ProductionReadsClock",
-      "MalformedPinNeverAnswers",
-      "IgnoredPinReportedOnce"
+      "AdmittedBuildCacheIsSafe",
+      "NextCacheNeverAdmitted",
+      "OldKeyNeverAdmitted"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/t31-today-clock/PinnedDay.tla",
-    "action": "AnswerPinned",
-    "original": "  /\\ ~production\n",
-    "replacement": "",
-    "defect": "A clock that does not test the runtime answers the pinned day in production.",
+    "file": "formal/s0-615-ci-build-cache/BuildCache.tla",
+    "action": "AdmitSafeBuildCache",
+    "original": "  /\\ cachesNext' = FALSE\n",
+    "replacement": "  /\\ cachesNext' = TRUE\n",
+    "defect": "An admitted build-cache that still restores .next/cache can panic Turbopack on a cross-branch restore.",
     "expect": {
       "kind": "invariant",
-      "name": "ProductionReadsClock"
+      "name": "AdmittedBuildCacheIsSafe"
     }
   },
   "limits": [
-    "The finite model checks the choice between the pin and the clock and the count of reports. It does not run TypeScript, SQL or GitHub Actions.",
-    "today.test.ts, read-contracts.test.ts and pinned-day.test.ts give the implementation evidence."
+    "The finite model checks the cache flags and the key prefix. It does not run TypeScript, next build or GitHub Actions.",
+    "setup-action.test.ts gives the implementation evidence for the real setup action YAML."
   ]
 }
