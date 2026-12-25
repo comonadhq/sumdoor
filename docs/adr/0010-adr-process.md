@@ -491,6 +491,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b08-net-worth/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-25, B08/S5 — The null amount, the one insert and the I7 fixtures.**
+> Source: B08/S5, #324 and `formal/b08-needs-review/contract.md`.
+> `fingerprint` maps one Account, amount, currency and description to a hash or to null, without I/O effects.
+> `packages/ledger/src/fingerprint.test.ts` is its compiled typed witness.
+> The selected model is `formal/b08-needs-review/NeedsReview.tla` with `formal/b08-needs-review/NeedsReview.cfg`, checking `UnknownIsHeld`, `NoSplitOfAnUnknownAmount`, `BatchLandsWhole`, and `PostedIsRegisteredOnce`.
+> `formal/b08-needs-review/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -774,6 +782,14 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `judgeServiceImport` corresponds to `AdmitImport`, and preserves `InsightsReadsContractsOnly`.
 > `formal/b08-net-worth/NetWorth.tla`, `formal/b08-net-worth/NetWorth.cfg`, and `formal/b08-net-worth/spec-drift.json` record the finite correspondence and controls.
 > `docs/product/domain/context-map.md` §5 governs the import rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, B08/S5 — The null amount, the one insert and the I7 fixtures.**
+> Source: B08/S5, #324 and `formal/b08-needs-review/contract.md`.
+> `insertTransactions` corresponds to `RunStatement`, `RefuseStatement` and `CommitInsert`, and preserves `BatchLandsWhole`.
+> `private.transactions_unknown_amount_guard()` corresponds to `JudgeClear` and `JudgeSplit`, and preserves `NoSplitOfAnUnknownAmount`.
+> `createActivityRegistry` corresponds to `RegisterPosted`, and preserves `PostedIsRegisteredOnce`.
+> `formal/b08-needs-review/NeedsReview.tla`, `formal/b08-needs-review/NeedsReview.cfg`, and `formal/b08-needs-review/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

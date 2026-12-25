@@ -1,382 +1,226 @@
 {
   "version": 1,
-  "change": "B08/S4 net worth now, reports.netWorth on four Doors and the Home Widget skeleton",
-  "base": "30da39a63bc371bb165a7378aebdc8b3b1eecb82",
+  "change": "B08/S5 the null amount of a held Transaction, the one insert and the I7 fixtures",
+  "base": "15575ed3ec14b9fc98b478f5617a6109f798ba86",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B08-S4-FIGURE",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": [
-        "MissingIsNeverCounted",
-        "NoTotalOfAnEmptySum",
-        "ReadyHidesNothing",
-        "ReasonStandsWithItsState",
-        "InsightsReadsContractsOnly"
+        "UnknownIsHeld",
+        "NoSplitOfAnUnknownAmount",
+        "BatchLandsWhole",
+        "PostedIsRegisteredOnce"
       ]
     },
     {
-      "path": "formal/b08-net-worth/*",
-      "obligation": "B08-S4-FIGURE",
+      "path": "formal/b08-needs-review/*",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": [
-        "MissingIsNeverCounted",
-        "NoTotalOfAnEmptySum",
-        "ReadyHidesNothing",
-        "ReasonStandsWithItsState",
-        "InsightsReadsContractsOnly"
+        "UnknownIsHeld",
+        "NoSplitOfAnUnknownAmount",
+        "BatchLandsWhole",
+        "PostedIsRegisteredOnce"
       ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B08-S4-FIGURE",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": [
-        "MissingIsNeverCounted",
-        "NoTotalOfAnEmptySum",
-        "ReadyHidesNothing",
-        "ReasonStandsWithItsState",
-        "InsightsReadsContractsOnly"
+        "UnknownIsHeld",
+        "NoSplitOfAnUnknownAmount",
+        "BatchLandsWhole",
+        "PostedIsRegisteredOnce"
       ]
     },
     {
       "path": "docs/product/blocks/B08.md",
-      "obligation": "B08-S4-FIGURE",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": [
-        "MissingIsNeverCounted",
-        "NoTotalOfAnEmptySum",
-        "ReadyHidesNothing",
-        "ReasonStandsWithItsState",
-        "InsightsReadsContractsOnly"
+        "UnknownIsHeld",
+        "NoSplitOfAnUnknownAmount",
+        "BatchLandsWhole",
+        "PostedIsRegisteredOnce"
       ]
     },
     {
-      "path": "docs/product/pending/alex-b08-s4-net-worth-v0.md",
-      "obligation": "B08-S4-FIGURE",
+      "path": "docs/product/pending/alex-b08-s5-i7-insert-needs-review.md",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": [
-        "MissingIsNeverCounted",
-        "NoTotalOfAnEmptySum",
-        "ReadyHidesNothing",
-        "ReasonStandsWithItsState",
-        "InsightsReadsContractsOnly"
+        "UnknownIsHeld",
+        "NoSplitOfAnUnknownAmount",
+        "BatchLandsWhole",
+        "PostedIsRegisteredOnce"
       ]
     },
     {
-      "path": "apps/api/src/services/insights/net-worth.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": [
-        "MissingIsNeverCounted",
-        "NoTotalOfAnEmptySum",
-        "ReadyHidesNothing",
-        "ReasonStandsWithItsState"
-      ]
+      "path": "packages/supabase/supabase/schemas/13_transactions_needs_review.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/services/insights/__tests__/net-worth.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": [
-        "MissingIsNeverCounted",
-        "NoTotalOfAnEmptySum",
-        "ReadyHidesNothing",
-        "ReasonStandsWithItsState"
-      ]
+      "path": "packages/supabase/supabase/migrations/20261225081000_transactions_needs_review.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/supabase/supabase/tests/transactions_needs_review.test.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/supabase/supabase/tests/transactions.test.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/db/src/queries/accounts.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/db/src/schema/transactions.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B08-S4-CONTRACTS",
-      "modelRefs": ["InsightsReadsContractsOnly"]
+      "path": "packages/db/src/queries/splits.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "packages/db/src/queries/splits.test.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/trpc/routers/reports.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "packages/ledger/src/fingerprint.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/__tests__/net-worth-door.test.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "packages/ledger/src/fingerprint.test.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "apps/api/src/services/ledger/__tests__/unknown-amount.test.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B08-S5-INSERT",
+      "modelRefs": ["BatchLandsWhole"]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "packages/db/src/queries/transactions.test.ts",
+      "obligation": "B08-S5-INSERT",
+      "modelRefs": ["BatchLandsWhole"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "packages/db/src/queries/transactions.insert.test.ts",
+      "obligation": "B08-S5-INSERT",
+      "modelRefs": ["BatchLandsWhole"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B08-S5-POSTED",
+      "modelRefs": ["PostedIsRegisteredOnce"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "apps/api/src/services/ledger/events.test.ts",
+      "obligation": "B08-S5-POSTED",
+      "modelRefs": ["PostedIsRegisteredOnce"]
     },
     {
-      "path": "tooling/parity/report.md",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/dashboard/e2e/accounts.spec.ts",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/*",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/dashboard/src/app/**",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/*",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/dashboard/src/components/widgets/*",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/common/a.json",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/api/src/api/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/api/src/services/fx/**",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/product/blocks/B12.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/product/pending/alex-b12-s1-fx-rates-history.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "formal/b12-fx-rates-history/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "formal/t31-today-clock/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/db/src/queries/fx_rates.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/db/src/queries/fx_rates.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B08-S5-POSTED",
+      "modelRefs": ["PostedIsRegisteredOnce"]
     },
     {
       "path": "packages/ledger/package.json",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/ledger/src/fx/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/ledger/src/balances-fixtures.ts",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261224003000_fx_rates_history.sql",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/ledger/src/balances.test.ts",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/26_fx_rates_history.sql",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/db/package.json",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/supabase/supabase/seed/lanes/c.sql",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "bun.lock",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/supabase/supabase/tests/fx_rates_history.test.sql",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "tooling/ci/test-timings.json",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "apps/dashboard/e2e/accounts.spec.ts",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "tooling/fx-rates-writers.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/seed-fx-rates.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/seed-fx-rates.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B08-S5-INSERT",
+      "modelRefs": ["BatchLandsWhole"]
     }
   ],
   "domain": {
-    "context": "Insights and reports",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/insights/net-worth.ts",
-      "symbol": "readNetWorth"
+      "path": "packages/db/src/queries/transactions.ts",
+      "symbol": "insertTransactions"
     },
-    "terms": ["Space", "Account", "Net worth", "Base currency", "Door"],
+    "terms": [
+      "Space",
+      "Account",
+      "Transaction",
+      "Split",
+      "Fingerprint",
+      "Daily balance",
+      "Activity"
+    ],
     "invariants": [
       {
-        "name": "MissingIsNeverCounted",
-        "modelRef": "MissingIsNeverCounted"
+        "name": "UnknownIsHeld",
+        "modelRef": "UnknownIsHeld"
       },
       {
-        "name": "NoTotalOfAnEmptySum",
-        "modelRef": "NoTotalOfAnEmptySum"
+        "name": "NoSplitOfAnUnknownAmount",
+        "modelRef": "NoSplitOfAnUnknownAmount"
       },
       {
-        "name": "ReadyHidesNothing",
-        "modelRef": "ReadyHidesNothing"
+        "name": "BatchLandsWhole",
+        "modelRef": "BatchLandsWhole"
       },
       {
-        "name": "ReasonStandsWithItsState",
-        "modelRef": "ReasonStandsWithItsState"
-      },
-      {
-        "name": "InsightsReadsContractsOnly",
-        "modelRef": "InsightsReadsContractsOnly"
+        "name": "PostedIsRegisteredOnce",
+        "modelRef": "PostedIsRegisteredOnce"
       }
     ],
     "adrs": [
@@ -386,14 +230,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b08-net-worth/spec-drift.json",
-      "criteria": [
-        "B08-S4-FIGURE",
-        "B08-S4-STATES",
-        "B08-S4-DOORS",
-        "B08-S4-CONTRACTS",
-        "B08-S4-SURFACES"
-      ]
+      "matrix": "formal/b08-needs-review/spec-drift.json",
+      "criteria": ["B08-S5-NULL-AMOUNT", "B08-S5-INSERT", "B08-S5-POSTED", "B08-S5-I7"]
     }
   },
   "category": {
@@ -402,157 +240,164 @@
     },
     "objects": [
       {
-        "name": "NetWorthPart",
+        "name": "FingerprintInput",
         "link": {
-          "path": "apps/api/src/services/ledger/read-contracts.ts",
-          "symbol": "NetWorthPart"
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "FingerprintInput"
         }
       },
       {
-        "name": "NetWorthRead",
+        "name": "TransactionFingerprint",
         "link": {
-          "path": "apps/api/src/services/insights/net-worth.ts",
-          "symbol": "NetWorthRead"
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "TransactionFingerprint"
         }
       }
     ],
     "arrows": [
       {
-        "name": "netWorthOf",
-        "from": "NetWorthPart",
-        "to": "NetWorthRead",
+        "name": "fingerprint",
+        "from": "FingerprintInput",
+        "to": "TransactionFingerprint",
         "link": {
-          "path": "apps/api/src/services/insights/net-worth.ts",
-          "symbol": "netWorthOf"
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "fingerprint"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on the parts, the answer of each Door and the rendered states.",
+    "equality": "Exact structural equality on the fingerprint, the stored rows, the returned ids and the rolled days.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
+        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
+        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
+        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
+        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
+        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
+        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
+        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
+        "reason": "fingerprint and insertTransactions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/insights/__tests__/net-worth.test.ts"
+    "typedWitness": "packages/ledger/src/fingerprint.test.ts"
   },
   "abstraction": {
-    "hides": "The sign, the conversion, the rounding, the order of the reasons and the dates of complete history, behind readNetWorth.",
+    "hides": "The ids, the statements of one call, their size and the savepoint, behind insertTransactions.",
     "callersKnow": [
-      "The total counts each enabled Account that has a balance and a rate, and no other Account.",
-      "An answer with no figure holds no total, and never 0.",
-      "A partial answer gives its first reason and counts each cause.",
-      "The day and the range come from the answer, so no page reads the clock."
+      "One call lands each of its rows or none, and gives the ids in the order given.",
+      "Each row states its amount, its fingerprint and its FX snapshot.",
+      "A null amount needs the status needs_review, no fingerprint and no snapshot.",
+      "The caller builds the event of its own run."
     ],
-    "deletionTest": "Without readNetWorth, the Door, the page, the Widget and B23 each state the sign, the rate rule and the order of the reasons again.",
+    "deletionTest": "Without insertTransactions, the add Door, the Import and each sync state the ids, the row limit and the stated values again.",
     "alternatives": [
       {
-        "name": "Sum the parts in SQL",
-        "rejectedBecause": "The money package holds the one rounding, and Insights cannot join the tables of Ledger."
+        "name": "Read the ids with RETURNING",
+        "rejectedBecause": "PostgreSQL does not promise the order of RETURNING, and a caller joins the ids to its rows."
       },
       {
-        "name": "Give the figure on accounts.list",
-        "rejectedBecause": "The brief keeps accounts.list free of a net-worth figure, and that Door is always ready."
+        "name": "Store 0 for an amount that is not known",
+        "rejectedBecause": "A reader cannot tell it from a true 0, and the Daily balance would count it."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/insights/net-worth.ts",
-          "symbol": "readNetWorth"
+          "path": "packages/db/src/queries/transactions.ts",
+          "symbol": "insertTransactions"
         },
-        "modelAction": "ReadNetWorth"
+        "modelAction": "RunStatement"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/accounts.ts",
-          "symbol": "changeAccount"
+          "path": "packages/db/src/queries/transactions.ts",
+          "symbol": "updateTransactions"
         },
-        "modelAction": "ChangeFact"
+        "modelAction": "StateAmount"
       },
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "packages/db/src/queries/splits.ts",
+          "symbol": "replaceTransactionSplits"
         },
-        "modelAction": "AdmitImport"
+        "modelAction": "WriteSplit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/registry.ts",
+          "symbol": "createActivityRegistry"
+        },
+        "modelAction": "RegisterPosted"
       }
     ],
     "omitted": [
-      "The model holds no amount and no rate value. The hand-derived figure of B08-S4-FIGURE and B08-S4-ROUNDING hold them.",
-      "The model has no Space without a Base currency. A service test holds it.",
-      "The model has one Space. B08-S4-OTHER-SPACE and B08-S4-PERSONAS hold two Users.",
-      "The Doors, the CLI and the two surfaces run in their own tests.",
-      "The commits of B12/S1 (#563) and #602 are in this branch until they land. Their own records prove them, and this record only lists their paths."
+      "The model holds no amount and no date. The fixtures of @sumdoor/ledger/balances-fixtures hold them.",
+      "The constraint trigger is SQL. JudgeClear and JudgeSplit are its two halves, and pgTAP and B08-S5-HELD-RACE run it.",
+      "The roles, the Spaces and the order of the ids are in the insert tests.",
+      "The journey on /accounts runs in Playwright."
     ]
   },
   "model": {
-    "module": "formal/b08-net-worth/NetWorth.tla",
-    "config": "formal/b08-net-worth/NetWorth.cfg",
+    "module": "formal/b08-needs-review/NeedsReview.tla",
+    "config": "formal/b08-needs-review/NeedsReview.cfg",
     "dependencies": [],
-    "bounds": ["One Space, two Accounts and four facts for each Account."],
+    "bounds": [
+      "One Transaction, two writers of it, one call of two statements and two sections of the registry."
+    ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "MissingIsNeverCounted",
-      "NoTotalOfAnEmptySum",
-      "ReadyHidesNothing",
-      "ReasonStandsWithItsState",
-      "InsightsReadsContractsOnly"
+      "UnknownIsHeld",
+      "NoSplitOfAnUnknownAmount",
+      "BatchLandsWhole",
+      "PostedIsRegisteredOnce"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b08-net-worth/NetWorth.tla",
-    "action": "ReadNetWorth",
-    "original": "                counted |-> Priced,",
-    "replacement": "                counted |-> Enabled,",
-    "defect": "The total counts an Account whose balance or rate is missing.",
+    "file": "formal/b08-needs-review/NeedsReview.tla",
+    "action": "JudgeSplit",
+    "original": "  /\\ dividing = \"written\"\n  /\\ locker = \"none\"",
+    "replacement": "  /\\ dividing = \"written\"",
+    "defect": "The guard judges a new Split and does not wait for the lock of the Transaction.",
     "expect": {
       "kind": "invariant",
-      "name": "MissingIsNeverCounted"
+      "name": "NoSplitOfAnUnknownAmount"
     }
   },
   "limits": [
-    "The finite model holds the states, the reasons and the counted Accounts. It runs no SQL and holds no amount.",
-    "The pure, service, Door, boundary, component and Playwright tests give the implementation evidence."
+    "The finite model holds the states and the lock of one Transaction. It runs no SQL and holds no amount.",
+    "The pgTAP, race, query, service, pure and Playwright tests give the implementation evidence."
   ]
 }
