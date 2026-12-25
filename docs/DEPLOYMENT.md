@@ -245,7 +245,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 
 Rule: **no job that runs PR code holds a hosted credential.**
 
-- `check.yml` carries only `GITHUB_TOKEN`, `TURBO_*`, `NEXT_TELEMETRY_DISABLED` and `SUMDOOR_TODAY`, none of them a hosted credential.
+- `check.yml` carries only `GITHUB_TOKEN`, `TURBO_*`, `NEXT_TELEMETRY_DISABLED`, `STORYBOOK_DISABLE_TELEMETRY` and `SUMDOOR_TODAY`, none of them a hosted credential.
 - Production credentials live in the GitHub environments `production` and `screenshots`. Only workflow definitions from `main` use them: `production.yml`, including the `migrate` dispatch, and `screenshots-publish`.
 - `preview.yml` uses the `preview` environment, whose tokens reach branch databases and `sumdoor-api-pr-*` apps. It writes `supabase --experimental branches get <branch> -o env` to a temporary file, never to `$GITHUB_ENV`: that output also carries `POSTGRES_URL*`, the JWT secret and every `SUPABASE_<NAME>_KEY`, secret keys included. It keeps only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, masks them, and exports them as `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the step that runs `vercel build`; `--build-env` does nothing for a `--prebuilt` deploy ([R8](https://github.com/comonadhq/sumdoor/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)).
 
