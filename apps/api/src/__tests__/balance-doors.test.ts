@@ -593,6 +593,33 @@ describe("the writes that start a run", () => {
     });
   });
 
+  test("[control:B08-S3-ACTIVITY-ORDER] the Activity of a write comes before the Activity of the run that it starts", async () => {
+    await pinned(async () => {
+      const who = await person("activity-order");
+      const id = await insertAccount(who, { enabled: false });
+      const activityTypes = async () => {
+        const rows = await asServiceRole(
+          database,
+          sql`select type from public.activities where space_id = ${who.spaceId}
+            and type in ('valuation_anchored', 'account_updated', 'balances_snapshotted')
+            order by created_at`,
+        );
+        return rows.map(({ type }) => type);
+      };
+      const value = { id, date: SEEDED_TODAY, value: gbp(9), kind: "current_anchor" };
+      await call(who, "accounts.setValuation", value);
+      await call(who, "accounts.update", { id, enabled: true });
+      await call(who, "accounts.setValuation", { ...value, value: gbp(10) });
+      expect(await activityTypes()).toEqual([
+        "valuation_anchored",
+        "account_updated",
+        "balances_snapshotted",
+        "valuation_anchored",
+        "balances_snapshotted",
+      ]);
+    });
+  });
+
   test.each([
     ["east of UTC at 23:30 UTC", "Pacific/Kiritimati", "2026-10-31T23:30:00Z", "2026-11-01"],
     ["west of UTC at 00:30 UTC", "Pacific/Pago_Pago", "2026-10-31T00:30:00Z", "2026-10-31"],

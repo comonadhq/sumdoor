@@ -61,7 +61,8 @@
       "criterion": "B08-S3-EVENT",
       "controls": [
         "B08-S3-EVENT",
-        "B08-S3-TRIGGER-RUN"
+        "B08-S3-TRIGGER-RUN",
+        "B08-S3-ACTIVITY-ORDER"
       ]
     },
     {

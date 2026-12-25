@@ -79,15 +79,19 @@ async function inTransaction<R extends { readonly ok: boolean }>(
 ): Promise<R> {
   const failed: { result?: R } = {};
   const afterCommitCallbacks: AfterCommitCallback[] = [];
+  const jobTriggers: AfterCommitCallback[] = [];
   const onAfterCommit: OnAfterCommit = (callback) => {
     afterCommitCallbacks.push(callback);
+  };
+  const onJobTrigger: OnAfterCommit = (callback) => {
+    jobTriggers.push(callback);
   };
   const emitAfterCommit: EmitAfterCommit = (envelope, events) => {
     assertEmittable(envelope, events);
     onAfterCommit(() => emitCommitted(database, setup, { envelope, events }));
   };
   const triggerAfterCommit: TriggerAfterCommit = (id, payload, options) =>
-    jobDispatcherOf(database).triggerAfterCommit(onAfterCommit, id, payload, options);
+    jobDispatcherOf(database).triggerAfterCommit(onJobTrigger, id, payload, options);
   let committed: R;
   try {
     committed = await database.transaction(async (db) => {
@@ -106,7 +110,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
   if (committed.ok) {
     let firstError: unknown;
     let hasError = false;
-    for (const callback of afterCommitCallbacks) {
+    for (const callback of [...afterCommitCallbacks, ...jobTriggers]) {
       try {
         await callback();
       } catch (error) {
