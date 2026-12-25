@@ -3,6 +3,7 @@ export type DeployTarget = "trigger" | "api" | "dashboard" | "website" | "docs";
 export type DeployPipelineInput = {
   readonly filters: Readonly<Record<DeployTarget, readonly string[]>>;
   readonly transitivePackageDirs: Readonly<Record<DeployTarget, readonly string[]>>;
+  readonly triggerBundleAppFiles: readonly string[];
   readonly gatesWaitsForCheck: boolean;
   readonly websiteNeeds: readonly string[];
   readonly docsNeeds: readonly string[];
@@ -58,6 +59,12 @@ export function verifyDeployPipeline(input: DeployPipelineInput): DeployPipeline
       if (!coversDir(patterns, pkgDir)) {
         violations.push(`${target} filter misses transitive dependency ${pkgDir}`);
       }
+    }
+  }
+
+  for (const file of input.triggerBundleAppFiles) {
+    if (!input.filters.trigger.some((pattern) => new Bun.Glob(pattern).match(file))) {
+      violations.push(`trigger filter misses bundled file ${file}`);
     }
   }
 
