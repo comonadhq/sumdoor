@@ -504,6 +504,7 @@
       "The model holds no amount. The named cases of I7_balance_roll_forward and a pgTAP case hold the figures.",
       "The model has one Space. The cron test and the query tests hold two.",
       "The model has no write that rolls back. The control B08-S3-ROLLED-BACK holds it.",
+      "The model has no dispatch that fails after the commit of a write, because CommitWrite always adds a run. The Door then answers 503 with the write stored (DS-215), and the next write or the daily cron rolls the Space.",
       "The model has no second delivery of one run. The controls B08-S3-IDEMPOTENT and B08-S3-TRIGGER-RUN hold it.",
       "The Doors, the CLI and the seed run in their own tests. The model does not restate them."
     ]
