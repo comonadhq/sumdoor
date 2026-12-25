@@ -1523,7 +1523,7 @@ describe("forbidden-words", () => {
     );
   });
 
-  test("[control:S612-RULE-SPLIT] the glossary table reads as its 25 rows, and the team and Item rows with their words, case, scope and exemptions", () => {
+  test("[control:S612-RULE-SPLIT] the glossary table reads as its 25 rows, and the team, internal, excluded and Item rows with their words, case, scope and exemptions", () => {
     const glossary = tree.docs.get(GLOSSARY) ?? "";
     expect(RULES.length).toBe(25);
     expect(RULES[0]).toEqual({
