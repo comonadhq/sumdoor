@@ -24,6 +24,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
 
 import { connect } from "../test/database";
+import { deriveOwnerDatabaseUrl } from "../test/owner";
 import { bytea, ByteaError, byteaFromDriver } from "./bytea";
 import { fxRate, FxRateError } from "./fx-rate";
 import { jsonbValue } from "./jsonb";
@@ -106,7 +107,7 @@ let db: ReturnType<typeof drizzle>;
 let rdb: ReturnType<typeof drizzle<typeof relational>>;
 
 beforeAll(async () => {
-  client = await connect();
+  client = await connect(deriveOwnerDatabaseUrl());
   db = drizzle({ client });
   rdb = drizzle({ client, schema: relational });
   await client`
