@@ -10,6 +10,8 @@ import { useTranslations } from "next-intl";
 import type { Figure } from "./door-types";
 import type { MoneyFormat } from "./use-money-format";
 
+type ShownFigure = Extract<Figure, { state: "ready" }> | { readonly state: "not_available" };
+
 export function balanceDigitsAfterUnits(figure: Figure, format: MoneyFormat): number {
   if (figure.state !== "ready") return 0;
   const { amountMinor, currency } = figure.data;
@@ -23,12 +25,14 @@ export function MoneyOrNa({
   format,
   tone = "soft",
   trailingDigits,
+  className,
 }: {
-  readonly figure: Figure;
+  readonly figure: ShownFigure;
   readonly reason: string;
   readonly format: MoneyFormat;
   readonly tone?: "soft" | "quiet";
   readonly trailingDigits?: number;
+  readonly className?: string;
 }) {
   const t = useTranslations();
 
@@ -44,7 +48,7 @@ export function MoneyOrNa({
           t("ui.amount.signed", { amount, sign: sign === "minus" ? "minus" : "none" })
         }
         trailingDigits={trailingDigits}
-        className="text-foreground"
+        className={cn("text-foreground", className)}
       />
     );
   }

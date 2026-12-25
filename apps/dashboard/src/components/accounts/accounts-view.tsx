@@ -11,7 +11,9 @@ import { useSheet } from "../../hooks/use-sheet";
 import type { TableColumnSettings } from "../../lib/table-settings";
 import { useTRPC } from "../../trpc/client";
 import { AccountsTable } from "./accounts-table";
+import { HeaderPlace } from "./header-place";
 import { LoadFailed } from "./load-failed";
+import { NetWorthSummary } from "./net-worth-summary";
 import { ACCOUNT_PLACES } from "./registry";
 import { useMoneyFormat } from "./use-money-format";
 
@@ -78,6 +80,9 @@ export function AccountsView({
         {title}
         {addData}
       </div>
+      <HeaderPlace places={ACCOUNT_PLACES}>
+        <NetWorthSummary format={format} />
+      </HeaderPlace>
       <AccountsTable
         accounts={accounts.data.data}
         wallets={wallets.data.state === "ready" ? wallets.data.data : []}

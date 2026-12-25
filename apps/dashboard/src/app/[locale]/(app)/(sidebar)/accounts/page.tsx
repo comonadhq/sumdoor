@@ -5,6 +5,7 @@ import {
   ACCOUNTS_TABLE_ID,
 } from "../../../../../components/accounts/accounts-table-config";
 import { AccountsView } from "../../../../../components/accounts/accounts-view";
+import { NET_WORTH_INPUT } from "../../../../../components/accounts/net-worth-input";
 import { readTableSettings, TABLE_SETTINGS_COOKIE } from "../../../../../lib/table-settings";
 import { HydrateClient, prefetch, trpc } from "../../../../../trpc/server";
 
@@ -20,6 +21,7 @@ export default async function AccountsPage() {
     prefetch(trpc.wallets.list.queryOptions()),
     prefetch(trpc.accounts.kinds.queryOptions()),
     prefetch(trpc.profile.options.queryOptions()),
+    prefetch(trpc.reports.netWorth.queryOptions(NET_WORTH_INPUT)),
   ]);
   return (
     <HydrateClient>
