@@ -2,14 +2,14 @@ import { getTranslations } from "next-intl/server";
 
 import { AssistantInput } from "../../../../components/assistant-input";
 import { RealtimeBridge } from "../../../../components/realtime-bridge";
-import { WIDGET_REGISTRY } from "../../../../components/widgets/registry";
+import { resolveHomeWidgets } from "../../../../components/widgets/registry";
 import { WidgetSlot } from "../../../../components/widgets/slot";
 import { fetchProfile } from "../../../../trpc/server";
 import { SignedInEmail } from "../signed-in-email";
 
 export default async function HomePage() {
   const [t, profile] = await Promise.all([getTranslations(), fetchProfile()]);
-  const activeWidgets = WIDGET_REGISTRY.filter((widget) => widget.defaultOn);
+  const activeWidgets = resolveHomeWidgets().filter((widget) => widget.defaultOn);
 
   return (
     <div className="space-y-6 pb-20 md:pb-0">
