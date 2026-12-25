@@ -31,8 +31,8 @@ describe("restInput", () => {
       { status: ["posted"] },
     ],
     [
-      "a scalar takes its first value, coerced to its type",
-      { limit: ["5", "6"], archived: ["true"] },
+      "a scalar takes its one value, coerced to its type",
+      { limit: ["5"], archived: ["true"] },
       { limit: 5, archived: true },
     ],
     ["an object field is one JSON document", { filter: ['{"a":1}'] }, { filter: { a: 1 } }],
@@ -90,6 +90,125 @@ describe("restInput", () => {
       ok: true,
       input: { limit: 5, count: 7, where: { a: 1 } },
     });
+  });
+});
+
+describe("restInput with numbers and repeated parameters", () => {
+  const [figures] = buildRegistry(
+    router({
+      figures: privateProcedure
+        .meta({
+          rest: { method: "GET", path: "/figures/{position}", summary: "Figures" },
+          scope: "profile.read",
+        })
+        .input(
+          z.object({
+            position: z.int().optional(),
+            amountMinor: z.number().int().optional(),
+            coerced: z.coerce.number().int().optional(),
+            ratio: z.number().optional(),
+            years: z.array(z.int()).optional(),
+            tag: z.array(z.string()).optional(),
+            name: z.string().optional(),
+            archived: z.boolean().optional(),
+            filter: z.record(z.string(), z.number()).optional(),
+          }),
+        )
+        .query(() => null),
+    }),
+  );
+  if (figures === undefined) throw new Error("the figures door is not in the registry");
+
+  const NOT_AN_INTEGER = [
+    "0x10",
+    "0b11",
+    "0o10",
+    "1e3",
+    "9007199254740990.6",
+    "1.5",
+    "1.0",
+    "",
+    " 10 ",
+    "+5",
+    "NaN",
+    "Infinity",
+    "9007199254740992",
+    "9007199254740993",
+    "-9007199254740992",
+  ];
+  const INTEGER_REASON =
+    "the value is not a base-10 integer from -9007199254740991 to 9007199254740991";
+
+  test.each(NOT_AN_INTEGER)("an integer field refuses %p, naming the parameter", (raw) => {
+    expect([
+      restInput(figures, { ...NO_PARTS, query: { amountMinor: [raw] } }),
+      restInput(figures, { ...NO_PARTS, query: { coerced: [raw] } }),
+      restInput(figures, { ...NO_PARTS, query: { years: ["2026", raw] } }),
+      restInput(figures, { ...NO_PARTS, params: { position: raw } }),
+    ]).toEqual(
+      ["amountMinor", "coerced", "years", "position"].map((name) => ({
+        ok: false,
+        reason: `${name}: ${INTEGER_REASON}`,
+      })),
+    );
+  });
+
+  test.each([
+    ["0", 0],
+    ["-1", -1],
+    ["42", 42],
+    ["9007199254740991", 9007199254740991],
+    ["-9007199254740991", -9007199254740991],
+  ])("an integer field reads %p as %p", (raw, value) => {
+    const parts = {
+      params: { position: raw },
+      query: { amountMinor: [raw], years: [raw, raw] },
+      body: undefined,
+    };
+    expect(restInput(figures, parts)).toEqual({
+      ok: true,
+      input: { position: value, amountMinor: value, years: [value, value] },
+    });
+  });
+
+  test.each([
+    ["1.5", 1.5],
+    ["-0.25", -0.25],
+    ["42", 42],
+  ])("a decimal field reads %p as %p", (raw, value) => {
+    expect(restInput(figures, { ...NO_PARTS, query: { ratio: [raw] } })).toEqual({
+      ok: true,
+      input: { ratio: value },
+    });
+  });
+
+  test.each([
+    ...["0x10", "0b11", "0o10", "1e3", "", " 1.5 ", ".5", "1.", "NaN"].map((raw) => [raw, raw]),
+    ["400 digits, which overflow a number", "9".repeat(400)],
+  ])("a decimal field refuses %p, naming the parameter", (_case, raw) => {
+    expect(restInput(figures, { ...NO_PARTS, query: { ratio: [raw] } })).toEqual({
+      ok: false,
+      reason: "ratio: the value is not a decimal number",
+    });
+  });
+
+  test.each([
+    ["amountMinor", ["100", "200"]],
+    ["amountMinor", ["100", "100"]],
+    ["name", ["a", "b"]],
+    ["archived", ["true", "false"]],
+    ["filter", ['{"a":1}', '{"a":2}']],
+  ])("a repeated %s, which is not an array, is refused by name", (name, values) => {
+    expect(restInput(figures, { ...NO_PARTS, query: { [name]: values } })).toEqual({
+      ok: false,
+      reason: `${name}: the parameter is given more than once`,
+    });
+  });
+
+  test("a repeated array field keeps every value in order", () => {
+    expect(
+      restInput(figures, { ...NO_PARTS, query: { tag: ["a", "b"], years: ["2026", "2025"] } }),
+    ).toEqual({ ok: true, input: { tag: ["a", "b"], years: [2026, 2025] } });
   });
 });
 

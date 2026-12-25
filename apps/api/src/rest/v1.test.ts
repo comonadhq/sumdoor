@@ -124,12 +124,56 @@ describe("/v1 from the registry", () => {
   });
 
   test("a procedure that refuses its input answers 400 with the error body", async () => {
-    expect(await answer("/v1/things?limit=abc")).toEqual([
+    expect(await answer("/v1/things?archived=abc")).toEqual([
       400,
       {
         error: "Invalid input",
         code: "BAD_REQUEST",
-        reason: "limit: Invalid input: expected number, received string",
+        reason: "archived: Invalid input: expected boolean, received string",
+        requestId: "req-v1",
+      },
+    ]);
+  });
+
+  test.each([
+    "0x10",
+    "0b11",
+    "0o10",
+    "1e3",
+    "9007199254740990.6",
+    "1.5",
+    "",
+    " 10 ",
+    "NaN",
+    "Infinity",
+    "9007199254740993",
+  ])("the integer parameter limit=%p answers 400, naming it", async (raw) => {
+    expect(await answer(`/v1/things?${new URLSearchParams({ limit: raw })}`)).toEqual([
+      400,
+      {
+        error: "Invalid input",
+        code: "BAD_REQUEST",
+        reason:
+          "limit: the value is not a base-10 integer from -9007199254740991 to 9007199254740991",
+        requestId: "req-v1",
+      },
+    ]);
+  });
+
+  test.each([0, -1, 42, 9007199254740991, -9007199254740991])(
+    "the integer parameter limit=%p reaches the procedure",
+    async (limit) => {
+      expect(await answer(`/v1/things?limit=${limit}`)).toEqual([200, { limit }]);
+    },
+  );
+
+  test("a repeated scalar parameter answers 400, naming it", async () => {
+    expect(await answer("/v1/things?limit=10&limit=20")).toEqual([
+      400,
+      {
+        error: "Invalid input",
+        code: "BAD_REQUEST",
+        reason: "limit: the parameter is given more than once",
         requestId: "req-v1",
       },
     ]);
