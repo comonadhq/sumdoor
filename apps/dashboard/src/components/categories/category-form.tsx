@@ -33,7 +33,7 @@ export function CategoryForm({
   readonly initialName?: string;
   readonly nameRef?: Ref<HTMLInputElement>;
   readonly className?: string;
-  readonly onCreated?: (category: Category) => void;
+  readonly onCreated: (category: Category) => void;
   readonly onDone: () => void;
   readonly onCancel: () => void;
 }) {
@@ -42,7 +42,7 @@ export function CategoryForm({
   const trpc = useTRPC();
   const list = useQuery(trpc.categories.list.queryOptions());
   const createCategory = useMutation(
-    trpc.categories.create.mutationOptions({ onSuccess: (category) => onCreated?.(category) }),
+    trpc.categories.create.mutationOptions({ onSuccess: (category) => onCreated(category) }),
   );
 
   const [name, setName] = useState(initialName);

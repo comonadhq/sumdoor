@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useQueryState } from "nuqs";
 import { useCallback, useRef } from "react";
 
-import { categoryCreateParser } from "../../lib/search-params/categories";
+import { categoryCreateParser, categorySearchParser } from "../../lib/search-params/categories";
 
 export function useCreateSheet() {
   const router = useRouter();
   const [isOpen, setIsOpen] = useQueryState("new", categoryCreateParser);
+  const [, setQuery] = useQueryState("q", categorySearchParser);
   const hasOwnHistoryStep = useRef(false);
 
   const open = useCallback(() => {
@@ -18,9 +19,14 @@ export function useCreateSheet() {
 
   const close = useCallback(() => {
     if (hasOwnHistoryStep.current) router.back();
-    else void setIsOpen(null, { history: "replace" });
+    else void setIsOpen(null, { history: "replace", shallow: false });
     hasOwnHistoryStep.current = false;
   }, [router, setIsOpen]);
 
-  return { isOpen, open, close };
+  const clearSearch = useCallback(() => {
+    hasOwnHistoryStep.current = false;
+    void setQuery(null, { history: "replace", shallow: false });
+  }, [setQuery]);
+
+  return { isOpen, open, close, clearSearch };
 }

@@ -15,7 +15,7 @@ import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useQueryState } from "nuqs";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { categorySearchParser } from "../../lib/search-params/categories";
 import { useTRPC } from "../../trpc/client";
@@ -130,9 +130,21 @@ export function CategoriesEditor() {
   const trpc = useTRPC();
   const { data, error, refetch } = useQuery(trpc.categories.list.queryOptions());
   const createSheet = useCreateSheet();
+  const [query] = useQueryState("q", categorySearchParser);
+  const latestQuery = useRef(query);
+  useEffect(() => {
+    latestQuery.current = query;
+  }, [query]);
+  const editor = useRef<HTMLElement>(null);
+  const showCreated = (created: Category) => {
+    const isEditorOnPage = editor.current !== null;
+    if (isEditorOnPage && !searchCategories([created], latestQuery.current).has(created.id)) {
+      createSheet.clearSearch();
+    }
+  };
 
   return (
-    <section data-slot="categories-editor" className="space-y-6">
+    <section ref={editor} data-slot="categories-editor" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl space-y-1">
           <h2 className="text-base font-semibold tracking-tight">{t("editor.heading")}</h2>
@@ -174,6 +186,7 @@ export function CategoriesEditor() {
           </SheetHeader>
           <CategoryForm
             className="px-6 pb-6"
+            onCreated={showCreated}
             onDone={createSheet.close}
             onCancel={createSheet.close}
           />
