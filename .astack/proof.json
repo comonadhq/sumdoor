@@ -1,426 +1,243 @@
 {
   "version": 1,
-  "change": "B12/S3 switch of the Base currency: the recompute run, its children, its state table and its read contracts",
-  "base": "86406ac7ae8e4cc35a9e71fafb717d28a01c9a8b",
+  "change": "B12/S4 Doors fx_rates_get and fx_rates_convert: the read contracts of a rate and of a conversion, the four Doors, the attribution and the named tests",
+  "base": "a5e0d4c1be443953c5fbe4d58d8be4a6f7ea3dc2",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B12-S3-OWN-DATE",
+      "obligation": "B12-S4-RATE",
       "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
       ]
+    },
+    {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B12-S4-READ-BACK",
+      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B12-S4-ATTRIBUTION",
+      "modelRefs": ["NoFigureWithoutRate"]
     },
     {
       "path": "apps/api/package.json",
-      "obligation": "B12-S3-FAILURE-HOOK",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "obligation": "B12-S4-READ-BACK",
+      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B12-S4-ATTRIBUTION",
+      "modelRefs": ["NoFigureWithoutRate"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B12-S4-PERSONAS",
+      "modelRefs": ["ScopeBeforeRate"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B12-S4-ATTRIBUTION",
+      "modelRefs": ["NoFigureWithoutRate"]
+    },
+    {
+      "path": "apps/api/src/services/fx/__tests__/door-reads.test.ts",
+      "obligation": "B12-S4-DAY",
+      "modelRefs": ["NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/services/fx/__tests__/four-fx-doors.ts",
+      "obligation": "B12-S4-READ-BACK",
+      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
+    },
+    {
+      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
+      "obligation": "B12-S4-READ-BACK",
+      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
     },
     {
       "path": "apps/api/src/services/fx/__tests__/read-contracts.test.ts",
-      "obligation": "B12-S3-RUN-READ",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "obligation": "B12-S4-CONVERT",
+      "modelRefs": ["NoFigureWithoutRate", "OneOnlyIntoItself"]
+    },
+    {
+      "path": "apps/api/src/services/fx/door-reads.ts",
+      "obligation": "B12-S4-MISSING",
+      "modelRefs": ["NoFigureWithoutRate"]
     },
     {
       "path": "apps/api/src/services/fx/read-contracts.ts",
-      "obligation": "B12-S3-RUN-READ",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "obligation": "B12-S4-CONVERT",
+      "modelRefs": ["NoFigureWithoutRate", "OneOnlyIntoItself"]
     },
     {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B12-S3-FAILURE-HOOK",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B12-S4-PERSONAS",
+      "modelRefs": ["ScopeBeforeRate"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/base-currency-writers.test.ts",
-      "obligation": "B12-S3-ONE-WRITER",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "path": "apps/api/src/trpc/routers/fx.ts",
+      "obligation": "B12-S4-PERSONAS",
+      "modelRefs": ["ScopeBeforeRate"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/recompute-base-15k.test.ts",
-      "obligation": "B12-S3-15K-ROWS",
-      "modelRefs": ["RowsFollowSwitch"]
+      "path": "bun.lock",
+      "obligation": "B12-S4-READ-BACK",
+      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/recompute-base-races.test.ts",
-      "obligation": "B12-S3-SPACE-LOCK",
-      "modelRefs": ["RowsFollowSwitch", "SnapshotMatchesRow"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/recompute-base.test.ts",
-      "obligation": "B12-S3-FAILED-RUN",
-      "modelRefs": ["SwitchOnlyAtEnd", "RowsFollowSwitch"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/recompute-commits.ts",
-      "obligation": "B12-S3-SPACE-LOCK",
-      "modelRefs": ["RowsFollowSwitch", "SnapshotMatchesRow"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
-      "obligation": "B12-S3-FAILED-RUN",
-      "modelRefs": ["SwitchOnlyAtEnd", "RowsFollowSwitch"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B12-S3-ONE-ACTIVITY",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/fx.ts",
-      "obligation": "B12-S3-SPACE-LOCK",
-      "modelRefs": ["RowsFollowSwitch", "SnapshotMatchesRow"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/recompute-base-account.ts",
-      "obligation": "B12-S3-ROW-LOCK",
-      "modelRefs": ["SnapshotMatchesRow", "LockKeepsSnapshot"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/recompute-base.ts",
-      "obligation": "B12-S3-FAILED-RUN",
-      "modelRefs": ["SwitchOnlyAtEnd", "RowsFollowSwitch"]
-    },
-    {
-      "path": "apps/jobs/src/run-error.ts",
-      "obligation": "B12-S3-RUN-DATA",
-      "modelRefs": ["SnapshotMatchesRow"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/recompute-base-account.ts",
-      "obligation": "B12-S3-FAILURE-HOOK",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/recompute-base.test.ts",
-      "obligation": "B12-S3-FAILURE-HOOK",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/recompute-base.ts",
-      "obligation": "B12-S3-FAILURE-HOOK",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B12-S3-FAILURE-HOOK",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B12-S3-RUN-DATA",
-      "modelRefs": ["SnapshotMatchesRow"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B12-S3-OWN-DATE",
+      "path": "docs/RUNBOOK.md",
+      "obligation": "B12-S4-RATE",
       "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
-      ]
-    },
-    {
-      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
-      "obligation": "B12-S3-OWN-DATE",
-      "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
       ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B12-S3-OWN-DATE",
+      "obligation": "B12-S4-RATE",
       "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
       ]
     },
     {
       "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "B12-S3-OWN-DATE",
+      "obligation": "B12-S4-RATE",
       "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
       ]
     },
     {
       "path": "docs/product/blocks/B12.md",
-      "obligation": "B12-S3-OWN-DATE",
+      "obligation": "B12-S4-RATE",
       "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
       ]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B12-S3-ONE-ACTIVITY",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "docs/product/domain/model.md",
-      "obligation": "B12-S3-OWN-DATE",
+      "path": "docs/product/pending/alex-b12-s4-fx-doors-runbook.md",
+      "obligation": "B12-S4-RATE",
       "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
-      ]
-    },
-    {
-      "path": "docs/product/pending/alex-b12-s3-recompute-base.md",
-      "obligation": "B12-S3-OWN-DATE",
-      "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
-      ]
-    },
-    {
-      "path": "formal/b12-base-recompute/BaseRecompute.cfg",
-      "obligation": "B12-S3-OWN-DATE",
-      "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
-      ]
-    },
-    {
-      "path": "formal/b12-base-recompute/BaseRecompute.tla",
-      "obligation": "B12-S3-OWN-DATE",
-      "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
-      ]
-    },
-    {
-      "path": "formal/b12-base-recompute/contract.md",
-      "obligation": "B12-S3-OWN-DATE",
-      "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
       ]
     },
     {
       "path": "formal/b12-base-recompute/spec-drift.json",
-      "obligation": "B12-S3-OWN-DATE",
+      "obligation": "B12-S4-RATE",
+      "modelRefs": ["NoFigureWithoutRate"]
+    },
+    {
+      "path": "formal/b12-fx-doors/FxDoors.cfg",
+      "obligation": "B12-S4-RATE",
       "modelRefs": [
-        "RowsFollowSwitch",
-        "SnapshotMatchesRow",
-        "LockKeepsSnapshot",
-        "SwitchOnlyAtEnd"
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
       ]
     },
     {
-      "path": "packages/db/src/queries/base_currency_runs.test.ts",
-      "obligation": "B12-S3-STALE-RUN",
-      "modelRefs": ["FailedRunStaysFailed", "NoLateChild", "SwitchOnlyAtEnd"]
+      "path": "formal/b12-fx-doors/FxDoors.tla",
+      "obligation": "B12-S4-RATE",
+      "modelRefs": [
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
+      ]
     },
     {
-      "path": "packages/db/src/queries/base_currency_runs.ts",
-      "obligation": "B12-S3-STALE-RUN",
-      "modelRefs": ["FailedRunStaysFailed", "NoLateChild", "SwitchOnlyAtEnd"]
+      "path": "formal/b12-fx-doors/contract.md",
+      "obligation": "B12-S4-RATE",
+      "modelRefs": [
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
+      ]
     },
     {
-      "path": "packages/db/src/queries/base_currency_snapshots.test.ts",
-      "obligation": "B12-S3-LOCKED-ROWS",
-      "modelRefs": ["LockKeepsSnapshot", "RowsFollowSwitch"]
+      "path": "formal/b12-fx-doors/spec-drift.json",
+      "obligation": "B12-S4-RATE",
+      "modelRefs": [
+        "NoFigureWithoutRate",
+        "OneOnlyIntoItself",
+        "ScopeBeforeRate",
+        "NoRateAfterItsDay"
+      ]
     },
     {
-      "path": "packages/db/src/queries/base_currency_snapshots.ts",
-      "obligation": "B12-S3-LOCKED-ROWS",
-      "modelRefs": ["LockKeepsSnapshot", "RowsFollowSwitch"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B12-S4-ATTRIBUTION",
+      "modelRefs": ["NoFigureWithoutRate"]
     },
     {
-      "path": "packages/db/src/queries/space_base_currency.ts",
-      "obligation": "B12-S3-SPACE-LOCK",
-      "modelRefs": ["RowsFollowSwitch", "SnapshotMatchesRow"]
+      "path": "packages/cli/src/cli.ts",
+      "obligation": "B12-S4-ATTRIBUTION",
+      "modelRefs": ["NoFigureWithoutRate"]
     },
     {
-      "path": "packages/db/src/schema/accounts.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B12-S4-ATTRIBUTION",
+      "modelRefs": ["NoFigureWithoutRate"]
     },
     {
-      "path": "packages/db/src/schema/activities.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "path": "packages/ledger/src/fx/easter-weekend.test.ts",
+      "obligation": "B12-S4-EASTER",
+      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
     },
     {
-      "path": "packages/db/src/schema/balances.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "path": "packages/ledger/src/fx/rounding-spec.test.ts",
+      "obligation": "B12-S4-ROUNDING",
+      "modelRefs": ["NoFigureWithoutRate"]
     },
     {
-      "path": "packages/db/src/schema/base_currency_recompute.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/schema/currencies.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/schema/fx_rates.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/schema/import_batches.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/schema/markets.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/schema/transaction_details.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/schema/users.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B12-S3-ONE-ACTIVITY",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B12-S3-ONE-ACTIVITY",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B12-S3-FAILURE-HOOK",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B12-S3-FAILURE-HOOK",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B12-S3-FAILURE-HOOK",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261225003000_base_currency_recompute.sql",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261225003100_base_currency_run_progress.sql",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/27_base_currency_recompute.sql",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/28_base_currency_run_progress.sql",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/base_currency_runs.test.sql",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "tooling/ci/test-timings.json",
-      "obligation": "B12-S3-15K-ROWS",
-      "modelRefs": ["RowsFollowSwitch"]
-    },
-    {
-      "path": "tooling/stack/derive-schema.test.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
-    },
-    {
-      "path": "tooling/stack/derive-schema.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "path": "tooling/parity/report.md",
+      "obligation": "B12-S4-ATTRIBUTION",
+      "modelRefs": ["NoFigureWithoutRate"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/jobs/recompute-base.ts",
-      "symbol": "run"
+      "path": "apps/api/src/services/fx/read-contracts.ts",
+      "symbol": "convertOn"
     },
-    "terms": ["Base currency", "FX snapshot", "FX rate", "Effective date", "Locked fields"],
+    "terms": ["Base currency", "FX rate", "Minor units", "Door", "Scope"],
     "invariants": [
       {
-        "name": "RowsFollowSwitch",
-        "modelRef": "RowsFollowSwitch"
+        "name": "NoFigureWithoutRate",
+        "modelRef": "NoFigureWithoutRate"
       },
       {
-        "name": "SnapshotMatchesRow",
-        "modelRef": "SnapshotMatchesRow"
+        "name": "OneOnlyIntoItself",
+        "modelRef": "OneOnlyIntoItself"
       },
       {
-        "name": "LockKeepsSnapshot",
-        "modelRef": "LockKeepsSnapshot"
+        "name": "ScopeBeforeRate",
+        "modelRef": "ScopeBeforeRate"
       },
       {
-        "name": "SwitchOnlyAtEnd",
-        "modelRef": "SwitchOnlyAtEnd"
-      },
-      {
-        "name": "FailedRunStaysFailed",
-        "modelRef": "FailedRunStaysFailed"
-      },
-      {
-        "name": "NoLateChild",
-        "modelRef": "NoLateChild"
+        "name": "NoRateAfterItsDay",
+        "modelRef": "NoRateAfterItsDay"
       }
     ],
     "adrs": [
@@ -430,26 +247,18 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b12-base-recompute/spec-drift.json",
+      "matrix": "formal/b12-fx-doors/spec-drift.json",
       "criteria": [
-        "B12-S3-OWN-DATE",
-        "B12-S3-HIDDEN-ROWS",
-        "B12-S3-LOCKED-ROWS",
-        "B12-S3-ROW-LOCK",
-        "B12-S3-SPACE-LOCK",
-        "B12-S3-RUN-LOCK",
-        "B12-S3-RETRY-BESIDE",
-        "B12-S3-START-RULE",
-        "B12-S3-FAILED-RUN",
-        "B12-S3-FAILURE-HOOK",
-        "B12-S3-STALE-RUN",
-        "B12-S3-PROGRESS",
-        "B12-S3-ONE-ACTIVITY",
-        "B12-S3-RUN-DATA",
-        "B12-S3-RUN-READ",
-        "B12-S3-AGGREGATE",
-        "B12-S3-ONE-WRITER",
-        "B12-S3-15K-ROWS"
+        "B12-S4-RATE",
+        "B12-S4-CONVERT",
+        "B12-S4-DAY",
+        "B12-S4-READ-BACK",
+        "B12-S4-MISSING",
+        "B12-S4-REFUSED-INPUT",
+        "B12-S4-PERSONAS",
+        "B12-S4-ATTRIBUTION",
+        "B12-S4-ROUNDING",
+        "B12-S4-EASTER"
       ]
     }
   },
@@ -459,205 +268,175 @@
     },
     "objects": [
       {
-        "name": "BaseCurrencyRows",
+        "name": "Publication",
         "link": {
-          "path": "apps/api/src/services/fx/read-contracts.ts",
-          "symbol": "BaseCurrencyRows"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "Publication"
         }
       },
       {
-        "name": "Read",
+        "name": "RateDay",
         "link": {
-          "path": "packages/permissions/src/read.ts",
-          "symbol": "Read"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "RateDay"
         }
       }
     ],
     "arrows": [
       {
-        "name": "baseCurrencyRead",
-        "from": "BaseCurrencyRows",
-        "to": "Read",
+        "name": "rateDaysToWrite",
+        "from": "Publication",
+        "to": "RateDay",
         "link": {
-          "path": "apps/api/src/services/fx/read-contracts.ts",
-          "symbol": "baseCurrencyRead"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "rateDaysToWrite"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on the state, the figure, the reason and the detail.",
+    "equality": "Exact structural equality on the date, the provider and the rates of each day.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "baseCurrencyRead declares no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "baseCurrencyRead declares no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "baseCurrencyRead declares no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "baseCurrencyRead declares no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "baseCurrencyRead declares no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "baseCurrencyRead declares no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "baseCurrencyRead declares no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "baseCurrencyRead declares no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/fx/__tests__/read-contracts.test.ts"
+    "typedWitness": "packages/ledger/src/fx/easter-weekend.test.ts"
   },
   "abstraction": {
-    "hides": "The start rule, the children, the locks on the Space, the run and the rows, the last sweep and the end of a run that fails.",
+    "hides": "The rate read, the exponents, the day of a call with no date and the check of each currency code.",
     "callersKnow": [
-      "A Door mints the run id and starts the run after its own commit.",
-      "spaces.base_currency holds the earlier code until the run completes, and a failed run leaves it.",
-      "A transaction that changes an amount or a date calls holdBaseCurrency before it locks the row.",
-      "A run that a reader reads as failed never completes, so a caller can start the next run."
+      "A read is ready or not_available with missing_rate, and never partial.",
+      "rateDate can be before the day asked, and never after it.",
+      "convertOn throws a MoneyError with the code out_of_range when the converted amount is no safe integer.",
+      "rateOn and convertOn read no Space."
     ],
-    "deletionTest": "Without the run each caller repeats the sweep and the locks, and one of them can leave a row in the earlier Base currency after the switch.",
+    "deletionTest": "Without the two contracts each context joins fx_rates itself, and one of them can convert at 1:1 where a rate is missing.",
     "alternatives": [
       {
-        "name": "Convert the whole Space in one transaction",
-        "rejectedBecause": "15,000 rows take about 15 s, and each writer of the Space waits for that time."
+        "name": "Answer 400 for XXX",
+        "rejectedBecause": "currencies holds XXX, and the brief gives not_available with missing_rate for it."
       },
       {
-        "name": "Write the Base currency at the start of the run",
-        "rejectedBecause": "ADR 0012 D2 keeps the reports in the earlier Base currency until the run commits, and a failed run must change nothing."
+        "name": "Answer a rate of 1 for a missing rate",
+        "rejectedBecause": "I10 forbids it: a report would show a false figure."
       },
       {
-        "name": "Let a writer read the Base currency with no lock",
-        "rejectedBecause": "The writer can commit after the last transaction and leave its row in the earlier Base currency."
+        "name": "Let an amount that is too large answer 500",
+        "rejectedBecause": "The caller sent the amount, so the caller can correct it. A 500 reads as a defect of the API."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/queries/fx_snapshots.ts",
-          "symbol": "lockSnapshotInputs"
+          "path": "apps/api/src/services/fx/door-reads.ts",
+          "symbol": "readFxRate"
         },
-        "modelAction": "ChildLockRow"
+        "modelAction": "ResolveDay"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/fx.ts",
-          "symbol": "recomputeSnapshots"
+          "path": "apps/api/src/services/fx/read-contracts.ts",
+          "symbol": "convertOn"
         },
-        "modelAction": "ChildConvert"
+        "modelAction": "AnswerRate"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/fx.ts",
-          "symbol": "holdBaseCurrency"
+          "path": "apps/api/src/services/fx/read-contracts.ts",
+          "symbol": "rateOn"
         },
-        "modelAction": "WriterHoldSpace"
+        "modelAction": "AnswerMissing"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/fx.ts",
-          "symbol": "resnapshotTransactions"
+          "path": "apps/api/src/services/fx/rate-read.ts",
+          "symbol": "lookupRate"
         },
-        "modelAction": "WriterChangeRow"
+        "modelAction": "AnswerItself"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/space_base_currency.ts",
-          "symbol": "writeSpaceBaseCurrency"
+          "path": "apps/api/src/api/scope.ts",
+          "symbol": "requireScope"
         },
-        "modelAction": "SwitchSpace"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/recompute-base.ts",
-          "symbol": "endUnfinishedRun"
-        },
-        "modelAction": "FailRun"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/base_currency_runs.ts",
-          "symbol": "lockOpenBaseCurrencyRun"
-        },
-        "modelAction": "ChildLockRow"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/base_currency_runs.ts",
-          "symbol": "recordBaseCurrencyRunProgress"
-        },
-        "modelAction": "RecordProgress"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/base_currency_runs.ts",
-          "symbol": "latestBaseCurrencyRun"
-        },
-        "modelAction": "ReadRun"
+        "modelAction": "RefuseScope"
       }
     ],
     "omitted": [
-      "The model holds one row, one child and one writer. recompute-base.test.ts proves the Accounts, the chunks and the hidden rows.",
-      "The model has no missing rate. recompute-base.test.ts proves the four nulls.",
-      "The model has no count of rows. recompute-base.test.ts proves the progress of a second attempt."
+      "The model has no amount and no rounding. read-contracts.test.ts and rounding-spec.test.ts prove the figures.",
+      "The model has one Door. fx-doors.test.ts proves that the four Doors give one answer.",
+      "The model has no refused input. fx-doors.test.ts proves the 400 answers."
     ]
   },
   "model": {
-    "module": "formal/b12-base-recompute/BaseRecompute.tla",
-    "config": "formal/b12-base-recompute/BaseRecompute.cfg",
+    "module": "formal/b12-fx-doors/FxDoors.tla",
+    "config": "formal/b12-fx-doors/FxDoors.cfg",
     "dependencies": [],
     "bounds": [
-      "One Transaction with two versions of its amount and date, two currencies, one child, one writer, one lock of the User, one stale age and any number of runs that fail before one completes."
+      "Two days, EUR and two quoted currencies, each set of rates that a day can hold, and any number of calls, one at a time."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "RowsFollowSwitch",
-      "SnapshotMatchesRow",
-      "LockKeepsSnapshot",
-      "SwitchOnlyAtEnd",
-      "FailedRunStaysFailed",
-      "NoLateChild"
+      "NoFigureWithoutRate",
+      "OneOnlyIntoItself",
+      "ScopeBeforeRate",
+      "NoRateAfterItsDay"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b12-base-recompute/BaseRecompute.tla",
-    "action": "SwitchSpace",
-    "original": "  /\\ writer = \"idle\"\n",
+    "file": "formal/b12-fx-doors/FxDoors.tla",
+    "action": "AnswerRate",
+    "original": "  /\\ HasRate(from, LatestDay(day))\n",
     "replacement": "",
-    "defect": "A last transaction that does not wait for an open writer leaves a row in the earlier Base currency.",
+    "defect": "A Door that does not check the rate of the first currency gives a figure with no rate.",
     "expect": {
       "kind": "invariant",
-      "name": "RowsFollowSwitch"
+      "name": "NoFigureWithoutRate"
     }
   },
   "limits": [
-    "The finite model checks the order of a run, a child, a writer and a lock on one row. It does not run TypeScript, SQL or Trigger.dev.",
-    "recompute-base.test.ts, recompute-base-races.test.ts, read-contracts.test.ts and recompute-base.test.ts of apps/jobs give the implementation evidence.",
-    "No live Trigger.dev run proved the failure hook and the cancel hook, because DZ-100 defers the project."
+    "The finite model checks when a call can give a figure. It does not run TypeScript, SQL, HTTP or the CLI.",
+    "read-contracts.test.ts, door-reads.test.ts, fx-doors.test.ts, rounding-spec.test.ts and easter-weekend.test.ts give the implementation evidence.",
+    "No live run of fx.daily on Trigger.dev proved the steps of RUNBOOK §fx for production, because DZ-100 defers the project."
   ]
 }

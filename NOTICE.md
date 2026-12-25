@@ -114,7 +114,7 @@ Not counted: 92 platform-specific binary packages (`os`/`cpu`-restricted in `bun
 
 | Source | Terms | Used for | Obligation | Check at |
 |---|---|---|---|---|
-| ECB reference rates, through the Frankfurter service | ECB terms for the data; the service's own terms | `fx_rates` via `fx.daily` (D19; B04, extended in B12) | ECB attribution where rates are shown | B12 |
+| ECB reference rates, through the Frankfurter service | [ECB terms](https://www.ecb.europa.eu/services/disclaimer/html/index.en.html), read 2026-12-25: free use with an accurate copy, the ECB cited as the source and a statement when a figure is changed; a seller of documents that hold the data tells each buyer, before payment and at each access, that the ECB gives it free of charge. [Frankfurter terms](https://frankfurter.dev/license/), read 2026-12-25: software under MIT, no rights of its own over the rates, no warranty, and the terms of the ECB apply | `fx_rates` via `fx.daily` (D19; B04, extended in B12) | ECB attribution where rates are shown | B12/S4 (the two Doors) and each Block whose Door or screen gives a rate |
 | OSM Name Suggestion Index | BSD-3-Clause | Merchant directory seed (W5) | attribution | B32 |
 | Wikidata | CC0 | Merchant domains seed (W5) | — | B32 |
 | Natural Earth | public domain | 50m country boundaries for the trips map's Data-layer fallback, if the B28/S5 spike does not pick Google's `COUNTRY` boundaries layer | — | B28 |

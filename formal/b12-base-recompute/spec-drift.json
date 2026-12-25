@@ -121,5 +121,16 @@
       ]
     }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "B12-S4-RATE",
+      "kind": "shared",
+      "reason": "B12/S4 owns this control, and formal/b12-fx-doors/spec-drift.json links it."
+    },
+    {
+      "control": "B12-S4-CONVERT",
+      "kind": "shared",
+      "reason": "B12/S4 owns this control, and formal/b12-fx-doors/spec-drift.json links it."
+    }
+  ]
 }

@@ -13,6 +13,7 @@
 | i18n | copy locales: releasing one, the weekly review batch, legal-text updates (lands B35; DZ-86) |
 | resend | sending on `mail.sumdoor.com` (region, Apple relay, delivery events, suppressions) and inbound mail on `inbox.sumdoor.com` (R5) |
 | billing | Stripe: Price versions, refunds, Event replay, `comp`, VAT watch, route turn-off, a new sales market (DZ-79) |
+| fx | FX rates: the daily load, and how to run or re-run the backfill by hand (B12) |
 | prices | market-data vendor, held closes, backfill, manual fallback (DZ-80) |
 | merchants | Merchant takedown, erasure and retire (DZ-75) |
 | backup | backup and restore drill |
@@ -335,6 +336,55 @@ Hosted Stripe work is owner-only and happens in the live Dashboard or through th
 - **VAT watch:** Stripe Tax threshold monitoring; register and switch collection on for a jurisdiction before its threshold is crossed (T21).
 - **Route turn-off:** after `--disable` (§markets), confirm that the `plan_changing` notices went out (ADR 0019 D2) at least 30 days before each affected Connected renewal.
 - **Opening a sales market:** the `market-review` issue (§markets) → a `SALES_MARKETS` PR → `catalogue.ts --write` for its currency.
+
+## §fx — FX rates: the daily load and the backfill (B12, ADR 0012 D4)
+
+`fx.daily` runs each day at 17:30 in the time zone `Europe/Berlin`. Each run does three steps in this order.
+
+1. **Backfill.** The run reads the ECB's history file. It fills each currency whose stored history does not go back to the first date of that currency in the file.
+2. **Daily load.** The run reads the later publications through Frankfurter. It writes the rates of each date, up to its own date.
+3. **Carry.** For each day that the ECB skipped, it writes the last published rates with `provider = 'ecb-carry'`. It writes a weekend after its Friday has a publication. It writes a holiday after the next publication.
+
+The backfill has no task of its own. To run it or to run it again, run `fx.daily` by hand. A run only adds rows and never changes a stored row, so a second run is safe. After a run that adds a rate, `ledger.retry_snapshots` fills the Transactions that waited for one (I10).
+
+**When to run it by hand:**
+
+- after the first release that holds B12/S1
+- after a migration adds a code to `currencies`
+- after a failed run or a missed run
+- when a Door answers `missing_rate` for a currency and a day that the ECB published
+
+**In production**, after the owner makes the Trigger.dev project (`DZ-100`):
+
+1. Make sure that `SUMDOOR_CRONS_ENABLED` is `true` in the Trigger environment. With another value the run answers `fx.daily.skipped` and writes nothing.
+2. Make sure that no other run of `fx.daily` is open. Two runs at the same time can leave a gap in a currency with no stored rows (#570).
+3. In the Trigger.dev dashboard, open **Tasks**, open `fx.daily` and select **Test schedule**. Then select **Run test**. The timestamp fields do not change the run, which always uses today in UTC.
+4. Read the output. `backfilled` names each currency that the run filled. `written` and `carried` count the rows of the daily load. `backfillWritten` and `backfillCarried` count the rows of the backfill.
+
+**On a lane stack** there is no Trigger.dev environment. From the root of the worktree, this command runs the same body inline:
+
+```sh
+(cd apps/api && bun -e '
+import { createDatabase } from "@sumdoor/db";
+import { createJobDispatcher } from "./src/services/jobs/dispatch";
+const database = createDatabase(process.env.DATABASE_URL ?? "");
+await createJobDispatcher({ database, env: {} }).dispatchNow("fx.daily", {});
+await database.$client.end();
+')
+```
+
+The seed holds only the rates from 2025-10-31 to 2026-10-31, so the first run on a lane stack adds the history from 1999. `SUMDOOR_TODAY` sets the date of the run. To use another date, replace `{}` in the last argument with `{ date: "2026-11-02" }`. Before a full test run on that stack, reset it and seed it again.
+
+**Check the result** with this query. `latest` must be the last day with an ECB publication, and `earliest` the first date of the currency in the file:
+
+```sql
+select quote, min(date) as earliest, max(date) filter (where provider = 'ecb') as latest, count(*) as days
+from public.fx_rates group by quote order by quote;
+```
+
+**When a run fails,** its error names each currency or step that failed. The other currencies keep their rows. Correct the cause, then run it again. The next run writes only the rows that are not there. A wrong stored rate needs a correction by hand, and the owner must approve it first (§incident, data-fix policy).
+
+**Attribution.** A Door or a screen that gives a rate names the ECB as its source (`NOTICE.md` §2.3).
 
 ## §prices — market-data prices (B27, DZ-80)
 

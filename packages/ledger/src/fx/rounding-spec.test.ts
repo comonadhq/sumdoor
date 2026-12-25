@@ -45,7 +45,7 @@ const GOLDENS = `123457 JPY at 0.0047461293 is 58594 GBP
 987654321098 JPY at 0.0047461293 is 468753511163 GBP
 0 GBP at 210.6980091149 is 0 JPY`;
 
-test("the rounding spec: a published rate and one half-even rounding give the goldens (ADR 0003 D4)", () => {
+test("[control:B12-S4-ROUNDING] the rounding spec: a published rate and one half-even rounding give the goldens (ADR 0003 D4)", () => {
   const lines = CASES.map(([amountMinor, from, to]) => {
     const rate = pairRate({ baseRate: PUBLISHED[from].rate, quoteRate: PUBLISHED[to].rate });
     if (rate === null) throw new Error(`the publication holds no rate of ${from} in ${to}`);
