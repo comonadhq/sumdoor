@@ -27,7 +27,7 @@ test("a reason that the dashboard does not know gives the sentence of its code",
     refusedWith("CONFLICT", "undo_stale"),
     refusedWith("BAD_REQUEST", "the input could not be read"),
     refusedWith("FORBIDDEN"),
-    refusedWith("INTERNAL"),
+    refusedWith("SERVICE_UNAVAILABLE"),
   ]).toEqual([
     "categories.failure.refused",
     "categories.failure.refused",

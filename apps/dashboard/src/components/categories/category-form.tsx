@@ -82,7 +82,7 @@ export function CategoryForm({
       </div>
       <CategoryCombobox
         placement="sheet"
-        label={t("categories.create.parent")}
+        title={t("categories.create.parent")}
         placeholder={t("categories.create.noParent")}
         current={categories.find((category) => category.id === parentId) ?? null}
         clear={{ label: t("categories.create.noParent"), onClear: () => setParentId(null) }}

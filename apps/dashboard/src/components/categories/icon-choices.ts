@@ -24,7 +24,7 @@ export const ICON_CHOICES = [
   { icon: "shirt", key: "categories.icon.shirt" },
   { icon: "baby", key: "categories.icon.baby" },
   { icon: "paw-print", key: "categories.icon.paw" },
-  { icon: "graduation-cap", key: "categories.icon.graduation" },
+  { icon: "school", key: "categories.icon.school" },
   { icon: "book-open", key: "categories.icon.book" },
   { icon: "ticket", key: "categories.icon.ticket" },
   { icon: "gamepad-2", key: "categories.icon.gamepad" },

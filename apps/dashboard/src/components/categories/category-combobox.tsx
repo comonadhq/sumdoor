@@ -151,7 +151,7 @@ function CategoryOptions({
 
 export function CategoryCombobox({
   placement,
-  label,
+  title,
   placeholder,
   current,
   clear,
@@ -159,7 +159,7 @@ export function CategoryCombobox({
   onSelect,
 }: {
   readonly placement: CategoryPlacement;
-  readonly label: string;
+  readonly title: string;
   readonly placeholder: string;
   readonly current: CurrentCategory | null;
   readonly clear?: ClearChoice;
@@ -181,8 +181,8 @@ export function CategoryCombobox({
 
   return (
     <div className={placement === "sheet" ? "space-y-1.5" : "contents"}>
-      <Label id={`${id}-label`} htmlFor={`${id}-trigger`} className={style.label}>
-        {label}
+      <Label id={`${id}-title`} htmlFor={`${id}-trigger`} className={style.label}>
+        {title}
       </Label>
       <Popover
         open={open}
@@ -195,7 +195,7 @@ export function CategoryCombobox({
       >
         <PopoverTrigger
           id={`${id}-trigger`}
-          aria-labelledby={`${id}-label ${id}-value`}
+          aria-labelledby={`${id}-title ${id}-value`}
           data-placement={placement}
           className={style.trigger}
         >
@@ -212,7 +212,7 @@ export function CategoryCombobox({
           <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
         </PopoverTrigger>
         <PopoverContent
-          aria-label={label}
+          aria-label={title}
           align="start"
           collisionPadding={16}
           className="flex max-h-[min(var(--available-height),30rem)] w-80 max-w-(--available-width) flex-col overflow-hidden p-0"
