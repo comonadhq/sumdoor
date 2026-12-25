@@ -51,6 +51,7 @@ const PLACEMENTS = {
 
 const NO_CATEGORY = "no-category";
 const INDENT_PX = 16;
+const SEARCH_CHANGES: ReadonlySet<string> = new Set(["input-change", "imperative", "escape-key"]);
 
 type View =
   { readonly kind: "search" | "search-again" } | { readonly kind: "create"; readonly turn: number };
@@ -113,7 +114,7 @@ function CategoryOptions({
       onQueryChange={search}
       value={highlighted}
       onValueChange={(value, { reason }) => {
-        if (reason !== "input-change") setHighlighted(value);
+        if (!SEARCH_CHANGES.has(reason)) setHighlighted(value);
       }}
       filter={({ value }, text) =>
         value === NO_CATEGORY ? text.trim() === "" : find(text).has(value)
