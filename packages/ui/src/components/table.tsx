@@ -11,7 +11,6 @@ function Table({ className, containerLabel, ...props }: TableProps) {
   return (
     <div
       data-slot="table-container"
-      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- axe scrollable-region-focusable needs a tab stop
       tabIndex={0}
       role={name && "region"}
       aria-label={name}
