@@ -474,6 +474,28 @@ test.describe("the Category picker in the gallery", { tag: "@lane:b" }, () => {
     await expect(openedRow).toHaveText("picker-row-1");
   });
 
+  test("Cancel in the create form keeps the search, and Enter takes its match and not the parent", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(GALLERY);
+    const groceries = runPsql(
+      stack.dbUrl,
+      "SELECT id FROM public.categories WHERE space_id IS NULL AND slug = 'groceries'",
+    );
+    await cellTrigger(page, "picker-row-1").click();
+    const search = picker(page).getByRole("combobox");
+    await search.fill("groceries");
+    await picker(page).getByRole("button", { name: "New Category “groceries”" }).click();
+    await picker(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(search).toHaveValue("groceries");
+    await expect(search).toBeFocused();
+    await search.press("Enter");
+    await expect(page.getByTestId("picker-emitted-cell")).toHaveText(JSON.stringify([groceries]));
+    await expect(cellTrigger(page, "picker-row-1")).toHaveText("Groceries");
+  });
+
   test("the gallery shows none_yet, and axe finds no violation on it, in both themes", async ({
     page,
     mintedUser,

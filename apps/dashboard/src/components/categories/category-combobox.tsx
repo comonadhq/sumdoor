@@ -87,10 +87,12 @@ function CategoryOptions({
   const resting =
     categories.find(({ id }) => id === currentId)?.id ??
     (clear === undefined ? (categories[0]?.id ?? null) : NO_CATEGORY);
-  const [highlighted, setHighlighted] = useState(resting);
+  const highlightFor = (text: string) =>
+    text.trim() === "" ? resting : firstMatch(categories, find(text));
+  const [highlighted, setHighlighted] = useState(() => highlightFor(query));
   const search = (text: string) => {
     onQueryChange(text);
-    setHighlighted(text.trim() === "" ? resting : firstMatch(categories, find(text)));
+    setHighlighted(highlightFor(text));
   };
   return (
     <Command
