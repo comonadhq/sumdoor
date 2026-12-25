@@ -44,6 +44,25 @@ const factOf = (sheet: Locator, term: string) =>
 const rowOf = (page: Page, name: string) =>
   page.locator('[data-slot="data-table-row"]').filter({ hasText: name });
 
+const NONE_IN_USE = "No account is in use. Enable an account to count it in your net worth.";
+
+const netWorthOn = (page: Page) => page.locator('[data-slot="net-worth"]');
+
+const widgetOn = (page: Page) => page.locator('[data-widget-id="net_worth"]');
+
+function hatchOf(page: Page): Promise<number> {
+  return widgetOn(page)
+    .locator('[data-slot="net-worth-hatch"]')
+    .evaluate((hatch) => {
+      if (!getComputedStyle(hatch).backgroundImage.startsWith("repeating-linear-gradient")) {
+        throw new Error("the region before the start has no hatch");
+      }
+      const axis = hatch.parentElement;
+      if (axis === null) throw new Error("the hatch stands on no axis");
+      return hatch.getBoundingClientRect().width / axis.getBoundingClientRect().width;
+    });
+}
+
 async function createAccount(
   page: Page,
   { name, kind, currency }: { name: string; kind: string; currency: RegExp },
@@ -737,16 +756,168 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     ).toBe("Renamed|asset");
   });
 
+  test("a new Account kept by hand counts in the net worth once it has a balance, and both surfaces hatch the axis before its start", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts?sheet=account-create");
+    const sheet = sheetOf(page);
+    await sheet.getByRole("switch", { name: "Kept by hand" }).click();
+    await sheet.getByLabel("Opened on").fill("2026-05-01");
+    await createAccount(page, { name: "Everyday", kind: "Savings", currency: /\(GBP\)$/ });
+    await expect(netWorthOn(page)).toContainText("Not available");
+    await expect(netWorthOn(page)).not.toContainText("£");
+
+    await rowOf(page, "Everyday").getByTestId("account-open").click();
+    const form = sheet.locator('[data-slot="valuation-form"]');
+    await expect(form.getByLabel("Date")).toHaveValue(SEEDED_TODAY);
+    await form.getByLabel("Balance at the end of the day (GBP)").fill("1,250.75");
+    await form.getByRole("button", { name: "Save Valuation" }).click();
+    await expect(form.getByRole("status")).toHaveText("Valuation saved.");
+    await page.keyboard.press("Escape");
+    await expect(netWorthOn(page)).toContainText("£1,250.75");
+    await expect(netWorthOn(page)).toContainText(
+      "History before 1 May 2026 is incomplete — import a CSV to fill it",
+    );
+
+    await page.goto("/");
+    await expect(widgetOn(page)).toContainText("£1,250.75");
+    await expect(widgetOn(page)).toContainText("31 Oct 2025");
+    await expect(widgetOn(page)).toContainText("31 Oct 2026");
+    expect(await hatchOf(page)).toBeCloseTo(182 / 365, 2);
+    await expect(widgetOn(page).locator("svg")).toHaveCount(0);
+    expect((await widgetOn(page).boundingBox())?.height).toBe(280);
+    await widgetOn(page).getByText("Data table (1)").click();
+    await expect(widgetOn(page).getByRole("cell", { name: "2026-10-31" })).toBeVisible();
+
+    await widgetOn(page).getByRole("button", { name: "Import a CSV" }).click();
+    await expect(page).toHaveURL(/\/\?sheet=add-data$/);
+  });
+
+  test("an Account with no start of its history gives the undated banner, and the hatch stops at the earliest start that is set", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Dated", currentMinor: 100, historyFrom: "2026-03-01" });
+    addAccount(mintedUser.id, { name: "Undated", currentMinor: 250 });
+    await signInWithLink(stack, page, mintedUser.email);
+    const undated = "History is incomplete for some accounts — import a CSV to fill it";
+    await expect(widgetOn(page)).toContainText("£3.50");
+    await expect(widgetOn(page)).toContainText(undated);
+    expect(await hatchOf(page)).toBeCloseTo(121 / 365, 2);
+    await page.goto("/accounts");
+    await expect(netWorthOn(page)).toContainText(undated);
+
+    runPsql(
+      stack.dbUrl,
+      `UPDATE public.accounts SET enabled = false WHERE name = 'Dated' AND space_id =
+         (SELECT id FROM public.spaces WHERE owner_id = '${mintedUser.id}'::uuid);`,
+    );
+    await page.goto("/");
+    await expect(widgetOn(page)).toContainText("£2.50");
+    expect(await hatchOf(page)).toBe(1);
+  });
+
+  test("an Account with no balance or no rate stays out of the net worth, which says so and shows no 0", async ({
+    page,
+    mintedUser,
+  }) => {
+    const historyFrom = "2020-01-01";
+    addAccount(mintedUser.id, { name: "Known", currentMinor: 4_321, historyFrom });
+    addAccount(mintedUser.id, { name: "Unknown", historyFrom });
+    addAccount(mintedUser.id, {
+      name: "No rate",
+      currency: "KWD",
+      currentMinor: 9_000,
+      historyFrom,
+    });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    await expect(netWorthOn(page)).toContainText("£43.21");
+    await expect(netWorthOn(page)).toContainText("Partial");
+    await expect(netWorthOn(page)).toContainText(
+      "Some accounts are not in this figure, because their balance or its exchange rate is not known.",
+    );
+    await expect(netWorthOn(page)).not.toContainText("History");
+    await expect(netWorthOn(page).locator('[data-slot="amount"]')).toHaveCount(1);
+    await expect(rowOf(page, "Unknown")).toContainText("Not available");
+    await expect(rowOf(page, "Unknown")).not.toContainText("0");
+  });
+
+  test("Accounts that are all out of use give the sentence on both surfaces, with its action on Home only", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Closed", currentMinor: 100 });
+    runPsql(
+      stack.dbUrl,
+      `UPDATE public.accounts SET enabled = false WHERE space_id =
+         (SELECT id FROM public.spaces WHERE owner_id = '${mintedUser.id}'::uuid);`,
+    );
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    await expect(netWorthOn(page)).toHaveText(`Net worth${NONE_IN_USE}`);
+    await expect(netWorthOn(page).getByRole("link")).toHaveCount(0);
+    await expect(netWorthOn(page).getByRole("button")).toHaveCount(0);
+    await expect(rowOf(page, "Closed")).toContainText("Not in use");
+
+    await page.goto("/");
+    await expect(widgetOn(page)).toContainText(NONE_IN_USE);
+    await expect(widgetOn(page).locator('[data-slot="net-worth-axis"]')).toHaveCount(0);
+    await widgetOn(page).getByRole("link", { name: "Show accounts" }).click();
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
+
+  test("a Space with no Account keeps no_data on the page and gets the sentence on Home", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await expect(widgetOn(page)).toContainText(NONE_IN_USE);
+    await page.goto("/accounts");
+    await expect(page.locator('[data-slot="empty-state"][data-variant="no_data"]')).toBeVisible();
+    await expect(netWorthOn(page)).toHaveCount(0);
+  });
+
+  test("the browser asks for no net worth after hydration on the page or on Home", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+    await signInWithLink(stack, page, mintedUser.email);
+    const doors: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.includes("/trpc/")) doors.push(pathname);
+    });
+    for (const [path, shown] of [
+      ["/accounts", netWorthOn(page)],
+      ["/", widgetOn(page)],
+    ] as const) {
+      await page.goto(path);
+      await expect(shown).toContainText("£1.00");
+      await page.waitForLoadState("networkidle");
+    }
+    expect(doors).toEqual([]);
+    await page.goto("/accounts");
+    await page.getByTestId("account-open").click();
+    await sheetOf(page).getByRole("switch", { name: "In use" }).click();
+    await expect.poll(() => doors.join()).toContain("reports.netWorth");
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,
       mintedUser,
     }) => {
       const id = addAccount(mintedUser.id, { name: "Everyday" });
+      addAccount(mintedUser.id, { name: "Dated", currentMinor: 100, historyFrom: "2026-05-01" });
       await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
       await signInWithLink(stack, page, mintedUser.email);
       for (const [path, ready] of [
-        ["/accounts", '[data-slot="data-table-row"]'],
+        ["/", '[data-slot="net-worth-hatch"]'],
+        ["/accounts", '[data-slot="partial-banner"]'],
         [`/accounts?sheet=account&id=${id}`, '[data-slot="valuation-form"]'],
         ["/accounts?sheet=account-create", '[data-slot="account-create-sheet"] form'],
         ["/accounts?sheet=add-data", '[data-slot="add-data-sheet"]'],

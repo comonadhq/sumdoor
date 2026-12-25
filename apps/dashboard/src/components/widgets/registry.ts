@@ -69,6 +69,20 @@ export const WIDGET_PLACEHOLDERS: readonly WidgetDefinition[] = [
 export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   /* lane: spine */
   /* lane: A */
+  {
+    id: "net_worth",
+    titleKey: "shell.home.widgets.netWorth",
+    block: "B08",
+    door: "reports.netWorth",
+    input: { range: "1Y" },
+    render: () =>
+      import("../accounts/net-worth-widget").then(({ renderNetWorthWidget }) =>
+        renderNetWorthWidget(),
+      ),
+    defaultSpan: 4,
+    height: 280,
+    defaultOn: true,
+  },
   /* lane: B */
   /* lane: C */
 ];
