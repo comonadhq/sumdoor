@@ -18,6 +18,8 @@ import {
 } from "@sumdoor/jobs";
 import { logger } from "@trigger.dev/sdk";
 
+import { toRunDataError } from "./run-error";
+
 export type TriggerDatabase = Database;
 export type TriggerTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -126,6 +128,8 @@ export async function runTriggerAmbientBody<Output>(
         triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children, waiter),
       }),
     );
+  } catch (error) {
+    throw toRunDataError(error);
   } finally {
     await database.$client.end({ timeout: 1 });
   }
@@ -184,6 +188,8 @@ export async function runTriggerExplicitBody<Output>(
   });
   try {
     return await body(ctx);
+  } catch (error) {
+    throw toRunDataError(error);
   } finally {
     await database.$client.end({ timeout: 1 });
   }

@@ -209,6 +209,16 @@
       "modelRefs": ["SnapshotMatchesRow"]
     },
     {
+      "path": "apps/jobs/package.json",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "apps/jobs/src/run-error.ts",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
       "path": "apps/jobs/src/tasks/fx/daily.ts",
       "obligation": "B12-S2-RETRY-TRIGGER",
       "modelRefs": ["NoSnapshotWithoutRate"]
@@ -230,12 +240,17 @@
     },
     {
       "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B12-S2-JOB-EVENTS",
+      "obligation": "B12-S2-RUN-DATA",
       "modelRefs": ["SnapshotMatchesRow"]
     },
     {
       "path": "apps/jobs/src/trigger-context.ts",
-      "obligation": "B12-S2-JOB-EVENTS",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B12-S2-RUN-DATA",
       "modelRefs": ["SnapshotMatchesRow"]
     },
     {
@@ -312,6 +327,16 @@
       "path": "formal/b12-fx-snapshot/spec-drift.json",
       "obligation": "B12-S2-RATE-OR-NONE",
       "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
+    },
+    {
+      "path": "formal/t31-today-clock/spec-drift.json",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
     },
     {
       "path": "packages/cli/src/cli.test.ts",
@@ -420,7 +445,7 @@
     }
   ],
   "domain": {
-    "context": "Ledger \u2014 accounts, transactions, transfers, FX",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
       "path": "packages/ledger/src/fx/snapshot.ts",
@@ -458,6 +483,7 @@
         "B12-S2-UNCONVERTIBLE-ROW",
         "B12-S2-RETRY-TRIGGER",
         "B12-S2-JOB-EVENTS",
+        "B12-S2-RUN-DATA",
         "B12-S2-EMISSION-ENTRY"
       ]
     }
@@ -621,6 +647,6 @@
   },
   "limits": [
     "The finite model checks the order of a retry, a writer and a lock on one row. It does not run TypeScript, SQL or Trigger.dev.",
-    "snapshot.test.ts, fx.test.ts, retry-snapshots.test.ts and fx.daily.test.ts give the implementation evidence."
+    "snapshot.test.ts, fx.test.ts, retry-snapshots.test.ts, fx.daily.test.ts and trigger-context.test.ts give the implementation evidence."
   ]
 }

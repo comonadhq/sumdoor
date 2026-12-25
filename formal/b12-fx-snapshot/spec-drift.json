@@ -8,7 +8,8 @@
     "apps/api/src/services/ledger/__tests__/fx.test.ts",
     "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
     "apps/api/src/services/fx/__tests__/fx.daily.test.ts",
-    "tooling/boundaries.test.ts"
+    "tooling/boundaries.test.ts",
+    "apps/jobs/src/trigger-context.test.ts"
   ],
   "links": [
     {
@@ -60,6 +61,12 @@
       ]
     },
     {
+      "criterion": "B12-S2-RUN-DATA",
+      "controls": [
+        "B12-S2-RUN-DATA"
+      ]
+    },
+    {
       "criterion": "B12-S2-EMISSION-ENTRY",
       "controls": [
         "B12-S2-EMISSION-ENTRY"
@@ -91,6 +98,11 @@
       "control": "T31-FX-DAY",
       "kind": "shared",
       "reason": "The B12/S1 proof in formal/b12-fx-rates-history links this control for the day of a run."
+    },
+    {
+      "control": "T31-CRON-DAY",
+      "kind": "shared",
+      "reason": "The T31 proof in formal/t31-today-clock links this control. It covers the day of a cron run, not its errors."
     },
     {
       "control": "B07-S4-BOUNDARY-MONEY",

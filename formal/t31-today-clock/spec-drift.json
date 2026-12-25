@@ -62,6 +62,11 @@
       "control": "B12-S1-CURRENCY-FRONTIER",
       "kind": "shared",
       "reason": "The B12/S1 proof in formal/b12-fx-rates-history links this control. It covers the currencies of a run, not its day."
+    },
+    {
+      "control": "B12-S2-RUN-DATA",
+      "kind": "shared",
+      "reason": "The B12/S2 proof in formal/b12-fx-snapshot links this control. It covers the error of a failed run, not its day."
     }
   ]
 }
