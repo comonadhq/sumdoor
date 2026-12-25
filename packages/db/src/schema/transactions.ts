@@ -45,7 +45,7 @@ export const transactions = pgTable("transactions", {
   effectiveDate: date("effective_date")
     .notNull()
     .generatedAlwaysAs(sql`COALESCE(authorized_date, booked_date)`),
-  amountMinor: minorUnits("amount_minor").notNull(),
+  amountMinor: minorUnits("amount_minor"),
   currency: char("currency", { length: 3 }).notNull(),
   baseAmountMinor: minorUnits("base_amount_minor"),
   baseCurrency: char("base_currency", { length: 3 }),

@@ -40,7 +40,7 @@ export type TransactionFingerprint = string | null;
 
 export type FingerprintInput = {
   readonly accountId: string;
-  readonly amountMinor: number;
+  readonly amountMinor: number | null;
   readonly currency: string;
   readonly description: RawDescription | null | undefined;
 };
@@ -144,7 +144,7 @@ export function normaliseFingerprintDescription(
   return description.normalize("NFKC").toLowerCase().replace(WHITESPACE_OR_CONTROL, " ").trim();
 }
 
-/** Computes the tier-4 SHA-256 transaction fingerprint over accountId, amountMinor, currency and normalised description, or null when empty (ADR 0014 D3). */
+/** Computes the tier-4 SHA-256 transaction fingerprint over accountId, amountMinor, currency and normalised description, or null when the description is empty or the amount is null (ADR 0014 D3). */
 export function fingerprint(input: FingerprintInput): TransactionFingerprint {
   if (typeof input !== "object" || input === null) {
     throw new FingerprintError("invalid_input", "fingerprint: input must be an object");
@@ -152,7 +152,7 @@ export function fingerprint(input: FingerprintInput): TransactionFingerprint {
   if (typeof input.accountId !== "string" || !UUID_PATTERN.test(input.accountId)) {
     throw new FingerprintError("invalid_account_id", "fingerprint: accountId must be a UUID");
   }
-  if (!Number.isSafeInteger(input.amountMinor)) {
+  if (input.amountMinor !== null && !Number.isSafeInteger(input.amountMinor)) {
     throw new FingerprintError(
       "invalid_amount_minor",
       "fingerprint: amountMinor must be a safe integer",
@@ -175,7 +175,7 @@ export function fingerprint(input: FingerprintInput): TransactionFingerprint {
   }
 
   const normalisedDescription = normaliseFingerprintDescription(input.description);
-  if (normalisedDescription === "") {
+  if (normalisedDescription === "" || input.amountMinor === null) {
     return null;
   }
 

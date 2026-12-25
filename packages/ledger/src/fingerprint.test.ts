@@ -156,6 +156,28 @@ describe("[control:B07-S4-FINGERPRINT] normaliseFingerprintDescription and finge
     }
   });
 
+  test("[control:B08-S5-FINGERPRINT-NULL] gives null for a null amount, and still refuses its other malformed parts", () => {
+    const unknown = { accountId: ACCOUNT_A, amountMinor: null, currency: "GBP" };
+    for (const description of ["TESCO STORES 1234", "", null]) {
+      expect(fingerprint({ ...unknown, description })).toBeNull();
+    }
+    expectFingerprintError(
+      () => fingerprint({ ...unknown, accountId: "not-a-uuid", description: "shop" }),
+      "invalid_account_id",
+      ["not-a-uuid"],
+    );
+    expectFingerprintError(
+      () => fingerprint({ ...unknown, currency: "GB", description: "shop" }),
+      "invalid_currency",
+      ["shop"],
+    );
+    expectFingerprintError(
+      () => Reflect.apply(fingerprint, undefined, [{ ...unknown, amountMinor: undefined }]),
+      "invalid_amount_minor",
+      ["undefined"],
+    );
+  });
+
   test("matches node:crypto SHA-256 across padding boundaries, multi-byte UTF-8, zero, and safe-integer limits", () => {
     const paddingBoundaries: readonly {
       readonly description: string;
