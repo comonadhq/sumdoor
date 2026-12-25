@@ -41,6 +41,10 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
     includeCorrelationIdInKey: true,
     activities: [{ type: "balances_snapshotted", band: "audit", priority: 4 }],
   },
+  {
+    event: "transaction.posted",
+    activities: [{ type: "transactions_posted", band: "audit", priority: 4 }],
+  },
 ] as const satisfies readonly EventRegistration<LaneAActivityType>[];
 
 registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS);

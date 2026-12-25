@@ -319,7 +319,8 @@ select results_eq(
             ('private.sync_user_email()', ''),
             ('private.transaction_splits_category_lineage()', ''),
             ('private.transaction_splits_sum_guard()', ''),
-            ('private.transactions_category_lineage()', '') $$,
+            ('private.transactions_category_lineage()', ''),
+            ('private.transactions_unknown_amount_guard()', '') $$,
   'proacl: every private function names, beside its owner, exactly the roles its migration grants'
 );
 

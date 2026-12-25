@@ -22,6 +22,7 @@ export type SplitsQueryErrorCode =
   | "invalid_category_id"
   | "invalid_input"
   | "currency_mismatch"
+  | "amount_not_available"
   | "splits_sum_mismatch";
 
 export class SplitsQueryError extends RangeError {
@@ -331,6 +332,12 @@ export async function replaceTransactionSplits(
             "splits query: split currency must match its parent Transaction currency (I12)",
           );
         }
+      }
+      if (parent.amountMinor === null) {
+        throw new SplitsQueryError(
+          "amount_not_available",
+          "splits query: a Transaction whose amountMinor is not known holds no Split",
+        );
       }
       validateTransactionSplitsSum(
         parent.amountMinor,

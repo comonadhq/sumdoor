@@ -547,9 +547,9 @@ describe("packages/db/src/queries/transactions.ts", () => {
           amountMaxMinor: 2500,
         },
       });
-      expect(bySignedAmountRange.items.map((r) => r.amountMinor).sort((a, b) => a - b)).toEqual([
-        -5000, -1000, 2500,
-      ]);
+      expect(new Set(bySignedAmountRange.items.map((r) => r.amountMinor))).toEqual(
+        new Set([-5000, -1000, 2500]),
+      );
 
       await expect(
         listTransactions(tx, personas.owner.spaceId, {

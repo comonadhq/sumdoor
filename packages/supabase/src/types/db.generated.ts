@@ -891,7 +891,7 @@ export type Database = {
       transactions: {
         Row: {
           account_id: string
-          amount_minor: number
+          amount_minor: number | null
           authorized_date: string | null
           base_amount_minor: number | null
           base_currency: string | null
@@ -941,7 +941,7 @@ export type Database = {
         }
         Insert: {
           account_id: string
-          amount_minor: number
+          amount_minor?: number | null
           authorized_date?: string | null
           base_amount_minor?: number | null
           base_currency?: string | null
@@ -991,7 +991,7 @@ export type Database = {
         }
         Update: {
           account_id?: string
-          amount_minor?: number
+          amount_minor?: number | null
           authorized_date?: string | null
           base_amount_minor?: number | null
           base_currency?: string | null

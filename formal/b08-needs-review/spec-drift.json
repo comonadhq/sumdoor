@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b08-needs-review/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
+    "apps/api/src/services/ledger/__tests__/unknown-amount.test.ts",
+    "apps/api/src/services/ledger/events.test.ts",
+    "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
+    "packages/db/src/queries/splits.test.ts",
+    "packages/db/src/queries/transactions.insert.test.ts",
+    "packages/ledger/src/balances.test.ts",
+    "packages/ledger/src/fingerprint.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B08-S5-NULL-AMOUNT",
+      "controls": [
+        "B08-S5-HELD-ROW",
+        "B08-S5-HELD-UPDATE",
+        "B08-S5-HELD-SPLITS",
+        "B08-S5-HELD-RACE",
+        "B08-S5-FINGERPRINT-NULL"
+      ]
+    },
+    {
+      "criterion": "B08-S5-INSERT",
+      "controls": [
+        "B08-S5-INSERT-STATED",
+        "B08-S5-INSERT-ONE",
+        "B08-S5-INSERT-MANY",
+        "B08-S5-INSERT-ATOMIC",
+        "B08-S5-INSERT-SPACE",
+        "B08-S5-INSERT-SILENT"
+      ]
+    },
+    {
+      "criterion": "B08-S5-POSTED",
+      "controls": [
+        "B08-S5-POSTED-ONCE"
+      ]
+    },
+    {
+      "criterion": "B08-S5-I7",
+      "controls": [
+        "B08-S5-I7-FORWARD",
+        "B08-S5-I7-REVERSE",
+        "B08-S5-I7-RUN",
+        "B08-S5-I7-QUERIES"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B08-S3-RUN",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-IDEMPOTENT",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-EACH-KIND",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-CURRENT-ONLY",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-FED",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-HISTORY-MOVED",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-UNDONE",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-DISABLED",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-OUT-OF-ORDER",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-EVENT",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-FAILED-RUN",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-OVERFLOW",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-DATABASE-ERROR",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-SERIAL",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-ROW-LOCK",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-BURST",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-CRON-BATCHES",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-CRON",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S7-REGISTRY-CATALOGUE",
+      "kind": "shared",
+      "reason": "The B07/S7 proof in formal/b07-audit-band links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "kind": "shared",
+      "reason": "The B07/S7 proof in formal/b07-audit-band links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S7-ROLLBACK-ZERO-AUDIT",
+      "kind": "shared",
+      "reason": "The B07/S7 proof in formal/b07-audit-band links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S7-JOINED-COMMAND",
+      "kind": "shared",
+      "reason": "The B07/S7 proof in formal/b07-audit-band links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S7-DEDUP-CORRELATION",
+      "kind": "shared",
+      "reason": "The B07/S7 proof in formal/b07-audit-band links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S7-LOCKED-FIELDS-AUDIT",
+      "kind": "shared",
+      "reason": "The B07/S7 proof in formal/b07-audit-band links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S8-I7",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-FLOWS",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S6-SPLITS-I1",
+      "kind": "shared",
+      "reason": "The B07/S6 proof in formal/b07-queries-part2 links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S6-SPLITS-AGGREGATE-GUARD",
+      "kind": "shared",
+      "reason": "The B07/S6 proof in formal/b07-queries-part2 links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S6-SPLITS-ISOLATION",
+      "kind": "shared",
+      "reason": "The B07/S6 proof in formal/b07-queries-part2 links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-FORWARD",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-LIABILITY",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-REVERSE",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-ANCHORS",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-NO-ANCHOR",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-EARLY-VALUATION",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-REPORTED",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-EARLY-REPORTED",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-ZERO-ANCHOR",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-CONNECTION-ONLY",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-CONNECTION",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-NEGATIVE-ZERO",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-DATE",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-KEY",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S3-ROLL-END",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S4-FINGERPRINT",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change keeps its result."
+    }
+  ]
+}
