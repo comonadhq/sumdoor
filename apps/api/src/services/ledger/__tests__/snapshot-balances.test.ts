@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 
 import { accountBalancesDaily, accounts, transactions, valuations } from "@sumdoor/db/schema";
+import { VALUATION_KINDS, type ValuationKind } from "@sumdoor/db/vocabularies";
 import { snapshotKey } from "@sumdoor/ledger/balances";
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -39,7 +40,12 @@ type Space = {
   readonly dispatcher: ReturnType<typeof createJobDispatcher>;
   readonly open: (input?: AccountInput) => Promise<string>;
   readonly change: (accountId: string, change: AccountInput) => Promise<void>;
-  readonly value: (accountId: string, date: string, valueMinor: number) => Promise<void>;
+  readonly value: (
+    accountId: string,
+    date: string,
+    valueMinor: number,
+    kind?: ValuationKind,
+  ) => Promise<void>;
   readonly flow: (
     accountId: string,
     date: string,
@@ -106,7 +112,7 @@ async function inSpace(work: (space: Space) => Promise<void>): Promise<void> {
       change: async (accountId, change) => {
         await write((tx) => tx.update(accounts).set(change).where(eq(accounts.id, accountId)));
       },
-      value: async (accountId, date, valueMinor) => {
+      value: async (accountId, date, valueMinor, kind = "current_anchor") => {
         await write((tx) =>
           tx.insert(valuations).values({
             spaceId,
@@ -114,7 +120,7 @@ async function inSpace(work: (space: Space) => Promise<void>): Promise<void> {
             date,
             valueMinor,
             currency: "GBP",
-            kind: "current_anchor",
+            kind,
           }),
         );
       },
@@ -274,6 +280,21 @@ describe("one run of ledger.snapshot_balances", () => {
       expect(await space.current(id)).toBe(200);
     });
   });
+
+  test.each(VALUATION_KINDS)(
+    "[control:B08-S3-EACH-KIND] a Valuation of kind %s anchors the Daily balance of its day",
+    async (kind) => {
+      await inSpace(async (space) => {
+        const id = await space.open({ historyCompleteFrom: "2026-10-04" });
+        await space.value(id, "2026-10-04", 70, kind);
+        await space.roll();
+        expect(await space.days(id)).toEqual([
+          ["10-04", 70, "valuation"],
+          ["10-05", 70, "derived"],
+        ]);
+      });
+    },
+  );
 
   test("[control:B08-S3-CURRENT-ONLY] derives backwards from the current balance of an Account with no Valuation, and leaves that balance", async () => {
     await inSpace(async (space) => {
@@ -556,14 +577,24 @@ describe("a run that fails", () => {
 });
 
 describe("two runs of one Space at once", () => {
-  test("[control:B08-S3-SERIAL] the second waits for the first and sees its writes", async () => {
+  test("[control:B08-S3-SERIAL] the second waits for the first and sees an Account that the first transaction added", async () => {
     await inSpace(async (space) => {
-      const id = await space.open();
-      await space.value(id, START, 100);
+      const { spaceId } = space;
+      const accountId = crypto.randomUUID();
       const order: string[] = [];
       const firstHolds = Promise.withResolvers<void>();
       const first = asService(database, "read write", async (tx) => {
-        await snapshotSpace(tx, space.spaceId, TODAY);
+        await snapshotSpace(tx, spaceId, TODAY);
+        await tx.insert(accounts).values({
+          id: accountId,
+          spaceId,
+          name: "Added",
+          kind: "savings",
+          classification: "asset",
+          currency: "GBP",
+          currentMinor: 100,
+          historyCompleteFrom: START,
+        });
         firstHolds.resolve();
         await Bun.sleep(150);
         order.push("first ends");
@@ -572,8 +603,7 @@ describe("two runs of one Space at once", () => {
       const second = space.roll().then(() => order.push("second ends"));
       await Promise.all([first, second]);
       expect(order).toEqual(["first ends", "second ends"]);
-      expect(await space.days(id)).toHaveLength(5);
-      expect(await space.activities()).toEqual([]);
+      expect(await space.days(accountId)).toHaveLength(5);
     });
   });
 });
