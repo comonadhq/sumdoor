@@ -17,7 +17,6 @@ import { useTranslations } from "next-intl";
 import { useQueryState } from "nuqs";
 import { useMemo, useRef } from "react";
 
-import { useCreateSheet } from "../../hooks/use-create-sheet";
 import { categorySearchParser } from "../../lib/search-params/categories";
 import { useTRPC } from "../../trpc/client";
 import { CategoryForm } from "./category-form";
@@ -28,6 +27,7 @@ import { FailureNote } from "./failure-note";
 import { FlowTypeChip } from "./flow-type-chip";
 import { FlowTypeField } from "./flow-type-field";
 import { CategoriesNoneYet } from "./none-yet";
+import { useCreateSheet } from "./use-create-sheet";
 
 const INDENT_PX = 20;
 

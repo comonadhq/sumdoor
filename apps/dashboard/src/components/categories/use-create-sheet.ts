@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useQueryState } from "nuqs";
 import { useCallback, useRef } from "react";
 
-import { categoryCreateParser } from "../lib/search-params/categories";
+import { categoryCreateParser } from "../../lib/search-params/categories";
 
 export function useCreateSheet() {
   const router = useRouter();
