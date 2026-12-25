@@ -11,6 +11,7 @@ import {
   CommandSeparator as UiCommandSeparator,
   CommandShortcut as UiCommandShortcut,
 } from "@ui-sdk/react/command";
+import { fuzzyScore } from "@ui-sdk/react/text-match";
 import type * as React from "react";
 
 import { useUiLabels } from "../labels";
@@ -35,19 +36,46 @@ function Command({ className, ...props }: CommandProps) {
   );
 }
 
+type CommandFilterItem = {
+  readonly value: string;
+  readonly label: string;
+  readonly keywords?: readonly string[];
+};
+
+function fuzzyCommandFilter(item: CommandFilterItem, query: string): number {
+  let best = fuzzyScore(item.label, query);
+  if (item.keywords !== undefined) {
+    for (const keyword of item.keywords) {
+      const score = fuzzyScore(keyword, query) * 0.95;
+      if (score > best) best = score;
+    }
+  }
+  return best;
+}
+
 function CommandDialog({
   title,
   description,
   children,
   className,
   showCloseButton = true,
+  query,
+  onQueryChange,
+  pages,
+  onPagesChange,
+  filter,
+  status,
   ...props
-}: React.ComponentProps<typeof Dialog> & {
-  title?: string;
-  description?: string;
-  className?: string;
-  showCloseButton?: boolean;
-}) {
+}: React.ComponentProps<typeof Dialog> &
+  Pick<
+    CommandProps,
+    "query" | "onQueryChange" | "pages" | "onPagesChange" | "filter" | "status"
+  > & {
+    title?: string;
+    description?: string;
+    className?: string;
+    showCloseButton?: boolean;
+  }) {
   const labels = useUiLabels();
   return (
     <Dialog {...props}>
@@ -59,7 +87,15 @@ function CommandDialog({
           <DialogTitle>{title ?? labels.commandTitle}</DialogTitle>
           <DialogDescription>{description ?? labels.commandDescription}</DialogDescription>
         </DialogHeader>
-        <Command className="**:data-[slot=command-input-wrapper]:h-12 **:data-[slot=command-input]:h-12 **:data-[slot=command-item]:px-2 **:data-[slot=command-item]:py-3">
+        <Command
+          query={query}
+          onQueryChange={onQueryChange}
+          pages={pages}
+          onPagesChange={onPagesChange}
+          filter={filter}
+          status={status}
+          className="**:data-[slot=command-input-wrapper]:h-12 **:data-[slot=command-input]:h-12 **:data-[slot=command-item]:px-2 **:data-[slot=command-item]:py-3"
+        >
           {children}
         </Command>
       </DialogContent>
@@ -110,13 +146,20 @@ type CommandEmptyProps = Omit<React.ComponentProps<typeof UiCommandEmpty>, "clas
   className?: string;
 };
 
-function CommandEmpty({ className, ...props }: CommandEmptyProps) {
+function CommandEmpty({ className, children, ...props }: CommandEmptyProps) {
   return (
     <UiCommandEmpty
       data-slot="command-empty"
-      className={cn("text-center text-muted-foreground text-sm data-empty:py-6", className)}
+      className={cn(
+        "text-center text-muted-foreground text-sm data-empty:not-data-loading:py-6",
+        className,
+      )}
       {...props}
-    />
+    >
+      {typeof children === "function"
+        ? children
+        : (state) => (state.empty && !state.loading ? children : null)}
+    </UiCommandEmpty>
   );
 }
 
@@ -204,4 +247,6 @@ export {
   CommandList,
   CommandSeparator,
   CommandShortcut,
+  fuzzyCommandFilter,
+  type CommandFilterItem,
 };
