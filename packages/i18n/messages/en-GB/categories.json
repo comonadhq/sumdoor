@@ -4,7 +4,47 @@
     "deleted": "Category deleted",
     "updated": "Category updated"
   },
+  "colour": {
+    "blue": "Blue",
+    "green": "Green",
+    "grey": "Grey",
+    "lime": "Lime",
+    "ochre": "Ochre",
+    "purple": "Purple",
+    "red": "Red",
+    "teal": "Teal"
+  },
+  "create": {
+    "cancel": "Cancel",
+    "colour": "Colour",
+    "icon": "Icon",
+    "name": "Name",
+    "noParent": "No parent",
+    "open": "New Category",
+    "openNamed": "New Category “{name}”",
+    "parent": "Parent Category",
+    "save": "Create Category",
+    "saving": "Creating...",
+    "title": "New Category"
+  },
   "deleteEffect": "Deletes the Category “{name}”. No other Category, Transaction or Split uses it.",
+  "empty": {
+    "clearSearch": "Clear search",
+    "noMatch": "No Category matches this search",
+    "noneYet": "No Categories yet. Create one to sort your Transactions."
+  },
+  "failure": {
+    "gone": "This Category is no longer in your Space. Reload the page.",
+    "name": "Sumdoor cannot use this name. Type a shorter name with letters or numbers.",
+    "nameTaken": "This place already has a Category with this name. Type another name.",
+    "notLoaded": "Sumdoor could not load the Categories.",
+    "notSaved": "Sumdoor could not save this change. Try again.",
+    "parent": "The parent Category is not available. Choose another parent.",
+    "refused": "Sumdoor cannot save these values. Change them and try again.",
+    "retry": "Retry",
+    "signedOut": "You are signed out. Sign in, then try again.",
+    "tooMany": "Too many requests. Wait a minute, then try again."
+  },
   "flowType": {
     "discretionaryIrregular": "Discretionary irregular",
     "essentialRegular": "Essential regular",
@@ -15,5 +55,50 @@
     "savingsInvestment": "Savings & investing",
     "transfer": "Transfer",
     "uncategorised": "Uncategorised"
+  },
+  "icon": {
+    "baby": "Baby",
+    "banknote": "Banknote",
+    "basket": "Basket",
+    "book": "Book",
+    "briefcase": "Briefcase",
+    "bus": "Bus",
+    "car": "Car",
+    "cutlery": "Cutlery",
+    "dumbbell": "Dumbbell",
+    "fuel": "Fuel pump",
+    "gamepad": "Game controller",
+    "gift": "Gift",
+    "graduation": "Graduation cap",
+    "health": "Heartbeat",
+    "house": "House",
+    "key": "Key",
+    "laptop": "Laptop",
+    "paw": "Paw print",
+    "piggyBank": "Piggy bank",
+    "pill": "Pill",
+    "plane": "Plane",
+    "power": "Lightning bolt",
+    "receipt": "Receipt",
+    "scissors": "Scissors",
+    "shirt": "Shirt",
+    "shoppingBag": "Shopping bag",
+    "spanner": "Spanner",
+    "ticket": "Ticket",
+    "train": "Train",
+    "umbrella": "Umbrella",
+    "wifi": "Wi-Fi",
+    "wine": "Wine glass"
+  },
+  "loading": "Loading Categories",
+  "picker": {
+    "current": "Current Category",
+    "label": "Category",
+    "placeholder": "Choose a Category",
+    "searchLabel": "Search Categories",
+    "searchPlaceholder": "Search Categories..."
+  },
+  "tree": {
+    "under": "in {parent}"
   }
 }

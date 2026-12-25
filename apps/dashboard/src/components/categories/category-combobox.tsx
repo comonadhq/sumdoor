@@ -1,0 +1,305 @@
+"use client";
+
+import { Button, buttonVariants } from "@sumdoor/ui/components/button";
+import {
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@sumdoor/ui/components/command";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
+import { CheckIcon, ChevronDownIcon, PlusIcon } from "@sumdoor/ui/components/icons";
+import { Label } from "@sumdoor/ui/components/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/popover";
+import { Skeleton } from "@sumdoor/ui/components/skeleton";
+import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import { type ReactNode, useId, useMemo, useState } from "react";
+
+import { useTRPC } from "../../trpc/client";
+import { CategoryMark } from "./category-mark";
+import { categoryNodes, categorySearch, firstMatch } from "./category-tree";
+import type { Category, CurrentCategory } from "./door-types";
+import { FailureNote } from "./failure-note";
+import { CategoriesNoneYet } from "./none-yet";
+
+export type CategoryPlacement = "sheet" | "bulk" | "cell";
+
+const PLACEMENTS = {
+  sheet: {
+    label: "",
+    trigger: cn(
+      buttonVariants({ variant: "outline" }),
+      "w-full justify-between border-input px-3 font-normal",
+    ),
+  },
+  bulk: { label: "sr-only", trigger: buttonVariants({ variant: "outline", size: "sm" }) },
+  cell: {
+    label: "sr-only",
+    trigger: cn(
+      buttonVariants({ variant: "ghost", size: "sm" }),
+      "-mx-2 w-[calc(100%+1rem)] justify-between px-2 font-normal",
+      focusRingInset,
+    ),
+  },
+} as const satisfies Record<
+  CategoryPlacement,
+  { readonly label: string; readonly trigger: string }
+>;
+
+const NO_CATEGORY = "no-category";
+const INDENT_PX = 16;
+
+type View = "search" | "create" | "search-again";
+
+const focusOnMount = (node: HTMLElement | null) => node?.focus();
+
+type ClearChoice = { readonly label: string; readonly onClear: () => void };
+
+export type CreateView = (view: {
+  readonly initialName: string;
+  readonly onCreated: (categoryId: string) => void;
+  readonly onCancel: () => void;
+}) => ReactNode;
+
+function CategoryOptions({
+  categories,
+  currentId,
+  query,
+  onQueryChange,
+  focusesSearch,
+  clear,
+  onChoose,
+}: {
+  readonly categories: readonly Category[];
+  readonly currentId: string | null;
+  readonly query: string;
+  readonly onQueryChange: (query: string) => void;
+  readonly focusesSearch: boolean;
+  readonly clear?: ClearChoice;
+  readonly onChoose: (categoryId: string | null) => void;
+}) {
+  const t = useTranslations("categories");
+  const nodes = useMemo(() => categoryNodes(categories), [categories]);
+  const find = useMemo(() => categorySearch(categories), [categories]);
+  const resting =
+    categories.find(({ id }) => id === currentId)?.id ??
+    (clear === undefined ? (categories[0]?.id ?? null) : NO_CATEGORY);
+  const [highlighted, setHighlighted] = useState(resting);
+  const search = (text: string) => {
+    onQueryChange(text);
+    setHighlighted(text.trim() === "" ? resting : firstMatch(categories, find(text)));
+  };
+  return (
+    <Command
+      className="min-h-0 flex-1"
+      query={query}
+      onQueryChange={search}
+      value={highlighted}
+      onValueChange={(value, { reason }) => {
+        if (reason !== "input-change") setHighlighted(value);
+      }}
+      filter={({ value }, text) =>
+        value === NO_CATEGORY ? text.trim() === "" : find(text).has(value)
+      }
+      onAction={(value) => onChoose(value === NO_CATEGORY ? null : value)}
+    >
+      <CommandInput
+        ref={focusesSearch ? focusOnMount : undefined}
+        aria-label={t("picker.searchLabel")}
+        placeholder={t("picker.searchPlaceholder")}
+      />
+      <CommandEmpty className="data-empty:p-2">
+        <EmptyState
+          variant="no_match"
+          title={t("empty.noMatch")}
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={() => search("")}>
+              {t("empty.clearSearch")}
+            </Button>
+          }
+        />
+      </CommandEmpty>
+      <CommandList className="min-h-0 p-1">
+        {clear === undefined ? null : <CommandItem value={NO_CATEGORY}>{clear.label}</CommandItem>}
+        {nodes.map(({ category, depth, parentName }) => (
+          <CommandItem
+            key={category.id}
+            value={category.id}
+            label={category.name}
+            style={{ paddingInlineStart: 8 + depth * INDENT_PX }}
+          >
+            <CategoryMark icon={category.icon} colour={category.colour} />
+            <span className="min-w-0 flex-1 wrap-anywhere">{category.name}</span>
+            {parentName === null ? null : (
+              <span className="sr-only"> {t("tree.under", { parent: parentName })}</span>
+            )}
+            {category.id === currentId ? (
+              <>
+                <CheckIcon aria-hidden="true" />
+                <span className="sr-only"> {t("picker.current")}</span>
+              </>
+            ) : null}
+          </CommandItem>
+        ))}
+      </CommandList>
+    </Command>
+  );
+}
+
+export function CategoryCombobox({
+  placement,
+  label,
+  placeholder,
+  current,
+  clear,
+  create,
+  onSelect,
+}: {
+  readonly placement: CategoryPlacement;
+  readonly label: string;
+  readonly placeholder: string;
+  readonly current: CurrentCategory | null;
+  readonly clear?: ClearChoice;
+  readonly create?: CreateView;
+  readonly onSelect: (categoryId: string) => void;
+}) {
+  const t = useTranslations("categories");
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<View>("search");
+  const [query, setQuery] = useState("");
+  const style = PLACEMENTS[placement];
+
+  const choose = (categoryId: string | null) => {
+    setOpen(false);
+    if (categoryId === null) clear?.onClear();
+    else onSelect(categoryId);
+  };
+
+  return (
+    <div className={placement === "sheet" ? "space-y-1.5" : "contents"}>
+      <Label id={`${id}-label`} htmlFor={`${id}-trigger`} className={style.label}>
+        {label}
+      </Label>
+      <Popover
+        open={open}
+        onOpenChange={setOpen}
+        onOpenChangeComplete={(isOpen) => {
+          if (isOpen) return;
+          setView("search");
+          setQuery("");
+        }}
+      >
+        <PopoverTrigger
+          id={`${id}-trigger`}
+          aria-labelledby={`${id}-label ${id}-value`}
+          data-placement={placement}
+          className={style.trigger}
+        >
+          <span id={`${id}-value`} className="flex min-w-0 items-center gap-2">
+            {current === null ? (
+              <span className="truncate text-muted-foreground">{placeholder}</span>
+            ) : (
+              <>
+                <CategoryMark icon={current.icon} colour={current.colour} />
+                <span className="truncate">{current.name}</span>
+              </>
+            )}
+          </span>
+          <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
+        </PopoverTrigger>
+        <PopoverContent
+          aria-label={label}
+          align="start"
+          collisionPadding={16}
+          className="flex max-h-[min(var(--available-height),30rem)] w-80 max-w-(--available-width) flex-col overflow-hidden p-0"
+        >
+          {view === "create" && create !== undefined ? (
+            create({
+              initialName: query.trim(),
+              onCreated: choose,
+              onCancel: () => setView("search-again"),
+            })
+          ) : (
+            <CategoryChoices
+              currentId={current?.id ?? null}
+              query={query}
+              onQueryChange={setQuery}
+              focusesSearch={view === "search-again"}
+              clear={clear}
+              onChoose={choose}
+              onCreate={create === undefined ? undefined : () => setView("create")}
+              createLabel={
+                query.trim() === ""
+                  ? t("create.open")
+                  : t("create.openNamed", { name: query.trim() })
+              }
+            />
+          )}
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+function CategoryChoices({
+  onCreate,
+  createLabel,
+  ...options
+}: Omit<Parameters<typeof CategoryOptions>[0], "categories"> & {
+  readonly onCreate?: () => void;
+  readonly createLabel: string;
+}) {
+  const t = useTranslations("categories");
+  const trpc = useTRPC();
+  const { data, error, refetch } = useQuery(trpc.categories.list.queryOptions());
+
+  if (data === undefined) {
+    return (
+      <div className="p-3">
+        {error === null ? (
+          <div role="status" aria-label={t("loading")} className="space-y-2">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+        ) : (
+          <FailureNote
+            failure={error}
+            message={t("failure.notLoaded")}
+            onRetry={() => void refetch()}
+          />
+        )}
+      </div>
+    );
+  }
+  if (data.state === "empty" && onCreate !== undefined) {
+    return (
+      <div className="p-2">
+        <CategoriesNoneYet onCreate={onCreate} />
+      </div>
+    );
+  }
+  return (
+    <>
+      <CategoryOptions {...options} categories={data.state === "empty" ? [] : data.data} />
+      {onCreate === undefined ? null : (
+        <div className="border-t border-border p-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start px-2"
+            onClick={onCreate}
+          >
+            <PlusIcon aria-hidden="true" />
+            <span className="truncate">{createLabel}</span>
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
