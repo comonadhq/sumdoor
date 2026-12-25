@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(29);
+select plan(35);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'temp-owner@test.sumdoor.localhost'),
@@ -76,16 +76,35 @@ begin
 end
 $$;
 set local role authenticated;
-create function pg_temp.record_role(value pg_catalog.uuid) returns boolean language sql as
+create function pg_temp.record_role() returns boolean language sql as
   $$ select set_config('probe.shadow_role', current_user, true) is not null $$;
-create domain pg_temp.uuid as pg_catalog.uuid check (pg_temp.record_role(value));
-select private.owns_space(space_id) from actor where who = 'owner';
 reset role;
+create function pg_temp.shadow_check_role(type_name text, call text) returns text language plpgsql as $$
+begin
+  perform set_config('probe.shadow_role', '', true);
+  perform set_config('role', 'authenticated', true);
+  execute format(
+    'create domain pg_temp.%1$I as pg_catalog.%1$I check (pg_temp.record_role())', type_name
+  );
+  discard plans;
+  execute call;
+  execute format('drop domain pg_temp.%I', type_name);
+  reset role;
+  return current_setting('probe.shadow_role');
+end;
+$$;
 select is(
-  current_setting('probe.shadow_role', true), 'postgres',
-  'planted: with TEMPORARY, a type that authenticated makes in pg_temp runs its CHECK as postgres in owns_space'
-);
-drop domain pg_temp.uuid;
+  pg_temp.shadow_check_role(type_name, call), 'postgres',
+  'planted: with TEMPORARY, pg_temp.' || type_name || ' that authenticated makes runs its CHECK as postgres in ' || helper
+)
+from (values
+  ('owns_space', $$ select private.owns_space(space_id) from actor where who = 'owner' $$),
+  ('space_ids_for_user', 'select private.space_ids_for_user()'),
+  ('search_transaction_ids',
+   $$ select private.search_transaction_ids(space_id, 'fts', 'quillfeather') from actor where who = 'owner' $$)
+) as helpers (helper, call)
+cross join unnest(array['uuid', 'jsonb']) as type_name
+order by helper, type_name;
 do $$
 begin
   execute format('revoke temporary on database %I from authenticated', current_database());
@@ -93,9 +112,9 @@ end
 $$;
 set local role authenticated;
 select throws_ok(
-  'create domain pg_temp.uuid as pg_catalog.uuid', '42501', null,
-  'without TEMPORARY, authenticated cannot make the type that shadows uuid'
-);
+  format('create domain pg_temp.%1$I as pg_catalog.%1$I', type_name), '42501', null,
+  'without TEMPORARY, authenticated cannot make the type that shadows ' || type_name
+) from unnest(array['uuid', 'jsonb']) as type_name order by type_name;
 reset role;
 
 select * from finish();
