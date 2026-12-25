@@ -33,6 +33,9 @@ export {
   type SplitNamespace,
   STATUS_MESSAGE_KEYS,
   type StatusWord,
+  TRANSACTION_STATUS_MESSAGE_KEYS,
+  TRANSACTION_STATUSES,
+  type TransactionStatus,
   selectClientMessages,
 } from "./namespaces";
 export {

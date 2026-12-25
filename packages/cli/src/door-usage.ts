@@ -199,7 +199,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
         dateTo: textFlag("Last effective date, YYYY-MM-DD", "to"),
         accountId: anyOf("Account id"),
         currency: anyOf("ISO 4217 currency code"),
-        status: anyOf("pending, posted, excluded or needs_review"),
+        status: anyOf("Filter by Transaction status"),
         kind: anyOf("Kind, for example standard or refund"),
         flowType: anyOf("Flow type, for example income"),
         tagId: anyOf("Tag id"),

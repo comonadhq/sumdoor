@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import { enGB, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 import { z } from "zod";
 
 import { lane } from "./lane";
@@ -12,6 +13,10 @@ const EMPTY = "empty@sumdoor.localhost";
 const MONTH = "from=2026-10-01&to=2026-10-31";
 const THREE_MONTHS = "from=2026-08-01&to=2026-10-31";
 const LIST_DOOR = /\/trpc\/transactions\.list\?/;
+const leftOutStatus = TRANSACTION_STATUSES[2];
+if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
+const LEFT_OUT = leftOutStatus;
+const LEFT_OUT_WORD = enGB.status[LEFT_OUT];
 
 const Ids = z.string().transform((text) => text.split("\n").filter((line) => line !== ""));
 
@@ -247,7 +252,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       { raw: "RAW SHOP 0412", display: "Corner shop", amount: -1250 },
       { raw: "RAW SALARY", amount: 325000 },
       { raw: "RAW WAITING", amount: -700, status: "pending" },
-      { raw: "RAW LEFT OUT", amount: -800, status: "excluded" },
+      { raw: "RAW LEFT OUT", amount: -800, status: LEFT_OUT },
       { raw: "RAW HELD", amount: null, status: "needs_review" },
       { raw: "RAW ADJUSTMENT", amount: -5, synthetic: true },
     ]);
@@ -262,7 +267,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     for (const [name, word] of [
       ["Corner shop", "Posted"],
       ["RAW WAITING", "Pending"],
-      ["RAW LEFT OUT", "Excluded"],
+      ["RAW LEFT OUT", LEFT_OUT_WORD],
       ["RAW HELD", "Needs review"],
     ] as const) {
       await expect(cellOf(page, name, "status")).toHaveText(word);
@@ -373,7 +378,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
   }) => {
     addRows(mintedUser.id, [{ raw: "ONLY ROW", amount: -100 }]);
     await signInWithLink(stack, page, mintedUser.email);
-    await page.goto("/transactions?status=excluded");
+    await page.goto(`/transactions?status=${LEFT_OUT}`);
     const held = Promise.withResolvers<void>();
     await page.route(LIST_DOOR, async (route) => {
       await held.promise;
@@ -418,7 +423,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       for (const [width, path, ready] of [
         [1440, `/transactions?${MONTH}`, '[data-slot="data-table-row"]'],
         [390, `/transactions?${MONTH}`, '[data-slot="transaction-card"]'],
-        [1440, "/transactions?status=excluded", '[data-variant="no_match"]'],
+        [1440, `/transactions?status=${LEFT_OUT}`, '[data-variant="no_match"]'],
       ] as const) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(path);

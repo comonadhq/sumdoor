@@ -1,4 +1,5 @@
 import type { AppRouter } from "@sumdoor/api/trpc";
+import { TRANSACTION_STATUSES } from "@sumdoor/i18n";
 import type { inferRouterInputs } from "@trpc/server";
 import {
   createParser,
@@ -12,12 +13,7 @@ import { z } from "zod";
 type ListInput = Exclude<inferRouterInputs<AppRouter>["transactions"]["list"], void | undefined>;
 type ValueOf<K extends "status" | "kind"> = NonNullable<ListInput[K]>[number];
 
-const STATUSES = [
-  "pending",
-  "posted",
-  "excluded",
-  "needs_review",
-] as const satisfies readonly ValueOf<"status">[];
+const STATUSES = TRANSACTION_STATUSES satisfies readonly ValueOf<"status">[];
 const KINDS = [
   "standard",
   "transfer",

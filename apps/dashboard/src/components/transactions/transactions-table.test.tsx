@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import { enGB, selectClientMessages } from "@sumdoor/i18n";
+import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n";
+
+const leftOutStatus = TRANSACTION_STATUSES[2];
+if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createTRPCClient } from "@trpc/client";
 import { NextIntlClientProvider } from "next-intl";
@@ -163,7 +166,7 @@ describe("a row of the list", () => {
       [
         transaction("posted"),
         transaction("pending", { status: "pending" }),
-        transaction("excluded", { status: "excluded" }),
+        transaction("left-out", { status: leftOutStatus }),
         transaction("held", {
           status: "needs_review",
           amountMinor: { state: "not_available", reason: "needs_review" },
@@ -171,7 +174,12 @@ describe("a row of the list", () => {
       ],
       TRANSACTION_PLACES,
     );
-    const words = ["Posted", "Pending", "Excluded", "Needs review"];
+    const words = [
+      enGB.status.posted,
+      enGB.status.pending,
+      enGB.status[leftOutStatus],
+      enGB.status.needsReview,
+    ];
     expect(
       rowsOf(html).map((row) => words.filter((word) => row.includes(`</span>${word}</span>`))),
     ).toEqual(words.map((word) => [word]));

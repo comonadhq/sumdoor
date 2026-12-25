@@ -1,6 +1,10 @@
 "use client";
 
-import type { MessageKey } from "@sumdoor/i18n";
+import {
+  type MessageKey,
+  TRANSACTION_STATUS_MESSAGE_KEYS,
+  type TransactionStatus,
+} from "@sumdoor/i18n";
 import { Amount, formatAmount } from "@sumdoor/ui/components/amount";
 import { InfoIcon } from "@sumdoor/ui/components/icons";
 import { LogoImg } from "@sumdoor/ui/components/logo-img";
@@ -40,12 +44,12 @@ const ABSENT_AMOUNT_KEYS = {
 >;
 
 const STATUS_CHIPS = {
-  posted: { key: "status.posted", variant: "positive" },
-  pending: { key: "status.pending", variant: "warning" },
-  needs_review: { key: "status.needsReview", variant: "warning" },
-  excluded: { key: "status.excluded", variant: "neutral" },
+  posted: { key: TRANSACTION_STATUS_MESSAGE_KEYS.posted, variant: "positive" },
+  pending: { key: TRANSACTION_STATUS_MESSAGE_KEYS.pending, variant: "warning" },
+  needs_review: { key: TRANSACTION_STATUS_MESSAGE_KEYS.needs_review, variant: "warning" },
+  excluded: { key: TRANSACTION_STATUS_MESSAGE_KEYS.excluded, variant: "neutral" },
 } as const satisfies Record<
-  Transaction["status"],
+  TransactionStatus,
   { readonly key: MessageKey; readonly variant: StatusChipProps["variant"] }
 >;
 

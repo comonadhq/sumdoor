@@ -174,6 +174,16 @@ export const STATUS_MESSAGE_KEYS = {
   archived: "status.archived",
 } as const satisfies Record<StatusWord, MessageKey>;
 
+export const TRANSACTION_STATUSES = ["pending", "posted", "excluded", "needs_review"] as const;
+export type TransactionStatus = (typeof TRANSACTION_STATUSES)[number];
+
+export const TRANSACTION_STATUS_MESSAGE_KEYS = {
+  posted: "status.posted",
+  pending: "status.pending",
+  needs_review: "status.needsReview",
+  excluded: "status.excluded",
+} as const satisfies Record<TransactionStatus, MessageKey>;
+
 export const READ_REASON_MESSAGE_KEYS = {
   history_shallow: "status.reason.historyShallow",
   consent_expired: "status.reason.consentExpired",
