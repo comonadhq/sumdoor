@@ -178,6 +178,15 @@ describe("CommandEmpty and SelectEmpty", () => {
     expect(pagesLog).toEqual([["shortcuts"]]);
   });
 
+  test("fuzzyCommandFilter scores a matching keyword and returns 0 for a miss", () => {
+    expect(
+      fuzzyCommandFilter({ value: "x", label: "Transactions", keywords: ["spending"] }, "spend"),
+    ).toBeGreaterThan(0);
+    expect(
+      fuzzyCommandFilter({ value: "x", label: "Transactions", keywords: ["accounts"] }, "spend"),
+    ).toBe(0);
+  });
+
   test("CommandDialog forwards filter and status to Command", () => {
     const markup = renderToStaticMarkup(
       <CommandDialog
