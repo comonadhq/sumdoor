@@ -16,7 +16,7 @@ import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useId, useMemo, useRef, useState } from "react";
 
 import { useTRPC } from "../../trpc/client";
 import { CategoryMark } from "./category-mark";
@@ -53,8 +53,6 @@ const NO_CATEGORY = "no-category";
 const INDENT_PX = 16;
 
 type View = "search" | "create" | "search-again";
-
-const focusOnMount = (node: HTMLElement | null) => node?.focus();
 
 type ClearChoice = { readonly label: string; readonly onClear: () => void };
 
@@ -94,6 +92,18 @@ function CategoryOptions({
     onQueryChange(text);
     setHighlighted(highlightFor(text));
   };
+  const searchInput = useRef<HTMLInputElement>(null);
+  const attachSearchInput = useCallback(
+    (node: HTMLInputElement | null) => {
+      searchInput.current = node;
+      if (focusesSearch) node?.focus();
+    },
+    [focusesSearch],
+  );
+  const clearSearch = () => {
+    search("");
+    searchInput.current?.focus();
+  };
   return (
     <Command
       className="min-h-0 flex-1"
@@ -109,7 +119,7 @@ function CategoryOptions({
       onAction={(value) => onChoose(value === NO_CATEGORY ? null : value)}
     >
       <CommandInput
-        ref={focusesSearch ? focusOnMount : undefined}
+        ref={attachSearchInput}
         aria-label={t("picker.searchLabel")}
         placeholder={t("picker.searchPlaceholder")}
       />
@@ -118,7 +128,7 @@ function CategoryOptions({
           variant="no_match"
           title={t("empty.noMatch")}
           action={
-            <Button type="button" variant="outline" size="sm" onClick={() => search("")}>
+            <Button type="button" variant="outline" size="sm" onClick={clearSearch}>
               {t("empty.clearSearch")}
             </Button>
           }
