@@ -10,6 +10,7 @@ import {
   countAccounts,
   createAccount,
   getAccountById,
+  listAccountFigures,
   listAccounts,
   updateAccount,
 } from "./accounts";
@@ -502,6 +503,69 @@ describe("packages/db/src/queries/accounts.ts", () => {
       const ownerAfter = await getAccountById(tx, personas.owner.spaceId, ownerAccount.id);
       expect(ownerAfter?.name).toBe("Owner Iso Account");
       expect(ownerAfter?.enabled).toBe(true);
+    });
+  });
+
+  test("listAccountFigures gives each Account of one Space with the exponent of its currency, a null balance as null, and no Account of another Space", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      const add = async (values: Partial<typeof accounts.$inferInsert>) => {
+        const id = crypto.randomUUID();
+        await tx.insert(accounts).values({
+          id,
+          spaceId,
+          name: "Figure",
+          kind: "other",
+          classification: "asset",
+          currency: "GBP",
+          ...values,
+        });
+        return id;
+      };
+      const yen = await add({
+        currency: "JPY",
+        currentMinor: 5_000,
+        historyCompleteFrom: "2026-05-01",
+      });
+      const owed = await add({ classification: "liability", currentMinor: 0, enabled: false });
+      const dinar = await add({ currency: "KWD" });
+      const foreign = await add({ spaceId: personas.other.spaceId, currentMinor: 1 });
+
+      const figures = await listAccountFigures(tx, spaceId);
+      assertNoBigInt(figures);
+      const added = new Set<string>([yen, owed, dinar, foreign]);
+      const byId = new Map(figures.map((figure) => [figure.accountId, figure]));
+      expect(figures).toHaveLength(await countAccounts(tx, spaceId));
+      expect(figures.filter(({ accountId }) => added.has(accountId))).toHaveLength(3);
+      expect([yen, owed, dinar].map((id) => byId.get(id))).toEqual([
+        {
+          accountId: yen,
+          currency: "JPY",
+          exponent: 0,
+          classification: "asset",
+          enabled: true,
+          currentMinor: 5_000,
+          historyCompleteFrom: "2026-05-01",
+        },
+        {
+          accountId: owed,
+          currency: "GBP",
+          exponent: 2,
+          classification: "liability",
+          enabled: false,
+          currentMinor: 0,
+          historyCompleteFrom: null,
+        },
+        {
+          accountId: dinar,
+          currency: "KWD",
+          exponent: 3,
+          classification: "asset",
+          enabled: true,
+          currentMinor: null,
+          historyCompleteFrom: null,
+        },
+      ]);
     });
   });
 

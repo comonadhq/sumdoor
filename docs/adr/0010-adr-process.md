@@ -456,6 +456,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/t31-today-clock/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B12/S1 — The history of FX rates.**
+> Source: B12/S1, #340 and `formal/b12-fx-rates-history/contract.md`.
+> `rateDaysToWrite` maps `Publication` lists, the date of a run and a start date for each currency to `RateDay` lists without I/O effects. It replaces `buildFxDailyRows` of B04/S3.
+> `packages/ledger/src/fx/fx.test.ts` is its compiled typed witness.
+> The selected model is `formal/b12-fx-rates-history/FxRatesHistory.tla` with `formal/b12-fx-rates-history/FxRatesHistory.cfg`, checking `LoadReachesEachCurrency`, `WholeHistoryHasNoGap`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-rates-history/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 > **Note 2026-12-24, B08/S2 — Valuations, Account kind names and the accounts page.**
 > Source: B08/S2, #321 and `formal/b08-valuations/contract.md`.
 > `judgeValuation` maps one Account, one Valuation input and the day to its first refusal, or to null, without I/O effects.
@@ -735,6 +743,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `verifyPinnedDay` holds the pins of `.env.example`, `.github/workflows/check.yml`, and `.github/workflows/production.yml` equal to `SEEDED_TODAY`.
 > `formal/t31-today-clock/PinnedDay.tla`, `formal/t31-today-clock/PinnedDay.cfg`, and `formal/t31-today-clock/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B12/S1 — The history of FX rates.**
+> Source: B12/S1, #340 and `formal/b12-fx-rates-history/contract.md`.
+> `backfillHistory` corresponds to `BackfillCurrency`, `readStoredSpans` to `ReadFrontiers`, `loadPublications` to `WriteLaterDay`, and the error of `runFxDaily` to `FailLoad`.
+> They preserve `LoadReachesEachCurrency`, `WholeHistoryHasNoGap`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-rates-history/FxRatesHistory.tla`, `formal/b12-fx-rates-history/FxRatesHistory.cfg`, and `formal/b12-fx-rates-history/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D4 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
 > **Note 2026-12-24, B08/S2 — Valuations, Account kind names and the accounts page.**
 > Source: B08/S2, #321 and `formal/b08-valuations/contract.md`.

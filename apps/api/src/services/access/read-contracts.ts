@@ -1,4 +1,4 @@
-import { type Database, spaces, users } from "@sumdoor/db";
+import { currencies, type Database, spaces, users } from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -60,4 +60,17 @@ export async function homeCountry(db: Db, spaceId: string): Promise<string | nul
     .from(spaces)
     .where(eq(spaces.id, spaceId));
   return row?.homeCountry ?? null;
+}
+
+/** The Base currency of the Space with its exponent: null while unset, or when the caller cannot see the Space. */
+export async function baseCurrency(
+  db: Db,
+  spaceId: string,
+): Promise<{ readonly code: string; readonly exponent: number } | null> {
+  const [row] = await db
+    .select({ code: currencies.code, exponent: currencies.exponent })
+    .from(spaces)
+    .innerJoin(currencies, eq(currencies.code, spaces.baseCurrency))
+    .where(eq(spaces.id, spaceId));
+  return row ?? null;
 }
