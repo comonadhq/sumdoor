@@ -54,7 +54,9 @@ async function registerClient(
   name: string,
   scope = "all",
 ): Promise<string> {
+  const clientAddress = `2001:db8::${randomUUID().slice(0, 4)}`;
   const res = await request.post(new URL("/oauth/register", stack.api).href, {
+    headers: { "fly-client-ip": clientAddress },
     data: {
       client_name: name,
       redirect_uris: [CALLBACK_URI],
