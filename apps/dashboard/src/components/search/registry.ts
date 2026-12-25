@@ -1,10 +1,21 @@
 import type { MessageKey } from "@sumdoor/i18n";
 import type { ComponentType } from "react";
 
+export const SEARCH_RESULT_VALUE_PREFIX = "source:";
+
+export function searchResultValue(sourceId: string, key: string): string {
+  return `${SEARCH_RESULT_VALUE_PREFIX}${sourceId}:${key}`;
+}
+
+export function isSearchResultValue(value: string): boolean {
+  return value.startsWith(SEARCH_RESULT_VALUE_PREFIX);
+}
+
 export interface ResultSourceProps {
   readonly query: string;
   readonly onNavigate: (href: string) => void;
   readonly onClose: () => void;
+  readonly onLoadingChange: (loading: boolean) => void;
 }
 
 export interface CommandPageProps {

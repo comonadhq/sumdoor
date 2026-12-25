@@ -18,6 +18,7 @@ import {
   type ResultSourceProps,
   SEARCH_REGISTRY,
   type SearchRegistration,
+  searchResultValue,
 } from "./registry";
 
 const mounted: { results: ResultSourceProps[]; pages: CommandPageProps[] } = {
@@ -34,7 +35,11 @@ const PLANTED: readonly SearchRegistration[] = [
     component: (props) => {
       mounted.results.push(props);
       return (
-        <CommandItem value="hit" onSelect={() => props.onNavigate("/transactions?id=1")}>
+        <CommandItem
+          value={searchResultValue("planted-hits", "tx-1")}
+          label="Tesco Extra"
+          onSelect={() => props.onNavigate("/transactions?id=1")}
+        >
           Hits for “{props.query}”
         </CommandItem>
       );
@@ -140,7 +145,7 @@ describe("CommandMenu registrations", () => {
     expect(mounted).toEqual({ results: [], pages: [] });
 
     const staleClosedHtml = renderView(
-      { open: false, query: "tesco", pages: ["planted-page"] },
+      { open: false, query: "tesco", pages: ["planted-page"], loadingSources: ["planted-hits"] },
       () => {},
       PLANTED,
     );
@@ -158,6 +163,43 @@ describe("CommandMenu registrations", () => {
     expect(menu.html()).toContain("Hits for “tesco”");
     expect(menu.html()).toContain("Sign out");
     expect(mounted.pages).toEqual([]);
+  });
+
+  test("keeps server-matched result hits visible for non-fuzzy queries while filtering built-ins", () => {
+    const menu = openMenu();
+
+    menu.dispatch({ type: "query-changed", query: "monzo" });
+    expect(optionLabels(menu.html())).toEqual(["Hits for “monzo”"]);
+
+    menu.dispatch({ type: "query-changed", query: "tesko" });
+    expect(optionLabels(menu.html())).toEqual(["Hits for “tesko”"]);
+
+    menu.dispatch({ type: "query-changed", query: "trns" });
+    expect(optionLabels(menu.html())).toEqual(["Transactions", "Hits for “trns”"]);
+  });
+
+  test("forwards result source loading state to cmdk and clears it on close or page change", () => {
+    const menu = openMenu();
+    expect(menu.html()).not.toContain('aria-busy="true"');
+
+    only(mounted.results).onLoadingChange(true);
+    expect(menu.html()).toMatch(/data-slot="command"[^>]*data-loading=""/);
+    expect(menu.html()).toContain('aria-busy="true"');
+    expect(menu.html()).toContain('data-slot="command-empty"');
+    expect(menu.html()).not.toContain("No matching commands.");
+
+    only(mounted.results).onLoadingChange(false);
+    expect(menu.html()).not.toContain('aria-busy="true"');
+
+    only(mounted.results).onLoadingChange(true);
+    menu.openPage("planted-page");
+    expect(menu.state().loadingSources).toEqual([]);
+    expect(menu.html()).not.toContain('data-loading=""');
+
+    only(mounted.pages).onBack();
+    only(mounted.results).onLoadingChange(true);
+    only(mounted.results).onClose();
+    expect(menu.state()).toEqual(CLOSED_COMMAND_MENU);
   });
 
   test("closes cmdk, unmounts the source and pushes the href when a source navigates", () => {

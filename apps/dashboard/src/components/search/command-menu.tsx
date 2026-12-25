@@ -9,13 +9,23 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
+  fuzzyCommandFilter,
 } from "@sumdoor/ui/components/command";
 import { LogOutIcon, MoonIcon, SearchIcon, SunIcon } from "@sumdoor/ui/components/icons";
 import { Kbd } from "@sumdoor/ui/components/kbd";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
-import { type Dispatch, useEffect, useMemo, useReducer, useRef, useTransition } from "react";
+import {
+  type ComponentProps,
+  type Dispatch,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useTransition,
+} from "react";
 
 import { signOutAction } from "../../app/[locale]/(app)/sign-out-action";
 import { NAV_MANIFEST } from "../../lib/nav";
@@ -25,7 +35,58 @@ import {
   type CommandMenuState,
   reduceCommandMenu,
 } from "./command-menu-state";
-import { resolveSearchRegistry, SEARCH_REGISTRY, type SearchRegistration } from "./registry";
+import {
+  isSearchResultValue,
+  resolveSearchRegistry,
+  type ResultSourceRegistration,
+  SEARCH_REGISTRY,
+  type SearchRegistration,
+} from "./registry";
+
+const filterCommandItem: NonNullable<ComponentProps<typeof CommandDialog>["filter"]> = (
+  item,
+  query,
+) => {
+  if (isSearchResultValue(item.value)) {
+    return 1;
+  }
+  return fuzzyCommandFilter(item, query);
+};
+
+function MountedResultSource({
+  id,
+  component: ResultSource,
+  query,
+  onNavigate,
+  onClose,
+  dispatch,
+}: {
+  readonly id: string;
+  readonly component: ResultSourceRegistration["component"];
+  readonly query: string;
+  readonly onNavigate: (href: string) => void;
+  readonly onClose: () => void;
+  readonly dispatch: Dispatch<CommandMenuAction>;
+}) {
+  const onLoadingChange = useCallback(
+    (loading: boolean) => dispatch({ type: "source-loading-changed", id, loading }),
+    [dispatch, id],
+  );
+
+  useEffect(
+    () => () => dispatch({ type: "source-loading-changed", id, loading: false }),
+    [dispatch, id],
+  );
+
+  return (
+    <ResultSource
+      query={query}
+      onNavigate={onNavigate}
+      onClose={onClose}
+      onLoadingChange={onLoadingChange}
+    />
+  );
+}
 
 export function CommandMenu({
   registrations = SEARCH_REGISTRY,
@@ -87,6 +148,10 @@ export function CommandMenuView({
     [registrations],
   );
   const activePage = commandPages.find(({ id }) => id === state.pages.at(-1));
+  const isLoading =
+    state.open &&
+    activePage === undefined &&
+    resultSources.some(({ id }) => state.loadingSources.includes(id));
 
   useEffect(() => {
     if (!state.open) {
@@ -133,6 +198,8 @@ export function CommandMenuView({
         onQueryChange={(query) => dispatch({ type: "query-changed", query })}
         pages={state.pages}
         onPagesChange={(pages) => dispatch({ type: "pages-changed", pages })}
+        filter={filterCommandItem}
+        status={isLoading ? "loading" : "idle"}
       >
         {state.open ? (
           activePage === undefined ? (
@@ -141,20 +208,25 @@ export function CommandMenuView({
               <CommandEmpty>{t("shell.command.empty")}</CommandEmpty>
               <CommandList>
                 <CommandGroup heading={t("shell.command.groupNavigate")}>
-                  {NAV_MANIFEST.map((item) => (
-                    <CommandItem
-                      key={item.href}
-                      value={item.href}
-                      onSelect={() => navigate(item.href)}
-                    >
-                      {t(item.key)}
-                    </CommandItem>
-                  ))}
+                  {NAV_MANIFEST.map((item) => {
+                    const label = t(item.key);
+                    return (
+                      <CommandItem
+                        key={item.href}
+                        value={item.href}
+                        label={label}
+                        onSelect={() => navigate(item.href)}
+                      >
+                        {label}
+                      </CommandItem>
+                    );
+                  })}
                 </CommandGroup>
                 <CommandSeparator />
                 <CommandGroup heading={t("shell.command.groupTheme")}>
                   <CommandItem
                     value="theme-light"
+                    label={t("common.theme.light")}
                     onSelect={() => {
                       onSelectTheme("light");
                       close();
@@ -165,6 +237,7 @@ export function CommandMenuView({
                   </CommandItem>
                   <CommandItem
                     value="theme-dark"
+                    label={t("common.theme.dark")}
                     onSelect={() => {
                       onSelectTheme("dark");
                       close();
@@ -178,6 +251,7 @@ export function CommandMenuView({
                 <CommandGroup heading={t("shell.command.groupAccount")}>
                   <CommandItem
                     value="sign-out"
+                    label={t("common.signOut")}
                     onSelect={() => {
                       close();
                       onSignOut();
@@ -191,20 +265,26 @@ export function CommandMenuView({
                   <>
                     <CommandSeparator />
                     <CommandGroup>
-                      {commandPages.map(({ id, labelKey }) => (
-                        <CommandItem key={id} value={`page:${id}`} page={id}>
-                          {t(labelKey)}
-                        </CommandItem>
-                      ))}
+                      {commandPages.map(({ id, labelKey }) => {
+                        const label = t(labelKey);
+                        return (
+                          <CommandItem key={id} value={`page:${id}`} label={label} page={id}>
+                            {label}
+                          </CommandItem>
+                        );
+                      })}
                     </CommandGroup>
                   </>
                 ) : null}
-                {resultSources.map(({ id, component: ResultSource }) => (
-                  <ResultSource
+                {resultSources.map(({ id, component }) => (
+                  <MountedResultSource
                     key={id}
+                    id={id}
+                    component={component}
                     query={state.query}
                     onNavigate={navigate}
                     onClose={close}
+                    dispatch={dispatch}
                   />
                 ))}
               </CommandList>

@@ -6,10 +6,12 @@ import { forwardRef, lazy, memo } from "react";
 import {
   type CommandPageProps,
   type CommandPageRegistration,
+  isSearchResultValue,
   resolveSearchRegistry,
   type ResultSourceRegistration,
   SEARCH_REGISTRY,
   type SearchRegistration,
+  searchResultValue,
 } from "./registry";
 
 const REACT_LAZY_TYPE = Symbol.for("react.lazy");
@@ -99,5 +101,15 @@ describe("resolveSearchRegistry", () => {
     expect(() => resolveSearchRegistry([HITS, { ...SHORTCUTS, id: HITS.id }])).toThrow(
       new Error('Duplicate search registration id "planted-hits"'),
     );
+  });
+});
+
+describe("searchResultValue", () => {
+  test("prefixes server-matched result values and distinguishes them from built-in commands", () => {
+    const value = searchResultValue("global", "tx-1");
+    expect(value).toBe("source:global:tx-1");
+    expect(isSearchResultValue(value)).toBe(true);
+    expect(isSearchResultValue("/transactions")).toBe(false);
+    expect(isSearchResultValue("page:shortcuts")).toBe(false);
   });
 });
