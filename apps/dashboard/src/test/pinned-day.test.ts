@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
 
 import { pinnedDay } from "../../e2e/lane";
 
@@ -22,4 +23,16 @@ describe("[control:T31-PLAYWRIGHT-DAY] the pinned day of a Playwright run", () =
       "SUMDOOR_TODAY is no calendar date in the shell or in the root .env",
     );
   });
+});
+
+test("[control:T31-PLAYWRIGHT-REFUSAL] the Playwright config does not load with a blank pin in the shell", () => {
+  const load = Bun.spawnSync({
+    cmd: [process.execPath, "--no-env-file", "-e", 'await import("./playwright.config.ts")'],
+    cwd: join(import.meta.dir, "../.."),
+    env: { ...process.env, SUMDOOR_TODAY: "" },
+  });
+  expect(load.exitCode).toBe(1);
+  expect(load.stderr.toString()).toContain(
+    "SUMDOOR_TODAY is no calendar date in the shell or in the root .env",
+  );
 });

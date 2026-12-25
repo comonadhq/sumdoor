@@ -159,7 +159,7 @@ describe("the pinned day", () => {
       },
       violation: "check.yml job db-test must not set SUMDOOR_TODAY",
     },
-  ])("refuses $pin", ({ sources, violation }) => {
+  ])("[control:T31-PIN-PLANTED] refuses $pin", ({ sources, violation }) => {
     expect(verifyPinnedDay({ ...REAL, ...sources })).toEqual({
       ok: false,
       violations: [violation],
