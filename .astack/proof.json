@@ -1,343 +1,382 @@
 {
   "version": 1,
-  "change": "B08/S3 the snapshot of the Daily balances and its two Doors",
-  "base": "5fd3cb9bd7015dda0487818849c030405db9ca0a",
+  "change": "B08/S4 net worth now, reports.netWorth on four Doors and the Home Widget skeleton",
+  "base": "30da39a63bc371bb165a7378aebdc8b3b1eecb82",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/__tests__/account-doors.test.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/__tests__/balance-doors.test.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/mcp/resolvers.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/contracts.test.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/seed-daily-balances.test.ts",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/valuations.test.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/accounts.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/balances.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.test.ts",
-      "obligation": "B08-S3-EVENT",
-      "modelRefs": ["EachWritingRunIsRecorded"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B08-S3-EVENT",
-      "modelRefs": ["EachWritingRunIsRecorded"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/snapshot-balances-daily.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/seed-daily-balances.ts",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/snapshot-trigger.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/valuations.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/accounts.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/snapshot-balances-daily.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/snapshot-balances.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/snapshot-balances.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "formal/b08-net-worth/*",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
     },
     {
       "path": "docs/product/blocks/B08.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B08-S3-EVENT",
-      "modelRefs": ["EachWritingRunIsRecorded"]
+      "path": "docs/product/pending/alex-b08-s4-net-worth-v0.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b08-s3-snapshot-balances-doors.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "apps/api/src/services/insights/net-worth.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState"
+      ]
     },
     {
-      "path": "formal/b08-snapshots/Snapshots.cfg",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "apps/api/src/services/insights/__tests__/net-worth.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState"
+      ]
     },
     {
-      "path": "formal/b08-snapshots/Snapshots.tla",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
     },
     {
-      "path": "formal/b08-snapshots/contract.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
     },
     {
-      "path": "formal/b08-snapshots/spec-drift.json",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "apps/api/src/services/access/read-contracts.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/db/src/queries/accounts.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/db/src/queries/accounts.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/reports.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/__tests__/net-worth-door.test.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
       "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/cli/src/cli.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
       "path": "packages/cli/src/commands.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
       "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/cli/src/output.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/src/queries/balances.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/src/queries/balances.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B08-S3-EVENT",
-      "modelRefs": ["EachWritingRunIsRecorded"]
-    },
-    {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/ledger/package.json",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/ledger/src/balances.test.ts",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/ledger/src/balances.ts",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/ledger_seed.test.sql",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
       "path": "tooling/parity/report.md",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/accounts.spec.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/*",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/app/**",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/*",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/widgets/*",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/common/a.json",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "apps/api/src/api/*",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "apps/api/src/services/fx/**",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/*",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/fx/daily.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "docs/product/blocks/B12.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "docs/product/pending/alex-b12-s1-fx-rates-history.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "formal/b12-fx-rates-history/*",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "formal/t31-today-clock/*",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/db/src/queries/fx_rates.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/db/src/queries/fx_rates.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/ledger/package.json",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/ledger/src/fx/*",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261224003000_fx_rates_history.sql",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/26_fx_rates_history.sql",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/c.sql",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/fx_rates_history.test.sql",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "tooling/ci/test-timings.json",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "tooling/fx-rates-writers.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "tooling/package.json",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "tooling/seed-fx-rates.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "tooling/seed-fx-rates.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
-      "symbol": "snapshotSpace"
+      "path": "apps/api/src/services/insights/net-worth.ts",
+      "symbol": "readNetWorth"
     },
-    "terms": ["Space", "Account", "Daily balance", "Valuation", "Transaction", "Door", "Activity"],
+    "terms": ["Space", "Account", "Net worth", "Base currency", "Door"],
     "invariants": [
       {
-        "name": "OneRunRollsASpace",
-        "modelRef": "OneRunRollsASpace"
+        "name": "MissingIsNeverCounted",
+        "modelRef": "MissingIsNeverCounted"
       },
       {
-        "name": "LatestDayStays",
-        "modelRef": "LatestDayStays"
+        "name": "NoTotalOfAnEmptySum",
+        "modelRef": "NoTotalOfAnEmptySum"
       },
       {
-        "name": "LastWriteIsRolled",
-        "modelRef": "LastWriteIsRolled"
+        "name": "ReadyHidesNothing",
+        "modelRef": "ReadyHidesNothing"
       },
       {
-        "name": "EachWritingRunIsRecorded",
-        "modelRef": "EachWritingRunIsRecorded"
+        "name": "ReasonStandsWithItsState",
+        "modelRef": "ReasonStandsWithItsState"
+      },
+      {
+        "name": "InsightsReadsContractsOnly",
+        "modelRef": "InsightsReadsContractsOnly"
       }
     ],
     "adrs": [
@@ -347,14 +386,13 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b08-snapshots/spec-drift.json",
+      "matrix": "formal/b08-net-worth/spec-drift.json",
       "criteria": [
-        "B08-S3-ROLL",
-        "B08-S3-RUNS",
-        "B08-S3-EVENT",
-        "B08-S3-TRIGGERS",
-        "B08-S3-DOORS",
-        "B08-S3-SEED"
+        "B08-S4-FIGURE",
+        "B08-S4-STATES",
+        "B08-S4-DOORS",
+        "B08-S4-CONTRACTS",
+        "B08-S4-SURFACES"
       ]
     }
   },
@@ -364,179 +402,157 @@
     },
     "objects": [
       {
-        "name": "AccountToRoll",
+        "name": "NetWorthPart",
         "link": {
-          "path": "packages/ledger/src/balances.ts",
-          "symbol": "AccountToRoll"
+          "path": "apps/api/src/services/ledger/read-contracts.ts",
+          "symbol": "NetWorthPart"
         }
       },
       {
-        "name": "RolledAccount",
+        "name": "NetWorthRead",
         "link": {
-          "path": "packages/ledger/src/balances.ts",
-          "symbol": "RolledAccount"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "NetWorthRead"
         }
       }
     ],
     "arrows": [
       {
-        "name": "rollAccount",
-        "from": "AccountToRoll",
-        "to": "RolledAccount",
+        "name": "netWorthOf",
+        "from": "NetWorthPart",
+        "to": "NetWorthRead",
         "link": {
-          "path": "packages/ledger/src/balances.ts",
-          "symbol": "rollAccount"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "netWorthOf"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on rolled days, Door answers, stored rows and ordered events.",
+    "equality": "Exact structural equality on the parts, the answer of each Door and the rendered states.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/balances.test.ts"
+    "typedWitness": "apps/api/src/services/insights/__tests__/net-worth.test.ts"
   },
   "abstraction": {
-    "hides": "The lock, the order of the anchors, the end day of a run and the choice of the rows to write, behind snapshotSpace.",
+    "hides": "The sign, the conversion, the rounding, the order of the reasons and the dates of complete history, behind readNetWorth.",
     "callersKnow": [
-      "A run writes only the rows that change, and it keeps each provider and adjustment row.",
-      "A second run of the Space waits, and then sees the writes of the first.",
-      "A run with an earlier date rolls to the latest day that the Space holds.",
-      "A run that fails stores nothing and names ids and a code only.",
-      "An Account whose amounts leave the safe integers keeps its rows, and the run rolls the others."
+      "The total counts each enabled Account that has a balance and a rate, and no other Account.",
+      "An answer with no figure holds no total, and never 0.",
+      "A partial answer gives its first reason and counts each cause.",
+      "The day and the range come from the answer, so no page reads the clock."
     ],
-    "deletionTest": "Without snapshotSpace, the task, the seed script and each later Block that rolls a Space state the lock, the end day and the comparison of the rows again.",
+    "deletionTest": "Without readNetWorth, the Door, the page, the Widget and B23 each state the sign, the rate rule and the order of the reasons again.",
     "alternatives": [
       {
-        "name": "Give the task a concurrencyKey for each Space",
-        "rejectedBecause": "The brief keeps the task unkeyed in the shared db limit, and an inline run has no such key."
+        "name": "Sum the parts in SQL",
+        "rejectedBecause": "The money package holds the one rounding, and Insights cannot join the tables of Ledger."
       },
       {
-        "name": "Delete the days after the date of a late run",
-        "rejectedBecause": "A run that waited behind a later one would remove days that a User already read, until the next run."
+        "name": "Give the figure on accounts.list",
+        "rejectedBecause": "The brief keeps accounts.list free of a net-worth figure, and that Door is always ready."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/snapshot-trigger.ts",
-          "symbol": "triggerSnapshot"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "readNetWorth"
         },
-        "modelAction": "CommitWrite"
+        "modelAction": "ReadNetWorth"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/balances.ts",
-          "symbol": "lockSpaceRoll"
+          "path": "apps/api/src/services/ledger/accounts.ts",
+          "symbol": "changeAccount"
         },
-        "modelAction": "TakeLock"
+        "modelAction": "ChangeFact"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
-          "symbol": "snapshotSpace"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
         },
-        "modelAction": "CommitRoll"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
-          "symbol": "SnapshotBalancesError"
-        },
-        "modelAction": "FailRoll"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/snapshot-balances-daily.ts",
-          "symbol": "run"
-        },
-        "modelAction": "StartAgain"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/jobs/context.ts",
-          "symbol": "createRecordedTransaction"
-        },
-        "modelAction": "EmitEvent"
+        "modelAction": "AdmitImport"
       }
     ],
     "omitted": [
-      "The model holds no amount. The named cases of I7_balance_roll_forward and a pgTAP case hold the figures.",
-      "The model has one Space. The cron test and the query tests hold two.",
-      "The model has no write that rolls back. The control B08-S3-ROLLED-BACK holds it.",
-      "The model has no dispatch that fails after the commit of a write, because CommitWrite always adds a run. The Door then answers 503 with the write stored (DS-215), and the next write or the daily cron rolls the Space.",
-      "The model has no second delivery of one run. The controls B08-S3-IDEMPOTENT and B08-S3-TRIGGER-RUN hold it.",
-      "The Doors, the CLI and the seed run in their own tests. The model does not restate them."
+      "The model holds no amount and no rate value. The hand-derived figure of B08-S4-FIGURE and B08-S4-ROUNDING hold them.",
+      "The model has no Space without a Base currency. A service test holds it.",
+      "The model has one Space. B08-S4-OTHER-SPACE and B08-S4-PERSONAS hold two Users.",
+      "The Doors, the CLI and the two surfaces run in their own tests.",
+      "The commits of B12/S1 (#563) and #602 are in this branch until they land. Their own records prove them, and this record only lists their paths."
     ]
   },
   "model": {
-    "module": "formal/b08-snapshots/Snapshots.tla",
-    "config": "formal/b08-snapshots/Snapshots.cfg",
+    "module": "formal/b08-net-worth/NetWorth.tla",
+    "config": "formal/b08-net-worth/NetWorth.cfg",
     "dependencies": [],
-    "bounds": ["One Space, two run dates, at most three writes and one failed run."],
+    "bounds": ["One Space, two Accounts and four facts for each Account."],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "OneRunRollsASpace",
-      "LatestDayStays",
-      "LastWriteIsRolled",
-      "EachWritingRunIsRecorded"
+      "MissingIsNeverCounted",
+      "NoTotalOfAnEmptySum",
+      "ReadyHidesNothing",
+      "ReasonStandsWithItsState",
+      "InsightsReadsContractsOnly"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b08-snapshots/Snapshots.tla",
-    "action": "CommitRoll",
-    "original": "  /\\ held' = Later(held, d)",
-    "replacement": "  /\\ held' = d",
-    "defect": "A run with an earlier date moves the latest day that the Space holds back.",
+    "file": "formal/b08-net-worth/NetWorth.tla",
+    "action": "ReadNetWorth",
+    "original": "                counted |-> Priced,",
+    "replacement": "                counted |-> Enabled,",
+    "defect": "The total counts an Account whose balance or rate is missing.",
     "expect": {
       "kind": "invariant",
-      "name": "LatestDayStays"
+      "name": "MissingIsNeverCounted"
     }
   },
   "limits": [
-    "The finite model holds the order of the runs, the latest day and the events. It does not run SQL.",
-    "The pure, query, service, Door, wrapper and pgTAP tests give the implementation evidence."
+    "The finite model holds the states, the reasons and the counted Accounts. It runs no SQL and holds no amount.",
+    "The pure, service, Door, boundary, component and Playwright tests give the implementation evidence."
   ]
 }

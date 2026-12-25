@@ -483,6 +483,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b08-snapshots/spec-drift.json` links each criterion to its implementation controls.
 > ADR 0010 D4 governs this proof record.
 
+> **Note 2026-12-25, B08/S4 — Net worth now and `reports.netWorth`.**
+> Source: B08/S4, #323 and `formal/b08-net-worth/contract.md`.
+> `netWorthOf` maps the parts of one Space, its Base currency and one range to its `NetWorthRead`, without I/O effects.
+> `apps/api/src/services/insights/__tests__/net-worth.test.ts` is its compiled typed witness.
+> The selected model is `formal/b08-net-worth/NetWorth.tla` with `formal/b08-net-worth/NetWorth.cfg`, checking `MissingIsNeverCounted`, `NoTotalOfAnEmptySum`, `ReadyHidesNothing`, `ReasonStandsWithItsState`, and `InsightsReadsContractsOnly`.
+> `formal/b08-net-worth/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -758,6 +766,14 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `afterMutation` corresponds to `EmitActivity`, and preserves `EachWriteIsAudited`.
 > `formal/b08-valuations/Valuations.tla`, `formal/b08-valuations/Valuations.cfg`, and `formal/b08-valuations/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, B08/S4 — Net worth now and `reports.netWorth`.**
+> Source: B08/S4, #323 and `formal/b08-net-worth/contract.md`.
+> `readNetWorth` corresponds to `ReadNetWorth`, and preserves `MissingIsNeverCounted`, `NoTotalOfAnEmptySum`, `ReadyHidesNothing`, and `ReasonStandsWithItsState`.
+> `changeAccount`, `setValuation` and the load of a rate correspond to `ChangeFact`.
+> `judgeServiceImport` corresponds to `AdmitImport`, and preserves `InsightsReadsContractsOnly`.
+> `formal/b08-net-worth/NetWorth.tla`, `formal/b08-net-worth/NetWorth.cfg`, and `formal/b08-net-worth/spec-drift.json` record the finite correspondence and controls.
+> `docs/product/domain/context-map.md` §5 governs the import rule, and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
