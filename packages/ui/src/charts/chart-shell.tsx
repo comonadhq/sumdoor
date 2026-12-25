@@ -6,7 +6,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from "recha
 import { type AmountProps, formatAmount } from "../components/amount";
 import { Skeleton } from "../components/skeleton";
 import { cn } from "../lib/utils";
-import { type ChartDatum, DataTableTwin } from "./data-table-twin";
+import { type ChartDatum, DataTableTwin, type DataTableTwinColumns } from "./data-table-twin";
 import { CHART_FURNITURE, seriesColor } from "./palette";
 
 export interface ChartMotionState {
@@ -64,9 +64,11 @@ export interface ChartShellProps<T extends ChartDatum = ChartDatum> {
   readonly summary: string;
   readonly locale: string;
   readonly signedLabel: AmountProps["signedLabel"];
+  readonly sign?: AmountProps["sign"];
   readonly heightPx?: number;
   readonly defaultTwinOpen?: boolean;
   readonly twinHeading?: string;
+  readonly twinColumns?: DataTableTwinColumns;
   readonly className?: string;
   readonly children: (
     series: readonly T[],
@@ -79,9 +81,11 @@ export function ChartShell<T extends ChartDatum = ChartDatum>({
   summary,
   locale,
   signedLabel,
+  sign,
   heightPx = 240,
   defaultTwinOpen = false,
   twinHeading,
+  twinColumns,
   className,
   children,
 }: ChartShellProps<T>) {
@@ -111,8 +115,10 @@ export function ChartShell<T extends ChartDatum = ChartDatum>({
         locale={locale}
         summary={summary}
         signedLabel={signedLabel}
+        sign={sign}
         defaultOpen={defaultTwinOpen}
         heading={twinHeading}
+        columns={twinColumns}
       />
     </section>
   );

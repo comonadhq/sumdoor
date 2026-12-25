@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { BandBarChart, ChartShell, shouldAnimateChart } from "./chart-shell";
-import { type ChartDatum, DataTableTwin } from "./data-table-twin";
+import { type ChartDatum, DataTableTwin, type DataTableTwinColumns } from "./data-table-twin";
 import {
   ALLOWED_CHART_PAINTS,
   CHART_OVERFLOW_VAR,
@@ -37,6 +37,15 @@ const SAMPLE_SERIES: readonly ChartDatum[] = [
 const signedLabel = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
   sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
 
+const COLUMNS: DataTableTwinColumns = {
+  date: "Datum",
+  series: "Reihe",
+  value: "Wert",
+  currency: "Währung",
+  basis: "Basis",
+  source: "Quelle",
+};
+
 const valueCells = (html: string) =>
   [
     ...html.matchAll(
@@ -47,6 +56,9 @@ const valueCells = (html: string) =>
     hidden,
     inflow: classes?.split(" ").includes("text-inflow"),
   }));
+
+const headerCells = (html: string) =>
+  [...html.matchAll(/<th [^>]*>([^<]*)</g)].map(([, text]) => text);
 
 describe("charts kit [control:chart-kit]", () => {
   test("seriesColor maps indices 0..7 to chart-1..8 and folds index 8+ into --band-kept", () => {
@@ -96,6 +108,27 @@ describe("charts kit [control:chart-kit]", () => {
       { visible: "£4,200.00", hidden: "£4,200.00", inflow: false },
       { visible: "-£1,850.00", hidden: "minus £1,850.00", inflow: false },
     ]);
+  });
+
+  test("ChartShell gives its twin the sign and the column names of the caller", () => {
+    const shell = (props: { sign?: "negative"; twinColumns?: DataTableTwinColumns }) =>
+      renderToStaticMarkup(
+        <ChartShell
+          series={SAMPLE_SERIES}
+          summary="Balances in GBP"
+          locale="en-GB"
+          signedLabel={signedLabel}
+          {...props}
+        >
+          {() => <div />}
+        </ChartShell>,
+      );
+    const custom = shell({ sign: "negative", twinColumns: COLUMNS });
+    expect(headerCells(custom)).toEqual(["Datum", "Reihe", "Wert", "Währung", "Basis", "Quelle"]);
+    expect(valueCells(custom).map(({ visible }) => visible)).toEqual(["£4,200.00", "-£1,850.00"]);
+    const plain = shell({});
+    expect(headerCells(plain)).toEqual(["Date", "Series", "Value", "Currency", "Basis", "Source"]);
+    expect(valueCells(plain).map(({ visible }) => visible)).toEqual(["+£4,200.00", "-£1,850.00"]);
   });
 
   test("the scroll region of the twin takes focus and has a name that differs from its chart", () => {
