@@ -17,6 +17,13 @@ function oversizedItems() {
   }));
 }
 
+function pageWithSerializedLength(length: number) {
+  const nextCursor = "cursor-keep";
+  const emptyPad = { items: [{ id: "tx-1", pad: "" }], nextCursor };
+  const padLength = length - JSON.stringify(emptyPad).length;
+  return { items: [{ id: "tx-1", pad: "x".repeat(padLength) }], nextCursor };
+}
+
 describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:MCP-limits]", () => {
   test("truncateListResponse leaves small payloads untouched and truncates oversized lists under 25,000 chars", () => {
     const small = { items: [{ id: "1", note: "coffee" }] };
@@ -233,6 +240,36 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
       .parse(truncateListResponse("a".repeat(30_000)));
     expect(empty.meta.hint).toBe(EXPECTED_UNPAGED_TRUNCATION_HINT);
     expect(empty.meta.hint).not.toContain("smaller limit");
+  });
+
+  test("truncateListResponse keeps a page whose JSON length equals maxChars and truncates one character over", () => {
+    const maxChars = 250;
+    const atLimit = pageWithSerializedLength(maxChars);
+    expect(JSON.stringify(atLimit).length).toBe(maxChars);
+    const passed = z
+      .strictObject({
+        items: z.array(z.strictObject({ id: z.literal("tx-1"), pad: z.string() })),
+        nextCursor: z.literal("cursor-keep"),
+      })
+      .parse(truncateListResponse(atLimit, maxChars));
+    expect(passed).toEqual(atLimit);
+
+    const overLimit = pageWithSerializedLength(maxChars + 1);
+    expect(JSON.stringify(overLimit).length).toBe(maxChars + 1);
+    const truncated = z
+      .strictObject({
+        items: z.array(z.unknown()),
+        nextCursor: z.null(),
+        meta: z.strictObject({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          returnedItems: z.int().min(0),
+          hint: z.literal(EXPECTED_TRUNCATION_HINT),
+        }),
+      })
+      .parse(truncateListResponse(overLimit, maxChars));
+    expect(JSON.stringify(truncated).length).toBeLessThanOrEqual(maxChars);
+    expect(overLimit.nextCursor).toBe("cursor-keep");
   });
 
   test("sanitizeOutput strips undeclared fields both on parse success and on fallback projection including unions, records, and readonly wrappers", () => {
