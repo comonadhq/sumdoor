@@ -375,7 +375,7 @@ await database.$client.end();
 
 The seed holds only the rates from 2025-10-31 to 2026-10-31, so the first run on a lane stack adds the history from 1999. `SUMDOOR_TODAY` sets the date of the run. To use another date, replace `{}` in the last argument with `{ date: "2026-11-02" }`. Before a full test run on that stack, reset it and seed it again.
 
-**Check the result** with this query. `latest` must be the last day with an ECB publication, and `earliest` the first date of the currency in the file:
+**Check the result** with this query. `earliest` must be the first date of the currency in the file. `latest` must be the last day with an ECB publication. A series that the ECB stopped keeps its last date, such as `RUB` with 2022-03-01:
 
 ```sql
 select quote, min(date) as earliest, max(date) filter (where provider = 'ecb') as latest, count(*) as days
