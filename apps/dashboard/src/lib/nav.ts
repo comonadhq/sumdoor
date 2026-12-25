@@ -13,6 +13,7 @@ export type NavIconName =
   | "investments"
   | "budgets"
   | "inbox"
+  | "categories"
   | "settings";
 
 export type NavLane = "spine" | "a" | "b" | "c";
@@ -42,6 +43,13 @@ export const NAV_MANIFEST: readonly NavItem[] = [
   { href: "/calendar", key: "shell.nav.calendar", icon: "calendar", lane: "b", block: "B20" },
   { href: "/recurring", key: "shell.nav.recurring", icon: "recurring", lane: "b", block: "B20" },
   { href: "/budgets", key: "shell.nav.budgets", icon: "budgets", lane: "b", block: "B22" },
+  {
+    href: "/settings/categories",
+    key: "categories.nav",
+    icon: "categories",
+    lane: "b",
+    block: "B10",
+  },
   { href: "/debts", key: "shell.nav.debts", icon: "debts", lane: "c", block: "B22b" },
   {
     href: "/investments",
@@ -64,5 +72,9 @@ export function stripLocalePrefix(pathname: string, locale: string): string {
 export function isNavItemActive(pathname: string, href: string, locale: string): boolean {
   const normalized = stripLocalePrefix(pathname, locale);
   if (href === "/") return normalized === "/";
-  return normalized === href || normalized.startsWith(`${href}/`);
+  const covers = (page: string) => normalized === page || normalized.startsWith(`${page}/`);
+  return (
+    covers(href) &&
+    !NAV_MANIFEST.some((item) => item.href.startsWith(`${href}/`) && covers(item.href))
+  );
 }

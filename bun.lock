@@ -17,6 +17,7 @@
       "dependencies": {
         "@sentry/bun": "catalog:",
         "@sumdoor/cache": "workspace:*",
+        "@sumdoor/categories": "workspace:*",
         "@sumdoor/db": "workspace:*",
         "@sumdoor/health": "workspace:*",
         "@sumdoor/i18n": "workspace:*",
@@ -45,6 +46,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@sumdoor/api": "workspace:*",
+        "@sumdoor/categories": "workspace:*",
         "@sumdoor/i18n": "workspace:*",
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
@@ -155,9 +157,13 @@
     "packages/categories": {
       "name": "@sumdoor/categories",
       "version": "0.0.0",
+      "dependencies": {
+        "@sumdoor/db": "workspace:*",
+      },
       "devDependencies": {
         "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
+        "oxc-parser": "catalog:",
       },
     },
     "packages/cli": {

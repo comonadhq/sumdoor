@@ -166,7 +166,9 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
     return encodeURIComponent(value);
   });
   if (door.method === "GET") return { path: `${path}${queryOf(body)}` };
-  if (Object.keys(body).length === 0) {
+  const isBare = Object.keys(body).length === 0;
+  if (isBare && door.method === "DELETE") return { path };
+  if (isBare) {
     throw new CliError(
       EXIT_CODES.USAGE,
       "Provide at least one field flag or pass JSON with --stdin",
@@ -182,7 +184,8 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
   const env = io.env ?? process.env;
   const isTTY = io.isTTY ?? process.stdout.isTTY;
   const readStdin = io.readStdin ?? readProcessStdin;
-  const confirmPrompt = io.confirmPrompt ?? promptTerminalConfirm;
+  const askToConfirm = io.confirmPrompt ?? promptTerminalConfirm;
+  const confirmPrompt = (effect: string) => askToConfirm(printableIndentedLines(effect));
   const configPath = resolveConfigPath(env);
 
   const print = (data: unknown, globals: GlobalOptions) => {
@@ -504,8 +507,9 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         const globals = readGlobalOptions(cmd);
         const fromStdin = globals.stdin === true ? await readStdinObject() : {};
         const request = doorRequest(door, flagInput(usage.flags, localOpts, fromStdin));
-        const isPreview = globals.dryRun === true && door.method !== "GET";
-        const { token, apiUrl } = isPreview
+        const staysOffline =
+          globals.dryRun === true && door.method !== "GET" && door.confirm !== true;
+        const { token, apiUrl } = staysOffline
           ? { token: "", apiUrl: resolveApiUrl(globals) }
           : await resolveAuthenticated(globals);
         const data = await requestRestDoor({
@@ -513,6 +517,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
           method: door.method,
           ...request,
           token,
+          confirm: door.confirm,
           yes: globals.yes,
           dryRun: globals.dryRun,
           agent: globals.agent,

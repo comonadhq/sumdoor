@@ -270,6 +270,31 @@ describe("affected test selection", () => {
     expect(uncovered).toEqual([]);
   });
 
+  test("selects the purity test of packages/categories for a change to any of its source files", () => {
+    const purityTest = "packages/categories/src/purity.test.ts";
+    const allTestFiles = discoverRunnableTestFiles(ROOT);
+    const reverseGraph = buildReverseImportGraph(
+      discoverTrackedFiles(ROOT),
+      (file) => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), "utf8") : ""),
+      discoverWorkspacePackages(ROOT),
+    );
+    const selectsPurityTest = (changedFile: string) => {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [changedFile],
+        allTestFiles,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages: discoverWorkspacePackages(ROOT),
+      });
+      return verdict.mode === "affected" && verdict.unitFiles.includes(purityTest);
+    };
+
+    expect(selectsPurityTest("packages/categories/src/colour.ts")).toBe(true);
+    expect(selectsPurityTest("packages/categories/src/tree.ts")).toBe(true);
+    expect(selectsPurityTest("packages/cache/src/lru.ts")).toBe(false);
+  });
+
   test("groups --run-local test execution into each owning workspace so package bunfig preloads apply", () => {
     const workspaceDirs = discoverWorkspacePackages(ROOT).map((pkg) => pkg.dir);
     const dashboardTest = "apps/dashboard/src/app/[locale]/layout.test.ts";

@@ -7,6 +7,12 @@ import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";
 import type { z } from "zod";
 
+import {
+  type Confirmation,
+  noConfirmation,
+  openConfirmation,
+  splitConfirmToken,
+} from "../api/confirm";
 import { type EmitAfterCommit, emitCommitted } from "../api/emit-committed";
 import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "../api/errors";
 import type { DoorMeta } from "../api/meta";
@@ -127,11 +133,29 @@ async function inTransaction<R extends { readonly ok: boolean }>(
 
 export const publicProcedure = t.procedure.use(redactUnhandled);
 
-export const privateProcedure = publicProcedure.use(({ ctx, meta, next }) => {
-  if (ctx.principal === null) throw doorError({ code: "UNAUTHORIZED" });
-  requireScope(ctx.principal, meta?.scope);
-  return next({ ctx: { principal: ctx.principal } });
-});
+const asksToConfirm = (meta: DoorMeta | undefined) => meta?.mcp?.confirm === true;
+
+// Source: ADR 0006 D6. The token travels beside the input, and no input schema of a Door sees it.
+export const privateProcedure = publicProcedure
+  .use(async ({ ctx, meta, path, getRawInput, next }) => {
+    if (ctx.principal === null) throw doorError({ code: "UNAUTHORIZED" });
+    requireScope(ctx.principal, meta?.scope);
+    const { principal, encryptionKey } = ctx;
+    const confirmation = asksToConfirm(meta)
+      ? openConfirmation({
+          procedure: path,
+          principal,
+          encryptionKey,
+          ...splitConfirmToken(await getRawInput()),
+        })
+      : noConfirmation(path);
+    return next({ ctx: { principal, confirmation } });
+  })
+  .use(({ meta, getRawInput, next }) =>
+    asksToConfirm(meta)
+      ? next({ getRawInput: async () => splitConfirmToken(await getRawInput()).input })
+      : next(),
+  );
 
 const NO_POOL = { database: undefined };
 
@@ -158,6 +182,17 @@ function onboardedFirst<R>(rung: Rung, run: (db: Transaction, hooks: CommitHooks
   };
 }
 
+function settledLast<R extends { readonly ok: boolean }>(
+  confirmation: Confirmation,
+  run: (db: Transaction, hooks: CommitHooks) => Promise<R>,
+) {
+  return async (db: Transaction, hooks: CommitHooks): Promise<R> => {
+    const result = await run(db, hooks);
+    if (result.ok) confirmation.requireSettled();
+    return result;
+  };
+}
+
 const transactionalRungGates = new WeakSet<object>();
 
 function markTransactional<
@@ -173,8 +208,11 @@ export const spaceProcedure = markTransactional(
     inTransaction(
       ctx.database,
       rlsContextStatement(ctx.principal),
-      onboardedFirst({ principal: ctx.principal, type, meta }, (db, hooks) =>
-        next({ ctx: { db, door: path, ...hooks, ...NO_POOL } }),
+      settledLast(
+        ctx.confirmation,
+        onboardedFirst({ principal: ctx.principal, type, meta }, (db, hooks) =>
+          next({ ctx: { db, door: path, ...hooks, ...NO_POOL } }),
+        ),
       ),
     ),
   ),
@@ -193,8 +231,11 @@ export function rowScoped<Row extends object, WireRow extends object>(
       return inTransaction(
         ctx.database,
         rlsContextStatement(ctx.principal),
-        onboardedFirst({ principal: ctx.principal, type, meta }, (db, hooks) =>
-          next({ ctx: { db, door: path, ...hooks, ...NO_POOL } }),
+        settledLast(
+          ctx.confirmation,
+          onboardedFirst({ principal: ctx.principal, type, meta }, (db, hooks) =>
+            next({ ctx: { db, door: path, ...hooks, ...NO_POOL } }),
+          ),
         ),
       );
     }),
@@ -225,7 +266,10 @@ export const privilegedProcedure = markTransactional(
     return inTransaction(
       ctx.database,
       serviceContextStatement(ctx.principal),
-      onboardedFirst({ principal: ctx.principal, type, meta }, runAndVerifyAudit),
+      settledLast(
+        ctx.confirmation,
+        onboardedFirst({ principal: ctx.principal, type, meta }, runAndVerifyAudit),
+      ),
       { accessMode },
     );
   }),
@@ -285,9 +329,12 @@ export function superAdminProcedure(capability: PlatformCapability) {
       }
       return result;
     };
-    return inTransaction(ctx.database, serviceContextStatement(ctx.principal), admitThenAudit, {
-      accessMode,
-    });
+    return inTransaction(
+      ctx.database,
+      serviceContextStatement(ctx.principal),
+      settledLast(ctx.confirmation, admitThenAudit),
+      { accessMode },
+    );
   });
   const gate = procedure._def.middlewares.at(-1);
   if (gate !== undefined) {

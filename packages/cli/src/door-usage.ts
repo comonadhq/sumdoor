@@ -18,11 +18,26 @@ const text = (field: string, flag: string, description: string): DoorFlag => ({
   takes: "text",
 });
 
+const orNull = (flag: DoorFlag): DoorFlag => ({ ...flag, takes: "text_or_null" });
+
+const CATEGORY_ID = text("id", "id", "Category id");
+const CATEGORY_NAME = text("name", "name", "Category name");
+const CATEGORY_DETAILS = [
+  text("parentId", "parent-id", "Category to put this one under"),
+  text("icon", "icon", "Name of a lucide icon, for example paw-print"),
+  text("colour", "colour", "Colour from chart-1 to chart-8"),
+  text(
+    "flowTypeDefault",
+    "flow-type-default",
+    "Flow type of its outflows: essential_regular, discretionary_irregular, fees_interest or loan_principal",
+  ),
+];
 const ACCOUNT_ID = text("id", "id", "Account id");
 const KIND = text("kind", "kind", "Account kind, for example checking, savings or cash");
 const CLASSIFICATION = text("classification", "classification", "asset or liability");
 
 export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+  ["categories", "List the Category tree and change your own Categories"],
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
@@ -141,5 +156,34 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       description: "Read the net worth of the Space in its Base currency",
       flags: [text("range", "range", "Range of the report; 1Y when left out")],
     },
+  ],
+  [
+    "categories.list",
+    {
+      description: "List the Categories of the Space, each after its parent",
+      flags: [
+        {
+          field: "seeded",
+          flag: "seeded",
+          description: "true for only the seeded Categories, false for only your own",
+          takes: "boolean",
+        },
+      ],
+    },
+  ],
+  [
+    "categories.create",
+    { description: "Create a Category", flags: [CATEGORY_NAME, ...CATEGORY_DETAILS] },
+  ],
+  [
+    "categories.update",
+    {
+      description: "Change the fields given and leave the others as they are",
+      flags: [CATEGORY_ID, CATEGORY_NAME, ...CATEGORY_DETAILS.map(orNull)],
+    },
+  ],
+  [
+    "categories.delete",
+    { description: "Delete a Category that nothing uses", flags: [CATEGORY_ID] },
   ],
 ]);
