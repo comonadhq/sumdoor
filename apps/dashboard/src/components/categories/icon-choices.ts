@@ -1,0 +1,38 @@
+import type { MessageKey } from "@sumdoor/i18n";
+
+import type { CategoryIconName } from "./category-icons";
+
+export const ICON_CHOICES = [
+  { icon: "house", key: "categories.icon.house" },
+  { icon: "key-round", key: "categories.icon.key" },
+  { icon: "zap", key: "categories.icon.power" },
+  { icon: "wifi", key: "categories.icon.wifi" },
+  { icon: "shopping-basket", key: "categories.icon.basket" },
+  { icon: "shopping-bag", key: "categories.icon.shoppingBag" },
+  { icon: "utensils", key: "categories.icon.cutlery" },
+  { icon: "wine", key: "categories.icon.wine" },
+  { icon: "car", key: "categories.icon.car" },
+  { icon: "bus", key: "categories.icon.bus" },
+  { icon: "train-front", key: "categories.icon.train" },
+  { icon: "plane", key: "categories.icon.plane" },
+  { icon: "fuel", key: "categories.icon.fuel" },
+  { icon: "wrench", key: "categories.icon.spanner" },
+  { icon: "heart-pulse", key: "categories.icon.health" },
+  { icon: "pill", key: "categories.icon.pill" },
+  { icon: "dumbbell", key: "categories.icon.dumbbell" },
+  { icon: "scissors", key: "categories.icon.scissors" },
+  { icon: "shirt", key: "categories.icon.shirt" },
+  { icon: "baby", key: "categories.icon.baby" },
+  { icon: "paw-print", key: "categories.icon.paw" },
+  { icon: "graduation-cap", key: "categories.icon.graduation" },
+  { icon: "book-open", key: "categories.icon.book" },
+  { icon: "ticket", key: "categories.icon.ticket" },
+  { icon: "gamepad-2", key: "categories.icon.gamepad" },
+  { icon: "gift", key: "categories.icon.gift" },
+  { icon: "briefcase", key: "categories.icon.briefcase" },
+  { icon: "laptop", key: "categories.icon.laptop" },
+  { icon: "banknote", key: "categories.icon.banknote" },
+  { icon: "piggy-bank", key: "categories.icon.piggyBank" },
+  { icon: "receipt", key: "categories.icon.receipt" },
+  { icon: "umbrella", key: "categories.icon.umbrella" },
+] as const satisfies readonly { readonly icon: CategoryIconName; readonly key: MessageKey }[];
