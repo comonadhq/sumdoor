@@ -181,17 +181,23 @@ describe("production deploy pipeline graph and caching", () => {
 
   test("[control:T31-TRIGGER-INPUTS] refuses a trigger filter that misses the clock which the Trigger bundle holds", async () => {
     const base = await readCurrentDeployInput();
-    const clock = "apps/api/src/api/today.ts";
-    expect(base.triggerBundleAppFiles).toContain(clock);
+    const clockPattern = "apps/api/src/api/**";
+    expect(base.filters.trigger).toContain(clockPattern);
     expect(
       verifyDeployPipeline({
         ...base,
         filters: {
           ...base.filters,
-          trigger: base.filters.trigger.filter((pattern) => pattern !== clock),
+          trigger: base.filters.trigger.filter((pattern) => pattern !== clockPattern),
         },
       }),
-    ).toEqual({ ok: false, violations: [`trigger filter misses bundled file ${clock}`] });
+    ).toEqual({
+      ok: false,
+      violations: [
+        "trigger filter misses bundled file apps/api/src/api/roles.ts",
+        "trigger filter misses bundled file apps/api/src/api/today.ts",
+      ],
+    });
   });
 
   test("[control:CI-DEPLOY-DOCKER] apps/api/Dockerfile keeps turbo prune and BuildKit cache mount", () => {
