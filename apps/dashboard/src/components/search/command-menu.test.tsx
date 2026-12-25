@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
 import { CommandItem } from "@sumdoor/ui/components/command";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense, use } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { I18nClientProvider } from "../../i18n/client-provider";
@@ -278,5 +278,65 @@ describe("CommandMenu registrations", () => {
       "Dark",
       "Sign out",
     ]);
+  });
+
+  test("isolates a suspending result source and command page from the outer shell", () => {
+    const pending = new Promise<string>(() => {});
+    const suspendingRows: readonly SearchRegistration[] = [
+      {
+        kind: "results",
+        id: "suspending-source",
+        block: "B09",
+        component: () => (
+          <CommandItem value={searchResultValue("suspending-source", "1")}>
+            {use(pending)}
+          </CommandItem>
+        ),
+      },
+      ...PLANTED,
+      {
+        kind: "page",
+        id: "suspending-page",
+        block: "B09",
+        labelKey: "shell.sheets.quickSheetTitle",
+        component: () => <p>{use(pending)}</p>,
+      },
+    ];
+
+    const rootHtml = renderToStaticMarkup(
+      <Suspense fallback={<p>SHELL_FALLBACK</p>}>
+        <I18nClientProvider locale="en-GB" messages={selectClientMessages(enGB)} strict>
+          <CommandMenuView
+            state={{ open: true, query: "monzo", pages: [], loadingSources: [] }}
+            dispatch={() => {}}
+            registrations={suspendingRows}
+            onNavigate={() => {}}
+            onSelectTheme={() => {}}
+            onSignOut={() => {}}
+          />
+        </I18nClientProvider>
+      </Suspense>,
+    );
+    expect(rootHtml).not.toContain("SHELL_FALLBACK");
+    expect(rootHtml).toContain("Sign out");
+    expect(rootHtml).toContain("Hits for “monzo”");
+
+    const pageHtml = renderToStaticMarkup(
+      <Suspense fallback={<p>SHELL_FALLBACK</p>}>
+        <I18nClientProvider locale="en-GB" messages={selectClientMessages(enGB)} strict>
+          <CommandMenuView
+            state={{ open: true, query: "", pages: ["suspending-page"], loadingSources: [] }}
+            dispatch={() => {}}
+            registrations={suspendingRows}
+            onNavigate={() => {}}
+            onSelectTheme={() => {}}
+            onSignOut={() => {}}
+          />
+        </I18nClientProvider>
+      </Suspense>,
+    );
+    expect(pageHtml).not.toContain("SHELL_FALLBACK");
+    expect(pageHtml).toContain('role="dialog"');
+    expect(pageHtml).toContain('data-testid="command-trigger"');
   });
 });

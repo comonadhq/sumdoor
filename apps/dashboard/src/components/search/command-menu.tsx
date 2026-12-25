@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import {
   type ComponentProps,
   type Dispatch,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -277,20 +278,23 @@ export function CommandMenuView({
                   </>
                 ) : null}
                 {resultSources.map(({ id, component }) => (
-                  <MountedResultSource
-                    key={id}
-                    id={id}
-                    component={component}
-                    query={state.query}
-                    onNavigate={navigate}
-                    onClose={close}
-                    dispatch={dispatch}
-                  />
+                  <Suspense key={id} fallback={null}>
+                    <MountedResultSource
+                      id={id}
+                      component={component}
+                      query={state.query}
+                      onNavigate={navigate}
+                      onClose={close}
+                      dispatch={dispatch}
+                    />
+                  </Suspense>
                 ))}
               </CommandList>
             </>
           ) : (
-            <activePage.component onBack={back} onClose={close} />
+            <Suspense key={activePage.id} fallback={null}>
+              <activePage.component onBack={back} onClose={close} />
+            </Suspense>
           )
         ) : null}
       </CommandDialog>
