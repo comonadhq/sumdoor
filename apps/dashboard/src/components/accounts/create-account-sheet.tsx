@@ -20,6 +20,8 @@ import { refusalOf } from "./refusal";
 import { useMoneyFormat } from "./use-money-format";
 import { useWalletChoice, WalletField } from "./wallet-choice";
 
+type Failure = { readonly step: "wallet" | "account"; readonly reason?: string };
+
 export function CreateAccountSheet() {
   const t = useTranslations("ledger");
   const formId = useId();
@@ -38,7 +40,7 @@ export function CreateAccountSheet() {
   const [currency, setCurrency] = useState<string | null>(null);
   const [wantsManual, setWantsManual] = useState(false);
   const [openedAt, setOpenedAt] = useState("");
-  const [failure, setFailure] = useState<{ readonly reason?: string } | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const currencyItems = useMemo(
@@ -55,23 +57,43 @@ export function CreateAccountSheet() {
   const startsHistory = manual && !isTooLate && movesHistoryStart(openedAt, null);
   const queries = [kinds, wallets, ...formatQueries];
 
+  const failureText = ({ step, reason }: Failure): string => {
+    const field = reason?.split(":", 1)[0];
+    if (step === "wallet") {
+      return field === "name" ? t("create.walletNameRefused") : t("create.createError");
+    }
+    switch (field) {
+      case "name":
+        return t("create.nameRefused");
+      case "currency":
+        return t("create.currencyRefused");
+      case "walletId":
+        return t("create.walletRefused");
+      default:
+        return t("create.createError");
+    }
+  };
+
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (kind === null || currency === null) return;
     setFailure(null);
     setIsSaving(true);
+    let step: Failure["step"] = "wallet";
     try {
+      const walletId = await wallet.resolve();
+      step = "account";
       const account = await createAccount.mutateAsync({
         name: name.trim(),
         kind,
         currency,
         manual,
-        walletId: await wallet.resolve(),
+        walletId,
         ...(manual && openedAt !== "" ? { openedAt } : {}),
       });
       await closeWithCreated(account.id);
     } catch (error) {
-      setFailure({ reason: refusalOf(error)?.reason });
+      setFailure({ step, reason: refusalOf(error)?.reason });
     } finally {
       setIsSaving(false);
     }
@@ -172,13 +194,7 @@ export function CreateAccountSheet() {
               />
             </Field>
           ) : null}
-          {failure === null ? null : (
-            <FormMessage tone="error">
-              {failure.reason === undefined
-                ? t("create.createError")
-                : t("create.createRefused", { reason: failure.reason })}
-            </FormMessage>
-          )}
+          {failure === null ? null : <FormMessage tone="error">{failureText(failure)}</FormMessage>}
           <Button
             type="submit"
             className="w-full"

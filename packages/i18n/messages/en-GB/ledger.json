@@ -28,16 +28,19 @@
   "create": {
     "body": "Add an account that no bank connection feeds.",
     "createError": "The account was not created. Check the fields and try again.",
-    "createRefused": "The account was not created. Reason: {reason}",
     "currencyHint": "The currency of an account never changes after you create it.",
     "currencyPlaceholder": "Choose a currency",
+    "currencyRefused": "The account was not created. Choose another currency.",
     "kindPlaceholder": "Choose a kind",
     "loadError": "The form did not load.",
     "manualCashHint": "You always keep a cash account by hand.",
     "manualHint": "Turn this on to enter transactions and balances yourself.",
+    "nameRefused": "The account was not created. Enter an account name with at least one visible character.",
     "submit": "Create account",
     "submitting": "Creating the account",
-    "title": "Add an account by hand"
+    "title": "Add an account by hand",
+    "walletNameRefused": "The account was not created. Enter a Wallet name with at least one visible character.",
+    "walletRefused": "The account was not created. That Wallet is no longer in your Space. Choose another one."
   },
   "field": {
     "classification": "Type",

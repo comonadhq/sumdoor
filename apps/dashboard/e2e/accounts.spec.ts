@@ -510,20 +510,76 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(form.getByRole("alert")).toHaveText("Choose a date no later than 31 Oct 2026.");
   });
 
-  test("the create sheet shows the reason that the Door gives for a refusal", async ({
+  test("the create sheet says in its own words why the Door refused", async ({
     page,
     mintedUser,
   }) => {
+    const owned = `space_id = (SELECT id FROM public.spaces WHERE owner_id = '${mintedUser.id}'::uuid)`;
+    runPsql(
+      stack.dbUrl,
+      `INSERT INTO public.wallets (space_id, name) SELECT id, 'Trips' FROM public.spaces WHERE owner_id = '${mintedUser.id}'::uuid;`,
+    );
     await signInWithLink(stack, page, mintedUser.email);
     await page.goto("/accounts?sheet=account-create");
     const sheet = sheetOf(page);
-    await sheet.getByLabel("Name", { exact: true }).fill("\u200b");
+    const name = sheet.getByLabel("Name", { exact: true });
+    const wallet = sheet.getByRole("combobox", { name: "Wallet" });
+    const submit = sheet.getByRole("button", { name: "Create account" });
+    const refusal = sheet.getByRole("alert");
+    await name.fill("\u200b");
     await choose(page, sheet.getByRole("combobox", { name: "Kind" }), "Savings");
     await choose(page, sheet.getByRole("combobox", { name: "Currency" }), /\(GBP\)$/);
-    await sheet.getByRole("button", { name: "Create account" }).click();
-    await expect(sheet.getByRole("alert")).toHaveText(
-      "The account was not created. Reason: name: a name is valid text with at least one visible character",
+    await submit.click();
+    await expect(refusal).toHaveText(
+      "The account was not created. Enter an account name with at least one visible character.",
     );
+
+    await name.fill("Everyday");
+    await choose(page, wallet, "New Wallet");
+    await sheet.getByLabel("Name of the new Wallet").fill("\u200b");
+    await submit.click();
+    await expect(refusal).toHaveText(
+      "The account was not created. Enter a Wallet name with at least one visible character.",
+    );
+
+    await choose(page, wallet, "Trips");
+    runPsql(stack.dbUrl, `DELETE FROM public.wallets WHERE ${owned};`);
+    await submit.click();
+    await expect(refusal).toHaveText(
+      "The account was not created. That Wallet is no longer in your Space. Choose another one.",
+    );
+    expect(
+      runPsql(
+        stack.dbUrl,
+        `SELECT (SELECT count(*) FROM public.accounts WHERE ${owned}), (SELECT count(*) FROM public.wallets WHERE ${owned});`,
+      ),
+    ).toBe("0|0");
+
+    for (const [reason, sentence] of [
+      ["currency: unknown currency", "The account was not created. Choose another currency."],
+      [
+        "a reason that no key names",
+        "The account was not created. Check the fields and try again.",
+      ],
+    ] as const) {
+      await page.route(/\/trpc\/accounts\.createManual/, (route) =>
+        route.fulfill({
+          status: 400,
+          headers: { "access-control-allow-origin": stack.dashboard.origin },
+          json: {
+            error: {
+              json: {
+                message: "Bad request",
+                code: -32600,
+                data: { code: "BAD_REQUEST", reason, httpStatus: 400 },
+              },
+            },
+          },
+        }),
+      );
+      await submit.click();
+      await expect(refusal).toHaveText(sentence);
+    }
   });
 
   test("a read that fails names its request id", async ({ page, mintedUser }) => {
