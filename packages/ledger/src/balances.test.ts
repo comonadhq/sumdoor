@@ -187,6 +187,21 @@ describe("the roll of one Account", () => {
     ]);
   });
 
+  test("I7_balance_roll_forward: the days run through each month end, leap years among them", () => {
+    const daysFrom = (start: string, end: string) =>
+      rollAccount(account({ historyCompleteFrom: start, currentMinor: 1, flows: [] }), end).days;
+    const year = Array.from({ length: 366 }, (_, at) =>
+      new Date(Date.UTC(2028, 0, 1 + at)).toISOString().slice(0, 10),
+    );
+    expect(daysFrom("2028-01-01", "2028-12-31").map(({ date }) => date)).toEqual(year);
+    expect(daysFrom("2025-12-31", "2027-01-01")).toHaveLength(367);
+    expect(daysFrom("1900-02-28", "1900-03-01").map(({ date }) => date)).toEqual([
+      "1900-02-28",
+      "1900-03-01",
+    ]);
+    expect(daysFrom("2000-02-28", "2000-03-01")).toHaveLength(3);
+  });
+
   test("I7_balance_roll_forward: history that starts after the end gives no day", () => {
     expect(rolled({ historyCompleteFrom: "2026-10-06", currentMinor: 7 })).toEqual({
       currentMinor: 7,
@@ -245,8 +260,6 @@ describe("the date and the key of a run", () => {
   test.each([
     ["2026-10-31", "2025-10-31"],
     ["2028-02-29", "2027-02-28"],
-    ["0001-06-01", "0001-01-01"],
-    ["1000-01-01", "0999-01-01"],
   ])("the day one year before %s is %s", (date, before) => {
     expect(yearBefore(date)).toBe(before);
   });

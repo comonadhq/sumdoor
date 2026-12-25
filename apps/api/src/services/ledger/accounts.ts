@@ -53,11 +53,11 @@ const CURRENCY = z
   .regex(/^[A-Z]{3}$/, { error: "a currency code is three capitals" })
   .refine((code) => code !== NO_CURRENCY, { error: `${NO_CURRENCY} is no Account currency` });
 
-const FIRST_STORABLE_DATE = "0001-01-01";
+const FIRST_LEDGER_DATE = "1900-01-01";
 
 export const LEDGER_DATE = z.iso
   .date()
-  .refine((date) => date >= FIRST_STORABLE_DATE, { error: "a date starts at year 1" });
+  .refine((date) => date >= FIRST_LEDGER_DATE, { error: `no date before ${FIRST_LEDGER_DATE}` });
 
 const KIND = z.enum(ACCOUNT_KINDS);
 const CLASSIFICATION = z.enum(ACCOUNT_CLASSIFICATIONS);

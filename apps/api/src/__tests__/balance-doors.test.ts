@@ -307,6 +307,34 @@ describe("the balance Doors answer one JSON on tRPC, REST, MCP and the CLI", () 
   });
 });
 
+test("[control:B08-S3-FIRST-DATE] a Valuation or an opening date before 1900 is refused, so one write never rolls an unbounded history", async () => {
+  await pinned(async () => {
+    const who = await person("first-date");
+    const id = await insertAccount(who);
+    const account = { name: "Old", kind: "property", currency: "GBP", manual: true };
+    const value = { id, value: gbp(1), kind: "opening_anchor" };
+    for (const [procedure, input, reason] of [
+      [
+        "accounts.setValuation",
+        { ...value, date: "1899-12-31" },
+        "date: no date before 1900-01-01",
+      ],
+      [
+        "accounts.createManual",
+        { ...account, openedAt: "0001-01-01" },
+        "openedAt: no date before 1900-01-01",
+      ],
+    ] as const) {
+      const answer = await doors.call("trpc", { bearer: who.jwt, procedure, input });
+      expect(refusalOf(answer)).toEqual({ code: "BAD_REQUEST", reason });
+    }
+    const admitted = { bearer: who.jwt, procedure: "accounts.createManual" };
+    dataOf(
+      await doors.call("trpc", { ...admitted, input: { ...account, openedAt: "1900-01-01" } }),
+    );
+  });
+});
+
 describe("who can read a Daily balance", () => {
   test("[control:B08-S3-PERSONAS] a read-only key reads, another User gets one 403 and none of the rows, and a key with no Account scope gets SCOPE_REQUIRED", async () => {
     await pinned(async () => {

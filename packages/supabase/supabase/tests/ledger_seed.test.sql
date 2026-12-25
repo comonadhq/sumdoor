@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 
-select plan(22);
+select plan(24);
 
 create temporary table persona on commit drop as
   select v.who, s.id as space_id,
@@ -124,6 +124,31 @@ select results_eq(
      where a.who = 'owner' and a.kind = 'checking' and a.currency = 'EUR'
      group by a.history_complete_from, a.currency, a.current_minor $$,
   'I7_balance_roll_forward: the one seeded Valuation is the current balance less each later flow of its Account'
+);
+
+select results_eq(
+  $$ select a.id, count(*)::int, min(b.date), max(b.date),
+            max(b.balance_minor) filter (where b.date = date '2026-10-31')
+     from public.account_balances_daily b
+     join seeded_accounts a on (a.space_id = b.space_id and a.id = b.account_id)
+     group by a.id order by a.id $$,
+  $$ select id, 365, history_complete_from, date '2026-10-31', current_minor from seeded_accounts order by id $$,
+  'I7_balance_roll_forward: each seeded Account holds a Daily balance for each day of its history, and the last one is its current balance'
+);
+select is_empty(
+  $$ select d.id, d.date
+     from (
+       select a.id, a.classification, b.date, b.balance_minor,
+              lag(b.balance_minor) over (partition by a.id order by b.date) as day_before
+       from public.account_balances_daily b
+       join seeded_accounts a on (a.space_id = b.space_id and a.id = b.account_id)
+     ) d
+     left join seeded_transactions t on (t.account_id = d.id and t.effective_date = d.date)
+     where d.day_before is not null
+     group by d.id, d.classification, d.date, d.balance_minor, d.day_before
+     having d.balance_minor - d.day_before
+       <> case when d.classification = 'liability' then -1 else 1 end * coalesce(sum(t.amount_minor), 0) $$,
+  'I7_balance_roll_forward: each seeded Daily balance is the one of the day before and the flows of its day, subtracted for a liability [control:B08-S3-SEED-ROLL]'
 );
 
 select results_eq(

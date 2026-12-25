@@ -1,8 +1,7 @@
 import type { AccountClassification } from "./accounts";
 import { MoneyError } from "./money";
 
-const DAY_MS = 86_400_000;
-const FIRST_DAY = "0001-01-01";
+const THIRTY_DAY_MONTHS: ReadonlySet<number> = new Set([4, 6, 9, 11]);
 
 export type DayAmount = { readonly date: string; readonly amountMinor: number };
 
@@ -33,16 +32,34 @@ type Anchor = { readonly amountMinor: number; readonly source: RolledSource | "r
 
 const later = (a: string, b: string) => (a > b ? a : b);
 
-function shiftDay(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+function daysInMonth(year: number, month: number): number {
+  if (THIRTY_DAY_MONTHS.has(month)) return 30;
+  if (month !== 2) return 31;
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28;
+}
+
+function nextDay(date: string): string {
+  const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
+  const isMonthEnd = day === daysInMonth(year, month);
+  const isYearEnd = isMonthEnd && month === 12;
+  const parts = [
+    isYearEnd ? year + 1 : year,
+    isYearEnd ? 1 : isMonthEnd ? month + 1 : month,
+    isMonthEnd ? 1 : day + 1,
+  ];
+  return parts.map((part) => String(part).padStart(2, "0")).join("-");
+}
+
+function daysBetween(first: string, last: string): readonly string[] {
+  const days: string[] = [];
+  for (let day = first; day <= last; day = nextDay(day)) days.push(day);
+  return days;
 }
 
 /** The same calendar day one year earlier. 29 February gives 28 February. */
 export function yearBefore(date: string): string {
-  const year = Number(date.slice(0, 4)) - 1;
-  if (year < 1) return FIRST_DAY;
   const monthAndDay = date.endsWith("-02-29") ? "-02-28" : date.slice(4);
-  return `${String(year).padStart(4, "0")}${monthAndDay}`;
+  return `${Number(date.slice(0, 4)) - 1}${monthAndDay}`;
 }
 
 /** The date of a run that a write triggers: the later of the local today and the UTC today. */
@@ -132,11 +149,11 @@ export function rollAccount(account: AccountToRoll, end: string): RolledAccount 
 
   const [earliest] = [...anchors].sort(([a], [b]) => (a < b ? -1 : 1));
   if (earliest === undefined || (start !== null && start > end)) return { currentMinor, days: [] };
-  const [firstDay, { amountMinor: opening }] = earliest;
+  const [anchorDay, { amountMinor: opening }] = earliest;
 
   const forward: RolledDay[] = [];
   let balance = opening;
-  for (let date = firstDay; date <= end; date = shiftDay(date, 1)) {
+  for (const date of daysBetween(anchorDay, end)) {
     const anchor = anchors.get(date);
     balance = anchor?.amountMinor ?? exact(balance + (moves.get(date) ?? 0));
     const source = anchor?.source ?? "derived";
@@ -144,11 +161,14 @@ export function rollAccount(account: AccountToRoll, end: string): RolledAccount 
   }
 
   const backward: RolledDay[] = [];
+  let dayAfter = anchorDay;
   balance = opening;
-  for (let day = firstDay; start !== null && day > start;) {
-    balance = exact(balance - (moves.get(day) ?? 0));
-    day = shiftDay(day, -1);
-    backward.push({ date: day, balanceMinor: balance, source: "reverse_derived" });
+  for (const date of daysBetween(start ?? anchorDay, anchorDay)
+    .slice(0, -1)
+    .reverse()) {
+    balance = exact(balance - (moves.get(dayAfter) ?? 0));
+    backward.push({ date, balanceMinor: balance, source: "reverse_derived" });
+    dayAfter = date;
   }
   return { currentMinor, days: [...backward.reverse(), ...forward] };
 }
