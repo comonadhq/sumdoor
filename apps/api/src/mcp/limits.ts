@@ -3,7 +3,7 @@ import { z } from "zod";
 // Source: ADR 0011 D5.
 export const MAX_LIST_RESPONSE_CHARS = 25_000;
 const TRUNCATION_HINT =
-  "Result truncated to fit the MCP response limit. Narrow filters or follow the pagination cursor.";
+  "Result truncated to fit the MCP response limit. Narrow filters or repeat with a smaller limit.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -128,18 +128,41 @@ function safeJsonLength(value: unknown): number | null {
   }
 }
 
-function largestArrayKey(record: Record<string, unknown>): string | null {
-  let bestKey: string | null = null;
-  let bestSize = -1;
-  for (const [key, entry] of Object.entries(record)) {
-    if (!Array.isArray(entry)) continue;
-    const size = safeJsonLength(entry) ?? Number.MAX_SAFE_INTEGER;
-    if (size > bestSize) {
-      bestKey = key;
-      bestSize = size;
-    }
-  }
-  return bestKey;
+type NestedList = {
+  readonly items: readonly unknown[];
+  readonly withItems: (items: readonly unknown[]) => Record<string, unknown>;
+};
+
+function clearCursor(record: Record<string, unknown>): Record<string, unknown> {
+  return Object.hasOwn(record, "nextCursor") ? { ...record, nextCursor: null } : record;
+}
+
+function listsOf(record: Record<string, unknown>): readonly NestedList[] {
+  const cleared = clearCursor(record);
+  return Object.entries(record).flatMap(([key, entry]) =>
+    Array.isArray(entry)
+      ? [{ items: entry, withItems: (items) => ({ ...cleared, [key]: items }) }]
+      : [],
+  );
+}
+
+function largestList(envelope: Record<string, unknown>): NestedList | null {
+  const { data } = envelope;
+  const clearedEnvelope = clearCursor(envelope);
+  const inData = isRecord(data)
+    ? listsOf(data).map(({ items, withItems }) => ({
+        items,
+        withItems: (kept: readonly unknown[]) => ({
+          ...clearedEnvelope,
+          data: withItems(kept),
+        }),
+      }))
+    : [];
+  const sizeOf = ({ items }: NestedList) => safeJsonLength(items) ?? Number.MAX_SAFE_INTEGER;
+  return [...listsOf(envelope), ...inData].reduce<NestedList | null>(
+    (largest, list) => (largest === null || sizeOf(list) > sizeOf(largest) ? list : largest),
+    null,
+  );
 }
 
 function fitPrefix<T>(
@@ -195,14 +218,11 @@ export function truncateListResponse(
     return fittedLen !== null && fittedLen <= maxChars ? fitted : emptyTruncatedEnvelope();
   }
   if (isRecord(value)) {
-    const key = largestArrayKey(value);
-    if (key === null) return emptyTruncatedEnvelope();
-    const list = value[key];
-    if (!Array.isArray(list)) return emptyTruncatedEnvelope();
+    const list = largestList(value);
+    if (list === null) return emptyTruncatedEnvelope();
     const existingMeta = isRecord(value.meta) ? value.meta : {};
     const build = (slice: readonly unknown[]) => ({
-      ...value,
-      [key]: slice,
+      ...list.withItems(slice),
       meta: {
         ...existingMeta,
         truncated: true,
@@ -215,7 +235,7 @@ export function truncateListResponse(
     if (emptyLen === null || emptyLen > maxChars) {
       return emptyTruncatedEnvelope();
     }
-    return build(fitPrefix(list, build, maxChars));
+    return build(fitPrefix(list.items, build, maxChars));
   }
   return emptyTruncatedEnvelope();
 }

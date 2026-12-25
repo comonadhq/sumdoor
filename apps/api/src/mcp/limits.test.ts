@@ -5,6 +5,16 @@ import { z } from "zod";
 import { MAX_LIST_RESPONSE_CHARS, sanitizeOutput, truncateListResponse } from "./limits";
 import { resolveNameOrId } from "./resolvers";
 
+const EXPECTED_TRUNCATION_HINT =
+  "Result truncated to fit the MCP response limit. Narrow filters or repeat with a smaller limit.";
+
+function oversizedItems() {
+  return Array.from({ length: 400 }, (_, index) => ({
+    id: `tx-${index}`,
+    description: "x".repeat(120),
+  }));
+}
+
 describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:MCP-limits]", () => {
   test("truncateListResponse leaves small payloads untouched and truncates oversized lists under 25,000 chars", () => {
     const small = { items: [{ id: "1", note: "coffee" }] };
@@ -49,6 +59,141 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
     expect(JSON.stringify(truncateListResponse("a".repeat(30_000))).length).toBeLessThanOrEqual(
       MAX_LIST_RESPONSE_CHARS,
     );
+  });
+
+  test("truncateListResponse clears top-level nextCursor and asks for a smaller limit when trimming a page", () => {
+    const smallPage = {
+      items: [{ id: "tx-1", description: "coffee" }],
+      nextCursor: "cursor-page-2",
+    };
+    expect(truncateListResponse(smallPage)).toEqual(smallPage);
+
+    const items = oversizedItems();
+    const page = { items, nextCursor: "cursor-page-2" };
+
+    const truncated = z
+      .strictObject({
+        items: z.array(z.strictObject({ id: z.string(), description: z.string() })),
+        nextCursor: z.null(),
+        meta: z.strictObject({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          returnedItems: z.int().min(1).max(399),
+          hint: z.literal(EXPECTED_TRUNCATION_HINT),
+        }),
+      })
+      .parse(truncateListResponse(page));
+
+    const kept = truncated.meta.returnedItems;
+    expect(truncated.items).toEqual(items.slice(0, kept));
+    expect(JSON.stringify(truncated).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+    expect(
+      JSON.stringify({ ...truncated, items: items.slice(0, kept + 1) }).length,
+    ).toBeGreaterThan(MAX_LIST_RESPONSE_CHARS);
+    expect(page.nextCursor).toBe("cursor-page-2");
+  });
+
+  test("truncateListResponse keeps Read<T> payloads that fit and clears data.nextCursor when trimming a nested page", () => {
+    const small = {
+      state: "ready",
+      data: {
+        items: [{ id: "tx-1", description: "coffee" }],
+        nextCursor: "cursor-page-2",
+      },
+    };
+    expect(truncateListResponse(small)).toEqual(small);
+
+    const items = oversizedItems();
+    const oversized = {
+      state: "ready",
+      data: { items, nextCursor: "cursor-page-2" },
+    };
+
+    const truncated = z
+      .strictObject({
+        state: z.literal("ready"),
+        data: z.strictObject({
+          items: z.array(z.strictObject({ id: z.string(), description: z.string() })),
+          nextCursor: z.null(),
+        }),
+        meta: z.strictObject({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          returnedItems: z.int().min(1).max(399),
+          hint: z.literal(EXPECTED_TRUNCATION_HINT),
+        }),
+      })
+      .parse(truncateListResponse(oversized));
+
+    const kept = truncated.meta.returnedItems;
+    expect(truncated.data.items).toEqual(items.slice(0, kept));
+    expect(JSON.stringify(truncated).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+    expect(
+      JSON.stringify({
+        ...truncated,
+        data: { ...truncated.data, items: items.slice(0, kept + 1) },
+      }).length,
+    ).toBeGreaterThan(MAX_LIST_RESPONSE_CHARS);
+    expect(oversized.data.nextCursor).toBe("cursor-page-2");
+  });
+
+  test("truncateListResponse keeps data.nextCursor null and signals a smaller limit when trimming an oversized last page", () => {
+    const items = oversizedItems();
+    const lastPage = {
+      state: "ready",
+      data: { items, nextCursor: null },
+    };
+
+    const truncated = z
+      .strictObject({
+        state: z.literal("ready"),
+        data: z.strictObject({
+          items: z.array(z.strictObject({ id: z.string(), description: z.string() })),
+          nextCursor: z.null(),
+        }),
+        meta: z.strictObject({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          returnedItems: z.int().min(1).max(399),
+          hint: z.literal(EXPECTED_TRUNCATION_HINT),
+        }),
+      })
+      .parse(truncateListResponse(lastPage));
+
+    expect(truncated.data.items).toEqual(items.slice(0, truncated.meta.returnedItems));
+    expect(JSON.stringify(truncated).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+  });
+
+  test("truncateListResponse shortens a non-cursor list inside data without adding nextCursor", () => {
+    const valuations = Array.from({ length: 50 }, (_, index) => ({
+      date: `2026-03-${index}`,
+      value: { amountMinor: index, currency: "GBP" },
+      kind: "reconciliation",
+      note: "n".repeat(500),
+    }));
+    const answer = { state: "ready", data: { asOf: "2026-10-31", valuations } };
+
+    const truncated = z
+      .strictObject({
+        state: z.literal("ready"),
+        data: z.strictObject({ asOf: z.literal("2026-10-31"), valuations: z.array(z.unknown()) }),
+        meta: z.strictObject({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          returnedItems: z.int().min(1).max(49),
+          hint: z.literal(EXPECTED_TRUNCATION_HINT),
+        }),
+      })
+      .parse(truncateListResponse(answer));
+
+    const kept = truncated.meta.returnedItems;
+    expect(truncated.data.valuations).toEqual(valuations.slice(0, kept));
+    expect(JSON.stringify(truncated).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+    const oneMore = {
+      ...truncated,
+      data: { ...answer.data, valuations: valuations.slice(0, kept + 1) },
+    };
+    expect(JSON.stringify(oneMore).length).toBeGreaterThan(MAX_LIST_RESPONSE_CHARS);
   });
 
   test("sanitizeOutput strips undeclared fields both on parse success and on fallback projection including unions, records, and readonly wrappers", () => {
