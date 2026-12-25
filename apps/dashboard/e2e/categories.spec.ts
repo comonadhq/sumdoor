@@ -87,6 +87,21 @@ async function boxOf(locator: Locator) {
   return box;
 }
 
+async function wheelToAndPress(page: Page, name: string) {
+  const button = picker(page).getByRole("button", { name, exact: true });
+  const { x, y, width } = await boxOf(picker(page));
+  await page.mouse.move(x + width / 2, y + 8);
+  await page.mouse.wheel(0, 400);
+  const hiddenBelowPopup = async () => {
+    const popup = await boxOf(picker(page));
+    const box = await boxOf(button);
+    return Math.max(0, Math.round(box.y + box.height - popup.y - popup.height));
+  };
+  await expect.poll(hiddenBelowPopup, `px of ${name} below the popup`).toBe(0);
+  const box = await boxOf(button);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 async function expectNoAxeViolationsInBothThemes(page: Page, within = "html") {
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((next) => {
@@ -682,6 +697,46 @@ test.describe("the Category picker in the gallery", { tag: "@lane:b" }, () => {
       expect.soft(x + width).toBeLessThanOrEqual(popup.x + popup.width);
     }
   });
+
+  for (const { place, open } of [
+    {
+      place: "a table cell",
+      open: async (page: Page) => cellTrigger(page, "picker-row-1"),
+    },
+    {
+      place: "a sheet",
+      open: async (page: Page) => {
+        await page.getByRole("button", { name: "Open the sheet with a picker" }).click();
+        return page.locator('[data-placement="sheet"]');
+      },
+    },
+  ]) {
+    test(`after a refused create in ${place}, the wheel and the mouse reach Create Category and Cancel`, async ({
+      page,
+      mintedUser,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 1200 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto(GALLERY);
+      const procedures = recordProcedures(page);
+      const creates = () => procedures.filter((name) => name === "categories.create").length;
+      const trigger = await open(page);
+      await startInlineCreate(page, trigger, "Beekeeping");
+      await expect(picker(page)).toHaveCount(0);
+      await startInlineCreate(page, trigger, "Beekeeping");
+      const refusal = picker(page).getByRole("alert");
+      await expect(refusal).toBeVisible();
+      expect(creates()).toBe(2);
+
+      await wheelToAndPress(page, "Create Category");
+      await expect.poll(creates).toBe(3);
+      await expect(refusal).toBeVisible();
+
+      await wheelToAndPress(page, "Cancel");
+      await expect(picker(page).getByRole("combobox")).toHaveValue("Beekeeping");
+    });
+  }
 
   for (const { way, clearSearch } of [
     {
