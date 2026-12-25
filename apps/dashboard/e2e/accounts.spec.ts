@@ -380,6 +380,57 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "Everyday")).toBeVisible();
   });
 
+  test("a closed sheet leaves no entry for the Back button", async ({ page, mintedUser }) => {
+    addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    await page.getByTestId("account-open").click();
+    await expect(sheetOf(page).locator('[data-slot="valuation-form"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheetOf(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts$/);
+    await page.goBack();
+    await expect(page).toHaveURL("/");
+  });
+
+  for (const [origin, path] of [
+    ["the page", "/accounts"],
+    ["the address bar", "/accounts?sheet=add-data"],
+  ] as const) {
+    test(`after a create from the chooser that ${origin} opened, the Back button opens no chooser`, async ({
+      page,
+      mintedUser,
+    }) => {
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto(path);
+      if (path === "/accounts") {
+        await page.getByRole("button", { name: "Add your data" }).click();
+      }
+      await sheetOf(page).getByRole("button", { name: "Add an account by hand" }).click();
+      await createAccount(page, { name: "Side", kind: "Savings", currency: /\(GBP\)$/ });
+      await expect(page).toHaveURL(/\/accounts\?createdAccount=[0-9a-f-]{36}$/);
+      await expect(rowOf(page, "Side")).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL("/");
+      await expect(sheetOf(page)).toHaveCount(0);
+    });
+  }
+
+  test("a create that the User cancels gives no earlier id back to the page", async ({
+    page,
+    mintedUser,
+  }) => {
+    const id = addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/accounts?createdAccount=${id}`);
+    await page.getByRole("button", { name: "Add your data" }).click();
+    await sheetOf(page).getByRole("button", { name: "Add an account by hand" }).click();
+    await expect(page).toHaveURL(/\/accounts\?sheet=account-create$/);
+    await page.keyboard.press("Escape");
+    await expect(sheetOf(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
+
   test("only an Account kept by hand says that its history starts at the date", async ({
     page,
     mintedUser,
