@@ -6,30 +6,23 @@ import type { Db } from "@sumdoor/db/queries/db";
 import { updateTransactions, updateTransactionSnapshot } from "@sumdoor/db/queries/transactions";
 import { eq, sql } from "drizzle-orm";
 
-import { DATABASE_URL, loginAs } from "../../../__tests__/harness";
+import { DATABASE_URL } from "../../../__tests__/harness";
 import type { Transaction } from "../../../trpc/context";
-import {
-  createGuardedExplicitContext,
-  createRecordedTransaction,
-  type ExplicitJobContext,
-} from "../../jobs/context";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { holdBaseCurrency, resnapshotTransactions, snapshotBase } from "../fx";
 import { run as runRecompute } from "../jobs/recompute-base";
 import { run as runRetrySpace } from "../jobs/retry-snapshots-space";
+import { openRecomputeStores, type RecomputeStores, type Transact } from "./recompute-commits";
 import {
   atParity,
   baseCurrencyOf,
   type ChildBody,
-  childOutcome,
   insertInBase,
   type MintedAccount,
-  mintSpaceWithAccount,
   storedRun,
-  summaryOf,
   switchOf,
 } from "./recompute-fixture";
-import { insertRow, mintAccount, storedSnapshot } from "./snapshot-fixture";
+import { insertRow, storedSnapshot } from "./snapshot-fixture";
 
 const GBP_TO_EUR = { from: "GBP", to: "EUR" } as const;
 
@@ -47,64 +40,23 @@ const EUR_2000_ON_29 = {
   fxRateDate: "2026-10-29",
 };
 
+let stores: RecomputeStores;
 let owner: Database;
 let jobs: Database;
 let api: Database;
+let jobContext: RecomputeStores["jobContext"];
+let withCommittedSpace: RecomputeStores["withCommittedSpace"];
 
 beforeAll(() => {
-  owner = createDatabase(loginAs("postgres", "postgres"), { max: 4 });
-  jobs = createDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"), { max: 5 });
+  stores = openRecomputeStores(5);
+  ({ owner, jobs, jobContext, withCommittedSpace } = stores);
   api = createDatabase(DATABASE_URL);
 });
 
 afterAll(async () => {
-  for (const database of [owner, jobs, api]) await database.$client.end({ timeout: 1 });
+  await stores.close();
+  await api.$client.end({ timeout: 1 });
 });
-
-type Transact = <R>(work: (db: Transaction) => Promise<R>) => Promise<R>;
-
-type RunOptions = {
-  readonly transact?: Transact;
-  readonly child?: { readonly transact?: Transact; readonly body?: ChildBody };
-};
-
-const plainTransact: Transact = (work) => jobs.transaction(work);
-
-function jobContext(correlationId: string, { transact, child }: RunOptions = {}) {
-  const contextWith = (
-    runWork: Transact,
-    triggerChildrenAndWait: ExplicitJobContext["triggerChildrenAndWait"],
-  ): ExplicitJobContext =>
-    createGuardedExplicitContext<Transaction>({
-      correlationId,
-      runTransaction: createRecordedTransaction({ correlationId, transact: runWork }),
-      callApi: async () => null,
-      log: { info: () => {}, error: () => {} },
-      signal: new AbortController().signal,
-      triggerTask: async (taskId) => ({ mode: "trigger", runId: "unused", taskId }),
-      triggerChildrenAndWait,
-    });
-  const childContext = contextWith(child?.transact ?? plainTransact, async () => {
-    throw new Error("a child of the recompute starts no child");
-  });
-  return contextWith(transact ?? plainTransact, async (children) =>
-    summaryOf(
-      await Promise.all(children.map((spec) => childOutcome(spec, childContext, child?.body))),
-    ),
-  );
-}
-
-async function withCommittedSpace(
-  run: (space: MintedAccount) => Promise<void>,
-  currency = "GBP",
-): Promise<void> {
-  const space = await owner.transaction((tx) => mintSpaceWithAccount(tx, "GBP", currency));
-  try {
-    await run(space);
-  } finally {
-    await owner.execute(sql`delete from auth.users where id = ${space.userId}`);
-  }
-}
 
 async function backendOf(db: Db): Promise<number> {
   const [row] = await db.execute(sql`select pg_backend_pid() as pid`);
@@ -432,37 +384,4 @@ describe("[control:B12-S3-ONE-ACTIVITY] the Activity of a run (ADR 0019 D3)", ()
       expect(await activityTypes(space.spaceId)).toHaveLength(before + 1);
     });
   });
-});
-
-describe("a Space of 15,000 Transactions (Goal, Open question 37)", () => {
-  test("[control:B12-S3-15K-ROWS] one parent run with one child for each of four Accounts converts it whole from GBP to EUR", async () => {
-    await withCommittedSpace(async (space) => {
-      const { spaceId } = space;
-      const accountIds = [space.accountId];
-      for (let more = 0; more < 3; more += 1) {
-        accountIds.push(await mintAccount(owner, spaceId, "GBP"));
-      }
-      for (const accountId of accountIds) {
-        await owner.execute(sql`insert into public.transactions (space_id, account_id, currency,
-            booked_date, amount_minor, status, base_amount_minor, base_currency, fx_rate, fx_rate_date)
-          select ${spaceId}, ${accountId}, 'GBP', day, -n, 'posted', -n, 'GBP', 1, day
-          from generate_series(1, 3750) n
-          cross join lateral (select date '2025-10-31' + n % 366 as day) d`);
-      }
-      const startedAt = performance.now();
-      const output = await runRecompute(switchOf(spaceId, GBP_TO_EUR), jobContext("run_15k"));
-      const seconds = (performance.now() - startedAt) / 1000;
-      console.info(`B12/S3: 15,000 rows, 4 children, ${seconds.toFixed(1)} s`);
-      expect(output).toMatchObject({ outcome: "completed", rowsRecomputed: 15_000 });
-      const [wrong] = await owner.execute(sql`select count(*)::int as rows
-        from public.transactions t
-        cross join lateral util.fx_rates_on(t.effective_date, 'GBP', 'EUR') f
-        cross join lateral (select round(f.quote_rate / f.base_rate, 10) as rate) r
-        where t.space_id = ${spaceId} and (t.base_currency, t.fx_rate, t.fx_rate_date,
-          t.base_amount_minor) is distinct from ('EUR', r.rate, t.effective_date,
-          case when abs(t.amount_minor * r.rate) % 1 = 0.5
-            then 2 * round(t.amount_minor * r.rate / 2) else round(t.amount_minor * r.rate) end)`);
-      expect(wrong).toEqual({ rows: 0 });
-    });
-  }, 600_000);
 });
