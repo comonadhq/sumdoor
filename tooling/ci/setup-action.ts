@@ -16,8 +16,8 @@ const KEY_PREFIX = "build-v2-";
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function cachePaths(path: string): string[] {
-  return path
+function nonemptyLines(text: string): string[] {
+  return text
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
@@ -50,7 +50,8 @@ export function verifyBuildCache(yamlText: SetupActionYaml): BuildCacheVerdict {
   const key = typeof withBlock.key === "string" ? withBlock.key : "";
   const restoreKeys =
     typeof withBlock["restore-keys"] === "string" ? withBlock["restore-keys"] : "";
-  const paths = cachePaths(path);
+  const paths = nonemptyLines(path);
+  const restoreLines = nonemptyLines(restoreKeys);
   const violations: string[] = [];
 
   if (paths.some((entry) => entry.includes(".next/cache"))) {
@@ -62,8 +63,19 @@ export function verifyBuildCache(yamlText: SetupActionYaml): BuildCacheVerdict {
   if (!key.startsWith(KEY_PREFIX)) {
     violations.push(`${ACTION}: build-cache key must use ${KEY_PREFIX}`);
   }
-  if (!restoreKeys.trim().startsWith(KEY_PREFIX)) {
+  if (restoreLines.length === 0) {
     violations.push(`${ACTION}: build-cache restore-keys must use ${KEY_PREFIX}`);
+  }
+  for (const line of restoreLines) {
+    if (line.startsWith("build-v1-")) {
+      violations.push(`${ACTION}: build-cache restore-keys must not use build-v1-`);
+    }
+    if (!line.startsWith(KEY_PREFIX)) {
+      violations.push(`${ACTION}: build-cache restore-keys must use ${KEY_PREFIX}`);
+    }
+    if (!key.startsWith(line)) {
+      violations.push(`${ACTION}: build-cache restore-keys must be a prefix of key`);
+    }
   }
 
   if (violations.length > 0) {

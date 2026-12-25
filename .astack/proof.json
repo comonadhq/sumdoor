@@ -6,32 +6,62 @@
     {
       "path": ".astack/proof.json",
       "obligation": "S615-BUILD-CACHE",
-      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
+      "modelRefs": [
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
+      ]
     },
     {
       "path": ".github/actions/setup/action.yml",
       "obligation": "S615-BUILD-CACHE",
-      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
+      "modelRefs": [
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
+      ]
     },
     {
       "path": "tooling/ci/setup-action.ts",
       "obligation": "S615-BUILD-CACHE",
-      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
+      "modelRefs": [
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
+      ]
     },
     {
       "path": "tooling/ci/setup-action.test.ts",
       "obligation": "S615-BUILD-CACHE",
-      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
+      "modelRefs": [
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
+      ]
     },
     {
       "path": "formal/s0-615-ci-build-cache/*",
       "obligation": "S615-BUILD-CACHE",
-      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
+      "modelRefs": [
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
       "obligation": "S615-BUILD-CACHE",
-      "modelRefs": ["AdmittedBuildCacheIsSafe", "NextCacheNeverAdmitted", "OldKeyNeverAdmitted"]
+      "modelRefs": [
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
+      ]
     }
   ],
   "domain": {
@@ -54,6 +84,10 @@
       {
         "name": "OldKeyNeverAdmitted",
         "modelRef": "OldKeyNeverAdmitted"
+      },
+      {
+        "name": "RestoreKeysNeverAdmitted",
+        "modelRef": "RestoreKeysNeverAdmitted"
       }
     ],
     "adrs": [
@@ -64,7 +98,13 @@
     ],
     "controls": {
       "matrix": "formal/s0-615-ci-build-cache/spec-drift.json",
-      "criteria": ["S615-OMIT-NEXT", "S615-KEEP-TURBO-STORYBOOK", "S615-KEY-V2", "S615-BUILD-CACHE"]
+      "criteria": [
+        "S615-OMIT-NEXT",
+        "S615-KEEP-TURBO-STORYBOOK",
+        "S615-KEY-V2",
+        "S615-RESTORE-KEYS",
+        "S615-BUILD-CACHE"
+      ]
     }
   },
   "category": {
@@ -150,7 +190,8 @@
     "callersKnow": [
       "verifyBuildCache admits the setup action only when build-cache omits apps/*/.next/cache.",
       "The admitted cache still holds .turbo/cache and packages/ui/node_modules/.cache/storybook.",
-      "The admitted key and restore-keys use the build-v2- prefix."
+      "The admitted key uses the build-v2- prefix.",
+      "Every admitted restore-keys line uses the build-v2- prefix and is a prefix of key."
     ],
     "deletionTest": "Without verifyBuildCache a later edit can restore a cross-branch .next/cache and CI can panic in Turbopack again.",
     "alternatives": [
@@ -194,11 +235,18 @@
           "path": "tooling/ci/setup-action.ts",
           "symbol": "verifyBuildCache"
         },
+        "modelAction": "RejectBadRestoreKeys"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
+        },
         "modelAction": "RejectDroppedCache"
       }
     ],
     "omitted": [
-      "The model holds Boolean flags for the cache paths and the key prefix. setup-action.test.ts proves the real setup action YAML.",
+      "The model holds Boolean flags for the cache paths, the key prefix, and restore-keys validity. setup-action.test.ts proves the real setup action YAML.",
       "The model does not run next build or GitHub Actions."
     ]
   },
@@ -207,14 +255,15 @@
     "config": "formal/s0-615-ci-build-cache/BuildCache.cfg",
     "dependencies": [],
     "bounds": [
-      "One build-cache verdict over next-cache, key prefix, turbo cache and Storybook cache flags."
+      "One build-cache verdict over next-cache, key prefix, restore-keys validity, turbo cache and Storybook cache flags."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
       "AdmittedBuildCacheIsSafe",
       "NextCacheNeverAdmitted",
-      "OldKeyNeverAdmitted"
+      "OldKeyNeverAdmitted",
+      "RestoreKeysNeverAdmitted"
     ],
     "properties": []
   },
@@ -230,7 +279,7 @@
     }
   },
   "limits": [
-    "The finite model checks the cache flags and the key prefix. It does not run TypeScript, next build or GitHub Actions.",
+    "The finite model checks the cache flags, the key prefix, and restore-keys validity. It does not run TypeScript, next build or GitHub Actions.",
     "setup-action.test.ts gives the implementation evidence for the real setup action YAML."
   ]
 }
