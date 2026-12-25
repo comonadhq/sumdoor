@@ -174,7 +174,7 @@ export function CategoriesEditor() {
           </SheetHeader>
           <CategoryForm
             className="px-6 pb-6"
-            onCreated={createSheet.close}
+            onDone={createSheet.close}
             onCancel={createSheet.close}
           />
         </SheetContent>
