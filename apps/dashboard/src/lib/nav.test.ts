@@ -17,4 +17,10 @@ describe("isNavItemActive", () => {
     expect(isNavItemActive("/settings/accounts", "/accounts", "en-GB")).toBe(false);
     expect(isNavItemActive("/settings/general", "/settings", "en-GB")).toBe(true);
   });
+
+  test("marks only the nearest page of the manifest when one page is inside another", () => {
+    expect(isNavItemActive("/settings/categories", "/settings/categories", "en-GB")).toBe(true);
+    expect(isNavItemActive("/en-GB/settings/categories", "/settings", "en-GB")).toBe(false);
+    expect(isNavItemActive("/settings/security", "/settings/categories", "en-GB")).toBe(false);
+  });
 });

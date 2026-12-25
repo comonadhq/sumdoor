@@ -15,6 +15,7 @@
     "teal": "Teal"
   },
   "create": {
+    "body": "Choose the name, the parent, the icon and the colour. You set the Flow type default in the list.",
     "cancel": "Cancel",
     "colour": "Colour",
     "icon": "Icon",
@@ -28,6 +29,17 @@
     "title": "New Category"
   },
   "deleteEffect": "Deletes the Category “{name}”. No other Category, Transaction or Split uses it.",
+  "editor": {
+    "body": "Sumdoor provides the first Categories for your home country, and you cannot change them. On a Category that you add, you can change the Flow type default. The default applies to money out only.",
+    "columnCategory": "Category",
+    "columnDefault": "Flow type default",
+    "count": "{count, plural, one {# Category} other {# Categories}}",
+    "defaultOf": "Flow type default of {name}",
+    "heading": "Categories",
+    "noDefault": "No default",
+    "own": "Added by you",
+    "saved": "The Flow type default of {name} is saved."
+  },
   "empty": {
     "clearSearch": "Clear search",
     "noMatch": "No Category matches this search",
@@ -91,6 +103,7 @@
     "wine": "Wine glass"
   },
   "loading": "Loading Categories",
+  "nav": "Categories",
   "picker": {
     "current": "Current Category",
     "label": "Category",
