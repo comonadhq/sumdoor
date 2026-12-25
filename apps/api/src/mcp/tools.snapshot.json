@@ -486,7 +486,7 @@
   {
     "name": "transactions_list",
     "title": "List the Transactions",
-    "description": "Lists the Transactions of the Space, newest effective date first, 50 to a page and at most 200. Prefer it to read a period, an Account or a status. A filter that takes a list keeps a row that matches any of its values. Amounts are integers in minor units beside their currency, negative for an outflow. An amount that is not known reads not_available with its reason, never 0. The answer is partial when the period starts before the complete history of a listed Account. Pass nextCursor as cursor to read the next page. Over MCP ask for a limit of 20: when meta says truncated, repeat the call with a smaller limit, because nextCursor skips the rows left out. fxRate converts into the Base currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+    "description": "Lists the Transactions of the Space, newest effective date first, 50 to a page and at most 200. Prefer it to read a period, an Account or a status. A filter that takes a list keeps a row that matches any of its values. Amounts are integers in minor units beside their currency, negative for an outflow. An amount that is not known reads not_available with its reason, never 0. The answer is partial when the period starts before the complete history of a listed Account. Pass nextCursor as cursor to read the next page. When meta says truncated, repeat the call with a smaller limit. fxRate converts into the Base currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
     "inputSchema": {
       "type": "object",
       "properties": {

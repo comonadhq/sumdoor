@@ -17,7 +17,6 @@ const HOME = { homeCountry: "GB", baseCurrency: "GBP" };
 const OCTOBER = { dateFrom: "2026-10-01", dateTo: "2026-10-31" };
 const ECB_SOURCE = "Source: European Central Bank (ECB) euro foreign exchange reference rates";
 const NO_SNAPSHOT = { baseAmountMinor: null, baseCurrency: null, fxRate: null, fxRateDate: null };
-const TRUNCATED = z.object({ meta: z.object({ truncated: z.literal(true) }) });
 
 const database = openDatabase();
 
@@ -300,16 +299,60 @@ describe("transactions.list", () => {
     }
   });
 
-  test("[control:B09-S1-MCP-PAGE] an MCP page of 20 seeded rows is whole, and the description names the source of the rate", async () => {
-    const answer = dataOf(
-      await doors.call("mcp", {
-        bearer: SEED_PAT_READ,
-        procedure: "transactions.list",
-        input: { limit: 20 },
-      }),
-    );
-    expect(TRUNCATED.safeParse(answer).success).toBe(false);
+  test("[control:B09-S1-MCP-PAGE] an MCP page at the default limit truncates, clears nextCursor, and a smaller limit walks all 72 rows", async () => {
+    const period = { dateFrom: "2026-08-01", dateTo: "2026-10-31" };
+    const truncated = z
+      .object({
+        state: z.enum(["ready", "partial"]),
+        data: z.object({
+          items: z.array(z.unknown()),
+          nextCursor: z.null(),
+        }),
+        meta: z.object({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          hint: z.string(),
+        }),
+      })
+      .parse(
+        dataOf(
+          await doors.call("mcp", {
+            bearer: SEED_PAT_READ,
+            procedure: "transactions.list",
+            input: period,
+          }),
+        ),
+      );
+    expect(truncated.meta.hint).toContain("smaller limit");
+
+    const walk = async (door: (typeof DOORS)[number]) => {
+      const ids: string[] = [];
+      let cursor: string | null | undefined;
+      do {
+        const read = await readOn(door, SEED_PAT_READ, {
+          ...period,
+          limit: 20,
+          ...(cursor === undefined ? {} : { cursor }),
+        });
+        ids.push(...itemsOf(read).map(({ id }) => id));
+        cursor = read.state === "empty" ? null : read.data.nextCursor;
+      } while (cursor !== null);
+      return ids;
+    };
+
+    const [trpc, rest, mcp, cli] = await Promise.all([
+      walk("trpc"),
+      walk("rest"),
+      walk("mcp"),
+      walk("cli"),
+    ]);
+    expect(mcp).toHaveLength(72);
+    expect(mcp).toEqual(trpc);
+    expect(mcp).toEqual(rest);
+    expect(mcp).toEqual(cli);
+
     const door = buildRegistry(appRouter).find(({ path }) => path === "transactions.list");
     expect(door?.mcp?.description).toContain(ECB_SOURCE);
+    expect(door?.mcp?.description).not.toContain("limit of 20");
   });
 });
