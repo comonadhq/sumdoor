@@ -79,6 +79,24 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     { description: "List the kinds an Account can be, with their names", flags: [] },
   ],
   [
+    "accounts.balances",
+    {
+      description: "Read the balance of each enabled Account at the end of a day",
+      flags: [text("date", "date", "Day to read, YYYY-MM-DD; today when left out")],
+    },
+  ],
+  [
+    "accounts.history",
+    {
+      description: "Read the Daily balances of one Account over a range of days",
+      flags: [
+        ACCOUNT_ID,
+        text("from", "from", "First day, YYYY-MM-DD; one year before the last when left out"),
+        text("to", "to", "Last day, YYYY-MM-DD; today when left out"),
+      ],
+    },
+  ],
+  [
     "accounts.valuations",
     { description: "List the Valuations of one Account, latest first", flags: [ACCOUNT_ID] },
   ],

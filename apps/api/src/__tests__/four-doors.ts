@@ -141,7 +141,15 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
       delete body[field];
       return encodeURIComponent(value);
     });
-    const res = await app.request(`/v1${path}`, {
+    const query =
+      rest.method === "GET"
+        ? new URLSearchParams(
+            Object.fromEntries(
+              Object.entries(body).map(([field, value]) => [field, String(value)]),
+            ),
+          ).toString()
+        : "";
+    const res = await app.request(`/v1${path}${query === "" ? "" : `?${query}`}`, {
       method: rest.method,
       headers: headersOf(call),
       body: rest.method === "GET" ? null : JSON.stringify(body),

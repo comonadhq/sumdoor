@@ -1,6 +1,8 @@
 import { TASK_PAYLOADS, type TaskId, type TaskTransactionMode } from "@sumdoor/jobs";
 
 import { runFxDaily } from "../fx/jobs/daily";
+import { run as snapshotBalances } from "../ledger/jobs/snapshot-balances";
+import { run as snapshotBalancesDaily } from "../ledger/jobs/snapshot-balances-daily";
 import type { AmbientJobContext, ExplicitJobContext } from "./context";
 
 export type AmbientInlineBody<Output = unknown> = {
@@ -29,7 +31,18 @@ const SPINE_INLINE_BODIES = {
 } as const;
 
 /* ═══ Lane A — ledger & rhythm (ADR 0005 D1) ═════════════════════════════════════════════════ */
-const LANE_A_INLINE_BODIES = {} as const;
+const LANE_A_INLINE_BODIES = {
+  "ledger.snapshot_balances": {
+    transactionMode: "ambient",
+    run: (payload: unknown, ctx: AmbientJobContext) =>
+      snapshotBalances(TASK_PAYLOADS["ledger.snapshot_balances"].parse(payload), ctx),
+  },
+  "ledger.snapshot_balances_daily": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      snapshotBalancesDaily(TASK_PAYLOADS["ledger.snapshot_balances_daily"].parse(payload), ctx),
+  },
+} as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
 const LANE_B_INLINE_BODIES = {} as const;

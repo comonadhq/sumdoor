@@ -32,6 +32,7 @@ import {
   refused,
   UNDO_STALE,
 } from "./accounts";
+import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
 const NOTE_MAX_LENGTH = 500;
 
@@ -164,6 +165,7 @@ export async function setValuation(
   db: Db,
   spaceId: string,
   input: ValuationSet,
+  hooks: WriteHooks,
 ): Promise<ValuationWritten> {
   const { date, value, kind, note = null } = input;
   const account = await lockAccount(db, spaceId, input.id);
@@ -192,6 +194,7 @@ export async function setValuation(
     currentMinor: account.currentMinor,
     otherDays,
   };
+  await triggerSnapshot(db, spaceId, hooks);
   return { ok: true, valuation: valuationOf(row), events: anchored(row, undo) };
 }
 
@@ -215,6 +218,7 @@ export async function revertValuation(
   db: Db,
   spaceId: string,
   undo: unknown,
+  hooks: WriteHooks,
 ): Promise<ValuationReverted> {
   const { accountId, date, before, after, currentMinor, otherDays } = VALUATION_UNDO.parse(undo);
   const account = await lockAccount(db, spaceId, accountId);
@@ -232,6 +236,7 @@ export async function revertValuation(
     await saveValuation(db, restored);
   }
   if (account.connectionId === null) await settleCurrentBalance(db, account, currentMinor);
+  await triggerSnapshot(db, spaceId, hooks);
 
   return { ok: true, events: restored === null ? [] : anchored(restored, null) };
 }

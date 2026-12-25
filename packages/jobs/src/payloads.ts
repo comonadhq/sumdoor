@@ -146,7 +146,13 @@ const SPINE_TASK_PAYLOADS = {
 } as const;
 
 /* ═══ Lane A — ledger & rhythm (ADR 0005 D1, D2) ═════════════════════════════════════════════ */
-const LANE_A_TASK_PAYLOADS = {} as const;
+const LANE_A_TASK_PAYLOADS = {
+  "ledger.snapshot_balances": z.object({
+    spaceId: jobUuid(),
+    date: jobIsoDate(),
+  }),
+  "ledger.snapshot_balances_daily": z.object({}),
+} as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1, D2) ═══════════════════════════════════════ */
 const LANE_B_TASK_PAYLOADS = {} as const;

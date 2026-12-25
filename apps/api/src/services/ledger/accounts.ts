@@ -28,6 +28,7 @@ import type { DoorError } from "../../api/errors";
 import { homeCountry } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { accountKindLabels } from "../platform/read-contracts";
+import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
 export const NO_CURRENCY = "XXX";
 const VISIBLE_CHARACTER = /[^\s\p{Cc}\p{Cf}\p{Cs}]/u;
@@ -301,21 +302,25 @@ export async function changeAccount(
   spaceId: string,
   id: string,
   patch: UpdateAccountPatch,
+  hooks: WriteHooks,
 ): Promise<AccountWritten> {
   const stored = await lockAccount(db, spaceId, id);
   if (stored === null) return refused({ code: "FORBIDDEN" });
+  const change = changeOf(stored, patch);
   const { refusal } = judgeAccountChange(
     {
       connectionFed: stored.connectionId !== null,
       manual: stored.manual,
       hasRows: await accountHasRows(db, spaceId, id),
     },
-    changeOf(stored, patch),
+    change,
   );
   if (refusal !== null) return refused({ code: "CONFLICT", reason: refusal });
   return writeRefusingUnknownWallet(async () => {
     const updated = await updateAccount(db, spaceId, id, patch);
     if (updated === null) return refused({ code: "FORBIDDEN" });
+    const enables = change.fields.includes("enabled") && patch.enabled === true;
+    if (enables) await triggerSnapshot(db, spaceId, hooks);
     return { ok: true, account: accountOf(updated.account), events: updated.events };
   });
 }
@@ -324,11 +329,12 @@ export async function revertAccountChange(
   db: Db,
   spaceId: string,
   undo: unknown,
+  hooks: WriteHooks,
 ): Promise<AccountWritten> {
   const { accountId, before, after } = ACCOUNT_UPDATE_UNDO.parse(undo);
   const stored = await lockAccount(db, spaceId, accountId);
   if (stored === null) return refused({ code: "FORBIDDEN" });
   if (changeOf(stored, after).fields.length > 0) return UNDO_STALE;
-  const reverted = await changeAccount(db, spaceId, accountId, before);
+  const reverted = await changeAccount(db, spaceId, accountId, before, hooks);
   return reverted.ok ? { ...reverted, events: withNullUndo(reverted.events) } : reverted;
 }
