@@ -8,7 +8,6 @@ export type Category = Extract<CategoriesRead, { readonly state: "ready" }>["dat
 export type CategoryColour = Category["colour"];
 export type FlowTypeDefault = NonNullable<Category["flowTypeDefault"]>;
 
-/** The Category that a surface already holds. The picker shows it even when the list has no such row. */
 export type CurrentCategory = Pick<Category, "id" | "name" | "icon" | "colour">;
 
 type DoorErrorData = NonNullable<TRPCClientErrorLike<AppRouter>["data"]>;
