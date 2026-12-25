@@ -113,6 +113,8 @@ test.describe("onboarding flow (B06/S5)", { tag: "@lane:spine" }, () => {
     await page.goto("/onboarding?next=//evil.example");
     await chooseSelectOption(page, "home-country-select", "data-country-code", "GB");
     await page.getByTestId("onboarding-continue").click();
+    await expect(page.locator('[data-slot="onboarding-base-currency"]')).toBeVisible();
+    await expect(page).toHaveURL(/step=base_currency/);
 
     await page.goto("/onboarding?step=base_currency&next=https://evil.example/phish");
     await chooseSelectOption(page, "base-currency-select", "data-currency-code", "GBP");
