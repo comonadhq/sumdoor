@@ -161,14 +161,13 @@ describe("the Accounts to roll", () => {
         await tx.execute(sql`select set_config('lock_timeout', '100ms', true)`);
         await lockSpaceRoll(tx, spaceId);
       });
+    const [rolling, another] = [crypto.randomUUID(), crypto.randomUUID()];
     await asService(async (tx) => {
-      await lockSpaceRoll(tx, personas.owner.spaceId);
-      await lockWithin(personas.other.spaceId);
-      await expect(lockWithin(personas.owner.spaceId)).rejects.toMatchObject({
-        cause: { code: "55P03" },
-      });
+      await lockSpaceRoll(tx, rolling);
+      await lockWithin(another);
+      await expect(lockWithin(rolling)).rejects.toMatchObject({ cause: { code: "55P03" } });
     });
-    await lockWithin(personas.owner.spaceId);
+    await lockWithin(rolling);
   });
 });
 
