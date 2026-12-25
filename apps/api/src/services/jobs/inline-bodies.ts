@@ -1,6 +1,8 @@
 import { TASK_PAYLOADS, type TaskId, type TaskTransactionMode } from "@sumdoor/jobs";
 
 import { runFxDaily } from "../fx/jobs/daily";
+import { run as runRecomputeBase } from "../ledger/jobs/recompute-base";
+import { run as runRecomputeBaseAccount } from "../ledger/jobs/recompute-base-account";
 import { run as runRetrySnapshots } from "../ledger/jobs/retry-snapshots";
 import { run as runRetrySnapshotsSpace } from "../ledger/jobs/retry-snapshots-space";
 import type { AmbientJobContext, ExplicitJobContext } from "./context";
@@ -47,6 +49,16 @@ const LANE_C_INLINE_BODIES = {
     transactionMode: "explicit",
     run: (payload: unknown, ctx: ExplicitJobContext) =>
       runRetrySnapshotsSpace(TASK_PAYLOADS["ledger.retry_snapshots_space"].parse(payload), ctx),
+  },
+  "ledger.recompute_base": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runRecomputeBase(TASK_PAYLOADS["ledger.recompute_base"].parse(payload), ctx),
+  },
+  "ledger.recompute_base_account": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runRecomputeBaseAccount(TASK_PAYLOADS["ledger.recompute_base_account"].parse(payload), ctx),
   },
 } as const;
 

@@ -159,6 +159,16 @@ const LANE_C_TASK_PAYLOADS = {
   "ledger.retry_snapshots_space": z.object({
     spaceId: jobUuid(),
   }),
+  "ledger.recompute_base": z.object({
+    runId: jobUuid(),
+    spaceId: jobUuid(),
+    from: jobCurrencyCode(),
+    to: jobCurrencyCode(),
+  }),
+  "ledger.recompute_base_account": z.object({
+    runId: jobUuid(),
+    accountId: jobUuid(),
+  }),
 } as const;
 
 export const TASK_PAYLOADS = {
