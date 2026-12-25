@@ -3,15 +3,17 @@ EXTENDS Naturals
 
 VARIABLES file, word, verdict
 
-Files == {"none", "statusA", "ledger", "docs"}
-Words == {"none", "excluded", "internal"}
+Files == {"statusA", "statusB", "ledger", "docs"}
+Words == {"excluded", "internal"}
 Verdicts == {"none", "pass", "fail"}
+
+Exempt == [excluded |-> {"statusA"}, internal |-> {}]
 
 vars == <<file, word, verdict>>
 
 TypeOK ==
-  /\ file \in Files
-  /\ word \in Words
+  /\ file \in Files \cup {"none"}
+  /\ word \in Words \cup {"none"}
   /\ verdict \in Verdicts
 
 Init ==
@@ -19,39 +21,19 @@ Init ==
   /\ word = "none"
   /\ verdict = "none"
 
-CheckStatusAExcluded ==
+Check ==
   /\ verdict = "none"
-  /\ file' = "statusA"
-  /\ word' = "excluded"
-  /\ verdict' = "pass"
-
-CheckLedgerExcluded ==
-  /\ verdict = "none"
-  /\ file' = "ledger"
-  /\ word' = "excluded"
-  /\ verdict' = "fail"
-
-CheckDocsExcluded ==
-  /\ verdict = "none"
-  /\ file' = "docs"
-  /\ word' = "excluded"
-  /\ verdict' = "fail"
-
-CheckStatusAInternal ==
-  /\ verdict = "none"
-  /\ file' = "statusA"
-  /\ word' = "internal"
-  /\ verdict' = "fail"
+  /\ \E f \in Files, w \in Words :
+       /\ file' = f
+       /\ word' = w
+       /\ verdict' = IF f \in Exempt[w] THEN "pass" ELSE "fail"
 
 Finished ==
   /\ verdict # "none"
   /\ UNCHANGED vars
 
 Next ==
-  \/ CheckStatusAExcluded
-  \/ CheckLedgerExcluded
-  \/ CheckDocsExcluded
-  \/ CheckStatusAInternal
+  \/ Check
   \/ Finished
 
 Spec == Init /\ [][Next]_vars
@@ -60,7 +42,7 @@ StatusAExcludedPasses ==
   (file = "statusA" /\ word = "excluded") => verdict = "pass"
 
 OtherCatalogueExcludedFails ==
-  (file = "ledger" /\ word = "excluded") => verdict = "fail"
+  (file \in {"statusB", "ledger"} /\ word = "excluded") => verdict = "fail"
 
 DocsExcludedFails ==
   (file = "docs" /\ word = "excluded") => verdict = "fail"
