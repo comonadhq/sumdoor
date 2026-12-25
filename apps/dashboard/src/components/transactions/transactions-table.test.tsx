@@ -8,9 +8,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createTRPCClient } from "@trpc/client";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { createLoader } from "nuqs/server";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { TRANSACTIONS_PARAMS, transactionsQuery } from "../../lib/search-params/transactions";
 import { sanitizeTableSettings } from "../../lib/table-settings";
 import { TRPCProvider } from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
@@ -26,6 +28,7 @@ const FORMAT = {
   currencyOf: (code: string) => ({ code, exponent: 2 }),
 };
 const SETTINGS = sanitizeTableSettings(undefined, TRANSACTIONS_TABLE_DEFAULTS);
+const load = createLoader(TRANSACTIONS_PARAMS);
 
 const money = (amountMinor: number, currency = "GBP"): TransactionFigure => ({
   state: "ready",
@@ -80,7 +83,8 @@ function pageOf(
     rows.length === 0
       ? { state: "empty" }
       : { state: "ready", data: { items: rows, nextCursor: null } };
-  client.setQueryData(key("transactions.list", {}), read);
+  const query = transactionsQuery(load(new URLSearchParams(search.replace(/^\?/, ""))));
+  client.setQueryData(key("transactions.list", query), read);
   client.setQueryData(key("profile.get"), { locale: "en-GB" });
   client.setQueryData(key("profile.options"), { currencies: [{ code: "GBP", exponent: 2 }] });
   return renderToStaticMarkup(
@@ -153,6 +157,12 @@ describe("the places of /transactions", () => {
     expect(filled).toContain("ledger.empty.transactions.sentence ledger.empty.transactions.action");
     expect(filled).not.toContain('data-variant="no_data"');
     expect(pageOf([], TRANSACTION_PLACES)).toContain('data-variant="no_data"');
+  });
+
+  test("[control:B09-S1-PERIOD-NO-MATCH] a period that matches 0 rows with no partial shows no_match", () => {
+    const html = pageOf([], TRANSACTION_PLACES, "?from=2026-11-01&to=2026-11-30");
+    expect(html).toContain('data-variant="no_match"');
+    expect(html).not.toContain('data-variant="no_data"');
   });
 });
 
