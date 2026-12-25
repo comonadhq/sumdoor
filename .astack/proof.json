@@ -9,6 +9,11 @@
       "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B08-S3-SEED",
+      "modelRefs": ["LatestDayStays"]
+    },
+    {
       "path": "apps/api/package.json",
       "obligation": "B08-S3-RUNS",
       "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
