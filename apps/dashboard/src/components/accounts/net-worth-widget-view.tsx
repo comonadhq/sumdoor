@@ -74,7 +74,10 @@ export function NetWorthWidgetView() {
     return <Skeleton className="mt-4 min-h-0 flex-1" />;
   }
   return (
-    <div data-slot="net-worth-widget" className="mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto">
+    <div
+      data-slot="net-worth-widget"
+      className="-mx-1 mt-1 -mb-1 min-h-0 flex-1 space-y-2 overflow-auto p-1"
+    >
       <NetWorthWidgetContent read={netWorth.data} format={format} />
     </div>
   );

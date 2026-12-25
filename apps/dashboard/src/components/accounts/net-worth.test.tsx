@@ -1,17 +1,25 @@
 import { describe, expect, test } from "bun:test";
 
+import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createTRPCClient } from "@trpc/client";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { sanitizeTableSettings } from "../../lib/table-settings";
+import { TRPCProvider } from "../../trpc/client";
 import { resolveHomeWidgets, WIDGET_REGISTRY } from "../widgets/registry";
-import type { NetWorth, NetWorthRead } from "./door-types";
-import { HeaderPlace } from "./header-place";
+import { ACCOUNTS_TABLE_DEFAULTS } from "./accounts-table-config";
+import { AccountsView } from "./accounts-view";
+import type { Account, NetWorth, NetWorthRead } from "./door-types";
 import { hatchedShare } from "./net-worth-axis";
+import { NET_WORTH_INPUT } from "./net-worth-input";
 import { NetWorthWidgetContent } from "./net-worth-widget-view";
-import { ACCOUNT_PLACES, fillersOf } from "./registry";
+import { ACCOUNT_PLACES, type AccountPlaceFiller, fillersOf } from "./registry";
 
 const FORMAT = { locale: "en-GB", currencyOf: (code: string) => ({ code, exponent: 2 }) };
 const DATA: NetWorth = {
@@ -36,22 +44,98 @@ const AXIS = 'data-slot="net-worth-axis"';
 const BANNER = 'data-slot="partial-banner"';
 const LEFT_OUT = "Some accounts are not in this figure";
 
-describe("the header place of the accounts page", () => {
-  test("[control:B08-S4-HEADER] a planted row replaces the figure, and the figure is back without it", () => {
+const ACCOUNT: Account = {
+  id: "00000000-0000-4000-8000-0000000000aa",
+  name: "Everyday",
+  kind: "checking",
+  classification: "asset",
+  currency: "GBP",
+  walletId: null,
+  connectionId: null,
+  enabled: true,
+  manual: true,
+  openedAt: null,
+  historyCompleteFrom: null,
+  current: { state: "ready", data: { amountMinor: 1250, currency: "GBP" } },
+  available: { state: "not_available", reason: "provider_unsupported" },
+  creditLimit: { state: "not_available", reason: "provider_unsupported" },
+};
+
+const PROFILE = {
+  id: "00000000-0000-4000-8000-0000000000bb",
+  email: null,
+  fullName: null,
+  locale: "en-GB",
+  timezone: null,
+  dateFormat: null,
+  numberFormat: null,
+  onboardedAt: null,
+  space: {
+    id: "00000000-0000-4000-8000-0000000000cc",
+    baseCurrency: "GBP",
+    homeCountry: "GB",
+  },
+};
+const OPTIONS = { countries: [], currencies: [{ code: "GBP", exponent: 2 }] };
+
+function pageOf(
+  accounts: readonly Account[],
+  read: NetWorthRead,
+  places?: readonly AccountPlaceFiller[],
+): string {
+  const queryClient = new QueryClient();
+  const trpcClient = createTRPCClient<AppRouter>({ links: [] });
+  const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
+  queryClient.setQueryData(trpc.accounts.list.queryKey(), { state: "ready", data: [...accounts] });
+  queryClient.setQueryData(trpc.wallets.list.queryKey(), { state: "empty" });
+  queryClient.setQueryData(trpc.accounts.kinds.queryKey(), { state: "ready", data: [] });
+  queryClient.setQueryData(trpc.reports.netWorth.queryKey(NET_WORTH_INPUT), read);
+  queryClient.setQueryData(trpc.profile.get.queryKey(), PROFILE);
+  queryClient.setQueryData(trpc.profile.options.queryKey(), OPTIONS);
+  return htmlOf(
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+        <AccountsView
+          initialSettings={sanitizeTableSettings(undefined, ACCOUNTS_TABLE_DEFAULTS)}
+          places={places}
+        />
+      </TRPCProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("the net worth of the accounts page", () => {
+  const FIGURE = 'data-slot="net-worth"';
+  const ready = { state: "ready", data: DATA } as const;
+
+  test("[control:B08-S4-HEADER] a planted header row replaces the figure, and the figure is back without it", () => {
     const planted = {
       place: "header",
       id: "planted",
       block: "B23",
       component: () => <i>hero</i>,
     } as const;
-    const shown = [[planted], ACCOUNT_PLACES].map((places) =>
-      htmlOf(<HeaderPlace places={places}>figure</HeaderPlace>),
-    );
-    expect(shown).toEqual(["<i>hero</i>", "figure"]);
+    const shown = [[planted], ACCOUNT_PLACES].map((places) => {
+      const html = pageOf([ACCOUNT], ready, places);
+      return [html.includes("<i>hero</i>"), html.includes(FIGURE), html.includes("Everyday")];
+    });
+    expect(shown).toEqual([
+      [true, false, true],
+      [false, true, true],
+    ]);
   });
 
   test("header takes at most one row", () => {
     expect(fillersOf("header", ACCOUNT_PLACES).length).toBeLessThanOrEqual(1);
+  });
+
+  test("a Space with no Account shows no_data and no figure, and one with none in use shows the sentence", () => {
+    const none = pageOf([], { state: "empty" });
+    expect(none).toContain('data-variant="no_data"');
+    expect(none).not.toContain(FIGURE);
+    const unused = pageOf([{ ...ACCOUNT, enabled: false }], { state: "empty" });
+    expect(unused).toContain("No account is in use.");
+    expect(unused).not.toContain("Show accounts");
   });
 });
 

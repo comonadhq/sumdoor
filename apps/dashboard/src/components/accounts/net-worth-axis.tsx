@@ -48,7 +48,11 @@ export function NetWorthAxis({
   const share = hatchedShare(data);
 
   return (
-    <figure data-slot="net-worth-axis" aria-label={summary} className="space-y-2">
+    <figure
+      data-slot="net-worth-axis"
+      aria-label={summary}
+      className="space-y-2 **:data-[slot=data-table-twin]:min-w-max **:data-[slot=table-container]:overflow-visible"
+    >
       <div className="relative border-b border-border" style={{ height: AXIS_HEIGHT_PX }}>
         {isHydrated ? (
           share > 0 && (

@@ -14,13 +14,15 @@ import { AccountsTable } from "./accounts-table";
 import { HeaderPlace } from "./header-place";
 import { LoadFailed } from "./load-failed";
 import { NetWorthSummary } from "./net-worth-summary";
-import { ACCOUNT_PLACES } from "./registry";
+import { ACCOUNT_PLACES, type AccountPlaceFiller } from "./registry";
 import { useMoneyFormat } from "./use-money-format";
 
 export function AccountsView({
   initialSettings,
+  places = ACCOUNT_PLACES,
 }: {
   readonly initialSettings: TableColumnSettings;
+  readonly places?: readonly AccountPlaceFiller[];
 }) {
   const t = useTranslations();
   const trpc = useTRPC();
@@ -80,7 +82,7 @@ export function AccountsView({
         {title}
         {addData}
       </div>
-      <HeaderPlace places={ACCOUNT_PLACES}>
+      <HeaderPlace places={places}>
         <NetWorthSummary format={format} />
       </HeaderPlace>
       <AccountsTable
@@ -88,7 +90,7 @@ export function AccountsView({
         wallets={wallets.data.state === "ready" ? wallets.data.data : []}
         kinds={kinds.data.data}
         format={format}
-        places={ACCOUNT_PLACES}
+        places={places}
         initialSettings={initialSettings}
         empty={empty}
         onOpenAccount={onOpenAccount}

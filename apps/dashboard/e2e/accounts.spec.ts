@@ -917,12 +917,14 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
       await signInWithLink(stack, page, mintedUser.email);
       for (const [path, ready] of [
         ["/", '[data-slot="net-worth-hatch"]'],
+        ["/", '[data-slot="data-table-twin"][open]'],
         ["/accounts", '[data-slot="partial-banner"]'],
         [`/accounts?sheet=account&id=${id}`, '[data-slot="valuation-form"]'],
         ["/accounts?sheet=account-create", '[data-slot="account-create-sheet"] form'],
         ["/accounts?sheet=add-data", '[data-slot="add-data-sheet"]'],
       ] as const) {
         await page.goto(path);
+        if (ready.endsWith("[open]")) await widgetOn(page).getByText("Data table (1)").click();
         await expect(page.locator(ready).first()).toBeVisible();
         await expect(page.locator("html")).toHaveClass(
           theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
