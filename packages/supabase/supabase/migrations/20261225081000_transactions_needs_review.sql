@@ -20,6 +20,7 @@ set search_path = ''
 as $$
 declare
   parent_id uuid;
+  amount_unknown boolean;
 begin
   if tg_table_name = 'transactions' then
     parent_id := new.id;
@@ -27,12 +28,13 @@ begin
     parent_id := new.transaction_id;
   end if;
 
-  perform 1
+  select t.amount_minor is null
+  into amount_unknown
   from public.transactions t
-  where t.space_id = new.space_id and t.id = parent_id and t.amount_minor is null
-  for update;
+  where t.space_id = new.space_id and t.id = parent_id
+  for no key update;
 
-  if found and exists (
+  if amount_unknown and exists (
     select 1 from public.transaction_splits s
     where s.space_id = new.space_id and s.transaction_id = parent_id
   ) then
