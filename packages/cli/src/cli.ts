@@ -87,6 +87,12 @@ function readStringOpt(opts: Record<string, unknown>, key: string): string | und
   return typeof value === "string" ? value : undefined;
 }
 
+// Source: B12 Open question 29; NOTICE.md §2.3.
+const ECB_NOTICE = [
+  "Source: European Central Bank (ECB) euro foreign exchange reference rates",
+  "A rate that does not start from EUR is calculated from these euro rates",
+];
+
 /** Builds the commander CLI program with all global flags, auth commands, and profile commands. */
 export function createCliProgram(io: CliRuntimeIo = {}): Command {
   const stdout = io.stdout ?? ((text: string) => process.stdout.write(text));
@@ -408,6 +414,55 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         print(data, globals);
       });
     });
+
+  const fxCmd = program.command("fx").description("Read FX rates and convert amounts");
+
+  const readFxDoor =
+    (commandName: string, path: string, fields: readonly string[]) =>
+    async (localOpts: Record<string, unknown>, cmd: Command) => {
+      await trackCommand(commandName, async (onCommandEvent) => {
+        const globals = readGlobalOptions(cmd);
+        const query = new URLSearchParams();
+        for (const field of fields) {
+          const value = readStringOpt(localOpts, field);
+          if (value !== undefined) query.append(field, value);
+        }
+        const { token, apiUrl } = await resolveAuthenticated(globals);
+        const data = await requestRestDoor({
+          apiUrl,
+          method: "GET",
+          path: `${path}?${query}`,
+          token,
+          fetch: io.fetch,
+          commandName,
+          onCommandEvent,
+        });
+        print(data, globals);
+        const givesRate = isRecord(data) && data.state === "ready";
+        if (givesRate && resolveOutputMode(globals, isTTY) === "table") {
+          stdout(`\n${ECB_NOTICE.join("\n")}\n`);
+        }
+      });
+    };
+
+  fxCmd
+    .command("rates-get")
+    .description(`Read how many units of --quote one unit of --base buys. ${ECB_NOTICE.join(". ")}`)
+    .requiredOption("--base <code>", "ISO 4217 code of the currency to price")
+    .requiredOption("--quote <code>", "ISO 4217 code of the currency of the rate")
+    .option("--date <date>", "Day of the rate as YYYY-MM-DD (default: today)")
+    .action(readFxDoor("fx rates-get", "/fx/rates", ["base", "quote", "date"]));
+
+  fxCmd
+    .command("rates-convert")
+    .description(`Convert an amount into another currency. ${ECB_NOTICE.join(". ")}`)
+    .requiredOption("--amount-minor <integer>", "Amount in minor units of --currency")
+    .requiredOption("--currency <code>", "ISO 4217 code of the amount")
+    .requiredOption("--to <code>", "ISO 4217 code to convert into")
+    .option("--date <date>", "Day of the rate as YYYY-MM-DD (default: today)")
+    .action(
+      readFxDoor("fx rates-convert", "/fx/convert", ["amountMinor", "currency", "to", "date"]),
+    );
 
   return program;
 }
