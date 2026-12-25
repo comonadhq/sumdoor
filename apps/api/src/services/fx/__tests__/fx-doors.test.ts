@@ -285,7 +285,7 @@ describe("[control:B12-S4-ATTRIBUTION] the ECB is named as the source (NOTICE.md
     expect(converted.stdout).toMatch(/^data\.amountMinor +-1513 *$/m);
     for (const verb of ["rates-get", "rates-convert"]) {
       const help = await doors.cli(null, ["fx", verb, "--help"]);
-      expect(help.stdout.replace(/\s+/g, " ")).toContain(NOTICE);
+      expect(help.stdout.replace(/\s+/g, " ")).toContain(`${NOTICE}. ${CALCULATED}`);
     }
   });
 
