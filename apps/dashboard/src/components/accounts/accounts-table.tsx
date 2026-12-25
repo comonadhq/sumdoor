@@ -33,6 +33,11 @@ const PLACE_COLUMN_KEYS = {
   row_signal: "ledger.accounts.column.signals",
 } as const satisfies Record<RowPlace, MessageKey>;
 
+const CLASSIFICATION_KEYS = {
+  asset: "ledger.classification.asset",
+  liability: "ledger.classification.liability",
+} as const satisfies Record<Account["classification"], MessageKey>;
+
 export function AccountsTable({
   accounts,
   wallets,
@@ -132,11 +137,7 @@ export function AccountsTable({
         id: "classification",
         header: t("ledger.accounts.column.classification"),
         meta: { label: t("ledger.accounts.column.classification") },
-        cell: accountCell(({ classification }) =>
-          classification === "asset"
-            ? t("ledger.classification.asset")
-            : t("ledger.classification.liability"),
-        ),
+        cell: accountCell(({ classification }) => t(CLASSIFICATION_KEYS[classification])),
       },
       {
         id: "status",
