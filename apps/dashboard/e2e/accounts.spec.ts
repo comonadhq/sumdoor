@@ -635,6 +635,36 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     );
   });
 
+  test("a Type that was not saved leaves once a Valuation fixes it, and the next save goes through", async ({
+    page,
+    mintedUser,
+  }) => {
+    const id = addAccount(mintedUser.id, { name: "Everyday" });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    const sheet = sheetOf(page);
+    const type = sheet.getByRole("combobox", { name: "Type" });
+    await choose(page, type, "Liability");
+    await expect(type).toHaveText("Liability");
+
+    const form = sheet.locator('[data-slot="valuation-form"]');
+    await form.getByLabel("Balance at the end of the day (GBP)").fill("10");
+    await form.getByRole("button", { name: "Save Valuation" }).click();
+    await expect(form.getByRole("status")).toHaveText("Valuation saved.");
+    await expect(type).toBeDisabled();
+    await expect(type).toHaveText("Asset");
+
+    await sheet.getByLabel("Name", { exact: true }).fill("Renamed");
+    await sheet.getByRole("button", { name: "Save changes" }).click();
+    await expect(sheet.getByText("Changes saved.")).toBeVisible();
+    expect(
+      runPsql(
+        stack.dbUrl,
+        `SELECT name, classification FROM public.accounts WHERE id = '${id}'::uuid;`,
+      ),
+    ).toBe("Renamed|asset");
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,

@@ -49,18 +49,20 @@ export function AccountDetails({
 
   const [name, setName] = useState(account.name);
   const [kind, setKind] = useState(account.kind);
-  const [classification, setClassification] = useState(account.classification);
+  const [chosenClassification, setChosenClassification] = useState(account.classification);
   const [outcome, setOutcome] = useState<Saved | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const isFed = account.connectionId !== null;
+  const hasValuations = (valuations.data?.data.valuations.length ?? 0) > 0;
+  const isClassificationFixed = isFed || hasValuations;
+  const classification = isClassificationFixed ? account.classification : chosenClassification;
   const changes = {
     ...(name.trim() === account.name ? {} : { name: name.trim() }),
     ...(kind === account.kind ? {} : { kind }),
     ...(classification === account.classification ? {} : { classification }),
   };
   const isChanged = wallet.isChanged || Object.keys(changes).length > 0;
-  const hasValuations = (valuations.data?.data.valuations.length ?? 0) > 0;
 
   const refusalText = (reason: string | undefined): string => {
     switch (reason) {
@@ -171,8 +173,8 @@ export function AccountDetails({
                 : t("ledger.sheet.classificationOpen")
           }
           value={classification}
-          disabled={isFed || hasValuations}
-          onChange={setClassification}
+          disabled={isClassificationFixed}
+          onChange={setChosenClassification}
           items={[
             { value: "asset", label: t("ledger.classification.asset") },
             { value: "liability", label: t("ledger.classification.liability") },
