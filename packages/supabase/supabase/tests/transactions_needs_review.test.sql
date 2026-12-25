@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(50);
+select plan(55);
 
 select results_eq(
   $$ select a.attname::text collate "default", col_description(a.attrelid, a.attnum)
@@ -81,7 +81,7 @@ begin
     format($q$ update public.transactions set status = 'posted' where id = %L $q$, held), '23514', null,
     format('DENY %s · a held row posted with no amount', acting));
   return next lives_ok(
-    format($q$ select pg_temp.split(%L, -100); select pg_temp.txn('posted', -1) $q$, pg_temp.txn('posted', -100)),
+    format('select pg_temp.split(%L, -100); select pg_temp.settle()', pg_temp.txn('posted', -100)),
     format('ALLOW %s · a Split under a known amount', acting));
   return next throws_ok(
     format('select pg_temp.split(%L, -100); select pg_temp.settle()', held), '23514',
@@ -103,6 +103,23 @@ begin
   return next results_eq(
     format('select amount_minor from public.transactions where id = %L', divided),
     $q$ values (-100::bigint) $q$, format('%s reads the divided row back with its amount', acting));
+
+  return next throws_ok(
+    format($q$ with moved as (update public.transactions set id = gen_random_uuid() where id = %1$L returning id)
+               update public.transactions set id = %1$L
+               where id = %2$L and (select count(*) from moved) = 1;
+               select pg_temp.settle() $q$, divided, held),
+    '23514', 'transactions: a Transaction with no known amount_minor holds no Split',
+    format('DENY %s · a row with no amount that takes the id of a divided Transaction', acting));
+  if acting <> 'authenticated' then
+    return next throws_ok(
+      format($q$ with gone as (delete from public.transactions where id = %L returning *)
+                 insert into public.transactions (id, space_id, account_id, booked_date, currency, status)
+                 select id, space_id, account_id, booked_date, currency, 'needs_review' from gone;
+                 select pg_temp.settle() $q$, divided),
+      '23514', 'transactions: a Transaction with no known amount_minor holds no Split',
+      format('DENY %s · a divided Transaction replaced by a row with no amount', acting));
+  end if;
 
   return next throws_ok(
     format($q$ update public.transaction_splits set transaction_id = %L

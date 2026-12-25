@@ -51,7 +51,7 @@ comment on function private.transactions_unknown_amount_guard() is
 revoke all on function private.transactions_unknown_amount_guard() from public;
 
 create constraint trigger transactions_unknown_amount_guard
-  after update of amount_minor on public.transactions
+  after insert or update of id, space_id, amount_minor on public.transactions
   deferrable initially deferred
   for each row when (new.amount_minor is null)
   execute function private.transactions_unknown_amount_guard();
