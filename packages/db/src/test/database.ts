@@ -6,13 +6,13 @@ export const DATABASE_URL =
   process.env.DATABASE_URL ?? "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
 
 /** A one-connection client (temporary tables live on one session), checked before any test runs. */
-export async function connect(): Promise<postgres.Sql> {
-  const sql = postgres(DATABASE_URL, { max: 1, onnotice: () => {}, connect_timeout: 5 });
+export async function connect(url = DATABASE_URL): Promise<postgres.Sql> {
+  const sql = postgres(url, { max: 1, onnotice: () => {}, connect_timeout: 5 });
   try {
     await sql`select 1`;
   } catch (e) {
     await sql.end({ timeout: 1 });
-    const host = new URL(DATABASE_URL).host;
+    const host = new URL(url).host;
     throw new Error(
       `\`select 1\` failed at ${host} (${e instanceof Error ? e.message : String(e)}): if no local stack runs, start a lane with \`bun run stack:new <lane>\`, or the default stack in the main checkout with \`bun run dev-bootstrap\``,
     );
