@@ -62,6 +62,7 @@ export function CategoryPickerDemo() {
     () => new Map([["picker-row-2", ABSENT.id]]),
   );
   const [emitted, setEmitted] = useState(NOTHING_EMITTED);
+  const [openedRowId, setOpenedRowId] = useState<RowId | null>(null);
   const [createPresses, setCreatePresses] = useState(0);
 
   const currentOf = (id: string | null | undefined): CurrentCategory | null =>
@@ -91,7 +92,13 @@ export function CategoryPickerDemo() {
       {
         id: "category",
         header: "Category",
-        meta: { label: "Category", minWidth: 180, defaultWidth: 260, canHide: false },
+        meta: {
+          label: "Category",
+          interactive: true,
+          minWidth: 180,
+          defaultWidth: 260,
+          canHide: false,
+        },
         cell: ({ row }) => (
           <CategoryPicker
             placement="cell"
@@ -133,6 +140,10 @@ export function CategoryPickerDemo() {
                 </dd>
               </div>
             ))}
+            <dt className="text-muted-foreground">Opened row</dt>
+            <dd data-testid="picker-opened-row" className="font-mono wrap-anywhere">
+              {openedRowId ?? "none"}
+            </dd>
           </dl>
         </div>
         <div data-testid="categories-none-yet" className="space-y-2">
@@ -151,6 +162,7 @@ export function CategoryPickerDemo() {
         initialSettings={DEMO_SETTINGS}
         defaults={DEMO_DEFAULTS}
         viewportHeightPx={180}
+        onRowClick={(row) => setOpenedRowId(row.id)}
         emptyNoneYet={{ title: "No rows", action: <span /> }}
         emptyNoMatch={{ title: "No rows", action: <span /> }}
         bulkActions={[

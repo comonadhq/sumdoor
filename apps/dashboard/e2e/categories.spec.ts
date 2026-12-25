@@ -450,6 +450,30 @@ test.describe("the Category picker in the gallery", { tag: "@lane:b" }, () => {
     await expect(trigger).toBeFocused();
   });
 
+  test("a click and a Space in the picker of a table cell do not open the row", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(GALLERY);
+    const openedRow = page.getByTestId("picker-opened-row");
+    const trigger = cellTrigger(page, "picker-row-1");
+    await trigger.click();
+    const search = picker(page).getByRole("combobox");
+    await search.click();
+    await search.pressSequentially("eating out");
+    await expect(search).toHaveValue("eating out");
+    await search.press("Enter");
+    await expect(picker(page)).toHaveCount(0);
+    await trigger.press("Space");
+    await expect(picker(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(openedRow).toHaveText("none");
+
+    await page.locator('[data-row-id="picker-row-1"]').getByTestId("table-row-open").click();
+    await expect(openedRow).toHaveText("picker-row-1");
+  });
+
   test("the gallery shows none_yet, and axe finds no violation on it, in both themes", async ({
     page,
     mintedUser,
