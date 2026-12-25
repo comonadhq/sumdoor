@@ -9,6 +9,8 @@ import { PERSONA_EMAILS, type PersonaName, type SeededPersona, type SeededPerson
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
+const AUTO_EXPLAIN_NOTICE_PATTERN = /^duration: [\d.]+ ms {2}plan:\n(\{[\s\S]*\})$/;
+
 class OwnerRollbackSentinel {}
 
 type RollbackOutcome<T> = { readonly done: false } | { readonly done: true; readonly value: T };
@@ -81,6 +83,10 @@ export type OwnerTestDb = {
   readonly countStatements: <T>(
     work: () => Promise<T>,
   ) => Promise<{ readonly result: T; readonly statements: number }>;
+  readonly capturePlans: <T>(
+    tx: Db,
+    work: () => Promise<T>,
+  ) => Promise<{ readonly result: T; readonly plans: readonly string[] }>;
   readonly close: () => Promise<void>;
 };
 
@@ -94,6 +100,7 @@ export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb
   }
   let statementCount = 0;
   let countingStatements = false;
+  let capturedPlans: string[] | undefined;
   const client = postgres({
     host: connection.host,
     port: connection.port,
@@ -101,7 +108,10 @@ export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb
     user: "postgres",
     password: "postgres",
     max: 1,
-    onnotice: () => {},
+    onnotice: (notice) => {
+      const plan = AUTO_EXPLAIN_NOTICE_PATTERN.exec(notice.message ?? "")?.[1];
+      if (plan !== undefined) capturedPlans?.push(plan);
+    },
     connect_timeout: 5,
     debug: (_connection, query) => {
       if (!query.includes("pg_catalog.pg_type")) {
@@ -158,6 +168,28 @@ export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb
     }
   }
 
+  async function capturePlans<T>(
+    tx: Db,
+    work: () => Promise<T>,
+  ): Promise<{ readonly result: T; readonly plans: readonly string[] }> {
+    if (capturedPlans !== undefined) {
+      throw new Error("owner test helper: capturePlans does not support nested calls");
+    }
+    await tx.execute(sql`set local auto_explain.log_format = 'json'`);
+    await tx.execute(sql`set local auto_explain.log_level = 'notice'`);
+    await tx.execute(sql`set local auto_explain.log_nested_statements = on`);
+    await tx.execute(sql`set local auto_explain.log_min_duration = 0`);
+    const plans: string[] = [];
+    capturedPlans = plans;
+    try {
+      const result = await work();
+      await tx.execute(sql`set local auto_explain.log_min_duration = -1`);
+      return { result, plans };
+    } finally {
+      capturedPlans = undefined;
+    }
+  }
+
   async function seededPersonas(): Promise<SeededPersonas> {
     return withRolledBackTransaction(async (tx) => {
       const rows = await tx
@@ -192,6 +224,7 @@ export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb
     seededPersonas,
     withRolledBackTransaction,
     countStatements,
+    capturePlans,
     close: () => client.end({ timeout: 5 }),
   };
 }
