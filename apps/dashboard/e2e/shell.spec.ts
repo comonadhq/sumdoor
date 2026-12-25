@@ -48,6 +48,10 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
     await page.keyboard.press("Control+k");
     const cmdDialog = page.getByRole("dialog");
     await expect(cmdDialog).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(cmdDialog).toHaveCount(0);
+    await page.keyboard.press("Control+k");
+    await expect(cmdDialog).toBeVisible();
     await cmdDialog.getByRole("option", { name: "Transactions" }).click();
     await page.waitForURL("/transactions");
 

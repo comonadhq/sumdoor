@@ -99,17 +99,6 @@ export function CommandMenu({
   const router = useRouter();
   const { setTheme } = useTheme();
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        dispatch({ type: "toggled" });
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
   return (
     <CommandMenuView
       state={state}
@@ -153,6 +142,17 @@ export function CommandMenuView({
     state.open &&
     activePage === undefined &&
     resultSources.some(({ id }) => state.loadingSources.includes(id));
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        dispatch({ type: "toggled" });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [dispatch]);
 
   useEffect(() => {
     if (!state.open) {

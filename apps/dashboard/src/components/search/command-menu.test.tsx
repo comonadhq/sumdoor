@@ -1182,4 +1182,79 @@ describe("CommandMenu live cmdk wiring", () => {
       await live.unmount();
     }
   });
+
+  test("toggles open and closed on Meta+K and Ctrl+K and ignores unmodified k", async () => {
+    const live = await mountLiveMenu(PLANTED);
+    try {
+      const plainKey = new DomEvent("keydown", { key: "k", cancelable: true });
+      await act(async () => {
+        testDom.win.dispatchEvent(plainKey);
+      });
+      expect(plainKey.defaultPrevented).toBe(false);
+      expect(live.state().open).toBe(false);
+
+      const metaOpen = new DomEvent("keydown", { key: "k", metaKey: true, cancelable: true });
+      await act(async () => {
+        testDom.win.dispatchEvent(metaOpen);
+      });
+      expect(metaOpen.defaultPrevented).toBe(true);
+      expect(live.state().open).toBe(true);
+      expect(live.container.querySelector('[role="dialog"]')).not.toBeNull();
+
+      const metaClose = new DomEvent("keydown", { key: "K", metaKey: true, cancelable: true });
+      await act(async () => {
+        testDom.win.dispatchEvent(metaClose);
+      });
+      expect(metaClose.defaultPrevented).toBe(true);
+      expect(live.state().open).toBe(false);
+      expect(live.container.querySelector('[role="dialog"]')).toBeNull();
+
+      const ctrlOpen = new DomEvent("keydown", { key: "k", ctrlKey: true, cancelable: true });
+      await act(async () => {
+        testDom.win.dispatchEvent(ctrlOpen);
+      });
+      expect(live.state().open).toBe(true);
+
+      const ctrlClose = new DomEvent("keydown", { key: "k", ctrlKey: true, cancelable: true });
+      await act(async () => {
+        testDom.win.dispatchEvent(ctrlClose);
+      });
+      expect(live.state().open).toBe(false);
+    } finally {
+      await live.unmount();
+    }
+  });
+
+  test("returns focus to the combobox input when Back leaves a command page", async () => {
+    const live = await mountLiveMenu(PLANTED);
+    try {
+      await live.click(
+        requireElement(live.container.querySelector('[data-testid="command-trigger"]'), "trigger"),
+      );
+      const pageOption = requireElement(
+        live.container
+          .querySelectorAll('[role="option"]')
+          .find((option) => option.getAttribute("id")?.includes("-option-page:planted-page")),
+        "registered page option",
+      );
+      await live.click(pageOption);
+
+      const backButton = requireElement(
+        live.container.querySelector('[data-testid="planted-back"]'),
+        "back button",
+      );
+      backButton.focus();
+      expect(testDom.doc.activeElement).toBe(backButton);
+
+      await live.click(backButton);
+
+      const combobox = requireElement(
+        live.container.querySelector('[role="combobox"]'),
+        "combobox input",
+      );
+      expect(testDom.doc.activeElement).toBe(combobox);
+    } finally {
+      await live.unmount();
+    }
+  });
 });
