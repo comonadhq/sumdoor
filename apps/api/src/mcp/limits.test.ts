@@ -146,6 +146,36 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
     expect(oversized.data.nextCursor).toBe("cursor-page-2");
   });
 
+  test("truncateListResponse clears top-level and nested nextCursor when trimming a nested data page", () => {
+    const items = oversizedItems();
+    const page = {
+      nextCursor: "c",
+      data: { items, nextCursor: "d" },
+    };
+
+    const truncated = z
+      .strictObject({
+        nextCursor: z.null(),
+        data: z.strictObject({
+          items: z.array(z.strictObject({ id: z.string(), description: z.string() })),
+          nextCursor: z.null(),
+        }),
+        meta: z.strictObject({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          returnedItems: z.int().min(1).max(399),
+          hint: z.literal(EXPECTED_TRUNCATION_HINT),
+        }),
+      })
+      .parse(truncateListResponse(page));
+
+    const kept = truncated.meta.returnedItems;
+    expect(truncated.data.items).toEqual(items.slice(0, kept));
+    expect(JSON.stringify(truncated).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+    expect(page.nextCursor).toBe("c");
+    expect(page.data.nextCursor).toBe("d");
+  });
+
   test("truncateListResponse keeps data.nextCursor null and signals a smaller limit when trimming an oversized last page", () => {
     const items = oversizedItems();
     const lastPage = {
