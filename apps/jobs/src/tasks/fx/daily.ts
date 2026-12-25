@@ -21,11 +21,12 @@ export const fxDailyTask = schedules.task(
     id: "fx.daily",
     cron: { pattern: "30 17 * * *", timezone: "Europe/Berlin" },
     concurrency: dbConcurrencyLimit,
-    run: async (payload, { signal }) => {
+    run: async (payload, { signal, ctx: { run } }) => {
       const date = resolveFxDailyRunDate(payload);
       return runTriggerAmbientBody(
         {
           databaseUrl: process.env.DATABASE_URL,
+          correlationId: run.id,
           apiInternalUrl: process.env.API_INTERNAL_URL ?? "",
           internalApiKey: process.env.INTERNAL_API_KEY ?? "",
           signal: signal ?? new AbortController().signal,

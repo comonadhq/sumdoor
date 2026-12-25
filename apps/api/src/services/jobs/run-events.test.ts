@@ -1,0 +1,208 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import type { Database } from "@sumdoor/db";
+import { jobUuid, type TaskDescriptor } from "@sumdoor/jobs";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+  asServiceRole,
+  type MintedUser,
+  mintUser,
+  openDatabase,
+  spaceIdOf,
+} from "../../__tests__/harness";
+import type { DomainEvent } from "../emission";
+import { createJobDispatcher } from "./dispatch";
+import type { InlineBodyEntry } from "./inline-bodies";
+
+const PAYLOAD = z.object({ spaceId: jobUuid() });
+
+let database: Database;
+let user: MintedUser;
+let spaceId: string;
+
+beforeAll(async () => {
+  database = openDatabase();
+  user = await mintUser(`run-events-${crypto.randomUUID()}@sumdoor.localhost`);
+  spaceId = await spaceIdOf(database, user.id);
+});
+afterAll(async () => {
+  await user.drop();
+  await database.$client.end();
+});
+
+const changed = (name: string): DomainEvent => ({
+  event: "profile.home_country_changed",
+  keyParts: [name],
+  payload: { to: name },
+});
+
+const nameSpace = (name: string) =>
+  sql`update public.spaces set name = ${name} where id = ${spaceId}`;
+
+async function rowsOf(name: string, space = spaceId) {
+  const rows = await asServiceRole(
+    database,
+    sql`select type, band, actor_kind, actor_id, door, correlation_id from public.activities
+      where space_id = ${space} and payload ->> 'to' = ${name} order by created_at`,
+  );
+  return [...rows];
+}
+
+async function spaceName(): Promise<unknown> {
+  const [row] = await asServiceRole(
+    database,
+    sql`select name from public.spaces where id = ${spaceId}`,
+  );
+  return row?.name;
+}
+
+function dispatcherFor(body: InlineBodyEntry) {
+  const descriptor: TaskDescriptor = {
+    id: "test.run_events",
+    payload: PAYLOAD,
+    routed: true,
+    transactionMode: body.transactionMode,
+    usesDb: true,
+  };
+  return createJobDispatcher({
+    database,
+    env: { NODE_ENV: "test" },
+    descriptors: { "test.run_events": descriptor },
+    bodies: { "test.run_events": body },
+  });
+}
+
+const systemRow = (correlationId: string) => ({
+  type: "home_country_changed",
+  band: "audit",
+  actor_kind: "system",
+  actor_id: null,
+  door: "job",
+  correlation_id: correlationId,
+});
+
+describe("a job run's events reach emit() after the body's transaction commits (T27)", () => {
+  test("an ambient run writes its row as the system through the job door, under the run's id", async () => {
+    const receipt = await dispatcherFor({
+      transactionMode: "ambient",
+      run: async (_payload, ctx) => {
+        await ctx.db.execute(nameSpace("ambient"));
+        ctx.recordEvents(spaceId, [changed("ambient")]);
+        const inside = await ctx.db.execute(
+          sql`select 1 from public.activities where payload ->> 'to' = 'ambient' and space_id = ${spaceId}`,
+        );
+        expect(inside).toHaveLength(0);
+      },
+    }).dispatchNow("test.run_events", { spaceId });
+
+    expect(await rowsOf("ambient")).toEqual([systemRow(receipt.runId)]);
+    expect(await spaceName()).toBe("ambient");
+  });
+
+  test.each([
+    ["throws after it records an event", changed("ambient-failed"), "body failed"],
+    [
+      "records an event no context registered",
+      { ...changed("ambient-failed"), event: "wiring.unknown" },
+      'event "wiring.unknown" is not registered',
+    ],
+  ])("an ambient run that %s rolls back and writes no row", async (_case, event, message) => {
+    const before = await spaceName();
+    const dispatcher = dispatcherFor({
+      transactionMode: "ambient",
+      run: async (_payload, ctx) => {
+        await ctx.db.execute(nameSpace("ambient-failed"));
+        ctx.recordEvents(spaceId, [event]);
+        await ctx.db.execute(sql`select pg_sleep(0.1)`);
+        throw new Error("body failed");
+      },
+    });
+    await expect(dispatcher.dispatchNow("test.run_events", { spaceId })).rejects.toThrow(message);
+    expect(await rowsOf("ambient-failed")).toEqual([]);
+    expect(await spaceName()).toBe(before);
+  });
+
+  test("two calls that record one key for one Space fail the run as one call does, and roll it back", async () => {
+    const before = await spaceName();
+    const once = [changed("repeated")];
+    const recordings: readonly (readonly DomainEvent[])[][] = [[[...once, ...once]], [once, once]];
+    for (const calls of recordings) {
+      const dispatcher = dispatcherFor({
+        transactionMode: "ambient",
+        run: async (_payload, ctx) => {
+          await ctx.db.execute(nameSpace("repeated"));
+          for (const events of calls) ctx.recordEvents(spaceId, events);
+        },
+      });
+      await expect(dispatcher.dispatchNow("test.run_events", { spaceId })).rejects.toThrow(
+        'duplicate audit activity "home_country_changed"',
+      );
+    }
+    expect(await rowsOf("repeated")).toEqual([]);
+    expect(await spaceName()).toBe(before);
+  });
+
+  test("one key recorded for two Spaces writes one row in each", async () => {
+    const second = await mintUser(`run-events-second-${crypto.randomUUID()}@sumdoor.localhost`);
+    try {
+      const secondSpace = await spaceIdOf(database, second.id);
+      const receipt = await dispatcherFor({
+        transactionMode: "ambient",
+        run: async (_payload, ctx) => {
+          ctx.recordEvents(spaceId, [changed("shared")]);
+          ctx.recordEvents(secondSpace, [changed("shared")]);
+        },
+      }).dispatchNow("test.run_events", { spaceId });
+      expect(await rowsOf("shared")).toEqual([systemRow(receipt.runId)]);
+      expect(await rowsOf("shared", secondSpace)).toEqual([systemRow(receipt.runId)]);
+    } finally {
+      await second.drop();
+    }
+  });
+
+  test("[control:T27-JOB-COMMIT] an explicit run emits each committed transaction, drops the rolled-back one, and a retry under its key writes no second row", async () => {
+    let attempts = 0;
+    const dispatcher = dispatcherFor({
+      transactionMode: "explicit",
+      run: async (_payload, ctx) => {
+        attempts += 1;
+        await ctx.withTransaction(async (db, recordEvents) => {
+          await db.execute(nameSpace("phase-1"));
+          recordEvents(spaceId, [changed("phase-1")]);
+        });
+        await ctx.withTransaction(async (db, recordEvents) => {
+          await db.execute(nameSpace("phase-2"));
+          recordEvents(spaceId, [changed("phase-2")]);
+          if (attempts === 1) throw new Error("phase 2 failed");
+        });
+      },
+    });
+    const options = { idempotencyKey: `test.run_events:${spaceId}:1` };
+    const correlationId = `inline:${options.idempotencyKey}`;
+
+    await expect(dispatcher.dispatchNow("test.run_events", { spaceId }, options)).rejects.toThrow(
+      "phase 2 failed",
+    );
+    expect(await rowsOf("phase-1")).toEqual([systemRow(correlationId)]);
+    expect(await rowsOf("phase-2")).toEqual([]);
+
+    await dispatcher.dispatchNow("test.run_events", { spaceId }, options);
+    expect(attempts).toBe(2);
+    expect(await rowsOf("phase-1")).toEqual([systemRow(correlationId)]);
+    expect(await rowsOf("phase-2")).toEqual([systemRow(correlationId)]);
+  });
+
+  test("a run whose row Postgres refuses fails and writes no row of any Space", async () => {
+    const dispatcher = dispatcherFor({
+      transactionMode: "ambient",
+      run: async (_payload, ctx) => {
+        ctx.recordEvents(spaceId, [changed("refused")]);
+        ctx.recordEvents(crypto.randomUUID(), [changed("refused")]);
+      },
+    });
+    await expect(dispatcher.dispatchNow("test.run_events", { spaceId })).rejects.toThrow();
+    expect(await rowsOf("refused")).toEqual([]);
+  });
+});
