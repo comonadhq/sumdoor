@@ -99,9 +99,25 @@ function openMenu(registrations: readonly SearchRegistration[] = PLANTED) {
 }
 
 function optionLabels(html: string): string[] {
-  return [...html.matchAll(/role="option"[^>]*>(.*?)<\/div>/g)].map(([, content]) =>
-    (content ?? "").replace(/<[^>]+>/g, ""),
-  );
+  const labels: string[] = [];
+  let parts: string[] | null = null;
+  new HTMLRewriter()
+    .on('[role="option"]', {
+      element(element) {
+        if (element.hasAttribute("hidden")) return;
+        const next: string[] = [];
+        parts = next;
+        element.onEndTag(() => {
+          labels.push(next.join(""));
+          parts = null;
+        });
+      },
+      text(chunk) {
+        parts?.push(chunk.text);
+      },
+    })
+    .transform(html);
+  return labels;
 }
 
 function only<T>(values: readonly T[]): T {
