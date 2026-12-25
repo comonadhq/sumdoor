@@ -16,5 +16,11 @@
       "controls": ["CI-DEPLOY-DOCKER"]
     }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "T31-TRIGGER-INPUTS",
+      "kind": "shared",
+      "reason": "The T31 proof in formal/t31-today-clock links this control for the inputs of the Trigger bundle."
+    }
+  ]
 }
