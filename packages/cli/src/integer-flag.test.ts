@@ -37,7 +37,7 @@ async function runConvert(raw: string) {
     return parseAsync.apply(this, args);
   });
   try {
-    const exitCode = await runCli(["node", "sumdoor", "convert", "--amount-minor", raw], {
+    const exitCode: number = await runCli(["node", "sumdoor", "convert", "--amount-minor", raw], {
       stderr: () => {},
       env: {},
     });
