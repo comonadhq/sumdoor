@@ -33,6 +33,7 @@
       },
       "devDependencies": {
         "@scalar/openapi-parser": "0.29.19",
+        "@sumdoor/cli": "workspace:*",
         "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
       },

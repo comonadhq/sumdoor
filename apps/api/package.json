@@ -46,6 +46,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@sumdoor/cli": "workspace:*",
     "@sumdoor/tsconfig": "workspace:*",
     "@scalar/openapi-parser": "0.29.19",
     "@types/bun": "catalog:"
