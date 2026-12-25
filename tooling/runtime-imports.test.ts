@@ -26,7 +26,14 @@ const builtins = new Set(["bun", ...builtinModules]);
 const isBuiltin = (specifier: string) =>
   /^(?:node|bun):/.test(specifier) || builtins.has(specifier);
 
-const isPath = (entry: unknown): entry is string => typeof entry === "string";
+const isDeclaration = (path: string) => /\.d\.[cm]?ts$/.test(path);
+
+function modulesOf(target: unknown): string[] {
+  if (typeof target === "string") return isDeclaration(target) ? [] : [target];
+  return typeof target === "object" && target !== null
+    ? Object.values(target).flatMap(modulesOf)
+    : [];
+}
 
 const packageNameOf = (specifier: string) =>
   specifier
@@ -57,7 +64,7 @@ function productionGraph(packages: ReadonlyMap<string, Package>): readonly Packa
 }
 
 function undeclaredImports({ name, dir, exports, dependencies }: Package) {
-  const entries = Object.values(exports).filter(isPath);
+  const entries = modulesOf(exports);
   if (name === API) entries.push("./src/index.ts");
   const files = entries
     .flatMap((entry) => [...new Bun.Glob(entry.replace(/^\.\//, "")).scanSync({ cwd: dir })])
@@ -90,6 +97,18 @@ const findingsIn = (root: string) =>
     ...undeclaredImports(entry),
   }));
 
+function inPlantedRepo(work: (root: string, write: (path: string, text: string) => void) => void) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "sumdoor-runtime-imports-")));
+  try {
+    work(root, (path, text) => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 describe("the runtime imports of the API image", () => {
   test("[control:B08-S2-API-IMPORTS] each package that the API installs in production declares what it imports", () => {
     const findings = findingsIn(ROOT);
@@ -99,12 +118,7 @@ describe("the runtime imports of the API image", () => {
   });
 
   test("an import of a devDependency is refused, and a type or a declared package is not", () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "sumdoor-runtime-imports-")));
-    try {
-      const write = (path: string, text: string) => {
-        mkdirSync(dirname(join(root, path)), { recursive: true });
-        writeFileSync(join(root, path), text);
-      };
+    inPlantedRepo((root, write) => {
       write(
         "apps/api/package.json",
         JSON.stringify({ name: API, dependencies: { "@sumdoor/one": "workspace:*" } }),
@@ -133,8 +147,32 @@ describe("the runtime imports of the API image", () => {
       expect(findingsIn(root).flatMap(({ undeclared }) => undeclared)).toEqual([
         "@sumdoor/one src/one.ts: planted",
       ]);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+    });
+  });
+
+  test("an export with conditions gives the module of each condition, and no declaration file", () => {
+    inPlantedRepo((root, write) => {
+      const conditions = {
+        types: "./src/types.d.ts",
+        bun: "./src/bun.ts",
+        import: { node: ["./src/node.ts"], default: "./src/import.ts" },
+        browser: null,
+        default: "./src/default.ts",
+      };
+      write(
+        "apps/api/package.json",
+        JSON.stringify({ name: API, exports: { "./conditional": conditions } }),
+      );
+      for (const name of ["types.d", "bun", "node", "import", "default", "index"]) {
+        write(`apps/api/src/${name}.ts`, `import "from-${name}";\n`);
+      }
+      expect(findingsIn(root).flatMap(({ undeclared }) => undeclared)).toEqual([
+        `${API} src/bun.ts: from-bun`,
+        `${API} src/node.ts: from-node`,
+        `${API} src/import.ts: from-import`,
+        `${API} src/default.ts: from-default`,
+        `${API} src/index.ts: from-index`,
+      ]);
+    });
   });
 });
