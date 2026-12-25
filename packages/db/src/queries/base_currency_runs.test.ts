@@ -129,6 +129,19 @@ describe("packages/db/src/queries/base_currency_runs.ts", () => {
     });
   });
 
+  test("no lock and no progress reopens a run past the stale age", async () => {
+    await asService(async (tx, spaceId) => {
+      const id = await openRun(tx, spaceId);
+      await lastProgressed(tx, id, STALE_RUN_MINUTES + 1);
+      await recordBaseCurrencyRunProgress(tx, id, 1);
+      expect(await latestBaseCurrencyRun(tx, spaceId)).toMatchObject({ id, status: "failed" });
+      expect(await stored(tx, id)).toMatchObject({ status: "running", rowsRecomputed: 0 });
+      expect(await lockOpenBaseCurrencyRun(tx, id, "key share")).toBeNull();
+      expect(await lockOpenBaseCurrencyRun(tx, id, "update")).toBeNull();
+      expect(await failBaseCurrencyRun(tx, id)).toBe(true);
+    });
+  });
+
   test("the latest run is the open one, else the one that started last", async () => {
     await asService(async (tx, spaceId) => {
       expect(await latestBaseCurrencyRun(tx, spaceId)).toBeNull();

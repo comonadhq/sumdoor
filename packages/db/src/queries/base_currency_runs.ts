@@ -9,6 +9,7 @@ export const STALE_RUN_MINUTES = 30;
 
 const isOpen = eq(baseCurrencyRuns.status, "running");
 const isStale = sql<boolean>`${baseCurrencyRuns.progressedAt} < now() - make_interval(mins => ${STALE_RUN_MINUTES})`;
+const isLive = sql<boolean>`(${isOpen} and not ${isStale})`;
 const endedNow = sql`greatest(now(), ${baseCurrencyRuns.startedAt})`;
 
 export type BaseCurrencyRunStart = {
@@ -77,7 +78,7 @@ export async function insertRefusedBaseCurrencyRun(
   });
 }
 
-/** Locks an open run until the transaction ends: `key share` beside its children and their progress, `update` alone. */
+/** Locks an open run that is not stale until the transaction ends: `key share` beside its children and their progress, `update` alone. */
 export async function lockOpenBaseCurrencyRun(
   db: Db,
   id: string,
@@ -86,12 +87,12 @@ export async function lockOpenBaseCurrencyRun(
   const [row] = await db
     .select({ spaceId: baseCurrencyRuns.spaceId, to: baseCurrencyRuns.toCurrency })
     .from(baseCurrencyRuns)
-    .where(and(eq(baseCurrencyRuns.id, id), isOpen))
+    .where(and(eq(baseCurrencyRuns.id, id), isLive))
     .for(strength);
   return row ?? null;
 }
 
-/** Adds the rows of one chunk to an open run, up to its total, and notes the time of the progress. */
+/** Adds the rows of one chunk to an open run that is not stale, up to its total, and notes the time of the progress. */
 export async function recordBaseCurrencyRunProgress(
   db: Db,
   id: string,
@@ -103,7 +104,7 @@ export async function recordBaseCurrencyRunProgress(
       rowsRecomputed: sql`least(${baseCurrencyRuns.rowsTotal}, ${baseCurrencyRuns.rowsRecomputed} + ${rows})`,
       progressedAt: endedNow,
     })
-    .where(and(eq(baseCurrencyRuns.id, id), isOpen));
+    .where(and(eq(baseCurrencyRuns.id, id), isLive));
 }
 
 async function failOpenRunsWhere(db: Db, scope: SQL | undefined): Promise<number> {
@@ -147,7 +148,6 @@ export async function latestBaseCurrencyRun(
   db: Db,
   spaceId: string,
 ): Promise<LatestBaseCurrencyRun | null> {
-  const isLive = sql<boolean>`(${isOpen} and not ${isStale})`;
   const [row] = await db
     .select({
       id: baseCurrencyRuns.id,

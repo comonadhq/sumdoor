@@ -1,13 +1,17 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { baseCurrencyRuns, transactions } from "@sumdoor/db";
-import { STALE_RUN_MINUTES } from "@sumdoor/db/queries/base_currency_runs";
+import {
+  insertOpenBaseCurrencyRun,
+  STALE_RUN_MINUTES,
+} from "@sumdoor/db/queries/base_currency_runs";
 import { TRANSACTION_FX_SNAPSHOT_COLUMNS } from "@sumdoor/db/queries/transactions";
 import { ChildWaitFailureError } from "@sumdoor/jobs";
 import { eq, sql } from "drizzle-orm";
 
 import type { Transaction } from "../../../trpc/context";
 import { type FxStores, openFxStores } from "../../fx/__tests__/fx-store";
+import { baseCurrencyRun } from "../../fx/read-contracts";
 import type { ExplicitJobContext } from "../../jobs/context";
 import { endUnfinishedRun, run as runRecompute } from "../jobs/recompute-base";
 import { RecomputeRunEndedError, run as runRecomputeAccount } from "../jobs/recompute-base-account";
@@ -43,6 +47,14 @@ beforeAll(() => {
 afterAll(async () => {
   await stores.close();
 });
+
+async function lastProgressed(tx: Transaction, runId: string, minutesAgo: number): Promise<void> {
+  const at = sql`now() - make_interval(mins => ${minutesAgo})`;
+  await tx
+    .update(baseCurrencyRuns)
+    .set({ startedAt: at, progressedAt: at })
+    .where(eq(baseCurrencyRuns.id, runId));
+}
 
 async function snapshotsOf(tx: Transaction, ids: readonly string[]) {
   const stored = [];
@@ -401,6 +413,44 @@ describe("[control:B12-S3-FAILED-RUN] ledger.recompute_base: a run that stops pa
       await endUnfinishedRun(repair, hook.ctx);
       expect((await storedRun(tx, repair.runId))?.status).toBe("completed");
       expect(await storedSnapshot(tx, id)).toEqual(atParity("GBP", -1000, "2026-10-30"));
+    });
+  });
+
+  test("a run that reads as failed before its last transaction does not switch the Space", async () => {
+    await stores.withRolledBack(async (tx) => {
+      const space = await mintSpaceWithAccount(tx, "GBP", "GBP");
+      const { spaceId } = space;
+      await insertInBase(tx, space);
+      const payload = switchOf(spaceId, GBP_TO_EUR);
+      const { ctx, events } = recomputeRunIn(tx, "sumdoor_jobs", {
+        beforeEnd: async () => {
+          expect((await baseCurrencyRun(tx, spaceId))?.status).toBe("running");
+          await lastProgressed(tx, payload.runId, STALE_RUN_MINUTES + 1);
+          expect((await baseCurrencyRun(tx, spaceId))?.status).toBe("failed");
+        },
+      });
+      const outcome = await runRecompute(payload, ctx).catch((error: unknown) => error);
+      expect(await baseCurrencyOf(tx, spaceId)).toBe("GBP");
+      expect((await storedRun(tx, payload.runId))?.status).toBe("failed");
+      expect(outcome).toBeInstanceOf(RecomputeRunEndedError);
+      expect(events).toEqual([]);
+    });
+  });
+
+  test("a late child of a run that reads as failed converts no row, and the run still reads as failed", async () => {
+    await stores.withRolledBack(async (tx) => {
+      const space = await mintSpaceWithAccount(tx, "GBP", "GBP");
+      const { spaceId, accountId } = space;
+      const id = await insertInBase(tx, space);
+      const runId = crypto.randomUUID();
+      await insertOpenBaseCurrencyRun(tx, { id: runId, spaceId, ...GBP_TO_EUR, rowsTotal: 1 });
+      await lastProgressed(tx, runId, STALE_RUN_MINUTES + 1);
+      const { ctx } = recomputeRunIn(tx, "sumdoor_jobs");
+      const late = runRecomputeAccount({ runId, accountId }, ctx);
+      const outcome = await late.catch((error: unknown) => error);
+      expect(await storedSnapshot(tx, id)).toEqual(atParity("GBP", -1000, "2026-10-30"));
+      expect((await baseCurrencyRun(tx, spaceId))?.status).toBe("failed");
+      expect(outcome).toBeInstanceOf(RecomputeRunEndedError);
     });
   });
 
