@@ -1182,6 +1182,7 @@
     "omitted": [
       "The model has no flow after the latest Valuation. The service tests hold that rule.",
       "The model has no Valuation from before the start of complete history. A service test holds that such a Valuation leaves the balance after an undo.",
+      "The model has no Account that a Connection feeds. A service test holds that an undo leaves the balance of such an Account.",
       "The model gives no earlier balance back after the last undo. The control B08-S2-UNDO holds it.",
       "The model takes no undo whose after changed. The control B08-S2-UNDO-STALE holds the comparison and its refusal undo_stale.",
       "The model gives no event for a restore. The service test of a restore holds that event and its null undo.",
