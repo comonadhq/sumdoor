@@ -95,7 +95,6 @@ class DomNode {
     display: string;
   };
   private internalValue = "";
-  tabIndex = -1;
   hidden = false;
   disabled = false;
   documentElement: DomNode | null = null;
@@ -310,7 +309,6 @@ class DomNode {
     const key = name.toLowerCase();
     this.attributes.set(key, String(value));
     if (key === "hidden") this.hidden = true;
-    if (key === "tabindex") this.tabIndex = Number(value);
   }
 
   removeAttribute(name: string): void {
@@ -327,6 +325,13 @@ class DomNode {
     return this.attributes.has(name.toLowerCase());
   }
 
+  get tabIndex(): number {
+    const raw = this.getAttribute("tabindex");
+    if (raw === null) return -1;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : -1;
+  }
+
   toggleAttribute(name: string, force?: boolean): boolean {
     const present = this.hasAttribute(name);
     const shouldAdd = force ?? !present;
@@ -339,7 +344,23 @@ class DomNode {
   }
 
   focus(): void {
+    if (!this.isFocusable()) return;
     this.ownerDocument.activeElement = this;
+  }
+
+  isFocusable(): boolean {
+    if (this.nodeType !== 1) return false;
+    if (this.hasAttribute("tabindex")) return true;
+    switch (this.localName) {
+      case "input":
+      case "button":
+      case "a":
+      case "select":
+      case "textarea":
+        return true;
+      default:
+        return false;
+    }
   }
 
   blur(): void {
@@ -1435,7 +1456,7 @@ describe("CommandMenu live cmdk wiring", () => {
         live.container.querySelector('[data-slot="command-page"]'),
         "command page container",
       );
-      expect(pageContainer.tabIndex).toBe(-1);
+      expect(pageContainer.getAttribute("tabindex")).toBe("-1");
       expect(testDom.doc.activeElement).toBe(pageContainer);
 
       await live.click(
