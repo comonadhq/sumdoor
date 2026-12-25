@@ -81,7 +81,6 @@
     "fuel": "Fuel pump",
     "gamepad": "Game controller",
     "gift": "Gift",
-    "graduation": "Graduation cap",
     "health": "Heartbeat",
     "house": "House",
     "key": "Key",
@@ -92,6 +91,7 @@
     "plane": "Plane",
     "power": "Lightning bolt",
     "receipt": "Receipt",
+    "school": "School",
     "scissors": "Scissors",
     "shirt": "Shirt",
     "shoppingBag": "Shopping bag",
@@ -106,10 +106,10 @@
   "nav": "Categories",
   "picker": {
     "current": "Current Category",
-    "label": "Category",
     "placeholder": "Choose a Category",
     "searchLabel": "Search Categories",
-    "searchPlaceholder": "Search Categories..."
+    "searchPlaceholder": "Search Categories...",
+    "title": "Category"
   },
   "tree": {
     "under": "in {parent}"

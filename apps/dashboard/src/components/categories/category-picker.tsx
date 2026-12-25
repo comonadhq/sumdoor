@@ -31,7 +31,7 @@ export function CategoryPicker({
   return (
     <CategoryCombobox
       placement={placement}
-      label={t("picker.label")}
+      title={t("picker.title")}
       placeholder={t("picker.placeholder")}
       current={current}
       create={createInline}
