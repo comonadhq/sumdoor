@@ -1309,6 +1309,40 @@ describe("CommandMenu live cmdk wiring", () => {
     }
   });
 
+  test("returns to the root list on Escape from a page with no input, and closes on Escape at the root", async () => {
+    const live = await mountLiveMenu(PLANTED);
+    const pressEscape = async () => {
+      const target = requireElement(testDom.doc.activeElement, "focused element");
+      await act(async () => {
+        target.dispatchEvent(
+          new DomEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        );
+      });
+    };
+    try {
+      await live.click(
+        requireElement(live.container.querySelector('[data-testid="command-trigger"]'), "trigger"),
+      );
+      const pageOption = requireElement(
+        live.container
+          .querySelectorAll('[role="option"]')
+          .find((option) => option.getAttribute("id")?.includes("-option-page:planted-page")),
+        "registered page option",
+      );
+      await live.click(pageOption);
+      expect(live.state()).toMatchObject({ open: true, pages: ["planted-page"] });
+
+      await pressEscape();
+      expect(live.state()).toMatchObject({ open: true, query: "", pages: [] });
+      expect(live.visibleOptionLabels()).toContain("Sign out");
+
+      await pressEscape();
+      expect(live.state().open).toBe(false);
+    } finally {
+      await live.unmount();
+    }
+  });
+
   test("keeps registered rows unmounted before open and keeps content mounted during the close transition", async () => {
     let sourceMounts = 0;
     const trackedRegistrations: readonly SearchRegistration[] = [

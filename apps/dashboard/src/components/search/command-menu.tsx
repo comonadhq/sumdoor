@@ -202,7 +202,14 @@ export function CommandMenuView({
 
       <CommandDialog
         open={state.open}
-        onOpenChange={setOpen}
+        onOpenChange={(open, details) => {
+          if (details.reason === "escape-key" && activePage !== undefined) {
+            details.cancel();
+            back();
+            return;
+          }
+          setOpen(open);
+        }}
         onOpenChangeComplete={(open) => {
           if (!open) dispatch({ type: "close-completed" });
         }}
