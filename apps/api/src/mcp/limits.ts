@@ -2,11 +2,23 @@ import { z } from "zod";
 
 // Source: ADR 0011 D5.
 export const MAX_LIST_RESPONSE_CHARS = 25_000;
-const TRUNCATION_HINT =
+const TRUNCATION_HINT_WITH_CURSOR =
   "Result truncated to fit the MCP response limit. Narrow filters or repeat with a smaller limit.";
+const TRUNCATION_HINT_WITHOUT_CURSOR =
+  "Result truncated to fit the MCP response limit. Narrow filters to retrieve fewer rows.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function holdsNextCursor(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (Object.hasOwn(value, "nextCursor")) return true;
+  return isRecord(value.data) && Object.hasOwn(value.data, "nextCursor");
+}
+
+function truncationHint(value: unknown): string {
+  return holdsNextCursor(value) ? TRUNCATION_HINT_WITH_CURSOR : TRUNCATION_HINT_WITHOUT_CURSOR;
 }
 
 function unwrapSchema(schema: unknown): unknown {
@@ -191,7 +203,7 @@ function emptyTruncatedEnvelope() {
       truncated: true,
       hasNextPage: true,
       returnedItems: 0,
-      hint: TRUNCATION_HINT,
+      hint: TRUNCATION_HINT_WITHOUT_CURSOR,
     },
   };
 }
@@ -204,13 +216,14 @@ export function truncateListResponse(
   const initialLength = safeJsonLength(value);
   if (initialLength !== null && initialLength <= maxChars) return value;
   if (Array.isArray(value)) {
+    const hint = truncationHint(value);
     const build = (slice: readonly unknown[]) => ({
       items: slice,
       meta: {
         truncated: true,
         hasNextPage: true,
         returnedItems: slice.length,
-        hint: TRUNCATION_HINT,
+        hint,
       },
     });
     const fitted = build(fitPrefix(value, build, maxChars));
@@ -221,6 +234,7 @@ export function truncateListResponse(
     const list = largestList(value);
     if (list === null) return emptyTruncatedEnvelope();
     const existingMeta = isRecord(value.meta) ? value.meta : {};
+    const hint = truncationHint(value);
     const build = (slice: readonly unknown[]) => ({
       ...list.withItems(slice),
       meta: {
@@ -228,7 +242,7 @@ export function truncateListResponse(
         truncated: true,
         hasNextPage: true,
         returnedItems: slice.length,
-        hint: TRUNCATION_HINT,
+        hint,
       },
     });
     const emptyLen = safeJsonLength(build([]));

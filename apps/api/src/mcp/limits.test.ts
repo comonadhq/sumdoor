@@ -7,6 +7,8 @@ import { resolveNameOrId } from "./resolvers";
 
 const EXPECTED_TRUNCATION_HINT =
   "Result truncated to fit the MCP response limit. Narrow filters or repeat with a smaller limit.";
+const EXPECTED_UNPAGED_TRUNCATION_HINT =
+  "Result truncated to fit the MCP response limit. Narrow filters to retrieve fewer rows.";
 
 function oversizedItems() {
   return Array.from({ length: 400 }, (_, index) => ({
@@ -181,7 +183,7 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
           truncated: z.literal(true),
           hasNextPage: z.literal(true),
           returnedItems: z.int().min(1).max(49),
-          hint: z.literal(EXPECTED_TRUNCATION_HINT),
+          hint: z.literal(EXPECTED_UNPAGED_TRUNCATION_HINT),
         }),
       })
       .parse(truncateListResponse(answer));
@@ -194,6 +196,43 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
       data: { ...answer.data, valuations: valuations.slice(0, kept + 1) },
     };
     expect(JSON.stringify(oneMore).length).toBeGreaterThan(MAX_LIST_RESPONSE_CHARS);
+  });
+
+  test("truncateListResponse omits a limit argument from the hint when the truncated value has no nextCursor key", () => {
+    const truncatedArray = z
+      .object({
+        items: z.array(z.unknown()),
+        meta: z.object({
+          truncated: z.literal(true),
+          hint: z.string().min(1),
+        }),
+      })
+      .parse(truncateListResponse(oversizedItems()));
+    expect(truncatedArray.meta.hint).toBe(EXPECTED_UNPAGED_TRUNCATION_HINT);
+    expect(truncatedArray.meta.hint).not.toContain("smaller limit");
+
+    const valuations = Array.from({ length: 50 }, (_, index) => ({
+      date: `2026-03-${index}`,
+      value: { amountMinor: index, currency: "GBP" },
+      kind: "reconciliation",
+      note: "n".repeat(500),
+    }));
+    const truncatedObject = z
+      .object({
+        meta: z.object({ hint: z.string().min(1) }),
+      })
+      .parse(truncateListResponse({ state: "ready", data: { asOf: "2026-10-31", valuations } }));
+    expect(truncatedObject.meta.hint).toBe(EXPECTED_UNPAGED_TRUNCATION_HINT);
+    expect(truncatedObject.meta.hint).not.toContain("smaller limit");
+
+    const empty = z
+      .object({
+        items: z.array(z.unknown()),
+        meta: z.object({ hint: z.string().min(1) }),
+      })
+      .parse(truncateListResponse("a".repeat(30_000)));
+    expect(empty.meta.hint).toBe(EXPECTED_UNPAGED_TRUNCATION_HINT);
+    expect(empty.meta.hint).not.toContain("smaller limit");
   });
 
   test("sanitizeOutput strips undeclared fields both on parse success and on fallback projection including unions, records, and readonly wrappers", () => {
