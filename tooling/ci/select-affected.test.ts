@@ -345,6 +345,19 @@ describe("affected test selection", () => {
       expect(certVerdict.dbFiles).toContain("packages/db/src/client.test.ts");
     }
 
+    const localesVerdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/i18n/locales.json"],
+      allTestFiles,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph,
+      workspacePackages,
+    });
+    expect(localesVerdict.mode).toBe("affected");
+    if (localesVerdict.mode === "affected") {
+      expect(localesVerdict.dbFiles).toContain("tooling/seed-reference.test.ts");
+    }
+
     const wildcardFiles: Record<string, string> = {
       "packages/widgets/src/chart/chart.ts": "export const c = 1;\n",
       "apps/api/src/use.test.ts": 'import "@sumdoor/widgets/chart";\n',

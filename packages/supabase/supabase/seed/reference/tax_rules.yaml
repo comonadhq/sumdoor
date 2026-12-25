@@ -1,0 +1,85 @@
+- code: gb.isa
+  country: GB
+  kind: allowance
+  group: gb.isa
+  limit_minor: 2000000
+  currency: GBP
+  effective_from: "2026-04-06"
+  source_url: https://www.gov.uk/individual-savings-accounts
+
+- code: gb.isa.lifetime
+  country: GB
+  kind: allowance
+  group: gb.isa
+  limit_minor: 400000
+  currency: GBP
+  condition: { wrapper_codes: ["gb.isa.lifetime"] }
+  effective_from: "2026-04-06"
+  source_url: https://www.gov.uk/lifetime-isa
+
+- code: gb.jisa
+  country: GB
+  kind: allowance
+  group: gb.jisa
+  limit_minor: 900000
+  currency: GBP
+  effective_from: "2026-04-06"
+  source_url: https://www.gov.uk/junior-individual-savings-accounts/add-money-to-an-account
+  verified: false
+  note: "The source states the amount and the tax year, and not that the limit is separate from the adult ISA limit."
+
+- code: us.ira.under-50
+  country: US
+  kind: allowance
+  group: us.ira
+  limit_minor: 750000
+  currency: USD
+  condition: { age_lt: 50 }
+  effective_from: "2026-01-01"
+  source_url: https://www.irs.gov/retirement-plans/plan-participant-employee/retirement-topics-ira-contribution-limits
+
+- code: us.ira.50-plus
+  country: US
+  kind: allowance
+  group: us.ira
+  limit_minor: 860000
+  currency: USD
+  condition: { age_gte: 50 }
+  effective_from: "2026-01-01"
+  source_url: https://www.irs.gov/retirement-plans/plan-participant-employee/retirement-topics-ira-contribution-limits
+
+- code: us.ira.window
+  country: US
+  kind: attribution
+  group: us.ira
+  attribution: return_due_date_excl_extensions
+  effective_from: "2025-01-01"
+  source_url: https://www.irs.gov/publications/p590a
+
+- code: ca.rrsp
+  country: CA
+  kind: allowance
+  group: ca.rrsp
+  limit_minor: 3381000
+  currency: CAD
+  effective_from: "2026-01-01"
+  effective_to: "2027-01-01"
+  source_url: https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html
+
+- code: ca.tfsa
+  country: CA
+  kind: allowance
+  group: ca.tfsa
+  limit_minor: 700000
+  currency: CAD
+  effective_from: "2026-01-01"
+  effective_to: "2027-01-01"
+  source_url: https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html
+
+- code: ca.rrsp.window
+  country: CA
+  kind: attribution
+  group: ca.rrsp
+  attribution: { day_of_next_year: 60, weekend: next_business_day }
+  effective_from: "2025-01-01"
+  source_url: https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/completing-slips-summaries/financial-slips-summaries/rrsp-contribution-receipt-return/contribution-year.html

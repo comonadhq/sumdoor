@@ -1,0 +1,75 @@
+account_kinds:
+  checking: { en-GB: "Current account" }
+  savings: { en-GB: "Savings account" }
+  credit_card: { en-GB: "Credit card" }
+  loan: { en-GB: "Loan" }
+  mortgage: { en-GB: "Mortgage" }
+  investment: { en-GB: "Investment account" }
+  crypto: { en-GB: "Crypto" }
+  ewallet: { en-GB: "E-wallet" }
+  cash: { en-GB: "Cash" }
+  property: { en-GB: "Property" }
+  vehicle: { en-GB: "Vehicle" }
+  pension: { en-GB: "Pension" }
+  other: { en-GB: "Other" }
+
+countries:
+  - code: GB
+    currency_default: GBP
+    locale_default: en-GB
+    timezone_default: Europe/London
+    tax_year_start: { month: 4, day: 6 }
+    subdivisions: { GB-NIR: { replace: { council-tax: domestic-rates } } }
+
+  - code: IE
+    currency_default: EUR
+    locale_default: en-IE
+    timezone_default: Europe/Dublin
+    tax_year_start: { month: 1, day: 1 }
+
+  - code: DE
+    currency_default: EUR
+    locale_default: de-DE
+    timezone_default: Europe/Berlin
+    tax_year_start: { month: 1, day: 1 }
+
+  - code: FR
+    currency_default: EUR
+    locale_default: fr-FR
+    timezone_default: Europe/Paris
+    tax_year_start: { month: 1, day: 1 }
+
+  - code: NL
+    currency_default: EUR
+    locale_default: nl-NL
+    timezone_default: Europe/Amsterdam
+    tax_year_start: { month: 1, day: 1 }
+
+  - code: ES
+    currency_default: EUR
+    locale_default: es-ES
+    timezone_default: Europe/Madrid
+    tax_year_start: { month: 1, day: 1 }
+
+  - code: IT
+    currency_default: EUR
+    locale_default: it-IT
+    timezone_default: Europe/Rome
+    tax_year_start: { month: 1, day: 1 }
+
+  - code: US
+    currency_default: USD
+    locale_default: en-US
+    timezone_default: America/New_York
+    tax_year_start: { month: 1, day: 1 }
+    account_kinds:
+      checking: { en-GB: "Checking account" }
+      pension: { en-GB: "Retirement account" }
+
+  - code: CA
+    currency_default: CAD
+    locale_default: en-CA
+    timezone_default: America/Toronto
+    tax_year_start: { month: 1, day: 1 }
+    account_kinds:
+      checking: { en-GB: "Chequing account" }

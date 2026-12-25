@@ -1,124 +1,182 @@
 {
   "version": 1,
-  "change": "B07/S8 Invariant suite, ledger seed, model cross-check, and cross-context boundary gate",
-  "base": "b4d29f8b68324373683b5c389a30bbb29799738e",
+  "change": "B10/S2 Market reference files, generated seeds, their drift and replay gates, and the market literal gate",
+  "base": "232c2147f872cac1345d7ef2a8a2b3d98aedb1a3",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
     },
     {
-      "path": "formal/b07-invariants-seed/*",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "path": "formal/b10-market-seeds/*",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
     },
     {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported"]
+      "path": "tooling/seed-reference.ts",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported"]
+      "path": "tooling/seed-reference.test.ts",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
     },
     {
-      "path": "packages/db/__tests__/invariants/*",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "tooling/market-defaults.test.ts",
+      "obligation": "B10-S2-MARKET-LITERALS",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "tooling/market-defaults.baseline.txt",
+      "obligation": "B10-S2-MARKET-LITERALS",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     },
     {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B07-S8-LEDGER-SEED",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
     },
     {
-      "path": "packages/supabase/supabase/tests/ledger_seed.test.sql",
-      "obligation": "B07-S8-LEDGER-SEED",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
     },
     {
-      "path": "packages/supabase/supabase/tests/accounts.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "tooling/ci/*",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
     },
     {
-      "path": "packages/supabase/supabase/tests/account_balances_daily.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "tooling/package.json",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     },
     {
-      "path": "packages/supabase/supabase/tests/transactions.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "package.json",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     },
     {
-      "path": "packages/supabase/supabase/tests/transaction_splits.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "bun.lock",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     },
     {
-      "path": "packages/supabase/supabase/tests/valuations.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "packages/categories/**",
+      "obligation": "B10-S2-REFERENCE-REFUSED",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     },
     {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "B07-S8-LEDGER-SEED",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "packages/supabase/supabase/seed/reference/*",
+      "obligation": "B10-S2-REFERENCE-REFUSED",
+      "modelRefs": ["AdmittedOutputsEqualReference", "UnverifiedNeverSeeded"]
     },
     {
-      "path": "docs/product/domain/model.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "packages/supabase/supabase/seed/markets/*",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/*_seed_markets.sql",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/market_seeds.test.sql",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
+    },
+    {
+      "path": "apps/api/src/services/platform/*",
+      "obligation": "B10-S2-SEED-REPLAY",
+      "modelRefs": ["DeployedRowsEqualReference"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": [
+        "AdmittedOutputsEqualReference",
+        "DeployedRowsEqualReference",
+        "ReloadChangesNoRow",
+        "UnverifiedNeverSeeded",
+        "SpaceRowUntouched"
+      ]
     },
     {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "docs/RUNBOOK.md",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     },
     {
-      "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "path": "NOTICE.md",
+      "obligation": "B10-S2-REFERENCE-REFUSED",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     },
     {
-      "path": "docs/product/pending/alex-b07-s8-invariants-ledger-seed.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "path": "docs/product/blocks/B10.md",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
+    },
+    {
+      "path": "docs/product/pending/alex-b10-s2-categories-seeds.md",
+      "obligation": "B10-S2-SEED-DRIFT",
+      "modelRefs": ["AdmittedOutputsEqualReference"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/boundaries.test.ts",
-      "symbol": "judgeServiceImport"
+      "path": "tooling/seed-reference.ts",
+      "symbol": "generate"
     },
-    "terms": ["Space", "Account", "Wallet", "Transaction", "Split", "Tag", "Locked fields"],
+    "terms": ["Category", "Category mapping", "Wrapper", "Tax year"],
     "invariants": [
       {
-        "name": "CrossingsAreContracts",
-        "modelRef": "CrossingsAreContracts"
+        "name": "AdmittedOutputsEqualReference",
+        "modelRef": "AdmittedOutputsEqualReference"
       },
       {
-        "name": "BreachesAreReported",
-        "modelRef": "BreachesAreReported"
+        "name": "DeployedRowsEqualReference",
+        "modelRef": "DeployedRowsEqualReference"
       },
       {
-        "name": "ReplayKeepsStoredRows",
-        "modelRef": "ReplayKeepsStoredRows"
+        "name": "ReloadChangesNoRow",
+        "modelRef": "ReloadChangesNoRow"
+      },
+      {
+        "name": "UnverifiedNeverSeeded",
+        "modelRef": "UnverifiedNeverSeeded"
+      },
+      {
+        "name": "SpaceRowUntouched",
+        "modelRef": "SpaceRowUntouched"
       }
     ],
     "adrs": [
@@ -128,8 +186,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-invariants-seed/spec-drift.json",
-      "criteria": ["B07-S8-INVARIANT-SUITE", "B07-S8-LEDGER-SEED", "B07-S8-CROSS-CONTEXT"]
+      "matrix": "formal/b10-market-seeds/spec-drift.json",
+      "criteria": [
+        "B10-S2-SEED-DRIFT",
+        "B10-S2-SEED-REPLAY",
+        "B10-S2-VERIFIED-ONLY",
+        "B10-S2-REFERENCE-REFUSED",
+        "B10-S2-MARKET-LITERALS"
+      ]
     }
   },
   "category": {
@@ -138,147 +202,154 @@
     },
     "objects": [
       {
-        "name": "ServiceImport",
+        "name": "ReferenceInput",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "ServiceImport"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "ReferenceInput"
         }
       },
       {
-        "name": "ServiceImportVerdict",
+        "name": "Generated",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "ServiceImportVerdict"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "Generated"
         }
       }
     ],
     "arrows": [
       {
-        "name": "judgeServiceImport",
-        "from": "ServiceImport",
-        "to": "ServiceImportVerdict",
+        "name": "generate",
+        "from": "ReferenceInput",
+        "to": "Generated",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "generate"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on ServiceImportVerdict values, ordered breach messages, query rows, and the md5 of the seeded rows.",
+    "equality": "Structural equality on Generated: the ordered statements of each seed file, the parts and the problems.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/boundaries.test.ts"
+    "typedWitness": "tooling/seed-reference.test.ts"
   },
   "abstraction": {
-    "hides": "Import-form parsing, path resolution and the map from a service directory to its context, behind judgeServiceImport.",
+    "hides": "File formats, the checks across the reference files, SQL literals, the parent order and the upsert of each seeded table, behind generate.",
     "callersKnow": [
-      "A service reaches another context only through that context's read-contracts.ts or events.ts. services/jobs is outside the rule.",
-      "A service directory with no line in SERVICE_DIRECTORY_CONTEXTS is a breach as soon as an import crosses it.",
-      "From a directory with a context, an import by @sumdoor/api/ that names no service directory is a breach. The model holds that target as the unmapped directory.",
-      "seed/lanes/a.sql inserts fixed ids with on conflict do nothing, so a second run changes no row."
+      "generate returns every statement, or every problem and no statement.",
+      "A record keeps its key for life. A changed record changes its row in place through one new seed migration.",
+      "A record marked verified: false generates no row, and the generator names it."
     ],
-    "deletionTest": "Without judgeServiceImport, services/ledger can import services/notifications/registry.ts and no gate fails.",
+    "deletionTest": "Without seedDrift, a changed reference file or a missing seed migration merges, and the databases keep the earlier facts.",
     "alternatives": [
       {
-        "name": "Match import lines with a regular expression",
-        "rejectedBecause": "A regular expression misses export-from, import types, import equals and dynamic imports. The parsed tree holds each form."
+        "name": "Load the seed files from config.toml or the seed script",
+        "rejectedBecause": "Hosted databases receive migrations only, so the market rows would never reach staging or production (DS-91)."
       },
       {
-        "name": "Exempt an unmapped directory",
-        "rejectedBecause": "A new service directory would then cross contexts with no report."
+        "name": "Write literal ids for global rows",
+        "rejectedBecause": "Each database gives its own ids, and every reader recognises a global row by its key (B10 Open question 52)."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "writeSeed"
         },
-        "modelAction": "AdmitImport"
+        "modelAction": "WriteSeed"
       },
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "tooling/seed-reference.ts",
+          "symbol": "seedDrift"
         },
-        "modelAction": "ReportBreach"
+        "modelAction": "CheckDrift"
+      },
+      {
+        "concrete": {
+          "path": "tooling/seed-reference.ts",
+          "symbol": "statement"
+        },
+        "modelAction": "ApplyMigration"
       }
     ],
     "omitted": [
-      "The six named invariants run against Postgres in packages/db/__tests__/invariants and in the pgTAP files. The model does not restate them.",
-      "An import that reaches another context through a module outside apps/api/src/services is not followed."
+      "Row content, the bands, the hints and the sourced amounts. market_seeds.test.sql and the generator tests examine them directly."
     ]
   },
   "model": {
-    "module": "formal/b07-invariants-seed/InvariantsSeed.tla",
-    "config": "formal/b07-invariants-seed/InvariantsSeed.cfg",
+    "module": "formal/b10-market-seeds/MarketSeeds.tla",
+    "config": "formal/b10-market-seeds/MarketSeeds.cfg",
     "dependencies": [],
     "bounds": [
-      "Five service directories, three target modules, at most two judged imports, two seeded ids and three row states."
+      "Two Category keys, two facts for each key, one record that starts unverified, and a global and a Space scope. The Space holds a Category with the slug of a seeded one."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "CrossingsAreContracts",
-      "BreachesAreReported",
-      "ReplayKeepsStoredRows"
+      "AdmittedOutputsEqualReference",
+      "DeployedRowsEqualReference",
+      "ReloadChangesNoRow",
+      "UnverifiedNeverSeeded",
+      "SpaceRowUntouched"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-invariants-seed/InvariantsSeed.tla",
-    "action": "AdmitImport",
-    "original": "  /\\ Admissible(e)",
-    "replacement": "  /\\ TRUE",
-    "defect": "An admission with no test of the target lets a context import the registry of another context.",
+    "file": "formal/b10-market-seeds/MarketSeeds.tla",
+    "action": "CheckDrift",
+    "original": "  /\\ admitted' = (seedFiles = Generated /\\ newestMigration = Generated)",
+    "replacement": "  /\\ admitted' = (seedFiles = Generated)",
+    "defect": "A drift gate that reads the seed files only admits regenerated files with no new seed migration.",
     "expect": {
       "kind": "invariant",
-      "name": "CrossingsAreContracts"
+      "name": "AdmittedOutputsEqualReference"
     }
   },
   "limits": [
-    "The finite model checks the admission rule and the replay rule. It does not parse TypeScript and does not run SQL.",
-    "boundaries.test.ts, the invariant suite, ledger_seed.test.sql and the replay hash give the implementation evidence."
+    "The finite model covers the order of edit, generation, drift check and migration, over a global and a Space scope. It does not read SQL. The single negative control breaks the drift gate, and the database control B10-S2-SEED-REPLAY examines the Space scope.",
+    "PostgreSQL conflict handling, key resolution and the row content are verified by seed-reference.test.ts and market_seeds.test.sql on a local stack and in CI."
   ]
 }
