@@ -1575,8 +1575,13 @@ describe("forbidden-words", () => {
     ).toEqual([]);
   });
 
-  test("[control:S612-LEDGER-EXCLUDED] another UI catalogue with Excluded reds", () => {
-    const catalogue = "packages/i18n/messages/en-GB/ledger.json";
+  test.each([
+    "packages/i18n/messages/en-GB/ledger.json",
+    "packages/i18n/messages/en-GB/status/b.json",
+    "packages/i18n/messages/en-GB/status/c.json",
+    "packages/i18n/messages/en-GB/status/spine.json",
+    "packages/i18n/messages/en-GB/common/a.json",
+  ])("[control:S612-LEDGER-EXCLUDED] another UI catalogue with Excluded reds: %s", (catalogue) => {
     expect(words({ [catalogue]: '{ "chip": "Excluded" }\n' })).toEqual([
       forbidden(catalogue, 1, "Excluded"),
     ]);
