@@ -14,6 +14,16 @@ async function chooseSelectOption(
   await page.locator(`[role="option"][${codeAttr}="${code}"]`).click();
 }
 
+async function continueAndRefresh(page: Page) {
+  const refresh = page.waitForResponse(
+    (response) =>
+      response.request().headers().rsc === "1" &&
+      new URL(response.url()).pathname === "/onboarding",
+  );
+  await page.getByTestId("onboarding-continue").click();
+  await refresh;
+}
+
 test.describe("onboarding flow (B06/S5)", { tag: "@lane:spine" }, () => {
   test("nothing is preselected, GB -> GBP lands on /, reload after step 1 resumes at step 2, and axe passes", async ({
     page,
@@ -68,6 +78,30 @@ test.describe("onboarding flow (B06/S5)", { tag: "@lane:spine" }, () => {
     await expect(page.getByText(HOME_TEXT)).toBeVisible();
     await expect(page.locator('[data-slot="widget-slot"]')).toHaveCount(4);
     await expect(page.locator('[data-slot="assistant-input"]')).toBeVisible();
+  });
+
+  test("Back and a second Continue keep the same document to the end of onboarding", async ({
+    page,
+    freshUser,
+  }) => {
+    await signInWithLink(lane(), page, freshUser.email, { expectOnboarding: true });
+    await chooseSelectOption(page, "home-country-select", "data-country-code", "GB");
+    await continueAndRefresh(page);
+    await expect(page.locator('[data-slot="onboarding-base-currency"]')).toBeVisible();
+
+    const documentLoads: string[] = [];
+    page.on("request", (request) => {
+      if (request.isNavigationRequest() && new URL(request.url()).pathname === "/onboarding") {
+        documentLoads.push(request.url());
+      }
+    });
+    await page.getByRole("button", { name: "Back" }).click();
+    await continueAndRefresh(page);
+    await chooseSelectOption(page, "base-currency-select", "data-currency-code", "GBP");
+    await page.getByTestId("onboarding-finish").click();
+    await page.waitForURL("/", { waitUntil: "commit" });
+    await expect(page.getByText(HOME_TEXT)).toBeVisible();
+    expect(documentLoads).toEqual([]);
   });
 
   test("deep link to /transactions returns there after step 2", async ({ page, freshUser }) => {
