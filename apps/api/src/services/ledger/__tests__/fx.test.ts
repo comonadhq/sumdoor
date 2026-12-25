@@ -330,7 +330,7 @@ describe("[control:B12-S2-LOCKED-SNAPSHOT] I5_locked_fields_survive: the new sna
   );
 });
 
-describe("[control:B12-S2-LOCKED-SNAPSHOT] a locked row whose amount in the Base currency is out of range", () => {
+describe("I5_locked_fields_survive: a locked row whose amount in the Base currency is out of range", () => {
   async function lockedRowInJpy(tx: Transaction, column: string) {
     const { spaceId } = await mintSpace(tx, "JPY");
     const row = { spaceId, accountId: await mintAccount(tx, spaceId, "GBP"), currency: "GBP" };
