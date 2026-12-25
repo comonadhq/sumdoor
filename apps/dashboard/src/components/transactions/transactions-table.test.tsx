@@ -1,0 +1,234 @@
+import { describe, expect, test } from "bun:test";
+
+import { enGB, selectClientMessages } from "@sumdoor/i18n";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createTRPCClient } from "@trpc/client";
+import { NextIntlClientProvider } from "next-intl";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { sanitizeTableSettings } from "../../lib/table-settings";
+import { TRPCProvider } from "../../trpc/client";
+import { apiLinks } from "../../trpc/links";
+import { makeQueryClient } from "../../trpc/query-client";
+import type { Transaction, TransactionFigure } from "./door-types";
+import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
+import { type PreviewRow, TransactionsTable } from "./transactions-table";
+import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
+import { TransactionsView } from "./transactions-view";
+
+const FORMAT = {
+  locale: "en-GB",
+  currencyOf: (code: string) => ({ code, exponent: 2 }),
+};
+const SETTINGS = sanitizeTableSettings(undefined, TRANSACTIONS_TABLE_DEFAULTS);
+
+const money = (amountMinor: number, currency = "GBP"): TransactionFigure => ({
+  state: "ready",
+  data: { amountMinor, currency },
+});
+
+const transaction = (id: string, change: Partial<Transaction> = {}): Transaction => ({
+  id,
+  accountId: "a",
+  accountName: "Everyday",
+  effectiveDate: "2026-10-05",
+  bookedDate: "2026-10-05",
+  authorizedDate: null,
+  status: "posted",
+  kind: "standard",
+  flowType: "uncategorised",
+  category: null,
+  displayName: null,
+  rawDescription: `RAW ${id}`,
+  counterpartyName: null,
+  currency: "GBP",
+  amountMinor: money(-1250),
+  baseAmountMinor: { state: "not_available", reason: "missing_rate" },
+  originalAmountMinor: { state: "not_available", reason: "no_original_amount" },
+  fxRate: null,
+  fxRateDate: null,
+  manual: true,
+  synthetic: false,
+  ...change,
+});
+
+const inCatalogue = (children: ReactNode) => (
+  <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
+    {children}
+  </NextIntlClientProvider>
+);
+
+function pageOf(
+  rows: readonly Transaction[],
+  places: readonly TransactionPlaceRow[],
+  search = "",
+): string {
+  const client = makeQueryClient();
+  const trpcClient = createTRPCClient({
+    links: apiLinks({ headers: () => Promise.resolve({}), postQueries: new Set() }),
+  });
+  const key = (path: string, input?: object) => [
+    path.split("."),
+    { ...(input === undefined ? {} : { input }), type: "query" },
+  ];
+  const read =
+    rows.length === 0
+      ? { state: "empty" }
+      : { state: "ready", data: { items: rows, nextCursor: null } };
+  client.setQueryData(key("transactions.list", {}), read);
+  client.setQueryData(key("profile.get"), { locale: "en-GB" });
+  client.setQueryData(key("profile.options"), { currencies: [{ code: "GBP", exponent: 2 }] });
+  return renderToStaticMarkup(
+    inCatalogue(
+      <NuqsTestingAdapter searchParams={search}>
+        <QueryClientProvider client={client}>
+          <TRPCProvider trpcClient={trpcClient} queryClient={client}>
+            <TransactionsView initialSettings={SETTINGS} places={places} />
+          </TRPCProvider>
+        </QueryClientProvider>
+      </NuqsTestingAdapter>,
+    ),
+  );
+}
+
+const PLANTED = {
+  view: {
+    id: "review",
+    block: "B21",
+    place: "view",
+    after: "list",
+    titleKey: "status.needsReview",
+    component: () => <i data-planted="view" />,
+  },
+  name_cell: {
+    id: "merchant",
+    block: "B18",
+    place: "name_cell",
+    after: "nice_name",
+    component: ({ transaction: { id } }) => <i data-planted="name_cell">{id}</i>,
+  },
+  row_signal: {
+    id: "transfer",
+    block: "B14",
+    place: "row_signal",
+    after: "status_badge",
+    component: ({ transaction: { id } }) => <i data-planted="row_signal">{id}</i>,
+  },
+  empty: {
+    id: "empty-view",
+    block: "B09",
+    place: "empty",
+    after: "no_data",
+    component: ({ sentenceKey, actionKey }) => (
+      <i data-planted="empty">{`${sentenceKey} ${actionKey}`}</i>
+    ),
+  },
+} as const satisfies { [P in TransactionPlace]: Extract<TransactionPlaceRow, { place: P }> };
+
+const plantedIn = (html: string) =>
+  Object.keys(PLANTED).filter((place) => html.includes(`data-planted="${place}"`));
+
+describe("the places of /transactions", () => {
+  const rows = [transaction("t1", { synthetic: true })];
+
+  test("[control:B09-S1-PLACES] a planted row renders in its own place, after the element it names, and is gone when it is removed", () => {
+    expect(plantedIn(pageOf(rows, [PLANTED.view], "?view=review"))).toEqual(["view"]);
+    expect(plantedIn(pageOf(rows, [PLANTED.view]))).toEqual([]);
+    expect(pageOf(rows, [PLANTED.name_cell])).toMatch(
+      /RAW t1<\/span><i data-planted="name_cell">t1/,
+    );
+    expect(pageOf(rows, [PLANTED.row_signal])).toMatch(
+      /Posted<\/span><\/span><i data-planted="row_signal">t1<\/i><span[^>]*data-slot="synthetic-glyph"/,
+    );
+    expect(plantedIn(pageOf(rows, TRANSACTION_PLACES, "?view=review"))).toEqual([]);
+  });
+
+  test("[control:B09-S1-PLACE-EMPTY] a planted empty row stands in place of no_data and gets the none_yet keys", () => {
+    const filled = pageOf([], [PLANTED.empty]);
+    expect(filled).toContain("ledger.empty.transactions.sentence ledger.empty.transactions.action");
+    expect(filled).not.toContain('data-variant="no_data"');
+    expect(pageOf([], TRANSACTION_PLACES)).toContain('data-variant="no_data"');
+  });
+});
+
+const tableOf = (html: string) => html.split('data-slot="transaction-cards"')[0] ?? "";
+
+describe("a row of the list", () => {
+  const rowsOf = (html: string) => tableOf(html).split('data-slot="data-table-row"').slice(1);
+
+  test("[control:B09-S1-ROW-WORDS] each status has its word, and an amount that is not known has no digit", () => {
+    const html = pageOf(
+      [
+        transaction("posted"),
+        transaction("pending", { status: "pending" }),
+        transaction("excluded", { status: "excluded" }),
+        transaction("held", {
+          status: "needs_review",
+          amountMinor: { state: "not_available", reason: "needs_review" },
+        }),
+      ],
+      TRANSACTION_PLACES,
+    );
+    const words = ["Posted", "Pending", "Excluded", "Needs review"];
+    expect(
+      rowsOf(html).map((row) => words.filter((word) => row.includes(`</span>${word}</span>`))),
+    ).toEqual(words.map((word) => [word]));
+    const held = rowsOf(html)[3] ?? "";
+    expect(held.split("Not available").length - 1).toBe(2);
+    expect(held).not.toContain('data-slot="amount"');
+  });
+
+  test("the Nice name stands before the raw descriptor, which stands in when there is none", () => {
+    const html = pageOf(
+      [transaction("t1", { displayName: "Corner shop" }), transaction("t2")],
+      TRANSACTION_PLACES,
+    );
+    const [named, raw] = rowsOf(html);
+    expect(named).toContain("Corner shop");
+    expect(raw).toContain("RAW t2");
+  });
+});
+
+describe("the preview mode", () => {
+  const line = (at: number, change: Partial<Pick<PreviewRow, "counterparty">> = {}) => ({
+    line: at,
+    bookedDate: "2026-10-05",
+    description: `Line ${at}`,
+    counterparty: "Greta Shop",
+    amountMinor: at === 2 ? 500 : -500,
+    currency: "GBP",
+    ...change,
+  });
+  const previewOf = (rows: readonly PreviewRow[]) =>
+    renderToStaticMarkup(
+      inCatalogue(<TransactionsTable mode="preview" rows={rows} format={FORMAT} />),
+    );
+  const headersOf = (html: string) =>
+    [...html.matchAll(/<th[^>]*data-column-id="([^"]+)"/g)].map(([, id]) => id);
+
+  test("[control:B09-S1-PREVIEW] shows the given rows with no provider of requests, no selection control and no cell action", () => {
+    const html = previewOf([line(1), line(2), line(3, { counterparty: null })]);
+    const table = tableOf(html);
+    const body = table.slice(table.indexOf("<tbody"));
+    expect(["Line 1", "Line 2", "Line 3"].filter((name) => body.includes(name))).toHaveLength(3);
+    expect(body.split("Not available").length - 1).toBe(1);
+    expect(headersOf(html)).toEqual(["date", "name", "amount", "counterparty"]);
+    expect(html).not.toContain('role="checkbox"');
+    expect(body).not.toContain("<button");
+    const listed = tableOf(pageOf([transaction("t1")], TRANSACTION_PLACES));
+    expect(listed.slice(listed.indexOf("<tbody"))).toContain("<button");
+    expect(html.split('data-slot="transaction-card"').length - 1).toBe(3);
+  });
+
+  test("the original amount has a column only when a row holds one, and no counterparty has none", () => {
+    const foreign = { originalAmountMinor: -700, originalCurrency: "USD" };
+    const html = previewOf([
+      { ...line(1, { counterparty: null }), ...foreign },
+      line(2, { counterparty: null }),
+    ]);
+    expect(headersOf(html)).toEqual(["date", "name", "amount", "original_amount"]);
+    expect(tableOf(html)).toContain("-US$7.00");
+  });
+});
