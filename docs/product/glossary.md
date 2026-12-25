@@ -289,7 +289,8 @@ Rules: the gate scans prose only (fenced code and backticked spans are skipped),
 | `team`, `teams`, `team_id` | Space, `spaces`, `space_id` | all (ADR 0004 names the old words in backticks) |
 | `workspace`, `organisation`, `household` (as the tenant) | Space | all |
 | `member` (as the owner) | User | ui |
-| `internal`, `internal transfer`, `excluded` (as a Transfer) | Transfer, `kind=transfer` | all (`internalProcedure`, `x-internal-key` are code spans) |
+| `internal`, `internal transfer` | Transfer, `kind=transfer` | all (`internalProcedure`, `x-internal-key` are code spans) |
+| `excluded` (as a Transfer) | Transfer, `kind=transfer` | all except `packages/i18n/messages/en-GB/status/a.json` |
 | `Item` (case-sensitive), `requisition`, `bank link` | Connection | all except `packages/banking/src/providers/**` and ADR 0008 |
 | `aggregator`, `engine` (as the data source) | Provider | all |
 | `cleaned name`, `legal name`, `pretty name` | Nice name | all |

@@ -1523,9 +1523,9 @@ describe("forbidden-words", () => {
     );
   });
 
-  test("the glossary table reads as its 24 rows, and the team and Item rows with their words, case, scope and exemptions", () => {
+  test("[control:S612-RULE-SPLIT] the glossary table reads as its 25 rows, and the team and Item rows with their words, case, scope and exemptions", () => {
     const glossary = tree.docs.get(GLOSSARY) ?? "";
-    expect(RULES.length).toBe(24);
+    expect(RULES.length).toBe(25);
     expect(RULES[0]).toEqual({
       line: rowOf(glossary, "| `team`"),
       words: [
@@ -1548,6 +1548,49 @@ describe("forbidden-words", () => {
       scope: "all",
       exempt: ["packages/banking/src/providers/**", "ADR 0008"],
     });
+    expect(ruleOf("internal")).toEqual({
+      line: rowOf(glossary, "| `internal`"),
+      words: [
+        { text: "internal", caseSensitive: false },
+        { text: "internal transfer", caseSensitive: false },
+      ],
+      instead: "Transfer, `kind=transfer`",
+      scope: "all",
+      exempt: [],
+    });
+    expect(ruleOf("excluded")).toEqual({
+      line: rowOf(glossary, "| `excluded`"),
+      words: [{ text: "excluded", caseSensitive: false }],
+      instead: "Transfer, `kind=transfer`",
+      scope: "all",
+      exempt: ["packages/i18n/messages/en-GB/status/a.json"],
+    });
+  });
+
+  test("[control:S612-STATUS-A-EXCLUDED] Lane A status catalogue may hold Excluded", () => {
+    expect(
+      words({
+        "packages/i18n/messages/en-GB/status/a.json": '{ "chip": "Excluded" }\n',
+      }),
+    ).toEqual([]);
+  });
+
+  test("[control:S612-LEDGER-EXCLUDED] another UI catalogue with Excluded reds", () => {
+    const catalogue = "packages/i18n/messages/en-GB/ledger.json";
+    expect(words({ [catalogue]: '{ "chip": "Excluded" }\n' })).toEqual([
+      forbidden(catalogue, 1, "Excluded"),
+    ]);
+  });
+
+  test("[control:S612-DOCS-EXCLUDED] a docs file with excluded reds", () => {
+    expect(words({ [NOTES]: "an excluded row\n" })).toEqual([forbidden(NOTES, 1, "excluded")]);
+  });
+
+  test("[control:S612-STATUS-A-INTERNAL] Lane A status catalogue with internal still reds", () => {
+    const catalogue = "packages/i18n/messages/en-GB/status/a.json";
+    expect(words({ [catalogue]: '{ "chip": "internal" }\n' })).toEqual([
+      forbidden(catalogue, 1, "internal"),
+    ]);
   });
 
   test.each(RULES.map((rule) => [rule.line, rule.scope, rule] as const))(

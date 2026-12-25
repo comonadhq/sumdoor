@@ -1,256 +1,89 @@
 {
   "version": 1,
-  "change": "S0 T31 today() clock, SEEDED_TODAY pin, and Access timeZone read contract",
-  "base": "2578e71ef86462be13eb645ccab67765f16ff6ce",
+  "change": "S0 exempt Lane A status catalogue from excluded forbidden-word rule",
+  "base": "107d5711b60390dc9a5536dbc6f56475c6f8ea4a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "S612-RULE-SPLIT",
+      "modelRefs": [
+        "StatusAExcludedPasses",
+        "OtherCatalogueExcludedFails",
+        "DocsExcludedFails",
+        "StatusAInternalFails"
+      ]
     },
     {
-      "path": "formal/t31-today-clock/*",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "docs/product/glossary.md",
+      "obligation": "S612-RULE-SPLIT",
+      "modelRefs": [
+        "StatusAExcludedPasses",
+        "OtherCatalogueExcludedFails",
+        "DocsExcludedFails",
+        "StatusAInternalFails"
+      ]
     },
     {
-      "path": "apps/api/src/api/today.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "tooling/docs-check.test.ts",
+      "obligation": "S612-RULE-SPLIT",
+      "modelRefs": [
+        "StatusAExcludedPasses",
+        "OtherCatalogueExcludedFails",
+        "DocsExcludedFails",
+        "StatusAInternalFails"
+      ]
     },
     {
-      "path": "apps/api/src/api/today.test.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/turbo.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".env.example",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "T31-HOSTED-UNPINNED",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "packages/supabase/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "packages/supabase/src/index.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/deploy-filters.ts",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/deploy-filters.test.ts",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "formal/ci-deploy/spec-drift.json",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/e2e/lane.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/gated-cron.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "formal/b05-mcp/spec-drift.json",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/src/test/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "formal/s0-612-excluded-status/*",
+      "obligation": "S612-RULE-SPLIT",
+      "modelRefs": [
+        "StatusAExcludedPasses",
+        "OtherCatalogueExcludedFails",
+        "DocsExcludedFails",
+        "StatusAInternalFails"
+      ]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Forbidden words (`docs:check` grep)",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/api/today.ts",
-      "symbol": "createToday"
+      "path": "tooling/docs-check/forbidden-words.ts",
+      "symbol": "checkForbiddenWords"
     },
-    "terms": ["Gate run", "Space", "User"],
+    "terms": ["Transaction", "Transfer", "Copy catalogue", "Gate run"],
     "invariants": [
       {
-        "name": "ProductionReadsClock",
-        "modelRef": "ProductionReadsClock"
+        "name": "StatusAExcludedPasses",
+        "modelRef": "StatusAExcludedPasses"
       },
       {
-        "name": "MalformedPinNeverAnswers",
-        "modelRef": "MalformedPinNeverAnswers"
+        "name": "OtherCatalogueExcludedFails",
+        "modelRef": "OtherCatalogueExcludedFails"
       },
       {
-        "name": "IgnoredPinReportedOnce",
-        "modelRef": "IgnoredPinReportedOnce"
+        "name": "DocsExcludedFails",
+        "modelRef": "DocsExcludedFails"
+      },
+      {
+        "name": "StatusAInternalFails",
+        "modelRef": "StatusAInternalFails"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D4"
+        "decision": "D7"
       }
     ],
     "controls": {
-      "matrix": "formal/t31-today-clock/spec-drift.json",
+      "matrix": "formal/s0-612-excluded-status/spec-drift.json",
       "criteria": [
-        "T31-TODAY-CLOCK",
-        "T31-TIME-ZONE",
-        "T31-PINNED-DAY",
-        "T31-HOSTED-UNPINNED",
-        "T31-ONE-CLOCK",
-        "T31-TRIGGER-INPUTS"
+        "S612-STATUS-A-EXCLUDED",
+        "S612-LEDGER-EXCLUDED",
+        "S612-DOCS-EXCLUDED",
+        "S612-STATUS-A-INTERNAL",
+        "S612-RULE-SPLIT"
       ]
     }
   },
@@ -260,162 +93,173 @@
     },
     "objects": [
       {
-        "name": "PinnedDaySources",
+        "name": "Rule",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDaySources"
+          "path": "tooling/docs-check/forbidden-words.ts",
+          "symbol": "Rule"
         }
       },
       {
-        "name": "PinnedDayVerdict",
+        "name": "Docs",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDayVerdict"
+          "path": "tooling/docs-check/read.ts",
+          "symbol": "Docs"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyPinnedDay",
-        "from": "PinnedDaySources",
-        "to": "PinnedDayVerdict",
+        "name": "parseRules",
+        "from": "Docs",
+        "to": "Rule",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "verifyPinnedDay"
+          "path": "tooling/docs-check/forbidden-words.ts",
+          "symbol": "parseRules"
+        },
+        "effects": []
+      },
+      {
+        "name": "checkForbiddenWords",
+        "from": "Docs",
+        "to": "Rule",
+        "link": {
+          "path": "tooling/docs-check/forbidden-words.ts",
+          "symbol": "checkForbiddenWords"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on PinnedDayVerdict, on ordered violation arrays, and on the YYYY-MM-DD strings that today() gives.",
+    "equality": "Exact structural equality on parsed Rule rows and on the ordered forbidden-word findings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/pinned-day.test.ts"
+    "typedWitness": "tooling/docs-check.test.ts"
   },
   "abstraction": {
-    "hides": "The time-zone arithmetic, the precedence of the pin over the clock and the once-only error behind today(), and the reading of three pin sources behind verifyPinnedDay.",
+    "hides": "The glossary table parse, the scope match and the per-file exemption behind checkForbiddenWords.",
     "callersKnow": [
-      "today(timeZone) gives YYYY-MM-DD, and takes Etc/UTC for a null zone.",
-      "Outside production SUMDOOR_TODAY is the day for every zone. In production it has no effect on the answer.",
-      "timeZone(db, spaceId) gives null for a User with no time zone and for a Space that the caller cannot see."
+      "parseRules reads each forbidden-words row as words, a replacement, a scope and an exemption list.",
+      "checkForbiddenWords refuses excluded in docs and UI copy, except in packages/i18n/messages/en-GB/status/a.json.",
+      "internal stays forbidden in that same status catalogue."
     ],
-    "deletionTest": "Without createToday each service computes a day from the clock, so a test against the seeded months changes its result each day. Without verifyPinnedDay the seeded day can move while CI keeps the old pin.",
+    "deletionTest": "Without the split row, Lane A cannot write the Transaction status word Excluded, and a Transfer can still be named excluded in other copy.",
     "alternatives": [
       {
-        "name": "Fall back to the clock on a malformed pin",
-        "rejectedBecause": "A typing error in .env would then give results that change each day, with no message."
+        "name": "Move excluded to docs scope only",
+        "rejectedBecause": "UI copy could then call a Transfer an excluded transaction."
       },
       {
-        "name": "Refuse the pin at import in production",
-        "rejectedBecause": "A throw at import stops the API before it binds its port, and Fly reports only a health-check timeout (AGENTS.md §9)."
+        "name": "Exempt every status catalogue",
+        "rejectedBecause": "Lane B and lane C status files would then accept excluded as a Transfer alias."
       },
       {
-        "name": "Set the pin for the whole production workflow",
-        "rejectedBecause": "The deploy jobs would then hold a pin that belongs to the gate jobs only."
+        "name": "Keep excluded on the internal row and exempt the status file from both words",
+        "rejectedBecause": "The status catalogue would then also accept internal."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/docs-check/forbidden-words.ts",
+          "symbol": "checkForbiddenWords"
         },
-        "modelAction": "AnswerPinned"
+        "modelAction": "CheckStatusAExcluded"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/docs-check/forbidden-words.ts",
+          "symbol": "checkForbiddenWords"
         },
-        "modelAction": "RefuseMalformedPin"
+        "modelAction": "CheckLedgerExcluded"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/docs-check/forbidden-words.ts",
+          "symbol": "checkForbiddenWords"
         },
-        "modelAction": "IgnorePin"
+        "modelAction": "CheckDocsExcluded"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/docs-check/forbidden-words.ts",
+          "symbol": "checkForbiddenWords"
         },
-        "modelAction": "AnswerFromClock"
+        "modelAction": "CheckStatusAInternal"
       }
     ],
     "omitted": [
-      "The model holds no time zone. today.test.ts proves the date at fixed instants in five zones.",
-      "read-contracts.test.ts proves the row-level isolation of timeZone on Postgres. The model does not restate it."
+      "The model holds one file and one word. docs-check.test.ts proves the planted catalogues and the docs file.",
+      "The scanner still skips code spans and the glossary forbidden-words section. This change does not alter that skip."
     ]
   },
   "model": {
-    "module": "formal/t31-today-clock/PinnedDay.tla",
-    "config": "formal/t31-today-clock/PinnedDay.cfg",
+    "module": "formal/s0-612-excluded-status/ExcludedStatus.tla",
+    "config": "formal/s0-612-excluded-status/ExcludedStatus.cfg",
     "dependencies": [],
-    "bounds": ["Two runtimes, three pin states and at most three calls of today() in one process."],
+    "bounds": ["One file, one word and one verdict for each of four checks."],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "ProductionReadsClock",
-      "MalformedPinNeverAnswers",
-      "IgnoredPinReportedOnce"
+      "StatusAExcludedPasses",
+      "OtherCatalogueExcludedFails",
+      "DocsExcludedFails",
+      "StatusAInternalFails"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/t31-today-clock/PinnedDay.tla",
-    "action": "AnswerPinned",
-    "original": "  /\\ ~production\n",
-    "replacement": "",
-    "defect": "A clock that does not test the runtime answers the pinned day in production.",
+    "file": "formal/s0-612-excluded-status/ExcludedStatus.tla",
+    "action": "CheckStatusAExcluded",
+    "original": "  /\\ verdict' = \"pass\"\n",
+    "replacement": "  /\\ verdict' = \"fail\"\n",
+    "defect": "A gate that still refuses Excluded in the Lane A status catalogue fails the status chip copy.",
     "expect": {
       "kind": "invariant",
-      "name": "ProductionReadsClock"
+      "name": "StatusAExcludedPasses"
     }
   },
   "limits": [
-    "The finite model checks the choice between the pin and the clock and the count of reports. It does not run TypeScript, SQL or GitHub Actions.",
-    "today.test.ts, read-contracts.test.ts and pinned-day.test.ts give the implementation evidence."
+    "The finite model checks the four file and word verdicts. It does not run the TypeScript scanner.",
+    "docs-check.test.ts gives the implementation evidence for the glossary parse and the planted copy."
   ]
 }

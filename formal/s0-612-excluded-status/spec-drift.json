@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-612-excluded-status/contract.md"],
+  "tests": ["tooling/docs-check.test.ts"],
+  "links": [
+    {
+      "criterion": "S612-STATUS-A-EXCLUDED",
+      "controls": ["S612-STATUS-A-EXCLUDED"]
+    },
+    {
+      "criterion": "S612-LEDGER-EXCLUDED",
+      "controls": ["S612-LEDGER-EXCLUDED"]
+    },
+    {
+      "criterion": "S612-DOCS-EXCLUDED",
+      "controls": ["S612-DOCS-EXCLUDED"]
+    },
+    {
+      "criterion": "S612-STATUS-A-INTERNAL",
+      "controls": ["S612-STATUS-A-INTERNAL"]
+    },
+    {
+      "criterion": "S612-RULE-SPLIT",
+      "controls": ["S612-RULE-SPLIT"]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B03-clause",
+      "kind": "regression",
+      "reason": "This file already holds the ADR landed-clause control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "C-log",
+      "kind": "regression",
+      "reason": "This file already holds the decision-log control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "C-mirror",
+      "kind": "regression",
+      "reason": "This file already holds the briefs-programme control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "C-shape",
+      "kind": "regression",
+      "reason": "This file already holds the brief-shape control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "W-live",
+      "kind": "regression",
+      "reason": "This file already holds the live stub-window control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "W-ahead",
+      "kind": "regression",
+      "reason": "This file already holds the ahead stub-window control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "W-boundary",
+      "kind": "regression",
+      "reason": "This file already holds the stub-window boundary control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "C-inverse",
+      "kind": "regression",
+      "reason": "This file already holds the inverse-dependency control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "B03-inverse",
+      "kind": "regression",
+      "reason": "This file already holds the scheduled-edge control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "B07-S7-UNCATALOGUED-EVENT",
+      "kind": "regression",
+      "reason": "This file already holds the uncatalogued-event control. This change adds only the excluded status exemption."
+    },
+    {
+      "control": "B07-S7-UNLISTED-ACTIVITY-TYPE",
+      "kind": "regression",
+      "reason": "This file already holds the unlisted-activity control. This change adds only the excluded status exemption."
+    }
+  ]
+}
