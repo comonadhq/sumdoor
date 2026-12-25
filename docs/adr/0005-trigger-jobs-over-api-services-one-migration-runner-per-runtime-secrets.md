@@ -85,6 +85,8 @@ Implements D8, D46 and the binding correction "`gatedCron` on `SUMDOOR_CRONS_ENA
 | `access.privacy_sweep` | daily 03:30 UTC | `access.retention_apply {table}` for every retention clause, `notification_deliveries` (DZ-76) and `private.billing_events` (DZ-79) among them; `access.erase_space {spaceId}`; `access.inactivity_notice {spaceId}` (DZ-81) | B31 |
 | `billing.daily` | daily | per Space whose Plan needs a trial start, a renewal check or a route-off price change (DZ-79); no purge step | B34 |
 
+> **Note 2026-12-25, B08/S3 — the daily cron of the Daily balances.** `ledger.snapshot_balances_daily` runs daily at 00:15 UTC. It fans out to one `ledger.snapshot_balances` for each Space that holds an Account, with `{ spaceId, date }`, and `date` is the UTC day. It lands with B08/S3. A write that changes what the roll writes also starts `ledger.snapshot_balances` for its Space after commit. Source: `docs/product/blocks/B08.md` (S3), DS-161, `apps/jobs/src/tasks/ledger/snapshot-balances-daily.ts`.
+
 Event chains are not crons: after a sync or an Import commits, the body triggers `ledger.enrich` → `ledger.detect_transfers` → `ledger.detect_duplicates` → `recurring.detect` → `inbox.match` → `analytics.rollup` → broadcast, each its own task with its own idempotency key (`docs/product/domain/events.md`, `transaction.posted`). Erasure is a chain too: `space.erasure_started` triggers its consumers `connections.erase_space` and `documents.erase_space` (DZ-81). Every privacy and erasure payload is `{ table }` or `{ spaceId }` only.
 
 ### D5 — One CI job is the only hosted migration runner

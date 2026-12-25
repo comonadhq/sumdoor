@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b08-snapshots/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/balance-doors.test.ts",
+    "apps/api/src/services/ledger/__tests__/seed-daily-balances.test.ts",
+    "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
+    "apps/jobs/src/tasks/ledger/snapshot-balances.test.ts",
+    "packages/cli/src/cli.test.ts",
+    "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
+    "packages/db/src/queries/balances.test.ts",
+    "packages/ledger/src/balances.test.ts",
+    "packages/supabase/supabase/tests/ledger_seed.test.sql"
+  ],
+  "links": [
+    {
+      "criterion": "B08-S3-ROLL",
+      "controls": [
+        "B08-S3-FORWARD",
+        "B08-S3-LIABILITY",
+        "B08-S3-REVERSE",
+        "B08-S3-ANCHORS",
+        "B08-S3-NO-ANCHOR",
+        "B08-S3-EARLY-VALUATION",
+        "B08-S3-REPORTED",
+        "B08-S3-CONNECTION",
+        "B08-S3-FLOWS",
+        "B08-S3-SEED-ROLL",
+        "B08-S3-RUN",
+        "B08-S3-EACH-KIND",
+        "B08-S3-CURRENT-ONLY",
+        "B08-S3-FED",
+        "B08-S3-HISTORY-MOVED",
+        "B08-S3-UNDONE",
+        "B08-S3-DISABLED",
+        "B08-S3-XXX",
+        "B08-S3-KEEPS-REPORTED"
+      ]
+    },
+    {
+      "criterion": "B08-S3-RUNS",
+      "controls": [
+        "B08-S3-ROLL-END",
+        "B08-S3-OUT-OF-ORDER",
+        "B08-S3-LOCK",
+        "B08-S3-SERIAL",
+        "B08-S3-BURST",
+        "B08-S3-IDEMPOTENT",
+        "B08-S3-FAILED-RUN",
+        "B08-S3-DATABASE-ERROR",
+        "B08-S3-CRON",
+        "B08-S3-CRON-GATE",
+        "B08-S3-WRAPPER",
+        "B08-S3-QUERY-ISOLATION"
+      ]
+    },
+    {
+      "criterion": "B08-S3-EVENT",
+      "controls": [
+        "B08-S3-EVENT",
+        "B08-S3-TRIGGER-RUN"
+      ]
+    },
+    {
+      "criterion": "B08-S3-TRIGGERS",
+      "controls": [
+        "B08-S3-DATE",
+        "B08-S3-KEY",
+        "B08-S3-TRIGGERS",
+        "B08-S3-ENABLE",
+        "B08-S3-TRIGGER-DATE",
+        "B08-S3-NO-TRIGGER",
+        "B08-S3-NO-TRIGGER-ROLLED",
+        "B08-S3-ROLLED-BACK",
+        "B08-S3-REPEATED-REQUEST",
+        "B08-S3-DISABLED-VALUED",
+        "B08-S3-UNAVAILABLE"
+      ]
+    },
+    {
+      "criterion": "B08-S3-DOORS",
+      "controls": [
+        "B08-S3-ON-DAY",
+        "B08-S3-NO-BALANCE",
+        "B08-S3-BEFORE-START",
+        "B08-S3-NOT-ROLLED",
+        "B08-S3-DISABLED-READ",
+        "B08-S3-DATE-REFUSALS",
+        "B08-S3-FIRST-DATE",
+        "B08-S3-PERSONAS",
+        "B08-S3-JOBS-ROLE",
+        "B08-S3-TRUNCATED",
+        "B08-S3-CLI",
+        "B08-S3-CLI-TABLE"
+      ]
+    },
+    {
+      "criterion": "B08-S3-SEED",
+      "controls": [
+        "B08-S3-SEED",
+        "B08-S3-SEED-STABLE",
+        "B08-S3-SEED-LATER"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S8-I7",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S8-LEDGER-SEED",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S8-SEED-ISOLATION",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B05-CLI-LOOPBACK",
+      "kind": "shared",
+      "reason": "The B05/S5 proof in formal/b05-cli links this control. This change keeps its result."
+    }
+  ]
+}

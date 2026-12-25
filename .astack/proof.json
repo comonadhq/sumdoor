@@ -1,1043 +1,338 @@
 {
   "version": 1,
-  "change": "B08/S2 Valuations, Account kind names and the accounts page",
-  "base": "a0d34c2597be51f069245a7070b5bf6ac1f8f9b3",
+  "change": "B08/S3 the snapshot of the Daily balances and its two Doors",
+  "base": "5fd3cb9bd7015dda0487818849c030405db9ca0a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": ".env.example",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "NOTICE.md",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "apps/api/package.json",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/__tests__/account-doors.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-TRIGGERS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "apps/api/src/__tests__/account-personas.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "path": "apps/api/src/__tests__/balance-doors.test.ts",
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/src/__tests__/valuation-doors.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "apps/api/src/api/today.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/src/api/today.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "obligation": "B08-S3-TRIGGERS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/src/mcp/limits.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "apps/api/src/mcp/limits.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/mcp/resolvers.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "B08-S3-TRIGGERS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "apps/api/src/services/ledger/__tests__/contracts.test.ts",
+      "obligation": "B08-S3-TRIGGERS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "apps/api/src/services/fx/jobs/daily.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "apps/api/src/services/ledger/__tests__/seed-daily-balances.test.ts",
+      "obligation": "B08-S3-SEED",
+      "modelRefs": ["LatestDayStays"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/services/ledger/__tests__/valuations.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-TRIGGERS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/services/ledger/accounts.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-TRIGGERS",
+      "modelRefs": ["LastWriteIsRolled"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/balances.ts",
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/services/ledger/events.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-EVENT",
+      "modelRefs": ["EachWritingRunIsRecorded"]
     },
     {
       "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-EVENT",
+      "modelRefs": ["EachWritingRunIsRecorded"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/snapshot-balances-daily.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/seed-daily-balances.ts",
+      "obligation": "B08-S3-SEED",
+      "modelRefs": ["LatestDayStays"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/snapshot-trigger.ts",
+      "obligation": "B08-S3-TRIGGERS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/services/ledger/valuations.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-TRIGGERS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "apps/api/src/services/platform/read-contracts.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/src/services/platform/read-contracts.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "B08-S3-TRIGGERS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "apps/api/src/trpc/routers/accounts.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "apps/api/turbo.json",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "apps/jobs/src/tasks/ledger/snapshot-balances-daily.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "apps/dashboard/e2e/accounts.spec.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "apps/jobs/src/tasks/ledger/snapshot-balances.test.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "apps/dashboard/e2e/lane.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts--as-empty__dark__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts--as-empty__dark__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts--as-empty__light__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts--as-empty__light__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts--as-other__dark__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts--as-other__dark__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts--as-other__light__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts--as-other__light__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account--as-other__dark__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account--as-other__dark__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account--as-other__light__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account--as-other__light__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account-create__dark__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account-create__dark__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account-create__light__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account-create__light__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account__dark__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account__dark__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account__light__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-account__light__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-add-data__dark__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-add-data__dark__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-add-data__light__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts-sheet-add-data__light__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts__dark__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts__dark__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts__light__1440.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/accounts__light__390.png",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/package.json",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/accounts/page.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/account-details.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/account-sheet.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/accounts-table-config.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/accounts-table.test.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/accounts-table.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/accounts-view.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/add-by-hand-option.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/amount-input.test.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/amount-input.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/create-account-sheet.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/door-types.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/field.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/group-accounts.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/has-currency.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/history-start.test.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/history-start.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/load-failed.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/money-or-na.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/place-slot.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/refusal.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/registry.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/use-money-format.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/valuation-form.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/valuation-section.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/wallet-choice.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/add-data/registry.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/sheets/global-sheets-provider.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/sheets/registry.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/components/sheets/sheet-loading.tsx",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/hooks/use-sheet.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/accounts.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/shell.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/src/test/pinned-day.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/jobs/src/gated-cron.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "apps/jobs/src/tasks/ledger/snapshot-balances.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "obligation": "B08-S3-ROLL",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "docs/product/blocks/B08.md",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-EVENT",
+      "modelRefs": ["EachWritingRunIsRecorded"]
     },
     {
-      "path": "docs/product/pending/alex-b08-s2-accounts-ui-valuations.md",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "path": "docs/product/pending/alex-b08-s3-snapshot-balances-doors.md",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "docs/product/pending/alex-b10-s2-categories-seeds.md",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "formal/b08-snapshots/Snapshots.cfg",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "formal/b08-snapshots/Snapshots.tla",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "formal/b05-mcp/spec-drift.json",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "formal/b08-snapshots/contract.md",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "formal/b08-valuations/Valuations.cfg",
-      "obligation": "B08-S2-UNDO",
-      "modelRefs": [
-        "HistoryMovesEarlierOnly",
-        "CurrentFollowsLatest",
-        "UndoKeepsAnAnchor",
-        "EachWriteIsAudited"
-      ]
-    },
-    {
-      "path": "formal/b08-valuations/Valuations.tla",
-      "obligation": "B08-S2-UNDO",
-      "modelRefs": [
-        "HistoryMovesEarlierOnly",
-        "CurrentFollowsLatest",
-        "UndoKeepsAnAnchor",
-        "EachWriteIsAudited"
-      ]
-    },
-    {
-      "path": "formal/b08-valuations/contract.md",
-      "obligation": "B08-S2-UNDO",
-      "modelRefs": [
-        "HistoryMovesEarlierOnly",
-        "CurrentFollowsLatest",
-        "UndoKeepsAnAnchor",
-        "EachWriteIsAudited"
-      ]
-    },
-    {
-      "path": "formal/b08-valuations/spec-drift.json",
-      "obligation": "B08-S2-UNDO",
-      "modelRefs": [
-        "HistoryMovesEarlierOnly",
-        "CurrentFollowsLatest",
-        "UndoKeepsAnAnchor",
-        "EachWriteIsAudited"
-      ]
-    },
-    {
-      "path": "formal/b10-market-seeds/MarketSeeds.cfg",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/b10-market-seeds/MarketSeeds.tla",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/b10-market-seeds/contract.md",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/b10-market-seeds/spec-drift.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/t31-today-clock/PinnedDay.cfg",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/t31-today-clock/PinnedDay.tla",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/t31-today-clock/contract.md",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/t31-today-clock/spec-drift.json",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/fixtures/plaid-pfc-v2-detailed.txt",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/fixtures/saltedge-v6-personal.txt",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/package.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/hints.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/hints.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/index.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/tree.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/tree.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/tsconfig.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "formal/b08-snapshots/spec-drift.json",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "packages/cli/src/cli.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "packages/cli/src/cli.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "packages/cli/src/commands.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
+    },
+    {
+      "path": "packages/cli/src/output.ts",
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "path": "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
+      "obligation": "B08-S3-ROLL",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "packages/db/src/queries/valuations.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "path": "packages/db/src/queries/balances.test.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "packages/db/src/queries/valuations.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "path": "packages/db/src/queries/balances.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
+      "obligation": "B08-S3-EVENT",
+      "modelRefs": ["EachWritingRunIsRecorded"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/common/a.json",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/shell.json",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/ui/a.json",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "packages/ledger/package.json",
+      "obligation": "B08-S3-ROLL",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "packages/i18n/package.json",
-      "obligation": "B08-S2-API-IMAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "path": "packages/ledger/src/balances.test.ts",
+      "obligation": "B08-S3-ROLL",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
-      "path": "packages/i18n/src/catalogue.test.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/package.json",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/src/index.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261224202000_seed_markets.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261224211000_accounts_history.sql",
-      "obligation": "B08-S2-HISTORY",
-      "modelRefs": ["HistoryMovesEarlierOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/10_accounts_history.sql",
-      "obligation": "B08-S2-HISTORY",
-      "modelRefs": ["HistoryMovesEarlierOnly"]
+      "path": "packages/ledger/src/balances.ts",
+      "obligation": "B08-S3-ROLL",
+      "modelRefs": ["LastWriteIsRolled"]
     },
     {
       "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/_global.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/ca.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/de.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/es.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/fr.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/gb.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/ie.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/it.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/nl.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/us.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/account_wrappers.yaml",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/categories.yaml",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/country_profiles.yaml",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/provider_category_map.csv",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/tax_rules.yaml",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/accounts_history.test.sql",
-      "obligation": "B08-S2-HISTORY",
-      "modelRefs": ["HistoryMovesEarlierOnly"]
+      "obligation": "B08-S3-SEED",
+      "modelRefs": ["LatestDayStays"]
     },
     {
       "path": "packages/supabase/supabase/tests/ledger_seed.test.sql",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/market_seeds.test.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B08-S2-HISTORY",
-      "modelRefs": ["HistoryMovesEarlierOnly"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/full-run-inputs.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/lint-parity.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/shard-tests.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/market-defaults.baseline.txt",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/market-defaults.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "obligation": "B08-S3-SEED",
+      "modelRefs": ["LatestDayStays"]
     },
     {
       "path": "tooling/parity/report.md",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "tooling/runtime-imports.test.ts",
-      "obligation": "B08-S2-API-IMAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/seed-reference.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/seed-reference.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/valuations.ts",
-      "symbol": "setValuation"
+      "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
+      "symbol": "snapshotSpace"
     },
-    "terms": ["Space", "Account", "Wallet", "Valuation", "Door", "Activity"],
+    "terms": ["Space", "Account", "Daily balance", "Valuation", "Transaction", "Door", "Activity"],
     "invariants": [
       {
-        "name": "HistoryMovesEarlierOnly",
-        "modelRef": "HistoryMovesEarlierOnly"
+        "name": "OneRunRollsASpace",
+        "modelRef": "OneRunRollsASpace"
       },
       {
-        "name": "CurrentFollowsLatest",
-        "modelRef": "CurrentFollowsLatest"
+        "name": "LatestDayStays",
+        "modelRef": "LatestDayStays"
       },
       {
-        "name": "UndoKeepsAnAnchor",
-        "modelRef": "UndoKeepsAnAnchor"
+        "name": "LastWriteIsRolled",
+        "modelRef": "LastWriteIsRolled"
       },
       {
-        "name": "EachWriteIsAudited",
-        "modelRef": "EachWriteIsAudited"
+        "name": "EachWritingRunIsRecorded",
+        "modelRef": "EachWritingRunIsRecorded"
       }
     ],
     "adrs": [
@@ -1047,15 +342,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b08-valuations/spec-drift.json",
+      "matrix": "formal/b08-snapshots/spec-drift.json",
       "criteria": [
-        "B08-S2-VALUATION-DOORS",
-        "B08-S2-HISTORY",
-        "B08-S2-UNDO",
-        "B08-S2-KINDS",
-        "B08-S2-TODAY",
-        "B08-S2-API-IMAGE",
-        "B08-S2-PAGE"
+        "B08-S3-ROLL",
+        "B08-S3-RUNS",
+        "B08-S3-EVENT",
+        "B08-S3-TRIGGERS",
+        "B08-S3-DOORS",
+        "B08-S3-SEED"
       ]
     }
   },
@@ -1065,158 +359,177 @@
     },
     "objects": [
       {
-        "name": "ValuationSet",
+        "name": "AccountToRoll",
         "link": {
-          "path": "apps/api/src/services/ledger/valuations.ts",
-          "symbol": "ValuationSet"
+          "path": "packages/ledger/src/balances.ts",
+          "symbol": "AccountToRoll"
         }
       },
       {
-        "name": "DoorError",
+        "name": "RolledAccount",
         "link": {
-          "path": "apps/api/src/api/errors.ts",
-          "symbol": "DoorError"
+          "path": "packages/ledger/src/balances.ts",
+          "symbol": "RolledAccount"
         }
       }
     ],
     "arrows": [
       {
-        "name": "judgeValuation",
-        "from": "ValuationSet",
-        "to": "DoorError",
+        "name": "rollAccount",
+        "from": "AccountToRoll",
+        "to": "RolledAccount",
         "link": {
-          "path": "apps/api/src/services/ledger/valuations.ts",
-          "symbol": "judgeValuation"
+          "path": "packages/ledger/src/balances.ts",
+          "symbol": "rollAccount"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on refusals, Door answers, stored rows and ordered events.",
+    "equality": "Exact structural equality on rolled days, Door answers, stored rows and ordered events.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "judgeValuation, setValuation and the page declare no custom composition, functor, or monad."
+        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "judgeValuation, setValuation and the page declare no custom composition, functor, or monad."
+        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "judgeValuation, setValuation and the page declare no custom composition, functor, or monad."
+        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "judgeValuation, setValuation and the page declare no custom composition, functor, or monad."
+        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "judgeValuation, setValuation and the page declare no custom composition, functor, or monad."
+        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "judgeValuation, setValuation and the page declare no custom composition, functor, or monad."
+        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "judgeValuation, setValuation and the page declare no custom composition, functor, or monad."
+        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "judgeValuation, setValuation and the page declare no custom composition, functor, or monad."
+        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/ledger/__tests__/valuations.test.ts"
+    "typedWitness": "packages/ledger/src/balances.test.ts"
   },
   "abstraction": {
-    "hides": "The row lock, the order of the refusals, the choice of the current balance and the earliest start of history, behind setValuation.",
+    "hides": "The lock, the order of the anchors, the end day of a run and the choice of the rows to write, behind snapshotSpace.",
     "callersKnow": [
-      "A write that is refused stores nothing and gives no event.",
-      "The router gives the events of a write to afterMutation, which emits them after commit.",
-      "A second Valuation on one day replaces the first.",
-      "No undo moves the start of complete history."
+      "A run writes only the rows that change, and it keeps each provider and adjustment row.",
+      "A second run of the Space waits, and then sees the writes of the first.",
+      "A run with an earlier date rolls to the latest day that the Space holds.",
+      "A run that fails stores nothing and names ids and a code only."
     ],
-    "deletionTest": "Without setValuation, the Door, the Valuation form of a later Block and each inverse state the refusals and the balance rule again.",
+    "deletionTest": "Without snapshotSpace, the task, the seed script and each later Block that rolls a Space state the lock, the end day and the comparison of the rows again.",
     "alternatives": [
       {
-        "name": "Refuse a second Valuation on one day",
-        "rejectedBecause": "The brief lets a User correct a Valuation by a second write on its day."
+        "name": "Give the task a concurrencyKey for each Space",
+        "rejectedBecause": "The brief keeps the task unkeyed in the shared db limit, and an inline run has no such key."
       },
       {
-        "name": "Move the history start back on an undo",
-        "rejectedBecause": "Every writer moves that date earlier only, and the trigger refuses each other move."
+        "name": "Delete the days after the date of a late run",
+        "rejectedBecause": "A run that waited behind a later one would remove days that a User already read, until the next run."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/valuations.ts",
-          "symbol": "setValuation"
+          "path": "apps/api/src/services/ledger/snapshot-trigger.ts",
+          "symbol": "triggerSnapshot"
         },
-        "modelAction": "SetValuation"
+        "modelAction": "CommitWrite"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/valuations.ts",
-          "symbol": "revertValuation"
+          "path": "packages/db/src/queries/balances.ts",
+          "symbol": "lockSpaceRoll"
         },
-        "modelAction": "RevertValuation"
+        "modelAction": "TakeLock"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/after-mutation.ts",
-          "symbol": "afterMutation"
+          "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
+          "symbol": "snapshotSpace"
         },
-        "modelAction": "EmitActivity"
+        "modelAction": "CommitRoll"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
+          "symbol": "SnapshotBalancesError"
+        },
+        "modelAction": "FailRoll"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/jobs/snapshot-balances-daily.ts",
+          "symbol": "run"
+        },
+        "modelAction": "StartAgain"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/jobs/context.ts",
+          "symbol": "createRecordedTransaction"
+        },
+        "modelAction": "EmitEvent"
       }
     ],
     "omitted": [
-      "The model has no flow after the latest Valuation. The service tests hold that rule.",
-      "The model has no Valuation from before the start of complete history. A service test holds that such a Valuation leaves the balance after an undo.",
-      "The model has no Account that a Connection feeds. A service test holds that an undo leaves the balance of such an Account.",
-      "The model gives no earlier balance back after the last undo. The control B08-S2-UNDO holds it.",
-      "The model takes no undo whose after changed. The control B08-S2-UNDO-STALE holds the comparison and its refusal undo_stale.",
-      "The model gives no event for a restore. The service test of a restore holds that event and its null undo.",
-      "The Doors, the page and the merged bases run in their own tests. The model does not restate them."
+      "The model holds no amount. The named cases of I7_balance_roll_forward and a pgTAP case hold the figures.",
+      "The model has one Space. The cron test and the query tests hold two.",
+      "The model has no write that rolls back. The control B08-S3-ROLLED-BACK holds it.",
+      "The model has no second delivery of one run. The controls B08-S3-IDEMPOTENT and B08-S3-TRIGGER-RUN hold it.",
+      "The Doors, the CLI and the seed run in their own tests. The model does not restate them."
     ]
   },
   "model": {
-    "module": "formal/b08-valuations/Valuations.tla",
-    "config": "formal/b08-valuations/Valuations.cfg",
+    "module": "formal/b08-snapshots/Snapshots.tla",
+    "config": "formal/b08-snapshots/Snapshots.cfg",
     "dependencies": [],
-    "bounds": ["One Account, two days, two values and at most three writes."],
+    "bounds": ["One Space, two run dates, at most three writes and one failed run."],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "HistoryMovesEarlierOnly",
-      "CurrentFollowsLatest",
-      "UndoKeepsAnAnchor",
-      "EachWriteIsAudited"
+      "OneRunRollsASpace",
+      "LatestDayStays",
+      "LastWriteIsRolled",
+      "EachWritingRunIsRecorded"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b08-valuations/Valuations.tla",
-    "action": "SetValuation",
-    "original": "  /\\ start' = Earlier(start, d)",
-    "replacement": "  /\\ start' = d",
-    "defect": "A later Valuation moves the start of complete history later.",
+    "file": "formal/b08-snapshots/Snapshots.tla",
+    "action": "CommitRoll",
+    "original": "  /\\ held' = Later(held, d)",
+    "replacement": "  /\\ held' = d",
+    "defect": "A run with an earlier date moves the latest day that the Space holds back.",
     "expect": {
       "kind": "invariant",
-      "name": "HistoryMovesEarlierOnly"
+      "name": "LatestDayStays"
     }
   },
   "limits": [
-    "The finite model holds the balance, history, undo and audit rules. It does not run SQL.",
-    "The Door, service, query, pgTAP and browser tests give the implementation evidence."
+    "The finite model holds the order of the runs, the latest day and the events. It does not run SQL.",
+    "The pure, query, service, Door, wrapper and pgTAP tests give the implementation evidence."
   ]
 }

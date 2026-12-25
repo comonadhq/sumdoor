@@ -466,6 +466,22 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `REPO_INVARIANT_TESTS` of `tooling/ci/select-affected.ts` is a constant list, so CI selects that test on each change.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-25, B08/S3 — The snapshot of the Daily balances and its two Doors.**
+> Source: B08/S3, #322 and `formal/b08-snapshots/contract.md`.
+> `rollAccount` maps one Account, its anchors, its flows and the end day to its current balance and its Daily balances, without I/O effects.
+> No custom composition, functor, or monad is claimed. The transaction, the lock and the event stay outside this pure arrow.
+> The selected model is `formal/b08-snapshots/Snapshots.tla` with `formal/b08-snapshots/Snapshots.cfg`, checking `OneRunRollsASpace`, `LatestDayStays`, `LastWriteIsRolled`, and `EachWritingRunIsRecorded`.
+> `formal/b08-snapshots/spec-drift.json` links each criterion to its implementation controls.
+> ADR 0010 D4 governs this proof record.
+
+> **Note 2026-12-25, B08/S3 — The snapshot of the Daily balances and its two Doors.**
+> Source: B08/S3, #322 and `formal/b08-snapshots/contract.md`.
+> `lockSpaceRoll` corresponds to `TakeLock`, and preserves `OneRunRollsASpace`.
+> `snapshotSpace` corresponds to `CommitRoll`, and preserves `LastWriteIsRolled` and `LatestDayStays`.
+> `triggerSnapshot` corresponds to `CommitWrite`. `createRecordedTransaction` corresponds to `EmitEvent`, and preserves `EachWritingRunIsRecorded`.
+> `formal/b08-snapshots/Snapshots.tla`, `formal/b08-snapshots/Snapshots.cfg`, and `formal/b08-snapshots/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
