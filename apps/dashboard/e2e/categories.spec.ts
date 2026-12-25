@@ -683,6 +683,39 @@ test.describe("the Category picker in the gallery", { tag: "@lane:b" }, () => {
     }
   });
 
+  for (const { way, clearSearch } of [
+    {
+      way: "Clear search",
+      clearSearch: (page: Page) =>
+        picker(page).getByRole("button", { name: "Clear search" }).click(),
+    },
+    { way: "Escape", clearSearch: (page: Page) => page.keyboard.press("Escape") },
+  ]) {
+    test(`${way} gives the highlight back to the current Category, and Enter keeps it`, async ({
+      page,
+      mintedUser,
+    }) => {
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto(GALLERY);
+      const trigger = cellTrigger(page, "picker-row-1");
+      const search = picker(page).getByRole("combobox");
+      await trigger.click();
+      await search.fill("groceries");
+      await search.press("Enter");
+      await expect(trigger).toHaveText("Groceries");
+      await expect(picker(page)).toHaveCount(0);
+
+      await trigger.click();
+      await search.fill("zebra");
+      await expect(picker(page).locator('[data-variant="no_match"]')).toBeVisible();
+      await clearSearch(page);
+      await expect(search).toHaveValue("");
+      await search.press("Enter");
+      await expect(picker(page)).toHaveCount(0);
+      await expect(trigger).toHaveText("Groceries");
+    });
+  }
+
   test("the gallery shows none_yet, and axe finds no violation on it, in both themes", async ({
     page,
     mintedUser,
