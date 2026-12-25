@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { createHash } from "node:crypto";
 
 import { EXIT_CODES } from "@sumdoor/cli";
@@ -22,6 +22,7 @@ import { type Call, DOORS, type FourFxDoors, openFourFxDoors } from "./four-fx-d
 // Source: SEEDED_TODAY of packages/supabase/src/index.ts, a Saturday that carries the rates of Friday.
 const SEEDED_TODAY = "2026-10-31";
 const BEFORE_ALL_RATES = "1990-01-01";
+const NO_PIN = "";
 const NOTICE = "Source: European Central Bank (ECB) euro foreign exchange reference rates";
 const CALCULATED = "A rate that does not start from EUR is calculated from these euro rates";
 const NO_RATE = { state: "not_available", reason: "missing_rate" };
@@ -56,6 +57,10 @@ beforeAll(async () => {
   jwks = await serveJwks();
   ownerJwt = await jwks.sign(OWNER_ID);
   doors = openFourFxDoors(database, jwks.supabaseUrl);
+});
+
+afterEach(() => {
+  setSystemTime();
 });
 
 afterAll(async () => {
@@ -125,6 +130,24 @@ describe("[control:B12-S4-READ-BACK] the owner reads one answer on the four Door
       expect(await answersOfOwner({ procedure: "fx.ratesConvert", input: amount })).toEqual(
         onEachDoor({
           data: { state: "ready", data: { amountMinor: 2084, currency: "GBP", ...rate } },
+        }),
+      );
+    });
+  });
+
+  test("a call with no date and no pinned day reads today in the time zone of the owner, not in UTC", async () => {
+    setSystemTime(new Date("2026-07-15T23:30:00Z"));
+    await withPinnedDay(NO_PIN, async () => {
+      const day = "2026-07-16";
+      const pair = { base: "EUR", quote: "GBP" };
+      const rate = { rate: "0.8487300000", rateDate: day, source: "ecb" };
+      expect(await answersOfOwner({ procedure: "fx.ratesGet", input: pair })).toEqual(
+        onEachDoor({ data: { state: "ready", data: { ...pair, date: day, ...rate } } }),
+      );
+      const amount = { amountMinor: 2500, currency: "EUR", to: "GBP" };
+      expect(await answersOfOwner({ procedure: "fx.ratesConvert", input: amount })).toEqual(
+        onEachDoor({
+          data: { state: "ready", data: { amountMinor: 2122, currency: "GBP", ...rate } },
         }),
       );
     });
