@@ -85,7 +85,7 @@ describe("import specifier extraction", () => {
       ["./a", "./b", "./c"],
     ],
   ])("reads %s", (_name, source, expected) => {
-    expect(extractImportSpecifiers(source).toSorted()).toEqual(expected);
+    expect(extractImportSpecifiers(source).sort()).toEqual(expected);
   });
 
   test.each([
@@ -105,7 +105,7 @@ describe("import specifier extraction", () => {
       ["./a", "./b"],
     ],
   ])("reads the %s form", (_name, source, expected) => {
-    expect(extractImportSpecifiers(source).toSorted()).toEqual(expected);
+    expect(extractImportSpecifiers(source).sort()).toEqual(expected);
   });
 
   test.each([
