@@ -1,182 +1,239 @@
 {
   "version": 1,
-  "change": "B10/S2 Market reference files, generated seeds, their drift and replay gates, and the market literal gate",
-  "base": "232c2147f872cac1345d7ef2a8a2b3d98aedb1a3",
+  "change": "S0 T31 today() clock, SEEDED_TODAY pin, and Access timeZone read contract",
+  "base": "2578e71ef86462be13eb645ccab67765f16ff6ce",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
-      ]
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "formal/b10-market-seeds/*",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
-      ]
+      "path": "formal/t31-today-clock/*",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "tooling/seed-reference.ts",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
-      ]
+      "path": "apps/api/src/api/today.ts",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "tooling/seed-reference.test.ts",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
-      ]
+      "path": "apps/api/src/api/today.test.ts",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "tooling/market-defaults.test.ts",
-      "obligation": "B10-S2-MARKET-LITERALS",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "T31-TIME-ZONE",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "tooling/market-defaults.baseline.txt",
-      "obligation": "B10-S2-MARKET-LITERALS",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "apps/api/src/services/access/read-contracts.test.ts",
+      "obligation": "T31-TIME-ZONE",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
+      "path": "apps/api/turbo.json",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
+      "path": ".env.example",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "tooling/ci/*",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
+      "path": ".github/workflows/check.yml",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "tooling/package.json",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "T31-HOSTED-UNPINNED",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "package.json",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "packages/supabase/package.json",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "packages/supabase/src/index.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "packages/categories/**",
-      "obligation": "B10-S2-REFERENCE-REFUSED",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "tooling/package.json",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "packages/supabase/supabase/seed/reference/*",
-      "obligation": "B10-S2-REFERENCE-REFUSED",
-      "modelRefs": ["AdmittedOutputsEqualReference", "UnverifiedNeverSeeded"]
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "packages/supabase/supabase/seed/markets/*",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/*_seed_markets.sql",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
+      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "packages/supabase/supabase/tests/market_seeds.test.sql",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "apps/api/src/services/platform/*",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
+      "path": "tooling/ci/pinned-day.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
-      ]
+      "path": "tooling/ci/deploy-filters.ts",
+      "obligation": "T31-TRIGGER-INPUTS",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "T31-TRIGGER-INPUTS",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/ci/deploy-filters.test.ts",
+      "obligation": "T31-TRIGGER-INPUTS",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "formal/ci-deploy/spec-drift.json",
+      "obligation": "T31-TRIGGER-INPUTS",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/ci/pinned-day.test.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/dashboard/e2e/lane.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/dashboard/playwright.config.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
       "path": "docs/RUNBOOK.md",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "B10-S2-REFERENCE-REFUSED",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b10-s2-categories-seeds.md",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "apps/api/src/services/fx/jobs/daily.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/__tests__/harness.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/mcp/server.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/fx/daily.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/jobs/src/gated-cron.test.ts",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "formal/b05-mcp/spec-drift.json",
+      "obligation": "T31-ONE-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "docs/product/blocks/B06.md",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "docs/product/blocks/B08.md",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/dashboard/src/test/pinned-day.test.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     }
   ],
   "domain": {
-    "context": "Enrichment — merchants, names, categories, rules",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/seed-reference.ts",
-      "symbol": "generate"
+      "path": "apps/api/src/api/today.ts",
+      "symbol": "createToday"
     },
-    "terms": ["Category", "Category mapping", "Wrapper", "Tax year"],
+    "terms": ["Gate run", "Space", "User"],
     "invariants": [
       {
-        "name": "AdmittedOutputsEqualReference",
-        "modelRef": "AdmittedOutputsEqualReference"
+        "name": "ProductionReadsClock",
+        "modelRef": "ProductionReadsClock"
       },
       {
-        "name": "DeployedRowsEqualReference",
-        "modelRef": "DeployedRowsEqualReference"
+        "name": "MalformedPinNeverAnswers",
+        "modelRef": "MalformedPinNeverAnswers"
       },
       {
-        "name": "ReloadChangesNoRow",
-        "modelRef": "ReloadChangesNoRow"
-      },
-      {
-        "name": "UnverifiedNeverSeeded",
-        "modelRef": "UnverifiedNeverSeeded"
-      },
-      {
-        "name": "SpaceRowUntouched",
-        "modelRef": "SpaceRowUntouched"
+        "name": "IgnoredPinReportedOnce",
+        "modelRef": "IgnoredPinReportedOnce"
       }
     ],
     "adrs": [
@@ -186,13 +243,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b10-market-seeds/spec-drift.json",
+      "matrix": "formal/t31-today-clock/spec-drift.json",
       "criteria": [
-        "B10-S2-SEED-DRIFT",
-        "B10-S2-SEED-REPLAY",
-        "B10-S2-VERIFIED-ONLY",
-        "B10-S2-REFERENCE-REFUSED",
-        "B10-S2-MARKET-LITERALS"
+        "T31-TODAY-CLOCK",
+        "T31-TIME-ZONE",
+        "T31-PINNED-DAY",
+        "T31-HOSTED-UNPINNED",
+        "T31-ONE-CLOCK",
+        "T31-TRIGGER-INPUTS"
       ]
     }
   },
@@ -202,154 +260,162 @@
     },
     "objects": [
       {
-        "name": "ReferenceInput",
+        "name": "PinnedDaySources",
         "link": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "ReferenceInput"
+          "path": "tooling/ci/pinned-day.ts",
+          "symbol": "PinnedDaySources"
         }
       },
       {
-        "name": "Generated",
+        "name": "PinnedDayVerdict",
         "link": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "Generated"
+          "path": "tooling/ci/pinned-day.ts",
+          "symbol": "PinnedDayVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "generate",
-        "from": "ReferenceInput",
-        "to": "Generated",
+        "name": "verifyPinnedDay",
+        "from": "PinnedDaySources",
+        "to": "PinnedDayVerdict",
         "link": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "generate"
+          "path": "tooling/ci/pinned-day.ts",
+          "symbol": "verifyPinnedDay"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on Generated: the ordered statements of each seed file, the parts and the problems.",
+    "equality": "Exact structural equality on PinnedDayVerdict, on ordered violation arrays, and on the YYYY-MM-DD strings that today() gives.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/seed-reference.test.ts"
+    "typedWitness": "tooling/ci/pinned-day.test.ts"
   },
   "abstraction": {
-    "hides": "File formats, the checks across the reference files, SQL literals, the parent order and the upsert of each seeded table, behind generate.",
+    "hides": "The time-zone arithmetic, the precedence of the pin over the clock and the once-only error behind today(), and the reading of three pin sources behind verifyPinnedDay.",
     "callersKnow": [
-      "generate returns every statement, or every problem and no statement.",
-      "A record keeps its key for life. A changed record changes its row in place through one new seed migration.",
-      "A record marked verified: false generates no row, and the generator names it."
+      "today(timeZone) gives YYYY-MM-DD, and takes Etc/UTC for a null zone.",
+      "Outside production SUMDOOR_TODAY is the day for every zone. In production it has no effect on the answer.",
+      "timeZone(db, spaceId) gives null for a User with no time zone and for a Space that the caller cannot see."
     ],
-    "deletionTest": "Without seedDrift, a changed reference file or a missing seed migration merges, and the databases keep the earlier facts.",
+    "deletionTest": "Without createToday each service computes a day from the clock, so a test against the seeded months changes its result each day. Without verifyPinnedDay the seeded day can move while CI keeps the old pin.",
     "alternatives": [
       {
-        "name": "Load the seed files from config.toml or the seed script",
-        "rejectedBecause": "Hosted databases receive migrations only, so the market rows would never reach staging or production (DS-91)."
+        "name": "Fall back to the clock on a malformed pin",
+        "rejectedBecause": "A typing error in .env would then give results that change each day, with no message."
       },
       {
-        "name": "Write literal ids for global rows",
-        "rejectedBecause": "Each database gives its own ids, and every reader recognises a global row by its key (B10 Open question 52)."
+        "name": "Refuse the pin at import in production",
+        "rejectedBecause": "A throw at import stops the API before it binds its port, and Fly reports only a health-check timeout (AGENTS.md §9)."
+      },
+      {
+        "name": "Set the pin for the whole production workflow",
+        "rejectedBecause": "The deploy jobs would then hold a pin that belongs to the gate jobs only."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "writeSeed"
+          "path": "apps/api/src/api/today.ts",
+          "symbol": "createToday"
         },
-        "modelAction": "WriteSeed"
+        "modelAction": "AnswerPinned"
       },
       {
         "concrete": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "seedDrift"
+          "path": "apps/api/src/api/today.ts",
+          "symbol": "createToday"
         },
-        "modelAction": "CheckDrift"
+        "modelAction": "RefuseMalformedPin"
       },
       {
         "concrete": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "statement"
+          "path": "apps/api/src/api/today.ts",
+          "symbol": "createToday"
         },
-        "modelAction": "ApplyMigration"
+        "modelAction": "IgnorePin"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/api/today.ts",
+          "symbol": "createToday"
+        },
+        "modelAction": "AnswerFromClock"
       }
     ],
     "omitted": [
-      "Row content, the bands, the hints and the sourced amounts. market_seeds.test.sql and the generator tests examine them directly."
+      "The model holds no time zone. today.test.ts proves the date at fixed instants in five zones.",
+      "read-contracts.test.ts proves the row-level isolation of timeZone on Postgres. The model does not restate it."
     ]
   },
   "model": {
-    "module": "formal/b10-market-seeds/MarketSeeds.tla",
-    "config": "formal/b10-market-seeds/MarketSeeds.cfg",
+    "module": "formal/t31-today-clock/PinnedDay.tla",
+    "config": "formal/t31-today-clock/PinnedDay.cfg",
     "dependencies": [],
-    "bounds": [
-      "Two Category keys, two facts for each key, one record that starts unverified, and a global and a Space scope. The Space holds a Category with the slug of a seeded one."
-    ],
+    "bounds": ["Two runtimes, three pin states and at most three calls of today() in one process."],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "AdmittedOutputsEqualReference",
-      "DeployedRowsEqualReference",
-      "ReloadChangesNoRow",
-      "UnverifiedNeverSeeded",
-      "SpaceRowUntouched"
+      "ProductionReadsClock",
+      "MalformedPinNeverAnswers",
+      "IgnoredPinReportedOnce"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b10-market-seeds/MarketSeeds.tla",
-    "action": "CheckDrift",
-    "original": "  /\\ admitted' = (seedFiles = Generated /\\ newestMigration = Generated)",
-    "replacement": "  /\\ admitted' = (seedFiles = Generated)",
-    "defect": "A drift gate that reads the seed files only admits regenerated files with no new seed migration.",
+    "file": "formal/t31-today-clock/PinnedDay.tla",
+    "action": "AnswerPinned",
+    "original": "  /\\ ~production\n",
+    "replacement": "",
+    "defect": "A clock that does not test the runtime answers the pinned day in production.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedOutputsEqualReference"
+      "name": "ProductionReadsClock"
     }
   },
   "limits": [
-    "The finite model covers the order of edit, generation, drift check and migration, over a global and a Space scope. It does not read SQL. The single negative control breaks the drift gate, and the database control B10-S2-SEED-REPLAY examines the Space scope.",
-    "PostgreSQL conflict handling, key resolution and the row content are verified by seed-reference.test.ts and market_seeds.test.sql on a local stack and in CI."
+    "The finite model checks the choice between the pin and the clock and the count of reports. It does not run TypeScript, SQL or GitHub Actions.",
+    "today.test.ts, read-contracts.test.ts and pinned-day.test.ts give the implementation evidence."
   ]
 }
