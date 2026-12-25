@@ -7,6 +7,7 @@ import type { Database } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { PATH_PARAM } from "../api/meta";
 import { buildRegistry, type Door, toolNameOf } from "../api/registry";
 import { createApp } from "../app";
 import { appRouter } from "../trpc/routers/_app";
@@ -52,13 +53,15 @@ export type Person = {
   readonly jwt: string;
 };
 
+export type Home = { readonly homeCountry: string; readonly baseCurrency: string };
+
 export type FourDoors = {
   readonly call: (door: DoorName, call: Call) => Promise<Answer>;
   readonly cli: (
     bearer: string,
     argv: readonly string[],
   ) => Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>;
-  readonly mintPerson: (label: string, options?: { onboarded: boolean }) => Promise<Person>;
+  readonly mintPerson: (label: string, onboardedIn: Home | null) => Promise<Person>;
   readonly mintKey: (person: Person, scopes: readonly string[]) => Promise<string>;
   readonly close: () => Promise<void>;
 };
@@ -132,12 +135,16 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
 
   async function onRest(call: Call): Promise<Answer> {
     const { rest } = doorOf(call.procedure);
-    const { id, ...others } = call.input ?? {};
-    const isAddressed = rest.path.includes("{id}");
-    const res = await app.request(`/v1${rest.path.replace("{id}", String(id))}`, {
+    const body: Record<string, unknown> = { ...call.input };
+    const path = rest.path.replace(PATH_PARAM, (_match, field: string) => {
+      const value = String(body[field]);
+      delete body[field];
+      return encodeURIComponent(value);
+    });
+    const res = await app.request(`/v1${path}`, {
       method: rest.method,
       headers: headersOf(call),
-      body: rest.method === "GET" ? null : JSON.stringify(isAddressed ? others : call.input),
+      body: rest.method === "GET" ? null : JSON.stringify(body),
     });
     const text = await res.text();
     return res.ok ? { ok: true, data: JSON.parse(text) } : refusedWith(text);
@@ -218,19 +225,19 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
   return {
     call: (door, call) => callOn[door](call),
     cli: (bearer, argv) => runCommand(bearer, argv),
-    mintPerson: async (label, { onboarded } = { onboarded: true }) => {
+    mintPerson: async (label, onboardedIn) => {
       const user = await mintUser(`${label}-${crypto.randomUUID()}@sumdoor.localhost`);
       const person = {
         user,
         spaceId: await spaceIdOf(database, user.id),
         jwt: await jwks.sign(user.id, "aal2"),
       };
-      if (onboarded) {
+      if (onboardedIn !== null) {
         dataOf(
           await onTrpc({
             bearer: person.jwt,
             procedure: "profile.update",
-            input: { homeCountry: "GB", baseCurrency: "GBP" },
+            input: onboardedIn,
           }),
         );
       }

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "specs": ["formal/b10-market-seeds/contract.md"],
+  "tests": ["tooling/seed-reference.test.ts", "tooling/market-defaults.test.ts"],
+  "links": [
+    {
+      "criterion": "B10-S2-SEED-DRIFT",
+      "controls": ["B10-S2-SEED-DRIFT", "B10-S2-SEED-DRIFT-RED"]
+    },
+    {
+      "criterion": "B10-S2-SEED-REPLAY",
+      "controls": ["B10-S2-SEED-ROWS", "B10-S2-SEED-REPLAY"]
+    },
+    { "criterion": "B10-S2-VERIFIED-ONLY", "controls": ["B10-S2-VERIFIED-ONLY"] },
+    { "criterion": "B10-S2-REFERENCE-REFUSED", "controls": ["B10-S2-REFERENCE-REFUSED"] },
+    { "criterion": "B10-S2-MARKET-LITERALS", "controls": ["B10-S2-MARKET-LITERALS"] }
+  ],
+  "exemptions": []
+}

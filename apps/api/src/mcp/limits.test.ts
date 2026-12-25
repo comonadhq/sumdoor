@@ -51,6 +51,38 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
     );
   });
 
+  test("truncateListResponse shortens a list inside data and keeps the rest of the envelope", () => {
+    const valuations = Array.from({ length: 50 }, (_, index) => ({
+      date: `2026-03-${index}`,
+      value: { amountMinor: index, currency: "GBP" },
+      kind: "reconciliation",
+      note: "n".repeat(500),
+    }));
+    const answer = { state: "ready", data: { asOf: "2026-10-31", valuations } };
+
+    const truncated = z
+      .strictObject({
+        state: z.literal("ready"),
+        data: z.strictObject({ asOf: z.literal("2026-10-31"), valuations: z.array(z.unknown()) }),
+        meta: z.strictObject({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          returnedItems: z.int().min(1).max(49),
+          hint: z.string().min(1),
+        }),
+      })
+      .parse(truncateListResponse(answer));
+
+    const kept = truncated.meta.returnedItems;
+    expect(truncated.data.valuations).toEqual(valuations.slice(0, kept));
+    expect(JSON.stringify(truncated).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+    const oneMore = {
+      ...truncated,
+      data: { ...answer.data, valuations: valuations.slice(0, kept + 1) },
+    };
+    expect(JSON.stringify(oneMore).length).toBeGreaterThan(MAX_LIST_RESPONSE_CHARS);
+  });
+
   test("sanitizeOutput strips undeclared fields both on parse success and on fallback projection including unions, records, and readonly wrappers", () => {
     const schema = z.object({
       id: z.string(),

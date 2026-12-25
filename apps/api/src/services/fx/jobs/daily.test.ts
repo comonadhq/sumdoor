@@ -4,7 +4,7 @@ import { createDatabase, type Database, fxRates } from "@sumdoor/db";
 import { TASK_PAYLOADS } from "@sumdoor/jobs";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { DATABASE_URL, loginAs } from "../../../__tests__/harness";
+import { DATABASE_URL, loginAs, withPinnedDay } from "../../../__tests__/harness";
 import { asService } from "../../../api/roles";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { buildFxDailyRows, type FetchLike, runFxDaily } from "./daily";
@@ -157,6 +157,35 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
         .delete(fxRates)
         .where(and(eq(fxRates.base, "EUR"), inArray(fxRates.date, testDates)));
     }
+  });
+
+  test("[control:T31-FX-DAY] a run with no date takes the pinned day, not the wall clock", async () => {
+    const requestedDates: Array<string | null> = [];
+    const noRates: FetchLike = async (input) => {
+      requestedDates.push(new URL(String(input)).searchParams.get("date"));
+      return Response.json({ date: "2026-10-31", base: "EUR", rates: {} });
+    };
+    const output = await withPinnedDay("2026-10-31", () =>
+      asService(database, "read write", (db) =>
+        runFxDaily(
+          {},
+          {
+            db,
+            recordEvents: refuseEvents,
+            callApi: async () => {
+              throw new Error("unused");
+            },
+            log: { info: () => {}, error: () => {} },
+            signal: new AbortController().signal,
+            triggerTask: async () => ({ mode: "inline", runId: "r", taskId: "fx.daily" }),
+            triggerChildrenAndWait: async () => ({ outcomes: [], failedEntityIds: [] }),
+          },
+          { fetch: noRates },
+        ),
+      ),
+    );
+    expect(output.date).toBe("2026-10-31");
+    expect(requestedDates).toEqual(["2026-10-31"]);
   });
 
   test("rejects multi-date Frankfurter v2 arrays and preserves exact 10-decimal JSON numbers", async () => {

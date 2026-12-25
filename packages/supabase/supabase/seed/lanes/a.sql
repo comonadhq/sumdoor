@@ -91,6 +91,10 @@ begin
   join public.accounts a on (a.id = ('00000000-0000-4000-8002-' || lpad(l.account_no::text, 12, '0'))::uuid)
   on conflict do nothing;
 
+  insert into public.valuations (space_id, account_id, date, value_minor, currency, kind)
+  values (owner_space, '00000000-0000-4000-8002-000000000006', date '2025-11-01', 185160, 'EUR', 'opening_anchor')
+  on conflict do nothing;
+
   insert into public.transaction_splits (id, space_id, transaction_id, amount_minor, currency, note)
   values
     ('00000000-0000-4000-8004-000000000001', owner_space, '00000000-0000-4000-8003-000000009001', -11200, 'GBP', 'Food'),

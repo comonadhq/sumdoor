@@ -19,6 +19,7 @@
         "@sumdoor/cache": "workspace:*",
         "@sumdoor/db": "workspace:*",
         "@sumdoor/health": "workspace:*",
+        "@sumdoor/i18n": "workspace:*",
         "@sumdoor/jobs": "workspace:*",
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/mcp": "workspace:*",
@@ -44,6 +45,7 @@
       "dependencies": {
         "@sumdoor/api": "workspace:*",
         "@sumdoor/i18n": "workspace:*",
+        "@sumdoor/ledger": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
         "@sumdoor/supabase": "workspace:*",
         "@sumdoor/ui": "workspace:*",
@@ -149,6 +151,14 @@
         "@types/bun": "catalog:",
       },
     },
+    "packages/categories": {
+      "name": "@sumdoor/categories",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@sumdoor/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+      },
+    },
     "packages/cli": {
       "name": "@sumdoor/cli",
       "version": "0.1.0",
@@ -205,12 +215,12 @@
       "dependencies": {
         "@sumdoor/permissions": "workspace:*",
         "use-intl": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "oxc-parser": "catalog:",
-        "zod": "catalog:",
       },
     },
     "packages/jobs": {
@@ -309,9 +319,11 @@
       "version": "0.0.0",
       "devDependencies": {
         "@sumdoor/api": "workspace:*",
+        "@sumdoor/categories": "workspace:*",
         "@sumdoor/cli": "workspace:*",
         "@sumdoor/db": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
+        "@sumdoor/supabase": "workspace:*",
         "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "drizzle-kit": "catalog:",
@@ -1001,6 +1013,8 @@
     "@sumdoor/api": ["@sumdoor/api@workspace:apps/api"],
 
     "@sumdoor/cache": ["@sumdoor/cache@workspace:packages/cache"],
+
+    "@sumdoor/categories": ["@sumdoor/categories@workspace:packages/categories"],
 
     "@sumdoor/cli": ["@sumdoor/cli@workspace:packages/cli"],
 

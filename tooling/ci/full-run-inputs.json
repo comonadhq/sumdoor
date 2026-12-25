@@ -17,6 +17,7 @@
     "**/tsconfig.*.json",
     "packages/tsconfig/**",
     "packages/supabase/**",
+    "packages/categories/fixtures/**",
     "packages/db/drizzle.config.ts",
     "packages/db/src/schema/**",
     ".github/**",

@@ -1,0 +1,122 @@
+{
+  "accounts": {
+    "column": {
+      "balance": "Balance",
+      "classification": "Type",
+      "kind": "Kind",
+      "lastSynced": "Last synced",
+      "name": "Name",
+      "signals": "Signals",
+      "sparkline": "Trend",
+      "status": "Status"
+    },
+    "loadError": "The accounts did not load.",
+    "retry": "Try again",
+    "statusDisabled": "Not in use",
+    "statusEnabled": "In use",
+    "tableAria": "Accounts by Wallet",
+    "withoutWallet": "Without a Wallet"
+  },
+  "addData": {
+    "byHandAction": "Add an account by hand",
+    "byHandBody": "Keep cash, savings or any other account yourself and enter its balance."
+  },
+  "classification": {
+    "asset": "Asset",
+    "liability": "Liability"
+  },
+  "create": {
+    "body": "Add an account that no bank connection feeds.",
+    "createError": "The account was not created. Check the fields and try again.",
+    "currencyHint": "The currency of an account never changes after you create it.",
+    "currencyPlaceholder": "Choose a currency",
+    "currencyRefused": "The account was not created. Choose another currency.",
+    "kindPlaceholder": "Choose a kind",
+    "loadError": "The form did not load.",
+    "manualCashHint": "You always keep a cash account by hand.",
+    "manualHint": "Turn this on to enter transactions and balances yourself.",
+    "nameRefused": "The account was not created. Enter an account name with at least one visible character.",
+    "submit": "Create account",
+    "submitting": "Creating the account",
+    "title": "Add an account by hand",
+    "walletNameRefused": "The account was not created. Enter a Wallet name with at least one visible character.",
+    "walletRefused": "The account was not created. That Wallet is no longer in your Space. Choose another one."
+  },
+  "field": {
+    "classification": "Type",
+    "currency": "Currency",
+    "enabled": "In use",
+    "historyFrom": "History complete from",
+    "kind": "Kind",
+    "manual": "Kept by hand",
+    "name": "Name",
+    "openedAt": "Opened on",
+    "wallet": "Wallet",
+    "walletName": "Name of the new Wallet"
+  },
+  "historyStart": "History counts as complete from {date}. This start never moves later.",
+  "kind": {
+    "cash": "Cash",
+    "checking": "Current account",
+    "creditCard": "Credit card",
+    "crypto": "Crypto",
+    "ewallet": "E-wallet",
+    "investment": "Investment account",
+    "loan": "Loan",
+    "mortgage": "Mortgage",
+    "other": "Other",
+    "pension": "Pension",
+    "property": "Property",
+    "savings": "Savings account",
+    "vehicle": "Vehicle"
+  },
+  "sheet": {
+    "body": "See and change the details of this account.",
+    "classificationFixed": "The type is fixed once the account has transactions or balances.",
+    "classificationOpen": "The type can change only while the account has no transactions or balances.",
+    "connectionFed": "Your bank connection sets the name, kind and type of this account.",
+    "connectionFedError": "A bank connection feeds this account, so only its Wallet and use can change.",
+    "enabledHint": "An account that is not in use keeps its history and leaves your totals.",
+    "loadError": "The account did not load.",
+    "manualNo": "No",
+    "manualYes": "Yes",
+    "mustKeepByHand": "Only an account that you keep by hand can be a cash account.",
+    "notFound": "This account is not in your Space.",
+    "notKnown": "Not known yet",
+    "save": "Save changes",
+    "saveError": "The changes were not saved. Try again.",
+    "saved": "Changes saved.",
+    "saving": "Saving",
+    "title": "Account"
+  },
+  "valuation": {
+    "amountHint": "Enter the amount you owe as a positive number.",
+    "amountInvalid": "Enter an amount in {currency}, for example {example}.",
+    "amountLabel": "Balance at the end of the day ({currency})",
+    "body": "State the balance of this account at the end of a day. A second one on the same day replaces the first.",
+    "dateLabel": "Date",
+    "dateTooEarly": "Choose a date no earlier than {date}.",
+    "dateTooLate": "Choose a date no later than {date}.",
+    "empty": "No Valuation yet.",
+    "heading": "Valuations",
+    "kindLabel": "What it is",
+    "kindName": {
+      "currentAnchor": "Current balance",
+      "openingAnchor": "Opening balance",
+      "reconciliation": "Statement check"
+    },
+    "listAria": "Valuations of this account, latest first",
+    "loadError": "The Valuations did not load.",
+    "noCurrency": "The currency of this account is not known yet, so it takes no Valuation.",
+    "noteLabel": "Note (optional)",
+    "save": "Save Valuation",
+    "saveError": "The Valuation was not saved. Check the fields and try again.",
+    "saved": "Valuation saved.",
+    "saving": "Saving",
+    "unavailable": "A bank connection sets the balance of this account."
+  },
+  "wallet": {
+    "new": "New Wallet",
+    "none": "No Wallet"
+  }
+}

@@ -31,6 +31,11 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
     includeCorrelationIdInKey: true,
     activities: [{ type: "transaction_updated", band: "audit", priority: 4 }],
   },
+  {
+    event: "valuation.anchored",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "valuation_anchored", band: "audit", priority: 4 }],
+  },
 ] as const satisfies readonly EventRegistration<LaneAActivityType>[];
 
 registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS);

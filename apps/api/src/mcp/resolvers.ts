@@ -61,6 +61,8 @@ import { readAccount, readAccounts } from "../services/ledger/accounts";
 const ACCOUNT_ARGUMENT_OF_TOOL: ReadonlyMap<string, string> = new Map([
   ["accounts_get", "id"],
   ["accounts_update", "id"],
+  ["accounts_valuations", "id"],
+  ["accounts_set_valuation", "id"],
 ]);
 
 async function resolveAccount(

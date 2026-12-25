@@ -40,6 +40,13 @@ export const CLI_COMMANDS = [
     scope: "accounts.read",
   },
   {
+    operationId: "accounts.kinds",
+    command: "accounts kinds",
+    method: "GET",
+    path: "/accounts/kinds",
+    scope: "accounts.read",
+  },
+  {
     operationId: "accounts.get",
     command: "accounts get",
     method: "GET",
@@ -58,6 +65,20 @@ export const CLI_COMMANDS = [
     command: "accounts update",
     method: "PATCH",
     path: "/accounts/{id}",
+    scope: "accounts.write",
+  },
+  {
+    operationId: "accounts.valuations",
+    command: "accounts valuations",
+    method: "GET",
+    path: "/accounts/{id}/valuations",
+    scope: "accounts.read",
+  },
+  {
+    operationId: "accounts.setValuation",
+    command: "accounts set-valuation",
+    method: "PUT",
+    path: "/accounts/{id}/valuations/{date}",
     scope: "accounts.write",
   },
   {

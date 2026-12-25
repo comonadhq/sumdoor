@@ -92,12 +92,14 @@ export const REPO_INVARIANT_TESTS = [
   "tooling/lint/copy-literals.test.ts",
   "tooling/lint/logo-img.test.ts",
   "tooling/lint/ui-sdk.test.ts",
+  "tooling/market-defaults.test.ts",
   "tooling/mcp-boundaries.test.ts",
   "tooling/never-build.test.ts",
   "tooling/never-name.test.ts",
   "tooling/package-names.test.ts",
   "tooling/parity/doors.test.ts",
   "tooling/proof-scope.test.ts",
+  "tooling/runtime-imports.test.ts",
   "tooling/toolchain.test.ts",
 ] as const;
 
@@ -261,7 +263,12 @@ export function buildReverseImportGraph(
 }
 
 const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
-  ".env.example": ["tooling/stack/app-ports.test.ts"],
+  ".env.example": [
+    "tooling/ci/pinned-day.test.ts",
+    "tooling/scripts/dev-bootstrap.test.ts",
+    "tooling/stack/app-ports.test.ts",
+    "tooling/stack/new.test.ts",
+  ],
   "apps/api/Dockerfile": ["tooling/ci/deploy-filters.test.ts"],
   "apps/api/fly.toml": [
     "apps/api/src/__tests__/logger-redaction.test.ts",
@@ -283,6 +290,7 @@ const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
     "packages/i18n/src/catalogue.test.ts",
     "packages/i18n/src/runtime.test.ts",
     "tooling/lint/copy-literals.test.ts",
+    "tooling/seed-reference.test.ts",
   ],
   "tooling/pg-tap.ts": ["tooling/pg-tap.test.ts"],
   "tooling/auth/sign-in-link.ts": [

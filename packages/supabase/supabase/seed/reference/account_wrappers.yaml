@@ -1,0 +1,133 @@
+- code: gb.isa.cash
+  country: GB
+  kind: savings
+  net_worth_group: cash
+  liquidity: instant
+  tax: { growth: exempt }
+  tax_source: https://www.gov.uk/individual-savings-accounts/how-isas-work
+  allowance_group: gb.isa
+  provider_subtypes: { plaid: ["cash isa"] }
+  labels: { en-GB: "Cash ISA" }
+
+- code: gb.isa.stocks
+  country: GB
+  kind: investment
+  net_worth_group: investment
+  liquidity: instant
+  tax: { growth: exempt }
+  tax_source: https://www.gov.uk/individual-savings-accounts/how-isas-work
+  allowance_group: gb.isa
+  provider_subtypes: { plaid: ["isa"] }
+  labels: { en-GB: "Stocks and shares ISA" }
+
+- code: gb.isa.lifetime
+  country: GB
+  kind: investment
+  net_worth_group: investment
+  liquidity: locked
+  tax: { growth: exempt }
+  tax_source: https://www.gov.uk/individual-savings-accounts/how-isas-work
+  allowance_group: gb.isa
+  labels: { en-GB: "Lifetime ISA" }
+
+- code: gb.sipp
+  country: GB
+  kind: pension
+  net_worth_group: pension
+  liquidity: locked
+  tax: { in: pre_tax, growth: deferred, out: taxable }
+  tax_source: https://www.gov.uk/hmrc-internal-manuals/pensions-tax-manual/ptm024100
+  provider_subtypes: { plaid: ["sipp"] }
+  labels: { en-GB: "Self-invested personal pension (SIPP)" }
+
+- code: us.401k
+  country: US
+  kind: pension
+  net_worth_group: pension
+  liquidity: locked
+  tax: { in: pre_tax, growth: deferred, out: taxable }
+  tax_source: https://www.irs.gov/retirement-plans/plan-sponsor/401k-plan-overview
+  provider_subtypes: { plaid: ["401k"] }
+  labels: { en-GB: "401(k)" }
+
+- code: us.ira
+  country: US
+  kind: pension
+  net_worth_group: pension
+  liquidity: locked
+  tax: { growth: deferred, out: taxable }
+  tax_source: https://www.irs.gov/retirement-plans/traditional-iras
+  allowance_group: us.ira
+  provider_subtypes: { plaid: ["ira"] }
+  labels: { en-GB: "Traditional IRA" }
+
+- code: us.ira.roth
+  country: US
+  kind: pension
+  net_worth_group: pension
+  liquidity: locked
+  tax: { in: post_tax, growth: exempt, out: exempt }
+  tax_source: https://www.irs.gov/retirement-plans/ira-based-plans
+  allowance_group: us.ira
+  provider_subtypes: { plaid: ["roth"] }
+  labels: { en-GB: "Roth IRA" }
+
+- code: ca.rrsp
+  country: CA
+  kind: pension
+  net_worth_group: pension
+  liquidity: instant
+  tax: { in: pre_tax, growth: deferred, out: taxable }
+  tax_source: https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/rrsps-related-plans/registered-retirement-savings-plan-rrsp.html
+  allowance_group: ca.rrsp
+  provider_subtypes: { plaid: ["rrsp"] }
+  labels: { en-GB: "Registered Retirement Savings Plan (RRSP)" }
+
+- code: ca.tfsa
+  country: CA
+  kind: investment
+  net_worth_group: investment
+  liquidity: instant
+  tax: { in: post_tax, growth: exempt, out: exempt }
+  tax_source: https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account/what.html
+  allowance_group: ca.tfsa
+  provider_subtypes: { plaid: ["tfsa"] }
+  labels: { en-GB: "Tax-Free Savings Account (TFSA)" }
+
+- code: fr.livret-a
+  country: FR
+  kind: savings
+  net_worth_group: cash
+  liquidity: instant
+  tax: { growth: exempt }
+  tax_source: https://www.service-public.gouv.fr/particuliers/vosdroits/F2365
+  labels: { en-GB: "Livret A" }
+
+- code: fr.pea
+  country: FR
+  kind: investment
+  net_worth_group: investment
+  liquidity: locked
+  tax: { growth: deferred, out: taxable }
+  tax_source: https://www.service-public.gouv.fr/particuliers/vosdroits/F2385
+  labels: { en-GB: "PEA (share savings plan)" }
+
+- code: de.riester
+  country: DE
+  kind: pension
+  net_worth_group: pension
+  liquidity: locked
+  tax: { in: pre_tax, growth: deferred, out: taxable }
+  tax_source: "https://www.bundesfinanzministerium.de/Content/DE/Standardartikel/Themen/Steuern/Steuerliche_Themengebiete/Rentenbesteuerung/2023-10-05-stl-foerderung-private-altersvorsorge.pdf?__blob=publicationFile&v=3"
+  available_to: "2027-01-01"
+  labels: { en-GB: "Riester pension" }
+
+- code: de.altersvorsorgedepot
+  country: DE
+  kind: pension
+  net_worth_group: pension
+  liquidity: locked
+  tax: { in: pre_tax, growth: deferred, out: taxable }
+  tax_source: https://www.bundesfinanzministerium.de/Content/DE/FAQ/reform-der-privaten-altersvorsorge.html
+  available_from: "2027-01-01"
+  labels: { en-GB: "Altersvorsorgedepot (pension investment account)" }

@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b08-valuations/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/valuation-doors.test.ts",
+    "apps/api/src/services/ledger/__tests__/valuations.test.ts",
+    "apps/dashboard/src/components/accounts/accounts-table.test.tsx",
+    "packages/db/src/queries/valuations.test.ts",
+    "tooling/boundaries.test.ts",
+    "tooling/runtime-imports.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B08-S2-VALUATION-DOORS",
+      "controls": [
+        "B08-S2-READ-BACK",
+        "B08-S2-SCOPE",
+        "B08-S2-ONE-403",
+        "B08-S2-AUDIT-ROW",
+        "B08-S2-CURRENT",
+        "B08-S2-RLS",
+        "B08-S2-QUERY-ISOLATION",
+        "B08-S2-REFUSAL-ORDER"
+      ]
+    },
+    {
+      "criterion": "B08-S2-HISTORY",
+      "controls": [
+        "B08-S2-HISTORY",
+        "B08-S2-HISTORY-START"
+      ]
+    },
+    {
+      "criterion": "B08-S2-UNDO",
+      "controls": [
+        "B08-S2-UNDO",
+        "B08-S2-UNDO-STALE",
+        "B08-S2-UNDO-LAST"
+      ]
+    },
+    {
+      "criterion": "B08-S2-KINDS",
+      "controls": [
+        "B08-S2-KINDS",
+        "B08-S2-KIND-CONTRACTS"
+      ]
+    },
+    {
+      "criterion": "B08-S2-TODAY",
+      "controls": [
+        "B08-S2-TODAY"
+      ]
+    },
+    {
+      "criterion": "B08-S2-API-IMAGE",
+      "controls": [
+        "B08-S2-API-IMPORTS"
+      ]
+    },
+    {
+      "criterion": "B08-S2-PAGE",
+      "controls": [
+        "B08-S2-PLACES"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "The B08/S1 proof in formal/b08-account-doors links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { doorError } from "../../api/errors";
 import {
   ACCOUNT,
   ACCOUNT_CREATE,
+  ACCOUNT_KINDS_READ,
   ACCOUNT_READ,
   ACCOUNT_ROW,
   ACCOUNT_UPDATE,
@@ -10,9 +11,17 @@ import {
   changeAccount,
   createManualAccount,
   readAccount,
+  readAccountKinds,
   readAccounts,
   spaceOfAccount,
 } from "../../services/ledger/accounts";
+import {
+  readValuations,
+  setValuation,
+  VALUATION,
+  VALUATION_SET,
+  VALUATIONS_READ,
+} from "../../services/ledger/valuations";
 import { router, rowScoped, spaceProcedure } from "../init";
 
 export const accountsRouter = router({
@@ -32,6 +41,22 @@ export const accountsRouter = router({
     })
     .output(ACCOUNTS_READ)
     .query(({ ctx }) => readAccounts(ctx.db, ctx.principal.spaceId)),
+  kinds: spaceProcedure
+    .meta({
+      rest: { method: "GET", path: "/accounts/kinds", summary: "List the Account kinds" },
+      mcp: {
+        tool: "accounts_kinds",
+        title: "List the Account kinds",
+        description:
+          "Lists each kind an Account can be, with its name in the home country of the Space. Send the kind, never the name, to the other Account tools.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "accounts.read",
+    })
+    .output(ACCOUNT_KINDS_READ)
+    .query(({ ctx }) => readAccountKinds(ctx.db, ctx.principal.spaceId)),
   get: rowScoped(ACCOUNT_ROW, spaceOfAccount)
     .meta({
       rest: { method: "GET", path: "/accounts/{id}", summary: "Read an Account" },
@@ -95,5 +120,51 @@ export const accountsRouter = router({
       if (!updated.ok) throw doorError(updated.refusal);
       afterMutation(ctx, updated.events);
       return updated.account;
+    }),
+  valuations: rowScoped(ACCOUNT_ROW, spaceOfAccount)
+    .meta({
+      rest: {
+        method: "GET",
+        path: "/accounts/{id}/valuations",
+        summary: "List the Valuations of an Account",
+      },
+      mcp: {
+        tool: "accounts_valuations",
+        title: "List the Valuations of an Account",
+        description:
+          "Lists the Valuations of one Account, latest date first, and asOf, the day that counts as today. A Valuation states the balance of the Account at the end of its day, in minor units.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "accounts.read",
+    })
+    .output(VALUATIONS_READ)
+    .query(({ ctx, input }) => readValuations(ctx.db, ctx.principal.spaceId, input.id)),
+  setValuation: rowScoped(ACCOUNT_ROW, spaceOfAccount)
+    .meta({
+      rest: {
+        method: "PUT",
+        path: "/accounts/{id}/valuations/{date}",
+        summary: "Set the Valuation of an Account on a day",
+      },
+      mcp: {
+        tool: "accounts_set_valuation",
+        title: "Set the Valuation of an Account on a day",
+        description:
+          "States the balance of an Account at the end of a day, in minor units of its currency. A second Valuation on the same day replaces the first. The amount owed on a liability is positive. Only an Account that no Connection feeds takes one, and the date is never after asOf of accounts_valuations.",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "accounts.write",
+    })
+    .input(VALUATION_SET)
+    .output(VALUATION)
+    .mutation(async ({ ctx, input }) => {
+      const written = await setValuation(ctx.db, ctx.principal.spaceId, input);
+      if (!written.ok) throw doorError(written.refusal);
+      afterMutation(ctx, written.events);
+      return written.valuation;
     }),
 });

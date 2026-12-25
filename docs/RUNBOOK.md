@@ -120,6 +120,8 @@ bun tooling/auth/mint-user.ts --email <email> --platform-admin governance,suppor
 (cd apps/dashboard && bunx playwright test --grep @lane:spine)   # login.spec.ts on your lane stack
 ```
 
+Playwright refuses to start while `SUMDOOR_TODAY` is no calendar date in the shell or in the root `.env` (DS-162). A lane rendered before that line was in `.env.example` has none: add `SUMDOOR_TODAY=2026-10-31` to its `.env`.
+
 `mint-user.ts` works by default only on a lane stack that this worktree rendered, as `bun run seed` does. It reads `SUMDOOR_STACK_LANE`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the root `.env`. It refuses a `SUPABASE_URL` that is not `http://127.0.0.1:<[api] port>` of that render. So it never reaches the shared default stack, another lane or a hosted project unless `--hosted` is passed explicitly with `HOSTED_SUPABASE_URL` (`https://`, non-local, no embedded credentials) and `HOSTED_SUPABASE_SECRET_KEY` (plus `HOSTED_SUPABASE_DB_URL` and optional `HOSTED_SUPABASE_CA_FILE` when combined with `--platform-admin`).
 
 It creates the User through the Auth admin API with `email_confirm: true`, and the sign-up trigger creates the `public.users` row and the Space. With `--platform-admin <capabilities>` (comma-separated subset of `governance` and `support`), it also inserts the `private.platform_admin` row as the table owner and records a system write through `private.record_platform_operation` in the same transaction. Exit 0 prints `{"id":"<uuid>","email":"<email>"}` (plus `capabilities` and `auditId` when `--platform-admin` is given). Exit 1 names the GoTrue or database answer, for example `422 email_exists` for an email that has a User. Exit 2 prints the usage line or a refusal, and sends nothing. The User stays on the lane: `login.spec.ts` deletes each User that it mints, and `bun run reset` removes the others.
@@ -280,7 +282,16 @@ A Market opens bank connections when its `provider_routes` row is enabled, and a
 
 1. Open a `market-review` issue from the template.
 2. Collect gates a–h on it, each with its evidence; for FR, ES, IT or CA the Availability evidence also links the copy-locale release PR and counsel's approval of the legal texts in that locale (DZ-86, §i18n).
-3. Land any missing seeds (`country_profiles`, taxonomy, wrappers, `tax_rules`) through a B10 data PR.
+3. Land any missing seeds (`country_profiles`, taxonomy, wrappers, `tax_rules`) through a B10 data PR:
+   1. Edit the reference files in `packages/supabase/supabase/seed/reference/`. Never edit `seed/markets/*.sql` or a generated seed migration by hand.
+   2. Write a record that has no public source yet with `verified: false` and a `note`. Leave out the facts that no source states. The record generates no row. Add its name to the list in the test `name the records that generate no row` of `tooling/seed-reference.test.ts`, and remove the name when the record gets its source. Gate g reads the names that the command prints.
+   3. Keep the key of a record for life. A changed fact changes its row in place.
+   4. For an allowance that changes, add a record with the same `code` and a later `effective_from`. Give the old record its `effective_to`.
+   5. Give a wrapper that is closed to new contracts its `available_to`, and keep the record.
+   6. On a lane stack, run `bun run seed:generate <slug> <B<nn>/S<n>> <NN–NN>` with the Block and the band of the PR, for example `bun run seed:generate markets_ie B10/S6 30–32`. It writes `seed/markets/*.sql` and one migration `<version>_seed_<slug>.sql` in the minute decade of the stack lane.
+   7. Push the migration to the lane stack, then run `bun run test`. `tooling/seed-reference.test.ts` reds on drift, and `market_seeds.test.sql` holds the rows.
+   8. Regenerate after a merge of `main` that brings another generated seed migration. First delete the unmerged seed migration of the branch, because the newest one must hold all rows. Then run the command, `bun run reset` and `bun run seed`, because the lane stack already holds the deleted version. Do the same to change rows that the branch generated before.
+   9. To remove a record, write an idempotent migration by hand in the same PR, after the generated one. It deletes the row by its key. A wrapper or a global Category leaves only with a board decision.
 4. Run `platform.sync_institutions` for the country.
 5. Dry-run on a `preview` Supabase branch: `provider_routes_set` for the row, then `second-market.test.ts` green.
 6. In production, at AAL2: `sumdoor provider-routes set <CC> <provider> --consent-kind <uk90|eu180|plaid> --enable --review comonadhq/sumdoor#<n>`; read the confirm token's effect sentence and confirm (`superAdminProcedure('governance')`, scope `markets.admin`).
