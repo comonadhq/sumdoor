@@ -71,6 +71,7 @@ export function I18nClientProvider({
     <NextIntlClientProvider
       locale={locale}
       messages={messages}
+      timeZone="Etc/UTC"
       onError={handlers.onError}
       getMessageFallback={handlers.getMessageFallback}
     >

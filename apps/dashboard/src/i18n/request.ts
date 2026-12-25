@@ -29,6 +29,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
   return {
     locale,
     messages: enGB,
+    timeZone: "Etc/UTC",
     onError: handlers.onError,
     getMessageFallback: handlers.getMessageFallback,
   };
