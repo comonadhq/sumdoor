@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { CommandPage } from "@ui-sdk/react/command";
+import type * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -81,6 +83,99 @@ describe("CommandEmpty and SelectEmpty", () => {
       </CommandDialog>,
     );
     expect(markup).toContain('value="tesco"');
+  });
+
+  test("CommandDialog forwards pages, onQueryChange, and onPagesChange to Command", () => {
+    const pageMarkup = renderToStaticMarkup(
+      <CommandDialog
+        open
+        query=""
+        onQueryChange={() => {}}
+        pages={["shortcuts"]}
+        onPagesChange={() => {}}
+      >
+        <CommandList>
+          <CommandPage>
+            <CommandItem value="root">Root item</CommandItem>
+          </CommandPage>
+          <CommandPage value="shortcuts">
+            <CommandItem value="shortcut-row">Shortcut list</CommandItem>
+          </CommandPage>
+        </CommandList>
+      </CommandDialog>,
+    );
+    expect(pageMarkup).toContain("Shortcut list");
+    expect(pageMarkup).not.toContain("Root item");
+
+    const queries: string[] = [];
+    const pagesLog: string[][] = [];
+    let inputKeyDown: React.KeyboardEventHandler<HTMLInputElement> | undefined;
+    let itemClick: React.MouseEventHandler<HTMLDivElement> | undefined;
+
+    renderToStaticMarkup(
+      <CommandDialog
+        open
+        query="tesco"
+        onQueryChange={(next) => queries.push(next)}
+        pages={[]}
+        onPagesChange={(next) => pagesLog.push(next)}
+      >
+        <CommandInput
+          render={(props) => {
+            inputKeyDown = props.onKeyDown;
+            return <input {...props} />;
+          }}
+        />
+        <CommandList>
+          <CommandItem
+            value="open-shortcuts"
+            page="shortcuts"
+            render={(props) => {
+              itemClick = props.onClick;
+              return <div {...props} />;
+            }}
+          >
+            Shortcuts
+          </CommandItem>
+        </CommandList>
+      </CommandDialog>,
+    );
+
+    if (inputKeyDown === undefined || itemClick === undefined) {
+      throw new Error("expected CommandInput onKeyDown and CommandItem onClick handlers");
+    }
+
+    const esc = {
+      key: "Escape",
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+    };
+    Reflect.apply(inputKeyDown, undefined, [
+      {
+        nativeEvent: esc,
+        isDefaultPrevented: () => esc.defaultPrevented,
+        preventDefault: () => esc.preventDefault(),
+      },
+    ]);
+    expect(queries).toEqual([""]);
+
+    const click = {
+      type: "click",
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+    };
+    Reflect.apply(itemClick, undefined, [
+      {
+        nativeEvent: click,
+        isDefaultPrevented: () => click.defaultPrevented,
+        preventDefault: () => click.preventDefault(),
+      },
+    ]);
+    expect(pagesLog).toEqual([["shortcuts"]]);
   });
 
   test("CommandDialog forwards filter and status to Command", () => {
