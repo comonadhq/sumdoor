@@ -361,12 +361,18 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(sheet).toHaveCount(0);
     await expect(opener).toBeFocused();
 
+    const closed = Promise.withResolvers<void>();
+    await page.route(/\/trpc\/accounts\.list/, async (route) => {
+      await closed.promise;
+      await route.continue();
+    });
     await page.keyboard.press("Enter");
     await sheet.getByRole("switch", { name: "In use" }).click();
     await expect(sheet.getByRole("switch", { name: "In use" })).not.toBeChecked();
-    await expect(sheet.getByRole("switch", { name: "In use" })).toBeEnabled();
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    closed.resolve();
     await expect(rowOf(page, "Savings")).toContainText("Not in use");
     await expect(opener).toBeFocused();
   });

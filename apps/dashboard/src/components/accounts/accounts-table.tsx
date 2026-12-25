@@ -61,12 +61,13 @@ export function AccountsTable({
   const rows = useMemo(() => groupAccounts(accounts, wallets), [accounts, wallets]);
   const defaults = useMemo(() => accountsTableDefaults(places), [places]);
 
+  const trailingDigits = Math.max(
+    0,
+    ...accounts.map(({ current }) => balanceDigitsAfterUnits(current, format)),
+  );
+
   const columns = useMemo<ColumnDef<AccountListRow, unknown>[]>(() => {
     const kindNames = new Map(kinds.map(({ kind, name }) => [kind, name]));
-    const trailingDigits = Math.max(
-      0,
-      ...accounts.map(({ current }) => balanceDigitsAfterUnits(current, format)),
-    );
     const accountCell =
       (render: (account: Account) => React.ReactNode) =>
       ({ row }: { readonly row: { readonly original: AccountListRow } }) =>
@@ -165,7 +166,7 @@ export function AccountsTable({
         };
       }),
     ];
-  }, [accounts, format, kinds, onOpenAccount, places, t]);
+  }, [format, kinds, onOpenAccount, places, t, trailingDigits]);
 
   return (
     <DataTable
