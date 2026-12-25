@@ -42,6 +42,16 @@
         "DocsExcludedFails",
         "StatusAInternalFails"
       ]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "S612-RULE-SPLIT",
+      "modelRefs": [
+        "StatusAExcludedPasses",
+        "OtherCatalogueExcludedFails",
+        "DocsExcludedFails",
+        "StatusAInternalFails"
+      ]
     }
   ],
   "domain": {
@@ -73,7 +83,7 @@
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D7"
+        "decision": "D4"
       }
     ],
     "controls": {
@@ -93,7 +103,14 @@
     },
     "objects": [
       {
-        "name": "Rule",
+        "name": "string",
+        "link": {
+          "path": "tooling/docs-check/forbidden-words.ts",
+          "symbol": "string"
+        }
+      },
+      {
+        "name": "Rule[]",
         "link": {
           "path": "tooling/docs-check/forbidden-words.ts",
           "symbol": "Rule"
@@ -105,13 +122,20 @@
           "path": "tooling/docs-check/read.ts",
           "symbol": "Docs"
         }
+      },
+      {
+        "name": "string[]",
+        "link": {
+          "path": "tooling/docs-check/forbidden-words.ts",
+          "symbol": "string"
+        }
       }
     ],
     "arrows": [
       {
         "name": "parseRules",
-        "from": "Docs",
-        "to": "Rule",
+        "from": "string",
+        "to": "Rule[]",
         "link": {
           "path": "tooling/docs-check/forbidden-words.ts",
           "symbol": "parseRules"
@@ -121,7 +145,7 @@
       {
         "name": "checkForbiddenWords",
         "from": "Docs",
-        "to": "Rule",
+        "to": "string[]",
         "link": {
           "path": "tooling/docs-check/forbidden-words.ts",
           "symbol": "checkForbiddenWords"
@@ -203,32 +227,11 @@
           "path": "tooling/docs-check/forbidden-words.ts",
           "symbol": "checkForbiddenWords"
         },
-        "modelAction": "CheckStatusAExcluded"
-      },
-      {
-        "concrete": {
-          "path": "tooling/docs-check/forbidden-words.ts",
-          "symbol": "checkForbiddenWords"
-        },
-        "modelAction": "CheckLedgerExcluded"
-      },
-      {
-        "concrete": {
-          "path": "tooling/docs-check/forbidden-words.ts",
-          "symbol": "checkForbiddenWords"
-        },
-        "modelAction": "CheckDocsExcluded"
-      },
-      {
-        "concrete": {
-          "path": "tooling/docs-check/forbidden-words.ts",
-          "symbol": "checkForbiddenWords"
-        },
-        "modelAction": "CheckStatusAInternal"
+        "modelAction": "Check"
       }
     ],
     "omitted": [
-      "The model holds one file and one word. docs-check.test.ts proves the planted catalogues and the docs file.",
+      "The model holds one file and one word for each Check step. docs-check.test.ts proves the planted catalogues and the docs file.",
       "The scanner still skips code spans and the glossary forbidden-words section. This change does not alter that skip."
     ]
   },
@@ -236,7 +239,7 @@
     "module": "formal/s0-612-excluded-status/ExcludedStatus.tla",
     "config": "formal/s0-612-excluded-status/ExcludedStatus.cfg",
     "dependencies": [],
-    "bounds": ["One file, one word and one verdict for each of four checks."],
+    "bounds": ["One file, one word and one verdict for each Check of Exempt."],
     "fairness": [],
     "invariants": [
       "TypeOK",
@@ -249,17 +252,17 @@
   },
   "negative": {
     "file": "formal/s0-612-excluded-status/ExcludedStatus.tla",
-    "action": "CheckStatusAExcluded",
-    "original": "  /\\ verdict' = \"pass\"\n",
-    "replacement": "  /\\ verdict' = \"fail\"\n",
-    "defect": "A gate that still refuses Excluded in the Lane A status catalogue fails the status chip copy.",
+    "action": "Check",
+    "original": "       /\\ verdict' = IF f \\in Exempt[w] THEN \"pass\" ELSE \"fail\"\n",
+    "replacement": "       /\\ verdict' = IF f \\in (Exempt[w] \\cup {\"statusB\"}) THEN \"pass\" ELSE \"fail\"\n",
+    "defect": "An exemption that also covers statusB lets another status catalogue hold Excluded.",
     "expect": {
       "kind": "invariant",
-      "name": "StatusAExcludedPasses"
+      "name": "OtherCatalogueExcludedFails"
     }
   },
   "limits": [
-    "The finite model checks the four file and word verdicts. It does not run the TypeScript scanner.",
+    "The finite model checks Exempt over statusA, statusB, ledger and docs. It does not run the TypeScript scanner.",
     "docs-check.test.ts gives the implementation evidence for the glossary parse and the planted copy."
   ]
 }
