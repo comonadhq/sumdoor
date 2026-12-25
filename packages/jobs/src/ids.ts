@@ -2,7 +2,10 @@
 export const SPINE_TASK_IDS = ["fx.daily"] as const;
 
 /* ═══ Lane A — ledger & rhythm (ADR 0005 D1) ═════════════════════════════════════════════════ */
-export const LANE_A_TASK_IDS = [] as const;
+export const LANE_A_TASK_IDS = [
+  "ledger.snapshot_balances",
+  "ledger.snapshot_balances_daily",
+] as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
 export const LANE_B_TASK_IDS = [] as const;

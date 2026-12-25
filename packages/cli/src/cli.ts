@@ -143,6 +143,16 @@ function flagInput(
   return input;
 }
 
+function queryOf(fields: Readonly<Record<string, unknown>>): string {
+  const query = new URLSearchParams();
+  for (const [field, value] of Object.entries(fields)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      query.append(field, typeof item === "string" ? item : JSON.stringify(item));
+    }
+  }
+  return query.size === 0 ? "" : `?${query}`;
+}
+
 const PATH_FIELD = /\{([^}]+)\}/g;
 
 function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unknown>>) {
@@ -155,7 +165,7 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
     }
     return encodeURIComponent(value);
   });
-  if (door.method === "GET") return { path };
+  if (door.method === "GET") return { path: `${path}${queryOf(body)}` };
   if (Object.keys(body).length === 0) {
     throw new CliError(
       EXIT_CODES.USAGE,

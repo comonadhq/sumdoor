@@ -907,6 +907,36 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect(JSON.parse(formatOutput(rows, "json", false))).toEqual(rows);
   });
 
+  test("[control:B08-S3-CLI-TABLE] a list inside an answer is a table of its own, with each state's word and each column that a row has", () => {
+    const answer = {
+      state: "partial",
+      reason: "history_shallow",
+      data: {
+        date: "2026-09-15",
+        accounts: [
+          { accountId: "p", balance: { state: "not_available", reason: "history_shallow" } },
+          { accountId: "q", balance: { state: "ready", data: 700 }, source: "derived" },
+        ],
+      },
+    };
+    expect(formatOutput(answer, "table", false)).toBe(
+      [
+        "field      value          ",
+        "---------  ---------------",
+        "state      partial        ",
+        "reason     history_shallow",
+        "data.date  2026-09-15     ",
+        "",
+        "data.accounts",
+        "accountId  balance        source ",
+        "---------  -------------  -------",
+        "p          not_available  —      ",
+        "q          700            derived",
+        "",
+      ].join("\n"),
+    );
+  });
+
   test.each([
     [
       "keeps its fields on their own lines with no control character",

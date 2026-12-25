@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./accounts": "./src/accounts.ts",
+    "./balances": "./src/balances.ts",
     "./fingerprint": "./src/fingerprint.ts",
     "./money": "./src/money/index.ts"
   },

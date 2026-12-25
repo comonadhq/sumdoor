@@ -12,7 +12,9 @@
     "./translate": "./src/api/translate.ts",
     "./openapi.json": "./src/__snapshots__/openapi.json",
     "./jobs/context": "./src/services/jobs/context.ts",
-    "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts"
+    "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts",
+    "./jobs/snapshot-balances": "./src/services/ledger/jobs/snapshot-balances.ts",
+    "./jobs/snapshot-balances-daily": "./src/services/ledger/jobs/snapshot-balances-daily.ts"
   },
   "scripts": {
     "dev": "bun --watch src/index.ts",
@@ -44,6 +46,7 @@
   "devDependencies": {
     "@scalar/openapi-parser": "0.29.19",
     "@sumdoor/cli": "workspace:*",
+    "@sumdoor/supabase": "workspace:*",
     "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:"
   }

@@ -1,0 +1,643 @@
+import { afterAll, describe, expect, test } from "bun:test";
+
+import { accountBalancesDaily, accounts, transactions, valuations } from "@sumdoor/db/schema";
+import { snapshotKey } from "@sumdoor/ledger/balances";
+import { asc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+  asServiceRole,
+  mintUser,
+  openDatabase,
+  recordTriggers,
+  spaceIdOf,
+  withPinnedDay,
+} from "../../../__tests__/harness";
+import { asService } from "../../../api/roles";
+import type { JobLogEntry } from "../../jobs/context";
+import { createJobDispatcher } from "../../jobs/dispatch";
+import { run, SnapshotBalancesError, snapshotSpace } from "../jobs/snapshot-balances";
+import { revertValuation, setValuation, VALUATION_SET } from "../valuations";
+
+const START = "2026-10-01";
+const TODAY = "2026-10-05";
+const TASK = "ledger.snapshot_balances";
+const TOO_LARGE = Number.MAX_SAFE_INTEGER;
+
+const database = openDatabase();
+const { hooks } = recordTriggers();
+
+afterAll(() => database.$client.end());
+
+type AccountInput = Partial<typeof accounts.$inferInsert>;
+type FlowInput = Partial<typeof transactions.$inferInsert>;
+type DayInput = Partial<typeof accountBalancesDaily.$inferInsert>;
+
+type Space = {
+  readonly spaceId: string;
+  readonly logged: readonly JobLogEntry[];
+  readonly dispatcher: ReturnType<typeof createJobDispatcher>;
+  readonly open: (input?: AccountInput) => Promise<string>;
+  readonly change: (accountId: string, change: AccountInput) => Promise<void>;
+  readonly value: (accountId: string, date: string, valueMinor: number) => Promise<void>;
+  readonly flow: (
+    accountId: string,
+    date: string,
+    amountMinor: number,
+    row?: FlowInput,
+  ) => Promise<string>;
+  readonly hold: (
+    accountId: string,
+    date: string,
+    balanceMinor: number,
+    row: DayInput,
+  ) => Promise<void>;
+  readonly roll: (date?: string, idempotencyKey?: string) => Promise<unknown>;
+  readonly days: (accountId: string) => Promise<unknown[]>;
+  readonly current: (accountId: string) => Promise<number | null | undefined>;
+  readonly activities: () => Promise<z.output<typeof ACTIVITY>[]>;
+};
+
+const ACTIVITY = z.object({
+  band: z.string(),
+  priority: z.number(),
+  actor_kind: z.string(),
+  door: z.string(),
+  correlation_id: z.string(),
+  dedup_key: z.string(),
+  payload: z.unknown(),
+  undo: z.unknown(),
+});
+
+async function inSpace(work: (space: Space) => Promise<void>): Promise<void> {
+  const user = await mintUser(`snapshot-${crypto.randomUUID()}@sumdoor.localhost`);
+  try {
+    const spaceId = await spaceIdOf(database, user.id);
+    const logged: JobLogEntry[] = [];
+    const log = (entry: JobLogEntry) => void logged.push(entry);
+    const dispatcher = createJobDispatcher({
+      database,
+      env: { NODE_ENV: "test" },
+      logger: { info: log, error: log },
+    });
+    const write = <T>(run: Parameters<typeof asService<T>>[2]) =>
+      asService(database, "read write", run);
+    await work({
+      spaceId,
+      logged,
+      dispatcher,
+      open: async (input = {}) => {
+        const id = crypto.randomUUID();
+        await write((tx) =>
+          tx.insert(accounts).values({
+            id,
+            spaceId,
+            name: "Rolled",
+            kind: "savings",
+            classification: "asset",
+            currency: "GBP",
+            manual: true,
+            historyCompleteFrom: START,
+            ...input,
+          }),
+        );
+        return id;
+      },
+      change: async (accountId, change) => {
+        await write((tx) => tx.update(accounts).set(change).where(eq(accounts.id, accountId)));
+      },
+      value: async (accountId, date, valueMinor) => {
+        await write((tx) =>
+          tx.insert(valuations).values({
+            spaceId,
+            accountId,
+            date,
+            valueMinor,
+            currency: "GBP",
+            kind: "current_anchor",
+          }),
+        );
+      },
+      flow: async (accountId, bookedDate, amountMinor, row = {}) => {
+        const id = crypto.randomUUID();
+        await write((tx) =>
+          tx.insert(transactions).values({
+            id,
+            spaceId,
+            accountId,
+            bookedDate,
+            amountMinor,
+            currency: "GBP",
+            status: "posted",
+            ...row,
+          }),
+        );
+        return id;
+      },
+      hold: async (accountId, date, balanceMinor, row) => {
+        await write((tx) =>
+          tx.insert(accountBalancesDaily).values({
+            spaceId,
+            accountId,
+            date,
+            balanceMinor,
+            currency: "GBP",
+            source: "derived",
+            ...row,
+          }),
+        );
+      },
+      roll: (date = TODAY, idempotencyKey) =>
+        dispatcher.dispatchNow(TASK, { spaceId, date }, idempotencyKey ? { idempotencyKey } : {}),
+      days: async (accountId) => {
+        const rows = await write((tx) =>
+          tx
+            .select()
+            .from(accountBalancesDaily)
+            .where(eq(accountBalancesDaily.accountId, accountId))
+            .orderBy(asc(accountBalancesDaily.date)),
+        );
+        return rows.map(({ date, balanceMinor, source }) => [date.slice(5), balanceMinor, source]);
+      },
+      current: async (accountId) => {
+        const [row] = await write((tx) =>
+          tx
+            .select({ current: accounts.currentMinor })
+            .from(accounts)
+            .where(eq(accounts.id, accountId)),
+        );
+        return row?.current;
+      },
+      activities: async () => {
+        const rows = await asServiceRole(
+          database,
+          sql`select band, priority, actor_kind, door, correlation_id, dedup_key, payload, undo
+            from public.activities where space_id = ${spaceId} and type = 'balances_snapshotted'
+            order by created_at`,
+        );
+        return rows.map((row) => ACTIVITY.parse(row));
+      },
+    });
+  } finally {
+    await user.drop();
+  }
+}
+
+const failureOf = async (run: Promise<unknown>): Promise<unknown> => {
+  try {
+    await run;
+  } catch (error) {
+    return error;
+  }
+  throw new Error("the run did not fail");
+};
+
+describe("one run of ledger.snapshot_balances", () => {
+  test("I7_balance_roll_forward: writes an asset and a liability from complete history to its date [control:B08-S3-RUN]", async () => {
+    await inSpace(async (space) => {
+      const asset = await space.open();
+      const card = await space.open({ kind: "credit_card", classification: "liability" });
+      const unknown = await space.open({ currency: "XXX" });
+      for (const accountId of [asset, card]) {
+        await space.value(accountId, "2026-10-02", 1_000);
+        await space.flow(accountId, "2026-10-02", -50);
+        await space.flow(accountId, "2026-10-06", -400, { authorizedDate: "2026-10-04" });
+        await space.flow(accountId, "2026-10-04", -7, { synthetic: true });
+        const kept = await space.flow(accountId, "2026-10-03", 0);
+        for (const hidden of [
+          { mergedIntoId: kept },
+          { supersededById: kept },
+          { removedAt: "2026-10-04T00:00:00Z" },
+          { status: "pending" as const },
+          { status: "excluded" as const },
+          { status: "needs_review" as const },
+        ]) {
+          await space.flow(accountId, "2026-10-03", 90_000, hidden);
+        }
+      }
+      await space.roll();
+      expect(await space.days(asset)).toEqual([
+        ["10-01", 1_050, "reverse_derived"],
+        ["10-02", 1_000, "valuation"],
+        ["10-03", 1_000, "derived"],
+        ["10-04", 593, "derived"],
+        ["10-05", 593, "derived"],
+      ]);
+      expect(await space.days(card)).toEqual([
+        ["10-01", 950, "reverse_derived"],
+        ["10-02", 1_000, "valuation"],
+        ["10-03", 1_000, "derived"],
+        ["10-04", 1_407, "derived"],
+        ["10-05", 1_407, "derived"],
+      ]);
+      expect(await space.days(unknown)).toEqual([]);
+      expect([await space.current(asset), await space.current(card)]).toEqual([593, 1_407]);
+    });
+  });
+
+  test("[control:B08-S3-IDEMPOTENT] writes nothing new under the same key, or over unchanged rows", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open();
+      await space.value(id, START, 10);
+      const versions = () =>
+        asServiceRole(
+          database,
+          sql`select date::text, xmin::text from public.account_balances_daily
+            where account_id = ${id} order by date`,
+        ).then((rows) => [...rows]);
+      await space.roll(TODAY, "one");
+      const written = await versions();
+      expect(written).toHaveLength(5);
+      expect(await space.roll(TODAY, "one")).toMatchObject({ deduplicated: true });
+      await space.roll(TODAY, "two");
+      await space.roll();
+      expect(await versions()).toEqual(written);
+      expect(await space.activities()).toHaveLength(1);
+    });
+  });
+
+  test("keeps each provider and adjustment row, and writes a valuation row only where neither stands", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open();
+      await space.value(id, "2026-10-01", 100);
+      await space.value(id, "2026-10-02", 200);
+      await space.hold(id, "2026-10-02", 222, { source: "provider" });
+      await space.hold(id, "2026-10-04", 444, { source: "adjustment" });
+      await space.roll();
+      expect(await space.days(id)).toEqual([
+        ["10-01", 100, "valuation"],
+        ["10-02", 222, "provider"],
+        ["10-03", 222, "derived"],
+        ["10-04", 444, "adjustment"],
+        ["10-05", 444, "derived"],
+      ]);
+      expect(await space.current(id)).toBe(200);
+    });
+  });
+
+  test("[control:B08-S3-CURRENT-ONLY] derives backwards from the current balance of an Account with no Valuation, and leaves that balance", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open({ currentMinor: 500, historyCompleteFrom: "2026-10-03" });
+      await space.flow(id, "2026-10-04", 20);
+      await space.roll();
+      expect(await space.days(id)).toEqual([
+        ["10-03", 480, "reverse_derived"],
+        ["10-04", 500, "reverse_derived"],
+        ["10-05", 500, "reverse_derived"],
+      ]);
+      expect(await space.current(id)).toBe(500);
+    });
+  });
+
+  test("[control:B08-S3-FED] writes the current balance of an Account that a Connection feeds as its provider day, and never changes it", async () => {
+    await inSpace(async (space) => {
+      const fed = { connectionId: crypto.randomUUID(), manual: false };
+      const id = await space.open({ ...fed, currentMinor: 900, historyCompleteFrom: "2026-10-04" });
+      const unread = await space.open(fed);
+      await space.value(id, "2026-10-04", 1);
+      await space.roll();
+      expect(await space.days(id)).toEqual([
+        ["10-04", 1, "valuation"],
+        ["10-05", 900, "provider"],
+      ]);
+      expect(await space.days(unread)).toEqual([]);
+      expect([await space.current(id), await space.current(unread)]).toEqual([900, null]);
+    });
+  });
+
+  test("gives an Account with no anchor no Daily balance", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open();
+      await space.flow(id, START, 5);
+      await space.roll();
+      expect(await space.days(id)).toEqual([]);
+      expect(await space.activities()).toEqual([]);
+    });
+  });
+
+  test("[control:B08-S3-HISTORY-MOVED] sets the current balance to null and leaves no Daily balance when the only Valuation is before complete history", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open({ manual: false, historyCompleteFrom: null });
+      await space.value(id, "2026-10-01", 100);
+      await space.roll();
+      expect(await space.current(id)).toBe(100);
+      expect(await space.days(id)).toHaveLength(5);
+      await space.change(id, { historyCompleteFrom: "2026-10-03" });
+      await space.roll();
+      expect(await space.current(id)).toBeNull();
+      expect(await space.days(id)).toEqual([]);
+    });
+  });
+
+  test("[control:B08-S3-UNDONE] leaves no rolled day after the inverse of the only Valuation, and keeps the reported ones", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open({ historyCompleteFrom: null });
+      await withPinnedDay(TODAY, async () => {
+        const undo = await asService(database, "read write", async (tx) => {
+          const input = VALUATION_SET.parse({
+            id,
+            date: "2026-10-01",
+            value: { amountMinor: 100, currency: "GBP" },
+            kind: "opening_anchor",
+          });
+          const written = await setValuation(tx, space.spaceId, input, hooks);
+          return written.ok ? written.events[0]?.undo : null;
+        });
+        await space.roll();
+        expect(await space.days(id)).toHaveLength(5);
+        await asService(database, "read write", (tx) =>
+          revertValuation(tx, space.spaceId, undo, hooks),
+        );
+      });
+      await space.roll();
+      expect(await space.current(id)).toBeNull();
+      expect(await space.days(id)).toEqual([]);
+
+      await space.value(id, "2026-10-01", 100);
+      await space.roll();
+      await space.change(id, { historyCompleteFrom: "2026-10-01" });
+      await asServiceRole(
+        database,
+        sql`update public.account_balances_daily set source =
+            case when date = '2026-10-02' then 'provider' else 'adjustment' end
+          where account_id = ${id} and date in ('2026-10-02', '2026-10-03')`,
+      );
+      await asServiceRole(database, sql`delete from public.valuations where account_id = ${id}`);
+      await space.change(id, { currentMinor: null });
+      await space.roll();
+      expect(await space.days(id)).toEqual([
+        ["10-01", 100, "reverse_derived"],
+        ["10-02", 100, "provider"],
+        ["10-03", 100, "adjustment"],
+        ["10-04", 100, "derived"],
+        ["10-05", 100, "derived"],
+      ]);
+    });
+  });
+
+  test("[control:B08-S3-DISABLED] keeps the rows of a disabled Account, sets its current balance, and rolls the days it missed once it is enabled", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open();
+      await space.value(id, START, 100);
+      await space.roll("2026-10-02");
+      const before = await space.days(id);
+      await space.change(id, { enabled: false });
+      await space.flow(id, "2026-10-02", 11);
+      await space.roll();
+      expect(await space.days(id)).toEqual(before);
+      expect(await space.current(id)).toBe(111);
+      await space.change(id, { enabled: true });
+      await space.roll();
+      expect((await space.days(id)).slice(1)).toEqual([
+        ["10-02", 111, "derived"],
+        ["10-03", 111, "derived"],
+        ["10-04", 111, "derived"],
+        ["10-05", 111, "derived"],
+      ]);
+    });
+  });
+});
+
+describe("a run with a date before the latest day that the Space holds", () => {
+  test("[control:B08-S3-OUT-OF-ORDER] rolls to that latest day, so it deletes no later day and the current balance never goes back", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open({ historyCompleteFrom: "2026-10-30" });
+      await space.value(id, "2026-10-30", 100);
+      await space.flow(id, "2026-11-02", 30);
+      await space.roll("2026-11-03");
+      const rolled = [
+        ["10-30", 100, "valuation"],
+        ["10-31", 100, "derived"],
+        ["11-01", 100, "derived"],
+        ["11-02", 130, "derived"],
+        ["11-03", 130, "derived"],
+      ];
+      expect(await space.days(id)).toEqual(rolled);
+      await space.roll("2026-10-31");
+      expect(await space.days(id)).toEqual(rolled);
+      expect(await space.current(id)).toBe(130);
+      expect(await space.activities()).toHaveLength(1);
+
+      await space.flow(id, "2026-10-31", 5);
+      await space.roll("2026-10-31");
+      expect(await space.days(id)).toEqual([
+        ["10-30", 100, "valuation"],
+        ["10-31", 105, "derived"],
+        ["11-01", 105, "derived"],
+        ["11-02", 135, "derived"],
+        ["11-03", 135, "derived"],
+      ]);
+      expect(await space.current(id)).toBe(135);
+      const [, second] = await space.activities();
+      expect(second?.payload).toMatchObject({ date: "2026-10-31" });
+    });
+  });
+
+  test("rolls to a Valuation that is later than its date, so the current balance is that of the latest one", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open({ historyCompleteFrom: "2026-10-31" });
+      await space.value(id, "2026-10-31", 100);
+      await space.value(id, "2026-11-01", 250);
+      await space.roll("2026-10-31");
+      expect(await space.current(id)).toBe(250);
+      expect(await space.days(id)).toEqual([
+        ["10-31", 100, "valuation"],
+        ["11-01", 250, "valuation"],
+      ]);
+    });
+  });
+});
+
+describe("the event of a run", () => {
+  test("[control:B08-S3-EVENT] is one audit Activity of the system that names only the Accounts the run wrote", async () => {
+    await inSpace(async (space) => {
+      const { spaceId } = space;
+      const id = await space.open();
+      const untouched = await space.open();
+      await space.value(id, START, 10);
+      await space.value(untouched, START, 10);
+      await space.roll(TODAY, "first");
+      await space.flow(id, TODAY, 1);
+      const key = snapshotKey(spaceId, "second");
+      await space.roll(TODAY, key);
+      await space.roll(TODAY, key);
+
+      const [first, second, ...rest] = await space.activities();
+      expect(rest).toEqual([]);
+      expect(first?.payload).toEqual({
+        accountIds: [id, untouched].sort(),
+        date: TODAY,
+        adjustments: [],
+      });
+      expect(second).toEqual({
+        band: "audit",
+        priority: 4,
+        actor_kind: "system",
+        door: "job",
+        correlation_id: `inline:${key}`,
+        dedup_key: `${spaceId}:${TODAY}:${encodeURIComponent(`inline:${key}`)}`,
+        payload: { accountIds: [id], date: TODAY, adjustments: [] },
+        undo: null,
+      });
+    });
+  });
+
+  test("a run that only deletes Daily balances leaves one too", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open();
+      await space.hold(id, TODAY, 5, { source: "derived" });
+      await space.roll();
+      expect(await space.days(id)).toEqual([]);
+      expect(await space.activities()).toMatchObject([{ payload: { accountIds: [id] } }]);
+    });
+  });
+});
+
+describe("a run that fails", () => {
+  test("[control:B08-S3-FAILED-RUN] keeps the earlier rows, names ids and a code only, and a run started again rolls the Space", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open();
+      const broken = await space.open();
+      await space.value(id, START, 654_321);
+      await space.roll("2026-10-02");
+      const before = await space.days(id);
+      await space.value(broken, START, TOO_LARGE);
+      const flow = await space.flow(broken, "2026-10-02", 7_654_321);
+
+      const key = snapshotKey(space.spaceId, "write");
+      const error = await failureOf(space.roll(TODAY, key));
+      expect(error).toBeInstanceOf(SnapshotBalancesError);
+      expect(String(error)).toBe(
+        `SnapshotBalancesError: ledger.snapshot_balances failed for Space ${space.spaceId} [out_of_range]`,
+      );
+      expect(error).not.toHaveProperty("cause");
+      expect(space.logged.at(-1)).toEqual({
+        event: "ledger.snapshot_balances.failed",
+        ids: { spaceId: space.spaceId, date: TODAY, code: "out_of_range" },
+      });
+      expect(await space.days(id)).toEqual(before);
+      expect(await space.activities()).toHaveLength(1);
+
+      await asServiceRole(database, sql`delete from public.transactions where id = ${flow}`);
+      expect(await space.roll(TODAY, key)).toMatchObject({ deduplicated: false });
+      expect(await space.days(id)).toHaveLength(5);
+      expect(await space.days(broken)).toHaveLength(5);
+      expect(JSON.stringify(space.logged)).not.toMatch(/654321|9007199254740991|GBP|Rolled/);
+    });
+  });
+
+  test("[control:B08-S3-DATABASE-ERROR] on a database error reports its SQLSTATE and none of the values of the statement", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open();
+      await space.value(id, START, 7_654_321);
+      const error = await failureOf(
+        asService(database, "read write", async (tx) => {
+          await tx.execute(sql`set local transaction read only`);
+          await run(
+            { spaceId: space.spaceId, date: TODAY },
+            {
+              db: tx,
+              recordEvents: () => {},
+              callApi: async () => null,
+              log: { info: () => {}, error: () => {} },
+              signal: new AbortController().signal,
+              triggerTask: async (taskId) => ({ mode: "inline", runId: "none", taskId }),
+              triggerChildrenAndWait: async () => ({ outcomes: [], failedEntityIds: [] }),
+            },
+          );
+        }),
+      );
+      expect(String(error)).toBe(
+        `SnapshotBalancesError: ledger.snapshot_balances failed for Space ${space.spaceId} [25006]`,
+      );
+      expect(JSON.stringify(error)).not.toContain("7654321");
+    });
+  });
+});
+
+describe("two runs of one Space at once", () => {
+  test("[control:B08-S3-SERIAL] the second waits for the first and sees its writes", async () => {
+    await inSpace(async (space) => {
+      const id = await space.open();
+      await space.value(id, START, 100);
+      const order: string[] = [];
+      const firstHolds = Promise.withResolvers<void>();
+      const first = asService(database, "read write", async (tx) => {
+        await snapshotSpace(tx, space.spaceId, TODAY);
+        firstHolds.resolve();
+        await Bun.sleep(150);
+        order.push("first ends");
+      });
+      await firstHolds.promise;
+      const second = space.roll().then(() => order.push("second ends"));
+      await Promise.all([first, second]);
+      expect(order).toEqual(["first ends", "second ends"]);
+      expect(await space.days(id)).toHaveLength(5);
+      expect(await space.activities()).toEqual([]);
+    });
+  });
+});
+
+test("[control:B08-S3-BURST] a burst of 20 writes on one Space starts 20 runs, drops none and leaves the Daily balances of the last write", async () => {
+  await inSpace(async (space) => {
+    const id = await space.open();
+    await space.value(id, START, 0);
+    await Promise.all(
+      Array.from({ length: 20 }, async (_, at) => {
+        await space.flow(id, "2026-10-02", 2 ** at);
+        await space.roll(TODAY, snapshotKey(space.spaceId, `burst-${at}`));
+      }),
+    );
+    const completed = space.logged.filter(
+      ({ event }) => event === "ledger.snapshot_balances.completed",
+    );
+    expect(completed).toHaveLength(20);
+    expect(await space.current(id)).toBe(2 ** 20 - 1);
+    expect((await space.days(id)).at(-1)).toEqual(["10-05", 2 ** 20 - 1, "derived"]);
+  });
+});
+
+describe("ledger.snapshot_balances_daily", () => {
+  test("[control:B08-S3-CRON] starts one run for each Space on the UTC day, isolates the Space that fails and names its id", async () => {
+    await inSpace(async (good) => {
+      await inSpace(async (bad) => {
+        const day = "2026-10-31";
+        const id = await good.open({ historyCompleteFrom: day });
+        await good.value(id, day, 3);
+        const broken = await bad.open({ historyCompleteFrom: "2026-10-30" });
+        await bad.value(broken, "2026-10-30", TOO_LARGE);
+        await bad.flow(broken, day, 1);
+
+        const daily = () =>
+          withPinnedDay(day, () =>
+            good.dispatcher.dispatchNow("ledger.snapshot_balances_daily", {}),
+          );
+        const error = await failureOf(daily());
+        expect(String(error)).toBe(
+          `ChildWaitFailureError: Child runs failed for entities: ${bad.spaceId}`,
+        );
+        expect(good.logged).toContainEqual({
+          event: "ledger.snapshot_balances_daily.space_failed",
+          ids: { spaceId: bad.spaceId, date: day },
+        });
+        expect(await good.days(id)).toEqual([["10-31", 3, "valuation"]]);
+        expect(await good.activities()).toMatchObject([
+          { correlation_id: `inline:ledger.snapshot_balances:${good.spaceId}:${day}` },
+        ]);
+        expect(await bad.days(broken)).toEqual([]);
+
+        await asServiceRole(
+          database,
+          sql`delete from public.transactions where account_id = ${broken}`,
+        );
+        await daily();
+        expect(await bad.days(broken)).toHaveLength(2);
+        const completed = good.logged.filter(
+          ({ event, ids }) =>
+            event === "ledger.snapshot_balances.completed" && ids?.spaceId === good.spaceId,
+        );
+        expect(completed).toHaveLength(1);
+      });
+    });
+  });
+});

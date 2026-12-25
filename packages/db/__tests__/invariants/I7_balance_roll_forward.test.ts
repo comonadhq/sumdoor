@@ -8,6 +8,7 @@ import {
   listAccounts,
   updateAccount,
 } from "../../src/queries/accounts";
+import { listDailyFlows } from "../../src/queries/balances";
 import type { Db } from "../../src/queries/db";
 import {
   getTransactionById,
@@ -123,6 +124,45 @@ describe("I7_balance_roll_forward", () => {
         [-700, null, null],
         [-700, null, null],
         [-700, null, null],
+      ]);
+    });
+  });
+
+  test("a day's flows are the posted Transactions on their Effective date, synthetic ones among them [control:B08-S3-FLOWS]", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      const unknown = { currentMinor: null, availableMinor: null, creditLimitMinor: null };
+      const accountId = await accountHolding(tx, "asset", unknown);
+      const row = {
+        spaceId,
+        accountId,
+        currency: "GBP",
+        bookedDate: "2026-05-04",
+        status: "posted" as const,
+      };
+      const winner = { ...row, id: crypto.randomUUID(), amountMinor: -1 };
+      await tx
+        .insert(transactions)
+        .values([
+          winner,
+          { ...row, amountMinor: -20, synthetic: true },
+          { ...row, amountMinor: -300, bookedDate: "2026-05-06", authorizedDate: "2026-05-04" },
+          { ...row, amountMinor: 4_000, bookedDate: "2026-05-05" },
+          { ...row, amountMinor: 50_000, bookedDate: "2026-05-08" },
+          { ...row, amountMinor: 600_000, status: "pending" },
+          { ...row, amountMinor: 600_000, status: "excluded" },
+          { ...row, amountMinor: 600_000, status: "needs_review" },
+          { ...row, amountMinor: 600_000, mergedIntoId: winner.id },
+          { ...row, amountMinor: 600_000, supersededById: winner.id },
+          { ...row, amountMinor: 600_000, removedAt: "2026-05-05T00:00:00Z" },
+        ]);
+      const flows = (await listDailyFlows(tx, spaceId, "2026-05-07"))
+        .filter((flow) => flow.accountId === accountId)
+        .map(({ date, amountMinor }) => [date, amountMinor])
+        .sort();
+      expect(flows).toEqual([
+        ["2026-05-04", -321],
+        ["2026-05-05", 4_000],
       ]);
     });
   });
