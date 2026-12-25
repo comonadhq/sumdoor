@@ -1,4 +1,4 @@
--- Context: Access · Platform · Block: B02 · Band: 00–09 (spine)
+-- Context: Access · Platform · Block: B02 · Band: 90–99 (spine)
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
