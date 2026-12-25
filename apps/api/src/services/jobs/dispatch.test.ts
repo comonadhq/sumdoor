@@ -55,6 +55,21 @@ afterAll(async () => {
   await database.$client.end({ timeout: 1 });
 });
 
+async function waitUntilQueuedForAdvisoryLock(backendPid: number): Promise<void> {
+  const timeoutMs = 3000;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const [row] = await database.execute(sql`
+      select exists (
+        select 1 from pg_locks
+        where pid = ${backendPid} and locktype = 'advisory' and not granted
+      ) as queued
+    `);
+    if (row?.queued === true) return;
+  }
+  throw new Error(`backend ${backendPid} queued for no advisory lock within ${timeoutMs} ms`);
+}
+
 describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, idempotency, and child wait (ADR 0005 D1–D4, T30)", () => {
   test("publishes inline idempotency policy explicitly (B12 Open question 45)", () => {
     expect(INLINE_IDEMPOTENCY_POLICY).toBe("in_memory_per_dispatcher");
@@ -930,14 +945,21 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
 
       await phase2LockHeld;
 
+      const apiLockRequested = Promise.withResolvers<number>();
       const apiCallbackPromise = apiPool.transaction(async (tx) => {
+        const [backend] = await tx.execute(sql`select pg_backend_pid() as pid`);
+        const backendPid = z.number().int().parse(backend?.pid);
         events.push("api:waiting_for_lock");
+        apiLockRequested.resolve(backendPid);
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
         events.push("api:acquired_after_commit");
       });
 
-      await Bun.sleep(40);
-      allowPhase2Finish?.();
+      try {
+        await waitUntilQueuedForAdvisoryLock(await apiLockRequested.promise);
+      } finally {
+        allowPhase2Finish?.();
+      }
       await Promise.all([jobPromise, apiCallbackPromise]);
 
       expect(callApiCountDuringPhase2).toBe(0);
