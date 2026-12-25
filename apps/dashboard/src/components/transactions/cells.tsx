@@ -168,7 +168,7 @@ export function SignalsCell({
   const isWashed = variant === "warning";
   return (
     <span data-slot="transaction-signals" className="flex items-center gap-2">
-      <span className={cn("inline-flex", isWashed && "-ml-2")}>
+      <span className={cn("inline-flex", isWashed && "-mx-2")}>
         <StatusChip word={t(key)} variant={variant} tone="quiet" />
       </span>
       <PlaceSlot
