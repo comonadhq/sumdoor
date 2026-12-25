@@ -1,8 +1,6 @@
 import { TASK_PAYLOADS, type TaskId, type TaskTransactionMode } from "@sumdoor/jobs";
 
 import { runFxDaily } from "../fx/jobs/daily";
-import { run as snapshotBalances } from "../ledger/jobs/snapshot-balances";
-import { run as snapshotBalancesDaily } from "../ledger/jobs/snapshot-balances-daily";
 import type { AmbientJobContext, ExplicitJobContext } from "./context";
 
 export type AmbientInlineBody<Output = unknown> = {
@@ -31,6 +29,9 @@ const SPINE_INLINE_BODIES = {
 } as const;
 
 /* ═══ Lane A — ledger & rhythm (ADR 0005 D1) ═════════════════════════════════════════════════ */
+import { run as snapshotBalances } from "../ledger/jobs/snapshot-balances";
+import { run as snapshotBalancesDaily } from "../ledger/jobs/snapshot-balances-daily";
+
 const LANE_A_INLINE_BODIES = {
   "ledger.snapshot_balances": {
     transactionMode: "ambient",
