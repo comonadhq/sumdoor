@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { run as recomputeAccount } from "@sumdoor/api/jobs/recompute-base-account";
-import { createDatabase, type Database } from "@sumdoor/db";
+import {
+  createDatabase,
+  type Database,
+  fxRateFromDriver,
+  minorUnitsFromDriver,
+  safeIntegerFromDriver,
+} from "@sumdoor/db";
 import { createAccount } from "@sumdoor/db/queries/accounts";
 import { lifecycleHooks } from "@trigger.dev/core/v3";
 import { parseError } from "@trigger.dev/core/v3/errors";
@@ -69,6 +75,13 @@ async function withOpenRun(work: (run: OpenRun) => Promise<void>): Promise<void>
   }
 }
 
+const RUN_DATA_DEPS = {
+  correlationId: "run_data",
+  apiInternalUrl: "https://api.sumdoor.com",
+  internalApiKey: "secret-internal-key",
+  signal: new AbortController().signal,
+} as const;
+
 async function statusOf(runId: string): Promise<unknown> {
   const [row] = await owner.execute(
     sql`select status from public.base_currency_runs where id = ${runId}`,
@@ -120,13 +133,7 @@ describe("ledger.recompute_base on Trigger (ADR 0005 D1, D2)", () => {
       let reported: unknown;
       await owner.transaction(async (tx) => {
         await tx.execute(sql`select code from public.currencies where code = 'EUR' for update`);
-        const deps = {
-          databaseUrl: url.toString(),
-          correlationId: "run_data",
-          apiInternalUrl: "https://api.sumdoor.com",
-          internalApiKey: "secret-internal-key",
-          signal: new AbortController().signal,
-        };
+        const deps = { ...RUN_DATA_DEPS, databaseUrl: url.toString() };
         await runTriggerExplicitBody(deps, async (ctx) => {
           try {
             await recomputeAccount({ runId, accountId }, ctx);
@@ -146,4 +153,30 @@ describe("ledger.recompute_base on Trigger (ADR 0005 D1, D2)", () => {
       );
     });
   }, 20_000);
+
+  test.each<[string, () => unknown, string]>([
+    ["MinorUnitsError", () => minorUnitsFromDriver("9007199254740993"), "9007199254740993"],
+    ["SafeIntegerError", () => safeIntegerFromDriver("9007199254740995"), "9007199254740995"],
+    ["FxRateError", () => fxRateFromDriver(1.1993283761), "1.1993283761"],
+  ])(
+    "[control:B12-S3-RUN-DATA] a %s, alone or below another error, reports its class and not its value",
+    async (name, refuse, value) => {
+      const deps = { ...RUN_DATA_DEPS, databaseUrl: databaseUrlAs("sumdoor_jobs").toString() };
+      const thrownBy = (body: () => Promise<unknown>) =>
+        body().then(
+          () => null,
+          (error: unknown) => error,
+        );
+      const raw = await thrownBy(async () => refuse());
+      expect(JSON.stringify(parseError(raw))).toContain(value);
+      for (const failure of [raw, new Error("step", { cause: raw })]) {
+        const reported = await thrownBy(() =>
+          runTriggerExplicitBody(deps, () => Promise.reject(failure)),
+        );
+        expect(JSON.stringify(parseError(reported))).not.toContain(value);
+        expect(String(reported)).toBe(`RefusedValueError: RefusedValueError [${name}]`);
+        expect(reported).not.toHaveProperty("cause");
+      }
+    },
+  );
 });
