@@ -97,6 +97,7 @@ jobs:
               - 'apps/jobs/**'
               - 'apps/api/src/services/**'
               - 'packages/cache/**'
+              - 'packages/cli/**'
               - 'packages/db/**'
               - 'packages/health/**'
               - 'packages/jobs/**'
@@ -111,6 +112,7 @@ jobs:
             api:
               - 'apps/api/**'
               - 'packages/cache/**'
+              - 'packages/cli/**'
               - 'packages/db/**'
               - 'packages/health/**'
               - 'packages/jobs/**'
@@ -126,6 +128,7 @@ jobs:
             dashboard:
               - 'apps/dashboard/**'
               - 'packages/cache/**'
+              - 'packages/cli/**'
               - 'packages/db/**'
               - 'packages/health/**'
               - 'packages/i18n/**'
