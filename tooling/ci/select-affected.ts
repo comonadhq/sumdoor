@@ -86,6 +86,7 @@ export const REPO_INVARIANT_TESTS = [
   "packages/ui/src/lib/raw-palette.test.ts",
   "tooling/b03-preservation.test.ts",
   "tooling/boundaries.test.ts",
+  "tooling/ci/deploy-filters.test.ts",
   "tooling/conflict-markers.test.ts",
   "tooling/docs-check.test.ts",
   "tooling/lint/chart-islands.test.ts",

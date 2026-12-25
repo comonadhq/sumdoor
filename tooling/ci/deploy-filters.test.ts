@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 import {
   type DeployPipelineInput,
@@ -68,7 +68,18 @@ function readTransitivePackageDirs(): Readonly<Record<DeployTarget, readonly str
   };
 }
 
-function readCurrentDeployInput(): DeployPipelineInput {
+async function readTriggerBundleAppFiles(): Promise<readonly string[]> {
+  const entrypoints = [...new Bun.Glob("apps/jobs/src/tasks/**/*.ts").scanSync({ cwd: ROOT })]
+    .filter((file) => !file.endsWith(".test.ts"))
+    .map((file) => join(ROOT, file));
+  const { metafile } = await Bun.build({ entrypoints, target: "node", metafile: true });
+  return Object.keys(metafile?.inputs ?? {})
+    .map((file) => relative(ROOT, resolve(file)))
+    .filter((file) => file.startsWith("apps/"))
+    .sort();
+}
+
+async function readCurrentDeployInput(): Promise<DeployPipelineInput> {
   const workflowRaw = readFileSync(join(ROOT, ".github/workflows/production.yml"), "utf8");
   const parsed: unknown = Bun.YAML.parse(workflowRaw);
   const workflow = isRecord(parsed) ? parsed : {};
@@ -110,6 +121,7 @@ function readCurrentDeployInput(): DeployPipelineInput {
       docs: readPatterns("docs"),
     },
     transitivePackageDirs: readTransitivePackageDirs(),
+    triggerBundleAppFiles: await readTriggerBundleAppFiles(),
     gatesWaitsForCheck,
     websiteNeeds: asNeeds(jobOf("deploy-website").needs),
     docsNeeds: asNeeds(jobOf("deploy-docs").needs),
@@ -120,13 +132,13 @@ function readCurrentDeployInput(): DeployPipelineInput {
 }
 
 describe("production deploy pipeline graph and caching", () => {
-  test("[control:CI-DEPLOY-GRAPH] production.yml filters cover every transitive package dependency without over-triggering static sites", () => {
-    const input = readCurrentDeployInput();
+  test("[control:CI-DEPLOY-GRAPH] production.yml filters cover every transitive package dependency without over-triggering static sites", async () => {
+    const input = await readCurrentDeployInput();
     expect(verifyDeployPipeline(input)).toEqual({ ok: true, checkedTargets: 5 });
   });
 
-  test("[control:CI-DEPLOY-WAIT] refuses missing transitive dependencies, broad wildcards, blocking static sites on API, or missing BuildKit cache", () => {
-    const base = readCurrentDeployInput();
+  test("[control:CI-DEPLOY-WAIT] refuses missing transitive dependencies, broad wildcards, blocking static sites on API, or missing BuildKit cache", async () => {
+    const base = await readCurrentDeployInput();
 
     const missingDep = verifyDeployPipeline({
       ...base,
@@ -165,6 +177,21 @@ describe("production deploy pipeline graph and caching", () => {
       dockerfileText: "RUN turbo prune @sumdoor/api --docker\nRUN bun install --frozen-lockfile",
     });
     expect(noBuildKit.ok).toBe(false);
+  });
+
+  test("[control:T31-TRIGGER-INPUTS] refuses a trigger filter that misses the clock which the Trigger bundle holds", async () => {
+    const base = await readCurrentDeployInput();
+    const clock = "apps/api/src/api/today.ts";
+    expect(base.triggerBundleAppFiles).toContain(clock);
+    expect(
+      verifyDeployPipeline({
+        ...base,
+        filters: {
+          ...base.filters,
+          trigger: base.filters.trigger.filter((pattern) => pattern !== clock),
+        },
+      }),
+    ).toEqual({ ok: false, violations: [`trigger filter misses bundled file ${clock}`] });
   });
 
   test("[control:CI-DEPLOY-DOCKER] apps/api/Dockerfile keeps turbo prune and BuildKit cache mount", () => {

@@ -95,6 +95,9 @@ jobs:
               - '.github/workflows/production.yml'
             trigger:
               - 'apps/jobs/**'
+              - 'apps/api/src/api/roles.ts'
+              - 'apps/api/src/api/today.ts'
+              - 'apps/api/src/logger.ts'
               - 'apps/api/src/services/**'
               - 'packages/cache/**'
               - 'packages/db/**'

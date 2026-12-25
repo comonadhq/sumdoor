@@ -99,6 +99,26 @@
       "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
+      "path": "tooling/ci/deploy-filters.ts",
+      "obligation": "T31-TRIGGER-INPUTS",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "T31-TRIGGER-INPUTS",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/ci/deploy-filters.test.ts",
+      "obligation": "T31-TRIGGER-INPUTS",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "formal/ci-deploy/spec-drift.json",
+      "obligation": "T31-TRIGGER-INPUTS",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
       "path": "tooling/ci/pinned-day.test.ts",
       "obligation": "T31-PINNED-DAY",
       "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
@@ -229,7 +249,8 @@
         "T31-TIME-ZONE",
         "T31-PINNED-DAY",
         "T31-HOSTED-UNPINNED",
-        "T31-ONE-CLOCK"
+        "T31-ONE-CLOCK",
+        "T31-TRIGGER-INPUTS"
       ]
     }
   },
