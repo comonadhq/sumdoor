@@ -84,6 +84,13 @@
     "scope": "profile.write"
   },
   {
+    "operationId": "reports.netWorth",
+    "command": "reports net-worth",
+    "method": "GET",
+    "path": "/reports/net-worth",
+    "scope": "reports.read"
+  },
+  {
     "operationId": "wallets.list",
     "command": "wallets list",
     "method": "GET",

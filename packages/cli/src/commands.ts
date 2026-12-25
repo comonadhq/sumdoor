@@ -109,6 +109,13 @@ export const CLI_COMMANDS = [
     path: "/wallets",
     scope: "accounts.write",
   },
+  {
+    operationId: "reports.netWorth",
+    command: "reports net-worth",
+    method: "GET",
+    path: "/reports/net-worth",
+    scope: "reports.read",
+  },
 
   /* ═══ Lane B — connections & budgets (ADR 0006 D8) ══════════════════════════════════════════ */
 

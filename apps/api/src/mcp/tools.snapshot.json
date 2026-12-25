@@ -458,5 +458,29 @@
     "confirm": false,
     "scope": "accounts.write",
     "operationId": "wallets.upsert"
+  },
+  {
+    "name": "reports_net_worth",
+    "title": "Read the net worth of the Space",
+    "description": "Adds the current balance of every enabled asset Account, subtracts that of every enabled liability Account, and gives the total in the Base currency on asOf. Amounts are integers in minor units beside their currency. The answer is partial when an Account has no balance, when its currency has no exchange rate, or when its history starts after from. Such an Account is left out of the total only where its balance or its rate is missing. Repeat the reason before you give a partial total. A total that is not known reads not_available, never 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "range": {
+          "default": "1Y",
+          "type": "string",
+          "enum": ["1Y"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "reports.read",
+    "operationId": "reports.netWorth"
   }
 ]

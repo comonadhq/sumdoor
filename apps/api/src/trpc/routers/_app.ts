@@ -5,6 +5,7 @@ import { router } from "../init";
 import { accountsRouter } from "./accounts";
 import { developerRouter } from "./developer";
 import { profileRouter } from "./profile";
+import { reportsRouter } from "./reports";
 import { walletsRouter } from "./wallets";
 
 // TODO(B08/S1): Access reads Ledger's accountCount read contract (B07 Open question 44).
@@ -28,6 +29,7 @@ export const appRouter = router({
   developer: developerRouter(listRegisteredTools),
   accounts: accountsRouter,
   wallets: walletsRouter,
+  reports: reportsRouter,
 });
 
 export type AppRouter = typeof appRouter;
