@@ -8,7 +8,7 @@
     "apps/api/src/mcp/annotations.test.ts",
     "apps/api/src/mcp/tools.snapshot.test.ts",
     "apps/api/src/mcp/filter.test.ts",
-    "apps/api/src/mcp/confirm.test.ts",
+    "apps/api/src/api/confirm.test.ts",
     "apps/api/src/mcp/limits.test.ts"
   ],
   "links": [
@@ -21,5 +21,11 @@
     { "criterion": "MCP-confirm", "controls": ["MCP-confirm"] },
     { "criterion": "MCP-limits", "controls": ["MCP-limits"] }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "B10-S5-CONFIRM-DOOR",
+      "kind": "shared",
+      "reason": "The B10/S5 proof in formal/b10-category-doors links this control. It examines the ladder middleware, not the MCP tool."
+    }
+  ]
 }

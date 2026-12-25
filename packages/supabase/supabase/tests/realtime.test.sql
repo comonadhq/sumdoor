@@ -65,7 +65,8 @@ select lives_ok($$ update public.spaces set name = 'Broadcast me' $$, 'the owner
 reset role;
 select results_eq(
   $$ select m.event, m.private, m.payload ->> 'table', m.payload #>> '{record,name}', m.payload #>> '{record,id}'
-     from realtime.messages m where m.topic = (select name from topic where who = 'owner') $$,
+     from realtime.messages m
+     where m.topic = (select name from topic where who = 'owner') and m.payload ->> 'table' = 'spaces' $$,
   $$ select 'UPDATE'::text, true, 'spaces'::text, 'Broadcast me'::text, space_id::text from topic where who = 'owner' $$,
   'the update is broadcast once, privately, on the owner''s space:<id> topic'
 );
@@ -87,7 +88,8 @@ select is(
   'the other User reads nothing on the owner''s topic'
 );
 select is(
-  (select count(*)::int from realtime.messages where topic = (select name from topic where who = 'other')), 1,
+  (select count(*)::int from realtime.messages
+   where topic = (select name from topic where who = 'other') and payload ->> 'table' = 'spaces'), 1,
   'the other User reads their own topic'
 );
 reset role;
@@ -111,7 +113,8 @@ select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
 set local role authenticated;
 select is(
-  (select count(*)::int from realtime.messages where topic = (select name from topic where who = 'owner')), 3,
+  (select count(*)::int from realtime.messages
+   where topic = (select name from topic where who = 'owner') and payload ->> 'table' = 'spaces'), 3,
   'the owner reads all three broadcasts on their topic, whoever wrote'
 );
 select is(

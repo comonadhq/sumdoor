@@ -90,8 +90,9 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
 
     const mockFetch: FetchLike = async (input, init) => {
       const url = String(input);
-      const auth = new Headers(init?.headers).get("authorization");
-      expect(auth).toBe("Bearer sumdoor_pat_testKey1234567890");
+      const headers = new Headers(init?.headers);
+      expect(headers.get("authorization")).toBe("Bearer sumdoor_pat_testKey1234567890");
+      expect(headers.get("sumdoor-door")).toBe("cli");
       if (url === "https://api.sumdoor.test/v1/profile") {
         return new Response(
           JSON.stringify({
@@ -277,6 +278,96 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     });
     expect(replayed).toEqual({ deleted: 3 });
     expect(confirmAttempt).toBe(2);
+  });
+
+  describe("--dry-run on a command that asks for a Confirm token", () => {
+    const EFFECT = "Deletes the Category “Tea”.";
+    const answerWith =
+      (status: number, body: unknown, headers: Record<string, string> = {}) =>
+      () =>
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { "content-type": "application/json", ...headers },
+        });
+
+    async function dryRunDelete(answer: () => Response, ...flags: string[]) {
+      const configPath = join(makeTempDir("sumdoor-cli-dry-confirm-"), "config.json");
+      writeCliConfig(configPath, {
+        activeProfile: "default",
+        profiles: {
+          default: { apiUrl: "https://api.sumdoor.test", authKind: "api_key", apiKey: "the-key" },
+        },
+      });
+      const sent: { method: string; url: string; bearer: string | null; token: string | null }[] =
+        [];
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      const argv = ["--dry-run", "--json", ...flags, "categories", "delete", "--id", "the-id"];
+      const exitCode = await runCli(["node", "sumdoor", ...argv], {
+        env: { SUMDOOR_CONFIG_PATH: configPath },
+        stdout: (text) => stdout.push(text),
+        stderr: (text) => stderr.push(text),
+        confirmPrompt: async () => {
+          throw new Error("a dry run asked for a confirmation");
+        },
+        fetch: async (url, init) => {
+          const headers = new Headers(init?.headers);
+          sent.push({
+            method: String(init?.method),
+            url: String(url),
+            bearer: headers.get("authorization"),
+            token: headers.get("sumdoor-confirm-token"),
+          });
+          return answer();
+        },
+      });
+      return { exitCode, sent, stdout: stdout.join(""), stderr: stderr.join("") };
+    }
+
+    const FIRST_CALL = {
+      method: "DELETE",
+      url: "https://api.sumdoor.test/v1/categories/the-id",
+      bearer: "Bearer the-key",
+      token: null,
+    };
+
+    test.each([[[]], [["--yes"]], [["--agent"]]])(
+      "with the flags %j it sends the first call only and prints the effect",
+      async (flags) => {
+        const asked = answerWith(
+          412,
+          { error: "Confirmation required", code: "CONFIRM_REQUIRED", reason: EFFECT },
+          { "sumdoor-confirm-token": "the-token" },
+        );
+        const ran = await dryRunDelete(asked, ...flags);
+        expect(ran.sent).toEqual([FIRST_CALL]);
+        expect([ran.exitCode, ran.stderr]).toEqual([EXIT_CODES.OK, ""]);
+        expect(JSON.parse(ran.stdout)).toEqual({
+          dryRun: true,
+          method: "DELETE",
+          path: "/v1/categories/the-id",
+          effect: EFFECT,
+        });
+      },
+    );
+
+    test("it reports the refusal that the real command gets", async () => {
+      const refused = answerWith(409, {
+        error: "Conflict",
+        code: "CONFLICT",
+        reason: "category_in_use",
+      });
+      const ran = await dryRunDelete(refused);
+      expect(ran.sent).toEqual([FIRST_CALL]);
+      expect([ran.exitCode, ran.stdout]).toEqual([EXIT_CODES.ERROR, ""]);
+      expect(ran.stderr).toContain("category_in_use");
+    });
+
+    test("it fails when the API made the change and asked for no token", async () => {
+      const ran = await dryRunDelete(answerWith(200, { id: "the-id" }));
+      expect([ran.exitCode, ran.stdout]).toEqual([EXIT_CODES.ERROR, ""]);
+      expect(ran.stderr).toContain("The API made this change and asked for no confirmation");
+    });
   });
 
   test("[control:B05-CLI-LOOPBACK] loopback login completes PKCE S256, refreshes expired tokens, and aborts without writing on wrong state or timeout", async () => {
@@ -847,6 +938,112 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
 
     const err = cliErrorFromApiFailure(500, Object.create({ error: "inherited-error" }));
     expect(err.message).toBe("Request failed with HTTP 500");
+  });
+
+  test("a table prints a state's word, and no control character of a value or a key reaches the terminal", () => {
+    const rows = {
+      state: "ready",
+      data: [
+        { name: "\u001b[2JCash\r\n", current: { state: "not_available", reason: "no_balance" } },
+        { name: "a\u202eb\u009b1m", current: { state: "ready", data: 0 } },
+      ],
+    };
+    expect(formatOutput(rows, "table", false)).toBe(
+      [
+        "name        current      ",
+        "----------  -------------",
+        "\ufffd[2JCash\ufffd\ufffd  not_available",
+        "a\ufffdb\ufffd1m      0            ",
+        "",
+      ].join("\n"),
+    );
+    expect(formatOutput({ "k\u001b": { nested: "x\u0007" } }, "table", false)).toContain(
+      "k\ufffd.nested  x\ufffd",
+    );
+    expect(formatOutput({ state: "empty" }, "table", false)).toBe("empty\n");
+    expect(JSON.parse(formatOutput(rows, "json", false))).toEqual(rows);
+  });
+
+  test.each([
+    [
+      "keeps its fields on their own lines with no control character",
+      { error: "Conflict\u001b[2J", reason: "a\u0007b" },
+      "Conflict\ufffd[2J\nReason: a\ufffdb\nRequest ID: r-1\n",
+    ],
+    [
+      "indents each line after the first, so a value cannot forge a Request ID line",
+      { error: "One\nTwo", reason: "a\r\nRequest ID: forged\rb\u001b[2J\n\nc" },
+      "One\n  Two\nReason: a\n  Request ID: forged\n  b\ufffd[2J\n  \n  c\nRequest ID: r-1\n",
+    ],
+  ])("an API refusal on stderr %s", async (_case, refusal, printed) => {
+    const configPath = join(makeTempDir("sumdoor-cli-stderr-"), "config.json");
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.sumdoor.test",
+          authKind: "api_key",
+          apiKey: "sumdoor_pat_x",
+        },
+      },
+    });
+    const err: string[] = [];
+    const code = await runCli(["node", "sumdoor", "categories", "list"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
+      stderr: (text) => err.push(text),
+      fetch: async () =>
+        Response.json({ ...refusal, code: "CONFLICT", requestId: "r-1" }, { status: 409 }),
+    });
+    expect([code, err.join("")]).toEqual([EXIT_CODES.ERROR, printed]);
+  });
+
+  test("an unexpected error keeps its line breaks, and each later line is indented", async () => {
+    const err: string[] = [];
+    const code = await runCli(["node", "sumdoor", "auth", "token", "--token-stdin"], {
+      stderr: (text) => err.push(text),
+      readStdin: () => Promise.reject(new Error("First\u001b[2J\nRequest ID: forged")),
+    });
+    expect([code, err.join("")]).toEqual([
+      EXIT_CODES.ERROR,
+      "First\ufffd[2J\n  Request ID: forged\n",
+    ]);
+  });
+
+  test("the effect of a confirm Door reaches the prompt with no control character", async () => {
+    const configPath = join(makeTempDir("sumdoor-cli-prompt-"), "config.json");
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.sumdoor.test",
+          authKind: "api_key",
+          apiKey: "sumdoor_pat_x",
+        },
+      },
+    });
+    const asked: string[] = [];
+    const code = await runCli(["node", "sumdoor", "categories", "delete", "--id", "1"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
+      stderr: () => {},
+      confirmPrompt: async (effect) => {
+        asked.push(effect);
+        return false;
+      },
+      fetch: async () =>
+        Response.json(
+          {
+            error: "Confirmation required",
+            code: "CONFIRM_REQUIRED",
+            reason: "Deletes \u001b[2J\u202eTea\nProceed? [y/N] y",
+            requestId: "r-1",
+          },
+          { status: 412, headers: { "sumdoor-confirm-token": "sumdoor_cfm_x" } },
+        ),
+    });
+    expect([code, asked]).toEqual([
+      EXIT_CODES.DECLINED,
+      ["Deletes \ufffd[2J\ufffdTea\n  Proceed? [y/N] y"],
+    ]);
   });
 
   test("rejects cleartext non-loopback http:// apiUrl across auth and REST requests", async () => {

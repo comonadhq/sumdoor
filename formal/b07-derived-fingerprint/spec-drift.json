@@ -12,5 +12,11 @@
     { "criterion": "B07-S4-BOUNDARY-MONEY", "controls": ["B07-S4-BOUNDARY-MONEY"] },
     { "criterion": "B07-S4-BOUNDARY-PURE", "controls": ["B07-S4-BOUNDARY-PURE"] }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "The B10/S5 proof in formal/b10-category-doors links this control. It examines the writers of the global tables, not the fingerprint."
+    }
+  ]
 }

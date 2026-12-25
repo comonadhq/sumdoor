@@ -204,5 +204,13 @@ export function contextFor(
   },
   evictCredential: (credentialHash: string) => void = () => {},
 ): Context {
-  return { database, principal, requestId: "test-request", evictCredential, ...internal };
+  return {
+    database,
+    principal,
+    requestId: "test-request",
+    entryDoor: "trpc",
+    encryptionKey: undefined,
+    evictCredential,
+    ...internal,
+  };
 }

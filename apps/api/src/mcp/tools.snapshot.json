@@ -79,5 +79,222 @@
     "confirm": false,
     "scope": "profile.read",
     "operationId": "profile.options"
+  },
+  {
+    "name": "categories_list",
+    "title": "List the Categories",
+    "description": "Lists the Category tree of the Space, each Category after its parent: the seeded Categories of the home country and the Space's own. A seeded Category cannot be changed. When the answer is truncated, call twice, with seeded true and with seeded false. Each part holds about 100 Categories, and a truncated part has no next page, whatever its meta says.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "categories.read",
+    "operationId": "categories.list"
+  },
+  {
+    "name": "categories_create",
+    "title": "Create a Category",
+    "description": "Creates a Category of the Space. parentId puts it under a seeded Category or one of the Space's own. A name is used once under one parent. flowTypeDefault applies to outflows only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "colour": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "chart-1",
+                "chart-2",
+                "chart-3",
+                "chart-4",
+                "chart-5",
+                "chart-6",
+                "chart-7",
+                "chart-8"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "flowTypeDefault": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "essential_regular",
+                "discretionary_irregular",
+                "fees_interest",
+                "loan_principal"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "categories.write",
+    "operationId": "categories.create"
+  },
+  {
+    "name": "categories_update",
+    "title": "Update a Category",
+    "description": "Changes the name, parent, icon, colour or Flow type default of one of the Space's own Categories. Only the fields given change, and null clears parentId, icon, colour or flowTypeDefault. The Flow type of existing Transactions stays as it is.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "colour": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "chart-1",
+                "chart-2",
+                "chart-3",
+                "chart-4",
+                "chart-5",
+                "chart-6",
+                "chart-7",
+                "chart-8"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "flowTypeDefault": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "essential_regular",
+                "discretionary_irregular",
+                "fees_interest",
+                "loan_principal"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["id"]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "categories.write",
+    "operationId": "categories.update"
+  },
+  {
+    "name": "categories_delete",
+    "title": "Delete a Category",
+    "description": "Deletes one of the Space's own Categories. The first call deletes nothing and answers the effect with a confirmToken. Call again with the token to delete. A Category that another Category, a Transaction or a Split uses is refused with category_in_use.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "confirmToken": {
+          "type": "string",
+          "description": "Signed confirmation token returned by a prior call to this destructive tool."
+        }
+      },
+      "required": ["id"]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    },
+    "confirm": true,
+    "scope": "categories.write",
+    "operationId": "categories.delete"
   }
 ]

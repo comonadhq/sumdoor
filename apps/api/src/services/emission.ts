@@ -1,0 +1,21 @@
+import "./access/events";
+import "./enrichment/events";
+import "./ledger/events";
+
+import type { ActivityEnvelope, DomainEvent } from "./notifications/events";
+
+export {
+  type ActivityActor,
+  type ActivityEnvelope,
+  assertEmittable,
+  type DomainEvent,
+  emit,
+  type EmittedActivity,
+} from "./notifications/events";
+
+export type SpaceEvents = { readonly spaceId: string; readonly events: readonly DomainEvent[] };
+
+export type EnvelopedEvents = {
+  readonly envelope: ActivityEnvelope;
+  readonly events: readonly DomainEvent[];
+};
