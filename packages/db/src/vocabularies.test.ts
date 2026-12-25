@@ -11,6 +11,7 @@ import type {
   accountWrappers,
   activities,
   attachments,
+  baseCurrencyRuns,
   categories,
   categoryMappings,
   fxRates,
@@ -47,6 +48,8 @@ import {
   type AnalyticsConsent,
   type ATTACHMENT_KINDS,
   type AttachmentKind,
+  type BASE_CURRENCY_RUN_STATUSES,
+  type BaseCurrencyRunStatus,
   type CATEGORY_COLOURS,
   type CATEGORY_FLOW_TYPE_DEFAULTS,
   type CATEGORY_MAPPING_MATCHES,
@@ -710,6 +713,7 @@ type Static = [
   Held<Equal<typeof CATEGORY_MAPPING_MATCHES, readonly ["exact", "parent_only"]>>,
   Held<Equal<typeof WRAPPER_LIQUIDITIES, readonly ["instant", "notice", "locked"]>>,
   Held<Equal<typeof TAX_RULE_KINDS, readonly ["allowance", "attribution"]>>,
+  Held<Equal<typeof BASE_CURRENCY_RUN_STATUSES, readonly ["running", "completed", "failed"]>>,
   // each exported union: those values
   Held<Equal<SpacePlan, Plans>>,
   Held<Equal<AnalyticsConsent, "granted" | "denied">>,
@@ -743,6 +747,7 @@ type Static = [
   Held<Equal<CategoryMappingMatch, "exact" | "parent_only">>,
   Held<Equal<WrapperLiquidity, "instant" | "notice" | "locked">>,
   Held<Equal<TaxRuleKind, "allowance" | "attribution">>,
+  Held<Equal<BaseCurrencyRunStatus, "running" | "completed" | "failed">>,
   // each derived column typed with a tuple: that union, with the column's nullability and shape
   Held<Equal<(typeof spaces.$inferSelect)["plan"], Plans>>,
   Held<Equal<(typeof users.$inferSelect)["analyticsConsent"], "granted" | "denied" | null>>,
@@ -786,6 +791,7 @@ type Static = [
   Held<Equal<(typeof categoryMappings.$inferSelect)["match"], "exact" | "parent_only">>,
   Held<Equal<(typeof accountWrappers.$inferSelect)["liquidity"], "instant" | "notice" | "locked">>,
   Held<Equal<(typeof taxRules.$inferSelect)["kind"], "allowance" | "attribution">>,
+  Held<Equal<(typeof baseCurrencyRuns.$inferSelect)["status"], "running" | "completed" | "failed">>,
 ];
 /** Positive control: `Equal` tells a widened type from the union, so these two are `false`. */
 type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLANS>];
@@ -793,9 +799,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 99;
+    const held: Static["length"] = 102;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([99, [false, false]]);
+    expect([held, widened]).toEqual([102, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -812,6 +818,7 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.activities.door",
       "public.activities.status",
       "public.attachments.kind",
+      "public.base_currency_runs.status",
       "public.categories.colour",
       "public.categories.flow_type_default",
       "public.category_mappings.match",
