@@ -329,3 +329,14 @@ export const TAX_RULE_KINDS = vocabulary(["allowance", "attribution"], "public.t
 export type TaxRuleKind = (typeof TAX_RULE_KINDS)[number];
 
 /* ═══ Lane C — FX, merchants, inbox & agentic ═══════════════════════════════════════════════ */
+
+/** States of a base-currency recompute run (ADR 0012 D2). */
+export const BASE_CURRENCY_RUN_STATUSES = vocabulary(
+  ["running", "completed", "failed"],
+  "public.base_currency_runs.status",
+);
+export type BaseCurrencyRunStatus = (typeof BASE_CURRENCY_RUN_STATUSES)[number];
+
+/** Activity types emitted by Lane C blocks (ADR 0019 D1, DS-86). */
+export const LANE_C_ACTIVITY_TYPES = ["base_currency_recomputed"] as const;
+export type LaneCActivityType = (typeof LANE_C_ACTIVITY_TYPES)[number];

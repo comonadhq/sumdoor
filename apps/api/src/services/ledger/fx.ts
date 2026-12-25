@@ -1,6 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
 import { currencyExponents, lockSnapshotInputs } from "@sumdoor/db/queries/fx_snapshots";
+import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import {
   TRANSACTION_FX_SNAPSHOT_COLUMNS,
   updateTransactionSnapshot,
@@ -38,7 +39,22 @@ export type FilledSnapshots = {
   readonly unconvertibleIds: readonly string[];
 };
 
+export type RecomputedSnapshots = {
+  readonly recomputed: number;
+  readonly changed: number;
+  readonly unconvertibleIds: readonly string[];
+};
+
 type SnapshotInputs = Awaited<ReturnType<typeof lockSnapshotInputs>>[number];
+
+/**
+ * Reads the Base currency of a Space and holds it until the transaction ends (ADR 0012 D2).
+ * A transaction that changes the amount or the date of a Transaction calls it before it locks that row.
+ */
+export async function holdBaseCurrency(db: Db, spaceId: string): Promise<MoneyCurrency | null> {
+  await holdSpaceBaseCurrency(db, spaceId);
+  return baseCurrency(db, spaceId);
+}
 
 function rateReader(db: Db, base: MoneyCurrency) {
   const read = new Map<string, DatedRate | null>();
@@ -64,11 +80,10 @@ function outcomeOf(convertRow: () => FxSnapshot): SnapshotOutcome {
 
 async function snapshotOutcomes(
   db: Db,
-  spaceId: string,
+  base: MoneyCurrency | null,
   rows: readonly SnapshotRow[],
 ): Promise<readonly SnapshotOutcome[]> {
   if (rows.length === 0) return [];
-  const base = await baseCurrency(db, spaceId);
   const exponents = await currencyExponents(
     db,
     new Set(
@@ -120,7 +135,7 @@ export async function snapshotBaseOfRows(
   spaceId: string,
   rows: readonly SnapshotRow[],
 ): Promise<readonly FxSnapshot[]> {
-  const outcomes = await snapshotOutcomes(db, spaceId, rows);
+  const outcomes = await snapshotOutcomes(db, await holdBaseCurrency(db, spaceId), rows);
   return outcomes.map((outcome) => {
     if (outcome.kind === "unconvertible") throw outcome.error;
     return outcome.snapshot;
@@ -159,6 +174,7 @@ export async function resnapshotTransactions(
   spaceId: string,
   ids: readonly [string, ...string[]],
 ): Promise<readonly DomainEvent[]> {
+  await holdBaseCurrency(db, spaceId);
   const rows = await lockSnapshotInputs(db, spaceId, ids);
   const found = new Set(rows.map((row) => row.id));
   const missing = ids.filter((id) => !found.has(id));
@@ -176,17 +192,16 @@ export async function resnapshotTransactions(
   return events;
 }
 
-export async function fillAbsentSnapshots(
+async function writeConverted(
   db: Db,
   spaceId: string,
-  ids: readonly string[],
+  base: MoneyCurrency | null,
+  rows: readonly SnapshotInputs[],
 ): Promise<FilledSnapshots> {
-  const rows = await lockSnapshotInputs(db, spaceId, ids);
-  const absent = rows.filter((row) => row.baseAmountMinor === null && isSnapshotUnlocked(row));
-  const outcomes = await snapshotOutcomes(db, spaceId, absent);
+  const outcomes = await snapshotOutcomes(db, base, rows);
   const events: DomainEvent[] = [];
   const unconvertibleIds: string[] = [];
-  for (const [index, row] of absent.entries()) {
+  for (const [index, row] of rows.entries()) {
     const outcome = outcomes[index];
     if (outcome === undefined) throw new Error("each row has one outcome");
     if (outcome.kind === "unconvertible") {
@@ -196,4 +211,37 @@ export async function fillAbsentSnapshots(
     events.push(...(await writeSnapshot(db, spaceId, row, outcome.snapshot)));
   }
   return { events, unconvertibleIds };
+}
+
+export async function fillAbsentSnapshots(
+  db: Db,
+  spaceId: string,
+  ids: readonly string[],
+): Promise<FilledSnapshots> {
+  const base = await holdBaseCurrency(db, spaceId);
+  const rows = await lockSnapshotInputs(db, spaceId, ids);
+  const absent = rows.filter((row) => row.baseAmountMinor === null && isSnapshotUnlocked(row));
+  return writeConverted(db, spaceId, base, absent);
+}
+
+/**
+ * Takes the snapshot of each unlocked Transaction again in `baseCurrencyCode`, at its own Effective date (ADR 0012 D2).
+ * It only counts the per-row events, one for each changed row, because a recompute writes one Activity for the whole run (ADR 0019 D3).
+ */
+export async function recomputeSnapshots(
+  db: Db,
+  spaceId: string,
+  baseCurrencyCode: string,
+  ids: readonly string[],
+): Promise<RecomputedSnapshots> {
+  const exponent = (await currencyExponents(db, new Set([baseCurrencyCode]))).get(baseCurrencyCode);
+  if (exponent === undefined) throw new RangeError(`currencies holds no code ${baseCurrencyCode}`);
+  const rows = (await lockSnapshotInputs(db, spaceId, ids)).filter(isSnapshotUnlocked);
+  const base = { code: baseCurrencyCode, exponent };
+  const { events, unconvertibleIds } = await writeConverted(db, spaceId, base, rows);
+  return {
+    recomputed: rows.length - unconvertibleIds.length,
+    changed: events.length,
+    unconvertibleIds,
+  };
 }

@@ -58,11 +58,27 @@ const LANE_C_TASK_DESCRIPTORS = {
     transactionMode: "explicit",
     usesDb: true,
   },
+  "ledger.recompute_base": {
+    id: "ledger.recompute_base",
+    payload: TASK_PAYLOADS["ledger.recompute_base"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
+  "ledger.recompute_base_account": {
+    id: "ledger.recompute_base_account",
+    payload: TASK_PAYLOADS["ledger.recompute_base_account"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
 } as const;
 
 const LANE_C_ROUTED_TASKS: readonly TaskId[] = [
   "ledger.retry_snapshots",
   "ledger.retry_snapshots_space",
+  "ledger.recompute_base",
+  "ledger.recompute_base_account",
 ];
 
 export const TASK_DESCRIPTORS = {

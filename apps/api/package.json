@@ -14,6 +14,8 @@
     "./fx/ecb-history": "./src/services/fx/ecb-history.ts",
     "./jobs/context": "./src/services/jobs/context.ts",
     "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts",
+    "./jobs/recompute-base": "./src/services/ledger/jobs/recompute-base.ts",
+    "./jobs/recompute-base-account": "./src/services/ledger/jobs/recompute-base-account.ts",
     "./jobs/retry-snapshots": "./src/services/ledger/jobs/retry-snapshots.ts",
     "./jobs/retry-snapshots-space": "./src/services/ledger/jobs/retry-snapshots-space.ts"
   },
