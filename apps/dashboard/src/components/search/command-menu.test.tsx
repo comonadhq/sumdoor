@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
-import { act, type ReactNode, Suspense, use, useReducer } from "react";
+import { act, type ReactNode, Suspense, use, useEffect, useReducer, useRef } from "react";
 import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -1404,6 +1404,99 @@ describe("CommandMenu live cmdk wiring", () => {
       expect(live.state()).toEqual(CLOSED_COMMAND_MENU);
     } finally {
       await live.unmount();
+    }
+  });
+
+  test("keeps focus inside the dialog when a command page opens and preserves child focus", async () => {
+    const live = await mountLiveMenu(PLANTED);
+    try {
+      await live.click(
+        requireElement(live.container.querySelector('[data-testid="command-trigger"]'), "trigger"),
+      );
+      const combobox = requireElement(
+        live.container.querySelector('[role="combobox"]'),
+        "combobox input",
+      );
+      combobox.focus();
+      expect(testDom.doc.activeElement).toBe(combobox);
+
+      const pageOption = requireElement(
+        live.container
+          .querySelectorAll('[role="option"]')
+          .find((option) => option.getAttribute("id")?.includes("-option-page:planted-page")),
+        "registered page option",
+      );
+      await live.click(pageOption);
+
+      const dialog = requireElement(live.container.querySelector('[role="dialog"]'), "dialog");
+      expect(testDom.doc.activeElement?.tagName).not.toBe("BODY");
+      expect(dialog.contains(testDom.doc.activeElement)).toBe(true);
+      const pageContainer = requireElement(
+        live.container.querySelector('[data-slot="command-page"]'),
+        "command page container",
+      );
+      expect(pageContainer.tabIndex).toBe(-1);
+      expect(testDom.doc.activeElement).toBe(pageContainer);
+
+      await live.click(
+        requireElement(live.container.querySelector('[data-testid="planted-back"]'), "back button"),
+      );
+      const restoredCombobox = requireElement(
+        live.container.querySelector('[role="combobox"]'),
+        "combobox input after back",
+      );
+      expect(testDom.doc.activeElement).toBe(restoredCombobox);
+    } finally {
+      await live.unmount();
+    }
+
+    function AutoFocusPage({ onBack }: CommandPageProps) {
+      const fieldRef = useRef<HTMLInputElement>(null);
+      useEffect(() => {
+        fieldRef.current?.focus();
+      }, []);
+      return (
+        <div>
+          <input ref={fieldRef} data-testid="page-field" />
+          <button type="button" data-testid="autofocus-back" onClick={onBack}>
+            Back
+          </button>
+        </div>
+      );
+    }
+
+    const focusRegistrations: readonly SearchRegistration[] = [
+      {
+        kind: "page",
+        id: "autofocus-page",
+        block: "B09",
+        labelKey: "shell.sheets.quickSheetTitle",
+        component: AutoFocusPage,
+      },
+    ];
+    const focusLive = await mountLiveMenu(focusRegistrations);
+    try {
+      await focusLive.click(
+        requireElement(
+          focusLive.container.querySelector('[data-testid="command-trigger"]'),
+          "trigger",
+        ),
+      );
+      const pageOption = requireElement(
+        focusLive.container
+          .querySelectorAll('[role="option"]')
+          .find((option) => option.getAttribute("id")?.includes("-option-page:autofocus-page")),
+        "autofocus page option",
+      );
+      await focusLive.click(pageOption);
+
+      const pageField = requireElement(
+        focusLive.container.querySelector('[data-testid="page-field"]'),
+        "page field",
+      );
+      expect(testDom.doc.activeElement).toBe(pageField);
+    } finally {
+      await focusLive.unmount();
     }
   });
 });

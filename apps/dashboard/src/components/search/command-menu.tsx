@@ -131,13 +131,15 @@ export function CommandMenuView({
   readonly onSignOut: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const restoreInputFocusRef = useRef(false);
+  const pageContainerRef = useRef<HTMLDivElement>(null);
+  const previousPageIdRef = useRef<string | undefined>(undefined);
   const t = useTranslations();
   const { resultSources, commandPages } = useMemo(
     () => resolveSearchRegistry(registrations),
     [registrations],
   );
   const activePage = commandPages.find(({ id }) => id === state.pages.at(-1));
+  const activePageId = activePage?.id;
   const loadingSourceIds = new Set(state.loadingSources);
   const isLoading =
     state.open &&
@@ -157,14 +159,22 @@ export function CommandMenuView({
 
   useEffect(() => {
     if (!state.open) {
-      restoreInputFocusRef.current = false;
+      previousPageIdRef.current = undefined;
       return;
     }
-    if (activePage === undefined && restoreInputFocusRef.current) {
-      restoreInputFocusRef.current = false;
+    const previousPageId = previousPageIdRef.current;
+    previousPageIdRef.current = activePageId;
+    if (activePageId !== undefined) {
+      const container = pageContainerRef.current;
+      if (container !== null && !container.contains(document.activeElement)) {
+        container.focus();
+      }
+      return;
+    }
+    if (previousPageId !== undefined) {
       inputRef.current?.focus();
     }
-  }, [state.open, activePage]);
+  }, [state.open, activePageId]);
 
   const setOpen = (open: boolean) => dispatch({ type: "open-changed", open });
   const close = () => setOpen(false);
@@ -172,10 +182,7 @@ export function CommandMenuView({
     close();
     onNavigate(href);
   };
-  const back = () => {
-    restoreInputFocusRef.current = true;
-    dispatch({ type: "pages-changed", pages: state.pages.slice(0, -1) });
-  };
+  const back = () => dispatch({ type: "pages-changed", pages: state.pages.slice(0, -1) });
 
   return (
     <>
@@ -295,9 +302,17 @@ export function CommandMenuView({
             </CommandList>
           </>
         ) : (
-          <Suspense key={activePage.id} fallback={null}>
-            <activePage.component onBack={back} onClose={close} />
-          </Suspense>
+          <div
+            key={activePage.id}
+            ref={pageContainerRef}
+            tabIndex={-1}
+            data-slot="command-page"
+            className="outline-hidden"
+          >
+            <Suspense fallback={null}>
+              <activePage.component onBack={back} onClose={close} />
+            </Suspense>
+          </div>
         )}
       </CommandDialog>
     </>
