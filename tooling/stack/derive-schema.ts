@@ -615,12 +615,17 @@ export const ARRAY_NOTE = [
   "// back with each inner array as one comma-joined string (round-trip.test.ts).",
 ];
 
+const DERIVED_NOTE = [
+  "// Derived by `bun run schema:derive` (tooling/stack/derive-schema.ts) — never edit by hand: change",
+  "// the SQL and re-derive (ADR 0003 D5); `bun run schema:drift` fails while the two disagree. Types and",
+  "// queries only: policies, constraints, indexes and foreign keys live in SQL.",
+];
+
 const HEADER = (sources: string[], arrays: boolean) =>
   [
-    "// Derived by `bun run schema:derive` (tooling/stack/derive-schema.ts) — never edit by hand: change",
-    "// the SQL and re-derive (ADR 0003 D5); `bun run schema:drift` fails while the two disagree. Types and",
-    "// queries only: policies, constraints, indexes and foreign keys live in SQL.",
-    ...(arrays ? ARRAY_NOTE : []),
+    ...(arrays
+      ? [...DERIVED_NOTE, ...ARRAY_NOTE]
+      : ["// Derived by `bun run schema:derive` (ADR 0003 D5): change the SQL, never this file."]),
     ...sources.map((source) => `// Source: ${source}`),
   ].join("\n");
 
