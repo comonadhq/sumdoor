@@ -245,6 +245,21 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(sheet.getByRole("combobox", { name: "Wallet" })).toContainText("Daily");
   });
 
+  test("a date follows the locale of the User and not the copy locale", async ({
+    page,
+    mintedUser,
+  }) => {
+    const id = addAccount(mintedUser.id, { name: "Everyday", historyFrom: "2026-05-01" });
+    runPsql(
+      stack.dbUrl,
+      `UPDATE public.users SET locale = 'en-US' WHERE id = '${mintedUser.id}'::uuid;`,
+    );
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en-GB");
+    await expect(factOf(sheetOf(page), "History complete from")).toHaveText("May 1, 2026");
+  });
+
   test("a second User sees none of the first User's Accounts", async ({
     page,
     mintedUser,
