@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
 import { accountBalancesDaily, accounts, transactions, valuations } from "@sumdoor/db/schema";
+import { snapshotKey } from "@sumdoor/ledger/balances";
 import { SEEDED_TODAY } from "@sumdoor/supabase";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -18,6 +19,7 @@ import {
   contextFor,
   loginAs,
   openDatabase,
+  recordTriggers,
   userPrincipal,
   withPinnedDay,
 } from "./harness";
@@ -352,6 +354,12 @@ describe("who can read a Daily balance", () => {
         expect(await textOf(p)).toBe(await textOf(missing));
       }
       expect(await onEachDoor(otherKey, "accounts.balances", {})).toEqual({ state: "empty" });
+      const asOther = (procedure: string, input: Input) =>
+        doors.call("trpc", { bearer: other.jwt, procedure, input });
+      expect(dataOf(await asOther("accounts.balances", {}))).toEqual({ state: "empty" });
+      expect(refusalOf(await asOther("accounts.history", { id: p }))).toEqual({
+        code: "FORBIDDEN",
+      });
       expect(await onEachDoor(key, "accounts.balances", {})).toMatchObject({ state: "ready" });
 
       const narrow = await doors.mintKey(other, ["profile.read"]);
@@ -500,7 +508,7 @@ describe("the writes that start a run", () => {
   const known = (amountMinor: number) => ({ state: "ready" as const, data: gbp(amountMinor) });
   const unknown = { state: "not_available", reason: "no_balance" } as const;
 
-  test("[control:B08-S3-TRIGGERS] a Valuation, each of its inverses and a change that enables an Account start one run after commit, and the next read shows it", async () => {
+  test("[control:B08-S3-TRIGGERS] a Valuation and each of its inverses start one run after commit, and the next read shows it", async () => {
     await pinned(async () => {
       const who = await person("triggers");
       const { spaceId } = who;
@@ -542,7 +550,20 @@ describe("the writes that start a run", () => {
       const undoThird = await lastUndoOf(spaceId, "valuation_anchored");
       await starts(() => inverse(who).revertValuation({ undo: undoThird }));
       expect(await readBack(who, id)).toEqual(first);
+    });
+  });
 
+  test("[control:B08-S3-ENABLE] a change that sets enabled to true starts one run, a repeat of it another, and the next read shows the missed days", async () => {
+    await pinned(async () => {
+      const who = await person("enables");
+      const { spaceId } = who;
+      const id = await insertRolled(
+        who,
+        { historyCompleteFrom: "2026-10-30" },
+        { from: "2026-10-30", to: SEEDED_TODAY, amountMinor: 100 },
+      );
+      const starts = async (work: () => Promise<unknown>) =>
+        expect(await runsDuring(spaceId, work)).toEqual([SEEDED_TODAY]);
       await call(who, "accounts.update", { id, enabled: false });
       const undoDisable = await lastUndoOf(spaceId, "account_updated");
       await asService(database, "read write", (tx) =>
@@ -565,46 +586,84 @@ describe("the writes that start a run", () => {
       };
       expect(await readBack(who, id)).toEqual(rolled);
       await call(who, "accounts.update", { id, enabled: false });
-      await starts(() => call(who, "accounts.update", { id, enabled: true, name: "Again" }));
+      const enable = () => call(who, "accounts.update", { id, enabled: true, name: "Again" });
+      await starts(enable);
+      await starts(enable);
       expect(await readBack(who, id)).toEqual(rolled);
     });
   });
 
-  test("[control:B08-S3-NO-TRIGGER] a write that changes no result of the roll starts none, and a run by hand then changes nothing", async () => {
+  test.each([
+    ["east of UTC at 23:30 UTC", "Pacific/Kiritimati", "2026-10-31T23:30:00Z", "2026-11-01"],
+    ["west of UTC at 00:30 UTC", "Pacific/Pago_Pago", "2026-10-31T00:30:00Z", "2026-10-31"],
+  ])(
+    "[control:B08-S3-TRIGGER-DATE] a write in a Space %s passes the later of its two days, and the key of its Space",
+    async (_where, timezone, now, date) => {
+      const who = await person("trigger-date");
+      const id = await insertAccount(who);
+      await call(who, "profile.update", { timezone });
+      const { hooks, triggered } = recordTriggers();
+      const value = { id, date: "2026-10-01", value: gbp(1), kind: "current_anchor" };
+      const pin = process.env.SUMDOOR_TODAY;
+      delete process.env.SUMDOOR_TODAY;
+      setSystemTime(new Date(now));
+      try {
+        await asService(database, "read write", (tx) =>
+          setValuation(tx, who.spaceId, VALUATION_SET.parse(value), hooks),
+        );
+      } finally {
+        setSystemTime();
+        if (pin !== undefined) process.env.SUMDOOR_TODAY = pin;
+      }
+      expect(triggered).toEqual([
+        {
+          id: "ledger.snapshot_balances",
+          payload: { spaceId: who.spaceId, date },
+          idempotencyKey: expect.stringMatching(
+            new RegExp(`^${snapshotKey(who.spaceId, "test-request:")}[0-9a-f-]{36}$`),
+          ),
+        },
+      ]);
+    },
+  );
+
+  async function startsNone(who: Person, id: string, work: () => Promise<unknown>) {
+    const { spaceId } = who;
+    expect(await runsDuring(spaceId, work)).toEqual([]);
+    const before = await readBack(who, id);
+    const payload = { spaceId, date: SEEDED_TODAY };
+    await jobDispatcherOf(database).dispatchNow("ledger.snapshot_balances", payload);
+    expect(await readBack(who, id)).toEqual(before);
+  }
+
+  test("[control:B08-S3-NO-TRIGGER] a new Account and a change of its classification start none, and a run by hand then changes nothing", async () => {
     await pinned(async () => {
       const who = await person("no-triggers");
-      const { spaceId } = who;
+      const id = await insertAccount(who);
       const make = { name: "Quiet", kind: "savings", currency: "GBP", manual: true };
-      let id = "";
-      const quiet = async (work: () => Promise<unknown>) => {
-        expect(await runsDuring(spaceId, work)).toEqual([]);
-        const before = await readBack(who, id);
-        await jobDispatcherOf(database).dispatchNow("ledger.snapshot_balances", {
-          spaceId,
-          date: SEEDED_TODAY,
-        });
-        expect(await readBack(who, id)).toEqual(before);
-      };
-      await quiet(async () => {
-        id = ACCOUNT.parse(await call(who, "accounts.createManual", make)).id;
-      });
+      await startsNone(who, id, () => call(who, "accounts.createManual", make));
       expect(await readBack(who, id)).toEqual({ current: unknown, days: [] });
+      const liability = { id, classification: "liability" };
+      await startsNone(who, id, () => call(who, "accounts.update", liability));
+      const undo = await lastUndoOf(who.spaceId, "account_updated");
+      await startsNone(who, id, () => inverse(who).revertAccount({ undo }));
+    });
+  });
+
+  test("[control:B08-S3-NO-TRIGGER-ROLLED] a rename and a change that disables a rolled Account start none, and a run by hand then changes nothing", async () => {
+    await pinned(async () => {
+      const who = await person("no-triggers-rolled");
+      const id = await insertRolled(
+        who,
+        { historyCompleteFrom: "2026-10-30", currentMinor: 5 },
+        { from: "2026-10-30", to: SEEDED_TODAY, amountMinor: 5 },
+      );
       const update = (change: Input) => () => call(who, "accounts.update", { id, ...change });
-      await quiet(update({ classification: "liability" }));
-      const undoClassification = await lastUndoOf(spaceId, "account_updated");
-      await quiet(() => inverse(who).revertAccount({ undo: undoClassification }));
-      await call(who, "accounts.setValuation", {
-        id,
-        date: "2026-10-30",
-        value: gbp(5),
-        kind: "current_anchor",
-      });
-      await quiet(update({ name: "Renamed", kind: "other" }));
-      await quiet(update({ enabled: true }));
-      await quiet(update({ enabled: false }));
+      await startsNone(who, id, update({ name: "Renamed", kind: "other" }));
+      await startsNone(who, id, update({ enabled: false }));
       await update({ enabled: true })();
-      const undoEnable = await lastUndoOf(spaceId, "account_updated");
-      await quiet(() => inverse(who).revertAccount({ undo: undoEnable }));
+      const undo = await lastUndoOf(who.spaceId, "account_updated");
+      await startsNone(who, id, () => inverse(who).revertAccount({ undo }));
     });
   });
 

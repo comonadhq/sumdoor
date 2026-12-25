@@ -306,21 +306,19 @@ export async function changeAccount(
 ): Promise<AccountWritten> {
   const stored = await lockAccount(db, spaceId, id);
   if (stored === null) return refused({ code: "FORBIDDEN" });
-  const change = changeOf(stored, patch);
   const { refusal } = judgeAccountChange(
     {
       connectionFed: stored.connectionId !== null,
       manual: stored.manual,
       hasRows: await accountHasRows(db, spaceId, id),
     },
-    change,
+    changeOf(stored, patch),
   );
   if (refusal !== null) return refused({ code: "CONFLICT", reason: refusal });
   return writeRefusingUnknownWallet(async () => {
     const updated = await updateAccount(db, spaceId, id, patch);
     if (updated === null) return refused({ code: "FORBIDDEN" });
-    const enables = change.fields.includes("enabled") && patch.enabled === true;
-    if (enables) await triggerSnapshot(db, spaceId, hooks);
+    if (patch.enabled === true) await triggerSnapshot(db, spaceId, hooks);
     return { ok: true, account: accountOf(updated.account), events: updated.events };
   });
 }
