@@ -81,6 +81,12 @@ async function startInlineCreate(page: Page, trigger: Locator, name: string) {
   await picker(page).getByRole("button", { name: "Create Category" }).click();
 }
 
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error(`No box for ${locator}`);
+  return box;
+}
+
 async function expectNoAxeViolationsInBothThemes(page: Page, within = "html") {
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((next) => {
@@ -649,6 +655,32 @@ test.describe("the Category picker in the gallery", { tag: "@lane:b" }, () => {
     await picker(page).getByRole("combobox").fill("beekeeping");
     await expect(picker(page).getByRole("option")).toHaveCount(1);
     await expect(trigger).toHaveText("Groceries");
+  });
+
+  test("a refused create in a table cell shows its whole sentence and its buttons inside the popup", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(GALLERY);
+    const trigger = cellTrigger(page, "picker-row-1");
+    await startInlineCreate(page, trigger, "Beekeeping");
+    await expect(trigger).toHaveText("Beekeeping");
+    await expect(picker(page)).toHaveCount(0);
+    await startInlineCreate(page, trigger, "Beekeeping");
+
+    const refusal = picker(page).getByText(
+      "This place already has a Category with this name. Type another name.",
+    );
+    await expect(refusal).toBeVisible();
+    const form = picker(page).getByRole("group", { name: "New Category" });
+    expect.soft(await form.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    const popup = await boxOf(picker(page));
+    for (const inside of [refusal, picker(page).getByRole("button", { name: "Create Category" })]) {
+      const { x, width } = await boxOf(inside);
+      expect.soft(x).toBeGreaterThanOrEqual(popup.x);
+      expect.soft(x + width).toBeLessThanOrEqual(popup.x + popup.width);
+    }
   });
 
   test("the gallery shows none_yet, and axe finds no violation on it, in both themes", async ({
