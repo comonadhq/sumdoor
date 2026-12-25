@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b12-base-recompute/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/ledger/__tests__/recompute-base.test.ts",
+    "apps/api/src/services/ledger/__tests__/recompute-base-races.test.ts",
+    "apps/api/src/services/ledger/__tests__/recompute-base-15k.test.ts",
+    "apps/api/src/services/ledger/__tests__/base-currency-writers.test.ts",
+    "apps/api/src/services/fx/__tests__/read-contracts.test.ts",
+    "apps/jobs/src/tasks/ledger/recompute-base.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B12-S3-OWN-DATE",
+      "controls": [
+        "B12-S3-OWN-DATE"
+      ]
+    },
+    {
+      "criterion": "B12-S3-HIDDEN-ROWS",
+      "controls": [
+        "B12-S3-HIDDEN-ROWS"
+      ]
+    },
+    {
+      "criterion": "B12-S3-LOCKED-ROWS",
+      "controls": [
+        "B12-S3-LOCKED-ROWS"
+      ]
+    },
+    {
+      "criterion": "B12-S3-ROW-LOCK",
+      "controls": [
+        "B12-S3-ROW-LOCK"
+      ]
+    },
+    {
+      "criterion": "B12-S3-SPACE-LOCK",
+      "controls": [
+        "B12-S3-SPACE-LOCK"
+      ]
+    },
+    {
+      "criterion": "B12-S3-RETRY-BESIDE",
+      "controls": [
+        "B12-S3-RETRY-BESIDE"
+      ]
+    },
+    {
+      "criterion": "B12-S3-START-RULE",
+      "controls": [
+        "B12-S3-START-RULE"
+      ]
+    },
+    {
+      "criterion": "B12-S3-FAILED-RUN",
+      "controls": [
+        "B12-S3-FAILED-RUN"
+      ]
+    },
+    {
+      "criterion": "B12-S3-FAILURE-HOOK",
+      "controls": [
+        "B12-S3-FAILURE-HOOK"
+      ]
+    },
+    {
+      "criterion": "B12-S3-ONE-ACTIVITY",
+      "controls": [
+        "B12-S3-ONE-ACTIVITY"
+      ]
+    },
+    {
+      "criterion": "B12-S3-RUN-DATA",
+      "controls": [
+        "B12-S3-RUN-DATA"
+      ]
+    },
+    {
+      "criterion": "B12-S3-RUN-READ",
+      "controls": [
+        "B12-S3-RUN-READ"
+      ]
+    },
+    {
+      "criterion": "B12-S3-AGGREGATE",
+      "controls": [
+        "B12-S3-AGGREGATE"
+      ]
+    },
+    {
+      "criterion": "B12-S3-ONE-WRITER",
+      "controls": [
+        "B12-S3-ONE-WRITER"
+      ]
+    },
+    {
+      "criterion": "B12-S3-15K-ROWS",
+      "controls": [
+        "B12-S3-15K-ROWS"
+      ]
+    }
+  ],
+  "exemptions": []
+}

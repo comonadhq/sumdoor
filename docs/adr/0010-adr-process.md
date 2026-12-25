@@ -455,6 +455,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b12-fx-snapshot/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-25, B12/S3 — The switch of the Base currency.**
+> Source: B12/S3, #342 and `formal/b12-base-recompute/contract.md`.
+> `baseCurrencyRead` maps the `BaseCurrencyRows` of an aggregate, its figure and the run of the Space to a `Read` without I/O effects.
+> `apps/api/src/services/fx/__tests__/read-contracts.test.ts` is its compiled typed witness.
+> The selected model is `formal/b12-base-recompute/BaseRecompute.tla` with `formal/b12-base-recompute/BaseRecompute.cfg`, checking `RowsFollowSwitch`, `SnapshotMatchesRow`, `LockKeepsSnapshot`, and `SwitchOnlyAtEnd`.
+> `formal/b12-base-recompute/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -715,6 +723,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > They preserve `SnapshotMatchesRow`, `NoSnapshotWithoutRate`, and `LockKeepsSnapshot`.
 > `formal/b12-fx-snapshot/FxSnapshot.tla`, `formal/b12-fx-snapshot/FxSnapshot.cfg`, and `formal/b12-fx-snapshot/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D3 and D4 govern the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, B12/S3 — The switch of the Base currency.**
+> Source: B12/S3, #342 and `formal/b12-base-recompute/contract.md`.
+> `lockSnapshotInputs` corresponds to `ChildLockRow`, `recomputeSnapshots` to `ChildConvert`, `holdBaseCurrency` to `WriterHoldSpace`, `resnapshotTransactions` to `WriterChangeRow`, `writeSpaceBaseCurrency` to `SwitchSpace`, and `endUnfinishedRun` to `FailRun`.
+> They preserve `RowsFollowSwitch`, `SnapshotMatchesRow`, `LockKeepsSnapshot`, and `SwitchOnlyAtEnd`.
+> `formal/b12-base-recompute/BaseRecompute.tla`, `formal/b12-base-recompute/BaseRecompute.cfg`, and `formal/b12-base-recompute/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D2 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
