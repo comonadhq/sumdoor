@@ -352,7 +352,7 @@ The backfill has no task of its own. To run it or to run it again, run `fx.daily
 - after the first release that holds B12/S1
 - after a migration adds a code to `currencies`
 - after a failed run or a missed run
-- when a Door answers `missing_rate` for a currency and a day that the ECB published
+- when a Door answers `missing_rate` for a published day that is before the first stored date of the currency or after its last one
 
 **In production**, after the owner makes the Trigger.dev project (`DZ-100`):
 
@@ -382,7 +382,9 @@ select quote, min(date) as earliest, max(date) filter (where provider = 'ecb') a
 from public.fx_rates group by quote order by quote;
 ```
 
-**When a run fails,** its error names each currency or step that failed. The other currencies keep their rows. Correct the cause, then run it again. The next run writes only the rows that are not there. A wrong stored rate needs a correction by hand, and the owner must approve it first (§incident, data-fix policy).
+**When a run fails,** its error names each currency or step that failed. The other currencies keep their rows. Correct the cause, then run it again. The next run writes only the days before the first stored date of a currency and the days after its last one.
+
+**A gap between two stored dates** stays, because no run fills it. Two runs at the same time can make such a gap (#570). In the query above, `days` is then less than the number of days from `earliest` to the last stored date. `ISK` always has fewer days, because the ECB published no rate for it between 2008-12-09 and 2018-02-01. A gap and a wrong stored rate each need a correction by hand, and the owner must approve it first (§incident, data-fix policy).
 
 **Attribution.** A Door or a screen that gives a rate names the ECB as its source (`NOTICE.md` §2.3).
 
