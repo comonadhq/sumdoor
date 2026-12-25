@@ -17,6 +17,7 @@ import {
 import { asService } from "../../../api/roles";
 import type { JobLogEntry } from "../../jobs/context";
 import { createJobDispatcher } from "../../jobs/dispatch";
+import { INLINE_BODIES } from "../../jobs/inline-bodies";
 import { run, SnapshotBalancesError, snapshotSpace } from "../jobs/snapshot-balances";
 import { revertValuation, setValuation, VALUATION_SET } from "../valuations";
 
@@ -24,9 +25,11 @@ const START = "2026-10-01";
 const TODAY = "2026-10-05";
 const TASK = "ledger.snapshot_balances";
 const TOO_LARGE = Number.MAX_SAFE_INTEGER;
+const PAYLOAD = z.object({ spaceId: z.string() });
 
 const database = openDatabase();
 const { hooks } = recordTriggers();
+const readOnlySpaces = new Set<string>();
 
 afterAll(() => database.$client.end());
 
@@ -85,6 +88,19 @@ async function inSpace(work: (space: Space) => Promise<void>): Promise<void> {
       database,
       env: { NODE_ENV: "test" },
       logger: { info: log, error: log },
+      bodies: {
+        ...INLINE_BODIES,
+        [TASK]: {
+          transactionMode: "ambient",
+          run: async (payload, ctx) => {
+            const { spaceId: rolling } = PAYLOAD.parse(payload);
+            if (readOnlySpaces.has(rolling)) {
+              await ctx.db.execute(sql`set local transaction read only`);
+            }
+            return INLINE_BODIES[TASK].run(payload, ctx);
+          },
+        },
+      },
     });
     const write = <T>(run: Parameters<typeof asService<T>>[2]) =>
       asService(database, "read write", run);
@@ -185,6 +201,7 @@ async function inSpace(work: (space: Space) => Promise<void>): Promise<void> {
       },
     });
   } finally {
+    readOnlySpaces.clear();
     await user.drop();
   }
 }
@@ -518,34 +535,79 @@ describe("a run that fails", () => {
   test("[control:B08-S3-FAILED-RUN] keeps the earlier rows, names ids and a code only, and a run started again rolls the Space", async () => {
     await inSpace(async (space) => {
       const id = await space.open();
-      const broken = await space.open();
       await space.value(id, START, 654_321);
       await space.roll("2026-10-02");
       const before = await space.days(id);
-      await space.value(broken, START, TOO_LARGE);
-      const flow = await space.flow(broken, "2026-10-02", 7_654_321);
 
       const key = snapshotKey(space.spaceId, "write");
+      readOnlySpaces.add(space.spaceId);
       const error = await failureOf(space.roll(TODAY, key));
       expect(error).toBeInstanceOf(SnapshotBalancesError);
       expect(String(error)).toBe(
-        `SnapshotBalancesError: ledger.snapshot_balances failed for Space ${space.spaceId} [out_of_range]`,
+        `SnapshotBalancesError: ledger.snapshot_balances failed for Space ${space.spaceId} [25006]`,
       );
       expect(error).not.toHaveProperty("cause");
       expect(space.logged.at(-1)).toEqual({
         event: "ledger.snapshot_balances.failed",
-        ids: { spaceId: space.spaceId, date: TODAY, code: "out_of_range" },
+        ids: { spaceId: space.spaceId, date: TODAY, code: "25006" },
       });
       expect(await space.days(id)).toEqual(before);
       expect(await space.activities()).toHaveLength(1);
 
-      await asServiceRole(database, sql`delete from public.transactions where id = ${flow}`);
+      readOnlySpaces.delete(space.spaceId);
       expect(await space.roll(TODAY, key)).toMatchObject({ deduplicated: false });
       expect(await space.days(id)).toHaveLength(5);
-      expect(await space.days(broken)).toHaveLength(5);
-      expect(JSON.stringify(space.logged)).not.toMatch(/654321|9007199254740991|GBP|Rolled/);
+      expect(JSON.stringify(space.logged)).not.toMatch(/654321|GBP|Rolled/);
     });
   });
+
+  test.each([
+    ["an enabled Account whose balance", true, [1]],
+    ["a disabled Account whose balance", false, [1]],
+    ["an Account whose sum of one day", true, [TOO_LARGE, TOO_LARGE]],
+  ])(
+    "[control:B08-S3-OVERFLOW] %s leaves the safe integers is reported by its id, and each other Account of the Space is rolled",
+    async (_which, enabled, amounts) => {
+      await inSpace(async (space) => {
+        const broken = await space.open({ enabled });
+        const healthy = await space.open();
+        await space.value(broken, START, TOO_LARGE);
+        for (const amount of amounts) await space.flow(broken, "2026-10-02", amount);
+        await space.value(healthy, START, 100);
+
+        await space.roll();
+        expect(await space.days(healthy)).toEqual([
+          ["10-01", 100, "valuation"],
+          ["10-02", 100, "derived"],
+          ["10-03", 100, "derived"],
+          ["10-04", 100, "derived"],
+          ["10-05", 100, "derived"],
+        ]);
+        expect([await space.current(healthy), await space.current(broken)]).toEqual([100, null]);
+        expect(await space.days(broken)).toEqual([]);
+        expect(await space.activities()).toMatchObject([{ payload: { accountIds: [healthy] } }]);
+        const ids = { spaceId: space.spaceId, date: TODAY };
+        expect(space.logged).toEqual([
+          {
+            event: "ledger.snapshot_balances.account_failed",
+            ids: { ...ids, accountId: broken, code: "out_of_range" },
+          },
+          {
+            event: "ledger.snapshot_balances.completed",
+            ids: { ...ids, accounts: 1, failed: 1, written: 5, deleted: 0 },
+          },
+        ]);
+
+        await asServiceRole(
+          database,
+          sql`delete from public.transactions where account_id = ${broken}`,
+        );
+        await space.roll();
+        expect(await space.current(broken)).toBe(TOO_LARGE);
+        expect(await space.days(broken)).toHaveLength(enabled ? 5 : 0);
+      });
+    },
+  );
 
   test("[control:B08-S3-DATABASE-ERROR] on a database error reports its SQLSTATE and none of the values of the statement", async () => {
     await inSpace(async (space) => {
@@ -635,8 +697,8 @@ describe("ledger.snapshot_balances_daily", () => {
         const id = await good.open({ historyCompleteFrom: day });
         await good.value(id, day, 3);
         const broken = await bad.open({ historyCompleteFrom: "2026-10-30" });
-        await bad.value(broken, "2026-10-30", TOO_LARGE);
-        await bad.flow(broken, day, 1);
+        await bad.value(broken, "2026-10-30", 9);
+        readOnlySpaces.add(bad.spaceId);
 
         const daily = () =>
           withPinnedDay(day, () =>
@@ -656,10 +718,7 @@ describe("ledger.snapshot_balances_daily", () => {
         ]);
         expect(await bad.days(broken)).toEqual([]);
 
-        await asServiceRole(
-          database,
-          sql`delete from public.transactions where account_id = ${broken}`,
-        );
+        readOnlySpaces.delete(bad.spaceId);
         await daily();
         expect(await bad.days(broken)).toHaveLength(2);
         const completed = good.logged.filter(

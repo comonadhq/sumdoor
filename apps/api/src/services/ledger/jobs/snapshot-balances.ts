@@ -14,12 +14,22 @@ import {
 import type { Db } from "@sumdoor/db/queries/db";
 import type { AccountBalanceSource } from "@sumdoor/db/vocabularies";
 import type { TaskPayload } from "@sumdoor/jobs";
-import { rollAccount, type RolledDay, rollEnd } from "@sumdoor/ledger/balances";
+import {
+  type AccountToRoll,
+  rollAccount,
+  type RolledAccount,
+  type RolledDay,
+  rollEnd,
+} from "@sumdoor/ledger/balances";
+import { MoneyError, type MoneyErrorCode } from "@sumdoor/ledger/money";
 
 import type { AmbientJobContext } from "../../jobs/context";
 
+type AccountFailure = { readonly accountId: string; readonly code: MoneyErrorCode };
+
 export type SnapshotResult = {
   readonly accountIds: readonly string[];
+  readonly failures: readonly AccountFailure[];
   readonly written: number;
   readonly deleted: number;
 };
@@ -28,6 +38,7 @@ export type SnapshotBalancesOutput = {
   readonly spaceId: string;
   readonly date: string;
   readonly accounts: number;
+  readonly failed: number;
   readonly written: number;
   readonly deleted: number;
 };
@@ -79,7 +90,23 @@ async function writeDays(
   );
 }
 
-/** Rolls every Account of one Space, and writes only the Daily balances and current balances that change (I7). */
+type RollAttempt =
+  | { readonly ok: true; readonly rolled: RolledAccount }
+  | { readonly ok: false; readonly code: MoneyErrorCode };
+
+function tryRoll(account: AccountToRoll, end: string): RollAttempt {
+  try {
+    return { ok: true, rolled: rollAccount(account, end) };
+  } catch (error) {
+    if (error instanceof MoneyError) return { ok: false, code: error.code };
+    throw error;
+  }
+}
+
+/**
+ * Rolls every Account of one Space, and writes only the Daily balances and current balances that change (I7).
+ * An Account whose amounts leave the safe integers keeps its rows, and `failures` names it.
+ */
 export async function snapshotSpace(
   tx: Db,
   spaceId: string,
@@ -98,12 +125,13 @@ export async function snapshotSpace(
   const storedOf = byAccount(stored);
 
   const accountIds: string[] = [];
+  const failures: AccountFailure[] = [];
   let written = 0;
   let deleted = 0;
   for (const account of accounts) {
     const { accountId } = account;
     const held = storedOf(accountId);
-    const { currentMinor, days } = rollAccount(
+    const attempt = tryRoll(
       {
         ...account,
         connectionFed: account.connectionId !== null,
@@ -115,6 +143,11 @@ export async function snapshotSpace(
       },
       end,
     );
+    if (!attempt.ok) {
+      failures.push({ accountId, code: attempt.code });
+      continue;
+    }
+    const { currentMinor, days } = attempt.rolled;
     if (currentMinor !== account.currentMinor) {
       await setAccountCurrentBalance(tx, spaceId, accountId, currentMinor);
     }
@@ -126,7 +159,7 @@ export async function snapshotSpace(
     written += changes.written.length;
     deleted += changes.deleted.length;
   }
-  return { accountIds, written, deleted };
+  return { accountIds, failures, written, deleted };
 }
 
 /** The failure of one run. It names the Space and a code, and never the row or the amount behind it. */
@@ -154,7 +187,13 @@ export async function run(
   ctx: AmbientJobContext,
 ): Promise<SnapshotBalancesOutput> {
   try {
-    const { accountIds, written, deleted } = await snapshotSpace(ctx.db, spaceId, date);
+    const { accountIds, failures, written, deleted } = await snapshotSpace(ctx.db, spaceId, date);
+    for (const { accountId, code } of failures) {
+      ctx.log.error({
+        event: "ledger.snapshot_balances.account_failed",
+        ids: { spaceId, date, accountId, code },
+      });
+    }
     if (accountIds.length > 0) {
       ctx.recordEvents(spaceId, [
         {
@@ -165,7 +204,14 @@ export async function run(
         },
       ]);
     }
-    const output = { spaceId, date, accounts: accountIds.length, written, deleted };
+    const output = {
+      spaceId,
+      date,
+      accounts: accountIds.length,
+      failed: failures.length,
+      written,
+      deleted,
+    };
     ctx.log.info({ event: "ledger.snapshot_balances.completed", ids: output });
     return output;
   } catch (error) {

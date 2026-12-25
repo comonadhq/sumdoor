@@ -49,6 +49,7 @@
         "B08-S3-BURST",
         "B08-S3-IDEMPOTENT",
         "B08-S3-FAILED-RUN",
+        "B08-S3-OVERFLOW",
         "B08-S3-DATABASE-ERROR",
         "B08-S3-CRON",
         "B08-S3-CRON-GATE",

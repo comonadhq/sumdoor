@@ -380,7 +380,7 @@ describe("who can read a Daily balance", () => {
     const jobs = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
     try {
       const rolled = await jobs.transaction((tx) => snapshotSpace(tx, who.spaceId, SEEDED_TODAY));
-      expect(rolled).toEqual({ accountIds: [], written: 0, deleted: 0 });
+      expect(rolled).toEqual({ accountIds: [], failures: [], written: 0, deleted: 0 });
       const held = sql`select count(*)::int as held from public.account_balances_daily
         where account_id = ${p}`;
       expect([...(await jobs.execute(held))]).toEqual([{ held: 31 }]);

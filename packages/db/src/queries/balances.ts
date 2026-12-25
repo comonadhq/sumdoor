@@ -1,7 +1,6 @@
 import { and, asc, eq, exists, gte, inArray, lte, ne, notInArray, sql } from "drizzle-orm";
 
 import { accountBalancesDaily, accounts, transactions, valuations } from "../schema";
-import { minorUnitsFromDriver } from "../types";
 import type { AccountBalanceSource, AccountClassification } from "../vocabularies";
 import type { Db } from "./db";
 import { visibleTransactionsWhere } from "./transactions";
@@ -102,7 +101,10 @@ export async function listSpaceValuations(
     .where(eq(valuations.spaceId, spaceId));
 }
 
-/** Sums the posted Transactions that the hiding rule keeps, for each Account and Effective date to a day (I7). */
+/**
+ * Sums the posted Transactions that the hiding rule keeps, for each Account and Effective date to a day (I7).
+ * A sum outside the safe integers stays outside them, so the roll refuses that one Account and not the Space.
+ */
 export async function listDailyFlows(
   db: Db,
   spaceId: string,
@@ -112,7 +114,7 @@ export async function listDailyFlows(
     .select({
       accountId: transactions.accountId,
       date: sql<string>`${transactions.effectiveDate}`,
-      amountMinor: sql<number>`sum(${transactions.amountMinor})`.mapWith(minorUnitsFromDriver),
+      amountMinor: sql<number>`sum(${transactions.amountMinor})`.mapWith(Number),
     })
     .from(transactions)
     .where(

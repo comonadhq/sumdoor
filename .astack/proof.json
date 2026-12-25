@@ -442,7 +442,8 @@
       "A run writes only the rows that change, and it keeps each provider and adjustment row.",
       "A second run of the Space waits, and then sees the writes of the first.",
       "A run with an earlier date rolls to the latest day that the Space holds.",
-      "A run that fails stores nothing and names ids and a code only."
+      "A run that fails stores nothing and names ids and a code only.",
+      "An Account whose amounts leave the safe integers keeps its rows, and the run rolls the others."
     ],
     "deletionTest": "Without snapshotSpace, the task, the seed script and each later Block that rolls a Space state the lock, the end day and the comparison of the rows again.",
     "alternatives": [

@@ -95,12 +95,14 @@ describe("ledger.snapshot_balances on Trigger (ADR 0005 D1, D4)", () => {
       expect(await run(payload, params("run_s3"))).toEqual({
         ...payload,
         accounts: 1,
+        failed: 0,
         written: 2,
         deleted: 0,
       });
       expect(await run(payload, params("run_s3"))).toEqual({
         ...payload,
         accounts: 0,
+        failed: 0,
         written: 0,
         deleted: 0,
       });
