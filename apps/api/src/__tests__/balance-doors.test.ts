@@ -256,6 +256,32 @@ describe("the balance Doors answer one JSON on tRPC, REST, MCP and the CLI", () 
     });
   });
 
+  test("[control:B08-S3-NO-COMPLETE-FROM] a partial answer names no completeFrom while one Account has no start of complete history", async () => {
+    await pinned(async () => {
+      const who = await person("no-complete-from");
+      const key = await doors.mintKey(who, ["read"]);
+      const known = await insertRolled(
+        who,
+        { name: "Known", historyCompleteFrom: "2026-10-01" },
+        { from: "2026-10-01", to: SEEDED_TODAY, amountMinor: 5 },
+      );
+      const open = await insertRolled(
+        who,
+        { name: "Open", historyCompleteFrom: null },
+        { from: "2026-10-20", to: SEEDED_TODAY, amountMinor: 7 },
+      );
+      expect(await onEachDoor(key, "accounts.balances", { date: "2026-10-10" })).toEqual({
+        state: "partial",
+        data: {
+          date: "2026-10-10",
+          accounts: [ready(known, 5, "derived"), absent(open, "history_shallow")],
+        },
+        reason: "history_shallow",
+        detail: "history_shallow: 1",
+      });
+    });
+  });
+
   test("[control:B08-S3-DISABLED-READ] a disabled Account leaves accounts.balances and keeps its history", async () => {
     await pinned(async () => {
       const { who, key, p, q } = await beforeStart();

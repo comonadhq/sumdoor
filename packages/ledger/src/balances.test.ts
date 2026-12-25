@@ -165,6 +165,47 @@ describe("the roll of one Account", () => {
     });
   });
 
+  test("I7_balance_roll_forward: a reported day before complete history anchors nothing [control:B08-S3-EARLY-REPORTED]", () => {
+    const reported = [valued("2026-09-30", 1)];
+    expect(rolled({ reported })).toEqual({ currentMinor: null, days: [] });
+    expect(rolled({ reported, valuations: [valued("2026-10-04", 9_000)] })).toEqual({
+      currentMinor: 8_800,
+      days: [
+        ["10-01", 8_350, "reverse_derived"],
+        ["10-02", 8_050, "reverse_derived"],
+        ["10-03", 9_000, "reverse_derived"],
+        ["10-04", 9_000, "valuation"],
+        ["10-05", 8_800, "derived"],
+      ],
+    });
+  });
+
+  test("I7_balance_roll_forward: a Valuation of 0 on a day with flows gives 0 for that day [control:B08-S3-ZERO-ANCHOR]", () => {
+    expect(rolled({ valuations: [valued("2026-10-02", 100), valued("2026-10-03", 0)] })).toEqual({
+      currentMinor: -200,
+      days: [
+        ["10-01", 400, "reverse_derived"],
+        ["10-02", 100, "valuation"],
+        ["10-03", 0, "valuation"],
+        ["10-04", 0, "derived"],
+        ["10-05", -200, "derived"],
+      ],
+    });
+  });
+
+  test("I7_balance_roll_forward: an Account that a Connection feeds with no Valuation ends on its provider day [control:B08-S3-CONNECTION-ONLY]", () => {
+    expect(rolled({ connectionFed: true, currentMinor: 5_450 })).toEqual({
+      currentMinor: 5_450,
+      days: [
+        ["10-01", 5_000, "reverse_derived"],
+        ["10-02", 4_700, "reverse_derived"],
+        ["10-03", 5_650, "reverse_derived"],
+        ["10-04", 5_650, "reverse_derived"],
+        ["10-05", 5_450, "provider"],
+      ],
+    });
+  });
+
   test("I7_balance_roll_forward: the current balance of an Account that a Connection feeds is the provider day at the end and never changes [control:B08-S3-CONNECTION]", () => {
     const fed = rolled({
       connectionFed: true,
@@ -232,6 +273,15 @@ describe("the roll of one Account", () => {
       "2026-10-02",
     );
     expect(days.map(({ balanceMinor }) => Object.is(balanceMinor, 0))).toEqual([true, true]);
+  });
+
+  test("I7_balance_roll_forward: the days that derive backwards from an anchor of -0 read 0, never -0 [control:B08-S3-NEGATIVE-ZERO]", () => {
+    const { days } = rollAccount(
+      account({ valuations: [valued("2026-10-03", -0)], flows: [] }),
+      "2026-10-03",
+    );
+    const derived = days.filter(({ source }) => source === "reverse_derived");
+    expect(derived.map(({ balanceMinor }) => Object.is(balanceMinor, -0))).toEqual([false, false]);
   });
 });
 

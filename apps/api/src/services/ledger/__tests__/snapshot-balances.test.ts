@@ -672,6 +672,22 @@ describe("two runs of one Space at once", () => {
   });
 });
 
+test("[control:B08-S3-ROW-LOCK] a write to an Account waits until the run that reads it ends", async () => {
+  await inSpace(async (space) => {
+    const id = await space.open();
+    const rename = () =>
+      asService(database, "read write", async (tx) => {
+        await tx.execute(sql`select set_config('lock_timeout', '100ms', true)`);
+        await tx.update(accounts).set({ name: "Renamed" }).where(eq(accounts.id, id));
+      });
+    await asService(database, "read write", async (tx) => {
+      expect(await snapshotSpace(tx, space.spaceId, TODAY)).toMatchObject({ written: 0 });
+      await expect(rename()).rejects.toMatchObject({ cause: { code: "55P03" } });
+    });
+    await rename();
+  });
+});
+
 test("[control:B08-S3-BURST] a burst of 20 writes on one Space starts 20 runs, drops none and leaves the Daily balances of the last write", async () => {
   await inSpace(async (space) => {
     const id = await space.open();
