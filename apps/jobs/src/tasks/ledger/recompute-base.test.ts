@@ -3,11 +3,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { run as recomputeAccount } from "@sumdoor/api/jobs/recompute-base-account";
 import { createDatabase, type Database } from "@sumdoor/db";
 import { createAccount } from "@sumdoor/db/queries/accounts";
+import { lifecycleHooks } from "@trigger.dev/core/v3";
 import { parseError } from "@trigger.dev/core/v3/errors";
+import { runInMockTaskContext } from "@trigger.dev/core/v3/test";
+import { StandardLifecycleHooksManager } from "@trigger.dev/core/v3/workers";
 import { sql } from "drizzle-orm";
 
 import { runTriggerExplicitBody } from "../../trigger-context";
-import { endAfterFailure } from "./recompute-base";
 
 const CI_STACK_URL = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
 
@@ -20,13 +22,19 @@ function databaseUrlAs(login: string): URL {
   return Object.assign(url, { username: login, password: login });
 }
 
+const hooks = new StandardLifecycleHooksManager();
 let owner: Database;
 
-beforeAll(() => {
+beforeAll(async () => {
   owner = createDatabase(databaseUrlAs("postgres").toString(), { max: 2 });
+  lifecycleHooks.disable();
+  lifecycleHooks.setGlobalLifecycleHooksManager(hooks);
+  delete require.cache[Bun.resolveSync("./recompute-base", import.meta.dir)];
+  await import("./recompute-base");
 });
 
 afterAll(async () => {
+  lifecycleHooks.disable();
   await owner.$client.end({ timeout: 1 });
 });
 
@@ -69,22 +77,40 @@ async function statusOf(runId: string): Promise<unknown> {
 }
 
 describe("ledger.recompute_base on Trigger (ADR 0005 D1, D2)", () => {
-  test("[control:B12-S3-FAILURE-HOOK] the failure hook ends an open run as failed, and a second call changes nothing", async () => {
-    const before = process.env.DATABASE_URL;
-    process.env.DATABASE_URL = databaseUrlAs("sumdoor_jobs").toString();
-    try {
-      await withOpenRun(async ({ runId, spaceId }) => {
-        const payload = { runId, spaceId, from: "GBP", to: "EUR" };
-        await endAfterFailure(payload, "run_hook");
-        expect(await statusOf(runId)).toBe("failed");
-        await endAfterFailure(payload, "run_hook");
-        expect(await statusOf(runId)).toBe("failed");
-      });
-    } finally {
-      if (before === undefined) delete process.env.DATABASE_URL;
-      else process.env.DATABASE_URL = before;
-    }
-  });
+  test.each([
+    ["onFailure", () => hooks.getTaskFailureHook("ledger.recompute_base")],
+    ["onCancel", () => hooks.getTaskCancelHook("ledger.recompute_base")],
+  ] as const)(
+    "[control:B12-S3-FAILURE-HOOK] the registered %s hook ends an open run as failed, and a second call changes nothing",
+    async (_name, registered) => {
+      const before = process.env.DATABASE_URL;
+      process.env.DATABASE_URL = databaseUrlAs("sumdoor_jobs").toString();
+      try {
+        await withOpenRun(async ({ runId, spaceId }) => {
+          const payload = { runId, spaceId, from: "GBP", to: "EUR" };
+          const callHook = () =>
+            runInMockTaskContext(async ({ ctx }) => {
+              const params = {
+                ctx,
+                payload,
+                task: "ledger.recompute_base",
+                error: new Error("the run stopped"),
+                runPromise: Promise.resolve(),
+                signal: new AbortController().signal,
+              };
+              await registered()?.(params);
+            });
+          await callHook();
+          expect(await statusOf(runId)).toBe("failed");
+          await callHook();
+          expect(await statusOf(runId)).toBe("failed");
+        });
+      } finally {
+        if (before === undefined) delete process.env.DATABASE_URL;
+        else process.env.DATABASE_URL = before;
+      }
+    },
+  );
 
   test("[control:B12-S3-RUN-DATA] a lock timeout on a snapshot reports only its SQLSTATE", async () => {
     await withOpenRun(async ({ runId, accountId }) => {

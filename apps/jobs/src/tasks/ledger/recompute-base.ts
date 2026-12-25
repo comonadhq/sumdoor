@@ -18,7 +18,7 @@ function depsOf(correlationId: string, signal: AbortSignal) {
 }
 
 /** Writes the end of a run whose body failed or was cancelled before it could (ADR 0005 D1). */
-export function endAfterFailure(
+function endAfterFailure(
   payload: TaskPayload<"ledger.recompute_base">,
   correlationId: string,
 ): Promise<void> {
