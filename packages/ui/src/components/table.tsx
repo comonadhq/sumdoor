@@ -2,11 +2,21 @@
 
 import type * as React from "react";
 
-import { cn } from "../lib/utils";
+import { cn, focusRingInset } from "../lib/utils";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+type TableProps = React.ComponentProps<"table"> & { containerLabel?: string };
+
+function Table({ className, containerLabel, ...props }: TableProps) {
+  const name = containerLabel?.trim() || undefined;
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div
+      data-slot="table-container"
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- axe scrollable-region-focusable needs a tab stop
+      tabIndex={0}
+      role={name && "region"}
+      aria-label={name}
+      className={cn("relative w-full overflow-x-auto", focusRingInset)}
+    >
       <table
         data-slot="table"
         className={cn("w-full caption-bottom rounded-table text-sm", className)}

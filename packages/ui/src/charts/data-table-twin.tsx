@@ -66,7 +66,7 @@ export function DataTableTwin({
         {heading} ({series.length})
       </summary>
       <div className="border-t border-border">
-        <Table>
+        <Table containerLabel={`${heading}: ${summary}`}>
           <caption className="sr-only">{summary}</caption>
           <TableHeader>
             <TableRow>

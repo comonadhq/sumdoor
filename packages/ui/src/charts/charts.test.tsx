@@ -98,6 +98,25 @@ describe("charts kit [control:chart-kit]", () => {
     ]);
   });
 
+  test("the scroll region of the twin takes focus and has a name that differs from its chart", () => {
+    const html = renderToStaticMarkup(
+      <ChartShell
+        series={SAMPLE_SERIES}
+        summary="Balances in GBP"
+        locale="en-GB"
+        signedLabel={signedLabel}
+        twinHeading="Datentabelle"
+      >
+        {() => <div />}
+      </ChartShell>,
+    );
+    expect(html).toMatch(/<section data-slot="chart-shell" aria-label="Balances in GBP"/);
+    const container = /<div data-slot="table-container"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(container).toContain('tabindex="0"');
+    expect(container).toContain('role="region"');
+    expect(container).toMatch(/ aria-label="Datentabelle: Balances in GBP"/);
+  });
+
   test("ChartShell rejects an empty summary", () => {
     expect(() =>
       renderToStaticMarkup(
