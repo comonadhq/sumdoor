@@ -85,3 +85,32 @@ test("[control:ui-mask] a masked amount discloses no digits or sign to either re
     formatAmount({ amountMinor: 0.5, currency: { code: "GBP", exponent: 2 }, locale: "en-GB" }),
   ).toThrow("safe integer");
 });
+
+test("[control:ui-money] the visible text, the hidden text and the inflow colour show the same sign", () => {
+  for (const [sign, amountMinor, visible, hidden, inflow] of [
+    ["exceptZero", 12345, "+£123.45", "plus £123.45", true],
+    ["exceptZero", -12345, "-£123.45", "minus £123.45", false],
+    ["negative", 12345, "£123.45", "unsigned £123.45", false],
+    ["negative", -12345, "-£123.45", "minus £123.45", false],
+    ["negative", -1, "-£0.01", "minus £0.01", false],
+    ["negative", 0, "£0.00", "unsigned £0.00", false],
+    ["never", 12345, "£123.45", "unsigned £123.45", false],
+    ["never", -12345, "£123.45", "unsigned £123.45", false],
+  ] as const) {
+    const markup = renderToStaticMarkup(
+      <Amount
+        amountMinor={amountMinor}
+        currency={{ code: "GBP", exponent: 2 }}
+        locale="en-GB"
+        sign={sign}
+        signedLabel={signedLabel}
+      />,
+    );
+    expect({
+      sign,
+      visible: /aria-hidden="true">([^<]*)</.exec(markup)?.[1],
+      hidden: /select-none">([^<]*)</.exec(markup)?.[1],
+      inflow: markup.includes("text-inflow"),
+    }).toEqual({ sign, visible, hidden, inflow });
+  }
+});
