@@ -73,6 +73,18 @@
       ]
     },
     {
+      "criterion": "B12-S3-STALE-RUN",
+      "controls": [
+        "B12-S3-STALE-RUN"
+      ]
+    },
+    {
+      "criterion": "B12-S3-PROGRESS",
+      "controls": [
+        "B12-S3-PROGRESS"
+      ]
+    },
+    {
       "criterion": "B12-S3-ONE-ACTIVITY",
       "controls": [
         "B12-S3-ONE-ACTIVITY"

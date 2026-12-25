@@ -84,6 +84,11 @@
       "modelRefs": ["SwitchOnlyAtEnd", "RowsFollowSwitch"]
     },
     {
+      "path": "apps/jobs/src/run-error.ts",
+      "obligation": "B12-S3-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
       "path": "apps/jobs/src/tasks/ledger/recompute-base-account.ts",
       "obligation": "B12-S3-FAILURE-HOOK",
       "modelRefs": ["SwitchOnlyAtEnd"]
@@ -225,13 +230,13 @@
     },
     {
       "path": "packages/db/src/queries/base_currency_runs.test.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "obligation": "B12-S3-STALE-RUN",
+      "modelRefs": ["FailedRunStaysFailed", "NoLateChild", "SwitchOnlyAtEnd"]
     },
     {
       "path": "packages/db/src/queries/base_currency_runs.ts",
-      "obligation": "B12-S3-START-RULE",
-      "modelRefs": ["SwitchOnlyAtEnd"]
+      "obligation": "B12-S3-STALE-RUN",
+      "modelRefs": ["FailedRunStaysFailed", "NoLateChild", "SwitchOnlyAtEnd"]
     },
     {
       "path": "packages/db/src/queries/base_currency_snapshots.test.ts",
@@ -408,6 +413,14 @@
       {
         "name": "SwitchOnlyAtEnd",
         "modelRef": "SwitchOnlyAtEnd"
+      },
+      {
+        "name": "FailedRunStaysFailed",
+        "modelRef": "FailedRunStaysFailed"
+      },
+      {
+        "name": "NoLateChild",
+        "modelRef": "NoLateChild"
       }
     ],
     "adrs": [
@@ -429,6 +442,8 @@
         "B12-S3-START-RULE",
         "B12-S3-FAILED-RUN",
         "B12-S3-FAILURE-HOOK",
+        "B12-S3-STALE-RUN",
+        "B12-S3-PROGRESS",
         "B12-S3-ONE-ACTIVITY",
         "B12-S3-RUN-DATA",
         "B12-S3-RUN-READ",
@@ -521,7 +536,8 @@
     "callersKnow": [
       "A Door mints the run id and starts the run after its own commit.",
       "spaces.base_currency holds the earlier code until the run completes, and a failed run leaves it.",
-      "A transaction that changes an amount or a date calls holdBaseCurrency before it locks the row."
+      "A transaction that changes an amount or a date calls holdBaseCurrency before it locks the row.",
+      "A run that a reader reads as failed never completes, so a caller can start the next run."
     ],
     "deletionTest": "Without the run each caller repeats the sweep and the locks, and one of them can leave a row in the earlier Base currency after the switch.",
     "alternatives": [
@@ -580,11 +596,33 @@
           "symbol": "endUnfinishedRun"
         },
         "modelAction": "FailRun"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/base_currency_runs.ts",
+          "symbol": "lockOpenBaseCurrencyRun"
+        },
+        "modelAction": "ChildLockRow"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/base_currency_runs.ts",
+          "symbol": "recordBaseCurrencyRunProgress"
+        },
+        "modelAction": "RecordProgress"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/base_currency_runs.ts",
+          "symbol": "latestBaseCurrencyRun"
+        },
+        "modelAction": "ReadRun"
       }
     ],
     "omitted": [
       "The model holds one row, one child and one writer. recompute-base.test.ts proves the Accounts, the chunks and the hidden rows.",
-      "The model has no missing rate. recompute-base.test.ts proves the four nulls."
+      "The model has no missing rate. recompute-base.test.ts proves the four nulls.",
+      "The model has no count of rows. recompute-base.test.ts proves the progress of a second attempt."
     ]
   },
   "model": {
@@ -592,7 +630,7 @@
     "config": "formal/b12-base-recompute/BaseRecompute.cfg",
     "dependencies": [],
     "bounds": [
-      "One Transaction with two versions of its amount and date, two currencies, one child, one writer, one lock of the User and any number of runs that fail before one completes."
+      "One Transaction with two versions of its amount and date, two currencies, one child, one writer, one lock of the User, one stale age and any number of runs that fail before one completes."
     ],
     "fairness": [],
     "invariants": [
@@ -600,7 +638,9 @@
       "RowsFollowSwitch",
       "SnapshotMatchesRow",
       "LockKeepsSnapshot",
-      "SwitchOnlyAtEnd"
+      "SwitchOnlyAtEnd",
+      "FailedRunStaysFailed",
+      "NoLateChild"
     ],
     "properties": []
   },

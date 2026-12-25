@@ -10,11 +10,15 @@
 - `[criterion:B12-S3-RETRY-BESIDE]` A retry of blocked rows and a recompute can use the same rows. Both end, and each row has the snapshot in the new Base currency.
 - `[criterion:B12-S3-START-RULE]` A run starts only when no other run of the Space is open and `from` is the Base currency of the Space. Otherwise the run writes its own row as `failed` and nothing else.
 - `[criterion:B12-S3-FAILED-RUN]` `spaces.base_currency` changes only in the last transaction of a completed run (`SwitchOnlyAtEnd`). A run that stops ends as `failed`, and a repair run takes each unlocked row back.
-- `[criterion:B12-S3-FAILURE-HOOK]` The failure hook of the task ends an open run as `failed`, and it changes no run that ended.
-  - Limit: Trigger.dev calls no failure hook after a crash or a stop at the maximum duration. The row then stays `running`. After 30 minutes with no progress, each reader reads the run as `failed`, and the next start ends it.
+- `[criterion:B12-S3-FAILURE-HOOK]` The task registers a failure hook and a cancel hook. Each one ends an open run as `failed`, and it changes no run that ended.
+  - Limit: Trigger.dev calls no failure hook after a crash or a stop at the maximum duration. The row then stays `running`, and `B12-S3-STALE-RUN` applies.
+- `[criterion:B12-S3-STALE-RUN]` After 30 minutes with no progress, each reader reads an open run as `failed`. From then on, the run does not switch the Space, and it does not read as `running` again (`FailedRunStaysFailed`). A late child starts no chunk (`NoLateChild`). The next start or the failure hook writes `failed` in the row.
+  - Limit: each transaction compares the age at its own start. A chunk or a last transaction that started before the limit can commit after it.
+- `[criterion:B12-S3-PROGRESS]` The progress adds only the rows whose snapshot changed. A second attempt of a child counts no row twice.
+  - Limit: a row that already has its new snapshot, or has none before and after, adds nothing to the progress. The last transaction writes the full count.
 - `[criterion:B12-S3-ONE-ACTIVITY]` A completed run leaves one notify Activity for the owner. A redelivery leaves none, and a row leaves none (ADR 0019 D3).
   - Limit: a job writes its Activity in a second transaction, after the commit of the switch (T27, ADR 0006 D6). When that transaction fails, the switch stays and the User gets no notice. #578 tracks an Activity that survives this failure.
-- `[criterion:B12-S3-RUN-DATA]` A run that fails gives Trigger.dev no SQL and no value of a row (ADR 0005 D2).
+- `[criterion:B12-S3-RUN-DATA]` A run that fails gives Trigger.dev no SQL and no value of a row (ADR 0005 D2). A refused amount or rate gives only the name of its error class.
 - `[criterion:B12-S3-RUN-READ]` `baseCurrencyRun` gives the open run of a Space, else its latest run when that run failed, else null. Another User gets no run and no count.
 - `[criterion:B12-S3-AGGREGATE]` An aggregate in the Base currency counts only the rows in that currency. When it leaves a row out, it is `partial` with `missing_rate`, and never adds two currencies.
 - `[criterion:B12-S3-ONE-WRITER]` Outside Access, one query writes `spaces.base_currency`, and only `ledger.recompute_base` calls it (ADR 0003 D4).

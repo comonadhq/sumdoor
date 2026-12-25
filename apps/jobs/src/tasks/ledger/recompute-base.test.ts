@@ -124,8 +124,10 @@ describe("ledger.recompute_base on Trigger (ADR 0005 D1, D2)", () => {
       }
     },
   );
+});
 
-  test("[control:B12-S3-RUN-DATA] a lock timeout on a snapshot reports only its SQLSTATE", async () => {
+describe("[control:B12-S3-RUN-DATA] a failed recompute gives Trigger no SQL and no value of a row (ADR 0005 D2)", () => {
+  test("a lock timeout on a snapshot reports only its SQLSTATE", async () => {
     await withOpenRun(async ({ runId, accountId }) => {
       const url = databaseUrlAs("sumdoor_jobs");
       url.searchParams.set("lock_timeout", "250");
@@ -159,7 +161,7 @@ describe("ledger.recompute_base on Trigger (ADR 0005 D1, D2)", () => {
     ["SafeIntegerError", () => safeIntegerFromDriver("9007199254740995"), "9007199254740995"],
     ["FxRateError", () => fxRateFromDriver(1.1993283761), "1.1993283761"],
   ])(
-    "[control:B12-S3-RUN-DATA] a %s, alone or below another error, reports its class and not its value",
+    "a %s, alone or below another error, reports its class and not its value",
     async (name, refuse, value) => {
       const deps = { ...RUN_DATA_DEPS, databaseUrl: databaseUrlAs("sumdoor_jobs").toString() };
       const thrownBy = (body: () => Promise<unknown>) =>
