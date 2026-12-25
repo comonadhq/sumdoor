@@ -103,8 +103,13 @@ export const REPO_INVARIANT_TESTS = [
   "tooling/toolchain.test.ts",
 ] as const;
 
+const COMMENT = String.raw`\/\/[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/`;
+const NAMED_BINDINGS = String.raw`\{(?:[^{};\/]|${COMMENT})*\}`;
+const IMPORT_CLAUSE = String.raw`(?:[\p{ID_Continue}$\s,*]|${COMMENT}|${NAMED_BINDINGS})*?`;
+
 const IMPORT_PATTERNS = [
-  /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g,
+  new RegExp(String.raw`\b(?:import|export)\b${IMPORT_CLAUSE}\bfrom\s+["']([^"'\n]+)["']`, "gu"),
+  /\bimport\s+["']([^"'\n]+)["']/g,
   /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
   /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
 ] as const;

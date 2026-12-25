@@ -9,6 +9,7 @@ import {
   DEFAULT_FULL_RUN_INPUTS_PATH,
   discoverTrackedFiles,
   discoverWorkspacePackages,
+  extractImportSpecifiers,
   isSourceFile,
   parseFullRunInputs,
   parseNameStatusZ,
@@ -59,6 +60,61 @@ const FULL_GLOBS = parseFullRunInputs(
 ).globs;
 
 const GRAPH = buildReverseImportGraph(Object.keys(FILES), (file) => FILES[file] ?? "", WORKSPACES);
+
+describe("import specifier extraction", () => {
+  test.each([
+    ["one side-effect import", 'import "./a";\n', ["./a"]],
+    [
+      "a side-effect import before a named import",
+      'import "./a";\nimport { b } from "./b";\n',
+      ["./a", "./b"],
+    ],
+    [
+      "consecutive side-effect imports before a named import",
+      'import "./a";\nimport "./b";\nimport { c } from "./c";\n',
+      ["./a", "./b", "./c"],
+    ],
+    [
+      "a side-effect import between comments, after another statement",
+      'export {};\n/* one */\nimport "./a";\n/* two */\nimport { b } from "./b";\n',
+      ["./a", "./b"],
+    ],
+    [
+      "side-effect imports with no semicolons",
+      "import './a'\nimport './b'\nimport c from './c'\n",
+      ["./a", "./b", "./c"],
+    ],
+  ])("reads %s", (_name, source, expected) => {
+    expect(extractImportSpecifiers(source).toSorted()).toEqual(expected);
+  });
+
+  test.each([
+    ["default and named", 'import a, { b as c } from "./a";', ["./a"]],
+    ["namespace", 'import * as a from "./a";', ["./a"]],
+    ["type-only", 'import type { A } from "./a";\nexport type { B } from "./b";', ["./a", "./b"]],
+    ["re-export", 'export * from "./a";\nexport { b } from "./b";', ["./a", "./b"]],
+    ["string export name", 'export { a as "a-b" } from "./a";', ["./a"]],
+    [
+      "multi-line with quotes and semicolons in comments",
+      'import {\n  a, // don\'t inline; see "b"\n  /* it\'s kept; */ c,\n} from "./a";',
+      ["./a"],
+    ],
+    [
+      "dynamic and require",
+      'const a = await import("./a");\nconst b = require("./b");',
+      ["./a", "./b"],
+    ],
+  ])("reads the %s form", (_name, source, expected) => {
+    expect(extractImportSpecifiers(source).toSorted()).toEqual(expected);
+  });
+
+  test.each([
+    ["a later string", "export const a = 1;\nconst text = 'moved from \"./ghost\"';\n"],
+    ["a trailing comment", 'export {}; // moved from "./ghost"\n'],
+  ])("does not join an export to a from clause in %s", (_name, source) => {
+    expect(extractImportSpecifiers(source)).toEqual([]);
+  });
+});
 
 describe("affected test selection", () => {
   test("[control:CI-AFFECTED-FULL] merge_group, push to main, and full-run-inputs always select the full suite", () => {
@@ -158,6 +214,41 @@ describe("affected test selection", () => {
         "no-test-selected guard: changed source files selected 0 tests: packages/health/src/untested.ts",
       uncoveredFiles: ["packages/health/src/untested.ts"],
     });
+  });
+
+  test("[control:CI-AFFECTED-SIDE-EFFECT] selects the tests of an importer for each file that it imports only for side effects", () => {
+    const files: Record<string, string> = {
+      "packages/cache/src/register.ts": "globalThis.registered = true;\n",
+      "packages/cache/src/polyfill.ts": "globalThis.polyfilled = true;\n",
+      "packages/cache/src/lru.ts": "export const lru = () => 1;\n",
+      "packages/cache/src/setup.ts":
+        'import "./register";\nimport "./polyfill";\nimport { lru } from "./lru";\n',
+      "packages/cache/src/setup.test.ts": 'import "./setup";\nimport { test } from "bun:test";\n',
+    };
+    const reverseGraph = buildReverseImportGraph(
+      Object.keys(files),
+      (file) => files[file] ?? "",
+      WORKSPACES,
+    );
+    for (const changed of ["register", "polyfill", "lru", "setup"]) {
+      expect(
+        selectAffectedTests({
+          event: "pull_request",
+          changedFiles: [`packages/cache/src/${changed}.ts`],
+          allTestFiles: ["packages/cache/src/setup.test.ts"],
+          fullRunGlobs: FULL_GLOBS,
+          reverseGraph,
+          workspacePackages: WORKSPACES,
+        }),
+        changed,
+      ).toEqual({
+        mode: "affected",
+        reason: expect.any(String),
+        unitFiles: ["packages/cache/src/setup.test.ts"],
+        dbFiles: [],
+        runDbIntegrity: false,
+      });
+    }
   });
 
   test("maps docs changes to doc invariant tests without running DB shards", () => {

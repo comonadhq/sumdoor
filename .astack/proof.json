@@ -1,239 +1,50 @@
 {
   "version": 1,
-  "change": "S0 T31 today() clock, SEEDED_TODAY pin, and Access timeZone read contract",
-  "base": "2578e71ef86462be13eb645ccab67765f16ff6ce",
+  "change": "S0 Match bare side-effect imports in the affected-test selector (#552)",
+  "base": "107d5711b60390dc9a5536dbc6f56475c6f8ea4a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
-      "path": "formal/t31-today-clock/*",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "formal/ci-affected/contract.md",
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
-      "path": "apps/api/src/api/today.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/api/today.test.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/turbo.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".env.example",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "T31-HOSTED-UNPINNED",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "packages/supabase/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "packages/supabase/src/index.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "formal/ci-affected/spec-drift.json",
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
       "path": "tooling/ci/select-affected.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/deploy-filters.ts",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
       "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/deploy-filters.test.ts",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "formal/ci-deploy/spec-drift.json",
-      "obligation": "T31-TRIGGER-INPUTS",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/e2e/lane.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/gated-cron.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "formal/b05-mcp/spec-drift.json",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/src/test/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/api/today.ts",
-      "symbol": "createToday"
+      "path": "tooling/ci/select-affected.ts",
+      "symbol": "selectAffectedTests"
     },
-    "terms": ["Gate run", "Space", "User"],
+    "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "ProductionReadsClock",
-        "modelRef": "ProductionReadsClock"
+        "name": "ProtectedEventsRunFull",
+        "modelRef": "ProtectedEventsRunFull"
       },
       {
-        "name": "MalformedPinNeverAnswers",
-        "modelRef": "MalformedPinNeverAnswers"
-      },
-      {
-        "name": "IgnoredPinReportedOnce",
-        "modelRef": "IgnoredPinReportedOnce"
+        "name": "UncoveredSourceNeverPasses",
+        "modelRef": "UncoveredSourceNeverPasses"
       }
     ],
     "adrs": [
@@ -243,14 +54,12 @@
       }
     ],
     "controls": {
-      "matrix": "formal/t31-today-clock/spec-drift.json",
+      "matrix": "formal/ci-affected/spec-drift.json",
       "criteria": [
-        "T31-TODAY-CLOCK",
-        "T31-TIME-ZONE",
-        "T31-PINNED-DAY",
-        "T31-HOSTED-UNPINNED",
-        "T31-ONE-CLOCK",
-        "T31-TRIGGER-INPUTS"
+        "CI-AFFECTED-FULL",
+        "CI-AFFECTED-GRAPH",
+        "CI-AFFECTED-GUARD",
+        "CI-AFFECTED-SIDE-EFFECT"
       ]
     }
   },
@@ -260,162 +69,155 @@
     },
     "objects": [
       {
-        "name": "PinnedDaySources",
+        "name": "SelectionInput",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDaySources"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "SelectionInput"
         }
       },
       {
-        "name": "PinnedDayVerdict",
+        "name": "SelectionVerdict",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDayVerdict"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "SelectionVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyPinnedDay",
-        "from": "PinnedDaySources",
-        "to": "PinnedDayVerdict",
+        "name": "selectAffectedTests",
+        "from": "SelectionInput",
+        "to": "SelectionVerdict",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "verifyPinnedDay"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on PinnedDayVerdict, on ordered violation arrays, and on the YYYY-MM-DD strings that today() gives.",
+    "equality": "Exact structural equality on SelectionVerdict and sorted selected or uncovered file paths.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/pinned-day.test.ts"
+    "typedWitness": "tooling/ci/select-affected.test.ts"
   },
   "abstraction": {
-    "hides": "The time-zone arithmetic, the precedence of the pin over the clock and the once-only error behind today(), and the reading of three pin sources behind verifyPinnedDay.",
+    "hides": "Import extraction, import graph traversal, full-run input matching, and fail-closed zero-test detection behind selectAffectedTests.",
     "callersKnow": [
-      "today(timeZone) gives YYYY-MM-DD, and takes Etc/UTC for a null zone.",
-      "Outside production SUMDOOR_TODAY is the day for every zone. In production it has no effect on the answer.",
-      "timeZone(db, spaceId) gives null for a User with no time zone and for a Space that the caller cannot see."
+      "selectAffectedTests always returns full mode for merge_group, push, and full-run-inputs changes, and returns error mode whenever a changed source file selects zero tests.",
+      "A changed file that an importer names only in a bare side-effect import selects the tests that reach that importer."
     ],
-    "deletionTest": "Without createToday each service computes a day from the clock, so a test against the seeded months changes its result each day. Without verifyPinnedDay the seeded day can move while CI keeps the old pin.",
+    "deletionTest": "Deleting selectAffectedTests or its uncovered-source guard lets an untested source change pass pull request checks with zero tests executed.",
     "alternatives": [
       {
-        "name": "Fall back to the clock on a malformed pin",
-        "rejectedBecause": "A typing error in .env would then give results that change each day, with no message."
+        "name": "Package-level turbo --affected only without zero-test source guard",
+        "rejectedBecause": "Package-level selection misses fine-grained import paths and silently passes when a new source file is added without any test."
       },
       {
-        "name": "Refuse the pin at import in production",
-        "rejectedBecause": "A throw at import stops the API before it binds its port, and Fly reports only a health-check timeout (AGENTS.md §9)."
+        "name": "Add only a second pattern for the bare form and keep the old from pattern",
+        "rejectedBecause": "The old pattern crosses quotes, comments and semicolons, so it still joins an export to text of a later statement and adds an edge that no import declares."
       },
       {
-        "name": "Set the pin for the whole production workflow",
-        "rejectedBecause": "The deploy jobs would then hold a pin that belongs to the gate jobs only."
+        "name": "Parse each file with the TypeScript compiler",
+        "rejectedBecause": "Ticket 552 puts a rewrite of the selector on the TypeScript compiler out of scope."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "AnswerPinned"
+        "modelAction": "RunProtectedEvent"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "RefuseMalformedPin"
+        "modelAction": "RunFullInputPr"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "IgnorePin"
+        "modelAction": "RunAffectedPr"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "AnswerFromClock"
+        "modelAction": "RejectUncoveredSourcePr"
       }
     ],
     "omitted": [
-      "The model holds no time zone. today.test.ts proves the date at fixed instants in five zones.",
-      "read-contracts.test.ts proves the row-level isolation of timeZone on Postgres. The model does not restate it."
+      "The model holds coverage as one boolean. It does not hold the source text or the import patterns that decide coverage. The extraction and side-effect tests in select-affected.test.ts prove them."
     ]
   },
   "model": {
-    "module": "formal/t31-today-clock/PinnedDay.tla",
-    "config": "formal/t31-today-clock/PinnedDay.cfg",
+    "module": "formal/ci-affected/AffectedSelection.tla",
+    "config": "formal/ci-affected/AffectedSelection.cfg",
     "dependencies": [],
-    "bounds": ["Two runtimes, three pin states and at most three calls of today() in one process."],
+    "bounds": ["Three workflow events, two input/coverage booleans, and three selection modes."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "ProductionReadsClock",
-      "MalformedPinNeverAnswers",
-      "IgnoredPinReportedOnce"
-    ],
+    "invariants": ["TypeOK", "ProtectedEventsRunFull", "UncoveredSourceNeverPasses"],
     "properties": []
   },
   "negative": {
-    "file": "formal/t31-today-clock/PinnedDay.tla",
-    "action": "AnswerPinned",
-    "original": "  /\\ ~production\n",
-    "replacement": "",
-    "defect": "A clock that does not test the runtime answers the pinned day in production.",
+    "file": "formal/ci-affected/AffectedSelection.tla",
+    "action": "RejectUncoveredSourcePr",
+    "original": "  /\\ mode' = \"error\"",
+    "replacement": "  /\\ mode' = \"affected\"",
+    "defect": "Allowing an uncovered source change to succeed in affected mode violates UncoveredSourceNeverPasses.",
     "expect": {
       "kind": "invariant",
-      "name": "ProductionReadsClock"
+      "name": "UncoveredSourceNeverPasses"
     }
   },
   "limits": [
-    "The finite model checks the choice between the pin and the clock and the count of reports. It does not run TypeScript, SQL or GitHub Actions.",
-    "today.test.ts, read-contracts.test.ts and pinned-day.test.ts give the implementation evidence."
+    "The finite model checks the event and guard decisions of the selector. It does not run TypeScript or GitHub Actions.",
+    "select-affected.test.ts gives the implementation evidence for import extraction. The matcher is lexical, so an import in a comment or a string can still select more tests than necessary."
   ]
 }
