@@ -400,7 +400,7 @@ describe("a mutation Door's events reach emit() after commit with the envelope (
     ]);
   });
 
-  test("the row is written only after the Door's own transaction commits", async () => {
+  test("[control:T27-DOOR-COMMIT] the row is written only after the Door's own transaction commits", async () => {
     expect(await callAs(owner.principal, "wiring-commit").rename({ name: "committed" })).toBe(0);
     expect(await activitiesOf(owner.spaceId, "wiring-commit")).toHaveLength(1);
     expect(await fullNameOf(database, owner.user.id)).toBe("committed");

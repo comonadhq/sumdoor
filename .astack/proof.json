@@ -1,113 +1,272 @@
 {
   "version": 1,
-  "change": "B07/S8 Invariant suite, ledger seed, model cross-check, and cross-context boundary gate",
-  "base": "b4d29f8b68324373683b5c389a30bbb29799738e",
+  "change": "S0 (T27) Event wiring to emit() and the emission hub of the cross-context boundary gate",
+  "base": "232c2147f872cac1345d7ef2a8a2b3d98aedb1a3",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
-      "path": "formal/b07-invariants-seed/*",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported"]
-    },
-    {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported"]
-    },
-    {
-      "path": "packages/db/__tests__/invariants/*",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B07-S8-LEDGER-SEED",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/ledger_seed.test.sql",
-      "obligation": "B07-S8-LEDGER-SEED",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/accounts.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/account_balances_daily.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/transactions.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/transaction_splits.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/valuations.test.sql",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "B07-S8-LEDGER-SEED",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "docs/product/domain/model.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S8-CROSS-CONTEXT",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
-    },
-    {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["ReplayKeepsStoredRows"]
+      "path": "formal/t27-emission-boundary/*",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
       "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
-      "path": "docs/product/pending/alex-b07-s8-invariants-ledger-seed.md",
-      "obligation": "B07-S8-INVARIANT-SUITE",
-      "modelRefs": ["CrossingsAreContracts", "BreachesAreReported", "ReplayKeepsStoredRows"]
+      "path": "apps/api/src/services/emission.ts",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+    },
+    {
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+    },
+    {
+      "path": "docs/product/pending/alex-s0-t27-wire-emit.md",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+    },
+    {
+      "path": "apps/api/src/__tests__/activity-wiring.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/__tests__/harness.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/__tests__/ladder.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/__tests__/profile.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/api/after-mutation.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/api/emit-committed.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/mcp/server.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/rest/routers/oauth.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/rest/v1.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/api-keys.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/events.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/events.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/oauth.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/profile.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/context.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatch.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatch.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/run-events.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/platform/audit.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/context.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/developer.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/profile.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/fx/daily.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "docs/product/domain/events.md",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "docs/product/programme.md",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/cli/src/http.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261224190000_space_created_activity.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/92_space_created.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/realtime.test.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/spaces.test.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Notifications and audit",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
       "path": "tooling/boundaries.test.ts",
       "symbol": "judgeServiceImport"
     },
-    "terms": ["Space", "Account", "Wallet", "Transaction", "Split", "Tag", "Locked fields"],
+    "terms": ["Space", "Door", "Activity"],
     "invariants": [
+      {
+        "name": "HubImportsOnlyEvents",
+        "modelRef": "HubImportsOnlyEvents"
+      },
       {
         "name": "CrossingsAreContracts",
         "modelRef": "CrossingsAreContracts"
@@ -115,10 +274,6 @@
       {
         "name": "BreachesAreReported",
         "modelRef": "BreachesAreReported"
-      },
-      {
-        "name": "ReplayKeepsStoredRows",
-        "modelRef": "ReplayKeepsStoredRows"
       }
     ],
     "adrs": [
@@ -128,8 +283,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-invariants-seed/spec-drift.json",
-      "criteria": ["B07-S8-INVARIANT-SUITE", "B07-S8-LEDGER-SEED", "B07-S8-CROSS-CONTEXT"]
+      "matrix": "formal/t27-emission-boundary/spec-drift.json",
+      "criteria": ["T27-EMISSION-HUB", "T27-EVENT-WIRING"]
     }
   },
   "category": {
@@ -165,68 +320,67 @@
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on ServiceImportVerdict values, ordered breach messages, query rows, and the md5 of the seeded rows.",
+    "equality": "Exact structural equality on ServiceImportVerdict values, ordered crossings and ordered breach messages.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport and the seed replay declare no custom composition, functor, or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       }
     ],
     "typedWitness": "tooling/boundaries.test.ts"
   },
   "abstraction": {
-    "hides": "Import-form parsing, path resolution and the map from a service directory to its context, behind judgeServiceImport.",
+    "hides": "Import-form parsing, path resolution, the map from a service directory to its context and the admission of the emission hub, behind judgeServiceImport.",
     "callersKnow": [
-      "A service reaches another context only through that context's read-contracts.ts or events.ts. services/jobs is outside the rule.",
-      "A service directory with no line in SERVICE_DIRECTORY_CONTEXTS is a breach as soon as an import crosses it.",
-      "From a directory with a context, an import by @sumdoor/api/ that names no service directory is a breach. The model holds that target as the unmapped directory.",
-      "seed/lanes/a.sql inserts fixed ids with on conflict do nothing, so a second run changes no row."
+      "services/emission.ts imports only the events.ts of a mapped context, by a relative path.",
+      "A mapped context can import services/emission.ts. It reaches another context only through read-contracts.ts, events.ts or that hub.",
+      "A context that adds an events.ts in a new directory adds the directory to SERVICE_DIRECTORY_CONTEXTS and the import to services/emission.ts."
     ],
-    "deletionTest": "Without judgeServiceImport, services/ledger can import services/notifications/registry.ts and no gate fails.",
+    "deletionTest": "Without the hub branch of judgeServiceImport, the rule is red on services/emission.ts and on each context that emits through it.",
     "alternatives": [
       {
-        "name": "Match import lines with a regular expression",
-        "rejectedBecause": "A regular expression misses export-from, import types, import equals and dynamic imports. The parsed tree holds each form."
+        "name": "Put emission.ts outside the contexts, as services/jobs is",
+        "rejectedBecause": "The hub could then import a service file or the read-contracts.ts of each context with no report."
       },
       {
-        "name": "Exempt an unmapped directory",
-        "rejectedBecause": "A new service directory would then cross contexts with no report."
+        "name": "Test the hub after the branches that admit services/jobs and files outside services",
+        "rejectedBecause": "Those branches return first, so the hub could import services/jobs or a router with no report."
       }
     ],
     "relation": [
@@ -246,39 +400,41 @@
       }
     ],
     "omitted": [
-      "The six named invariants run against Postgres in packages/db/__tests__/invariants and in the pgTAP files. The model does not restate them.",
-      "An import that reaches another context through a module outside apps/api/src/services is not followed."
+      "The model does not hold the emission order of DS-281 and DS-282. The tests of T27-EVENT-WIRING hold it.",
+      "An import that reaches another context through a module outside apps/api/src/services is not followed.",
+      "The rule judges the imports of services/emission.ts and not the code that the file defines."
     ]
   },
   "model": {
-    "module": "formal/b07-invariants-seed/InvariantsSeed.tla",
-    "config": "formal/b07-invariants-seed/InvariantsSeed.cfg",
+    "module": "formal/t27-emission-boundary/EmissionBoundary.tla",
+    "config": "formal/t27-emission-boundary/EmissionBoundary.cfg",
     "dependencies": [],
     "bounds": [
-      "Five service directories, three target modules, at most two judged imports, two seeded ids and three row states."
+      "Two mapped contexts, the hub, services/jobs, one unmapped directory, one external target, three target modules and at most two judged imports."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
+      "HubImportsOnlyEvents",
       "CrossingsAreContracts",
-      "BreachesAreReported",
-      "ReplayKeepsStoredRows"
+      "BreachesAreReported"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-invariants-seed/InvariantsSeed.tla",
+    "file": "formal/t27-emission-boundary/EmissionBoundary.tla",
     "action": "AdmitImport",
     "original": "  /\\ Admissible(e)",
-    "replacement": "  /\\ TRUE",
-    "defect": "An admission with no test of the target lets a context import the registry of another context.",
+    "replacement": "  /\\ (Admissible(e) \\/ e.to \\in {\"jobs\", \"external\"})",
+    "defect": "An early return for services/jobs and for files outside services admits those imports before the hub check runs.",
     "expect": {
       "kind": "invariant",
-      "name": "CrossingsAreContracts"
+      "name": "HubImportsOnlyEvents"
     }
   },
   "limits": [
-    "The finite model checks the admission rule and the replay rule. It does not parse TypeScript and does not run SQL.",
-    "boundaries.test.ts, the invariant suite, ledger_seed.test.sql and the replay hash give the implementation evidence."
+    "The finite model checks the admission rule. It does not parse TypeScript and does not run SQL.",
+    "tooling/boundaries.test.ts gives the implementation evidence of the rule. The API and job tests give the evidence of the event wiring, and those that use Postgres run in CI.",
+    "docs/product/blocks/B07.md changes only the merge date of the B07/S8 row, which the ledger leg needs once #545 is in the history."
   ]
 }

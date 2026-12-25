@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/t27-emission-boundary/contract.md"
+  ],
+  "tests": [
+    "tooling/boundaries.test.ts",
+    "apps/api/src/services/access/events.test.ts",
+    "apps/api/src/services/jobs/run-events.test.ts",
+    "apps/api/src/__tests__/activity-wiring.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "T27-EMISSION-HUB",
+      "controls": [
+        "T27-EMISSION-TREE",
+        "T27-EMISSION-ADMITTED",
+        "T27-EMISSION-REFUSED",
+        "T27-EMISSION-NARROW"
+      ]
+    },
+    {
+      "criterion": "T27-EVENT-WIRING",
+      "controls": [
+        "T27-ACCESS-EVENTS",
+        "T27-DOOR-COMMIT",
+        "T27-JOB-COMMIT"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. It stays green on the changed rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. It stays green on the changed rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. It stays green on the changed rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. It stays green on the changed rule."
+    }
+  ]
+}
