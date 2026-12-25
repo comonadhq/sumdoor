@@ -129,6 +129,25 @@ describe("packages/db/src/queries/base_currency_runs.ts", () => {
     });
   });
 
+  test("progress moves the time of the last progress of an open run to now", async () => {
+    await asService(async (tx, spaceId) => {
+      const id = await openRun(tx, spaceId);
+      const minutesSinceProgress = async () => {
+        const [row] = await tx
+          .select({
+            minutes: sql<number>`(extract(epoch from now() - ${baseCurrencyRuns.progressedAt}) / 60)::int`,
+          })
+          .from(baseCurrencyRuns)
+          .where(eq(baseCurrencyRuns.id, id));
+        return row?.minutes;
+      };
+      await lastProgressed(tx, id, 5);
+      expect(await minutesSinceProgress()).toBe(5);
+      await recordBaseCurrencyRunProgress(tx, id, 1);
+      expect(await minutesSinceProgress()).toBe(0);
+    });
+  });
+
   test("no lock and no progress reopens a run past the stale age", async () => {
     await asService(async (tx, spaceId) => {
       const id = await openRun(tx, spaceId);
