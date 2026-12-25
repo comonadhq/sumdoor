@@ -205,6 +205,13 @@ describe("restInput with numbers and repeated parameters", () => {
     });
   });
 
+  test("a repeated parameter that the schema does not declare is refused by name", () => {
+    expect(restInput(figures, { ...NO_PARTS, query: { zzz: ["1", "2"] } })).toEqual({
+      ok: false,
+      reason: "zzz: the parameter is given more than once",
+    });
+  });
+
   test("a repeated array field keeps every value in order", () => {
     expect(
       restInput(figures, { ...NO_PARTS, query: { tag: ["a", "b"], years: ["2026", "2025"] } }),

@@ -167,13 +167,16 @@ describe("/v1 from the registry", () => {
     },
   );
 
-  test("a repeated scalar parameter answers 400, naming it", async () => {
-    expect(await answer("/v1/things?limit=10&limit=20")).toEqual([
+  test.each([
+    ["scalar", "limit", "limit=10&limit=20"],
+    ["undeclared", "zzz", "zzz=1&zzz=2"],
+  ])("a repeated %s parameter answers 400, naming it", async (_case, name, query) => {
+    expect(await answer(`/v1/things?${query}`)).toEqual([
       400,
       {
         error: "Invalid input",
         code: "BAD_REQUEST",
-        reason: "limit: the parameter is given more than once",
+        reason: `${name}: the parameter is given more than once`,
         requestId: "req-v1",
       },
     ]);
