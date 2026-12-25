@@ -130,6 +130,21 @@ describe("[control:B12-S4-READ-BACK] the owner reads one answer on the four Door
     });
   });
 
+  test("a day after the last stored rate gives the day of that rate, not the day asked", async () => {
+    const date = "2026-11-15";
+    const rate = { rate: "0.8338000000", rateDate: SEEDED_TODAY, source: "ecb" };
+    const pair = { base: "EUR", quote: "GBP", date };
+    expect(await answersOfOwner({ procedure: "fx.ratesGet", input: pair })).toEqual(
+      onEachDoor({ data: { state: "ready", data: { ...pair, ...rate } } }),
+    );
+    const amount = { amountMinor: 2500, currency: "EUR", to: "GBP", date };
+    expect(await answersOfOwner({ procedure: "fx.ratesConvert", input: amount })).toEqual(
+      onEachDoor({
+        data: { state: "ready", data: { amountMinor: 2084, currency: "GBP", ...rate } },
+      }),
+    );
+  });
+
   test("a currency into itself keeps its amount at rate 1 where no rate is stored", async () => {
     const input = { amountMinor: 1234, currency: "GBP", to: "GBP", date: BEFORE_ALL_RATES };
     expect(await answersOfOwner({ procedure: "fx.ratesConvert", input })).toEqual(

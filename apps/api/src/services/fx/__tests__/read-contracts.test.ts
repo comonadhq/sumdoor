@@ -239,6 +239,16 @@ describe("[control:B12-S4-CONVERT] convertOn (I10, B12 Contracts › Read contra
     });
   });
 
+  test("gives the date of the last earlier row for a later day", async () => {
+    await withMoneyFixtureRates(async (tx) => {
+      const amount = { amountMinor: 100, currency: "EUR", to: "GBP", date: "2026-11-15" };
+      expect(await convertOn(tx, amount)).toEqual({
+        state: "ready",
+        data: { amountMinor: 86, currency: "GBP", rate: "0.8550000000", rateDate: "2026-10-30" },
+      });
+    });
+  });
+
   test("gives the same amount at rate 1 for a currency into itself, with no stored rate", async () => {
     await stores.withRolledBack(async (tx) => {
       await tx.execute(sql`delete from public.fx_rates`);
