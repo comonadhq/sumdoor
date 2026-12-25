@@ -120,8 +120,9 @@ test.describe("/settings/categories", { tag: "@lane:b" }, () => {
     const empty = page.locator('[data-slot="empty-state"][data-variant="no_match"]');
     await expect(empty).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
-    await empty.getByRole("button", { name: "Clear search" }).click();
+    await empty.getByRole("button", { name: "Clear search" }).press("Enter");
     await expect(rows(page)).toHaveCount(all);
+    await expect(search).toBeFocused();
   });
 
   test("a seeded Category shows its Flow type default and offers no control", async ({
@@ -365,8 +366,9 @@ test.describe("the Category picker in the gallery", { tag: "@lane:b" }, () => {
       picker(page).locator('[data-slot="empty-state"][data-variant="no_match"]'),
     ).toBeVisible();
     await expect(picker(page).getByRole("option")).toHaveCount(0);
-    await picker(page).getByRole("button", { name: "Clear search" }).click();
+    await picker(page).getByRole("button", { name: "Clear search" }).press("Enter");
     await expect(picker(page).getByRole("option")).toHaveCount(all);
+    await expect(search).toBeFocused();
 
     await search.fill("rent");
     await expect(option(picker(page), "Housing")).toBeVisible();

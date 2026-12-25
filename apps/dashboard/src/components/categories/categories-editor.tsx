@@ -15,7 +15,7 @@ import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useQueryState } from "nuqs";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import { useCreateSheet } from "../../hooks/use-create-sheet";
 import { categorySearchParser } from "../../lib/search-params/categories";
@@ -73,14 +73,20 @@ function CategoryRow({ node: { category, depth, parentName } }: { readonly node:
 function CategoryTree({ categories }: { readonly categories: readonly Category[] }) {
   const t = useTranslations("categories");
   const [query, setQuery] = useQueryState("q", categorySearchParser);
+  const searchInput = useRef<HTMLInputElement>(null);
   const nodes = useMemo(() => categoryNodes(categories), [categories]);
   const found = useMemo(() => searchCategories(categories, query), [categories, query]);
   const visible = nodes.filter(({ category }) => found.has(category.id));
   const matches = [...found.values()].filter((match) => match === "match").length;
+  const clearSearch = () => {
+    void setQuery("");
+    searchInput.current?.focus();
+  };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Input
+          ref={searchInput}
           type="search"
           value={query}
           aria-label={t("picker.searchLabel")}
@@ -97,7 +103,7 @@ function CategoryTree({ categories }: { readonly categories: readonly Category[]
           variant="no_match"
           title={t("empty.noMatch")}
           action={
-            <Button type="button" variant="outline" size="sm" onClick={() => void setQuery("")}>
+            <Button type="button" variant="outline" size="sm" onClick={clearSearch}>
               {t("empty.clearSearch")}
             </Button>
           }
