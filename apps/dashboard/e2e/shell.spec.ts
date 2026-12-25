@@ -17,6 +17,7 @@ const MANIFEST_ROUTES = [
   "/investments",
   "/budgets",
   "/inbox",
+  "/settings/categories",
   "/settings/general",
 ] as const;
 
