@@ -3,6 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { accountBalancesDaily, accounts, transactions, valuations } from "@sumdoor/db/schema";
 import { VALUATION_KINDS, type ValuationKind } from "@sumdoor/db/vocabularies";
 import { snapshotKey } from "@sumdoor/ledger/balances";
+import { BALANCE_ROLL_FIXTURES } from "@sumdoor/ledger/balances-fixtures";
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -259,6 +260,34 @@ describe("one run of ledger.snapshot_balances", () => {
       expect([await space.current(asset), await space.current(card)]).toEqual([593, 1_407]);
     });
   });
+
+  test.each(Object.values(BALANCE_ROLL_FIXTURES))(
+    "I7_balance_roll_forward: stores the exported balances of the $classification Account forward from its Valuation and backwards from its current balance [control:B08-S5-I7-RUN]",
+    async ({ classification, opening, closing, flows, balances }) => {
+      await inSpace(async (space) => {
+        const input = { classification, historyCompleteFrom: opening.date };
+        const forward = await space.open(input);
+        const reverse = await space.open({ ...input, currentMinor: closing.amountMinor });
+        await space.value(forward, opening.date, opening.amountMinor);
+        for (const accountId of [forward, reverse]) {
+          for (const { date, amountMinor } of flows) await space.flow(accountId, date, amountMinor);
+        }
+        await space.roll(closing.date);
+        const stored = (source: string) =>
+          balances.map(({ date, amountMinor }) => [date.slice(5), amountMinor, source]);
+        const [, ...derived] = stored("derived");
+        expect(await space.days(forward)).toEqual([
+          [opening.date.slice(5), opening.amountMinor, "valuation"],
+          ...derived,
+        ]);
+        expect(await space.days(reverse)).toEqual(stored("reverse_derived"));
+        expect([await space.current(forward), await space.current(reverse)]).toEqual([
+          closing.amountMinor,
+          closing.amountMinor,
+        ]);
+      });
+    },
+  );
 
   test("[control:B08-S3-IDEMPOTENT] writes nothing new under the same key, or over unchanged rows", async () => {
     await inSpace(async (space) => {
