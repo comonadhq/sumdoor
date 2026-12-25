@@ -3,9 +3,11 @@ import { mcpDescriptors } from "../../api/translate";
 import type { DeveloperToolDescriptor } from "../../services/access/api-keys";
 import { router } from "../init";
 import { accountsRouter } from "./accounts";
+import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
 import { profileRouter } from "./profile";
 import { reportsRouter } from "./reports";
+import { transactionsRouter } from "./transactions";
 import { walletsRouter } from "./wallets";
 
 // TODO(B08/S1): Access reads Ledger's accountCount read contract (B07 Open question 44).
@@ -30,6 +32,8 @@ export const appRouter = router({
   accounts: accountsRouter,
   wallets: walletsRouter,
   reports: reportsRouter,
+  transactions: transactionsRouter,
+  categories: categoriesRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -1,5 +1,13 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
@@ -172,7 +180,7 @@ function collectSourceFiles(
     for (const entry of readdirSync(currentDir, { withFileTypes: true })) {
       const fullPath = join(currentDir, entry.name);
       if (entry.isDirectory()) {
-        walk(fullPath);
+        if (options.includeTests || entry.name !== "__tests__") walk(fullPath);
         continue;
       }
       if (!/\.(?:[mc]?[jt]s|[jt]sx)$/.test(entry.name)) continue;
@@ -1266,10 +1274,11 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
 }
 
 export type ServiceContext =
-  "Access" | "Insights" | "Ledger" | "Notifications & Audit" | "Platform";
+  "Access" | "Enrichment" | "Insights" | "Ledger" | "Notifications & Audit" | "Platform";
 
 const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map([
   ["access", "Access"],
+  ["enrichment", "Enrichment"],
   ["fx", "Ledger"],
   ["insights", "Insights"],
   ["ledger", "Ledger"],
@@ -1400,6 +1409,231 @@ function crossContextReport(servicesDir: string): {
     ),
     breaches: verdicts.flatMap((v) => (v.kind === "breach" ? [v.message] : [])),
   };
+}
+
+const GLOBAL_TABLES = [
+  "institutions",
+  "provider_routes",
+  "cost_basis_rules",
+  "price_sources",
+  "fx_rates",
+  "currencies",
+  "countries",
+  "country_profiles",
+  "account_kind_labels",
+  "account_wrappers",
+  "tax_rules",
+  "credit_market_rules",
+  "student_loan_plans",
+  "import_presets",
+  "category_mappings",
+] as const;
+const MERCHANT_TABLE = /^merchants(?:_[a-z0-9_]+)?$/;
+const TABLES_WITH_SPACE_ROWS: ReadonlySet<string> = new Set([
+  "categories",
+  "securities",
+  "security_prices",
+]);
+const PLATFORM_SERVICE = /^apps\/api\/src\/services\/platform\//;
+const JOB_BODY = /^apps\/api\/src\/services\/[^/]+\/jobs\//;
+// Source: ADR 0005 D3.
+const GLOBAL_TABLES_OF_JOBS: ReadonlySet<string> = new Set([
+  "fx_rates",
+  "institutions",
+  "security_prices",
+]);
+const DRIZZLE_WRITES: ReadonlySet<string> = new Set(["insert", "update", "delete"]);
+const SQL_WRITE =
+  /\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+(?:only\s+)?(?:"?public"?\s*\.\s*)?"?([a-z_][a-z0-9_]*)"?/gi;
+const NAMES_A_SPACE = /\bspace_?id\b/i;
+const NAMES_NO_SPACE =
+  /\bspace_id\s+is\s+null\b|\bspaceId\s*:\s*null\b|\bisNull\(\s*[\w.]*\bspaceId\s*\)/i;
+
+const CLAUSES_THAT_SCOPE: ReadonlySet<string> = new Set(["where", "values", "select"]);
+const SQL_LITERAL = /'(?:[^']|'')*'/g;
+const SQL_BOUND_VALUE = /\$\{\s*\w+\s*\}/g;
+const SQL_CLAUSE = /'(?:[^']|'')*'|\$\{[^}]*\}|[();]|\b(?:where|set|returning|on\s+conflict)\b/gi;
+
+const sqlNameOf = (camelCase: string) =>
+  camelCase.replace(/[A-Z]/g, (hump) => `_${hump.toLowerCase()}`);
+
+type WriteStatement = { readonly text: string; readonly scopeText: string };
+
+function sqlWriteAt(source: string, start: number): WriteStatement {
+  const picksRows = /^(?:update|delete)/i.test(source.slice(start));
+  const kept: string[] = [];
+  let depth = 0;
+  let end = source.length;
+  let keptFrom = picksRows ? null : start;
+  let isPastRows = false;
+  for (const token of source.slice(start).matchAll(SQL_CLAUSE)) {
+    const at = start + token.index;
+    const word = token[0].toLowerCase();
+    if (word === "(") depth += 1;
+    else if ((word === ")" || word === ";") && depth === 0) {
+      end = at;
+      break;
+    } else if (word === ")") depth -= 1;
+    if (depth > 0 || !/^[wsro]/.test(word)) continue;
+    if (keptFrom !== null) kept.push(source.slice(keptFrom, at));
+    isPastRows ||= word === "returning" || word.startsWith("on");
+    keptFrom = word === "where" && !isPastRows ? at : null;
+  }
+  if (keptFrom !== null) kept.push(source.slice(keptFrom, end));
+  const scopeText = kept.join(" ").replace(SQL_LITERAL, "''").replace(SQL_BOUND_VALUE, "?");
+  return { text: source.slice(start, end), scopeText };
+}
+
+function globalWriteProblem(table: string, { text, scopeText }: WriteStatement): string | null {
+  if (GLOBAL_TABLES.some((name) => name === table) || MERCHANT_TABLE.test(table)) {
+    return `writes the global table ${table}`;
+  }
+  if (!TABLES_WITH_SPACE_ROWS.has(table)) return null;
+  return NAMES_A_SPACE.test(scopeText) && !NAMES_NO_SPACE.test(text)
+    ? null
+    : `writes ${table} and names no Space`;
+}
+
+function sourceSlice(content: string, node: AstNode): string {
+  return typeof node.start === "number" && typeof node.end === "number"
+    ? content.slice(node.start, node.end)
+    : "";
+}
+
+type TableNames = {
+  readonly imports: ReadonlyMap<string, ImportBinding>;
+  readonly parents: ReadonlyMap<AstNode, AstNode>;
+  readonly locals: ReadonlyMap<AstNode, ReadonlyMap<string, unknown>>;
+};
+
+function collectTableNames(program: unknown): TableNames {
+  const parents = new Map<AstNode, AstNode>();
+  const locals = new Map<AstNode, Map<string, unknown>>();
+  walkAst(program, (node, { parent }) => {
+    if (parent !== null) parents.set(node, parent);
+    if (node.type !== "VariableDeclarator" || parent === null) return;
+    const name = identifierName(node.id);
+    const above = parents.get(parent);
+    const scope = above?.type === "ExportNamedDeclaration" ? parents.get(above) : above;
+    if (name === null || scope === undefined) return;
+    const inScope = locals.get(scope) ?? new Map<string, unknown>();
+    locals.set(scope, inScope.set(name, node.init));
+  });
+  return { imports: collectImportBindings(program), parents, locals };
+}
+
+function resolveTable(
+  node: unknown,
+  from: AstNode,
+  names: TableNames,
+  seen: ReadonlySet<unknown> = new Set(),
+): ResolvedCallee | null {
+  const name = identifierName(node);
+  if (name === null) return resolveCallee(node, names.imports);
+  for (
+    let scope: AstNode | undefined = from;
+    scope !== undefined;
+    scope = names.parents.get(scope)
+  ) {
+    const declared = names.locals.get(scope);
+    if (declared === undefined || !declared.has(name)) continue;
+    const init = declared.get(name);
+    return seen.has(init) ? null : resolveTable(init, scope, names, new Set([...seen, init]));
+  }
+  return resolveCallee(node, names.imports);
+}
+
+function sqlTextOf(template: AstNode, content: string, names: TableNames): string {
+  const { quasis, expressions } = template;
+  if (!Array.isArray(quasis) || !Array.isArray(expressions)) return "";
+  return quasis
+    .map((quasi, index) => {
+      const cooked = isNode(quasi) && isNode(quasi.value) ? quasi.value.cooked : "";
+      const expression: unknown = expressions[index];
+      if (!isNode(expression)) return String(cooked);
+      const table = resolveTable(expression, template, names);
+      const isImported = table !== null && table.source !== null;
+      return `${String(cooked)}${isImported ? sqlNameOf(table.imported) : `\${${sourceSlice(content, expression)}}`}`;
+    })
+    .join("");
+}
+
+/** Enforces `globals-written-by-platform-or-jobs` over application code (context-map.md §5, model.md R8). */
+export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] {
+  const violations: string[] = [];
+  const files = ["apps", "packages"]
+    .map((root) => join(repoRoot, root))
+    .filter((root) => existsSync(root))
+    .flatMap((root) =>
+      readdirSync(root, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, "src")))
+        .flatMap((entry) =>
+          collectSourceFiles(join(root, entry.name, "src"), { includeTests: false }),
+        ),
+    );
+  for (const filePath of files) {
+    const file = relative(repoRoot, filePath).replaceAll("\\", "/");
+    const isJobBody = JOB_BODY.test(file);
+    if (PLATFORM_SERVICE.test(file) && !isJobBody) continue;
+    const content = readFileSync(filePath, "utf8");
+    const parsed = parseModule(filePath, content);
+    if (parsed.errors.length > 0) {
+      violations.push(`${file}: cannot parse`);
+      continue;
+    }
+    const names = collectTableNames(parsed.program);
+    const report = (table: string, statement: WriteStatement) => {
+      if (isJobBody && GLOBAL_TABLES_OF_JOBS.has(table)) return;
+      const problem = globalWriteProblem(table, statement);
+      if (problem !== null) violations.push(`${file}: ${problem}`);
+    };
+    const reportSql = (text: string) => {
+      for (const match of text.matchAll(SQL_WRITE)) {
+        report((match[1] ?? "").toLowerCase(), sqlWriteAt(text, match.index));
+      }
+    };
+    walkAst(parsed.program, (node) => {
+      if (node.type === "TaggedTemplateExpression" && isNode(node.quasi)) {
+        reportSql(sqlTextOf(node.quasi, content, names));
+      }
+      if (node.type !== "CallExpression" || !Array.isArray(node.arguments)) return;
+      const callee = unwrapExpression(node.callee);
+      if (!isNode(callee) || callee.type !== "MemberExpression") return;
+      const method = propertyName(callee.property, callee.computed === true);
+      const [argument]: unknown[] = node.arguments;
+      const text = stringLiteralValue(argument);
+      if (text !== null && (method === "raw" || method === "unsafe" || method === "execute")) {
+        reportSql(text);
+      }
+      if (method === null || !DRIZZLE_WRITES.has(method)) return;
+      const table = resolveTable(argument, node, names);
+      if (table === null || table.source === null) return;
+      const scopeTexts: string[] = [];
+      let chain = node;
+      let clause: string | null = null;
+      for (
+        let above = names.parents.get(chain);
+        above !== undefined;
+        above = names.parents.get(chain)
+      ) {
+        if (above.type === "MemberExpression" && above.object === chain) {
+          clause = propertyName(above.property, above.computed === true);
+        } else if (above.type === "CallExpression" && above.callee === chain) {
+          if (clause !== null && CLAUSES_THAT_SCOPE.has(clause) && Array.isArray(above.arguments)) {
+            scopeTexts.push(
+              ...above.arguments.filter(isNode).map((arg) => sourceSlice(content, arg)),
+            );
+          }
+        } else break;
+        chain = above;
+      }
+      report(sqlNameOf(table.imported), {
+        text: sourceSlice(content, chain),
+        scopeText: scopeTexts.join(" "),
+      });
+    });
+  }
+  return violations.sort();
 }
 
 describe("boundary rules (docs/product/domain/context-map.md §5)", () => {
@@ -1569,6 +1803,144 @@ export const floats = [
       "bad.ts: forbidden Number() conversion in schema file",
       "bad.ts: forbidden new Number() conversion in schema file",
     ]);
+  });
+
+  test("[control:B10-S5-GLOBALS] globals-written-by-platform-or-jobs is green on the tree and reds on planted writes", () => {
+    expect(checkGlobalsWrittenByPlatformOrJobs(REPO_ROOT)).toEqual([]);
+
+    const drizzle = `import { categories, categoryMappings as map, fxRates } from "@sumdoor/db/schema";
+import * as schema from "@sumdoor/db";
+import { sql } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
+`;
+    const service = "apps/api/src/services";
+    const planted = plantFiles("sumdoor-globals-", {
+      [`${service}/enrichment/mappings.ts`]: `${drizzle}
+export const a = (db: Db) => db.insert(map).values({ provider: "ofx" });`,
+      [`${service}/enrichment/namespace.ts`]: `${drizzle}
+export const b = (db: Db) => db.update(schema.categoryMappings).set({ match: "exact" });`,
+      [`${service}/enrichment/statement.ts`]: `${drizzle}
+export const c = (db: Db) => db.execute(sql\`delete from public.category_mappings where id = \${1}\`);`,
+      [`${service}/enrichment/interpolated.ts`]: `${drizzle}
+export const d = (db: Db) => db.execute(sql\`insert into \${map} (provider) values ('ofx')\`);`,
+      [`${service}/enrichment/raw.ts`]: `${drizzle}
+export const e = (db: Db) => db.execute(sql.raw("update merchants set status = 'approved'"));`,
+      [`${service}/enrichment/tree.ts`]: `${drizzle}
+export const f = (db: Db) => db.update(categories).set({ icon: "x" }).where(eq(categories.id, "1"));
+export const g = (db: Db) => db.delete(categories).where(isNull(categories.spaceId));
+export const h = (db: Db) => db.execute(sql\`insert into categories (id, slug) values ('1', 'a')\`);
+export const i = (db: Db) => db.execute(sql\`update categories set icon = 'x' where space_id is null\`);`,
+      "packages/db/src/queries/rates.ts": `${drizzle}
+export const j = (db: Db) => db.insert(fxRates).values([]);`,
+      [`${service}/platform/rates.ts`]: `${drizzle}
+export const k = (db: Db) => db.insert(fxRates).values([]);`,
+      [`${service}/platform/tree.ts`]: `${drizzle}
+export const s = (db: Db) => db.update(categories).set({ icon: "x" }).where(isNull(categories.spaceId));`,
+      [`${service}/fx/jobs/daily.ts`]: `${drizzle}
+export const l = (db: Db) => db.insert(fxRates).values([]);
+export const r = (db: Db) => db.execute(sql\`update institutions set name = 'x'\`);
+export const t = (db: Db) => db.execute(sql\`insert into security_prices (price) values ('1')\`);`,
+      [`${service}/platform/jobs/institutions.ts`]: `${drizzle}
+export const y = (db: Db) => db.execute(sql\`update institutions set name = 'x'\`);
+export const z = (db: Db) => db.insert(map).values([]);`,
+      [`${service}/enrichment/jobs/mappings.ts`]: `${drizzle}
+export const u = (db: Db) => db.insert(map).values([]);`,
+      [`${service}/enrichment/jobs/tree.ts`]: `${drizzle}
+export const v = (db: Db) => db.update(categories).set({ icon: "x" }).where(isNull(categories.spaceId));
+export const w = (db: Db) => db.execute(sql\`insert into categories (id, slug) values ('1', 'a')\`);
+export const x = (db: Db, spaceId: string) =>
+  db.update(categories).set({ icon: "x" }).where(eq(categories.spaceId, spaceId));`,
+      [`${service}/enrichment/own.ts`]: `${drizzle}
+export const m = (db: Db, spaceId: string) =>
+  db.update(categories).set({ icon: "x" }).where(eq(categories.spaceId, spaceId));
+export const n = (db: Db, spaceId: string) =>
+  db.execute(sql\`insert into public.categories (id, space_id) values ('1', \${spaceId})\`);
+export const o = (db: Db) => db.select().from(map);
+export const p = new Set([1]).delete(1);`,
+      [`${service}/enrichment/alias.ts`]: `${drizzle}
+export const a1 = (db: Db) => db.insert(declaredLater).values([]);
+const declaredLater = map;
+const chained = declaredLater;
+export const a2 = (db: Db) => db.delete(chained);
+export const a3 = (db: Db) => {
+  const local = schema.fxRates;
+  return db.update(local).set({ rate: "1" });
+};
+export const a4 = (db: Db) => db.execute(sql\`delete from \${chained}\`);`,
+      [`${service}/enrichment/clause.ts`]: `${drizzle}
+export const c1 = (db: Db) =>
+  db.update(categories).set({ icon: "x" }).where(eq(categories.id, "1")).returning({ spaceId: categories.spaceId });
+export const c2 = (db: Db, spaceId: string) =>
+  db.update(categories).set({ spaceId }).where(eq(categories.id, "1"));
+export const c3 = (db: Db) =>
+  db.execute(sql\`insert into categories (id, slug) values ('1', 'a') returning space_id\`);
+export const c4 = (db: Db, spaceId: string) =>
+  db.execute(sql\`update categories set space_id = \${spaceId} where id = '1'\`);
+export const c5 = (db: Db) =>
+  db.execute(sql\`insert into categories (id, slug) values ('1', 'a')
+    on conflict (space_id, parent_id) where space_id is not null do nothing\`);
+export const c6 = (db: Db) =>
+  db.execute(sql\`update categories set icon = 'x' where id = '1' returning lower(name), space_id\`);
+export const c7 = (db: Db, spaceId: string) =>
+  db.execute(sql\`update categories set icon = (select icon from categories p where p.id = '2'),
+    space_id = \${spaceId} where id = '1'\`);
+export const c8 = (db: Db, spaceId: string) =>
+  db.execute(sql\`update categories set name = ') where space_id = 1' where id = \${spaceId}\`);
+export const c9 = (db: Db, spaceId: string) =>
+  db.execute(sql\`with own as (select id from tags where space_id = \${spaceId}),
+    gone as (delete from categories where id = '1')
+    select id from own where space_id = \${spaceId}\`);`,
+      [`${service}/enrichment/scoped.ts`]: `${drizzle}
+import { tags } from "@sumdoor/db/schema";
+const own = categories;
+export const o1 = (db: Db, spaceId: string) =>
+  db.update(own).set({ icon: "x" }).where(eq(own.spaceId, spaceId)).returning({ id: own.id });
+export const o2 = (db: Db, spaceId: string) => db.insert(own).values({ spaceId, name: "x" }).returning();
+export const o3 = (db: Db) => {
+  const map = tags;
+  return db.insert(map).values([]);
+};
+export const o4 = (db: Db, spaceId: string) =>
+  db.execute(sql\`update \${own} set icon = 'x' where space_id = \${spaceId} returning id\`);
+export const o5 = (db: Db, spaceId: string) =>
+  db.execute(sql\`with renamed as (update tags set name = 'x')
+    insert into categories (id, space_id) values ('1', \${spaceId})
+    on conflict (id) do update set icon = 'x'\`);
+export const o6 = (db: Db, spaceId: string) =>
+  db.execute(sql\`insert into categories (id, space_id, name)
+    select t.id, t.space_id, t.name from tags t where t.space_id = \${spaceId}\`);`,
+      [`${service}/enrichment/seen.test.ts`]: `${drizzle}
+export const q = (db: Db) => db.insert(map).values([]);`,
+    });
+    const mappings = "writes the global table category_mappings";
+    const tree = `${service}/enrichment/tree.ts: writes categories and names no Space`;
+    const jobTree = `${service}/enrichment/jobs/tree.ts: writes categories and names no Space`;
+    const alias = `${service}/enrichment/alias.ts: ${mappings}`;
+    const clause = `${service}/enrichment/clause.ts: writes categories and names no Space`;
+    expect(checkGlobalsWrittenByPlatformOrJobs(planted)).toEqual([
+      alias,
+      alias,
+      alias,
+      `${service}/enrichment/alias.ts: writes the global table fx_rates`,
+      ...Array.from({ length: 9 }, () => clause),
+      `${service}/enrichment/interpolated.ts: ${mappings}`,
+      `${service}/enrichment/jobs/mappings.ts: ${mappings}`,
+      jobTree,
+      jobTree,
+      `${service}/enrichment/mappings.ts: ${mappings}`,
+      `${service}/enrichment/namespace.ts: ${mappings}`,
+      `${service}/enrichment/raw.ts: writes the global table merchants`,
+      `${service}/enrichment/statement.ts: ${mappings}`,
+      tree,
+      tree,
+      tree,
+      tree,
+      `${service}/platform/jobs/institutions.ts: ${mappings}`,
+      "packages/db/src/queries/rates.ts: writes the global table fx_rates",
+    ]);
+    expect(readFileSync(CONTEXT_MAP, "utf8")).toMatch(
+      /\| `globals-written-by-platform-or-jobs` \|[^\n]*\| active · B10 \|/,
+    );
   });
 
   test("[control:B07-S4-BOUNDARY-PURE] pure-packages-have-no-io is green on packages/ledger and reds on planted breaches", () => {

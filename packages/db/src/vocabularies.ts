@@ -292,6 +292,14 @@ export type LaneAActivityType = (typeof LANE_A_ACTIVITY_TYPES)[number];
 
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
 
+/** Activity types emitted by Lane B blocks (ADR 0019 D1, DS-86). */
+export const LANE_B_ACTIVITY_TYPES = [
+  "category_created",
+  "category_updated",
+  "category_deleted",
+] as const;
+export type LaneBActivityType = (typeof LANE_B_ACTIVITY_TYPES)[number];
+
 /** Outflow Flow type defaults a Category may carry (ADR 0013 D3). */
 export const CATEGORY_FLOW_TYPE_DEFAULTS = vocabulary(
   ["essential_regular", "discretionary_irregular", "fees_interest", "loan_principal"],

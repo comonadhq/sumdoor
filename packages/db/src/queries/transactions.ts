@@ -147,13 +147,16 @@ export type TransactionDetail = TransactionRow & {
   readonly attachments: readonly AttachmentRow[];
 };
 
+/** One value, or a list of which a row matches any. An empty list is refused. */
+export type OneOrMore<T> = T | readonly T[];
+
 export type TransactionFilters = {
-  readonly accountId?: string;
-  readonly currency?: string;
-  readonly status?: TransactionStatus;
-  readonly kind?: TransactionKind;
-  readonly flowType?: FlowType;
-  readonly tagId?: string;
+  readonly accountId?: OneOrMore<string>;
+  readonly currency?: OneOrMore<string>;
+  readonly status?: OneOrMore<TransactionStatus>;
+  readonly kind?: OneOrMore<TransactionKind>;
+  readonly flowType?: OneOrMore<FlowType>;
+  readonly tagId?: OneOrMore<string>;
   readonly importBatchId?: string;
   readonly dateFrom?: string;
   readonly dateTo?: string;
@@ -343,6 +346,32 @@ export function visibleTransactionsWhere(): SQL {
   return sql`(${transactions.mergedIntoId} is null and ${transactions.supersededById} is null and ${transactions.removedAt} is null)`;
 }
 
+function valuesOf<T extends string>(filter: OneOrMore<T>, label: string): T[] {
+  const values = typeof filter === "string" ? [filter] : filter;
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new TransactionsQueryError(
+      "invalid_filter",
+      `transactions query: ${label} must be a value or a list of at least one value`,
+    );
+  }
+  return [...values];
+}
+
+function wordsOf<T extends string>(
+  filter: OneOrMore<T>,
+  known: ReadonlySet<string>,
+  label: string,
+): T[] {
+  const words = valuesOf(filter, label);
+  if (words.some((word) => !known.has(word))) {
+    throw new TransactionsQueryError(
+      "invalid_filter",
+      `transactions query: unknown transaction ${label} filter`,
+    );
+  }
+  return words;
+}
+
 function buildFilterConditions(spaceId: string, filters: TransactionFilters | undefined): SQL[] {
   const conditions: SQL[] = [];
   if (filters === undefined) {
@@ -356,49 +385,40 @@ function buildFilterConditions(spaceId: string, filters: TransactionFilters | un
   }
 
   if (filters.accountId !== undefined) {
-    const accountId = assertUuid(filters.accountId, "invalid_filter", "accountId");
-    conditions.push(eq(transactions.accountId, accountId));
+    const accountIds = valuesOf(filters.accountId, "accountId").map((value) =>
+      assertUuid(value, "invalid_filter", "accountId"),
+    );
+    conditions.push(inArray(transactions.accountId, accountIds));
   }
   if (filters.currency !== undefined) {
-    if (typeof filters.currency !== "string" || !CURRENCY_PATTERN.test(filters.currency)) {
-      throw new TransactionsQueryError(
-        "invalid_filter",
-        "transactions query: currency must be a 3-letter code",
-      );
-    }
-    conditions.push(eq(transactions.currency, filters.currency.toUpperCase()));
+    const codes = valuesOf(filters.currency, "currency").map((value) => {
+      if (typeof value !== "string" || !CURRENCY_PATTERN.test(value)) {
+        throw new TransactionsQueryError(
+          "invalid_filter",
+          "transactions query: currency must be a 3-letter code",
+        );
+      }
+      return value.toUpperCase();
+    });
+    conditions.push(inArray(transactions.currency, codes));
   }
   if (filters.status !== undefined) {
-    if (typeof filters.status !== "string" || !STATUS_SET.has(filters.status)) {
-      throw new TransactionsQueryError(
-        "invalid_filter",
-        "transactions query: unknown transaction status filter",
-      );
-    }
-    conditions.push(eq(transactions.status, filters.status));
+    const statuses = wordsOf(filters.status, STATUS_SET, "status");
+    conditions.push(inArray(transactions.status, statuses));
   }
   if (filters.kind !== undefined) {
-    if (typeof filters.kind !== "string" || !KIND_SET.has(filters.kind)) {
-      throw new TransactionsQueryError(
-        "invalid_filter",
-        "transactions query: unknown transaction kind filter",
-      );
-    }
-    conditions.push(eq(transactions.kind, filters.kind));
+    conditions.push(inArray(transactions.kind, wordsOf(filters.kind, KIND_SET, "kind")));
   }
   if (filters.flowType !== undefined) {
-    if (typeof filters.flowType !== "string" || !FLOW_TYPE_SET.has(filters.flowType)) {
-      throw new TransactionsQueryError(
-        "invalid_filter",
-        "transactions query: unknown transaction flowType filter",
-      );
-    }
-    conditions.push(eq(transactions.flowType, filters.flowType));
+    const flowTypes = wordsOf(filters.flowType, FLOW_TYPE_SET, "flowType");
+    conditions.push(inArray(transactions.flowType, flowTypes));
   }
   if (filters.tagId !== undefined) {
-    const tagId = assertUuid(filters.tagId, "invalid_filter", "tagId");
+    const tagIds = valuesOf(filters.tagId, "tagId").map((value) =>
+      assertUuid(value, "invalid_filter", "tagId"),
+    );
     conditions.push(
-      sql`exists (select 1 from ${transactionTags} where ${transactionTags.spaceId} = ${spaceId} and ${transactionTags.transactionId} = ${transactions.id} and ${transactionTags.tagId} = ${tagId})`,
+      sql`exists (select 1 from ${transactionTags} where ${transactionTags.spaceId} = ${spaceId} and ${transactionTags.transactionId} = ${transactions.id} and ${inArray(transactionTags.tagId, tagIds)})`,
     );
   }
   if (filters.importBatchId !== undefined) {

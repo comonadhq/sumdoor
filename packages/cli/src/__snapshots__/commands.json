@@ -63,6 +63,35 @@
     "scope": "accounts.read"
   },
   {
+    "operationId": "categories.create",
+    "command": "categories create",
+    "method": "POST",
+    "path": "/categories",
+    "scope": "categories.write"
+  },
+  {
+    "operationId": "categories.delete",
+    "command": "categories delete",
+    "method": "DELETE",
+    "path": "/categories/{id}",
+    "scope": "categories.write",
+    "confirm": true
+  },
+  {
+    "operationId": "categories.list",
+    "command": "categories list",
+    "method": "GET",
+    "path": "/categories",
+    "scope": "categories.read"
+  },
+  {
+    "operationId": "categories.update",
+    "command": "categories update",
+    "method": "PATCH",
+    "path": "/categories/{id}",
+    "scope": "categories.write"
+  },
+  {
     "operationId": "profile.get",
     "command": "profile get",
     "method": "GET",
@@ -89,6 +118,13 @@
     "method": "GET",
     "path": "/reports/net-worth",
     "scope": "reports.read"
+  },
+  {
+    "operationId": "transactions.list",
+    "command": "tx list",
+    "method": "GET",
+    "path": "/transactions",
+    "scope": "transactions.read"
   },
   {
     "operationId": "wallets.list",

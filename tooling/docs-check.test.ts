@@ -1523,9 +1523,9 @@ describe("forbidden-words", () => {
     );
   });
 
-  test("the glossary table reads as its 24 rows, and the team and Item rows with their words, case, scope and exemptions", () => {
+  test("the glossary table reads as its 25 rows, and the team and Item rows with their words, case, scope and exemptions", () => {
     const glossary = tree.docs.get(GLOSSARY) ?? "";
-    expect(RULES.length).toBe(24);
+    expect(RULES.length).toBe(25);
     expect(RULES[0]).toEqual({
       line: rowOf(glossary, "| `team`"),
       words: [
@@ -2473,14 +2473,14 @@ describe("events-are-catalogued", () => {
       'docs/product/domain/events.md:77: "account-created" in Activity column is not a valid snake_case activity type',
     );
 
-    const dupVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_B_ACTIVITY_TYPES = ["wallet_created", "orphan_only_in_vocab"] as const;\n`;
+    const dupVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_Z_ACTIVITY_TYPES = ["wallet_created", "orphan_only_in_vocab"] as const;\n`;
     const edgeProblems = checkEventsCatalogued(
       withPlanted({
         vocabulariesSource: dupVocab,
         sources: {
           "apps/api/src/services/emptyctx/events.ts": "export const ready = true;\n",
           "apps/api/src/services/ledger/edge.ts": [
-            'import { LANE_A_ACTIVITY_TYPES, LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { LANE_A_ACTIVITY_TYPES, LANE_Z_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
             'import { emitNotice, registerActivityEvents } from "../notifications/events";',
             "const cycleA = [...cycleB];",
             "const cycleB = [...cycleA];",
@@ -2490,7 +2490,7 @@ describe("events-are-catalogued", () => {
             '  { event: "account.created", activities: [,] },',
             '  { event: "merchant.taken_down", activities: [{ type: "platform_audit", band: "audit", priority: 4 }] },',
             "]);",
-            "registerActivityEvents(LANE_B_ACTIVITY_TYPES, [",
+            "registerActivityEvents(LANE_Z_ACTIVITY_TYPES, [",
             '  { event: "account.created", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
             "]);",
             'emitNotice(db, { ...env, type: "orphan_only_in_vocab", priority: 2, dedupKey: "k", payload: {} });',
@@ -2505,7 +2505,7 @@ describe("events-are-catalogued", () => {
       'apps/api/src/services/ledger/edge.ts:8: activity spec for "account.created" must be an object literal',
       'apps/api/src/services/ledger/edge.ts:9: activity type "platform_audit" for "merchant.taken_down" is listed in no activity-type tuple in packages/db/src/vocabularies.ts',
       'apps/api/src/services/ledger/edge.ts:9: event "merchant.taken_down" registers activity "platform_audit", but docs/product/domain/events.md:56 marks it as writing no Activity row',
-      'apps/api/src/services/ledger/edge.ts:12: activity type "account_created" for "account.created" is not in LANE_B_ACTIVITY_TYPES of packages/db/src/vocabularies.ts',
+      'apps/api/src/services/ledger/edge.ts:12: activity type "account_created" for "account.created" is not in LANE_Z_ACTIVITY_TYPES of packages/db/src/vocabularies.ts',
       'apps/api/src/services/ledger/edge.ts:14: emitNotice() activity type "orphan_only_in_vocab" is not listed in docs/product/domain/events.md §2',
     ]);
   });
@@ -2542,15 +2542,15 @@ describe("events-are-catalogued", () => {
       ),
     ).toBe(true);
 
-    const slashVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_B_ACTIVITY_TYPES = ["merchant_rejected", "merchant_retired", "undo"] as const;\n`;
+    const slashVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_Z_ACTIVITY_TYPES = ["merchant_rejected", "merchant_retired", "undo"] as const;\n`;
     const slashOk = checkEventsCatalogued(
       withPlanted({
         vocabulariesSource: slashVocab,
         sources: {
           "apps/api/src/services/platform/events.ts": [
-            'import { LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { LANE_Z_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
             'import { registerActivityEvents } from "../notifications/events";',
-            "registerActivityEvents(LANE_B_ACTIVITY_TYPES, [",
+            "registerActivityEvents(LANE_Z_ACTIVITY_TYPES, [",
             '  { event: "merchant.rejected", activities: [{ type: "merchant_rejected", band: "notify", priority: 3 }] },',
             '  { event: "merchant.retired", activities: [{ type: "merchant_retired", band: "audit", priority: 4 }] },',
             "]);",
@@ -2565,10 +2565,10 @@ describe("events-are-catalogued", () => {
         vocabulariesSource: slashVocab,
         sources: {
           "apps/api/src/services/ledger/dyn.ts": [
-            'import { LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { LANE_Z_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
             'import { registerActivityEvents } from "../notifications/events";',
             'const mod = require("../notifications/events");',
-            "registerActivityEvents(LANE_B_ACTIVITY_TYPES, [",
+            "registerActivityEvents(LANE_Z_ACTIVITY_TYPES, [",
             "  notAnObject,",
             '  { event: dynEvent, activities: [{ type: "merchant_rejected", band: "notify", priority: 3 }] },',
             '  { event: "merchant.rejected", activities: [] },',

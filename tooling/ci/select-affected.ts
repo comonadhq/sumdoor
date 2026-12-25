@@ -445,6 +445,11 @@ function addInvariantTests(
       selected.add("packages/ui/src/styles/classes.test.ts");
     }
   }
+  if (changedFiles.some((file) => file.startsWith("packages/categories/src/"))) {
+    if (allTestSet.has("packages/categories/src/purity.test.ts")) {
+      selected.add("packages/categories/src/purity.test.ts");
+    }
+  }
   if (changedFiles.some((file) => file.startsWith("apps/jobs/src/tasks/"))) {
     for (const t of ["apps/jobs/src/gated-cron.test.ts", "apps/jobs/src/queues.test.ts"]) {
       if (allTestSet.has(t)) selected.add(t);

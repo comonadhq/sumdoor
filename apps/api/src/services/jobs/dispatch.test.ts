@@ -292,6 +292,7 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
       database,
       requestId: "req-after-commit-isolation",
       entryDoor: "trpc",
+      encryptionKey: undefined,
       principal: null,
       internalKeyPresented: "secret-internal-key",
       internalApiKey: "secret-internal-key",

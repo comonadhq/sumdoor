@@ -131,7 +131,6 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
         appUrl: "https://app.sumdoor.com",
         env: { SUMDOOR_ENCRYPTION_KEY: "test-encryption-key-for-mcp-filter-suite" },
         onToolCalled: (event) => telemetry.push(event),
-        now: () => new Date("2026-11-24T12:00:00Z"),
       }),
     );
 
@@ -251,10 +250,15 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "accounts_set_valuation",
       "accounts_update",
       "accounts_valuations",
+      "categories_create",
+      "categories_delete",
+      "categories_list",
+      "categories_update",
       "profile_get",
       "profile_options",
       "profile_update",
       "reports_net_worth",
+      "transactions_list",
       "wallets_list",
       "wallets_upsert",
     ]);

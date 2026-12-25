@@ -144,7 +144,6 @@ export function mcpRouter(deps: {
   readonly appUrl: string;
   readonly env: McpEnv;
   readonly onToolCalled?: (event: McpToolCallEvent) => void;
-  readonly now?: () => Date;
 }) {
   const runtime = createApiMcpRuntime({
     database: deps.database,
@@ -152,7 +151,6 @@ export function mcpRouter(deps: {
     doors: deps.doors,
     encryptionKey: deps.env.SUMDOOR_ENCRYPTION_KEY,
     onToolCalled: deps.onToolCalled,
-    now: deps.now,
   });
   const hostOriginPolicy = {
     allowedHosts: allowedMcpHosts(deps.serverUrl, deps.env),

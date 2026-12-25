@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@sumdoor/cache": "workspace:*",
+    "@sumdoor/categories": "workspace:*",
     "@sumdoor/db": "workspace:*",
     "@sumdoor/health": "workspace:*",
     "@sumdoor/i18n": "workspace:*",

@@ -8,7 +8,7 @@
     "apps/api/src/mcp/annotations.test.ts",
     "apps/api/src/mcp/tools.snapshot.test.ts",
     "apps/api/src/mcp/filter.test.ts",
-    "apps/api/src/mcp/confirm.test.ts",
+    "apps/api/src/api/confirm.test.ts",
     "apps/api/src/mcp/limits.test.ts"
   ],
   "links": [
@@ -26,6 +26,11 @@
       "control": "T31-MCP-DAY",
       "kind": "shared",
       "reason": "The T31 proof in formal/t31-today-clock links this control for the day of the MCP instructions."
+    },
+    {
+      "control": "B10-S5-CONFIRM-DOOR",
+      "kind": "shared",
+      "reason": "The B10/S5 proof in formal/b10-category-doors links this control. It examines the ladder middleware, not the MCP tool."
     }
   ]
 }
