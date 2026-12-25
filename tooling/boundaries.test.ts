@@ -1265,11 +1265,13 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
   return violations;
 }
 
-export type ServiceContext = "Access" | "Ledger" | "Notifications & Audit" | "Platform";
+export type ServiceContext =
+  "Access" | "Insights" | "Ledger" | "Notifications & Audit" | "Platform";
 
 const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map([
   ["access", "Access"],
   ["fx", "Ledger"],
+  ["insights", "Insights"],
   ["ledger", "Ledger"],
   ["notifications", "Notifications & Audit"],
   ["platform", "Platform"],
@@ -2000,6 +2002,39 @@ export type Written = { readonly events: readonly DomainEvent[] };`,
     expect(crossContextReport(planted).breaches).toEqual([
       'ledger/accounts.ts: Ledger imports "../access/profile" of Access, not its read-contracts.ts or events.ts',
       'ledger/accounts.ts: Ledger imports "../platform/audit" of Platform, not its read-contracts.ts or events.ts',
+    ]);
+  });
+
+  test("[control:B08-S4-INSIGHTS-CONTRACTS] services/insights reads Ledger and Access through their read contracts only, and no context reads its service", () => {
+    expect(
+      crossContextReport(SERVICES_DIR).crossings.filter((crossing) =>
+        crossing.startsWith("insights/"),
+      ),
+    ).toEqual([
+      "insights/net-worth.ts -> access/read-contracts",
+      "insights/net-worth.ts -> ledger/read-contracts",
+    ]);
+    const source = readFileSync(join(SERVICES_DIR, "insights/net-worth.ts"), "utf8");
+    const planted = plantFiles("sumdoor-boundary-insights-", {
+      "insights/net-worth.ts": source
+        .replace("../ledger/read-contracts", "../ledger/accounts")
+        .replace("../access/read-contracts", "../access/profile"),
+      "insights/rate.ts": `export { lookupRate } from "../fx/rate-read";`,
+      "insights/audit.ts": `export { audit } from "../platform/audit";
+export { defaultActivityRegistry } from "../notifications/registry";`,
+      "ledger/report.ts": `export { readNetWorth } from "../insights/net-worth";`,
+    });
+    const breach = (file: string, from: string, specifier: string, to: string) =>
+      `${file}: ${from} imports "${specifier}" of ${to}, not its read-contracts.ts or events.ts`;
+    const { crossings, breaches } = crossContextReport(planted);
+    expect(crossings).toEqual([]);
+    expect([...breaches].sort()).toEqual([
+      breach("insights/audit.ts", "Insights", "../notifications/registry", "Notifications & Audit"),
+      breach("insights/audit.ts", "Insights", "../platform/audit", "Platform"),
+      breach("insights/net-worth.ts", "Insights", "../access/profile", "Access"),
+      breach("insights/net-worth.ts", "Insights", "../ledger/accounts", "Ledger"),
+      breach("insights/rate.ts", "Insights", "../fx/rate-read", "Ledger"),
+      breach("ledger/report.ts", "Ledger", "../insights/net-worth", "Insights"),
     ]);
   });
 

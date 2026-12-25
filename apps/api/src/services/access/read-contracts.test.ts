@@ -14,7 +14,7 @@ import {
 } from "../../__tests__/harness";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import { asService, rlsContextStatement } from "../../api/roles";
-import { homeCountry, timeZone } from "./read-contracts";
+import { baseCurrency, homeCountry, timeZone } from "./read-contracts";
 
 const database = openDatabase();
 let travellerUser: MintedUser;
@@ -87,5 +87,26 @@ describe("homeCountry", () => {
       await asUser(newcomer, (db) => homeCountry(db, newcomer.spaceId)),
       await asUser(newcomer, (db) => homeCountry(db, owner.spaceId)),
     ]).toEqual(["GB", "GB", null, null]);
+  });
+});
+
+describe("baseCurrency", () => {
+  test("answers the Base currency of the Space with its exponent, null before onboarding, and null for another User's Space", async () => {
+    expect([
+      await asUser(owner, (db) => baseCurrency(db, owner.spaceId)),
+      await asService(database, "read only", (db) => baseCurrency(db, owner.spaceId)),
+      await asUser(newcomer, (db) => baseCurrency(db, newcomer.spaceId)),
+      await asUser(newcomer, (db) => baseCurrency(db, owner.spaceId)),
+    ]).toEqual([{ code: "GBP", exponent: 2 }, { code: "GBP", exponent: 2 }, null, null]);
+  });
+
+  test("gives the exponent of the code, not a fixed 2", async () => {
+    const inYen = await database.transaction(async (tx) => {
+      await tx.execute(rlsContextStatement(newcomer));
+      await tx.execute(sql`update public.spaces set base_currency = 'JPY'
+        where id = ${newcomer.spaceId}`);
+      return baseCurrency(tx, newcomer.spaceId);
+    });
+    expect(inYen).toEqual({ code: "JPY", exponent: 0 });
   });
 });
