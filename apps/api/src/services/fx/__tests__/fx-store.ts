@@ -48,13 +48,16 @@ export function openFxStores(): FxStores {
         const refuse = async () => {
           throw new Error("fx.daily calls no internal procedure and starts no task");
         };
+        const refuseEvents = () => {
+          throw new Error("fx.daily belongs to no Space and records no event (DS-100)");
+        };
         await run({
           logs,
           ctx: {
             withTransaction: (work) =>
               tx.transaction(async (nested) => {
                 await nested.execute(sql`select set_config('role', ${role}, true)`);
-                const result = await work(nested);
+                const result = await work(nested, refuseEvents);
                 await nested.execute(sql`reset role`);
                 return result;
               }),

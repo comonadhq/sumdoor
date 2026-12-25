@@ -12,6 +12,7 @@ import { runFxDailyTask } from "./tasks/fx/daily";
 import {
   createTriggerExplicitContext,
   type FetchLike,
+  runTriggerAmbientBody,
   runTriggerExplicitBody,
   type TriggerTransaction,
 } from "./trigger-context";

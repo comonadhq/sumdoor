@@ -5,6 +5,8 @@ import { captureUnhandledException } from "../instrument";
 import type { Principal } from "./resolve-principal";
 import { sqlstateOf } from "./sqlstate";
 
+export { sqlstateOf };
+
 export type DoorError =
   | {
       readonly code:
