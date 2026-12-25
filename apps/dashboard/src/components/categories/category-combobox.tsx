@@ -16,7 +16,7 @@ import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useCallback, useId, useMemo, useRef, useState } from "react";
+import { type ComponentType, useCallback, useId, useMemo, useRef, useState } from "react";
 
 import { useTRPC } from "../../trpc/client";
 import { CategoryMark } from "./category-mark";
@@ -52,15 +52,17 @@ const PLACEMENTS = {
 const NO_CATEGORY = "no-category";
 const INDENT_PX = 16;
 
-type View = "search" | "create" | "search-again";
+type View =
+  { readonly kind: "search" | "search-again" } | { readonly kind: "create"; readonly turn: number };
 
 type ClearChoice = { readonly label: string; readonly onClear: () => void };
 
-export type CreateView = (view: {
+export type CreateView = ComponentType<{
   readonly initialName: string;
   readonly onCreated: (categoryId: string) => void;
+  readonly onDone: () => void;
   readonly onCancel: () => void;
-}) => ReactNode;
+}>;
 
 function CategoryOptions({
   categories,
@@ -167,7 +169,7 @@ export function CategoryCombobox({
   placeholder,
   current,
   clear,
-  create,
+  create: Create,
   onSelect,
 }: {
   readonly placement: CategoryPlacement;
@@ -181,14 +183,27 @@ export function CategoryCombobox({
   const t = useTranslations("categories");
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<View>("search");
+  const [view, setView] = useState<View>({ kind: "search" });
   const [query, setQuery] = useState("");
   const style = PLACEMENTS[placement];
 
-  const choose = (categoryId: string | null) => {
-    setOpen(false);
+  const turns = useRef({ last: 0, applied: 0 });
+  const takeTurn = () => {
+    turns.current.last += 1;
+    return turns.current.last;
+  };
+  const applyUnlessLaterTurnApplied = (turn: number, categoryId: string | null) => {
+    if (turn < turns.current.applied) return;
+    turns.current.applied = turn;
     if (categoryId === null) clear?.onClear();
     else onSelect(categoryId);
+  };
+  const dropEarlierTurns = () => {
+    turns.current.applied = takeTurn();
+  };
+  const choose = (categoryId: string | null) => {
+    setOpen(false);
+    applyUnlessLaterTurnApplied(takeTurn(), categoryId);
   };
 
   return (
@@ -201,7 +216,7 @@ export function CategoryCombobox({
         onOpenChange={setOpen}
         onOpenChangeComplete={(isOpen) => {
           if (isOpen) return;
-          setView("search");
+          setView({ kind: "search" });
           setQuery("");
         }}
       >
@@ -229,21 +244,29 @@ export function CategoryCombobox({
           collisionPadding={16}
           className="flex max-h-[min(var(--available-height),30rem)] w-80 max-w-(--available-width) flex-col overflow-hidden p-0"
         >
-          {view === "create" && create !== undefined ? (
-            create({
-              initialName: query.trim(),
-              onCreated: choose,
-              onCancel: () => setView("search-again"),
-            })
+          {view.kind === "create" && Create !== undefined ? (
+            <Create
+              initialName={query.trim()}
+              onCreated={(categoryId) => applyUnlessLaterTurnApplied(view.turn, categoryId)}
+              onDone={() => setOpen(false)}
+              onCancel={() => {
+                dropEarlierTurns();
+                setView({ kind: "search-again" });
+              }}
+            />
           ) : (
             <CategoryChoices
               currentId={current?.id ?? null}
               query={query}
               onQueryChange={setQuery}
-              focusesSearch={view === "search-again"}
+              focusesSearch={view.kind === "search-again"}
               clear={clear}
               onChoose={choose}
-              onCreate={create === undefined ? undefined : () => setView("create")}
+              onCreate={
+                Create === undefined
+                  ? undefined
+                  : () => setView({ kind: "create", turn: takeTurn() })
+              }
               createLabel={
                 query.trim() === ""
                   ? t("create.open")

@@ -27,19 +27,23 @@ export function CategoryForm({
   nameRef,
   className,
   onCreated,
+  onDone,
   onCancel,
 }: {
   readonly initialName?: string;
   readonly nameRef?: Ref<HTMLInputElement>;
   readonly className?: string;
-  readonly onCreated: (category: Category) => void;
+  readonly onCreated?: (category: Category) => void;
+  readonly onDone: () => void;
   readonly onCancel: () => void;
 }) {
   const t = useTranslations();
   const id = useId();
   const trpc = useTRPC();
   const list = useQuery(trpc.categories.list.queryOptions());
-  const createCategory = useMutation(trpc.categories.create.mutationOptions());
+  const createCategory = useMutation(
+    trpc.categories.create.mutationOptions({ onSuccess: (category) => onCreated?.(category) }),
+  );
 
   const [name, setName] = useState(initialName);
   const [parentId, setParentId] = useState<string | null>(null);
@@ -58,7 +62,7 @@ export function CategoryForm({
         ...(icon === null ? {} : { icon }),
         ...(colour === null ? {} : { colour }),
       },
-      { onSuccess: onCreated },
+      { onSuccess: onDone },
     );
   };
   const submitOnEnter = (event: KeyboardEvent) => {

@@ -29,6 +29,18 @@ function recordProcedures(page: Page): string[] {
   return procedures;
 }
 
+async function holdCreateAnswer(page: Page) {
+  const answered = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  await page.route("**/trpc/categories.create*", async (route) => {
+    const response = await route.fetch();
+    answered.resolve();
+    await released.promise;
+    await route.fulfill({ response });
+  });
+  return { answered: answered.promise, release: released.resolve };
+}
+
 function storedCategory(userId: string, name: string) {
   const safeName = z
     .string()
@@ -58,6 +70,15 @@ async function createInEditor(page: Page, name: string) {
   await sheet.getByRole("button", { name: "Create Category" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(row(page, name)).toBeVisible();
+}
+
+async function startInlineCreate(page: Page, trigger: Locator, name: string) {
+  await trigger.click();
+  await picker(page).getByRole("combobox").fill(name);
+  await picker(page)
+    .getByRole("button", { name: `New Category “${name}”` })
+    .click();
+  await picker(page).getByRole("button", { name: "Create Category" }).click();
 }
 
 async function expectNoAxeViolationsInBothThemes(page: Page, within = "html") {
@@ -496,6 +517,72 @@ test.describe("the Category picker in the gallery", { tag: "@lane:b" }, () => {
     await search.press("Enter");
     await expect(page.getByTestId("picker-emitted-cell")).toHaveText(JSON.stringify([groceries]));
     await expect(cellTrigger(page, "picker-row-1")).toHaveText("Groceries");
+  });
+
+  test("a create that ends after Escape still selects its Category", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(GALLERY);
+    const held = await holdCreateAnswer(page);
+    const trigger = cellTrigger(page, "picker-row-1");
+    await startInlineCreate(page, trigger, "Beekeeping");
+    await held.answered;
+    await page.keyboard.press("Escape");
+    await expect(picker(page)).toHaveCount(0);
+    held.release();
+
+    await expect(trigger).toHaveText("Beekeeping");
+    await expect(trigger).toBeFocused();
+    const { id } = storedCategory(mintedUser.id, "Beekeeping");
+    await expect(page.getByTestId("picker-emitted-cell")).toHaveText(JSON.stringify([id]));
+  });
+
+  test("a create that ends after Cancel shows its Category in the list and does not select it", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(GALLERY);
+    const held = await holdCreateAnswer(page);
+    const trigger = cellTrigger(page, "picker-row-1");
+    await startInlineCreate(page, trigger, "Beekeeping");
+    await held.answered;
+    await picker(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(picker(page).locator('[data-variant="no_match"]')).toBeVisible();
+    held.release();
+
+    await expect(option(picker(page), "Beekeeping")).toBeVisible();
+    await picker(page).getByRole("combobox").fill("beekeep");
+    await expect(picker(page).getByRole("option")).toHaveCount(1);
+    await expect(trigger).toHaveText("Choose a Category");
+  });
+
+  test("a create that ends after Escape does not replace a later choice or close the open list", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(GALLERY);
+    const held = await holdCreateAnswer(page);
+    const trigger = cellTrigger(page, "picker-row-1");
+    await startInlineCreate(page, trigger, "Beekeeping");
+    await held.answered;
+    await page.keyboard.press("Escape");
+    await expect(picker(page)).toHaveCount(0);
+    await trigger.click();
+    await picker(page).getByRole("combobox").fill("groceries");
+    await option(picker(page), "Groceries").click();
+    await expect(trigger).toHaveText("Groceries");
+    await expect(picker(page)).toHaveCount(0);
+    await trigger.click();
+    held.release();
+
+    await expect(option(picker(page), "Beekeeping")).toBeVisible();
+    await picker(page).getByRole("combobox").fill("beekeeping");
+    await expect(picker(page).getByRole("option")).toHaveCount(1);
+    await expect(trigger).toHaveText("Groceries");
   });
 
   test("the gallery shows none_yet, and axe finds no violation on it, in both themes", async ({

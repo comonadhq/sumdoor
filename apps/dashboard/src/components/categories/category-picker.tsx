@@ -8,12 +8,13 @@ import type { CurrentCategory } from "./door-types";
 
 const focusName = (node: HTMLInputElement | null) => node?.focus();
 
-const createInline: CreateView = ({ initialName, onCreated, onCancel }) => (
+const InlineCreate: CreateView = ({ initialName, onCreated, onDone, onCancel }) => (
   <CategoryForm
     initialName={initialName}
     nameRef={focusName}
     className="min-h-0 overflow-y-auto p-4"
     onCreated={({ id }) => onCreated(id)}
+    onDone={onDone}
     onCancel={onCancel}
   />
 );
@@ -34,7 +35,7 @@ export function CategoryPicker({
       title={t("picker.title")}
       placeholder={t("picker.placeholder")}
       current={current}
-      create={createInline}
+      create={InlineCreate}
       onSelect={onSelect}
     />
   );
