@@ -77,11 +77,11 @@ export async function insertRefusedBaseCurrencyRun(
   });
 }
 
-/** Locks an open run until the transaction ends: `share` beside its other children, `update` alone. Null once it ended. */
+/** Locks an open run until the transaction ends: `key share` beside its children and their progress, `update` alone. */
 export async function lockOpenBaseCurrencyRun(
   db: Db,
   id: string,
-  strength: "share" | "update",
+  strength: "key share" | "update",
 ): Promise<OpenBaseCurrencyRun | null> {
   const [row] = await db
     .select({ spaceId: baseCurrencyRuns.spaceId, to: baseCurrencyRuns.toCurrency })
@@ -107,6 +107,11 @@ export async function recordBaseCurrencyRunProgress(
 }
 
 async function failOpenRunsWhere(db: Db, scope: SQL | undefined): Promise<number> {
+  await db
+    .select({ id: baseCurrencyRuns.id })
+    .from(baseCurrencyRuns)
+    .where(and(isOpen, scope))
+    .for("update");
   const rows = await db
     .update(baseCurrencyRuns)
     .set({ status: "failed", finishedAt: endedNow })

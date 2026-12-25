@@ -71,7 +71,7 @@ describe("packages/db/src/queries/base_currency_runs.ts", () => {
       const id = await openRun(tx, spaceId);
       expect(await hasOpenBaseCurrencyRun(tx, spaceId)).toBe(true);
       expect(await findBaseCurrencyRun(tx, id)).toEqual({ spaceId, status: "running" });
-      expect(await lockOpenBaseCurrencyRun(tx, id, "share")).toEqual({ spaceId, to: "EUR" });
+      expect(await lockOpenBaseCurrencyRun(tx, id, "key share")).toEqual({ spaceId, to: "EUR" });
       await recordBaseCurrencyRunProgress(tx, id, 3);
       expect(await stored(tx, id)).toMatchObject({ rowsRecomputed: 3, status: "running" });
       await recordBaseCurrencyRunProgress(tx, id, 3);

@@ -43,6 +43,12 @@
       ]
     },
     {
+      "criterion": "B12-S3-RUN-LOCK",
+      "controls": [
+        "B12-S3-RUN-LOCK"
+      ]
+    },
+    {
       "criterion": "B12-S3-RETRY-BESIDE",
       "controls": [
         "B12-S3-RETRY-BESIDE"

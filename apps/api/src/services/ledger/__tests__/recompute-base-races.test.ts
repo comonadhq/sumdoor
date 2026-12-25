@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { createDatabase, type Database, transactions } from "@sumdoor/db";
-import { lockOpenBaseCurrencyRun } from "@sumdoor/db/queries/base_currency_runs";
+import {
+  lockOpenBaseCurrencyRun,
+  recordBaseCurrencyRunProgress,
+} from "@sumdoor/db/queries/base_currency_runs";
 import type { Db } from "@sumdoor/db/queries/db";
 import { updateTransactions, updateTransactionSnapshot } from "@sumdoor/db/queries/transactions";
 import { eq, sql } from "drizzle-orm";
@@ -10,7 +13,7 @@ import { DATABASE_URL } from "../../../__tests__/harness";
 import type { Transaction } from "../../../trpc/context";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { holdBaseCurrency, resnapshotTransactions, snapshotBase } from "../fx";
-import { run as runRecompute } from "../jobs/recompute-base";
+import { endUnfinishedRun, run as runRecompute } from "../jobs/recompute-base";
 import { run as runRetrySpace } from "../jobs/retry-snapshots-space";
 import { openRecomputeStores, type RecomputeStores, type Transact } from "./recompute-commits";
 import {
@@ -146,7 +149,7 @@ describe("[control:B12-S3-ROW-LOCK] a writer changes the amount and the date bet
       const id = await insertInBase(owner, space);
       const unlockedChild: ChildBody = async ({ runId, accountId }, ctx) => {
         await ctx.withTransaction(async (db) => {
-          await lockOpenBaseCurrencyRun(db, runId, "share");
+          await lockOpenBaseCurrencyRun(db, runId, "key share");
           await db.select().from(transactions).where(eq(transactions.id, id));
           await owner.transaction((tx) => changeAndResnapshot(tx, space.spaceId, id));
           await updateTransactionSnapshot(db, space.spaceId, id, EUR_1000_ON_30);
@@ -259,6 +262,53 @@ describe("[control:B12-S3-SPACE-LOCK] a writer that commits beside the last tran
       await writer;
       expect(await storedSnapshot(owner, id)).toEqual(EUR_1000_ON_30);
     });
+  });
+});
+
+describe("[control:B12-S3-RUN-LOCK] an open chunk holds its run", () => {
+  async function whileChunkIsOpen(
+    work: (run: { spaceId: string; runId: string }, holder: number) => Promise<void>,
+  ) {
+    await withCommittedSpace(async (space) => {
+      await insertInBase(owner, space);
+      const payload = switchOf(space.spaceId, GBP_TO_EUR);
+      let paused = false;
+      const ctx = jobContext("run_open_chunk", {
+        child: {
+          transact: (transactionWork) =>
+            jobs.transaction(async (db) => {
+              const result = await transactionWork(db);
+              if (!paused) {
+                paused = true;
+                await work(payload, await backendOf(db));
+              }
+              return result;
+            }),
+        },
+      });
+      await runRecompute(payload, ctx).catch(() => null);
+    });
+  }
+
+  test("the end of a failed run waits for the chunk, so no chunk commits after the end", async () => {
+    let end: Promise<void> = Promise.resolve();
+    await whileChunkIsOpen(async (run, holder) => {
+      end = endUnfinishedRun(run, jobContext("run_hook"));
+      await untilWaitsFor(holder);
+    });
+    await end;
+  });
+
+  test("the progress of another child does not wait for the chunk", async () => {
+    let recorded = 0;
+    await whileChunkIsOpen(async ({ runId }) => {
+      await jobs.transaction(async (db) => {
+        await db.execute(sql`set local lock_timeout = '2s'`);
+        await recordBaseCurrencyRunProgress(db, runId, 1);
+      });
+      recorded = (await storedRun(owner, runId))?.rowsRecomputed ?? 0;
+    });
+    expect(recorded).toBe(1);
   });
 });
 

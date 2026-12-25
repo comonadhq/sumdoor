@@ -424,6 +424,7 @@
         "B12-S3-LOCKED-ROWS",
         "B12-S3-ROW-LOCK",
         "B12-S3-SPACE-LOCK",
+        "B12-S3-RUN-LOCK",
         "B12-S3-RETRY-BESIDE",
         "B12-S3-START-RULE",
         "B12-S3-FAILED-RUN",
@@ -526,7 +527,7 @@
     "alternatives": [
       {
         "name": "Convert the whole Space in one transaction",
-        "rejectedBecause": "15,000 rows take about 45 s, and each writer of the Space waits for that time."
+        "rejectedBecause": "15,000 rows take about 15 s, and each writer of the Space waits for that time."
       },
       {
         "name": "Write the Base currency at the start of the run",

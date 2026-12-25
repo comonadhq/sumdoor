@@ -41,7 +41,7 @@ export async function run(
   for (;;) {
     ctx.signal.throwIfAborted();
     const chunk = await ctx.withTransaction(async (db) => {
-      const open = await lockOpenBaseCurrencyRun(db, runId, "share");
+      const open = await lockOpenBaseCurrencyRun(db, runId, "key share");
       if (open === null) throw new RecomputeRunEndedError(runId);
       const page = { spaceId: open.spaceId, accountId, after, limit: ROWS_PER_TRANSACTION };
       const ids = await transactionIdsAfter(db, page);

@@ -6,6 +6,7 @@
 - `[criterion:B12-S3-ROW-LOCK]` A child locks a row, reads its inputs and keeps the lock until its commit. After the run, the snapshot matches the committed amount and date of the row (`SnapshotMatchesRow`).
 - `[criterion:B12-S3-SPACE-LOCK]` Each writer of a snapshot holds the Space row until its commit. The last transaction waits for each open writer. A later writer reads the new Base currency. No unlocked row stays in the earlier currency (`RowsFollowSwitch`).
   - Limit: a writer that changes an amount or a date must call `holdBaseCurrency` before it locks the row. In the other order, PostgreSQL can find a deadlock and stop one of the two transactions.
+- `[criterion:B12-S3-RUN-LOCK]` An open chunk holds its run. The end of the run waits for that chunk, so no chunk commits after the end. The progress of another child does not wait.
 - `[criterion:B12-S3-RETRY-BESIDE]` A retry of blocked rows and a recompute can use the same rows. Both end, and each row has the snapshot in the new Base currency.
 - `[criterion:B12-S3-START-RULE]` A run starts only when no other run of the Space is open and `from` is the Base currency of the Space. Otherwise the run writes its own row as `failed` and nothing else.
 - `[criterion:B12-S3-FAILED-RUN]` `spaces.base_currency` changes only in the last transaction of a completed run (`SwitchOnlyAtEnd`). A run that stops ends as `failed`, and a repair run takes each unlocked row back.
