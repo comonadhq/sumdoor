@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import {
   asServiceRole,
+  loginAs,
   mintUser,
   openDatabase,
   recordTriggers,
@@ -15,10 +16,11 @@ import {
   withPinnedDay,
 } from "../../../__tests__/harness";
 import { asService } from "../../../api/roles";
-import type { JobLogEntry } from "../../jobs/context";
+import type { ExplicitJobContext, JobLogEntry } from "../../jobs/context";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { INLINE_BODIES } from "../../jobs/inline-bodies";
 import { run, SnapshotBalancesError, snapshotSpace } from "../jobs/snapshot-balances";
+import { run as runDaily } from "../jobs/snapshot-balances-daily";
 import { revertValuation, setValuation, VALUATION_SET } from "../valuations";
 
 const START = "2026-10-01";
@@ -690,6 +692,68 @@ test("[control:B08-S3-BURST] a burst of 20 writes on one Space starts 20 runs, d
 });
 
 describe("ledger.snapshot_balances_daily", () => {
+  test("[control:B08-S3-CRON-BATCHES] starts the runs of more than 1,000 Spaces in batches of at most 500, and names a Space that fails in any batch", async () => {
+    const maintenance = openDatabase(loginAs("postgres", "postgres"));
+    const discard = new Error("discard");
+    const batches: string[][] = [];
+    const listed: string[] = [];
+    const withManySpaces: ExplicitJobContext["withTransaction"] = async (work) => {
+      const read: { output?: Awaited<ReturnType<typeof work>> } = {};
+      const attempt = maintenance.transaction(async (tx) => {
+        await tx.execute(sql`with minted as (
+            insert into auth.users (id, email)
+            select id, id || '@sumdoor.localhost'
+            from (select gen_random_uuid() as id from generate_series(1, 1001)) as ids
+            returning id
+          ) select count(*) from minted`);
+        await tx.execute(sql`insert into public.accounts
+            (space_id, name, kind, classification, currency)
+          select id, 'Many', 'savings', 'asset', 'GBP' from public.spaces
+          where created_at = now()`);
+        read.output = await work(tx, () => {});
+        throw discard;
+      });
+      await expect(attempt).rejects.toBe(discard);
+      if (read.output === undefined) throw new Error("the work gave no output");
+      return read.output;
+    };
+    const ctx: ExplicitJobContext = {
+      withTransaction: withManySpaces,
+      callApi: async () => null,
+      log: { info: () => {}, error: ({ ids }) => void listed.push(String(ids?.spaceId)) },
+      signal: new AbortController().signal,
+      triggerTask: async (taskId) => ({ mode: "inline", runId: "none", taskId }),
+      triggerChildrenAndWait: async (children) => {
+        const spaceIds = children.map(({ entityId }) => entityId);
+        batches.push(spaceIds);
+        const failedEntityIds = spaceIds.slice(0, 1);
+        return {
+          failedEntityIds,
+          outcomes: spaceIds.map((entityId) =>
+            failedEntityIds.includes(entityId)
+              ? { entityId, ok: false, error: "failed" }
+              : { entityId, ok: true, output: null, runId: "none" },
+          ),
+        };
+      },
+    };
+    try {
+      const error = await failureOf(withPinnedDay(TODAY, () => runDaily({}, ctx)));
+      const sizes = batches.map(({ length }) => length);
+      expect(Math.max(...sizes)).toBe(500);
+      expect(sizes.length).toBeGreaterThanOrEqual(3);
+      expect(batches.flat().length).toBeGreaterThanOrEqual(1_001);
+      expect(new Set(batches.flat()).size).toBe(batches.flat().length);
+      const firsts = batches.flatMap((batch) => batch.slice(0, 1));
+      expect(String(error)).toBe(
+        `ChildWaitFailureError: Child runs failed for entities: ${firsts.join(", ")}`,
+      );
+      expect(listed).toEqual(firsts);
+    } finally {
+      await maintenance.$client.end();
+    }
+  });
+
   test("[control:B08-S3-CRON] starts one run for each Space on the UTC day, isolates the Space that fails and names its id", async () => {
     await inSpace(async (good) => {
       await inSpace(async (bad) => {

@@ -52,6 +52,7 @@
         "B08-S3-OVERFLOW",
         "B08-S3-DATABASE-ERROR",
         "B08-S3-CRON",
+        "B08-S3-CRON-BATCHES",
         "B08-S3-CRON-GATE",
         "B08-S3-WRAPPER",
         "B08-S3-QUERY-ISOLATION"
