@@ -249,6 +249,72 @@ test.describe("/settings/categories", { tag: "@lane:b" }, () => {
     await expect(page).toHaveURL(new RegExp(`${EDITOR}$`));
   });
 
+  test("a new Category that the search hides clears the search, also after Escape", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`${EDITOR}?q=rent`);
+    const search = page.getByRole("searchbox", { name: "Search Categories" });
+    const opener = page.getByRole("button", { name: "New Category", exact: true });
+    await expect(row(page, "Rent")).toBeVisible();
+    await createInEditor(page, "Zither");
+    await expect(search).toHaveValue("");
+    await expect(page).toHaveURL(new RegExp(`${EDITOR}$`));
+    await expect(opener).toBeFocused();
+
+    await search.fill("rent");
+    await expect(row(page, "Zither")).toHaveCount(0);
+    const held = await holdCreateAnswer(page);
+    await opener.click();
+    const sheet = page.getByRole("dialog", { name: "New Category" });
+    await sheet.getByRole("textbox", { name: "Name" }).fill("Allotment");
+    await sheet.getByRole("button", { name: "Create Category" }).click();
+    await held.answered;
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    held.release();
+    await expect(row(page, "Allotment")).toBeVisible();
+    await expect(search).toHaveValue("");
+  });
+
+  test("a create that ends after Escape reads the search that the User typed meanwhile", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    const search = page.getByRole("searchbox", { name: "Search Categories" });
+    const sheet = page.getByRole("dialog", { name: "New Category" });
+    for (const { name, before, typed, after } of [
+      { name: "Allotment", before: "rent", typed: "allot", after: "allot" },
+      { name: "Zither", before: "", typed: "rent", after: "" },
+    ]) {
+      await page.goto(`${EDITOR}?q=${before}`);
+      const held = await holdCreateAnswer(page);
+      await page.getByRole("button", { name: "New Category", exact: true }).click();
+      await sheet.getByRole("textbox", { name: "Name" }).fill(name);
+      await sheet.getByRole("button", { name: "Create Category" }).click();
+      await held.answered;
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+      await search.fill(typed);
+      await expect(page).toHaveURL(new RegExp(`q=${typed}$`));
+      held.release();
+      await expect(row(page, name)).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expect(search).toHaveValue(after);
+      await page.unroute("**/trpc/categories.create*");
+    }
+  });
+
+  test("a new Category that the search finds keeps the search", async ({ page, mintedUser }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`${EDITOR}?q=rent`);
+    await createInEditor(page, "Parental leave");
+    await expect(page).toHaveURL(/\?q=rent$/);
+    await expect(row(page, "Groceries")).toHaveCount(0);
+  });
+
   test("a refused create keeps the typed name and shows a catalogue sentence and the request id [control:B10-S4-REFUSAL]", async ({
     page,
     mintedUser,
