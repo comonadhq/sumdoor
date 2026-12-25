@@ -100,7 +100,7 @@ describe("packages/db/src/queries/fx_snapshots.ts", () => {
       const { spaceId } = personas.owner;
       const [first = "", second = "", hidden = ""] = await onlyTheseRows(tx, spaceId, [
         { authorizedDate: "2026-03-31" },
-        SNAPSHOT,
+        { ...SNAPSHOT, lockedFields: ["fx_rate"] },
         { removedAt: "2026-04-02T00:00:00Z" },
       ]);
       const inputs = {
@@ -108,6 +108,7 @@ describe("packages/db/src/queries/fx_snapshots.ts", () => {
         currency: "EUR",
         authorizedDate: null,
         bookedDate: "2026-04-01",
+        lockedFields: [],
       };
       const expected = [
         {
@@ -116,7 +117,7 @@ describe("packages/db/src/queries/fx_snapshots.ts", () => {
           authorizedDate: "2026-03-31",
           baseAmountMinor: null,
         },
-        { ...inputs, id: second, baseAmountMinor: -420 },
+        { ...inputs, id: second, baseAmountMinor: -420, lockedFields: ["fx_rate"] },
         { ...inputs, id: hidden, baseAmountMinor: null },
       ].sort((a, b) => (a.id < b.id ? -1 : 1));
       expect(await lockSnapshotInputs(tx, spaceId, [second, hidden, first])).toEqual(expected);

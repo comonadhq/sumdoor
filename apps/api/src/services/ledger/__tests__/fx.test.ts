@@ -330,6 +330,56 @@ describe("[control:B12-S2-LOCKED-SNAPSHOT] I5_locked_fields_survive: the new sna
   );
 });
 
+describe("[control:B12-S2-LOCKED-SNAPSHOT] a locked row whose amount in the Base currency is out of range", () => {
+  async function lockedRowInJpy(tx: Transaction, column: string) {
+    const { spaceId } = await mintSpace(tx, "JPY");
+    const row = { spaceId, accountId: await mintAccount(tx, spaceId, "GBP"), currency: "GBP" };
+    const locked = await insertRow(tx, {
+      ...row,
+      amountMinor: -9_000_000_000_000_000,
+      lockedFields: [column],
+    });
+    return { spaceId, locked, beside: await insertRow(tx, row) };
+  }
+
+  const besideInJpy = {
+    baseAmountMinor: -2000,
+    baseCurrency: "JPY",
+    fxRate: "200.0000000000",
+    fxRateDate: "2026-10-30",
+  };
+
+  test.each([...TRANSACTION_FX_SNAPSHOT_COLUMNS])(
+    "fillAbsentSnapshots skips it while the User holds a lock on %s, and fills the row beside it",
+    async (column) => {
+      await withRates(async (tx) => {
+        const { spaceId, locked, beside } = await lockedRowInJpy(tx, column);
+        const { events, unconvertibleIds } = await fillAbsentSnapshots(tx, spaceId, [
+          locked,
+          beside,
+        ]);
+        expect(unconvertibleIds).toEqual([]);
+        expect(events.map(({ payload }) => payload.transactionId)).toEqual([beside]);
+        expect(await storedSnapshot(tx, locked)).toEqual(NO_SNAPSHOT);
+        expect(await storedSnapshot(tx, beside)).toEqual(besideInJpy);
+      });
+    },
+  );
+
+  test.each([...TRANSACTION_FX_SNAPSHOT_COLUMNS])(
+    "resnapshotTransactions skips it while the User holds a lock on %s, and writes the row beside it",
+    async (column) => {
+      await withRates(async (tx) => {
+        const { spaceId, locked, beside } = await lockedRowInJpy(tx, column);
+        const events = await resnapshotTransactions(tx, spaceId, [locked, beside]);
+        expect(events.map(({ payload }) => payload.transactionId)).toEqual([beside]);
+        expect(await storedSnapshot(tx, locked)).toEqual(NO_SNAPSHOT);
+        expect(await storedSnapshot(tx, beside)).toEqual(besideInJpy);
+      });
+    },
+  );
+});
+
 describe("the snapshot columns per persona (ADR 0009 D1)", () => {
   test("the owner takes a snapshot again, and another User neither reads nor changes the row", async () => {
     await withRates(async (tx) => {

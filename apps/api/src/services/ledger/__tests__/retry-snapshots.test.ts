@@ -219,11 +219,11 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
       amountMinor: -9_000_000_000_000_000,
     };
 
-    async function mintedInJpy(tx: Transaction) {
+    async function mintedInJpy(tx: Transaction, lockedFields: string[] = []) {
       const { spaceId } = await mintSpace(tx, "JPY");
       const accountId = await mintAccount(tx, spaceId, "GBP");
       const space = { spaceId, accountId, currency: "GBP" };
-      await insertRow(tx, { ...space, ...unconvertible });
+      await insertRow(tx, { ...space, ...unconvertible, lockedFields });
       return space;
     }
 
@@ -246,6 +246,16 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
             ids: { spaceId: space.spaceId, filled: 1, failed: [unconvertible.id] },
           },
         ]);
+      });
+    });
+
+    test("I5_locked_fields_survive: does not fail the run while the User holds a lock on its snapshot", async () => {
+      await stores.withRolledBack(async (tx) => {
+        const { spaceId } = await mintedInJpy(tx, ["base_amount_minor"]);
+        const { ctx, events } = retryRunIn(tx, "sumdoor_jobs", { healthy: [] });
+        expect(await runRetrySpace({ spaceId }, ctx)).toEqual({ spaceId, filled: 0 });
+        expect(await storedSnapshot(tx, unconvertible.id)).toEqual(NO_SNAPSHOT);
+        expect(events).toEqual([]);
       });
     });
 

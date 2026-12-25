@@ -38,6 +38,7 @@ export async function lockSnapshotInputs(db: Db, spaceId: string, ids: readonly 
       authorizedDate: transactions.authorizedDate,
       bookedDate: transactions.bookedDate,
       baseAmountMinor: transactions.baseAmountMinor,
+      lockedFields: transactions.lockedFields,
     })
     .from(transactions)
     .where(and(eq(transactions.spaceId, spaceId), inArray(transactions.id, [...ids])))

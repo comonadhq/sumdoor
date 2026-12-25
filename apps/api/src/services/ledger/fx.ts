@@ -1,7 +1,10 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
 import { currencyExponents, lockSnapshotInputs } from "@sumdoor/db/queries/fx_snapshots";
-import { updateTransactionSnapshot } from "@sumdoor/db/queries/transactions";
+import {
+  TRANSACTION_FX_SNAPSHOT_COLUMNS,
+  updateTransactionSnapshot,
+} from "@sumdoor/db/queries/transactions";
 import {
   type DatedRate,
   effectiveDateOf,
@@ -131,6 +134,10 @@ export async function snapshotBase(db: Db, spaceId: string, row: SnapshotRow): P
   return snapshot;
 }
 
+function isSnapshotUnlocked({ lockedFields }: SnapshotInputs): boolean {
+  return !TRANSACTION_FX_SNAPSHOT_COLUMNS.some((column) => lockedFields.includes(column));
+}
+
 async function writeSnapshot(
   db: Db,
   spaceId: string,
@@ -152,15 +159,16 @@ export async function resnapshotTransactions(
   spaceId: string,
   ids: readonly [string, ...string[]],
 ): Promise<readonly DomainEvent[]> {
-  const locked = await lockSnapshotInputs(db, spaceId, ids);
-  const found = new Set(locked.map((row) => row.id));
+  const rows = await lockSnapshotInputs(db, spaceId, ids);
+  const found = new Set(rows.map((row) => row.id));
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
     throw new RangeError(`the Space has no Transaction ${missing.join(", ")}`);
   }
-  const snapshots = await snapshotBaseOfRows(db, spaceId, locked);
+  const unlocked = rows.filter(isSnapshotUnlocked);
+  const snapshots = await snapshotBaseOfRows(db, spaceId, unlocked);
   const events: DomainEvent[] = [];
-  for (const [index, row] of locked.entries()) {
+  for (const [index, row] of unlocked.entries()) {
     const snapshot = snapshots[index];
     if (snapshot === undefined) throw new Error("each row has one snapshot");
     events.push(...(await writeSnapshot(db, spaceId, row, snapshot)));
@@ -178,8 +186,8 @@ export async function fillAbsentSnapshots(
   spaceId: string,
   ids: readonly string[],
 ): Promise<FilledSnapshots> {
-  const locked = await lockSnapshotInputs(db, spaceId, ids);
-  const absent = locked.filter((row) => row.baseAmountMinor === null);
+  const rows = await lockSnapshotInputs(db, spaceId, ids);
+  const absent = rows.filter((row) => row.baseAmountMinor === null && isSnapshotUnlocked(row));
   const outcomes = await snapshotOutcomes(db, spaceId, absent);
   const events: DomainEvent[] = [];
   const unconvertibleIds: string[] = [];
