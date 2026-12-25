@@ -52,6 +52,11 @@
       "control": "B07-S4-BOUNDARY-PURE",
       "kind": "shared",
       "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "The B12/S2 proof in formal/b12-fx-snapshot links this control. It covers the entry services/emission.ts."
     }
   ]
 }

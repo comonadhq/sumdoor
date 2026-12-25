@@ -8,7 +8,7 @@ export const LANE_A_TASK_IDS = [] as const;
 export const LANE_B_TASK_IDS = [] as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
-export const LANE_C_TASK_IDS = [] as const;
+export const LANE_C_TASK_IDS = ["ledger.retry_snapshots", "ledger.retry_snapshots_space"] as const;
 
 export const TASK_IDS = [
   ...SPINE_TASK_IDS,

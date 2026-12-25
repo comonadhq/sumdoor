@@ -808,6 +808,11 @@ export type UpdateTransactionFingerprintPatch = UpdateTransactionCommonPatch &
       }
   );
 
+export type TransactionFxSnapshotValues = Exclude<
+  TransactionFxSnapshotPatch,
+  { readonly baseAmountMinor?: undefined }
+>;
+
 export type UpdateTransactionPatch =
   UpdateTransactionNonFingerprintPatch | UpdateTransactionFingerprintPatch;
 
@@ -1675,11 +1680,11 @@ function buildRowUpdateEvent(
   });
 }
 
-/** Updates named columns on visible Transactions of a Space, appending User-edited columns to `locked_fields`, honouring existing locks and fingerprint coupling, and returning reversible `transaction.updated` events only for rows that change (ADR 0014 D3, D7; I5). */
-export async function updateTransactions(
+async function updateTransactionsWhere(
   db: Db,
   spaceId: string,
   input: UpdateTransactionsInput,
+  rowScope: readonly SQL[],
 ): Promise<UpdateTransactionsResult> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (!isRecord(input)) {
@@ -1701,7 +1706,7 @@ export async function updateTransactions(
         combineAnd([
           eq(transactions.spaceId, validSpaceId),
           inArray(transactions.id, [...uniqueIds]),
-          visibleTransactionsWhere(),
+          ...rowScope,
         ]),
       )
       .orderBy(asc(transactions.id))
@@ -1854,4 +1859,32 @@ export async function updateTransactions(
     }
     return { ok: true, items: [firstItem, ...restItems], missingIds: [], events };
   });
+}
+
+/** Updates named columns on visible Transactions of a Space, appending User-edited columns to `locked_fields`, honouring existing locks and fingerprint coupling, and returning reversible `transaction.updated` events only for rows that change (ADR 0014 D3, D7; I5). */
+export async function updateTransactions(
+  db: Db,
+  spaceId: string,
+  input: UpdateTransactionsInput,
+): Promise<UpdateTransactionsResult> {
+  return updateTransactionsWhere(db, spaceId, input, [visibleTransactionsWhere()]);
+}
+
+/** Writes, as `system`, the four FX snapshot columns of one Transaction, hidden or not, under the locks and with the events of `updateTransactions` (ADR 0003 D4; I5, I10). */
+export async function updateTransactionSnapshot(
+  db: Db,
+  spaceId: string,
+  id: string,
+  snapshot: TransactionFxSnapshotValues,
+): Promise<UpdateTransactionsResult> {
+  const patch: TransactionFxSnapshotValues =
+    snapshot.baseAmountMinor === null
+      ? { baseAmountMinor: null, baseCurrency: null, fxRate: null, fxRateDate: null }
+      : {
+          baseAmountMinor: snapshot.baseAmountMinor,
+          baseCurrency: snapshot.baseCurrency,
+          fxRate: snapshot.fxRate,
+          fxRateDate: snapshot.fxRateDate,
+        };
+  return updateTransactionsWhere(db, spaceId, { ids: [id], actor: "system", patch }, []);
 }

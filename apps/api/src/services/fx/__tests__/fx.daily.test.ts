@@ -7,6 +7,15 @@ import { eq, sql } from "drizzle-orm";
 import { DATABASE_URL, loginAs, withPinnedDay } from "../../../__tests__/harness";
 import { sqlstateOf } from "../../../api/sqlstate";
 import { createJobDispatcher } from "../../jobs/dispatch";
+import {
+  insertRow,
+  mintAccount,
+  mintSpace,
+  NO_SNAPSHOT,
+  retryRunIn,
+  storedSnapshot,
+} from "../../ledger/__tests__/snapshot-fixture";
+import { run as runRetry } from "../../ledger/jobs/retry-snapshots";
 import { FxDailyError, runFxDaily } from "../jobs/daily";
 import { fakeEcb, type PublishedRates } from "./fake-ecb";
 import { type FxStore, type FxStores, openFxStores } from "./fx-store";
@@ -442,6 +451,94 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
   });
 });
 
+describe("[control:B12-S2-RETRY-TRIGGER] fx.daily: the retry of blocked snapshots (I10, DS-161)", () => {
+  const retryOf = (date: string) => [
+    "ledger.retry_snapshots",
+    { date },
+    `ledger.retry_snapshots:${date}:run_fx_daily`,
+  ];
+
+  test("starts one retry after its load commits, for the latest date it wrote, and none after a run that wrote no row", async () => {
+    await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+      await runOn(store, "2026-10-31", AUTUMN);
+      expect(store.triggered).toEqual([retryOf("2026-10-31")]);
+      await runOn(store, "2026-10-31", AUTUMN);
+      expect(store.triggered).toHaveLength(1);
+    });
+  });
+
+  test("starts the retry for the rates it stored, where the run fails at the end", async () => {
+    await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+      const thursday = upTo(AUTUMN, "2026-10-29");
+      await runOn(store, "2026-10-29", thursday);
+      await refuseInserts(store, "date", "2026-10-31");
+      const error = await failureOf(runOn(store, "2026-11-02", AUTUMN, thursday));
+      expect(String(error)).toBe("FxDailyError: fx.daily failed for the daily load");
+      expect(store.triggered).toEqual([retryOf("2026-10-29"), retryOf("2026-10-30")]);
+    });
+  });
+
+  test("names the retry that it cannot start, and keeps the rates", async () => {
+    await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+      const { fetch } = fakeEcb({ history: AUTUMN, frankfurter: AUTUMN });
+      const ctx: typeof store.ctx = {
+        ...store.ctx,
+        triggerTask: async () => {
+          throw new Error("queue unavailable");
+        },
+      };
+      const error = await failureOf(runFxDaily({ date: "2026-10-30" }, ctx, { fetch }));
+      expect(String(error)).toBe("FxDailyError: fx.daily failed for the snapshot retry");
+      expect(await store.rows()).toHaveLength(4);
+    });
+  });
+
+  test("I10_missing_rate_blocks: a blocked row takes its snapshot in the first run whose load lands its rate, and a second retry changes nothing", async () => {
+    await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+      const { spaceId } = await mintSpace(store.tx, "GBP");
+      const accountId = await mintAccount(store.tx, spaceId, "USD");
+      const row = { spaceId, accountId, currency: "USD", amountMinor: -10_000 };
+      const friday = await insertRow(store.tx, { ...row, bookedDate: "2026-10-30" });
+      const saturday = await insertRow(store.tx, { ...row, bookedDate: "2026-10-31" });
+      const snapshots = async () => [
+        await storedSnapshot(store.tx, friday),
+        await storedSnapshot(store.tx, saturday),
+      ];
+      const retry = retryRunIn(store.tx, "sumdoor_jobs", { healthy: [spaceId] });
+      const runWithRetry = (date: string) =>
+        runFxDaily(
+          { date },
+          {
+            ...store.ctx,
+            triggerTask: async (taskId, payload) => {
+              await runRetry(TASK_PAYLOADS["ledger.retry_snapshots"].parse(payload), retry.ctx);
+              return { mode: "inline", runId: "run_retry", taskId };
+            },
+          },
+          { fetch: fakeEcb({ history: AUTUMN, frankfurter: upTo(AUTUMN, date) }).fetch },
+        );
+
+      await runWithRetry("2026-10-29");
+      expect(await snapshots()).toEqual([NO_SNAPSHOT, NO_SNAPSHOT]);
+
+      const atFriday = { baseAmountMinor: -7463, baseCurrency: "GBP", fxRate: "0.7463301110" };
+      await runWithRetry("2026-10-30");
+      expect(await snapshots()).toEqual([{ ...atFriday, fxRateDate: "2026-10-30" }, NO_SNAPSHOT]);
+      await runWithRetry("2026-10-31");
+      const both = [
+        { ...atFriday, fxRateDate: "2026-10-30" },
+        { ...atFriday, fxRateDate: "2026-10-31" },
+      ];
+      expect(await snapshots()).toEqual(both);
+
+      const eventsBefore = retry.events.length;
+      await runRetry({ date: "2026-10-31" }, retry.ctx);
+      expect(retry.events).toHaveLength(eventsBefore);
+      expect(await snapshots()).toEqual(both);
+    });
+  });
+});
+
 describe("fx.daily: its commits (ADR 0005 D1)", () => {
   const OLD: PublishedRates = { "1998-06-02": { KES: "70.12345678", UGX: "1.25e-5" } };
   let database: Database;
@@ -459,6 +556,7 @@ describe("fx.daily: its commits (ADR 0005 D1)", () => {
 
   test("dispatched inline it commits each currency on its own, so a failed one does not roll back the others", async () => {
     const source = fakeEcb({ history: OLD, frankfurter: OLD });
+    const retries: unknown[] = [];
     const dispatcher = createJobDispatcher({
       database,
       env: { NODE_ENV: "test" },
@@ -487,11 +585,16 @@ describe("fx.daily: its commits (ADR 0005 D1)", () => {
             );
           },
         },
+        "ledger.retry_snapshots": {
+          transactionMode: "explicit",
+          run: async (payload) => retries.push(payload),
+        },
       },
       logger: { info: () => {}, error: () => {} },
     });
     try {
       const error = await failureOf(dispatcher.dispatchNow("fx.daily", { date: "1998-06-02" }));
+      expect(retries).toEqual([{ date: "1998-06-02" }]);
       expect(String(error)).toBe("FxDailyError: fx.daily failed for UGX, the daily load");
       expect(
         await owner

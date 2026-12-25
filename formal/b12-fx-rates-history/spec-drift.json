@@ -60,5 +60,11 @@
       ]
     }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "B12-S2-RETRY-TRIGGER",
+      "kind": "shared",
+      "reason": "The B12/S2 proof in formal/b12-fx-snapshot links this control. It covers the start of the snapshot retry, not the rates."
+    }
+  ]
 }

@@ -90,8 +90,9 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
 
     const mockFetch: FetchLike = async (input, init) => {
       const url = String(input);
-      const auth = new Headers(init?.headers).get("authorization");
-      expect(auth).toBe("Bearer sumdoor_pat_testKey1234567890");
+      const headers = new Headers(init?.headers);
+      expect(headers.get("authorization")).toBe("Bearer sumdoor_pat_testKey1234567890");
+      expect(headers.get("sumdoor-door")).toBe("cli");
       if (url === "https://api.sumdoor.test/v1/profile") {
         return new Response(
           JSON.stringify({

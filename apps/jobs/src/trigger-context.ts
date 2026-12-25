@@ -1,9 +1,11 @@
 import {
   type AmbientJobContext,
   createGuardedExplicitContext,
+  createRecordedTransaction,
   type ExplicitJobContext,
   type InternalApiCaller,
   type JobLogger,
+  type RecordedTransaction,
 } from "@sumdoor/api/jobs/context";
 import { createDatabase, type Database } from "@sumdoor/db";
 import {
@@ -15,6 +17,8 @@ import {
   type TriggerSender,
 } from "@sumdoor/jobs";
 import { logger } from "@trigger.dev/sdk";
+
+import { toRunDataError } from "./run-error";
 
 export type TriggerDatabase = Database;
 export type TriggerTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -75,10 +79,21 @@ export function createTriggerInternalApiCaller(deps: {
   };
 }
 
+function jobTransaction(
+  database: TriggerDatabase,
+  correlationId: string,
+): RecordedTransaction<TriggerTransaction> {
+  return createRecordedTransaction({
+    correlationId,
+    transact: (work) => database.transaction(work),
+  });
+}
+
 /** Executes an ambient job body on Trigger under a per-run sumdoor_jobs pool (max 1) (ADR 0005 D1, D3). */
 export async function runTriggerAmbientBody<Output>(
   deps: {
     readonly databaseUrl: string | undefined;
+    readonly correlationId: string;
     readonly apiInternalUrl: string;
     readonly internalApiKey: string;
     readonly signal: AbortSignal;
@@ -99,9 +114,13 @@ export async function runTriggerAmbientBody<Output>(
   const sender = deps.triggerSender ?? defaultTriggerSender;
   const waiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
   try {
-    return await database.transaction((db) =>
+    return await jobTransaction(
+      database,
+      deps.correlationId,
+    )((db, recordEvents) =>
       body({
         db,
+        recordEvents,
         callApi,
         log,
         signal: deps.signal,
@@ -109,6 +128,8 @@ export async function runTriggerAmbientBody<Output>(
         triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children, waiter),
       }),
     );
+  } catch (error) {
+    throw toRunDataError(error);
   } finally {
     await database.$client.end({ timeout: 1 });
   }
@@ -116,7 +137,8 @@ export async function runTriggerAmbientBody<Output>(
 
 /** Creates a Trigger transactionMode: 'explicit' context over a per-run sumdoor_jobs pool (ADR 0005 D1, T30). */
 export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
-  readonly runTransaction: <R>(work: (db: Tx) => Promise<R>) => Promise<R>;
+  readonly correlationId: string;
+  readonly runTransaction: RecordedTransaction<Tx>;
   readonly apiInternalUrl: string;
   readonly internalApiKey: string;
   readonly signal: AbortSignal;
@@ -133,6 +155,7 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
   const sender = deps.triggerSender ?? defaultTriggerSender;
   const waiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
   return createGuardedExplicitContext<Tx>({
+    correlationId: deps.correlationId,
     runTransaction: deps.runTransaction,
     callApi,
     log: createTriggerJobLogger(),
@@ -146,6 +169,7 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
 export async function runTriggerExplicitBody<Output>(
   deps: {
     readonly databaseUrl: string | undefined;
+    readonly correlationId: string;
     readonly apiInternalUrl: string;
     readonly internalApiKey: string;
     readonly signal: AbortSignal;
@@ -155,7 +179,8 @@ export async function runTriggerExplicitBody<Output>(
 ): Promise<Output> {
   const database = createTriggerJobDatabase(deps.databaseUrl);
   const ctx = createTriggerExplicitContext<TriggerTransaction>({
-    runTransaction: (work) => database.transaction(work),
+    correlationId: deps.correlationId,
+    runTransaction: jobTransaction(database, deps.correlationId),
     apiInternalUrl: deps.apiInternalUrl,
     internalApiKey: deps.internalApiKey,
     signal: deps.signal,
@@ -163,6 +188,8 @@ export async function runTriggerExplicitBody<Output>(
   });
   try {
     return await body(ctx);
+  } catch (error) {
+    throw toRunDataError(error);
   } finally {
     await database.$client.end({ timeout: 1 });
   }

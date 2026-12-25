@@ -13,7 +13,9 @@
     "./openapi.json": "./src/__snapshots__/openapi.json",
     "./fx/ecb-history": "./src/services/fx/ecb-history.ts",
     "./jobs/context": "./src/services/jobs/context.ts",
-    "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts"
+    "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts",
+    "./jobs/retry-snapshots": "./src/services/ledger/jobs/retry-snapshots.ts",
+    "./jobs/retry-snapshots-space": "./src/services/ledger/jobs/retry-snapshots-space.ts"
   },
   "scripts": {
     "dev": "bun --watch src/index.ts",

@@ -3,14 +3,24 @@ import { describe, expect, test } from "bun:test";
 import {
   ExplicitTransactionCallApiError,
   ExplicitTransactionChildWaitError,
+  type RecordEvents,
 } from "@sumdoor/api/jobs/context";
-import { sql } from "drizzle-orm";
+import {
+  run as retrySnapshotsSpace,
+  UnconvertibleTransactionsError,
+} from "@sumdoor/api/jobs/retry-snapshots-space";
+import { createDatabase } from "@sumdoor/db";
+import { createAccount } from "@sumdoor/db/queries/accounts";
+import { parseError } from "@trigger.dev/core/v3/errors";
+import { DrizzleQueryError, type SQL, sql } from "drizzle-orm";
 
 import { runFxDailyTask } from "./tasks/fx/daily";
 import {
   createTriggerExplicitContext,
   type FetchLike,
+  runTriggerAmbientBody,
   runTriggerExplicitBody,
+  type TriggerTransaction,
 } from "./trigger-context";
 
 const CI_STACK_URL = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
@@ -23,6 +33,166 @@ function testDatabaseUrl(): string {
     "DATABASE_URL is unset: outside CI run against a lane stack (`bun run stack:new <lane>`)",
   );
 }
+
+function databaseUrlAs(login: string, password: string): URL {
+  return Object.assign(new URL(testDatabaseUrl()), { username: login, password });
+}
+
+const RUN_DEPS = {
+  correlationId: "run_n1_run_data",
+  apiInternalUrl: "https://api.sumdoor.com",
+  internalApiKey: "secret-internal-key",
+  signal: new AbortController().signal,
+} as const;
+
+async function thrownBy(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected the run to fail");
+}
+
+type BlockedRetry = { readonly raw: unknown; readonly reported: unknown };
+
+async function retryWhileLocked(lock: (spaceId: string) => SQL): Promise<BlockedRetry> {
+  const maintenance = createDatabase(databaseUrlAs("postgres", "postgres").toString(), { max: 1 });
+  const jobsUrl = databaseUrlAs("sumdoor_jobs", "sumdoor_jobs");
+  jobsUrl.searchParams.set("lock_timeout", "250");
+  const userId = crypto.randomUUID();
+  try {
+    const spaceId = await maintenance.transaction(async (tx) => {
+      await tx.execute(sql`insert into auth.users (id, email)
+        values (${userId}, ${`${userId}@sumdoor.localhost`})`);
+      const [space] = await tx.execute(sql`update public.spaces set base_currency = 'GBP'
+        where owner_id = ${userId} returning id`);
+      const id = String(space?.id);
+      const { account } = await createAccount(tx, id, {
+        name: "Run data",
+        kind: "checking",
+        classification: "asset",
+        currency: "GBP",
+      });
+      await tx.execute(sql`insert into public.transactions
+          (space_id, account_id, currency, booked_date, amount_minor, status)
+        values (${id}, ${account.id}, 'GBP', '2026-10-30', -6382173, 'posted')`);
+      return id;
+    });
+    return await maintenance.transaction(async (tx) => {
+      await tx.execute(lock(spaceId));
+      let raw: unknown;
+      const reported = await thrownBy(() =>
+        runTriggerExplicitBody({ ...RUN_DEPS, databaseUrl: jobsUrl.toString() }, async (ctx) => {
+          try {
+            return await retrySnapshotsSpace({ spaceId }, ctx);
+          } catch (error) {
+            raw = error;
+            throw error;
+          }
+        }),
+      );
+      return { raw, reported };
+    });
+  } finally {
+    await maintenance.execute(sql`delete from auth.users where id = ${userId}`);
+    await maintenance.$client.end({ timeout: 1 });
+  }
+}
+
+describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no value of a row (ADR 0005 D2)", () => {
+  const lockTimeout = {
+    type: "BUILT_IN_ERROR",
+    name: "DatabaseError",
+    message: "DatabaseError [55P03]",
+    stackTrace: expect.stringContaining("DatabaseError [55P03]"),
+  };
+
+  test.each([
+    [
+      "the UPDATE of a snapshot",
+      () => sql`select code from public.currencies where code = 'GBP' for update`,
+      ['update "transactions"', "-6382173", "GBP"],
+    ],
+    [
+      "the INSERT of an Activity after the commit",
+      (spaceId: string) => sql`select id from public.spaces where id = ${spaceId} for update`,
+      ['insert into "activities"', "-6382173", "base_amount_minor"],
+    ],
+  ])(
+    "a lock timeout on %s reports only its SQLSTATE",
+    async (_statement, lock, leaked) => {
+      const { raw, reported } = await retryWhileLocked(lock);
+      const unscrubbed = JSON.stringify(parseError(raw));
+      for (const text of ["Failed query:", "params:", ...leaked]) {
+        expect(unscrubbed).toContain(JSON.stringify(text).slice(1, -1));
+      }
+
+      const runData = parseError(reported);
+      expect<unknown>(runData).toEqual(lockTimeout);
+      expect(JSON.stringify(runData)).not.toMatch(
+        /6382173|GBP|base_amount_minor|Failed query|params|update "|insert into|canceling statement/i,
+      );
+      expect(reported).not.toHaveProperty("cause");
+    },
+    20_000,
+  );
+
+  const query = new DrizzleQueryError("update transactions", [-6382173], new Error("lost"));
+  const postgresError = Object.assign(new Error("value -6382173"), {
+    name: "PostgresError",
+    code: "22003",
+  });
+
+  test.each<[string, unknown, string]>([
+    ["a query with no SQLSTATE", query, "unknown"],
+    ["a server error with no query", postgresError, "22003"],
+    [
+      "a server error below two other errors",
+      new Error("step", { cause: new Error("inner", { cause: postgresError }) }),
+      "22003",
+    ],
+    ["a cause that is no Error", new Error("step", { cause: { code: "23505" } }), "23505"],
+    ["the text of a query in another error", new Error(`step: ${query.message}`), "unknown"],
+  ])("%s becomes a new error with no cause", async (_case, failure, sqlstate) => {
+    const deps = {
+      ...RUN_DEPS,
+      databaseUrl: databaseUrlAs("sumdoor_jobs", "sumdoor_jobs").toString(),
+    };
+    const fail = async () => {
+      throw failure;
+    };
+    for (const run of [
+      () => runTriggerExplicitBody(deps, fail),
+      () => runTriggerAmbientBody(deps, fail),
+    ]) {
+      const reported = await thrownBy(run);
+      expect(String(reported)).toBe(`DatabaseError: DatabaseError [${sqlstate}]`);
+      expect(reported).not.toHaveProperty("cause");
+      expect(JSON.stringify(parseError(reported))).not.toMatch(/6382173|update transactions/);
+    }
+  });
+
+  const cycle = new Error("cycle");
+  cycle.cause = cycle;
+
+  test.each<[string, unknown]>([
+    ["the ids of rows that do not convert", new UnconvertibleTransactionsError(["t1", "t2"])],
+    ["a cause from outside the database", new Error("step", { cause: new Error("status 503") })],
+    ["a broken socket", Object.assign(new Error("write EPIPE"), { code: "EPIPE" })],
+    ["a cause that is the error itself", cycle],
+  ])("an error with %s stays the same error", async (_case, failure) => {
+    const reported = await thrownBy(() =>
+      runTriggerExplicitBody(
+        { ...RUN_DEPS, databaseUrl: databaseUrlAs("sumdoor_jobs", "sumdoor_jobs").toString() },
+        async () => {
+          throw failure;
+        },
+      ),
+    );
+    expect(reported).toBe(failure);
+  });
+});
 
 describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", () => {
   test("provides no ambient db, calls internal API over HTTP with x-internal-key, and rejects planted callApi inside withTransaction before fetch starts", async () => {
@@ -45,10 +215,11 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     let txStarts = 0;
     let txReleased = 0;
     const ctx = createTriggerExplicitContext<StubTx>({
+      correlationId: "run_stub",
       runTransaction: async (work) => {
         txStarts += 1;
         try {
-          return await work(stubTx);
+          return await work(stubTx, () => {});
         } finally {
           txReleased += 1;
         }
@@ -111,6 +282,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     const output = await runTriggerExplicitBody(
       {
         databaseUrl: url.toString(),
+        correlationId: "run_t30_explicit",
         apiInternalUrl: "https://api.sumdoor.com",
         internalApiKey: "secret-internal-key",
         signal: new AbortController().signal,
@@ -145,6 +317,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
       const run = runTriggerExplicitBody(
         {
           databaseUrl: url.toString(),
+          correlationId: "run_t31_cron_day",
           apiInternalUrl: "https://api.sumdoor.com",
           internalApiKey: "secret-internal-key",
           signal: new AbortController().signal,
@@ -165,10 +338,74 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     }
   });
 
+  test.each([
+    ["ambient", "run_t27_ambient"],
+    ["explicit", "run_t27_explicit"],
+  ] as const)(
+    "a Trigger %s run emits its events as sumdoor_jobs after commit, once across two attempts of one run, and none on rollback (T27)",
+    async (mode, correlationId) => {
+      const url = new URL(testDatabaseUrl());
+      const maintenance = createDatabase(
+        Object.assign(new URL(url), { username: "postgres", password: "postgres" }).toString(),
+        { max: 1 },
+      );
+      url.username = "sumdoor_jobs";
+      url.password = "sumdoor_jobs";
+      const userId = crypto.randomUUID();
+      const attempt = (spaceId: string, name: string, fail: boolean) => {
+        const deps = {
+          databaseUrl: url.toString(),
+          correlationId,
+          apiInternalUrl: "https://api.sumdoor.com",
+          internalApiKey: "secret-internal-key",
+          signal: new AbortController().signal,
+        };
+        const work = async (db: TriggerTransaction, recordEvents: RecordEvents) => {
+          await db.execute(sql`update public.spaces set name = ${name} where id = ${spaceId}`);
+          recordEvents(spaceId, [
+            { event: "profile.home_country_changed", keyParts: [name], payload: { to: name } },
+          ]);
+          if (fail) throw new Error("attempt failed");
+        };
+        return mode === "ambient"
+          ? runTriggerAmbientBody(deps, (ctx) => work(ctx.db, ctx.recordEvents))
+          : runTriggerExplicitBody(deps, (ctx) => ctx.withTransaction(work));
+      };
+      try {
+        await maintenance.execute(sql`insert into auth.users (id, email)
+          values (${userId}, ${`${userId}@sumdoor.localhost`})`);
+        const [space] = await maintenance.execute(
+          sql`select id from public.spaces where owner_id = ${userId}`,
+        );
+        const spaceId = String(space?.id);
+        await expect(attempt(spaceId, "failed", true)).rejects.toThrow("attempt failed");
+        await attempt(spaceId, "kept", false);
+        await attempt(spaceId, "kept", false);
+        const rows = await maintenance.execute(sql`select type, actor_kind, actor_id, door,
+            correlation_id, payload from public.activities
+          where space_id = ${spaceId} and type <> 'space_created'`);
+        expect([...rows]).toEqual([
+          {
+            type: "home_country_changed",
+            actor_kind: "system",
+            actor_id: null,
+            door: "job",
+            correlation_id: correlationId,
+            payload: { to: "kept" },
+          },
+        ]);
+      } finally {
+        await maintenance.execute(sql`delete from auth.users where id = ${userId}`);
+        await maintenance.$client.end({ timeout: 1 });
+      }
+    },
+  );
+
   test("Trigger follow-on triggerTask and triggerChildrenAndWait reject unknown task ids and invalid payloads before SDK dispatch", async () => {
     let sdkCalls = 0;
     const ctx = createTriggerExplicitContext<{ readonly kind: "stub" }>({
-      runTransaction: async (work) => work({ kind: "stub" }),
+      correlationId: "run_stub",
+      runTransaction: async (work) => work({ kind: "stub" }, () => {}),
       apiInternalUrl: "https://api.sumdoor.com",
       internalApiKey: "secret-internal-key",
       signal: new AbortController().signal,

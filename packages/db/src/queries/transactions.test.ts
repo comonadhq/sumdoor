@@ -26,10 +26,12 @@ import {
   LOCKABLE_TRANSACTION_COLUMNS,
   planTransactionUpdateColumns,
   searchTransactions,
+  TRANSACTION_FX_SNAPSHOT_COLUMNS,
   TRANSACTIONS_LIST_DEFAULT_LIMIT,
   TRANSACTIONS_LIST_MAX_LIMIT,
   TransactionsQueryError,
   updateTransactions,
+  updateTransactionSnapshot,
   visibleTransactionsWhere,
 } from "./transactions";
 
@@ -2580,6 +2582,92 @@ describe("I5_locked_fields_survive", () => {
           expect(updated.items[0]?.transaction.categoryId).toBe(globalCat.id);
         },
       );
+    });
+  });
+
+  test("updateTransactionSnapshot writes the four snapshot columns of a hidden row under its locks, and no other column", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      const { accountId } = await seedWalletAndAccount(tx, spaceId, "Hidden snapshot", "EUR");
+      const row = {
+        spaceId,
+        accountId,
+        bookedDate: "2026-04-01",
+        amountMinor: -500,
+        currency: "EUR",
+        status: "posted",
+      } as const;
+      const rowId = async (extra: Partial<typeof transactions.$inferInsert>) => {
+        const [inserted] = await tx
+          .insert(transactions)
+          .values({ ...row, ...extra })
+          .returning({ id: transactions.id });
+        if (inserted === undefined) throw new Error("expected inserted transaction");
+        return inserted.id;
+      };
+      const stored = async (id: string) => {
+        const [found] = await tx.select().from(transactions).where(eq(transactions.id, id));
+        if (found === undefined) throw new Error("expected stored transaction");
+        return found;
+      };
+      const kept = await rowId({});
+      const older = {
+        baseAmountMinor: -420,
+        baseCurrency: "GBP",
+        fxRate: "0.8400000000",
+        fxRateDate: "2026-04-01",
+      };
+      const newer = { ...older, baseAmountMinor: -425, fxRate: "0.8500000000" };
+
+      for (const hiddenBy of [
+        { removedAt: "2026-04-02T00:00:00Z" },
+        { mergedIntoId: kept },
+        { supersededById: kept },
+      ]) {
+        const id = await rowId({ ...older, ...hiddenBy });
+        const before = await stored(id);
+        const written = await updateTransactionSnapshot(tx, spaceId, id, newer);
+        expect(written.events.map(({ event, payload }) => [event, payload.diff])).toEqual([
+          [
+            "transaction.updated",
+            [
+              { field: "base_amount_minor", old: -420, new: -425 },
+              { field: "fx_rate", old: "0.8400000000", new: "0.8500000000" },
+            ],
+          ],
+        ]);
+        expect(await stored(id)).toEqual({ ...before, ...newer });
+        expect((await updateTransactionSnapshot(tx, spaceId, id, newer)).events).toEqual([]);
+        const visibleOnly = await updateTransactions(tx, spaceId, {
+          ids: [id],
+          actor: "system",
+          patch: older,
+        });
+        expect(visibleOnly.missingIds).toEqual([id]);
+      }
+
+      for (const column of TRANSACTION_FX_SNAPSHOT_COLUMNS) {
+        const id = await rowId({
+          ...older,
+          removedAt: "2026-04-02T00:00:00Z",
+          lockedFields: [column],
+        });
+        const before = await stored(id);
+        const refused = await updateTransactionSnapshot(tx, spaceId, id, newer);
+        expect(refused.items[0]?.skippedLockedFields).toEqual([...TRANSACTION_FX_SNAPSHOT_COLUMNS]);
+        expect(refused.events).toEqual([]);
+        expect(await stored(id)).toEqual(before);
+      }
+
+      const wider = { ...newer, notes: "not a snapshot column" };
+      await updateTransactionSnapshot(tx, spaceId, kept, wider);
+      expect(await stored(kept)).toMatchObject({ ...newer, notes: null });
+      expect(await updateTransactionSnapshot(tx, personas.other.spaceId, kept, older)).toEqual({
+        ok: false,
+        items: [],
+        missingIds: [kept],
+        events: [],
+      });
     });
   });
 

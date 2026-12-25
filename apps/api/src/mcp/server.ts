@@ -140,6 +140,7 @@ export function createApiMcpRuntime(deps: {
           ctx: createContext({
             database: deps.database,
             requestId: binding.requestId,
+            entryDoor: binding.door ?? "mcp",
             principal: binding.principal,
             request: request ?? new Request("https://api.sumdoor.com/mcp", { method: "POST" }),
             internalApiKey: undefined,
