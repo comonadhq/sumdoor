@@ -56,7 +56,7 @@ async function thrownBy(run: () => Promise<unknown>): Promise<unknown> {
 
 type BlockedRetry = { readonly raw: unknown; readonly reported: unknown };
 
-async function retryWhileLocked(lock: (spaceId: string) => SQL): Promise<BlockedRetry> {
+async function retryWhileLocked(lock: () => SQL): Promise<BlockedRetry> {
   const maintenance = createDatabase(databaseUrlAs("postgres", "postgres").toString(), { max: 1 });
   const jobsUrl = databaseUrlAs("sumdoor_jobs", "sumdoor_jobs");
   jobsUrl.searchParams.set("lock_timeout", "250");
@@ -80,7 +80,7 @@ async function retryWhileLocked(lock: (spaceId: string) => SQL): Promise<Blocked
       return id;
     });
     return await maintenance.transaction(async (tx) => {
-      await tx.execute(lock(spaceId));
+      await tx.execute(lock());
       let raw: unknown;
       const reported = await thrownBy(() =>
         runTriggerExplicitBody({ ...RUN_DEPS, databaseUrl: jobsUrl.toString() }, async (ctx) => {
@@ -116,7 +116,7 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
     ],
     [
       "the INSERT of an Activity after the commit",
-      (spaceId: string) => sql`select id from public.spaces where id = ${spaceId} for update`,
+      () => sql`lock table public.activities in share mode`,
       ['insert into "activities"', "-6382173", "base_amount_minor"],
     ],
   ])(

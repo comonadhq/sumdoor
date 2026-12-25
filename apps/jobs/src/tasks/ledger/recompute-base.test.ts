@@ -1,0 +1,123 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { run as recomputeAccount } from "@sumdoor/api/jobs/recompute-base-account";
+import { createDatabase, type Database } from "@sumdoor/db";
+import { createAccount } from "@sumdoor/db/queries/accounts";
+import { parseError } from "@trigger.dev/core/v3/errors";
+import { sql } from "drizzle-orm";
+
+import { runTriggerExplicitBody } from "../../trigger-context";
+import { endAfterFailure } from "./recompute-base";
+
+const CI_STACK_URL = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
+
+function databaseUrlAs(login: string): URL {
+  const configured = process.env.DATABASE_URL ?? "";
+  if (configured.trim() === "" && process.env.CI !== "true") {
+    throw new Error("DATABASE_URL is unset: run against a lane stack (`bun run stack:new <lane>`)");
+  }
+  const url = new URL(configured.trim() === "" ? CI_STACK_URL : configured);
+  return Object.assign(url, { username: login, password: login });
+}
+
+let owner: Database;
+
+beforeAll(() => {
+  owner = createDatabase(databaseUrlAs("postgres").toString(), { max: 2 });
+});
+
+afterAll(async () => {
+  await owner.$client.end({ timeout: 1 });
+});
+
+type OpenRun = { readonly runId: string; readonly spaceId: string; readonly accountId: string };
+
+async function withOpenRun(work: (run: OpenRun) => Promise<void>): Promise<void> {
+  const userId = crypto.randomUUID();
+  const runId = crypto.randomUUID();
+  try {
+    const { spaceId, accountId } = await owner.transaction(async (tx) => {
+      await tx.execute(sql`insert into auth.users (id, email)
+        values (${userId}, ${`${userId}@sumdoor.localhost`})`);
+      const [space] = await tx.execute(sql`update public.spaces set base_currency = 'GBP'
+        where owner_id = ${userId} returning id`);
+      const id = String(space?.id);
+      const { account } = await createAccount(tx, id, {
+        name: "Recompute",
+        kind: "checking",
+        classification: "asset",
+        currency: "GBP",
+      });
+      await tx.execute(sql`insert into public.transactions
+          (space_id, account_id, currency, booked_date, amount_minor, status)
+        values (${id}, ${account.id}, 'GBP', '2026-10-30', -6382173, 'posted')`);
+      await tx.execute(sql`insert into public.base_currency_runs
+          (id, space_id, from_currency, to_currency) values (${runId}, ${id}, 'GBP', 'EUR')`);
+      return { spaceId: id, accountId: account.id };
+    });
+    await work({ runId, spaceId, accountId });
+  } finally {
+    await owner.execute(sql`delete from auth.users where id = ${userId}`);
+  }
+}
+
+async function statusOf(runId: string): Promise<unknown> {
+  const [row] = await owner.execute(
+    sql`select status from public.base_currency_runs where id = ${runId}`,
+  );
+  return row?.status;
+}
+
+describe("ledger.recompute_base on Trigger (ADR 0005 D1, D2)", () => {
+  test("[control:B12-S3-FAILURE-HOOK] the failure hook ends an open run as failed, and a second call changes nothing", async () => {
+    const before = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = databaseUrlAs("sumdoor_jobs").toString();
+    try {
+      await withOpenRun(async ({ runId, spaceId }) => {
+        const payload = { runId, spaceId, from: "GBP", to: "EUR" };
+        await endAfterFailure(payload, "run_hook");
+        expect(await statusOf(runId)).toBe("failed");
+        await endAfterFailure(payload, "run_hook");
+        expect(await statusOf(runId)).toBe("failed");
+      });
+    } finally {
+      if (before === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = before;
+    }
+  });
+
+  test("[control:B12-S3-RUN-DATA] a lock timeout on a snapshot reports only its SQLSTATE", async () => {
+    await withOpenRun(async ({ runId, accountId }) => {
+      const url = databaseUrlAs("sumdoor_jobs");
+      url.searchParams.set("lock_timeout", "250");
+      let raw: unknown;
+      let reported: unknown;
+      await owner.transaction(async (tx) => {
+        await tx.execute(sql`select code from public.currencies where code = 'EUR' for update`);
+        const deps = {
+          databaseUrl: url.toString(),
+          correlationId: "run_data",
+          apiInternalUrl: "https://api.sumdoor.com",
+          internalApiKey: "secret-internal-key",
+          signal: new AbortController().signal,
+        };
+        await runTriggerExplicitBody(deps, async (ctx) => {
+          try {
+            await recomputeAccount({ runId, accountId }, ctx);
+          } catch (error) {
+            raw = error;
+            throw error;
+          }
+        }).catch((error: unknown) => {
+          reported = error;
+        });
+      });
+      expect(JSON.stringify(parseError(raw))).toContain("-7654321");
+      expect(String(reported)).toBe("DatabaseError: DatabaseError [55P03]");
+      expect(reported).not.toHaveProperty("cause");
+      expect(JSON.stringify(parseError(reported))).not.toMatch(
+        /7654321|6382173|GBP|EUR|Failed query/,
+      );
+    });
+  }, 20_000);
+});
