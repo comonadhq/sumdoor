@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { BandBarChart, ChartShell, shouldAnimateChart } from "./chart-shell";
-import type { ChartDatum } from "./data-table-twin";
+import { type ChartDatum, DataTableTwin } from "./data-table-twin";
 import {
   ALLOWED_CHART_PAINTS,
   CHART_OVERFLOW_VAR,
@@ -37,6 +37,17 @@ const SAMPLE_SERIES: readonly ChartDatum[] = [
 const signedLabel = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
   sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
 
+const valueCells = (html: string) =>
+  [
+    ...html.matchAll(
+      /<span data-slot="amount" class="([^"]*)"[^>]*><span aria-hidden="true">([^<]*)<\/span><span[^>]*>([^<]*)</g,
+    ),
+  ].map(([, classes, visible, hidden]) => ({
+    visible,
+    hidden,
+    inflow: classes?.split(" ").includes("text-inflow"),
+  }));
+
 describe("charts kit [control:chart-kit]", () => {
   test("seriesColor maps indices 0..7 to chart-1..8 and folds index 8+ into --band-kept", () => {
     for (const [index, expected] of CHART_SERIES_VARS.entries()) {
@@ -64,6 +75,27 @@ describe("charts kit [control:chart-kit]", () => {
     expect(html).toContain("Essential");
     expect(html).toContain("minus £1,850.00");
     expect(html).not.toContain('role="img"');
+  });
+
+  test("DataTableTwin shows flows with a sign by default and balances with a minus only", () => {
+    const twin = (sign?: "negative") =>
+      renderToStaticMarkup(
+        <DataTableTwin
+          series={SAMPLE_SERIES}
+          summary="Balances in GBP"
+          locale="en-GB"
+          signedLabel={signedLabel}
+          sign={sign}
+        />,
+      );
+    expect(valueCells(twin())).toEqual([
+      { visible: "+£4,200.00", hidden: "plus £4,200.00", inflow: true },
+      { visible: "-£1,850.00", hidden: "minus £1,850.00", inflow: false },
+    ]);
+    expect(valueCells(twin("negative"))).toEqual([
+      { visible: "£4,200.00", hidden: "£4,200.00", inflow: false },
+      { visible: "-£1,850.00", hidden: "minus £1,850.00", inflow: false },
+    ]);
   });
 
   test("ChartShell rejects an empty summary", () => {

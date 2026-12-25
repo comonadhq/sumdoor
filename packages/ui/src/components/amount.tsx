@@ -4,10 +4,21 @@ export interface MoneyFormat {
   amountMinor: number;
   currency: { code: string; exponent: number };
   locale: string;
-  sign?: "exceptZero" | "never";
+  sign?: "exceptZero" | "negative" | "never";
 }
 
-export function formatAmount({ amountMinor, currency, locale, sign = "exceptZero" }: MoneyFormat) {
+type ShownSign = "minus" | "plus" | "unsigned";
+
+function shownSign({
+  amountMinor,
+  sign = "exceptZero",
+}: Pick<MoneyFormat, "amountMinor" | "sign">): ShownSign {
+  if (amountMinor === 0 || sign === "never") return "unsigned";
+  if (amountMinor < 0) return "minus";
+  return sign === "negative" ? "unsigned" : "plus";
+}
+
+export function formatAmount({ amountMinor, currency, locale, sign }: MoneyFormat) {
   if (!Number.isSafeInteger(amountMinor)) throw new RangeError("Amount must be a safe integer");
   if (!Number.isInteger(currency.exponent) || currency.exponent < 0 || currency.exponent > 18) {
     throw new RangeError("Currency exponent must be an integer from 0 to 18");
@@ -22,7 +33,7 @@ export function formatAmount({ amountMinor, currency, locale, sign = "exceptZero
     currencyDisplay: "symbol",
     minimumFractionDigits: currency.exponent,
     maximumFractionDigits: currency.exponent,
-    signDisplay: sign === "exceptZero" && amountMinor !== 0 ? "always" : sign,
+    signDisplay: shownSign({ amountMinor, sign }) === "unsigned" ? "never" : "always",
   });
   const fraction = new Intl.NumberFormat(locale, {
     useGrouping: false,
@@ -47,14 +58,14 @@ export function formatAmount({ amountMinor, currency, locale, sign = "exceptZero
 type Mask = { mask: true; maskedLabel: string } | { mask?: false; maskedLabel?: never };
 export type AmountProps = MoneyFormat &
   Mask & {
-    signedLabel: (value: { amount: string; sign: "minus" | "plus" | "unsigned" }) => string;
+    signedLabel: (value: { amount: string; sign: ShownSign }) => string;
     className?: string;
     trailingDigits?: number;
   };
 
 export function Amount(props: AmountProps) {
   const formatted = props.mask ? undefined : formatAmount(props);
-  const sign = props.amountMinor < 0 ? "minus" : props.amountMinor > 0 ? "plus" : "unsigned";
+  const sign = shownSign(props);
   const label = props.mask
     ? props.maskedLabel
     : props.signedLabel({ amount: formatted?.unsigned ?? "", sign });
@@ -63,7 +74,7 @@ export function Amount(props: AmountProps) {
       data-slot="amount"
       className={cn(
         "inline-block whitespace-nowrap text-right font-mono text-[13px] tabular-nums",
-        props.amountMinor > 0 && !props.mask && "text-inflow",
+        sign === "plus" && !props.mask && "text-inflow",
         props.className,
       )}
       style={{
