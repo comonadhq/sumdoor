@@ -242,7 +242,7 @@ export function CategoryCombobox({
           aria-label={title}
           align="start"
           collisionPadding={16}
-          className="flex max-h-[min(var(--available-height),30rem)] w-80 max-w-(--available-width) flex-col overflow-hidden p-0"
+          className="flex max-h-[min(var(--available-height),30rem)] w-80 max-w-(--available-width) flex-col overflow-hidden p-0 whitespace-normal"
         >
           {view.kind === "create" && Create !== undefined ? (
             <Create
