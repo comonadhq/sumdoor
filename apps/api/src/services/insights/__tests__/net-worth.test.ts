@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 
 import type { Db } from "@sumdoor/db/queries/db";
 import { accounts } from "@sumdoor/db/schema";
@@ -44,14 +44,14 @@ const part = (change: Partial<NetWorthPart> = {}): NetWorthPart => ({
 const rated = (rate: string) => ({ rate: { rate, rateDate: "2026-10-30" } });
 
 describe("netWorthOf", () => {
-  test("[control:B08-S4-ROUNDING] rounds each part once, half to even, before it signs and adds", () => {
+  test("[control:B08-S4-ROUNDING] rounds each part once, half to even, and never the sum", () => {
     const half = { currency: "EUR", ...rated("0.5000000000") };
     const read = netWorthOf(
       [
         part({ ...half, currentMinor: 1 }),
         part({ ...half, currentMinor: 1 }),
         part({ ...half, currentMinor: 3 }),
-        part({ ...half, currentMinor: 5, classification: "liability" }),
+        part({ ...half, currentMinor: 3, classification: "liability" }),
       ],
       GBP,
       AXIS,
@@ -63,6 +63,21 @@ describe("netWorthOf", () => {
         total: { amountMinor: 0 + 0 + 2 - 2, currency: "GBP" },
         earliestCompleteFrom: LONG_AGO,
       },
+    });
+  });
+
+  test("[control:B08-S4-BASE-EXPONENT] converts into the exponent of the Base currency", () => {
+    const yen = { code: "JPY", exponent: 0 };
+    const read = netWorthOf(
+      [
+        part({ currency: "JPY", exponent: 0, currentMinor: 5_000 }),
+        part({ currentMinor: 1_050, ...rated("200.0000000000") }),
+      ],
+      yen,
+      AXIS,
+    );
+    expect(read).toMatchObject({
+      data: { total: { amountMinor: 5_000 + 2_100, currency: "JPY" } },
     });
   });
 
@@ -330,6 +345,35 @@ describe("readNetWorth over the stored Accounts and rates", () => {
       expect(await readAs(theirs, mine.spaceId)).toEqual({ state: "empty" });
     });
   });
+
+  test.each([
+    ["Pacific/Kiritimati", "2026-10-31T23:30:00Z", "2026-11-01", 2_000],
+    ["Pacific/Pago_Pago", "2026-11-01T00:30:00Z", "2026-10-31", 1_000],
+    [null, "2026-10-31T23:30:00Z", "2026-10-31", 1_000],
+  ])(
+    "[control:B08-S4-DAY] in %s at %s the day is %s, and the rate is that of the day",
+    async (timezone, now, asOf, amountMinor) => {
+      const rates = [
+        ["2026-10-31", "GBP", "0.1000000000"],
+        ["2026-11-01", "GBP", "0.2000000000"],
+      ] as const;
+      await withRates(rates, async ({ tx, add }) => {
+        await add({ currency: "EUR", currentMinor: 10_000 });
+        await tx.execute(sql`update public.users set timezone = ${timezone} where id = ${user.id}`);
+        const pin = process.env.SUMDOOR_TODAY;
+        delete process.env.SUMDOOR_TODAY;
+        setSystemTime(new Date(now));
+        try {
+          expect(await readNetWorth(tx, mine.spaceId, NET_WORTH_QUERY.parse({}))).toMatchObject({
+            data: { asOf, from: asOf.replace("2026", "2025"), total: { amountMinor } },
+          });
+        } finally {
+          setSystemTime();
+          if (pin !== undefined) process.env.SUMDOOR_TODAY = pin;
+        }
+      });
+    },
+  );
 
   test("a Space with no Base currency has no figure", async () => {
     await withRates([], async ({ tx, add, read }) => {
