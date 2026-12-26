@@ -77,7 +77,7 @@ describe("CI setup action build cache", () => {
       ok: false,
       violations: [
         `${ACTION}: build-cache must omit apps/*/.next/cache`,
-        `${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`,
+        `${ACTION}: build-cache must list exactly .turbo/cache and the Storybook cache`,
       ],
     });
   });
@@ -93,7 +93,7 @@ describe("CI setup action build cache", () => {
       ok: false,
       violations: [
         `${ACTION}: build-cache must omit apps/*/.next/cache`,
-        `${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`,
+        `${ACTION}: build-cache must list exactly .turbo/cache and the Storybook cache`,
       ],
     });
   });
@@ -103,14 +103,14 @@ describe("CI setup action build cache", () => {
       verifyBuildCache(fixture({ paths: ["packages/ui/node_modules/.cache/storybook"] })),
     ).toEqual({
       ok: false,
-      violations: [`${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`],
+      violations: [`${ACTION}: build-cache must list exactly .turbo/cache and the Storybook cache`],
     });
   });
 
   test("[control:S615-MISSING-STORYBOOK] a missing Storybook cache path is rejected", () => {
     expect(verifyBuildCache(fixture({ paths: [".turbo/cache"] }))).toEqual({
       ok: false,
-      violations: [`${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`],
+      violations: [`${ACTION}: build-cache must list exactly .turbo/cache and the Storybook cache`],
     });
   });
 
@@ -123,7 +123,7 @@ describe("CI setup action build cache", () => {
       ),
     ).toEqual({
       ok: false,
-      violations: [`${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`],
+      violations: [`${ACTION}: build-cache must list exactly .turbo/cache and the Storybook cache`],
     });
   });
 

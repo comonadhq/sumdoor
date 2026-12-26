@@ -58,7 +58,9 @@ export function verifyBuildCache(yamlText: SetupActionYaml): BuildCacheVerdict {
     violations.push(`${ACTION}: build-cache must omit apps/*/.next/cache`);
   }
   if (paths.join("\n") !== REQUIRED_PATHS.join("\n")) {
-    violations.push(`${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`);
+    violations.push(
+      `${ACTION}: build-cache must list exactly .turbo/cache and the Storybook cache`,
+    );
   }
   if (!key.startsWith(KEY_PREFIX)) {
     violations.push(`${ACTION}: build-cache key must use ${KEY_PREFIX}`);
