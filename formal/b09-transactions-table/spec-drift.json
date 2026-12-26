@@ -50,6 +50,8 @@
         "B09-S1-URL-PERIOD",
         "B09-S1-PLACES",
         "B09-S1-PLACE-EMPTY",
+        "B09-S1-PERIOD-NO-MATCH",
+        "B09-S1-INVERTED-PERIOD",
         "B09-S1-PREVIEW"
       ]
     }
