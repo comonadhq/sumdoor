@@ -17,8 +17,8 @@ export interface WidgetDefinition {
   readonly defaultOn: boolean;
 }
 
-// Source: B06 Chat-first home contract (DZ-74 order, spans 4/8/8/4; later Blocks fill door + render).
-export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
+// Source: B06 Chat-first home contract (DZ-74 order, spans 4/8/8/4).
+export const WIDGET_PLACEHOLDERS: readonly WidgetDefinition[] = [
   {
     id: "safe_to_spend",
     titleKey: "shell.home.widgets.safeToSpend",
@@ -64,3 +64,26 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
     defaultOn: true,
   },
 ];
+
+// Source: DS-163 (append-only, a Spine section and one section per lane).
+export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
+  /* lane: spine */
+  /* lane: A */
+  /* lane: B */
+  /* lane: C */
+];
+
+export function resolveHomeWidgets(
+  registered: readonly WidgetDefinition[] = WIDGET_REGISTRY,
+): readonly WidgetDefinition[] {
+  const registeredById = new Map<WidgetId, WidgetDefinition>();
+  for (const widget of registered) {
+    if (registeredById.has(widget.id)) {
+      throw new Error(`Duplicate home widget id "${widget.id}"`);
+    }
+    registeredById.set(widget.id, widget);
+  }
+  return WIDGET_PLACEHOLDERS.map(
+    (placeholder) => registeredById.get(placeholder.id) ?? placeholder,
+  );
+}
