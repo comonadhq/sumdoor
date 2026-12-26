@@ -82,17 +82,36 @@ begin
   )
   insert into public.transactions (
     id, space_id, account_id, booked_date, amount_minor, currency, status, category_id, flow_type,
-    raw_description, manual
+    raw_description, manual, base_amount_minor, base_currency, fx_rate, fx_rate_date
   )
   select
     ('00000000-0000-4000-8003-' || lpad(l.transaction_no::text, 12, '0'))::uuid, a.space_id, a.id,
     l.booked_date::date, l.amount_minor, a.currency, 'posted', c.id,
     case when l.amount_minor > 0 then 'income' else coalesce(c.flow_type_default, 'uncategorised') end,
-    l.raw_description, true
+    l.raw_description, true,
+    case when a.currency = s.base_currency then l.amount_minor end,
+    case when a.currency = s.base_currency then s.base_currency end,
+    case when a.currency = s.base_currency then 1 end,
+    case when a.currency = s.base_currency then l.booked_date::date end
   from lines l
   join public.accounts a on (a.id = ('00000000-0000-4000-8002-' || lpad(l.account_no::text, 12, '0'))::uuid)
+  join public.spaces s on (s.id = a.space_id)
   left join public.categories c on (c.space_id is null and c.slug = l.category_slug)
   on conflict do nothing;
+
+  update public.transactions t
+  set
+    base_amount_minor = t.amount_minor,
+    base_currency = s.base_currency,
+    fx_rate = 1,
+    fx_rate_date = coalesce(t.authorized_date, t.booked_date)
+  from public.spaces s
+  where s.id = t.space_id
+    and t.space_id in (owner_space, other_space)
+    and t.id::text like '00000000-0000-4000-8003-%'
+    and t.currency = s.base_currency
+    and t.amount_minor is not null
+    and t.base_amount_minor is null;
 
   insert into public.valuations (space_id, account_id, date, value_minor, currency, kind)
   values (owner_space, '00000000-0000-4000-8002-000000000006', date '2025-11-01', 185160, 'EUR', 'opening_anchor')
