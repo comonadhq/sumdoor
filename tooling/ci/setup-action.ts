@@ -1,11 +1,9 @@
-export type SetupActionYaml = string;
-
 export type BuildCacheVerdict =
   | {
       readonly ok: true;
       readonly paths: readonly string[];
-      readonly keyPrefix: "build-v2-";
-      readonly restorePrefix: "build-v2-";
+      readonly keyPrefix: string;
+      readonly restorePrefix: string;
     }
   | { readonly ok: false; readonly violations: readonly string[] };
 
@@ -23,7 +21,7 @@ function nonemptyLines(text: string): string[] {
     .filter((line) => line.length > 0);
 }
 
-export function verifyBuildCache(yamlText: SetupActionYaml): BuildCacheVerdict {
+export function verifyBuildCache(yamlText: string): BuildCacheVerdict {
   let parsed: unknown;
   try {
     parsed = Bun.YAML.parse(yamlText);
@@ -83,5 +81,11 @@ export function verifyBuildCache(yamlText: SetupActionYaml): BuildCacheVerdict {
   if (violations.length > 0) {
     return { ok: false, violations };
   }
-  return { ok: true, paths: REQUIRED_PATHS, keyPrefix: KEY_PREFIX, restorePrefix: KEY_PREFIX };
+  const [firstRestore = ""] = restoreLines;
+  return {
+    ok: true,
+    paths,
+    keyPrefix: key.slice(0, KEY_PREFIX.length),
+    restorePrefix: firstRestore.slice(0, KEY_PREFIX.length),
+  };
 }

@@ -113,10 +113,10 @@
     },
     "objects": [
       {
-        "name": "SetupActionYaml",
+        "name": "string",
         "link": {
           "path": "tooling/ci/setup-action.ts",
-          "symbol": "SetupActionYaml"
+          "symbol": "string"
         }
       },
       {
@@ -130,7 +130,7 @@
     "arrows": [
       {
         "name": "verifyBuildCache",
-        "from": "SetupActionYaml",
+        "from": "string",
         "to": "BuildCacheVerdict",
         "link": {
           "path": "tooling/ci/setup-action.ts",
