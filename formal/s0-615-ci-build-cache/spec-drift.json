@@ -21,7 +21,7 @@
       "criterion": "S615-KEEP-TURBO-STORYBOOK",
       "controls": ["S615-MISSING-TURBO", "S615-MISSING-STORYBOOK", "S615-EXTRA-PATH"]
     },
-    { "criterion": "S615-KEY-V2", "controls": ["S615-KEY-V1"] },
+    { "criterion": "S615-KEY-V2", "controls": ["S615-KEY-V1", "S615-KEY-PREFIX"] },
     {
       "criterion": "S615-RESTORE-KEYS",
       "controls": [

@@ -257,6 +257,22 @@ describe("CI setup action build cache", () => {
     });
   });
 
+  test("[control:S615-KEY-PREFIX] a key with build-v2- not at the start is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          key: `x-${KEY}`,
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [
+        `${ACTION}: build-cache key must use build-v2-`,
+        `${ACTION}: build-cache restore-keys must be a prefix of key`,
+      ],
+    });
+  });
+
   test("[control:S615-RESTORE-V1-FIRST] a first restore-keys line with build-v1- is rejected", () => {
     expect(verifyBuildCache(fixture({ restoreKeys: ["build-v1-"] }))).toEqual({
       ok: false,
