@@ -5,7 +5,13 @@
   "links": [
     {
       "criterion": "S615-OMIT-NEXT",
-      "controls": ["S615-NEXT-DASHBOARD", "S615-NEXT-BARE"]
+      "controls": [
+        "S615-NEXT-DASHBOARD",
+        "S615-NEXT-BARE",
+        "S615-NEXT-TURBO",
+        "S615-NEXT-STEP",
+        "S615-NEXT-SAVE-STEP"
+      ]
     },
     {
       "criterion": "S615-KEEP-TURBO-STORYBOOK",

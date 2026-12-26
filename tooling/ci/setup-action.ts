@@ -21,6 +21,17 @@ function nonemptyLines(text: string): string[] {
     .filter((line) => line.length > 0);
 }
 
+function stepLabel(step: Record<string, unknown>): string {
+  if (typeof step.id === "string" && step.id.trim().length > 0) return step.id.trim();
+  if (typeof step.name === "string" && step.name.trim().length > 0) return step.name.trim();
+  return "cache step";
+}
+
+function isCacheStep(step: Record<string, unknown>): boolean {
+  const uses = typeof step.uses === "string" ? step.uses : "";
+  return uses.startsWith("actions/cache") || step.id === "build-cache";
+}
+
 export function verifyBuildCache(yamlText: string): BuildCacheVerdict {
   let parsed: unknown;
   try {
@@ -33,14 +44,24 @@ export function verifyBuildCache(yamlText: string): BuildCacheVerdict {
   }
 
   let step: Record<string, unknown> | undefined;
+  const violations: string[] = [];
+
   for (const candidate of parsed.runs.steps) {
-    if (isRecord(candidate) && candidate.id === "build-cache") {
+    if (!isRecord(candidate)) continue;
+    if (candidate.id === "build-cache" && step === undefined) {
       step = candidate;
-      break;
+    }
+    if (isCacheStep(candidate)) {
+      const candidateWith = isRecord(candidate.with) ? candidate.with : {};
+      const candidatePath = typeof candidateWith.path === "string" ? candidateWith.path : "";
+      if (nonemptyLines(candidatePath).some((entry) => entry.includes(".next/cache"))) {
+        violations.push(`${ACTION}: ${stepLabel(candidate)} must omit apps/*/.next/cache`);
+      }
     }
   }
   if (step === undefined) {
-    return { ok: false, violations: [`${ACTION}: has no build-cache step`] };
+    violations.push(`${ACTION}: has no build-cache step`);
+    return { ok: false, violations };
   }
 
   const withBlock = isRecord(step.with) ? step.with : {};
@@ -50,11 +71,7 @@ export function verifyBuildCache(yamlText: string): BuildCacheVerdict {
     typeof withBlock["restore-keys"] === "string" ? withBlock["restore-keys"] : "";
   const paths = nonemptyLines(path);
   const restoreLines = nonemptyLines(restoreKeys);
-  const violations: string[] = [];
 
-  if (paths.some((entry) => entry.includes(".next/cache"))) {
-    violations.push(`${ACTION}: build-cache must omit apps/*/.next/cache`);
-  }
   if (paths.join("\n") !== REQUIRED_PATHS.join("\n")) {
     violations.push(
       `${ACTION}: build-cache must list exactly .turbo/cache and the Storybook cache`,

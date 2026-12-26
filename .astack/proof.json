@@ -186,9 +186,9 @@
     "typedWitness": "tooling/ci/setup-action.test.ts"
   },
   "abstraction": {
-    "hides": "The YAML parse of the setup action and the read of the build-cache path, key and restore-keys behind verifyBuildCache.",
+    "hides": "The YAML parse of the setup action, the scan of cache steps for .next/cache, and the read of build-cache path, key, and restore-keys behind verifyBuildCache.",
     "callersKnow": [
-      "verifyBuildCache admits the setup action only when build-cache omits apps/*/.next/cache.",
+      "verifyBuildCache admits the setup action only when no cache step lists .next/cache.",
       "The admitted cache still holds .turbo/cache and packages/ui/node_modules/.cache/storybook.",
       "The admitted key uses the build-v2- prefix.",
       "Every admitted restore-keys line uses the build-v2- prefix and is a prefix of key."

@@ -17,13 +17,17 @@ type Fixture = {
   readonly key?: string;
   readonly restoreKeys?: readonly string[];
   readonly includeBuildCache?: boolean;
+  readonly turboPaths?: readonly string[];
+  readonly extraSteps?: string;
 };
 
 function fixture(opts: Fixture = {}): string {
   const paths = opts.paths ?? REQUIRED_PATHS;
+  const turboPaths = opts.turboPaths ?? [".turbo/cache"];
   const key = opts.key ?? KEY;
   const restoreKeys = opts.restoreKeys ?? [RESTORE];
   const pathBlock = paths.map((entry) => `          ${entry}`).join("\n");
+  const turboPathBlock = turboPaths.map((entry) => `          ${entry}`).join("\n");
   const restoreBlock = restoreKeys.map((entry) => `          ${entry}`).join("\n");
   const buildCache =
     opts.includeBuildCache === false
@@ -37,6 +41,7 @@ ${pathBlock}
         restore-keys: |
 ${restoreBlock}
 `;
+  const extraSteps = opts.extraSteps ?? "";
   return `name: fixture
 runs:
   using: composite
@@ -44,11 +49,12 @@ runs:
     - id: turbo-cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
-        path: .turbo/cache
+        path: |
+${turboPathBlock}
         key: turbo-v1-Linux-
         restore-keys: |
           turbo-v1-Linux-
-${buildCache}`;
+${buildCache}${extraSteps}`;
 }
 
 describe("CI setup action build cache", () => {
@@ -95,6 +101,54 @@ describe("CI setup action build cache", () => {
         `${ACTION}: build-cache must omit apps/*/.next/cache`,
         `${ACTION}: build-cache must list exactly .turbo/cache and the Storybook cache`,
       ],
+    });
+  });
+
+  test("[control:S615-NEXT-TURBO] .next/cache in turbo-cache is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          turboPaths: [".turbo/cache", "apps/website/.next/cache"],
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [`${ACTION}: turbo-cache must omit apps/*/.next/cache`],
+    });
+  });
+
+  test("[control:S615-NEXT-STEP] .next/cache in a new cache step is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          extraSteps: `    - id: next-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: apps/docs/.next/cache
+        key: next-v1-Linux-
+`,
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [`${ACTION}: next-cache must omit apps/*/.next/cache`],
+    });
+  });
+
+  test("[control:S615-NEXT-SAVE-STEP] .next/cache in an unnamed actions/cache/save step is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          extraSteps: `    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: apps/website/.next/cache
+        key: next-save-v1-Linux-
+`,
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [`${ACTION}: cache step must omit apps/*/.next/cache`],
     });
   });
 
