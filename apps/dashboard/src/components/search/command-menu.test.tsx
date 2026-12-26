@@ -1354,6 +1354,34 @@ describe("CommandMenu live cmdk wiring", () => {
     }
   });
 
+  test("closes the dialog when clicking the dialog close button on an active command page", async () => {
+    const live = await mountLiveMenu(PLANTED);
+    try {
+      await live.click(
+        requireElement(live.container.querySelector('[data-testid="command-trigger"]'), "trigger"),
+      );
+      const pageOption = requireElement(
+        live.container
+          .querySelectorAll('[role="option"]')
+          .find((option) => option.getAttribute("id")?.includes("-option-page:planted-page")),
+        "registered page option",
+      );
+      await live.click(pageOption);
+      expect(live.state()).toMatchObject({ open: true, pages: ["planted-page"] });
+
+      await live.click(
+        requireElement(
+          live.container.querySelector('[data-slot="dialog-close"]'),
+          "dialog close button",
+        ),
+      );
+      expect(live.state().open).toBe(false);
+      expect(live.container.querySelector('[role="dialog"]')).toBeNull();
+    } finally {
+      await live.unmount();
+    }
+  });
+
   test("keeps registered rows unmounted before open and keeps content mounted during the close transition", async () => {
     let sourceMounts = 0;
     const trackedRegistrations: readonly SearchRegistration[] = [
