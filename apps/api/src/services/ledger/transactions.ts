@@ -2,6 +2,7 @@ import { type AccountRow, listAccounts } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   listTransactions,
+  searchTransactions,
   type TransactionFilters,
   type TransactionRow,
   TRANSACTIONS_LIST_MAX_LIMIT,
@@ -79,33 +80,59 @@ type TransactionsRead = z.output<typeof TRANSACTIONS_READ>;
 const anyOf = <T extends z.ZodType>(value: T) =>
   z.array(value).min(1).max(TRANSACTIONS_LIST_MAX_LIMIT).optional();
 
+const FILTER_SHAPE = {
+  accountId: anyOf(z.guid()),
+  currency: anyOf(z.string().regex(/^[A-Z]{3}$/, { error: "a currency code is three capitals" })),
+  status: anyOf(z.enum(TRANSACTION_STATUSES)),
+  kind: anyOf(z.enum(TRANSACTION_KINDS)),
+  flowType: anyOf(z.enum(FLOW_TYPES)),
+  tagId: anyOf(z.guid()),
+  importBatchId: z.guid().optional(),
+  synthetic: z.boolean().optional(),
+  dateFrom: LEDGER_DATE.optional(),
+  dateTo: LEDGER_DATE.optional(),
+  amountMinMinor: z.int().optional(),
+  amountMaxMinor: z.int().optional(),
+  cursor: z.string().optional(),
+  limit: z.int().min(1).max(TRANSACTIONS_LIST_MAX_LIMIT).optional(),
+};
+
+const validDates = ({ dateFrom, dateTo }: { dateFrom?: string; dateTo?: string }) =>
+  !dateFrom || !dateTo || dateFrom <= dateTo;
+
+const validAmounts = ({
+  amountMinMinor: min,
+  amountMaxMinor: max,
+}: {
+  amountMinMinor?: number;
+  amountMaxMinor?: number;
+}) => min === undefined || max === undefined || min <= max;
+
+const DATE_REFINEMENT = { path: ["dateTo"], error: "dateTo is not before dateFrom" };
+const AMOUNT_REFINEMENT = {
+  path: ["amountMaxMinor"],
+  error: "amountMaxMinor is not below amountMinMinor",
+};
+
 export const TRANSACTIONS_QUERY = z
+  .strictObject(FILTER_SHAPE)
+  .refine(validDates, DATE_REFINEMENT)
+  .refine(validAmounts, AMOUNT_REFINEMENT);
+
+export const TRANSACTIONS_SEARCH_QUERY = z
   .strictObject({
-    accountId: anyOf(z.guid()),
-    currency: anyOf(z.string().regex(/^[A-Z]{3}$/, { error: "a currency code is three capitals" })),
-    status: anyOf(z.enum(TRANSACTION_STATUSES)),
-    kind: anyOf(z.enum(TRANSACTION_KINDS)),
-    flowType: anyOf(z.enum(FLOW_TYPES)),
-    tagId: anyOf(z.guid()),
-    importBatchId: z.guid().optional(),
-    dateFrom: LEDGER_DATE.optional(),
-    dateTo: LEDGER_DATE.optional(),
-    amountMinMinor: z.int().optional(),
-    amountMaxMinor: z.int().optional(),
-    cursor: z.string().optional(),
-    limit: z.int().min(1).max(TRANSACTIONS_LIST_MAX_LIMIT).optional(),
+    query: z
+      .string()
+      .min(1)
+      .max(200)
+      .refine((text) => text.trim().length > 0, { error: "query is not blank" }),
+    ...FILTER_SHAPE,
   })
-  .refine(({ dateFrom, dateTo }) => !dateFrom || !dateTo || dateFrom <= dateTo, {
-    path: ["dateTo"],
-    error: "dateTo is not before dateFrom",
-  })
-  .refine(
-    ({ amountMinMinor: min, amountMaxMinor: max }) =>
-      min === undefined || max === undefined || min <= max,
-    { path: ["amountMaxMinor"], error: "amountMaxMinor is not below amountMinMinor" },
-  );
+  .refine(validDates, DATE_REFINEMENT)
+  .refine(validAmounts, AMOUNT_REFINEMENT);
 
 type TransactionsQuery = z.output<typeof TRANSACTIONS_QUERY>;
+type TransactionsSearchQuery = z.output<typeof TRANSACTIONS_SEARCH_QUERY>;
 
 type Stored = { readonly amountMinor: number | null; readonly currency: string | null };
 
@@ -183,11 +210,16 @@ const listedAccounts = (accounts: readonly AccountRow[], ids: readonly string[] 
   return accounts.filter(({ id }) => named.has(id));
 };
 
+type PageRows = {
+  readonly items: readonly TransactionRow[];
+  readonly nextCursor: string | null;
+};
+
 async function pageOf(
   db: Db,
   spaceId: string,
   { cursor, limit, ...filters }: TransactionsQuery,
-): Promise<Awaited<ReturnType<typeof listTransactions>> | null> {
+): Promise<PageRows | null> {
   try {
     return await listTransactions(db, spaceId, {
       filters: filters satisfies TransactionFilters,
@@ -200,15 +232,30 @@ async function pageOf(
   }
 }
 
-export async function readTransactions(
+async function searchPageOf(
   db: Db,
   spaceId: string,
-  query: TransactionsQuery,
-): Promise<{ readonly ok: true; readonly read: TransactionsRead } | Refused> {
-  const page = await pageOf(db, spaceId, query);
-  if (page === null) {
-    return refused({ code: "BAD_REQUEST", reason: "cursor: not a cursor of this list" });
+  { query, cursor, limit, ...filters }: TransactionsSearchQuery,
+): Promise<PageRows | null> {
+  try {
+    return await searchTransactions(db, spaceId, {
+      query,
+      filters: filters satisfies TransactionFilters,
+      cursor,
+      limit,
+    });
+  } catch (error) {
+    if (error instanceof TransactionsQueryError && error.code === "invalid_cursor") return null;
+    throw error;
   }
+}
+
+async function assembleTransactionsRead(
+  db: Db,
+  spaceId: string,
+  page: PageRows,
+  query: Pick<TransactionsQuery, "accountId" | "dateFrom" | "dateTo">,
+): Promise<{ readonly ok: true; readonly read: TransactionsRead }> {
   const accounts = await listAccounts(db, spaceId);
   const { isShallow, completeFrom } = coverageOf(
     listedAccounts(accounts, query.accountId).map((account) => account.historyCompleteFrom),
@@ -240,4 +287,28 @@ export async function readTransactions(
       reason: "history_shallow",
     },
   };
+}
+
+export async function readTransactions(
+  db: Db,
+  spaceId: string,
+  query: TransactionsQuery,
+): Promise<{ readonly ok: true; readonly read: TransactionsRead } | Refused> {
+  const page = await pageOf(db, spaceId, query);
+  if (page === null) {
+    return refused({ code: "BAD_REQUEST", reason: "cursor: not a cursor of this list" });
+  }
+  return assembleTransactionsRead(db, spaceId, page, query);
+}
+
+export async function readTransactionsSearch(
+  db: Db,
+  spaceId: string,
+  input: TransactionsSearchQuery,
+): Promise<{ readonly ok: true; readonly read: TransactionsRead } | Refused> {
+  const page = await searchPageOf(db, spaceId, input);
+  if (page === null) {
+    return refused({ code: "BAD_REQUEST", reason: "cursor: not a cursor of this search" });
+  }
+  return assembleTransactionsRead(db, spaceId, page, input);
 }
