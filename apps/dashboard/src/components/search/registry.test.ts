@@ -68,12 +68,15 @@ const SHORTCUTS: CommandPageRegistration = {
 };
 
 describe("SEARCH_REGISTRY", () => {
-  test("ships with no row and one section for the spine and for each lane, in order", async () => {
+  test("keeps one section for the spine and for each lane, in order, and resolves with unique ids", async () => {
     const source = await Bun.file(new URL("./registry.ts", import.meta.url)).text();
     const sections = [...source.matchAll(/^ {2}\/\* lane: (\S+) \*\/$/gm)];
+    const resolved = resolveSearchRegistry(SEARCH_REGISTRY);
 
-    expect(SEARCH_REGISTRY).toEqual([]);
     expect(sections.map(([, section]) => section)).toEqual(["spine", "A", "B", "C"]);
+    expect(resolved.resultSources.length + resolved.commandPages.length).toBe(
+      SEARCH_REGISTRY.length,
+    );
   });
 
   test("enforces lazy components on every registered row and flags eager components", () => {
@@ -98,6 +101,13 @@ describe("SEARCH_REGISTRY", () => {
 });
 
 describe("resolveSearchRegistry", () => {
+  test("returns empty groups when no rows are registered", () => {
+    expect(resolveSearchRegistry([])).toEqual({
+      resultSources: [],
+      commandPages: [],
+    });
+  });
+
   test("splits the rows by kind and keeps the order in which they are registered", () => {
     const moreHits: ResultSourceRegistration = { ...HITS, id: "planted-more-hits" };
 

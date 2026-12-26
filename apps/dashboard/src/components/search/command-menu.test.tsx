@@ -722,6 +722,25 @@ const mounted: { results: ResultSourceProps[]; pages: CommandPageProps[] } = {
 };
 const pushed: string[] = [];
 
+const BUILT_IN_COMMAND_LABELS = [
+  "Home",
+  "Transactions",
+  "Accounts",
+  "Merchants",
+  "Inbox",
+  "Flow",
+  "Calendar",
+  "Recurring",
+  "Budgets",
+  "Debts",
+  "Investments",
+  "Trips",
+  "Settings",
+  "Light",
+  "Dark",
+  "Sign out",
+];
+
 const PLANTED: readonly SearchRegistration[] = [
   {
     kind: "results",
@@ -1041,27 +1060,19 @@ describe("CommandMenu registrations", () => {
     expect(menu.html()).toContain("Sign out");
   });
 
-  test("renders the shipped registry as the built-in commands alone", () => {
-    const menu = openMenu(SEARCH_REGISTRY);
+  test("renders only the built-in commands when no rows are registered", () => {
+    const menu = openMenu([]);
 
-    expect(optionLabels(menu.html())).toEqual([
-      "Home",
-      "Transactions",
-      "Accounts",
-      "Merchants",
-      "Inbox",
-      "Flow",
-      "Calendar",
-      "Recurring",
-      "Budgets",
-      "Debts",
-      "Investments",
-      "Trips",
-      "Settings",
-      "Light",
-      "Dark",
-      "Sign out",
-    ]);
+    expect(optionLabels(menu.html())).toEqual(BUILT_IN_COMMAND_LABELS);
+  });
+
+  test("includes every built-in command when rendering the shipped registry", () => {
+    const menu = openMenu(SEARCH_REGISTRY);
+    const labels = optionLabels(menu.html());
+
+    for (const label of BUILT_IN_COMMAND_LABELS) {
+      expect(labels).toContain(label);
+    }
   });
 
   test("isolates a suspending result source and command page from the outer shell", () => {
