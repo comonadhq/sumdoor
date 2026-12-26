@@ -65,9 +65,10 @@ const listed = <T>(values: readonly T[] | null): T[] | undefined =>
   values === null || values.length === 0 ? undefined : [...values];
 
 export function transactionsQuery(params: TransactionsParams) {
+  const inverted = params.from !== null && params.to !== null && params.from > params.to;
   return {
-    dateFrom: params.from ?? undefined,
-    dateTo: params.to ?? undefined,
+    dateFrom: inverted ? undefined : (params.from ?? undefined),
+    dateTo: inverted ? undefined : (params.to ?? undefined),
     accountId: listed(params.account),
     currency: listed(params.currency),
     status: listed(params.status),

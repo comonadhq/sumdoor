@@ -35,3 +35,9 @@ test("a value the Door cannot take leaves the query", () => {
   const query = queryOf("from=2026-02-30&account=mine&status=cleared,posted&currency=pounds");
   expect(JSON.stringify(query)).toBe('{"status":["posted"]}');
 });
+
+test("[control:B09-S1-INVERTED-PERIOD] a period whose from comes after to leaves the query", () => {
+  const query = queryOf("from=2026-10-31&to=2026-10-01");
+  expect(JSON.stringify(query)).toBe("{}");
+  expect(isFiltered(query)).toBe(false);
+});
