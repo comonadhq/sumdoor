@@ -7,6 +7,7 @@ import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
 import { profileRouter } from "./profile";
 import { reportsRouter } from "./reports";
+import { tagsRouter } from "./tags";
 import { transactionsRouter } from "./transactions";
 import { walletsRouter } from "./wallets";
 
@@ -34,6 +35,7 @@ export const appRouter = router({
   reports: reportsRouter,
   categories: categoriesRouter,
   transactions: transactionsRouter,
+  tags: tagsRouter,
 });
 
 export type AppRouter = typeof appRouter;

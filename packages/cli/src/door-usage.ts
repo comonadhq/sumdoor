@@ -57,7 +57,8 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
-  ["tx", "Read your Transactions"],
+  ["tx", "Read and search your Transactions"],
+  ["tags", "List the Tags of your Space"],
 ]);
 
 const textFlag = (description: string, flag?: string): FlagSpec => ({
@@ -75,6 +76,28 @@ const wholeNumber = (description: string): FlagSpec => ({
   description,
   takes: "integer",
 });
+
+const booleanFlag = (description: string): FlagSpec => ({
+  description,
+  takes: "boolean",
+});
+
+const TRANSACTION_FILTER_FLAGS: Readonly<Record<string, FlagSpec>> = {
+  dateFrom: textFlag("First effective date, YYYY-MM-DD", "from"),
+  dateTo: textFlag("Last effective date, YYYY-MM-DD", "to"),
+  accountId: anyOf("Account id"),
+  currency: anyOf("ISO 4217 currency code"),
+  status: anyOf("Status, for example posted or pending"),
+  kind: anyOf("Kind, for example standard or refund"),
+  flowType: anyOf("Flow type, for example income"),
+  tagId: anyOf("Tag id"),
+  importBatchId: textFlag("Import batch id"),
+  synthetic: booleanFlag("true for only rows added by Sumdoor, false for all other rows"),
+  amountMinMinor: wholeNumber("Lowest amount in minor units"),
+  amountMaxMinor: wholeNumber("Highest amount in minor units"),
+  cursor: textFlag("nextCursor of the page before"),
+  limit: wholeNumber("Rows to a page, from 1 to 200; 50 when left out"),
+};
 
 export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
   ["accounts.list", { description: "List every Account of the Space", flags: [] }],
@@ -194,21 +217,24 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     "transactions.list",
     {
       description: "List the Transactions of the Space, newest first",
+      flags: flagsOf(TRANSACTION_FILTER_FLAGS),
+    },
+  ],
+  [
+    "transactions.search",
+    {
+      description: "Search the Transactions of the Space by text, newest first",
       flags: flagsOf({
-        dateFrom: textFlag("First effective date, YYYY-MM-DD", "from"),
-        dateTo: textFlag("Last effective date, YYYY-MM-DD", "to"),
-        accountId: anyOf("Account id"),
-        currency: anyOf("ISO 4217 currency code"),
-        status: anyOf("Filter by Transaction status"),
-        kind: anyOf("Kind, for example standard or refund"),
-        flowType: anyOf("Flow type, for example income"),
-        tagId: anyOf("Tag id"),
-        importBatchId: textFlag("Import batch id"),
-        amountMinMinor: wholeNumber("Lowest amount in minor units"),
-        amountMaxMinor: wholeNumber("Highest amount in minor units"),
-        cursor: textFlag("nextCursor of the page before"),
-        limit: wholeNumber("Rows to a page, from 1 to 200; 50 when left out"),
+        query: textFlag("Search text across description, Nice name and counterparty"),
+        ...TRANSACTION_FILTER_FLAGS,
       }),
+    },
+  ],
+  [
+    "tags.list",
+    {
+      description: "List every Tag of the Space",
+      flags: [],
     },
   ],
   [
