@@ -158,6 +158,7 @@ export type TransactionFilters = {
   readonly flowType?: OneOrMore<FlowType>;
   readonly tagId?: OneOrMore<string>;
   readonly importBatchId?: string;
+  readonly synthetic?: boolean;
   readonly dateFrom?: string;
   readonly dateTo?: string;
   readonly amountMinMinor?: number;
@@ -424,6 +425,15 @@ function buildFilterConditions(spaceId: string, filters: TransactionFilters | un
   if (filters.importBatchId !== undefined) {
     const importBatchId = assertUuid(filters.importBatchId, "invalid_filter", "importBatchId");
     conditions.push(eq(transactions.importBatchId, importBatchId));
+  }
+  if (filters.synthetic !== undefined) {
+    if (typeof filters.synthetic !== "boolean") {
+      throw new TransactionsQueryError(
+        "invalid_filter",
+        "transactions query: synthetic must be a boolean",
+      );
+    }
+    conditions.push(eq(transactions.synthetic, filters.synthetic));
   }
   let validDateFrom: string | undefined;
   if (filters.dateFrom !== undefined) {
