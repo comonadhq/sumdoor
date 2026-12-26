@@ -32,8 +32,8 @@ export const appRouter = router({
   accounts: accountsRouter,
   wallets: walletsRouter,
   reports: reportsRouter,
-  transactions: transactionsRouter,
   categories: categoriesRouter,
+  transactions: transactionsRouter,
 });
 
 export type AppRouter = typeof appRouter;
