@@ -10,6 +10,7 @@ export type BuildCacheVerdict =
 const ACTION = ".github/actions/setup/action.yml";
 const REQUIRED_PATHS = [".turbo/cache", "packages/ui/node_modules/.cache/storybook"] as const;
 const KEY_PREFIX = "build-v2-";
+const NEXT_SEGMENT = /(^|\/)\.next(\/|$)/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -54,7 +55,7 @@ export function verifyBuildCache(yamlText: string): BuildCacheVerdict {
     if (isCacheStep(candidate)) {
       const candidateWith = isRecord(candidate.with) ? candidate.with : {};
       const candidatePath = typeof candidateWith.path === "string" ? candidateWith.path : "";
-      if (nonemptyLines(candidatePath).some((entry) => entry.includes(".next/cache"))) {
+      if (nonemptyLines(candidatePath).some((entry) => NEXT_SEGMENT.test(entry))) {
         violations.push(`${ACTION}: ${stepLabel(candidate)} must omit apps/*/.next/cache`);
       }
     }

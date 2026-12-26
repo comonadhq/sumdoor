@@ -10,7 +10,11 @@
         "S615-NEXT-BARE",
         "S615-NEXT-TURBO",
         "S615-NEXT-STEP",
-        "S615-NEXT-SAVE-STEP"
+        "S615-NEXT-SAVE-STEP",
+        "S615-NEXT-PARENT-APP",
+        "S615-NEXT-PARENT-GLOB",
+        "S615-NEXT-PARENT-RECURSIVE",
+        "S615-NEXT-SAFE-PATH"
       ]
     },
     {

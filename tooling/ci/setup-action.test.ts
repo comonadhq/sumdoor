@@ -152,6 +152,66 @@ describe("CI setup action build cache", () => {
     });
   });
 
+  test("[control:S615-NEXT-PARENT-APP] apps/website/.next in turbo-cache is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          turboPaths: [".turbo/cache", "apps/website/.next"],
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [`${ACTION}: turbo-cache must omit apps/*/.next/cache`],
+    });
+  });
+
+  test("[control:S615-NEXT-PARENT-GLOB] apps/*/.next in turbo-cache is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          turboPaths: [".turbo/cache", "apps/*/.next"],
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [`${ACTION}: turbo-cache must omit apps/*/.next/cache`],
+    });
+  });
+
+  test("[control:S615-NEXT-PARENT-RECURSIVE] apps/*/.next/** in turbo-cache is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          turboPaths: [".turbo/cache", "apps/*/.next/**"],
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [`${ACTION}: turbo-cache must omit apps/*/.next/cache`],
+    });
+  });
+
+  test("[control:S615-NEXT-SAFE-PATH] paths without a .next segment are allowed in cache steps", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          turboPaths: [
+            ".turbo/cache",
+            "my-next-app/dist",
+            "apps/.next-cache/dist",
+            "apps/foo.next/dist",
+            "apps/xnext/dist",
+          ],
+        }),
+      ),
+    ).toEqual({
+      ok: true,
+      paths: [".turbo/cache", "packages/ui/node_modules/.cache/storybook"],
+      keyPrefix: "build-v2-",
+      restorePrefix: "build-v2-",
+    });
+  });
+
   test("[control:S615-MISSING-TURBO] a missing .turbo/cache path is rejected", () => {
     expect(
       verifyBuildCache(fixture({ paths: ["packages/ui/node_modules/.cache/storybook"] })),
