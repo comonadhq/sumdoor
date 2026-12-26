@@ -105,7 +105,9 @@ export const REPO_INVARIANT_TESTS = [
 
 const COMMENT = String.raw`\/\/[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/`;
 const NAMED_BINDINGS = String.raw`\{(?:[^{};\/]|${COMMENT})*\}`;
-const IMPORT_CLAUSE = String.raw`(?:[\p{ID_Continue}$\s,*]|${COMMENT}|${NAMED_BINDINGS})*?`;
+const MODULE_STRING_NAME = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'`;
+const STAR_CLAUSE = String.raw`\*(?:(?:\s|${COMMENT})*\bas\b(?:\s|${COMMENT})*(?:${MODULE_STRING_NAME}))?`;
+const IMPORT_CLAUSE = String.raw`(?:[\p{ID_Continue}$\s,]|${COMMENT}|${NAMED_BINDINGS}|${STAR_CLAUSE})*?`;
 
 const IMPORT_PATTERNS = [
   new RegExp(String.raw`\b(?:import|export)\b${IMPORT_CLAUSE}\bfrom\s+["']([^"'\n]+)["']`, "gu"),

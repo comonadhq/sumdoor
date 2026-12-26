@@ -94,6 +94,13 @@ describe("import specifier extraction", () => {
     ["type-only", 'import type { A } from "./a";\nexport type { B } from "./b";', ["./a", "./b"]],
     ["re-export", 'export * from "./a";\nexport { b } from "./b";', ["./a", "./b"]],
     ["string export name", 'export { a as "a-b" } from "./a";', ["./a"]],
+    ["string namespace re-export", 'export * as "a-b" from "./a"', ["./a"]],
+    [
+      "single-quoted and commented string namespace re-export",
+      "export * /* c */ as /* d */ 'a-b' from './a';",
+      ["./a"],
+    ],
+    ["escaped string namespace re-export", 'export * as "a\\"b" from "./a";', ["./a"]],
     [
       "multi-line with quotes and semicolons in comments",
       'import {\n  a, // don\'t inline; see "b"\n  /* it\'s kept; */ c,\n} from "./a";',
@@ -111,6 +118,9 @@ describe("import specifier extraction", () => {
   test.each([
     ["a later string", "export const a = 1;\nconst text = 'moved from \"./ghost\"';\n"],
     ["a trailing comment", 'export {}; // moved from "./ghost"\n'],
+    ["a string namespace re-export with no from", 'export * as "a-b"\n// moved from "./ghost"\n'],
+    ["a default string export", 'export default "a-b"\n// moved from "./ghost"\n'],
+    ["repeated unclosed star string aliases", `export ${'* as "a" '.repeat(200)}// no from\n`],
   ])("does not join an export to a from clause in %s", (_name, source) => {
     expect(extractImportSpecifiers(source)).toEqual([]);
   });
