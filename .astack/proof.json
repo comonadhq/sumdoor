@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 stop caching cross-branch .next/cache in CI setup action",
-  "base": "107d5711b60390dc9a5536dbc6f56475c6f8ea4a",
+  "base": "2168585bdc6301d9ccb6a534c8c77ee367ac2f45",
   "scope": [
     {
       "path": ".astack/proof.json",
