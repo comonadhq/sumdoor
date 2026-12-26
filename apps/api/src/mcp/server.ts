@@ -43,6 +43,18 @@ export function buildMcpInstructions(context: McpInstructionsContext): string {
   ].join(" ");
 }
 
+function dayInStoredZone(
+  timezone: string | null,
+  dayIn: Today,
+): Pick<McpInstructionsContext, "today" | "timezone"> {
+  try {
+    return { today: dayIn(timezone), timezone: timezone ?? "UTC" };
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return { today: dayIn(null), timezone: "UTC" };
+  }
+}
+
 export function resolveMcpInstructions(
   profile: McpInstructionProfile | null,
   dayIn: Today = today,
@@ -50,9 +62,8 @@ export function resolveMcpInstructions(
   const locale = profile?.locale?.trim() || "en-GB";
   const timezone = profile?.timezone?.trim() || null;
   return buildMcpInstructions({
-    today: dayIn(timezone),
+    ...dayInStoredZone(timezone, dayIn),
     locale,
-    timezone: timezone ?? "UTC",
     baseCurrency: profile?.baseCurrency ?? null,
   });
 }
