@@ -90,6 +90,9 @@ describe("import specifier extraction", () => {
 
   test.each([
     ["default and named", 'import a, { b as c } from "./a";', ["./a"]],
+    ["comment before from", 'import a /* c */ from "./a"', ["./a"]],
+    ["dollar identifier", 'import $ from "./a"', ["./a"]],
+    ["Unicode identifier", 'import café from "./a"', ["./a"]],
     ["namespace", 'import * as a from "./a";', ["./a"]],
     ["type-only", 'import type { A } from "./a";\nexport type { B } from "./b";', ["./a", "./b"]],
     ["re-export", 'export * from "./a";\nexport { b } from "./b";', ["./a", "./b"]],
@@ -118,6 +121,7 @@ describe("import specifier extraction", () => {
   test.each([
     ["a later string", "export const a = 1;\nconst text = 'moved from \"./ghost\"';\n"],
     ["a trailing comment", 'export {}; // moved from "./ghost"\n'],
+    ["a default call before a line comment", 'export default foo()\n// moved from "./ghost"\n'],
     ["a string namespace re-export with no from", 'export * as "a-b"\n// moved from "./ghost"\n'],
     ["a default string export", 'export default "a-b"\n// moved from "./ghost"\n'],
     ["repeated unclosed star string aliases", `export ${'* as "a" '.repeat(200)}// no from\n`],
@@ -259,6 +263,49 @@ describe("affected test selection", () => {
         runDbIntegrity: false,
       });
     }
+  });
+
+  test("selects an importer test for a workspace side-effect import", () => {
+    const workspaces = [
+      {
+        name: "@sumdoor/ui",
+        dir: "packages/ui",
+        exports: {
+          "./globals.css": "./src/styles/globals.css",
+          "./read": "./src/read.ts",
+        },
+      },
+      { name: "@sumdoor/dashboard", dir: "apps/dashboard" },
+    ] as const;
+    const files: Record<string, string> = {
+      "packages/ui/src/styles/globals.css": "@import 'tailwindcss';\n",
+      "packages/ui/src/read.ts": "export const read = () => 1;\n",
+      "apps/dashboard/src/app/layout.tsx":
+        'import "@sumdoor/ui/globals.css";\nimport { read } from "@sumdoor/ui/read";\nexport const layout = () => read();\n',
+      "apps/dashboard/src/app/layout.test.ts":
+        'import { layout } from "./layout";\nexport const run = () => layout();\n',
+    };
+    const reverseGraph = buildReverseImportGraph(
+      Object.keys(files),
+      (file) => files[file] ?? "",
+      workspaces,
+    );
+    expect(
+      selectAffectedTests({
+        event: "pull_request",
+        changedFiles: ["packages/ui/src/styles/globals.css"],
+        allTestFiles: ["apps/dashboard/src/app/layout.test.ts"],
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages: workspaces,
+      }),
+    ).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: ["apps/dashboard/src/app/layout.test.ts"],
+      dbFiles: [],
+      runDbIntegrity: false,
+    });
   });
 
   test("maps docs changes to doc invariant tests without running DB shards", () => {
