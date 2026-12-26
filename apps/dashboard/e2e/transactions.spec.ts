@@ -1,3 +1,6 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { enGB, TRANSACTION_STATUSES } from "@sumdoor/i18n";
@@ -13,6 +16,7 @@ const EMPTY = "empty@sumdoor.localhost";
 const MONTH = "from=2026-10-01&to=2026-10-31";
 const THREE_MONTHS = "from=2026-08-01&to=2026-10-31";
 const LIST_DOOR = /\/trpc\/transactions\.list\?/;
+const SCREENS = join(import.meta.dirname, "screens");
 const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
 const LEFT_OUT = leftOutStatus;
@@ -74,6 +78,33 @@ const headersOn = (page: Page) =>
   tableOn(page)
     .locator("th")
     .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("data-column-id")));
+
+async function captureState(page: Page, state: "loading" | "error"): Promise<void> {
+  mkdirSync(SCREENS, { recursive: true });
+  const before = page.viewportSize() ?? { width: 1440, height: 900 };
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((value) => {
+      localStorage.setItem("theme", value);
+      document.documentElement.classList.remove("light", "dark");
+      document.documentElement.classList.add(value);
+      document.documentElement.style.colorScheme = value;
+    }, theme);
+    for (const width of [1440, 390] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.screenshot({
+        path: join(SCREENS, `transactions--state-${state}__${theme}__${width}.png`),
+        animations: "disabled",
+      });
+    }
+  }
+  await page.evaluate(() => {
+    localStorage.setItem("theme", "light");
+    document.documentElement.classList.remove("dark");
+    document.documentElement.classList.add("light");
+    document.documentElement.style.colorScheme = "light";
+  });
+  await page.setViewportSize(before);
+}
 
 const inkOf = (page: Page, text: string, column: string) =>
   cellOf(page, text, column)
@@ -386,9 +417,11 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     });
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(tableOn(page).locator('[data-slot="data-table-skeleton-row"]')).toHaveCount(8);
+    await captureState(page, "loading");
     held.resolve();
     const failed = page.getByRole("alert").filter({ hasText: "The transactions did not load." });
     await expect(failed).toBeVisible({ timeout: 20_000 });
+    await captureState(page, "error");
     await page.unroute(LIST_DOOR);
     await failed.getByRole("button", { name: "Try again" }).click();
     await expect(rowOf(page, "ONLY ROW")).toBeVisible();
