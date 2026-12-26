@@ -10,22 +10,45 @@ const KEY =
   "build-v2-${{ runner.os }}-${{ inputs.turbo-scope }}-${{ hashFiles('bun.lock', 'turbo.json', 'packages/tsconfig/**') }}-${{ github.run_id }}-${{ github.run_attempt }}";
 const RESTORE =
   "build-v2-${{ runner.os }}-${{ inputs.turbo-scope }}-${{ hashFiles('bun.lock', 'turbo.json', 'packages/tsconfig/**') }}-";
+const REQUIRED_PATHS = [".turbo/cache", "packages/ui/node_modules/.cache/storybook"] as const;
 
-function fixture(restoreKeys: string): string {
+type Fixture = {
+  readonly paths?: readonly string[];
+  readonly key?: string;
+  readonly restoreKeys?: readonly string[];
+  readonly includeBuildCache?: boolean;
+};
+
+function fixture(opts: Fixture = {}): string {
+  const paths = opts.paths ?? REQUIRED_PATHS;
+  const key = opts.key ?? KEY;
+  const restoreKeys = opts.restoreKeys ?? [RESTORE];
+  const pathBlock = paths.map((entry) => `          ${entry}`).join("\n");
+  const restoreBlock = restoreKeys.map((entry) => `          ${entry}`).join("\n");
+  const buildCache =
+    opts.includeBuildCache === false
+      ? ""
+      : `    - id: build-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: |
+${pathBlock}
+        key: ${key}
+        restore-keys: |
+${restoreBlock}
+`;
   return `name: fixture
 runs:
   using: composite
   steps:
-    - id: build-cache
+    - id: turbo-cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
-        path: |
-          .turbo/cache
-          packages/ui/node_modules/.cache/storybook
-        key: ${KEY}
+        path: .turbo/cache
+        key: turbo-v1-Linux-
         restore-keys: |
-${restoreKeys}
-`;
+          turbo-v1-Linux-
+${buildCache}`;
 }
 
 describe("CI setup action build cache", () => {
@@ -39,8 +62,100 @@ describe("CI setup action build cache", () => {
     });
   });
 
+  test("[control:S615-NEXT-DASHBOARD] apps/dashboard/.next/cache in build-cache is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          paths: [
+            ".turbo/cache",
+            "apps/dashboard/.next/cache",
+            "packages/ui/node_modules/.cache/storybook",
+          ],
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [
+        `${ACTION}: build-cache must omit apps/*/.next/cache`,
+        `${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`,
+      ],
+    });
+  });
+
+  test("[control:S615-NEXT-BARE] a bare .next/cache path in build-cache is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          paths: [".turbo/cache", ".next/cache", "packages/ui/node_modules/.cache/storybook"],
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [
+        `${ACTION}: build-cache must omit apps/*/.next/cache`,
+        `${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`,
+      ],
+    });
+  });
+
+  test("[control:S615-MISSING-TURBO] a missing .turbo/cache path is rejected", () => {
+    expect(
+      verifyBuildCache(fixture({ paths: ["packages/ui/node_modules/.cache/storybook"] })),
+    ).toEqual({
+      ok: false,
+      violations: [`${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`],
+    });
+  });
+
+  test("[control:S615-MISSING-STORYBOOK] a missing Storybook cache path is rejected", () => {
+    expect(verifyBuildCache(fixture({ paths: [".turbo/cache"] }))).toEqual({
+      ok: false,
+      violations: [`${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`],
+    });
+  });
+
+  test("[control:S615-EXTRA-PATH] an unexpected extra cache path is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          paths: [".turbo/cache", "packages/ui/node_modules/.cache/storybook", "tmp/extra-cache"],
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [`${ACTION}: build-cache must keep .turbo/cache and the Storybook cache`],
+    });
+  });
+
+  test("[control:S615-KEY-V1] a build-v1- key is rejected", () => {
+    expect(
+      verifyBuildCache(
+        fixture({
+          key: "build-v1-${{ runner.os }}-${{ inputs.turbo-scope }}-${{ hashFiles('bun.lock', 'turbo.json', 'packages/tsconfig/**') }}-${{ github.run_id }}-${{ github.run_attempt }}",
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      violations: [
+        `${ACTION}: build-cache key must use build-v2-`,
+        `${ACTION}: build-cache restore-keys must be a prefix of key`,
+      ],
+    });
+  });
+
+  test("[control:S615-RESTORE-V1-FIRST] a first restore-keys line with build-v1- is rejected", () => {
+    expect(verifyBuildCache(fixture({ restoreKeys: ["build-v1-"] }))).toEqual({
+      ok: false,
+      violations: [
+        `${ACTION}: build-cache restore-keys must not use build-v1-`,
+        `${ACTION}: build-cache restore-keys must use build-v2-`,
+        `${ACTION}: build-cache restore-keys must be a prefix of key`,
+      ],
+    });
+  });
+
   test("[control:S615-RESTORE-V1-SECOND] a second restore-keys line with build-v1- is rejected", () => {
-    expect(verifyBuildCache(fixture(`          ${RESTORE}\n          build-v1-`))).toEqual({
+    expect(verifyBuildCache(fixture({ restoreKeys: [RESTORE, "build-v1-"] }))).toEqual({
       ok: false,
       violations: [
         `${ACTION}: build-cache restore-keys must not use build-v1-`,
@@ -51,19 +166,56 @@ describe("CI setup action build cache", () => {
   });
 
   test("[control:S615-RESTORE-PREFIX] a restore-keys line that is not a prefix of key is rejected", () => {
-    expect(verifyBuildCache(fixture("          build-v2-Windows-"))).toEqual({
+    expect(verifyBuildCache(fixture({ restoreKeys: ["build-v2-Windows-"] }))).toEqual({
+      ok: false,
+      violations: [`${ACTION}: build-cache restore-keys must be a prefix of key`],
+    });
+  });
+
+  test("[control:S615-RESTORE-SCOPE] a second restore-keys line with a mismatched scope is rejected", () => {
+    expect(
+      verifyBuildCache(fixture({ restoreKeys: [RESTORE, "build-v2-${{ runner.os }}-other-"] })),
+    ).toEqual({
       ok: false,
       violations: [`${ACTION}: build-cache restore-keys must be a prefix of key`],
     });
   });
 
   test("[control:S615-RESTORE-V2] a restore-keys line that does not start with build-v2- is rejected", () => {
-    expect(verifyBuildCache(fixture("          turbo-v1-Linux-"))).toEqual({
+    expect(verifyBuildCache(fixture({ restoreKeys: ["turbo-v1-Linux-"] }))).toEqual({
       ok: false,
       violations: [
         `${ACTION}: build-cache restore-keys must use build-v2-`,
         `${ACTION}: build-cache restore-keys must be a prefix of key`,
       ],
+    });
+  });
+
+  test("[control:S615-RESTORE-EMPTY] empty restore-keys is rejected", () => {
+    expect(verifyBuildCache(fixture({ restoreKeys: [] }))).toEqual({
+      ok: false,
+      violations: [`${ACTION}: build-cache restore-keys must use build-v2-`],
+    });
+  });
+
+  test("[control:S615-MISSING-RUNS] YAML without runs.steps is rejected", () => {
+    expect(verifyBuildCache("name: fixture\n")).toEqual({
+      ok: false,
+      violations: [`${ACTION}: has no runs.steps`],
+    });
+  });
+
+  test("[control:S615-MISSING-STEP] a missing build-cache step is rejected", () => {
+    expect(verifyBuildCache(fixture({ includeBuildCache: false }))).toEqual({
+      ok: false,
+      violations: [`${ACTION}: has no build-cache step`],
+    });
+  });
+
+  test("[control:S615-INVALID-YAML] invalid YAML is rejected", () => {
+    expect(verifyBuildCache(":\n  - [")).toEqual({
+      ok: false,
+      violations: [`${ACTION}: invalid YAML`],
     });
   });
 });

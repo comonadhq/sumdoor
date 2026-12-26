@@ -3,14 +3,35 @@
   "specs": ["formal/s0-615-ci-build-cache/contract.md"],
   "tests": ["tooling/ci/setup-action.test.ts"],
   "links": [
-    { "criterion": "S615-OMIT-NEXT", "controls": ["S615-BUILD-CACHE"] },
-    { "criterion": "S615-KEEP-TURBO-STORYBOOK", "controls": ["S615-BUILD-CACHE"] },
-    { "criterion": "S615-KEY-V2", "controls": ["S615-BUILD-CACHE"] },
+    {
+      "criterion": "S615-OMIT-NEXT",
+      "controls": ["S615-NEXT-DASHBOARD", "S615-NEXT-BARE"]
+    },
+    {
+      "criterion": "S615-KEEP-TURBO-STORYBOOK",
+      "controls": ["S615-MISSING-TURBO", "S615-MISSING-STORYBOOK", "S615-EXTRA-PATH"]
+    },
+    { "criterion": "S615-KEY-V2", "controls": ["S615-KEY-V1"] },
     {
       "criterion": "S615-RESTORE-KEYS",
-      "controls": ["S615-RESTORE-V1-SECOND", "S615-RESTORE-PREFIX", "S615-RESTORE-V2"]
+      "controls": [
+        "S615-RESTORE-V1-FIRST",
+        "S615-RESTORE-V1-SECOND",
+        "S615-RESTORE-PREFIX",
+        "S615-RESTORE-SCOPE",
+        "S615-RESTORE-V2",
+        "S615-RESTORE-EMPTY"
+      ]
     },
-    { "criterion": "S615-BUILD-CACHE", "controls": ["S615-BUILD-CACHE"] }
+    {
+      "criterion": "S615-BUILD-CACHE",
+      "controls": [
+        "S615-BUILD-CACHE",
+        "S615-MISSING-RUNS",
+        "S615-MISSING-STEP",
+        "S615-INVALID-YAML"
+      ]
+    }
   ],
   "exemptions": []
 }
