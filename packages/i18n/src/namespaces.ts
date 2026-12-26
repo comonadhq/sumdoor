@@ -1,18 +1,18 @@
 import type { Reason } from "@sumdoor/permissions/read";
 
-import auth from "../messages/en-GB/auth.json";
-import categories from "../messages/en-GB/categories.json";
-import commonA from "../messages/en-GB/common/a.json";
-import commonSpine from "../messages/en-GB/common/spine.json";
-import ledger from "../messages/en-GB/ledger.json";
-import onboarding from "../messages/en-GB/onboarding.json";
-import pushSpine from "../messages/en-GB/push/spine.json";
-import settings from "../messages/en-GB/settings.json";
-import shell from "../messages/en-GB/shell.json";
-import statusA from "../messages/en-GB/status/a.json";
-import statusSpine from "../messages/en-GB/status/spine.json";
-import uiA from "../messages/en-GB/ui/a.json";
-import uiSpine from "../messages/en-GB/ui/spine.json";
+import auth from "../messages/en-GB/auth.json" with { type: "json" };
+import categories from "../messages/en-GB/categories.json" with { type: "json" };
+import commonA from "../messages/en-GB/common/a.json" with { type: "json" };
+import commonSpine from "../messages/en-GB/common/spine.json" with { type: "json" };
+import ledger from "../messages/en-GB/ledger.json" with { type: "json" };
+import onboarding from "../messages/en-GB/onboarding.json" with { type: "json" };
+import pushSpine from "../messages/en-GB/push/spine.json" with { type: "json" };
+import settings from "../messages/en-GB/settings.json" with { type: "json" };
+import shell from "../messages/en-GB/shell.json" with { type: "json" };
+import statusA from "../messages/en-GB/status/a.json" with { type: "json" };
+import statusSpine from "../messages/en-GB/status/spine.json" with { type: "json" };
+import uiA from "../messages/en-GB/ui/a.json" with { type: "json" };
+import uiSpine from "../messages/en-GB/ui/spine.json" with { type: "json" };
 
 // Source: ADR 0023 D2; shared namespaces split one file per lane (a | b | c | spine).
 export const SPLIT_NAMESPACES = ["ui", "status", "common", "push"] as const;
