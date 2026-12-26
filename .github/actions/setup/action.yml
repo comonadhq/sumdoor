@@ -1,5 +1,5 @@
 name: Sumdoor CI setup
-description: Install pinned Bun, restore lockfile-keyed node_modules cache, and optionally restore Turborepo and Next.js build caches.
+description: Install pinned Bun, restore lockfile-keyed node_modules cache, and optionally restore Turborepo and Storybook build caches.
 inputs:
   save-deps:
     description: Save the dependency cache on a cache miss
@@ -14,7 +14,7 @@ inputs:
     required: false
     default: "default"
   cache-next:
-    description: Include the Storybook build cache with the Turborepo cache
+    description: Include the Storybook build cache with the Turborepo cache (keeps the input name for callers; omits .next/cache)
     required: false
     default: "false"
 runs:
