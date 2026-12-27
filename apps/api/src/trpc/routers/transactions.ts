@@ -203,7 +203,7 @@ export const transactionsRouter = router({
       afterMutation(ctx, updated.events);
       return updated.result;
     }),
-  split: spaceProcedure
+  split: rowScoped(TRANSACTIONS_SPLIT, spaceOfTransaction)
     .meta({
       rest: {
         method: "POST",
@@ -221,7 +221,6 @@ export const transactionsRouter = router({
       },
       scope: "transactions.write",
     })
-    .input(TRANSACTIONS_SPLIT)
     .output(TRANSACTION_DETAIL)
     .mutation(async ({ ctx, input }) => {
       const written = await splitTransaction(ctx.db, ctx.principal.spaceId, input);
@@ -229,7 +228,7 @@ export const transactionsRouter = router({
       afterMutation(ctx, written.events);
       return written.result;
     }),
-  attach: spaceProcedure
+  attach: rowScoped(TRANSACTIONS_ATTACH, spaceOfTransaction)
     .meta({
       rest: {
         method: "POST",
@@ -247,7 +246,6 @@ export const transactionsRouter = router({
       },
       scope: "transactions.write",
     })
-    .input(TRANSACTIONS_ATTACH)
     .output(ATTACHMENT_RESULT)
     .mutation(async ({ ctx, input }) => {
       const written = await attachTransaction(
@@ -282,7 +280,7 @@ export const transactionsRouter = router({
       afterMutation(ctx, written.events);
       return written.result;
     }),
-  detach: spaceProcedure
+  detach: rowScoped(TRANSACTIONS_DETACH, spaceOfTransaction)
     .meta({
       rest: {
         method: "POST",
@@ -301,7 +299,6 @@ export const transactionsRouter = router({
       },
       scope: "transactions.write",
     })
-    .input(TRANSACTIONS_DETACH)
     .output(ATTACHMENT_RESULT)
     .mutation(async ({ ctx, input }) => {
       const written = await detachTransaction(

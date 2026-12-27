@@ -2727,19 +2727,68 @@ describe("B09/S5", () => {
         }),
       ),
     ).id;
+  test("[control:B09-S5-REFUSE] hidden Transactions and Attachments give the same 403 before confirmation", async () => {
+    const person = await doors.mintPerson("tx-hidden", HOME);
+    try {
+      const bearer = await write(person);
+      const acc = await insertAccount(person, "2026-01-01");
+      const removed = crypto.randomUUID();
+      const id = crypto.randomUUID();
+      const attachmentId = crypto.randomUUID();
+      await inService(async (db) => {
+        await insertTransactions(db, person.spaceId, [
+          posted(acc, id, -100),
+          { ...posted(acc, removed, -300), removedAt: "2026-06-11T00:00:00Z" },
+        ]);
+        await db.insert(attachments).values({
+          spaceId: person.spaceId,
+          transactionId: id,
+          id: attachmentId,
+          kind: "receipt",
+          path: `${person.spaceId}/attachments/${attachmentId}.pdf`,
+        });
+      });
+      const bodies = new Set<string>();
+      const forbidden = async (key: string, procedure: string, input: Input) => {
+        const reply = await doors.call("rest", {
+          bearer: key,
+          procedure,
+          input,
+          requestId: "same-request",
+        });
+        expect(reply).toMatchObject({ status: 403, refusal: { code: "FORBIDDEN" } });
+        if (reply.ok) throw new Error("expected refusal");
+        expect(reply.confirmToken).toBeUndefined();
+        bodies.add(reply.text);
+      };
+      const uploadPath = `${person.spaceId}/uploads/${crypto.randomUUID()}`;
+      for (const target of [crypto.randomUUID(), ids.foreign, removed]) {
+        await forbidden(bearer, "transactions.split", { id: target, splits: [] });
+        await forbidden(bearer, "transactions.attach", { id: target, uploadPath });
+        await forbidden(bearer, "transactions.detach", { id: target, attachmentId });
+      }
+      const own = await write(owner);
+      for (const file of [crypto.randomUUID(), attachmentId]) {
+        await forbidden(own, "transactions.detach", { id: ids.pending, attachmentId: file });
+      }
+      expect(bodies.size).toBe(1);
+      expect(await spaceActivities(person.spaceId, ["transaction_updated"])).toEqual([]);
+    } finally {
+      await person.user.drop();
+    }
+  });
+
   test("[control:B09-S5-SPLIT] I1_splits_sum_to_parent and I13_doors_emit_audit across replacement, override and clear", async () => {
     const person = await doors.mintPerson("tx-splits", HOME);
     try {
       const bearer = await write(person);
       const acc = await insertAccount(person, "2026-01-01");
       const id = crypto.randomUUID();
-      const removed = crypto.randomUUID();
       const rent = await globalCategoryId("rent");
       const foreign = await foreignCategory();
       await inService((db) =>
         insertTransactions(db, person.spaceId, [
           { ...posted(acc, id, -300), categoryId: groceries, splitsStale: true, status: "pending" },
-          { ...posted(acc, removed, -300), removedAt: "2026-06-11T00:00:00Z" },
         ]),
       );
       const original = await detailOnEveryDoor(bearer, id);
@@ -2758,11 +2807,6 @@ describe("B09/S5", () => {
       ]) {
         const reply = await doors.call("rest", { bearer, procedure, input: { id, splits } });
         expect(reply).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
-      }
-      for (const target of [crypto.randomUUID(), ids.foreign, removed]) {
-        expect(
-          await doors.call("rest", { bearer, procedure, input: { id: target, splits: [] } }),
-        ).toMatchObject({ status: 404, refusal: { code: "NOT_FOUND" } });
       }
       const own = await write(owner);
       expect(

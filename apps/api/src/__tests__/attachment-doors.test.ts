@@ -215,8 +215,8 @@ test("[control:B09-S5-VAULT] signed-in owner upload, metadata stripping, isolati
   expect(await exists(path)).toBe(false);
   expect(await readAll()).toEqual(initial);
   expect(await doors.call("rest", call)).toMatchObject({
-    status: 404,
-    refusal: { code: "NOT_FOUND" },
+    status: 403,
+    refusal: { code: "FORBIDDEN" },
   });
   const removed = await audit();
   expect(removed).toHaveLength(before + 2);
@@ -247,8 +247,8 @@ test("[control:B09-S5-REJECT] invalid files are removed, foreign and unrelated p
     refusal: { code: "BAD_REQUEST" },
   });
   expect(await attach(good, { id: crypto.randomUUID() })).toMatchObject({
-    status: 404,
-    refusal: { code: "NOT_FOUND" },
+    status: 403,
+    refusal: { code: "FORBIDDEN" },
   });
   expect(await exists(good)).toBe(true);
   expect(await exists(foreign)).toBe(true);

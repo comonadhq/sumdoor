@@ -843,7 +843,7 @@ async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits:
       ),
     })),
   );
-  if (!saved) return refused({ code: "NOT_FOUND" });
+  if (!saved) return refused({ code: "FORBIDDEN" });
   return { ok: true as const, events: saved.events };
 }
 
@@ -853,7 +853,7 @@ export async function splitTransaction(
   { id, splits }: z.output<typeof TRANSACTIONS_SPLIT>,
 ) {
   const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
-  if (!locked.ok) return refused({ code: "NOT_FOUND" });
+  if (!locked.ok) return refused({ code: "FORBIDDEN" });
   const [row] = locked.rows;
   if (row.amountMinor === null)
     return refused({ code: "CONFLICT", reason: "amount_not_available" });
@@ -875,11 +875,11 @@ export async function splitTransaction(
       actor: "system",
       patch: { splitsStale: false },
     });
-    if (!fresh.ok) return refused({ code: "NOT_FOUND" });
+    if (!fresh.ok) return refused({ code: "FORBIDDEN" });
     events.push(...fresh.events);
   }
   const result = await getTransaction(db, spaceId, row.id);
-  if (!result) return refused({ code: "NOT_FOUND" });
+  if (!result) return refused({ code: "FORBIDDEN" });
   return {
     ok: true as const,
     result,

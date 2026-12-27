@@ -93,7 +93,7 @@ export async function attachTransaction(
   });
   if (!childOf(uploadPath, `${spaceId}/uploads/`)) return invalidPath;
   const parent = await lockVisibleTransactionsByIds(db, spaceId, [transactionId]);
-  if (!parent.ok) return refused({ code: "NOT_FOUND" });
+  if (!parent.ok) return refused({ code: "FORBIDDEN" });
   const storage = attachmentStorage();
   if (!storage) return refused({ code: "SERVICE_UNAVAILABLE" });
   const bytes = await storage.read(uploadPath);
@@ -129,11 +129,11 @@ export async function detachTransaction(
   confirm: (effect: string) => void,
 ) {
   const parent = await lockVisibleTransactionsByIds(db, spaceId, [id]);
-  if (!parent.ok) return refused({ code: "NOT_FOUND" });
+  if (!parent.ok) return refused({ code: "FORBIDDEN" });
   const [row] = parent.rows;
   const file = await getAttachmentById(db, spaceId, attachmentId, { lock: true });
   if (!file || file.transactionId !== row.id || !childOf(file.path, `${spaceId}/attachments/`))
-    return refused({ code: "NOT_FOUND" });
+    return refused({ code: "FORBIDDEN" });
   const storage = attachmentStorage();
   if (!storage) return refused({ code: "SERVICE_UNAVAILABLE" });
   confirm(
