@@ -7,6 +7,8 @@ import { buildExport, EXPORT_INPUT, selectExport } from "../../services/ledger/e
 import { EXPORT_PROCEDURE, EXPORT_RESULT } from "../../services/ledger/export-contract";
 import { internalProcedure, router, spaceProcedure } from "../init";
 
+const BUILD = z.strictObject({ exportId: z.uuid() });
+
 export const exportRouter = router({
   transactions: spaceProcedure
     .meta({
@@ -43,23 +45,16 @@ export const exportRouter = router({
       );
       return { jobId };
     }),
-});
-
-const BUILD = z.strictObject({ exportId: z.uuid() });
-
-export const internalRouter = router({
-  export: router({
-    build: internalProcedure
-      .input(BUILD)
-      .output(EXPORT_RESULT)
-      .mutation(({ ctx, input, signal }) => buildExport(ctx.db, input.exportId, signal)),
-  }),
+  build: internalProcedure
+    .input(BUILD)
+    .output(EXPORT_RESULT)
+    .mutation(({ ctx, input, signal }) => buildExport(ctx.db, input.exportId, signal)),
 });
 
 export async function callInline(database: Database, procedure: string, input: unknown) {
   if (procedure !== EXPORT_PROCEDURE) throw new Error("Unknown job procedure");
   const key = crypto.randomUUID();
-  const caller = internalRouter.createCaller({
+  const caller = exportRouter.createCaller({
     database,
     requestId: crypto.randomUUID(),
     entryDoor: "trpc",
@@ -69,5 +64,5 @@ export async function callInline(database: Database, procedure: string, input: u
     encryptionKey: undefined,
     evictCredential: () => {},
   });
-  return caller.export.build(BUILD.parse(input));
+  return caller.build(BUILD.parse(input));
 }

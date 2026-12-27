@@ -17,6 +17,7 @@ import { EXPORT_INPUT, selectExport } from "../services/ledger/export";
 import { vault } from "../services/ledger/export-storage";
 import { JOB_STATUS } from "../services/ledger/job-status";
 import { run } from "../services/ledger/jobs/export";
+import { router } from "../trpc/init";
 import { appRouter } from "../trpc/routers/_app";
 import { callInline } from "../trpc/routers/export";
 import {
@@ -400,6 +401,16 @@ test("[control:B09-S7-NOTICE] a committed request writes one audit and a replay 
       undo: null,
     },
   ]);
+});
+
+test("an app without the export router has no export.build procedure", async () => {
+  const app = createApp({ database, router: router({}), env: {} });
+  const response = await app.request("/trpc/export.build", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ json: { exportId: activeId } }),
+  });
+  expect(response.status).toBe(404);
 });
 
 test("[control:B09-S7-RUN] a running job replaces an incomplete zip, skips hidden rows and stops after completion", async () => {

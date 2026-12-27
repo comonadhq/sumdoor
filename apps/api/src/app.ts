@@ -19,10 +19,8 @@ import { mcpRouter } from "./rest/routers/mcp";
 import { oauthRouter } from "./rest/routers/oauth";
 import { wellKnownRouter } from "./rest/routers/well-known";
 import { createHealthRouter } from "./routes/health";
-import { EXPORT_PROCEDURE } from "./services/ledger/export-contract";
 import { createContext } from "./trpc/context";
 import type { LadderRouter } from "./trpc/init";
-import { internalRouter } from "./trpc/routers/export";
 
 type AppEnv = Parameters<typeof apiCors>[0] &
   Parameters<typeof jwksFrom>[0] &
@@ -129,7 +127,7 @@ export function createApp(deps: {
       fetchRequestHandler({
         endpoint: "/trpc",
         req: c.req.raw,
-        router: c.req.path === `/trpc/${EXPORT_PROCEDURE}` ? internalRouter : router,
+        router,
         allowBatching: false,
         allowMethodOverride: true,
         createContext: () =>
