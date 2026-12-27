@@ -1963,6 +1963,13 @@ function isImportMeta(node: unknown): boolean {
 function loaderContainer(node: AstNode, index: ServiceBindings) {
   if (node.type === "MetaProperty" && isImportMeta(node)) return "meta";
   if (node.type !== "Identifier" && node.type !== "MemberExpression") return null;
+  if (node.type === "Identifier" && node.name === "arguments") {
+    if (!index.isUnshadowed(node, "arguments")) return null;
+    for (let at = index.parents.get(node); at; at = index.parents.get(at)) {
+      if (at.type === "FunctionDeclaration" || at.type === "FunctionExpression") return null;
+    }
+    return "arguments";
+  }
   if (node.type === "Identifier" && (node.name === "module" || node.name === "require"))
     return index.isUnshadowed(node, node.name) ? node.name : null;
   const path = rawMemberPath(node);
@@ -2002,8 +2009,8 @@ function markDirectLoaderRead(
   const source = unwrapExpression(member ? node.object : (node.init ?? node.right));
   if (!isNode(source)) return;
   const container = loaderContainer(source, index);
-  if (!container || container === "require" || (container === "module" && !direct.has(node)))
-    return;
+  if (!container || container === "require" || container === "arguments") return;
+  if (container === "module" && !direct.has(node)) return;
   const safeKey = (key: string | null) => {
     if (key === null || key === "require") return false;
     if (container === "meta") return true;
@@ -3095,7 +3102,29 @@ export const refs = [leak, x, y];`,
   });
 
   test("[control:S551-LOADERS] database loaders must expose a direct import path", () => {
-    for (const name of ["require", "process", "globalThis", "global"]) {
+    const wrapper = plantFiles("sumdoor-boundary-arguments-", {
+      "ledger/arrow.cjs": 'exports.spaces = (() => arguments[2])().require("@sumdoor/db").spaces;',
+      "ledger/destructure.cjs": 'const { 1: load } = arguments; load("@sumdoor/db").spaces;',
+      "ledger/module.cjs": 'exports.spaces = arguments[2].require("@sumdoor/db").spaces;',
+      "ledger/require.cjs": 'exports.spaces = arguments[1]("@sumdoor/db").spaces;',
+      "ledger/string.cjs": 'arguments["1"]("@sumdoor/db").spaces;',
+      "ledger/local.cjs": `
+        function f() { return arguments; }
+        class Example { m() { return arguments; } }
+        const obj = { m() { return () => arguments[2]; } };
+        const read = function () { return arguments[1]; };
+        const shadow = (arguments) => arguments[2];
+        { const arguments = local; use(arguments); }`,
+    });
+    expect(crossContextReport(wrapper).breaches).toEqual([
+      "ledger/arrow.cjs: a computed import path hides its context",
+      "ledger/destructure.cjs: a computed import path hides its context",
+      "ledger/module.cjs: a computed import path hides its context",
+      "ledger/require.cjs: a computed import path hides its context",
+      "ledger/string.cjs: a computed import path hides its context",
+    ]);
+
+    for (const name of ["require", "process", "globalThis", "global", "arguments"]) {
       const use = `const loader = ${name};`;
       const globals = plantFiles("sumdoor-boundary-globals-", {
         "ledger/conditional.cjs": `if (false) function ${name}() {} ${use}`,
