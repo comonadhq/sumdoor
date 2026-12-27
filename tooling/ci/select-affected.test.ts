@@ -319,17 +319,19 @@ describe("affected test selection", () => {
       }
     }
 
-    const dockerVerdict = selectAffectedTests({
-      event: "pull_request",
-      changedFiles: ["apps/api/Dockerfile"],
-      allTestFiles,
-      fullRunGlobs: FULL_GLOBS,
-      reverseGraph,
-      workspacePackages,
-    });
-    expect(dockerVerdict.mode).toBe("affected");
-    if (dockerVerdict.mode === "affected") {
-      expect(dockerVerdict.unitFiles).toContain("tooling/ci/deploy-filters.test.ts");
+    for (const deployInput of ["apps/api/Dockerfile", "apps/api/src/services/fx/jobs/daily.ts"]) {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [deployInput],
+        allTestFiles,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages,
+      });
+      expect(verdict.mode).toBe("affected");
+      if (verdict.mode === "affected") {
+        expect(verdict.unitFiles).toContain("tooling/ci/deploy-filters.test.ts");
+      }
     }
 
     const certVerdict = selectAffectedTests({

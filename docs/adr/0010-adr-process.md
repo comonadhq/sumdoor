@@ -440,6 +440,31 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-invariants-seed/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `verifyPinnedDay` maps `PinnedDaySources` to `PinnedDayVerdict` without I/O effects.
+> `tooling/ci/pinned-day.test.ts` is its compiled typed witness.
+> The selected model is `formal/t31-today-clock/PinnedDay.tla` with `formal/t31-today-clock/PinnedDay.cfg`, checking `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `formal/t31-today-clock/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-25, S0 — Lane A status catalogue exemption for `excluded`.**
+> Source: #612 and `formal/s0-612-excluded-status/contract.md`.
+> `parseRules` maps glossary text to `Rule[]` without effects.
+> `checkForbiddenWords` maps `Docs` to ordered findings without effects.
+> `tooling/docs-check.test.ts` is their compiled typed witness.
+> The selected model is `formal/s0-612-excluded-status/ExcludedStatus.tla` with `formal/s0-612-excluded-status/ExcludedStatus.cfg`, checking `StatusAExcludedPasses`, `OtherCatalogueExcludedFails`, `DocsExcludedFails`, and `StatusAInternalFails`.
+> `formal/s0-612-excluded-status/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-25, S0 — CI setup action omits cross-branch `.next/cache`.**
+> Source: #615 and `formal/s0-615-ci-build-cache/contract.md`.
+> `verifyBuildCache` maps setup action YAML to `BuildCacheVerdict` without I/O effects.
+> `tooling/ci/setup-action.test.ts` is its compiled typed witness.
+> The selected model is `formal/s0-615-ci-build-cache/BuildCache.tla` with `formal/s0-615-ci-build-cache/BuildCache.cfg`, checking `AdmittedBuildCacheIsSafe`, `NextCacheNeverAdmitted`, `OldKeyNeverAdmitted`, and `RestoreKeysNeverAdmitted`.
+> `formal/s0-615-ci-build-cache/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -684,6 +709,25 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > The replay of `seed/lanes/a.sql` corresponds to `RunSeed`, and preserves `ReplayKeepsStoredRows`.
 > `formal/b07-invariants-seed/InvariantsSeed.tla`, `formal/b07-invariants-seed/InvariantsSeed.cfg`, and `formal/b07-invariants-seed/spec-drift.json` record the finite correspondence and controls.
 > `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `createToday` corresponds to `AnswerPinned`, `RefuseMalformedPin`, `IgnorePin`, and `AnswerFromClock`, and preserves `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `verifyPinnedDay` holds the pins of `.env.example`, `.github/workflows/check.yml`, and `.github/workflows/production.yml` equal to `SEEDED_TODAY`.
+> `formal/t31-today-clock/PinnedDay.tla`, `formal/t31-today-clock/PinnedDay.cfg`, and `formal/t31-today-clock/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, S0 — Lane A status catalogue exemption for `excluded`.**
+> Source: #612 and `formal/s0-612-excluded-status/contract.md`.
+> `checkForbiddenWords` corresponds to `Check`, and preserves `StatusAExcludedPasses`, `OtherCatalogueExcludedFails`, `DocsExcludedFails`, and `StatusAInternalFails`.
+> `formal/s0-612-excluded-status/ExcludedStatus.tla`, `formal/s0-612-excluded-status/ExcludedStatus.cfg`, and `formal/s0-612-excluded-status/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, S0 — CI setup action omits cross-branch `.next/cache`.**
+> Source: #615 and `formal/s0-615-ci-build-cache/contract.md`.
+> `verifyBuildCache` corresponds to `AdmitSafeBuildCache`, `RejectNextCache`, `RejectOldKey`, `RejectBadRestoreKeys`, and `RejectDroppedCache`, and preserves `AdmittedBuildCacheIsSafe`, `NextCacheNeverAdmitted`, `OldKeyNeverAdmitted`, and `RestoreKeysNeverAdmitted`.
+> `formal/s0-615-ci-build-cache/BuildCache.tla`, `formal/s0-615-ci-build-cache/BuildCache.cfg`, and `formal/s0-615-ci-build-cache/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
