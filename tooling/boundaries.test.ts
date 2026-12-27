@@ -1701,10 +1701,12 @@ const LEXICAL_SCOPES = new Set([
   "SwitchStatement",
 ]);
 
-function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] {
+type BindingKind = "local" | "exported" | "ambient" | "type";
+
+function collectServiceBindings(program: unknown) {
   const parents = new Map<AstNode, AstNode>();
   const references = new Map<string, AstNode[]>();
-  const bindings = new Map<AstNode, Set<string>>();
+  const bindings = new Map<AstNode, Map<string, BindingKind>>();
 
   function declarationScope(node: AstNode, hoist = false) {
     for (let at = parents.get(node); at; at = parents.get(at)) {
@@ -1719,26 +1721,21 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
     }
   }
 
-  const externalBindings = new Map<AstNode, Set<string>>();
-  function bind(scope: AstNode | undefined, pattern: unknown, external = false) {
+  function bind(scope: AstNode | undefined, pattern: unknown, kind: BindingKind = "local") {
     if (!scope || !isNode(pattern)) return;
     if (pattern.type === "ObjectPattern" && Array.isArray(pattern.properties)) {
       for (const prop of pattern.properties) {
-        if (isNode(prop))
-          bind(scope, prop.type === "Property" ? prop.value : prop.argument, external);
+        if (isNode(prop)) bind(scope, prop.type === "Property" ? prop.value : prop.argument, kind);
       }
     } else if (pattern.type === "ArrayPattern" && Array.isArray(pattern.elements)) {
-      for (const element of pattern.elements) bind(scope, element, external);
-    } else if (pattern.type === "AssignmentPattern") bind(scope, pattern.left, external);
-    else if (pattern.type === "RestElement") bind(scope, pattern.argument, external);
-    else if (pattern.type === "TSParameterProperty") bind(scope, pattern.parameter, external);
+      for (const element of pattern.elements) bind(scope, element, kind);
+    } else if (pattern.type === "AssignmentPattern") bind(scope, pattern.left, kind);
+    else if (pattern.type === "RestElement") bind(scope, pattern.argument, kind);
+    else if (pattern.type === "TSParameterProperty") bind(scope, pattern.parameter, kind);
     else if (typeof pattern.name === "string") {
-      const names = bindings.get(scope) ?? new Set<string>();
-      bindings.set(scope, names.add(pattern.name));
-      if (external) {
-        const exposed = externalBindings.get(scope) ?? new Set<string>();
-        externalBindings.set(scope, exposed.add(pattern.name));
-      }
+      const names = bindings.get(scope) ?? new Map<string, BindingKind>();
+      if (names.get(pattern.name) !== "exported") names.set(pattern.name, kind);
+      bindings.set(scope, names);
     }
   }
 
@@ -1750,7 +1747,11 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
       bind(
         declarationScope(node, parent.kind === "var"),
         node.id,
-        parent.declare === true || parents.get(parent)?.type === "ExportNamedDeclaration",
+        parent.declare === true
+          ? "ambient"
+          : parents.get(parent)?.type === "ExportNamedDeclaration"
+            ? "exported"
+            : "local",
       );
     if (node.type === "CatchClause") bind(node, node.param);
     if (Array.isArray(node.params)) for (const param of node.params) bind(node, param);
@@ -1760,8 +1761,17 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
       node.type === "FunctionDeclaration" ||
       node.type === "TSImportEqualsDeclaration"
     )
-      bind(declarationScope(node), node.id, node.declare === true);
-    if (parent.type === "ImportDeclaration") bind(declarationScope(node), node.local);
+      bind(
+        declarationScope(node),
+        node.id,
+        node.declare === true ? "ambient" : node.importKind === "type" ? "type" : "local",
+      );
+    if (parent.type === "ImportDeclaration")
+      bind(
+        declarationScope(node),
+        node.local,
+        parent.importKind === "type" || node.importKind === "type" ? "type" : "local",
+      );
 
     if (node.type !== "Identifier" || typeof node.name !== "string") return;
     if (parent.type === "AssignmentExpression" && parent.operator === "=" && parentKey === "left")
@@ -1787,6 +1797,21 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
     }
   }
 
+  function isCommonJsModule(node: AstNode) {
+    if (node.type !== "Identifier" || node.name !== "module") return false;
+    const scope = scopeOf(node, "module");
+    if (!scope) return true;
+    const kind = bindings.get(scope)?.get("module");
+    return kind === "ambient" || kind === "type";
+  }
+
+  return { parents, references, bindings, scopeOf, isCommonJsModule };
+}
+
+type ServiceBindings = ReturnType<typeof collectServiceBindings>;
+
+function namespaceMembers(index: ServiceBindings, origin: AstNode): (string | null)[] {
+  const { parents, references, bindings, scopeOf } = index;
   const seen = new Set<AstNode>();
   function follow(binding: AstNode): (string | null)[] {
     if (seen.has(binding)) return [];
@@ -1799,7 +1824,9 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
     const name = identifierName(binding);
     if (name === null) return [null];
     const scope = scopeOf(binding, name);
-    if (!scope || externalBindings.get(scope)?.has(name)) return [null];
+    if (!scope) return [null];
+    const kind = bindings.get(scope)?.get(name);
+    if (kind === "exported" || kind === "ambient") return [null];
     return (references.get(name) ?? []).flatMap((use) =>
       scopeOf(use, name) === scope ? inspect(use) : [],
     );
@@ -1842,14 +1869,14 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
   return inspect(origin);
 }
 
-function importedMembers(program: unknown, node: AstNode): (string | null)[] {
+function importedMembers(index: ServiceBindings, node: AstNode): (string | null)[] {
   if (node.type === "ImportDeclaration" || node.type === "ExportNamedDeclaration") {
     if (!Array.isArray(node.specifiers)) return [null];
     return node.specifiers
       .filter(isNode)
       .flatMap((spec) =>
         spec.type === "ImportNamespaceSpecifier"
-          ? namespaceMembers(program, spec)
+          ? namespaceMembers(index, spec)
           : spec.type === "ImportDefaultSpecifier"
             ? ["default"]
             : [propertyName(spec.imported ?? spec.local, false)],
@@ -1861,7 +1888,7 @@ function importedMembers(program: unknown, node: AstNode): (string | null)[] {
     return [identifierName(name)];
   }
   if (node.type === "ExportAllDeclaration") return [null];
-  return namespaceMembers(program, node);
+  return namespaceMembers(index, node);
 }
 
 interface DatabaseTarget {
@@ -1869,13 +1896,13 @@ interface DatabaseTarget {
   readonly owner: DatabaseOwner | undefined;
 }
 
-function databaseTargets(program: unknown, node: AstNode, module: string): DatabaseTarget[] {
+function databaseTargets(index: ServiceBindings, node: AstNode, module: string): DatabaseTarget[] {
   if (module.startsWith("queries/")) return [{ name: module, owner: QUERY_OWNERS.get(module) }];
   if (SHARED_MODULES.has(module) || module === "supabase-ca" || module.startsWith("types/"))
     return [];
   const leaf = DATABASE.tables.get(module);
   if (module !== "" && module !== "schema" && !leaf) return [{ name: module, owner: undefined }];
-  const members = importedMembers(program, node);
+  const members = importedMembers(index, node);
   const names = leaf && (members.length === 0 || members.includes(null)) ? leaf : members;
   return names.flatMap((name) => {
     if (name && !TABLE_OWNERS.has(name) && module === "" && DATABASE.shared.has(name)) return [];
@@ -1908,15 +1935,22 @@ function isImportMeta(node: unknown): boolean {
   );
 }
 
-function isMetaRequire(node: AstNode): boolean {
+function isDirectRequire(node: AstNode, index: ServiceBindings): boolean {
+  if (identifierName(node) === "require") return true;
+  if (
+    node.type !== "MemberExpression" ||
+    propertyName(node.property, node.computed === true) !== "require"
+  )
+    return false;
+  const object = unwrapExpression(node.object);
   return (
-    node.type === "MemberExpression" &&
-    isImportMeta(node.object) &&
-    propertyName(node.property, node.computed === true) === "require"
+    isImportMeta(object) ||
+    (node.computed !== true && isNode(object) && index.isCommonJsModule(object))
   );
 }
 
-function loaderContainer(node: AstNode) {
+function loaderContainer(node: AstNode, index: ServiceBindings) {
+  if (index.isCommonJsModule(node)) return "module";
   if (node.type === "MetaProperty" && isImportMeta(node)) return "meta";
   if (node.type !== "Identifier" && node.type !== "MemberExpression") return null;
   const path = rawMemberPath(node);
@@ -1926,7 +1960,12 @@ function loaderContainer(node: AstNode) {
   return name === "process" ? "process" : null;
 }
 
-function markDirectLoaderRead(node: AstNode, context: WalkContext, direct: Set<AstNode>) {
+function markDirectLoaderRead(
+  node: AstNode,
+  context: WalkContext,
+  direct: Set<AstNode>,
+  index: ServiceBindings,
+) {
   const member = node.type === "MemberExpression";
   const assignment =
     node.type === "AssignmentExpression" && context.parent?.type === "ExpressionStatement";
@@ -1934,8 +1973,8 @@ function markDirectLoaderRead(node: AstNode, context: WalkContext, direct: Set<A
   if (!member && (!isNode(pattern) || pattern.type !== "ObjectPattern")) return;
   const source = unwrapExpression(member ? node.object : (node.init ?? node.right));
   if (!isNode(source)) return;
-  const container = loaderContainer(source);
-  if (!container) return;
+  const container = loaderContainer(source, index);
+  if (!container || (container === "module" && !direct.has(node))) return;
   const safeKey = (key: string | null) => {
     if (key === null || key === "require") return false;
     if (container === "meta") return true;
@@ -1971,10 +2010,15 @@ function exposesLoader(node: AstNode, specifier: string | null): boolean {
   });
 }
 
-function moduleSpecifierNode(node: AstNode, context: WalkContext, direct: Set<AstNode>): unknown {
-  markDirectLoaderRead(node, context, direct);
+function moduleSpecifierNode(
+  node: AstNode,
+  context: WalkContext,
+  direct: Set<AstNode>,
+  index: ServiceBindings,
+): unknown {
+  markDirectLoaderRead(node, context, direct, index);
   if (!direct.has(node) && (node.type !== "Identifier" || isValueIdentifierReference(context))) {
-    if (loaderContainer(node) || (node.type === "Identifier" && node.name === "require"))
+    if (loaderContainer(node, index) || (node.type === "Identifier" && node.name === "require"))
       return null;
   }
   switch (node.type) {
@@ -1989,8 +2033,7 @@ function moduleSpecifierNode(node: AstNode, context: WalkContext, direct: Set<As
       return node.expression;
     case "CallExpression": {
       const callee = unwrapExpression(node.callee);
-      if (!isNode(callee) || (identifierName(callee) !== "require" && !isMetaRequire(callee)))
-        return undefined;
+      if (!isNode(callee) || !isDirectRequire(callee, index)) return undefined;
       direct.add(callee);
       return Array.isArray(node.arguments) ? (node.arguments[0] ?? null) : null;
     }
@@ -2020,9 +2063,10 @@ export function collectServiceImports(servicesDir: string): ServiceImport[] {
     const parsed = parseModule(filePath, readFileSync(filePath, "utf8"));
     if (parsed.errors.length > 0) throw new Error(`${file}: failed to parse service file`);
     const program = parsed.program;
+    const index = collectServiceBindings(program);
     const direct = new Set<AstNode>();
     walkAst(program, (node, context) => {
-      const source = moduleSpecifierNode(node, context, direct);
+      const source = moduleSpecifierNode(node, context, direct, index);
       if (source === undefined) return;
       const literal = stringLiteralValue(source);
       const specifier = exposesLoader(node, literal) ? null : literal;
@@ -2033,7 +2077,7 @@ export function collectServiceImports(servicesDir: string): ServiceImport[] {
         imports.push(edge);
         return;
       }
-      for (const database of databaseTargets(program, node, module)) {
+      for (const database of databaseTargets(index, node, module)) {
         imports.push({ ...edge, database });
       }
     });
@@ -3008,6 +3052,44 @@ export const refs = [leak, x, y];`,
   });
 
   test("[control:S551-LOADERS] database loaders must expose a direct import path", () => {
+    const commonJs = plantFiles("sumdoor-boundary-commonjs-", {
+      "ledger/alias.js": 'const m = module; exports.spaces = m.require("@sumdoor/db").spaces;',
+      "ledger/ambient.ts": 'declare const module: any; module.require("@sumdoor/db").spaces;',
+      "ledger/bracket.cjs": 'module["require"]("@sumdoor/db").spaces;',
+      "ledger/children.cjs": "use(module.children);",
+      "ledger/destructure.cts": 'const { require: r } = module; r("@sumdoor/db").spaces;',
+      "ledger/direct.cjs": 'exports.spaces = module.require("@sumdoor/db").spaces;',
+      "ledger/dynamic.cts": "module.require(path).spaces;",
+      "ledger/escape.cjs": "use(module);",
+      "ledger/export.cts": 'module.exports = { spaces: module.require("@sumdoor/db").spaces };',
+      "ledger/helper.mjs": 'import { spaces } from "@sumdoor/db";',
+      "ledger/helper.mts": 'import type { spaces } from "@sumdoor/db";',
+      "ledger/local.cts": `
+        function read(module: any) { return module.require("@sumdoor/db").spaces; }
+        { const module = local; use(module); module["require"](path); }
+        module.require("@sumdoor/db").accounts;
+        const obj = { module: local }; use(obj.module);`,
+      "ledger/shadow.ts": 'import module from "./local"; module.require(path);',
+      "ledger/types.ts": 'import type module from "./local"; module.require("@sumdoor/db").spaces;',
+      "ledger/wrapped.cts": '((module as any).require)("@sumdoor/db").spaces;',
+    });
+    expect(crossContextReport(commonJs).breaches).toEqual([
+      "ledger/alias.js: a computed import path hides its context",
+      "ledger/ambient.ts: Ledger imports spaces of Access",
+      "ledger/bracket.cjs: a computed import path hides its context",
+      "ledger/children.cjs: a computed import path hides its context",
+      "ledger/destructure.cts: a computed import path hides its context",
+      "ledger/direct.cjs: Ledger imports spaces of Access",
+      "ledger/dynamic.cts: a computed import path hides its context",
+      "ledger/escape.cjs: a computed import path hides its context",
+      "ledger/export.cts: a computed import path hides its context",
+      "ledger/export.cts: Ledger imports spaces of Access",
+      "ledger/helper.mjs: Ledger imports spaces of Access",
+      "ledger/helper.mts: Ledger imports spaces of Access",
+      "ledger/types.ts: Ledger imports spaces of Access",
+      "ledger/wrapped.cts: Ledger imports spaces of Access",
+    ]);
+
     const load = '("node:module").createRequire(import.meta.url)("@sumdoor/db").spaces;';
     const planted = plantFiles("sumdoor-boundary-loaders-", {
       "ledger/a.ts": '(import.meta as any).require("@sumdoor/db").spaces;',
