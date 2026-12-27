@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./fingerprint": "./src/fingerprint.ts",
+    "./fx": "./src/fx/index.ts",
     "./money": "./src/money/index.ts"
   },
   "scripts": {

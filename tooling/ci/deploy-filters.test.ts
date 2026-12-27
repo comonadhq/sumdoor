@@ -195,6 +195,7 @@ describe("production deploy pipeline graph and caching", () => {
       ok: false,
       violations: [
         "trigger filter misses bundled file apps/api/src/api/roles.ts",
+        "trigger filter misses bundled file apps/api/src/api/sqlstate.ts",
         "trigger filter misses bundled file apps/api/src/api/today.ts",
       ],
     });

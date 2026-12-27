@@ -25,7 +25,7 @@ const SPINE_TASK_DESCRIPTORS = {
     id: "fx.daily",
     payload: TASK_PAYLOADS["fx.daily"],
     routed: true,
-    transactionMode: "ambient",
+    transactionMode: "explicit",
     usesDb: true,
   },
 } as const;

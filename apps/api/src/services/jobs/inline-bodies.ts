@@ -22,8 +22,8 @@ type TypedInlineBody<Id extends TaskId> =
 /* ═══ Spine (stack lane ops) — ADR 0005 D1 ═══════════════════════════════════════════════════ */
 const SPINE_INLINE_BODIES = {
   "fx.daily": {
-    transactionMode: "ambient",
-    run: (payload: unknown, ctx: AmbientJobContext) =>
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
       runFxDaily(TASK_PAYLOADS["fx.daily"].parse(payload), ctx),
   },
 } as const;

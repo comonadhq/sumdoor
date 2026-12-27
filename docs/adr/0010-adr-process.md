@@ -220,7 +220,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 > **Note 2026-11-25, B04/S3 + T30 — Trigger jobs model, fx_rates, inline fx.daily, and explicit-transaction binding.**
 > Source: B04/S3, #192, #301 and `formal/b04-jobs/contract.md`.
 > `resolveDispatchMode`, `inspectPayloadSchema`, `isCronEnabled`, and `buildFxDailyRows` map task descriptors, Zod schemas, cron env flags, and ECB rate publications to validated dispatch modes, diagnostics, booleans, and `fx_rates` insert rows without I/O effects.
-> `apps/api/src/services/jobs/dispatch.test.ts`, `packages/jobs/src/payloads.test.ts`, `apps/jobs/src/gated-cron.test.ts`, `apps/jobs/src/queues.test.ts`, and `apps/api/src/services/fx/jobs/daily.test.ts` are their compiled typed witnesses.
+> `apps/api/src/services/jobs/dispatch.test.ts`, `packages/jobs/src/payloads.test.ts`, `apps/jobs/src/gated-cron.test.ts`, `apps/jobs/src/queues.test.ts`, and `apps/api/src/services/fx/__tests__/fx.daily.test.ts` are their compiled typed witnesses.
 > The selected model is `formal/b04-jobs/JobsDispatch.tla` with `formal/b04-jobs/JobsDispatch.cfg`, checking `NoInlineRoutedInProdWithoutKey`, `NoCallApiInsideExplicitTx`, `NoDispatchBeforeCommit`, `CronRunsOnlyWhenExactTrue`, and `DbLimitBounded`.
 > `formal/b04-jobs/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
@@ -527,6 +527,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/t39-storage-ci/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B12/S1 — The history of FX rates.**
+> Source: B12/S1, #340 and `formal/b12-fx-rates-history/contract.md`.
+> `rateDaysToWrite` maps `Publication` lists, the date of a run and a start date for each currency to `RateDay` lists without I/O effects. It replaces `buildFxDailyRows` of B04/S3.
+> `packages/ledger/src/fx/fx.test.ts` is its compiled typed witness.
+> The selected model is `formal/b12-fx-rates-history/FxRatesHistory.tla` with `formal/b12-fx-rates-history/FxRatesHistory.cfg`, checking `LoadReachesEachCurrency`, `WholeHistoryHasNoGap`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-rates-history/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -827,6 +835,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `verifyStorageApi` corresponds to `StartStack`, `ResetDatabase`, `ConfirmStorage`, `RefuseStorage`, `RunTests`, and `FinishJob`, and preserves `GreenJobHadStorage` and `FailedSetupNeverGreen` across `.github/actions/setup-supabase/action.yml`, `.github/workflows/check.yml`, and `.github/workflows/production.yml`.
 > `formal/t39-storage-ci/StorageCi.tla`, `formal/t39-storage-ci/StorageCi.cfg`, and `formal/t39-storage-ci/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B12/S1 — The history of FX rates.**
+> Source: B12/S1, #340 and `formal/b12-fx-rates-history/contract.md`.
+> `backfillHistory` corresponds to `BackfillCurrency`, `readStoredSpans` to `ReadFrontiers`, `loadPublications` to `WriteLaterDay`, and the error of `runFxDaily` to `FailLoad`.
+> They preserve `LoadReachesEachCurrency`, `WholeHistoryHasNoGap`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-rates-history/FxRatesHistory.tla`, `formal/b12-fx-rates-history/FxRatesHistory.cfg`, and `formal/b12-fx-rates-history/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D4 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
