@@ -15,11 +15,11 @@ import {
 } from "../api/confirm";
 import { type EmitAfterCommit, emitCommitted } from "../api/emit-committed";
 import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "../api/errors";
-import type { DoorMeta } from "../api/meta";
+import { canConfirm, type DoorMeta } from "../api/meta";
 import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { requireScope } from "../api/scope";
-import { assertEmittable } from "../services/emission";
+import { assertEmittable, type EnvelopedEvents } from "../services/emission";
 import { jobDispatcherOf } from "../services/jobs/dispatcher-of";
 import { hasUnauditedWrite, openAuditCount } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
@@ -64,10 +64,17 @@ const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) =>
 export type AfterCommitCallback = () => unknown;
 export type OnAfterCommit = (callback: AfterCommitCallback) => void;
 
+export type DispatchHooks = {
+  readonly emission: EnvelopedEvents;
+  readonly onSuccess: () => void;
+  readonly onFailure: () => void;
+};
+
 export type TriggerAfterCommit = <Id extends TaskId>(
   id: Id,
   payload: TaskPayload<Id>,
   options?: TriggerOptions,
+  hooks?: DispatchHooks,
 ) => void;
 
 type CommitHooks = {
@@ -89,15 +96,31 @@ async function inTransaction<R extends { readonly ok: boolean }>(
   const onAfterCommit: OnAfterCommit = (callback) => {
     afterCommitCallbacks.push(callback);
   };
-  const onJobTrigger: OnAfterCommit = (callback) => {
-    jobTriggers.push(callback);
+  const prepareEmission = (emission: EnvelopedEvents) => {
+    assertEmittable(emission.envelope, emission.events);
+    return () => emitCommitted(database, setup, emission);
   };
-  const emitAfterCommit: EmitAfterCommit = (envelope, events) => {
-    assertEmittable(envelope, events);
-    onAfterCommit(() => emitCommitted(database, setup, { envelope, events }));
+  const emitAfterCommit: EmitAfterCommit = (envelope, events) =>
+    onAfterCommit(prepareEmission({ envelope, events }));
+  const enqueueJob: OnAfterCommit = (dispatch) => jobTriggers.push(dispatch);
+  const enqueueWithEmission = (hooks: DispatchHooks): OnAfterCommit => {
+    const emit = prepareEmission(hooks.emission);
+    return (dispatch) =>
+      enqueueJob(async () => {
+        try {
+          await dispatch();
+        } catch (error) {
+          hooks.onFailure();
+          throw error;
+        }
+        await emit();
+        hooks.onSuccess();
+      });
   };
-  const triggerAfterCommit: TriggerAfterCommit = (id, payload, options) =>
-    jobDispatcherOf(database).triggerAfterCommit(onJobTrigger, id, payload, options);
+  const triggerAfterCommit: TriggerAfterCommit = (id, payload, options, hooks) => {
+    const enqueue = hooks ? enqueueWithEmission(hooks) : enqueueJob;
+    jobDispatcherOf(database).triggerAfterCommit(enqueue, id, payload, options);
+  };
   let committed: R;
   try {
     committed = await database.transaction(async (db) => {
@@ -133,7 +156,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
 
 export const publicProcedure = t.procedure.use(redactUnhandled);
 
-const asksToConfirm = (meta: DoorMeta | undefined) => meta?.mcp?.confirm === true;
+const asksToConfirm = (meta: DoorMeta | undefined) => canConfirm(meta?.mcp);
 
 // Source: ADR 0006 D6. The token travels beside the input, and no input schema of a Door sees it.
 export const privateProcedure = publicProcedure
@@ -144,6 +167,7 @@ export const privateProcedure = publicProcedure
     const confirmation = asksToConfirm(meta)
       ? openConfirmation({
           procedure: path,
+          conditional: meta?.mcp?.confirm === "conditional",
           principal,
           encryptionKey,
           ...splitConfirmToken(await getRawInput()),

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { type FetchLike, normalizeBaseUrl } from "./auth";
+import type { CliCommandEntry } from "./commands";
 import { CliError, cliErrorFromApiFailure, EXIT_CODES } from "./errors";
 
 export type CliCommandEvent = Readonly<{
@@ -18,7 +19,7 @@ export type RestRequestOptions = Readonly<{
   readonly body?: unknown;
   readonly yes?: boolean | undefined;
   readonly dryRun?: boolean | undefined;
-  readonly confirm?: boolean | undefined;
+  readonly confirm?: CliCommandEntry["confirm"];
   readonly agent?: boolean | undefined;
   readonly confirmPrompt?: ((effect: string) => Promise<boolean>) | undefined;
   readonly fetch?: FetchLike | undefined;
@@ -71,9 +72,19 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
     path: `/v1${options.path}`,
     ...(options.body !== undefined ? { body: options.body } : {}),
   };
-  if (isPreview && options.confirm !== true) {
+  if (isPreview && !options.confirm) {
     emit(EXIT_CODES.OK);
     return preview;
+  }
+
+  const conditionalPreview = isPreview && options.confirm === "conditional";
+  let bodyToSend = options.body;
+  if (conditionalPreview) {
+    if (!isRecord(bodyToSend)) {
+      emit(EXIT_CODES.USAGE);
+      throw new CliError(EXIT_CODES.USAGE, "A conditional preview needs a JSON object");
+    }
+    bodyToSend = { ...bodyToSend, dryRun: true };
   }
 
   const send = async (confirmToken?: string): Promise<Response> => {
@@ -88,12 +99,16 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
     return fetchFn(url, {
       method: options.method,
       headers,
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      ...(options.body !== undefined ? { body: JSON.stringify(bodyToSend) } : {}),
     });
   };
 
   try {
     let res = await send();
+    if (conditionalPreview && res.ok) {
+      emit(EXIT_CODES.OK);
+      return preview;
+    }
     if (isPreview && res.ok) {
       throw new CliError(
         EXIT_CODES.ERROR,

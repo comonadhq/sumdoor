@@ -24,8 +24,10 @@ describe("MCP tool annotations agreement (B05/S4) [control:MCP-annotations]", ()
       expect(descriptor.annotations.readOnlyHint).toBe(door.mcp.readOnlyHint);
       expect(descriptor.annotations.destructiveHint).toBe(door.mcp.destructiveHint);
       expect(descriptor.annotations.idempotentHint).toBe(door.mcp.idempotentHint);
-      expect(descriptor.confirm).toBe(door.mcp.confirm === true);
-      expect(descriptor.annotations.destructiveHint).toBe(descriptor.confirm);
+      expect(descriptor.confirm).toBe(
+        door.mcp.confirm === true || door.mcp.confirm === "conditional",
+      );
+      expect(descriptor.annotations.destructiveHint).toBe(door.mcp.confirm === true);
 
       if (door.type === "query") {
         expect(descriptor.annotations.readOnlyHint).toBe(true);

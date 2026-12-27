@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B09/S7 Export Transactions and read job status on four Doors (#331)",
-  "base": "fa32531ccd7104c9c4b9063175ad8955fbe1df4f",
+  "base": "016f441f89bcf043849d4371bb20b5d0c7822458",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -35,11 +35,6 @@
     },
     {
       "path": "apps/api/src/api/meta.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/app.ts",
       "obligation": "B09-S7-ACCESS",
       "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },

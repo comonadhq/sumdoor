@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { ActivityActor, DomainEvent } from "../services/emission";
 import { markAuditRecorded, type WrittenFields } from "../services/platform/audit";
 import type { EntryDoor, Transaction } from "../trpc/context";
+import type { DispatchHooks } from "../trpc/init";
 import type { EmitAfterCommit } from "./emit-committed";
 import type { SpacePrincipal } from "./resolve-principal";
 
@@ -55,30 +56,52 @@ function withCredential(principal: SpacePrincipal, event: DomainEvent): DomainEv
   }
 }
 
+function logMutation(ctx: MutationContext, events: readonly DomainEvent[]) {
+  console.info(
+    JSON.stringify({
+      level: "info",
+      event: "API Mutation",
+      door: ctx.door,
+      activityEvents: events.map(({ event }) => event),
+      authKind: ctx.principal.kind,
+      requestId: ctx.requestId,
+    }),
+  );
+}
+
+type MutationDispatch = {
+  readonly event: DomainEvent;
+  readonly trigger: (hooks: DispatchHooks) => void;
+};
+
 // Source: ADR 0006 D6; B07 Contracts › Activity handler registry.
-export function afterMutation(ctx: MutationContext, events: readonly DomainEvent[]): void {
+export function afterMutation(
+  ctx: MutationContext,
+  events: readonly DomainEvent[],
+  dispatch: MutationDispatch | null = null,
+): void {
+  const envelope = {
+    ...actorOf(ctx.principal),
+    spaceId: ctx.principal.spaceId,
+    door: ctx.entryDoor,
+    correlationId: ctx.requestId,
+  };
   if (events.length > 0) {
     ctx.emitAfterCommit(
-      {
-        ...actorOf(ctx.principal),
-        spaceId: ctx.principal.spaceId,
-        door: ctx.entryDoor,
-        correlationId: ctx.requestId,
-      },
+      envelope,
       events.map((event) => withCredential(ctx.principal, event)),
     );
   }
-  ctx.onAfterCommit(() => {
-    console.info(
-      JSON.stringify({
-        level: "info",
-        event: "API Mutation",
-        door: ctx.door,
-        activityEvents: events.map(({ event }) => event),
-        authKind: ctx.principal.kind,
-        requestId: ctx.requestId,
-      }),
-    );
+  if (dispatch === null) {
+    ctx.onAfterCommit(() => logMutation(ctx, events));
+    return;
+  }
+  dispatch.trigger({
+    emission: { envelope, events: [withCredential(ctx.principal, dispatch.event)] },
+    onSuccess: () => logMutation(ctx, [...events, dispatch.event]),
+    onFailure: () => {
+      if (events.length > 0) logMutation(ctx, events);
+    },
   });
 }
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const REALTIME_TABLES = ["spaces", "sync_runs"] as const;
+export const REALTIME_TABLES = ["spaces", "sync_runs", "base_currency_runs"] as const;
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];
 
 export const REALTIME_OPS = ["INSERT", "UPDATE", "DELETE"] as const;
@@ -26,19 +26,12 @@ const COMPACT_PAYLOAD = z.object({
   record: RECORD_SCHEMA.optional(),
 });
 
-export type SpaceBroadcastEvent =
-  | {
-      readonly table: "spaces";
-      readonly op: RealtimeOp;
-      readonly id: string;
-      readonly record?: Readonly<Record<string, unknown>>;
-    }
-  | {
-      readonly table: "sync_runs";
-      readonly op: RealtimeOp;
-      readonly id: string;
-      readonly record?: Readonly<Record<string, unknown>>;
-    };
+export type SpaceBroadcastEvent = {
+  readonly table: RealtimeTable;
+  readonly op: RealtimeOp;
+  readonly id: string;
+  readonly record?: Readonly<Record<string, unknown>>;
+};
 
 export function spaceChannelTopic(spaceId: string): `space:${string}` {
   return `space:${spaceId}`;

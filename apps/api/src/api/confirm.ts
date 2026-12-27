@@ -140,12 +140,14 @@ export function splitConfirmToken(rawInput: unknown): {
 
 export type Confirmation = {
   readonly confirm: (effect: string) => void;
+  readonly confirmWhen: (effect: (() => Promise<string>) | null) => Promise<void>;
   readonly requireSettled: () => void;
 };
 
 export type ConfirmCall = {
   readonly procedure: string;
   readonly principal: SpacePrincipal;
+  readonly conditional?: boolean;
   readonly encryptionKey: string | undefined;
   readonly token: string | null;
   readonly input: unknown;
@@ -153,12 +155,18 @@ export type ConfirmCall = {
 
 export function openConfirmation(call: ConfirmCall): Confirmation {
   let settled = false;
+  const bound = { ...call, encryptionKey: call.encryptionKey ?? "" };
+  const valid = () => call.token !== null && verifyConfirmToken({ ...bound, token: call.token });
+  const required = (reason: string) =>
+    doorError({ code: "CONFIRM_REQUIRED", reason, ...mintConfirmToken(bound) });
   return {
     confirm: (effect) => {
-      const bound = { ...call, encryptionKey: call.encryptionKey ?? "" };
-      if (call.token === null || !verifyConfirmToken({ ...bound, token: call.token })) {
-        throw doorError({ code: "CONFIRM_REQUIRED", reason: effect, ...mintConfirmToken(bound) });
-      }
+      if (!valid()) throw required(effect);
+      settled = true;
+    },
+    confirmWhen: async (effect) => {
+      if (!call.conditional) throw new Error(`${call.procedure}: confirmation is unconditional`);
+      if (effect !== null && !valid()) throw required(await effect());
       settled = true;
     },
     requireSettled: () => {
@@ -168,10 +176,12 @@ export function openConfirmation(call: ConfirmCall): Confirmation {
 }
 
 export function noConfirmation(procedure: string): Confirmation {
+  const undeclared = () => {
+    throw new Error(`${procedure}: its .meta declares no confirm`);
+  };
   return {
-    confirm: () => {
-      throw new Error(`${procedure}: its .meta declares no confirm`);
-    },
+    confirm: undeclared,
+    confirmWhen: undeclared,
     requireSettled: () => {},
   };
 }

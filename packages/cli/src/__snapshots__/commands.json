@@ -138,7 +138,8 @@
     "command": "profile update",
     "method": "PATCH",
     "path": "/profile",
-    "scope": "profile.write"
+    "scope": "profile.write",
+    "confirm": "conditional"
   },
   {
     "operationId": "reports.netWorth",

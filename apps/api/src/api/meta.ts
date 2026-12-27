@@ -18,7 +18,7 @@ const MCP = z.strictObject({
   readOnlyHint: z.boolean(),
   destructiveHint: z.boolean(),
   idempotentHint: z.boolean(),
-  confirm: z.boolean().optional(),
+  confirm: z.union([z.boolean(), z.literal("conditional")]).optional(),
 });
 
 export const DOOR_META = z.strictObject({
@@ -39,3 +39,6 @@ export const pathParamsOf = (path: string) =>
 export type RestMeta = z.output<typeof REST>;
 
 export type McpMeta = z.output<typeof MCP>;
+
+export const canConfirm = (mcp: McpMeta | null | undefined) =>
+  mcp?.confirm === true || mcp?.confirm === "conditional";

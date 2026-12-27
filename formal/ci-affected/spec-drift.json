@@ -9,7 +9,7 @@
     },
     {
       "criterion": "CI-AFFECTED-GRAPH",
-      "controls": ["CI-AFFECTED-GRAPH"]
+      "controls": ["CI-AFFECTED-GRAPH", "S553-UNIT"]
     },
     {
       "criterion": "CI-AFFECTED-GUARD",

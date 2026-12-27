@@ -2,7 +2,7 @@ import type { Scope } from "@sumdoor/permissions/scopes";
 import { z } from "zod";
 
 import { CONFIRM_TOKEN_HEADER } from "./confirm";
-import { pathParamsOf } from "./meta";
+import { canConfirm, pathParamsOf } from "./meta";
 import type { Door } from "./registry";
 
 type JsonSchema = { readonly [keyword: string]: unknown };
@@ -255,10 +255,10 @@ const errorResponsesOf = ({ type, mcp }: Door) => ({
   "403": ERROR_RESPONSE,
   "404": ERROR_RESPONSE,
   ...(type === "mutation" ? { "409": ERROR_RESPONSE } : {}),
-  ...(mcp?.confirm === true ? { "412": { $ref: "#/components/responses/ConfirmRequired" } } : {}),
+  ...(canConfirm(mcp) ? { "412": { $ref: "#/components/responses/ConfirmRequired" } } : {}),
   "429": { $ref: "#/components/responses/RateLimited" },
   "500": ERROR_RESPONSE,
-  ...(mcp?.confirm === true ? { "503": ERROR_RESPONSE } : {}),
+  ...(canConfirm(mcp) ? { "503": ERROR_RESPONSE } : {}),
 });
 
 const ERROR_BODY = {
@@ -354,7 +354,7 @@ function operationOf(door: Door): {
     ...(inQuery
       ? fields.map((name) => queryParameter(door, name, properties[name], required.has(name)))
       : []),
-    ...(door.mcp?.confirm === true ? [CONFIRM_TOKEN_PARAMETER] : []),
+    ...(canConfirm(door.mcp) ? [CONFIRM_TOKEN_PARAMETER] : []),
   ];
   const bodyRequired = fields.filter((name) => required.has(name));
   const bodySchema = {
@@ -433,7 +433,7 @@ const NO_INPUT = { type: "object", properties: {} };
 
 const CONFIRM_TOKEN_PROPERTY = {
   type: "string",
-  description: "Signed confirmation token returned by a prior call to this destructive tool.",
+  description: "Signed confirmation token returned by a prior call to this tool.",
 } as const;
 
 function mcpInputSchema(input: z.ZodObject | null, confirm: boolean): JsonSchema {
@@ -459,13 +459,13 @@ export function mcpDescriptors(doors: readonly Door[]): McpDescriptor[] {
             name: mcp.tool,
             title: mcp.title,
             description: mcp.description,
-            inputSchema: mcpInputSchema(input, mcp.confirm === true),
+            inputSchema: mcpInputSchema(input, canConfirm(mcp)),
             annotations: {
               readOnlyHint: mcp.readOnlyHint,
               destructiveHint: mcp.destructiveHint,
               idempotentHint: mcp.idempotentHint,
             },
-            confirm: mcp.confirm === true,
+            confirm: canConfirm(mcp),
             scope,
             operationId: path,
           },

@@ -75,11 +75,41 @@
                         "baseCurrency": {
                           "type": ["string", "null"]
                         },
+                        "baseCurrencyRun": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                },
+                                "to": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["running", "failed"]
+                                },
+                                "startedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["id", "to", "status", "startedAt"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "homeCountry": {
                           "type": ["string", "null"]
                         }
                       },
-                      "required": ["id", "baseCurrency", "homeCountry"],
+                      "required": ["id", "baseCurrency", "baseCurrencyRun", "homeCountry"],
                       "additionalProperties": false
                     }
                   },
@@ -123,7 +153,17 @@
         "operationId": "profile.update",
         "summary": "Update the profile",
         "x-sumdoor-scope": "profile.write",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "Sumdoor-Confirm-Token",
+            "in": "header",
+            "required": false,
+            "description": "The Confirm token that the first call answered with status 412.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": false,
           "content": {
@@ -158,6 +198,10 @@
                   "baseCurrency": {
                     "type": "string",
                     "pattern": "^[A-Z]{3}$"
+                  },
+                  "dryRun": {
+                    "description": "Preview the effect without saving any field.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -218,12 +262,54 @@
                         "baseCurrency": {
                           "type": ["string", "null"]
                         },
+                        "baseCurrencyRun": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                },
+                                "to": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z]{3}$"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["running", "failed"]
+                                },
+                                "startedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["id", "to", "status", "startedAt"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "homeCountry": {
                           "type": ["string", "null"]
                         }
                       },
-                      "required": ["id", "baseCurrency", "homeCountry"],
+                      "required": ["id", "baseCurrency", "baseCurrencyRun", "homeCountry"],
                       "additionalProperties": false
+                    },
+                    "baseCurrencyRunId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -235,7 +321,8 @@
                     "dateFormat",
                     "numberFormat",
                     "onboardedAt",
-                    "space"
+                    "space",
+                    "baseCurrencyRunId"
                   ],
                   "additionalProperties": false
                 }
@@ -257,10 +344,16 @@
           "409": {
             "$ref": "#/components/responses/Error"
           },
+          "412": {
+            "$ref": "#/components/responses/ConfirmRequired"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
           "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
             "$ref": "#/components/responses/Error"
           }
         }
