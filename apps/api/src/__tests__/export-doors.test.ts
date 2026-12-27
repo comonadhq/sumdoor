@@ -20,8 +20,9 @@ import {
   type FourDoors,
   openFourDoors,
   type Person,
+  refusalOf,
 } from "./four-doors";
-import { openDatabase } from "./harness";
+import { keepPatReadLastUsed, openDatabase, OWNER_ID, SEED_PAT_READ, spaceIdOf } from "./harness";
 
 const database = openDatabase();
 const stores = openRecomputeStores(2);
@@ -148,9 +149,19 @@ async function fixture(status: "pending" | "running" | "failed", id = crypto.ran
 }
 
 const request = (door: DoorName, input: Record<string, unknown>, key = bearer) =>
-  doors.call(door, { procedure: "export.transactions", input, bearer: key });
+  doors.call(door, {
+    procedure: "export.transactions",
+    input,
+    bearer: key,
+    requestId: "four-doors",
+  });
 const status = (door: DoorName, kind: string, id: string, key = bearer) =>
-  doors.call(door, { procedure: "job.status", input: { kind, id }, bearer: key });
+  doors.call(door, {
+    procedure: "job.status",
+    input: { kind, id },
+    bearer: key,
+    requestId: "four-doors",
+  });
 async function finished(door: DoorName, id: string) {
   const result = JOB_STATUS.parse(dataOf(await status(door, "export", id)));
   if (result.kind !== "export" || !result.signedUrl) throw new Error("Expected a download");
@@ -508,3 +519,74 @@ test("a filter with 50,001 visible rows stops before creating an export", async 
     await person.user.drop();
   }
 }, 120000);
+
+test("[control:B09-S7-PERSONA] the other User sees a missing id on both Doors and cannot read the object", async () => {
+  const other = await doors.mintPerson("export-other", home);
+  try {
+    const otherKey = await doors.mintKey(other, ["transactions.read", "transactions.write"]);
+    const writeOnly = await doors.mintKey(owner, ["transactions.write"]);
+    const completed = await start("rest", { ids: [main] }, writeOnly);
+    expect((await finished("rest", completed)).job.rowCount).toBe(1);
+    const reads = (person: Person) =>
+      db.begin(async (tx) => {
+        await tx`set local role authenticated`;
+        await tx`select set_config('request.jwt.claims',${JSON.stringify({ sub: person.user.id, role: "authenticated" })},true)`;
+        return (
+          await tx`select name from storage.objects where bucket_id='vault' and name=${zipPath(completed)}`
+        ).length;
+      });
+    expect(await reads(owner)).toBe(1);
+    expect(await reads(other)).toBe(0);
+    const foreign = await insertRow(admin, {
+      spaceId: other.spaceId,
+      accountId: await mintAccount(admin, other.spaceId, "GBP"),
+      currency: "GBP",
+    });
+    for (const door of DOORS) {
+      const missing = await request(door, { ids: [main, missingId] });
+      expect(refusalOf(missing)).toMatchObject({ code: "FORBIDDEN" });
+      if (door === "rest" || door === "trpc") expect(missing).toMatchObject({ status: 403 });
+      expect(await request(door, { ids: [main, removed] })).toEqual(missing);
+      expect(await request(door, { ids: [main, foreign] })).toEqual(missing);
+      expect(await request(door, { ids: [main] }, otherKey)).toEqual(missing);
+      for (const [kind, id] of [
+        ["export", completed],
+        ["recompute", recomputeId],
+        ["import", importId],
+      ] as const) {
+        const absent = await status(door, kind, missingId, otherKey);
+        expect(refusalOf(absent)).toMatchObject({ code: "FORBIDDEN" });
+        if (door === "rest" || door === "trpc") expect(absent).toMatchObject({ status: 403 });
+        expect(await status(door, kind, id, otherKey)).toEqual(absent);
+      }
+    }
+  } finally {
+    await other.user.drop();
+  }
+}, 15000);
+
+test("pat-read reads the owner's job but cannot request an export", async () => {
+  const restore = await keepPatReadLastUsed(database);
+  const id = crypto.randomUUID();
+  try {
+    const seededSpace = await spaceIdOf(database, OWNER_ID);
+    await db`insert into public.exports(id,space_id,kind,delimiter,status,transaction_ids)
+ values (${id},${seededSpace},'transactions','comma','pending',array[${missingId}::uuid])`;
+    for (const door of DOORS) {
+      const refused = await request(door, { filter: {} }, SEED_PAT_READ);
+      expect(refusalOf(refused)).toMatchObject({
+        code: "SCOPE_REQUIRED",
+        requiredScope: "transactions.write",
+      });
+      if (door === "rest" || door === "trpc") expect(refused).toMatchObject({ status: 403 });
+      expect(dataOf(await status(door, "export", id, SEED_PAT_READ))).toMatchObject({
+        kind: "export",
+        status: "pending",
+        signedUrl: null,
+      });
+    }
+  } finally {
+    await db`delete from public.exports where id=${id}`;
+    await restore();
+  }
+});
