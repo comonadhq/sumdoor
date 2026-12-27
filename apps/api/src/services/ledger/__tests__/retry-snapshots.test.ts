@@ -475,6 +475,31 @@ describe("[control:B12-S2-STALE-READ] I10_missing_rate_blocks: a retry beside an
     });
   });
 
+  test("a failed audit write followed by a snapshot retry leaves exactly one Activity", async () => {
+    await withCommittedRow(async ({ spaceId, id }) => {
+      const correlationId = crypto.randomUUID();
+      const audit = sql`select space_id, payload->>'transactionId' as transaction_id
+        from public.activities where correlation_id = ${correlationId} and band = 'audit'`;
+      const first = jobContext(correlationId, (work) =>
+        jobs.transaction(async (tx) => {
+          const result = await work(tx);
+          if ((await tx.execute(audit)).length > 0) throw new Error("audit write failed");
+          return result;
+        }),
+      );
+      await expect(runRetrySpace({ spaceId }, first)).rejects.toThrow("audit write failed");
+      expect(await owner.execute(audit)).toHaveLength(0);
+      const afterFailure = await storedSnapshot(owner, id);
+
+      await runRetrySpace({ spaceId }, jobContext(correlationId));
+      const written = await owner.execute(audit);
+      expect(written).toHaveLength(1);
+      expect(written[0]).toEqual({ space_id: spaceId, transaction_id: id });
+      expect(afterFailure).toEqual(NO_SNAPSHOT);
+      expect(await storedSnapshot(owner, id)).toEqual(inGbp(-836, "2026-10-29"));
+    });
+  });
+
   test("[control:B12-S2-JOB-EVENTS] with no other writer the retry fills the row, and two runs leave one audit Activity as system", async () => {
     await withCommittedRow(async (row) => {
       for (const attempt of [1, 0]) {
