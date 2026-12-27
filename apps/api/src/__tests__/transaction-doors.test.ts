@@ -1,17 +1,30 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import type { Db } from "@sumdoor/db/queries/db";
-import { insertTransactions, updateTransactionSnapshot } from "@sumdoor/db/queries/transactions";
-import { accounts, categories, transactions } from "@sumdoor/db/schema";
+import { findOrCreateTagByName } from "@sumdoor/db/queries/tags";
+import {
+  insertTransactions,
+  searchTransactions,
+  updateTransactionSnapshot,
+} from "@sumdoor/db/queries/transactions";
+import { accounts, categories, tags, transactions } from "@sumdoor/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { buildRegistry } from "../api/registry";
 import { asService } from "../api/roles";
+import { TAGS_READ } from "../services/ledger/tags";
 import { TRANSACTIONS_READ } from "../services/ledger/transactions";
 import { appRouter } from "../trpc/routers/_app";
 import { dataOf, DOORS, type FourDoors, openFourDoors, type Person, refusalOf } from "./four-doors";
-import { keepPatReadLastUsed, openDatabase, OWNER_ID, SEED_PAT_READ, spaceIdOf } from "./harness";
+import {
+  keepPatReadLastUsed,
+  openDatabase,
+  OTHER_ID,
+  OWNER_ID,
+  SEED_PAT_READ,
+  spaceIdOf,
+} from "./harness";
 
 const HOME = { homeCountry: "GB", baseCurrency: "GBP" };
 const OCTOBER = { dateFrom: "2026-10-01", dateTo: "2026-10-31" };
@@ -30,7 +43,7 @@ let ownerKey: string;
 let account: string;
 let otherAccount: string;
 let groceries: string;
-let ids: Readonly<Record<"foreign" | "unpriced" | "held" | "pending", string>>;
+let ids: Readonly<Record<"foreign" | "unpriced" | "held" | "pending" | "synthetic", string>>;
 
 const inService = <T>(run: (db: Db) => Promise<T>) => asService(database, "read write", run);
 
@@ -63,14 +76,34 @@ const posted = (accountId: string, id: string, amountMinor: number) => ({
   ...NO_SNAPSHOT,
 });
 
-async function readOn(door: (typeof DOORS)[number], bearer: string, input?: Input) {
-  return TRANSACTIONS_READ.parse(
-    dataOf(await doors.call(door, { bearer, procedure: "transactions.list", input })),
-  );
+async function readOn(
+  door: (typeof DOORS)[number],
+  bearer: string,
+  input?: Input,
+  procedure: "transactions.list" | "transactions.search" = "transactions.list",
+) {
+  return TRANSACTIONS_READ.parse(dataOf(await doors.call(door, { bearer, procedure, input })));
 }
 
-async function readOnEachDoor(bearer: string, input: Input) {
-  const [first, ...rest] = await Promise.all(DOORS.map((door) => readOn(door, bearer, input)));
+async function readOnEachDoor(
+  bearer: string,
+  input: Input,
+  procedure: "transactions.list" | "transactions.search" = "transactions.list",
+) {
+  const [first, ...rest] = await Promise.all(
+    DOORS.map((door) => readOn(door, bearer, input, procedure)),
+  );
+  if (first === undefined) throw new Error("no Door answered");
+  expect(rest).toEqual(rest.map(() => first));
+  return first;
+}
+
+async function readTagsOn(door: (typeof DOORS)[number], bearer: string, input?: Input) {
+  return TAGS_READ.parse(dataOf(await doors.call(door, { bearer, procedure: "tags.list", input })));
+}
+
+async function readTagsOnEachDoor(bearer: string, input?: Input) {
+  const [first, ...rest] = await Promise.all(DOORS.map((door) => readTagsOn(door, bearer, input)));
   if (first === undefined) throw new Error("no Door answered");
   expect(rest).toEqual(rest.map(() => first));
   return first;
@@ -92,6 +125,7 @@ beforeAll(async () => {
     unpriced: crypto.randomUUID(),
     held: crypto.randomUUID(),
     pending: crypto.randomUUID(),
+    synthetic: crypto.randomUUID(),
   };
   await inService(async (db) => {
     const [category] = await db
@@ -116,6 +150,7 @@ beforeAll(async () => {
       posted(account, ids.unpriced, 2500),
       {
         id: ids.held,
+        rawDescription: "UNPRICED REVIEW",
         accountId: account,
         currency: "EUR",
         status: "needs_review",
@@ -125,8 +160,23 @@ beforeAll(async () => {
         ...NO_SNAPSHOT,
       },
       { ...posted(account, ids.pending, -300), status: "pending", bookedDate: "2026-06-08" },
+      {
+        ...posted(account, ids.synthetic, -50),
+        kind: "adjustment",
+        rawDescription: "SYNTHETIC ADJUSTMENT",
+        synthetic: true,
+        bookedDate: "2026-06-07",
+      },
     ]);
-    await insertTransactions(db, other.spaceId, [posted(otherAccount, crypto.randomUUID(), -77)]);
+    await insertTransactions(db, other.spaceId, [
+      { ...posted(otherAccount, crypto.randomUUID(), -77), rawDescription: "OTHER SPACE ROW" },
+      {
+        ...posted(otherAccount, crypto.randomUUID(), -88),
+        rawDescription: "OTHER SYNTHETIC ADJUSTMENT",
+        synthetic: true,
+        bookedDate: "2026-06-07",
+      },
+    ]);
   });
 });
 
@@ -225,8 +275,15 @@ describe("transactions.list", () => {
       );
       try {
         expect(written).toMatchObject({ ok: true, items: [{ transaction: snapshot }] });
-        const read = await readOnEachDoor(ownerKey, { status: ["needs_review"] });
-        expect(itemsOf(read)).toMatchObject([
+        const filters = { status: ["needs_review"] };
+        const listed = await readOnEachDoor(ownerKey, filters);
+        const searched = await readOnEachDoor(
+          ownerKey,
+          { ...filters, query: "UNPRICED" },
+          "transactions.search",
+        );
+        expect(itemsOf(searched)).toEqual(itemsOf(listed));
+        expect(itemsOf(listed)).toMatchObject([
           {
             id: ids.held,
             amountMinor: { state: "not_available", reason: "needs_review" },
@@ -295,7 +352,7 @@ describe("transactions.list", () => {
     expect(mine.map(({ id }) => id).sort()).toEqual(Object.values(ids).sort());
     for (const door of DOORS) {
       const theirs = itemsOf(await readOn(door, other.jwt));
-      expect(theirs.map(({ accountId }) => accountId)).toEqual([otherAccount]);
+      expect(theirs.map(({ accountId }) => accountId)).toEqual([otherAccount, otherAccount]);
       expect(await readOn(door, other.jwt, { accountId: [account] })).toEqual({ state: "empty" });
     }
   });
@@ -384,5 +441,461 @@ describe("transactions.list", () => {
     const door = buildRegistry(appRouter).find(({ path }) => path === "transactions.list");
     expect(door?.mcp?.description).toContain(ECB_SOURCE);
     expect(door?.mcp?.description).not.toContain("limit of 20");
+  });
+
+  test("[control:B09-S2-SYNTHETIC-DOOR] synthetic round-trips as a boolean on REST, tRPC, MCP and CLI, and refuses non-boolean REST values", async () => {
+    const onlySynth = itemsOf(await readOnEachDoor(ownerKey, { synthetic: true }));
+    expect(onlySynth.map(({ id }) => id)).toEqual([ids.synthetic]);
+    expect(onlySynth.every(({ synthetic }) => synthetic)).toBe(true);
+
+    const nonSynth = itemsOf(await readOnEachDoor(ownerKey, { synthetic: false }));
+    expect(nonSynth.map(({ id }) => id).sort()).toEqual(
+      [ids.foreign, ids.unpriced, ids.held, ids.pending].sort(),
+    );
+    expect(nonSynth.every(({ synthetic }) => !synthetic)).toBe(true);
+
+    const cliSynth = await doors.cli(ownerKey, ["--json", "tx", "list", "--synthetic", "true"]);
+    expect(
+      itemsOf(TRANSACTIONS_READ.parse(JSON.parse(cliSynth.stdout))).map(({ id }) => id),
+    ).toEqual([ids.synthetic]);
+
+    const badRest = refusalOf(
+      await doors.call("rest", {
+        bearer: ownerKey,
+        procedure: "transactions.list",
+        input: { synthetic: "maybe" },
+      }),
+    );
+    expect(badRest).toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+test("[control:B09-S2-CLI-INTEGERS] search and Tag flags accept only base-10 integers", async () => {
+  const search = ["tx", "search", "--query", "UNPRICED"];
+  for (const { command, flag } of [
+    { command: search, flag: "--amount-min-minor" },
+    { command: search, flag: "--amount-max-minor" },
+    { command: search, flag: "--limit" },
+    { command: ["tags", "list"], flag: "--limit" },
+  ]) {
+    for (const value of ["0x10", "1e2", "1.5", "9007199254740992"]) {
+      const result = await doors.cli(ownerKey, [...command, flag, value]);
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(`${flag} takes a whole number`);
+    }
+  }
+});
+
+describe("transactions.search", () => {
+  test("[control:B09-S2-SEARCH-DOORS] returns FTS and trigram fallback hits identically across all four Doors with ECB attribution", async () => {
+    const ownerSpaceId = await spaceIdOf(database, OWNER_ID);
+    const ftsDirect = await inService((db) =>
+      searchTransactions(db, ownerSpaceId, { query: "GREENFIELD", limit: 20 }),
+    );
+    expect(ftsDirect.matchMode).toBe("fts");
+    expect(ftsDirect.items.length).toBeGreaterThan(0);
+
+    const ftsRead = await readOnEachDoor(
+      SEED_PAT_READ,
+      { query: "GREENFIELD", limit: 20 },
+      "transactions.search",
+    );
+    expect(ftsRead.state).toBe("ready");
+    expect(itemsOf(ftsRead).map(({ id }) => id)).toEqual(ftsDirect.items.map(({ id }) => id));
+    expect(itemsOf(ftsRead).map(({ amountMinor }) => amountMinor)).toEqual(
+      ftsDirect.items.map(({ amountMinor, currency }) => ({
+        state: "ready" as const,
+        data: { amountMinor: amountMinor ?? Number.NaN, currency },
+      })),
+    );
+
+    const trgmDirect = await inService((db) =>
+      searchTransactions(db, ownerSpaceId, { query: "BRIGHTWATE", limit: 20 }),
+    );
+    expect(trgmDirect.matchMode).toBe("trgm");
+    expect(trgmDirect.items.length).toBeGreaterThan(0);
+
+    const trgmRead = await readOnEachDoor(
+      SEED_PAT_READ,
+      { query: "BRIGHTWATE", limit: 20 },
+      "transactions.search",
+    );
+    expect(trgmRead.state).toBe("ready");
+    expect(itemsOf(trgmRead).map(({ id }) => id)).toEqual(trgmDirect.items.map(({ id }) => id));
+
+    const cliSearch = await doors.cli(SEED_PAT_READ, [
+      "--json",
+      "tx",
+      "search",
+      "--query",
+      "BRIGHTWATE",
+      "--limit",
+      "20",
+    ]);
+    expect(TRANSACTIONS_READ.parse(JSON.parse(cliSearch.stdout))).toEqual(trgmRead);
+
+    const door = buildRegistry(appRouter).find(({ path }) => path === "transactions.search");
+    expect(door?.mcp?.description).toContain(ECB_SOURCE);
+  });
+
+  test("[control:B09-S2-SEARCH-PARTIAL] answers partial history_shallow with completeFrom and undated coverage, and honours synthetic and cursor pagination", async () => {
+    const withRows = await readOnEachDoor(
+      SEED_PAT_READ,
+      { query: "RIVERSIDE", dateFrom: "2025-10-15", dateTo: "2025-11-15", limit: 10 },
+      "transactions.search",
+    );
+    expect(withRows).toMatchObject({
+      state: "partial",
+      reason: "history_shallow",
+      completeFrom: "2025-11-01",
+    });
+    expect(itemsOf(withRows).length).toBeGreaterThan(0);
+
+    const emptyPartial = await readOnEachDoor(
+      SEED_PAT_READ,
+      { query: "RIVERSIDE", dateFrom: "2025-10-01", dateTo: "2025-10-31", limit: 10 },
+      "transactions.search",
+    );
+    expect(emptyPartial).toEqual({
+      state: "partial",
+      reason: "history_shallow",
+      completeFrom: "2025-11-01",
+      data: { items: [], nextCursor: null },
+    });
+
+    const undated = await readOnEachDoor(
+      other.jwt,
+      { query: "OTHER", dateFrom: "2026-06-01", dateTo: "2026-06-30" },
+      "transactions.search",
+    );
+    expect(undated.state).toBe("partial");
+    if (undated.state === "partial") {
+      expect(undated.reason).toBe("history_shallow");
+      expect(undated.completeFrom).toBeUndefined();
+      expect(undated.data.items.length).toBe(2);
+    }
+
+    const synthOnly = await readOnEachDoor(
+      ownerKey,
+      { query: "ADJUSTMENT", synthetic: true },
+      "transactions.search",
+    );
+    expect(itemsOf(synthOnly).map(({ id }) => id)).toEqual([ids.synthetic]);
+
+    const walked: string[] = [];
+    let cursor: string | null | undefined;
+    do {
+      const page = await readOn(
+        "rest",
+        SEED_PAT_READ,
+        { query: "GREENFIELD", limit: 10, ...(cursor === undefined ? {} : { cursor }) },
+        "transactions.search",
+      );
+      walked.push(...itemsOf(page).map(({ id }) => id));
+      cursor = page.state === "empty" ? null : page.data.nextCursor;
+    } while (cursor !== null);
+    const whole = itemsOf(
+      await readOn(
+        "trpc",
+        SEED_PAT_READ,
+        { query: "GREENFIELD", limit: 200 },
+        "transactions.search",
+      ),
+    ).map(({ id }) => id);
+    expect(walked).toEqual(whole);
+  });
+
+  test("[control:B09-S2-SEARCH-ISOLATION-REFUSALS] isolates other@ and refuses missing Scope and invalid inputs on all four Doors", async () => {
+    for (const door of DOORS) {
+      expect(await readOn(door, other.jwt, { query: "GREENFIELD" }, "transactions.search")).toEqual(
+        { state: "empty" },
+      );
+      expect(
+        itemsOf(await readOn(door, other.jwt, { query: "SYNTHETIC" }, "transactions.search")).every(
+          ({ accountId }) => accountId === otherAccount,
+        ),
+      ).toBe(true);
+    }
+
+    const otherSpaceId = await spaceIdOf(database, OTHER_ID);
+    const seededOther = await inService((db) =>
+      searchTransactions(db, otherSpaceId, { query: "BUCHHANDLUNG" }),
+    );
+    expect(seededOther.items).toHaveLength(1);
+
+    const profileKey = await doors.mintKey(owner, ["profile.read"]);
+    for (const door of DOORS) {
+      const refusal = async (bearer: string, input: Input) =>
+        refusalOf(await doors.call(door, { bearer, procedure: "transactions.search", input }));
+      expect(await refusal(profileKey, { query: "DOOR" })).toMatchObject({
+        code: "SCOPE_REQUIRED",
+        requiredScope: "transactions.read",
+      });
+      for (const input of [
+        { query: "   " },
+        { query: "DOOR", limit: 201 },
+        { query: "DOOR", cursor: "bm90LWEtY3Vyc29y" },
+        { query: "DOOR", dateFrom: "2026-10-02", dateTo: "2026-10-01" },
+      ]) {
+        expect(await refusal(ownerKey, input)).toMatchObject({ code: "BAD_REQUEST" });
+      }
+    }
+  });
+
+  test("[control:B09-S2-MCP-PAGE] an MCP search page at the default limit truncates, clears nextCursor, and a smaller limit walks all 37 rows on all four Doors", async () => {
+    const query = { query: "GREENFIELD" };
+    const truncated = z
+      .object({
+        state: z.enum(["ready", "partial"]),
+        data: z.object({
+          items: z.array(z.unknown()),
+          nextCursor: z.null(),
+        }),
+        meta: z.object({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          hint: z.string(),
+        }),
+      })
+      .parse(
+        dataOf(
+          await doors.call("mcp", {
+            bearer: SEED_PAT_READ,
+            procedure: "transactions.search",
+            input: query,
+          }),
+        ),
+      );
+    expect(truncated.data.items).toHaveLength(30);
+    expect(truncated.meta.hint).toContain("smaller limit");
+
+    const walk = async (door: (typeof DOORS)[number]) => {
+      const walked: string[] = [];
+      let cursor: string | null | undefined;
+      do {
+        const read = await readOn(
+          door,
+          SEED_PAT_READ,
+          {
+            ...query,
+            limit: 20,
+            ...(cursor === undefined ? {} : { cursor }),
+          },
+          "transactions.search",
+        );
+        walked.push(...itemsOf(read).map(({ id }) => id));
+        cursor = read.state === "empty" ? null : read.data.nextCursor;
+      } while (cursor !== null);
+      return walked;
+    };
+
+    const [trpc, rest, mcp, cli] = await Promise.all([
+      walk("trpc"),
+      walk("rest"),
+      walk("mcp"),
+      walk("cli"),
+    ]);
+    expect(mcp).toHaveLength(37);
+    expect(mcp).toEqual(trpc);
+    expect(mcp).toEqual(rest);
+    expect(mcp).toEqual(cli);
+
+    const door = buildRegistry(appRouter).find(({ path }) => path === "transactions.search");
+    expect(door?.mcp?.description).toContain(ECB_SOURCE);
+    expect(door?.mcp?.description).not.toContain("50 to a page");
+    expect(door?.mcp?.description).toContain("MCP response-size cap");
+    expect(door?.mcp?.description).not.toContain("limit of 20");
+  });
+});
+
+describe("tags.list", () => {
+  test("[control:B09-S2-TAGS-DOORS] reads back seeded Tags on all four Doors, answers empty for 0 Tags, isolates Spaces, and enforces Scope", async () => {
+    const seededTags = await readTagsOnEachDoor(SEED_PAT_READ);
+    expect(seededTags).toEqual({
+      state: "ready",
+      data: [
+        { id: "00000000-0000-4000-8005-000000000001", name: "Lisbon trip" },
+        { id: "00000000-0000-4000-8005-000000000002", name: "Side project" },
+      ],
+    });
+
+    const cliJson = await doors.cli(SEED_PAT_READ, ["--json", "tags", "list"]);
+    expect(TAGS_READ.parse(JSON.parse(cliJson.stdout))).toEqual(seededTags);
+    const cliTable = await doors.cli(SEED_PAT_READ, ["--table", "tags", "list"]);
+    expect(cliTable.stdout).toContain("Lisbon trip");
+    expect(cliTable.stdout).toContain("Side project");
+
+    expect(await readTagsOnEachDoor(ownerKey)).toEqual({ state: "empty" });
+    expect(await readTagsOnEachDoor(other.jwt)).toEqual({ state: "empty" });
+
+    const [ownerTag, otherTag] = await inService(async (db) => {
+      const a = await findOrCreateTagByName(db, owner.spaceId, "OwnerOnly");
+      const b = await findOrCreateTagByName(db, other.spaceId, "OtherOnly");
+      return [a.tag, b.tag] as const;
+    });
+    expect(await readTagsOnEachDoor(ownerKey)).toEqual({
+      state: "ready",
+      data: [{ id: ownerTag.id, name: "OwnerOnly" }],
+    });
+    expect(await readTagsOnEachDoor(other.jwt)).toEqual({
+      state: "ready",
+      data: [{ id: otherTag.id, name: "OtherOnly" }],
+    });
+
+    const profileKey = await doors.mintKey(owner, ["profile.read"]);
+    for (const door of DOORS) {
+      expect(
+        refusalOf(await doors.call(door, { bearer: profileKey, procedure: "tags.list" })),
+      ).toMatchObject({
+        code: "SCOPE_REQUIRED",
+        requiredScope: "transactions.read",
+      });
+    }
+  });
+
+  test("[control:B09-S2-TAGS-PAGINATION] bare MCP tags_list truncates 400 Tags while search and afterId with limit reach every Tag on all four Doors and refuse missing or cross-Space afterId identically", async () => {
+    const bulkOwner = await doors.mintPerson("tx-tags-bulk", HOME);
+    const bulkOther = await doors.mintPerson("tx-tags-bulk-other", HOME);
+    try {
+      const bulkKey = await doors.mintKey(bulkOwner, ["transactions.read"]);
+      const tagCount = 400;
+      const inserted = await inService(async (db) => {
+        const rows = await db
+          .insert(tags)
+          .values(
+            Array.from({ length: tagCount }, (_, index) => ({
+              spaceId: bulkOwner.spaceId,
+              name: `Tag-${String(index + 1).padStart(3, "0")}`,
+            })),
+          )
+          .returning({ id: tags.id, name: tags.name });
+        const [otherRow] = await db
+          .insert(tags)
+          .values({ spaceId: bulkOther.spaceId, name: "Tag-400" })
+          .returning({ id: tags.id, name: tags.name });
+        return { rows, otherId: otherRow?.id ?? "" };
+      });
+      expect(inserted.rows).toHaveLength(tagCount);
+      expect(inserted.otherId).not.toBe("");
+
+      const expectedAll = [...inserted.rows]
+        .sort(
+          (a, b) =>
+            a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id),
+        )
+        .map(({ id, name }) => ({ id, name }));
+
+      const bareMcp = z
+        .object({
+          state: z.literal("ready"),
+          data: z.array(z.object({ id: z.guid(), name: z.string() })),
+          meta: z.object({
+            truncated: z.literal(true),
+            hasNextPage: z.literal(true),
+            returnedItems: z.int(),
+            hint: z.string(),
+          }),
+        })
+        .parse(
+          dataOf(
+            await doors.call("mcp", {
+              bearer: bulkKey,
+              procedure: "tags.list",
+              input: {},
+            }),
+          ),
+        );
+      expect(bareMcp.data.length).toBeLessThan(tagCount);
+      expect(bareMcp.meta.returnedItems).toBe(bareMcp.data.length);
+
+      const trailingTarget = expectedAll.at(-1);
+      if (trailingTarget === undefined) throw new Error("expected trailing Tag");
+      const foundBySearch = await readTagsOnEachDoor(bulkKey, { search: "tag-400" });
+      expect(foundBySearch).toEqual({ state: "ready", data: [trailingTarget] });
+
+      const cliSearch = await doors.cli(bulkKey, ["--json", "tags", "list", "--search", "tag-400"]);
+      expect(TAGS_READ.parse(JSON.parse(cliSearch.stdout))).toEqual(foundBySearch);
+
+      const walkDoor = async (door: (typeof DOORS)[number]) => {
+        const collected: { readonly id: string; readonly name: string }[] = [];
+        let afterId: string | undefined;
+        while (true) {
+          const page = await readTagsOn(door, bulkKey, {
+            limit: 200,
+            ...(afterId === undefined ? {} : { afterId }),
+          });
+          if (page.state === "empty") break;
+          expect(page.data.length).toBeLessThanOrEqual(200);
+          collected.push(...page.data);
+          afterId = page.data.at(-1)?.id;
+        }
+        return collected;
+      };
+
+      const [trpcAll, restAll, mcpAll, cliAll] = await Promise.all([
+        walkDoor("trpc"),
+        walkDoor("rest"),
+        walkDoor("mcp"),
+        walkDoor("cli"),
+      ]);
+      expect(trpcAll).toEqual(expectedAll);
+      expect(restAll).toEqual(expectedAll);
+      expect(mcpAll).toEqual(expectedAll);
+      expect(cliAll).toEqual(expectedAll);
+
+      const firstBatch = await doors.cli(bulkKey, ["--json", "tags", "list", "--limit", "200"]);
+      const firstParsed = TAGS_READ.parse(JSON.parse(firstBatch.stdout));
+      expect(firstParsed.state).toBe("ready");
+      if (firstParsed.state === "ready") {
+        const lastOfFirst = firstParsed.data.at(-1);
+        if (lastOfFirst === undefined) throw new Error("expected last Tag of first batch");
+        const secondBatch = await doors.cli(bulkKey, [
+          "--json",
+          "tags",
+          "list",
+          "--limit",
+          "200",
+          "--after-id",
+          lastOfFirst.id,
+        ]);
+        const secondParsed = TAGS_READ.parse(JSON.parse(secondBatch.stdout));
+        expect(secondParsed).toEqual({ state: "ready", data: expectedAll.slice(200) });
+      }
+
+      const missingId = crypto.randomUUID();
+      for (const door of DOORS) {
+        const missingRefusal = refusalOf(
+          await doors.call(door, {
+            bearer: bulkKey,
+            procedure: "tags.list",
+            input: { afterId: missingId },
+          }),
+        );
+        const crossSpaceRefusal = refusalOf(
+          await doors.call(door, {
+            bearer: bulkKey,
+            procedure: "tags.list",
+            input: { afterId: inserted.otherId },
+          }),
+        );
+        expect(missingRefusal).toMatchObject({ code: "BAD_REQUEST" });
+        expect(crossSpaceRefusal).toEqual(missingRefusal);
+
+        for (const badInput of [{ search: "   " }, { limit: 0 }, { limit: 501 }]) {
+          expect(
+            refusalOf(
+              await doors.call(door, {
+                bearer: bulkKey,
+                procedure: "tags.list",
+                input: badInput,
+              }),
+            ),
+          ).toMatchObject({ code: "BAD_REQUEST" });
+        }
+      }
+    } finally {
+      await bulkOwner.user.drop();
+      await bulkOther.user.drop();
+    }
   });
 });

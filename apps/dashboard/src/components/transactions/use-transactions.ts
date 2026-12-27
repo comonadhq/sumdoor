@@ -11,18 +11,33 @@ const FIRST_PAGE: { readonly cursor: string | null } = { cursor: null };
 const nextCursorOf = (read: TransactionsRead) =>
   read.state === "empty" ? null : read.data.nextCursor;
 
-export function useTransactions(query: TransactionsQuery) {
-  const { list } = useTRPC().transactions;
+const hasRows = (pages: readonly TransactionsRead[]) =>
+  pages.some((page) => page.state !== "empty" && page.data.items.length > 0);
+
+export function useTransactions(query: TransactionsQuery, searchText = "") {
+  const { list, search } = useTRPC().transactions;
   const client = useQueryClient();
-  const firstPage = list.queryOptions(query);
+  const isSearch = searchText.length > 0;
+  const searchInput = isSearch ? { ...query, query: searchText } : null;
+  const firstPage =
+    searchInput === null ? list.queryOptions(query) : search.queryOptions(searchInput);
+  const queryKey =
+    searchInput === null ? list.infiniteQueryKey(query) : search.infiniteQueryKey(searchInput);
+
   return useInfiniteQuery({
-    queryKey: list.infiniteQueryKey(query),
-    queryFn: ({ pageParam }) =>
-      client.fetchQuery(
-        pageParam === null ? firstPage : list.queryOptions({ ...query, cursor: pageParam }),
-      ),
+    queryKey,
+    queryFn: ({ pageParam }) => {
+      if (pageParam === null) return client.fetchQuery(firstPage);
+      return client.fetchQuery(
+        searchInput === null
+          ? list.queryOptions({ ...query, cursor: pageParam })
+          : search.queryOptions({ ...searchInput, cursor: pageParam }),
+      );
+    },
     initialPageParam: FIRST_PAGE.cursor,
     getNextPageParam: nextCursorOf,
+    placeholderData: (previous) =>
+      previous !== undefined && hasRows(previous.pages) ? previous : undefined,
     initialData: () => {
       const prefetched = client.getQueryData(firstPage.queryKey);
       return prefetched && { pages: [prefetched], pageParams: [FIRST_PAGE.cursor] };

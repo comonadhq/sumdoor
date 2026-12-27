@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "change": "B09/S1 transactions_list on four Doors and /transactions table on B06 kit",
-  "base": "4a96eb0d21a04604ed834432eb9d01ba67f743e9",
+  "change": "B09/S2 filters, search chips, shortcuts, transactions_search, tags_list and synthetic filter on four Doors",
+  "base": "88e28c4916adf2470cbcc7b0d30ea7bda359bd7f",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -14,62 +14,12 @@
       ]
     },
     {
-      "path": "formal/b09-transactions-table/*",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
-    },
-    {
-      "path": "docs/product/blocks/B09.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "docs/product/pending/alex-b09-s1-transactions-table.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/seeded-flow-types.test.ts",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/transactions.ts",
+      "path": "apps/api/src/__snapshots__/openapi.json",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
       "path": "apps/api/src/__tests__/transaction-doors.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
@@ -84,12 +34,302 @@
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
+      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/tags.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/tags.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/transactions.ts",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/cli/src/cli.ts",
+      "path": "apps/dashboard/e2e/screens/transactions--as-other__dark__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--as-other__dark__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--as-other__light__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--as-other__light__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--chips__dark__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--chips__dark__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--chips__light__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--chips__light__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--search__dark__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--search__dark__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--search__light__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--search__light__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-loading__dark__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-loading__dark__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-loading__light__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-loading__light__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no-match__dark__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no-match__dark__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no-match__light__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no-match__light__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-partial__dark__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-partial__dark__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-partial__light__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-partial__light__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-updating__dark__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-updating__dark__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-updating__light__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-updating__light__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions__dark__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions__dark__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions__light__1440.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions__light__390.png",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/transactions.spec.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": [
+        "PartialNeverNoData",
+        "NoFilterNeverPartial",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "NoFilterNeverPartial"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/registry.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/search-filter.test.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/search-filter.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/shortcuts.test.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/shortcuts.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/use-transactions.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/transactions.test.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["NoFilterNeverPartial", "PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["NoFilterNeverPartial", "PartialNeverNoData"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": [
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "docs/product/pending/alex-b09-s2-filters-search-chips.md",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "formal/b09-transactions-table/contract.md",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": [
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
+    },
+    {
+      "path": "formal/b09-transactions-table/spec-drift.json",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": [
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
+    },
+    {
+      "path": "packages/cli/src/__snapshots__/commands.json",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
@@ -104,89 +344,19 @@
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "tooling/parity/report.md",
+      "path": "packages/db/src/queries/tags.test.ts",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
+      "path": "packages/db/src/queries/tags.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/transactions*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["NoFilterNeverPartial", "PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": [
-        "PartialNeverNoData",
-        "NoFilterNeverPartial",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions*.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/common/a.json",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/status/a.json",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/src/catalogue.test.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/src/index.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/src/locales.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
+      "path": "packages/db/src/queries/transactions.test.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
       "path": "packages/db/src/queries/transactions.ts",
@@ -194,7 +364,12 @@
       "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/db/src/queries/transactions.test.ts",
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "tooling/parity/report.md",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial"]
     }
@@ -210,6 +385,7 @@
       "Space",
       "Account",
       "Transaction",
+      "Tag",
       "History complete from",
       "Needs review",
       "Nice name",
@@ -289,55 +465,55 @@
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       }
     ],
     "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "Period coverage derivation, absent-money figure wrapping and Category resolution behind readTransactions, and table column settings, places and preview rendering behind TransactionsTable.",
+    "hides": "Period coverage derivation, absent-money figure wrapping and Category resolution behind readTransactions and readTransactionsSearch, and filter chips, shortcuts, table column settings, places and preview rendering behind TransactionsView.",
     "callersKnow": [
       "A query with no date filter never answers partial.",
       "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
       "A partial answer with zero rows renders no_match under the banner and never no_data.",
-      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow."
+      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, and SearchFilter reflects URL filters as removable chips."
     ],
-    "deletionTest": "Without readTransactions and TransactionsTable, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding and virtual card rendering.",
+    "deletionTest": "Without readTransactions, readTransactionsSearch and TransactionsView, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding, filter chip state and virtual card rendering.",
     "alternatives": [
       {
         "name": "Return JSON null or 0 for missing base or held amounts",
@@ -358,6 +534,13 @@
       },
       {
         "concrete": {
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "readTransactionsSearch"
+        },
+        "modelAction": "ReadList"
+      },
+      {
+        "concrete": {
           "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
           "symbol": "TransactionsView"
         },
@@ -365,9 +548,9 @@
       }
     ],
     "omitted": [
-      "Cursor pagination, Space RLS isolation and REST array coercion are verified by transaction-doors.test.ts.",
+      "Cursor pagination, Space RLS isolation, FTS/trigram search fallback, tags.list and REST array/boolean coercion are verified by transaction-doors.test.ts and packages/db/src/queries/transactions.test.ts.",
       "Category seed derivation is verified by seeded-flow-types.test.ts.",
-      "Column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions.spec.ts."
+      "Filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions.spec.ts."
     ]
   },
   "model": {
@@ -400,6 +583,6 @@
   },
   "limits": [
     "The finite model checks coverage states, absent-money states and empty-state selection over two Accounts and one representative row.",
-    "API Door, seed, unit and Playwright tests provide the runtime, isolation, cursor and visual evidence."
+    "API Door, DB query, seed, unit and Playwright tests provide the runtime, isolation, cursor, search and visual evidence."
   ]
 }
