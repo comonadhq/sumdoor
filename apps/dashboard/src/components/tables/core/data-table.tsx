@@ -42,6 +42,7 @@ import { type DataTableBulkAction, type DataTableEmptyConfig, extractColumnMeta 
 
 export const DATA_TABLE_ROW_HEIGHT_PX = 45;
 const DEFAULT_VIEWPORT_HEIGHT_PX = 540;
+const EMPTY_ROW_SELECTION: RowSelectionState = {};
 const SKELETON_ROW_KEYS = [
   "skeleton-1",
   "skeleton-2",
@@ -106,7 +107,9 @@ export function DataTable<TData>({
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const resizeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [internalRowSelection, setInternalRowSelection] = useState<RowSelectionState>({});
-  const rowSelection = controlledRowSelection ?? internalRowSelection;
+  const rowSelection = selectionDisabled
+    ? EMPTY_ROW_SELECTION
+    : (controlledRowSelection ?? internalRowSelection);
   const setRowSelection = onRowSelectionChange ?? setInternalRowSelection;
   const [stickyActive, setStickyActive] = useState(true);
 

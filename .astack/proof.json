@@ -99,7 +99,7 @@
       "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "apps/dashboard/src/components/tables/core/data-table.tsx",
+      "path": "apps/dashboard/src/components/tables/core/data-table*",
       "obligation": "B09-S1-SURFACE",
       "modelRefs": ["PartialNeverNoData"]
     },
@@ -107,16 +107,6 @@
       "path": "apps/dashboard/src/components/transactions/*",
       "obligation": "B09-S1-SURFACE",
       "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/lane.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
     },
     {
       "path": "apps/dashboard/e2e/transactions.spec.ts",
