@@ -152,6 +152,29 @@ describe("stepPeriod", () => {
       to: "2026-07-31",
     });
   });
+
+  test("returns null without throwing when stepping before 1900-01 or after 9999-12", () => {
+    expect(stepPeriod({ from: "1900-01-01", to: "1900-01-31" }, -1, null)).toBeNull();
+    expect(stepPeriod({ from: "1900-01-01", to: "1900-03-31" }, -1, null)).toBeNull();
+    expect(stepPeriod({ from: "1900-01-01", to: "1900-01-07" }, -1, null)).toBeNull();
+    expect(stepPeriod({ from: "1900-01-15", to: null }, -1, null)).toBeNull();
+    expect(stepPeriod({ from: null, to: null }, -1, "1900-01-15")).toBeNull();
+
+    expect(stepPeriod({ from: "9999-12-01", to: "9999-12-31" }, 1, null)).toBeNull();
+    expect(stepPeriod({ from: "9999-10-01", to: "9999-12-31" }, 1, null)).toBeNull();
+    expect(stepPeriod({ from: "9999-12-25", to: "9999-12-31" }, 1, null)).toBeNull();
+    expect(stepPeriod({ from: null, to: "9999-12-15" }, 1, null)).toBeNull();
+    expect(stepPeriod({ from: null, to: null }, 1, "9999-12-15")).toBeNull();
+
+    expect(stepPeriod({ from: "1900-02-01", to: "1900-02-28" }, -1, null)).toEqual({
+      from: "1900-01-01",
+      to: "1900-01-31",
+    });
+    expect(stepPeriod({ from: "9999-11-01", to: "9999-11-30" }, 1, null)).toEqual({
+      from: "9999-12-01",
+      to: "9999-12-31",
+    });
+  });
 });
 
 describe("isShortcutBlocked", () => {

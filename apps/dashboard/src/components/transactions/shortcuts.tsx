@@ -40,7 +40,11 @@ type ParsedDay = {
 
 const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MIN_YEAR = 1900;
+const MAX_YEAR = 9999;
 const DAY_MS = 86_400_000;
+
+const isSupportedYear = (year: number) =>
+  !Number.isNaN(year) && year >= MIN_YEAR && year <= MAX_YEAR;
 
 function parseDay(value: string | null): ParsedDay | null {
   if (value === null) return null;
@@ -49,7 +53,7 @@ function parseDay(value: string | null): ParsedDay | null {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  if (!isSupportedYear(year) || month < 1 || month > 12 || day < 1 || day > 31) return null;
   const probe = new Date(Date.UTC(year, month - 1, day));
   if (
     probe.getUTCFullYear() !== year ||
@@ -82,7 +86,7 @@ function shiftMonths(
 }
 
 function monthRange(year: number, month: number): PeriodBounds | null {
-  if (year < MIN_YEAR) return null;
+  if (!isSupportedYear(year)) return null;
   return {
     from: formatDay({ year, month, day: 1 }),
     to: formatDay({ year, month, day: daysInMonth(year, month) }),
@@ -92,7 +96,7 @@ function monthRange(year: number, month: number): PeriodBounds | null {
 function addDays(day: ParsedDay, deltaDays: number): ParsedDay | null {
   const utc = new Date(Date.UTC(day.year, day.month - 1, day.day) + deltaDays * DAY_MS);
   const year = utc.getUTCFullYear();
-  if (year < MIN_YEAR) return null;
+  if (!isSupportedYear(year)) return null;
   return { year, month: utc.getUTCMonth() + 1, day: utc.getUTCDate() };
 }
 
@@ -120,7 +124,7 @@ export function stepPeriod(
       const spanMonths = (to.year - from.year) * 12 + (to.month - from.month) + 1;
       const nextStart = shiftMonths(from.year, from.month, direction * spanMonths);
       const nextEnd = shiftMonths(to.year, to.month, direction * spanMonths);
-      if (nextStart.year < MIN_YEAR || nextEnd.year < MIN_YEAR) return null;
+      if (!isSupportedYear(nextStart.year) || !isSupportedYear(nextEnd.year)) return null;
       return {
         from: formatDay({ year: nextStart.year, month: nextStart.month, day: 1 }),
         to: formatDay({
