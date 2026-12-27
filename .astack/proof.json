@@ -566,9 +566,9 @@
     ],
     "omitted": [
       "The model holds no amount and no rate value. The hand-derived figure of B08-S4-FIGURE and B08-S4-ROUNDING hold them.",
-      "The model has no Space without a Base currency. A service test holds it.",
+      "The model has no Space without a Base currency. Service tests cover onboarding_incomplete and verify that XXX as the Base currency causes no rate query.",
       "The model has one Space. B08-S4-OTHER-SPACE and B08-S4-PERSONAS hold two Users.",
-      "The Doors, the CLI and the two surfaces run in their own tests."
+      "The Doors and the CLI run in their own tests. Component tests cover the visible and spoken balance signs. Playwright verifies keyboard scrolling inside the Home table on mobile."
     ]
   },
   "model": {
