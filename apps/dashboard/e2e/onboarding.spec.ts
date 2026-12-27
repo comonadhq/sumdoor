@@ -4,7 +4,30 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
 import { lane } from "./lane";
-import { HOME_TEXT, runPsql, signInWithLink, test } from "./sign-in";
+import { HOME_TEXT, runPsql, signInWithLink, test as base } from "./sign-in";
+
+const test = base.extend<{ watchPage: (page: Page) => void }>({
+  watchPage: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      const watch = (tab: Page) => {
+        tab.on("pageerror", (error) => errors.push(error.message));
+        tab.on("console", (message) => {
+          if (message.type() === "error") errors.push(message.text());
+        });
+      };
+      watch(page);
+      await use(watch);
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+const capture = process.env.SUMDOOR_CAPTURE_ONBOARDING === "1";
+const firstDataTest = capture
+  ? test.extend({ freshUserEmail: "fresh-shot@sumdoor.localhost" })
+  : test;
 
 async function chooseSelectOption(
   page: Page,
@@ -185,6 +208,7 @@ test.describe("onboarding flow", { tag: ["@lane:spine", "@lane:c"] }, () => {
 
   test("x-vercel-ip-country XK is suggested and an unknown code is ignored", async ({
     browser,
+    watchPage,
     freshUser,
   }) => {
     const stack = lane();
@@ -198,6 +222,7 @@ test.describe("onboarding flow", { tag: ["@lane:spine", "@lane:c"] }, () => {
     });
     try {
       const pageXk = await ctxXk.newPage();
+      watchPage(pageXk);
       await signInWithLink(stack, pageXk, freshUser.email, { expectOnboarding: true });
       await expect(pageXk.getByTestId("home-country-select")).toHaveAttribute(
         "data-placeholder",
@@ -210,6 +235,7 @@ test.describe("onboarding flow", { tag: ["@lane:spine", "@lane:c"] }, () => {
       await expect(suggestedXk).toHaveAttribute("data-highlighted", "");
 
       const pageUnknown = await ctxUnknown.newPage();
+      watchPage(pageUnknown);
       await signInWithLink(stack, pageUnknown, freshUser.email, { expectOnboarding: true });
       await expect(pageUnknown.getByTestId("home-country-select")).toHaveAttribute(
         "data-placeholder",
@@ -249,7 +275,11 @@ async function checkSurface(page: Page, prefix: string) {
       );
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations, `${prefix} ${theme} ${width}`).toEqual([]);
-      if (process.env.SUMDOOR_CAPTURE_ONBOARDING === "1") {
+      if (capture) {
+        if (width === 390 && prefix.startsWith("home--")) {
+          const height = await page.evaluate(() => document.documentElement.scrollHeight);
+          await page.setViewportSize({ width, height });
+        }
         const png = await page.screenshot({
           path: join(import.meta.dirname, "screens", `${prefix}__${theme}__${width}.png`),
           animations: "disabled",
@@ -265,78 +295,79 @@ test.describe(
   "[control:ONBOARDING-SURFACE] optional onboarding and transaction empty states",
   { tag: "@lane:c" },
   () => {
-    test("GB overrides a US browser, a manual Account completes first data, and dismissal persists across browsers", async ({
-      page,
-      browser,
-      freshUser,
-    }) => {
-      test.setTimeout(90_000);
-      const stack = lane();
-      await signInWithLink(stack, page, freshUser.email, { expectOnboarding: true });
-      expect(await page.evaluate(() => navigator.language)).toBe("en-US");
-      await chooseSelectOption(page, "home-country-select", "data-country-code", "GB");
-      await page.getByRole("button", { name: "Edit locale and time zone" }).click();
-      await expect(page.locator("#onboarding-locale")).toHaveValue("en-GB");
-      await continueAndRefresh(page);
-      await expect(page.getByTestId("base-currency-select")).toContainText("GBP");
-      await page.getByTestId("onboarding-finish").click();
-      await expect(page).toHaveURL(/onboarding\?step=first_data/);
-      await expect(page.getByText("Import a CSV", { exact: true })).toBeVisible();
-      await expect(page.getByText("Connect a bank")).toHaveCount(0);
-      await expect(
-        page.getByText(
-          "Bank connections for United Kingdom are not enabled yet — import a CSV instead",
-          { exact: true },
-        ),
-      ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Import a CSV" })).toBeDisabled();
-      await checkSurface(page, "onboarding--state-first_data");
-      await page.getByRole("button", { name: "Add an account by hand" }).click();
-      const sheet = page.getByRole("dialog", { name: "Add an account by hand" });
-      await sheet.getByLabel("Name", { exact: true }).fill("Pocket");
-      await sheet.getByRole("combobox", { name: "Kind" }).click();
-      await page.getByRole("option", { name: "Cash", exact: true }).click();
-      await sheet.getByRole("combobox", { name: "Currency" }).click();
-      await page.getByRole("option", { name: /\(GBP\)$/ }).click();
-      await sheet.getByRole("button", { name: "Create account" }).click();
-      await expect(sheet).toHaveCount(0);
-      await expect(page.getByText("Done", { exact: true })).toBeVisible();
-      await page.getByText("Continue", { exact: true }).click();
-      await expect(page).toHaveURL(/onboarding\?step=ai_client/);
-      const mcp = new URL("/mcp", stack.api).href;
-      await expect(page.getByText(mcp, { exact: true })).toBeVisible();
-      await expect(
-        page.getByText(`claude mcp add --transport http sumdoor ${mcp}`, { exact: true }),
-      ).toBeVisible();
-      await expect(page.getByText("bunx @sumdoor/cli auth login", { exact: true })).toBeVisible();
-      await expect(page.getByText("How to add a custom connector in Claude")).toHaveAttribute(
-        "href",
-        /^https:\/\/support\.claude\.com\/en\/articles\/11175166-/,
-      );
-      await checkSurface(page, "onboarding--state-ai_client");
-      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-      await page.getByRole("button", { name: "Copy address" }).click();
-      await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(mcp);
-      await page.getByText("Skip for now").click();
-      await expect(page).toHaveURL("/");
-      const checklist = page.locator('[data-widget-id="get_started"]');
-      await expect(checklist.getByText("Connect an AI client")).toBeVisible();
-      await expect(checklist.getByText("Add your first account")).toHaveCount(0);
-      await expect(page.locator('[data-slot="net-worth-widget"]')).toBeVisible();
-      await checkSurface(page, "home--state-get_started");
-      await checklist.getByRole("button", { name: "Dismiss" }).click();
-      await expect(checklist).toHaveCount(0);
-      const second = await browser.newContext();
-      try {
-        const tab = await second.newPage();
-        await signInWithLink(stack, tab, freshUser.email);
-        await expect(tab.locator('[data-slot="net-worth-widget"]')).toBeVisible();
-        await expect(tab.locator('[data-widget-id="get_started"]')).toHaveCount(0);
-      } finally {
-        await second.close();
-      }
-    });
+    firstDataTest(
+      "GB overrides a US browser, a manual Account completes first data, and dismissal persists across browsers",
+      async ({ page, browser, watchPage, freshUser }) => {
+        test.setTimeout(90_000);
+        const stack = lane();
+        await signInWithLink(stack, page, freshUser.email, { expectOnboarding: true });
+        expect(await page.evaluate(() => navigator.language)).toBe("en-US");
+        await chooseSelectOption(page, "home-country-select", "data-country-code", "GB");
+        await page.getByRole("button", { name: "Edit locale and time zone" }).click();
+        await expect(page.locator("#onboarding-locale")).toHaveValue("en-GB");
+        await continueAndRefresh(page);
+        await expect(page.getByTestId("base-currency-select")).toContainText("GBP");
+        await page.getByTestId("onboarding-finish").click();
+        await expect(page).toHaveURL(/onboarding\?step=first_data/);
+        await expect(page.getByText("Import a CSV", { exact: true })).toBeVisible();
+        await expect(page.getByText("Connect a bank")).toHaveCount(0);
+        await expect(
+          page.getByText(
+            "Bank connections for United Kingdom are not enabled yet — import a CSV instead",
+            { exact: true },
+          ),
+        ).toBeVisible();
+        await expect(page.getByRole("button", { name: "Import a CSV" })).toBeDisabled();
+        await checkSurface(page, "onboarding--state-first_data");
+        await page.getByRole("button", { name: "Add an account by hand" }).click();
+        const sheet = page.getByRole("dialog", { name: "Add an account by hand" });
+        await sheet.getByLabel("Name", { exact: true }).fill("Pocket");
+        await sheet.getByRole("combobox", { name: "Kind" }).click();
+        await page.getByRole("option", { name: "Cash", exact: true }).click();
+        await sheet.getByRole("combobox", { name: "Currency" }).click();
+        await page.getByRole("option", { name: /\(GBP\)$/ }).click();
+        await sheet.getByRole("button", { name: "Create account" }).click();
+        await expect(sheet).toHaveCount(0);
+        await expect(page.getByText("Done", { exact: true })).toBeVisible();
+        await page.getByText("Continue", { exact: true }).click();
+        await expect(page).toHaveURL(/onboarding\?step=ai_client/);
+        const mcp = new URL("/mcp", stack.api).href;
+        await expect(page.getByText(mcp, { exact: true })).toBeVisible();
+        await expect(
+          page.getByText(`claude mcp add --transport http sumdoor ${mcp}`, { exact: true }),
+        ).toBeVisible();
+        await expect(page.getByText("bunx @sumdoor/cli auth login", { exact: true })).toBeVisible();
+        await expect(page.getByText("How to add a custom connector in Claude")).toHaveAttribute(
+          "href",
+          /^https:\/\/support\.claude\.com\/en\/articles\/11175166-/,
+        );
+        await checkSurface(page, "onboarding--state-ai_client");
+        await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+        await page.getByRole("button", { name: "Copy address" }).click();
+        await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(mcp);
+        await page.getByText("Skip for now").click();
+        await expect(page).toHaveURL("/");
+        const checklist = page.locator('[data-widget-id="get_started"]');
+        await expect(checklist.getByText("Connect an AI client")).toBeVisible();
+        await expect(checklist.getByText("Add your first account")).toHaveCount(0);
+        await expect(page.locator('[data-slot="net-worth-widget"]')).toBeVisible();
+        await expect(page.getByText(freshUser.email, { exact: true })).toBeVisible();
+        await checkSurface(page, "home--state-get_started");
+        await checklist.getByRole("button", { name: "Dismiss" }).click();
+        await expect(checklist).toHaveCount(0);
+        const second = await browser.newContext();
+        try {
+          const tab = await second.newPage();
+          watchPage(tab);
+          await signInWithLink(stack, tab, freshUser.email);
+          await expect(tab.locator('[data-slot="net-worth-widget"]')).toBeVisible();
+          await expect(tab.locator('[data-widget-id="get_started"]')).toHaveCount(0);
+        } finally {
+          await second.close();
+        }
+      },
+    );
 
     test("JP has no suggested currency", async ({ page, freshUser }) => {
       await signInWithLink(lane(), page, freshUser.email, { expectOnboarding: true });
@@ -371,7 +402,20 @@ test.describe(
       await expect(page.locator('[data-widget-id="get_started"]')).toHaveCount(0);
     });
 
-    test("the other User sees both open steps and one onboarding read per empty transaction list", async ({
+    test("the seeded other User sees their EUR Net worth and only the AI step", async ({
+      page,
+    }) => {
+      const email = "other@sumdoor.localhost";
+      await signInWithLink(lane(), page, email);
+      await expect(page.getByText(email, { exact: true })).toBeVisible();
+      const list = page.locator('[data-widget-id="get_started"]');
+      await expect(list.getByText("Connect an AI client")).toBeVisible();
+      await expect(list.getByText("Add your first account")).toHaveCount(0);
+      await expect(page.locator('[data-slot="net-worth-widget"]')).toContainText("12.336,60 €");
+      await checkSurface(page, "home--as-other");
+    });
+
+    test("a new User sees both open steps and one onboarding read per empty transaction list", async ({
       page,
       mintedUser,
     }) => {
@@ -382,7 +426,6 @@ test.describe(
       await expect(list.getByText("Add your first account")).toBeVisible();
       await expect(list.getByText("Connect an AI client")).toBeVisible();
       await expect(page.locator('[data-slot="net-worth-widget"]')).toBeVisible();
-      await checkSurface(page, "home--as-other");
       const reads: string[] = [];
       page.on("request", (request) => {
         if (new URL(request.url()).pathname === "/trpc/onboarding.get") reads.push(request.url());
