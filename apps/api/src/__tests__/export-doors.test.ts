@@ -1,14 +1,18 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
+import { sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
 
+import { refusal } from "../api/errors";
+import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
 import { emit } from "../services/emission";
 import { createJobDispatcher } from "../services/jobs/dispatch";
 import { jobDispatcherOf } from "../services/jobs/dispatcher-of";
 import { openRecomputeStores } from "../services/ledger/__tests__/recompute-commits";
 import { insertRow, mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
+import { EXPORT_INPUT, selectExport } from "../services/ledger/export";
 import { JOB_STATUS } from "../services/ledger/job-status";
 import { run } from "../services/ledger/jobs/export";
 import { appRouter } from "../trpc/routers/_app";
@@ -22,7 +26,14 @@ import {
   type Person,
   refusalOf,
 } from "./four-doors";
-import { keepPatReadLastUsed, openDatabase, OWNER_ID, SEED_PAT_READ, spaceIdOf } from "./harness";
+import {
+  keepPatReadLastUsed,
+  openDatabase,
+  OWNER_ID,
+  SEED_PAT_READ,
+  spaceIdOf,
+  userPrincipal,
+} from "./harness";
 
 const database = openDatabase();
 const stores = openRecomputeStores(2);
@@ -503,21 +514,29 @@ test("production refuses an unavailable route before commit and reports a lost d
 });
 
 test("a filter with 50,001 visible rows stops before creating an export", async () => {
-  const person = await doors.mintPerson("export-ceiling", home);
-  try {
-    const account = await mintAccount(admin, person.spaceId, "GBP");
-    await db`insert into public.transactions(space_id,account_id,booked_date,currency,amount_minor,status)
- select ${person.spaceId},${account},date '2026-10-30','GBP',-i,'posted' from generate_series(1,50001) i`;
-    expect(await request("rest", { filter: {} }, person.jwt)).toMatchObject({
-      status: 409,
-      refusal: { reason: "selection_too_large" },
-    });
-    expect((await db`select id from public.exports where space_id=${person.spaceId}`).length).toBe(
-      0,
+  const rollback = new Error("discard the 50,001 row fixture");
+  const attempt = admin.transaction(async (tx) => {
+    const account = await mintAccount(tx, spaceId, "GBP");
+    await tx.execute(sql`insert into public.transactions(space_id,account_id,booked_date,currency,amount_minor,status)
+      select ${spaceId},${account},date '2026-10-30','GBP',-i,'posted' from generate_series(1,50001) i`);
+    await tx.execute(rlsContextStatement(userPrincipal(owner.user.id, spaceId)));
+    const count = () =>
+      tx.execute(sql`select count(*) from public.exports where space_id=${spaceId}`);
+    const before = await count();
+    const result = await selectExport(
+      tx,
+      spaceId,
+      EXPORT_INPUT.parse({ filter: { accountId: [account] } }),
     );
-  } finally {
-    await person.user.drop();
-  }
+    if (result.ok) throw new Error("The oversized filter created an export");
+    expect(refusal(result.refusal, "export-ceiling")).toMatchObject({
+      status: 409,
+      body: { reason: "selection_too_large" },
+    });
+    expect(await count()).toEqual(before);
+    throw rollback;
+  });
+  await expect(attempt).rejects.toBe(rollback);
 }, 120000);
 
 test("[control:B09-S7-PERSONA] the other User sees a missing id on both Doors and cannot read the object", async () => {
@@ -588,5 +607,37 @@ test("pat-read reads the owner's job but cannot request an export", async () => 
   } finally {
     await db`delete from public.exports where id=${id}`;
     await restore();
+  }
+});
+
+test("CLI flags select ids and search text, then read the export", async () => {
+  for (const selection of [
+    ["--id", yen, "--id", dinar],
+    ["--query", "Needle"],
+  ]) {
+    const result = await doors.cli(bearer, [
+      "--json",
+      "export",
+      "transactions",
+      ...selection,
+      "--delimiter",
+      "tab",
+    ]);
+    expect(result.exitCode).toBe(0);
+    const { jobId } = z.object({ jobId: z.uuid() }).parse(JSON.parse(result.stdout));
+    files.add(zipPath(jobId));
+    const read = await doors.cli(bearer, [
+      "--json",
+      "job",
+      "status",
+      "--kind",
+      "export",
+      "--id",
+      jobId,
+    ]);
+    expect(read.exitCode).toBe(0);
+    const answer = JOB_STATUS.parse(JSON.parse(read.stdout));
+    if (answer.kind !== "export") throw new Error("Expected an export");
+    expect(answer.rowCount).toBe(selection[0] === "--id" ? 2 : 1);
   }
 });
