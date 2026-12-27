@@ -682,4 +682,47 @@ describe("packages/db/src/queries/tags.ts", () => {
       expect(await findTagsByNames(tx, personas.owner.spaceId, [])).toEqual([]);
     });
   });
+
+  test("batches addTransactionTags and removeTransactionTags across 200 Transactions and 115 Tags without MAX_PARAMETERS_EXCEEDED", async () => {
+    await helper.withRolledBackRole(
+      { role: "authenticated", userId: personas.owner.userId },
+      async (tx) => {
+        const txnIds = await seedTransactions(tx, personas.owner.spaceId, 200);
+        const [firstTxn, ...restTxns] = txnIds;
+        if (firstTxn === undefined) throw new Error("expected 200 seeded transactions");
+        const bulkTxnIds: readonly [string, ...string[]] = [firstTxn, ...restTxns];
+
+        const suffix = crypto.randomUUID().slice(0, 8);
+        const tagIds: string[] = [];
+        for (let i = 0; i < 115; i += 1) {
+          const { tag } = await findOrCreateTagByName(
+            tx,
+            personas.owner.spaceId,
+            `BatchTag-${suffix}-${String(i).padStart(3, "0")}`,
+          );
+          tagIds.push(tag.id);
+        }
+
+        const added = await addTransactionTags(tx, personas.owner.spaceId, bulkTxnIds, tagIds);
+        expect(added.ok).toBe(true);
+        if (!added.ok) throw new Error("expected bulk add to succeed");
+        expect(added.updatedTransactionIds).toHaveLength(200);
+        expect(added.addedCount).toBe(200 * 115);
+        expect(added.events).toHaveLength(200);
+
+        const firstAttached = await listTagsForTransaction(tx, personas.owner.spaceId, firstTxn);
+        expect(firstAttached).toHaveLength(115);
+
+        const removed = await removeTransactionTags(tx, personas.owner.spaceId, bulkTxnIds, tagIds);
+        expect(removed.ok).toBe(true);
+        if (!removed.ok) throw new Error("expected bulk remove to succeed");
+        expect(removed.updatedTransactionIds).toHaveLength(200);
+        expect(removed.removedCount).toBe(200 * 115);
+        expect(removed.events).toHaveLength(200);
+
+        const afterRemove = await listTagsForTransaction(tx, personas.owner.spaceId, firstTxn);
+        expect(afterRemove).toEqual([]);
+      },
+    );
+  });
 });

@@ -9,6 +9,9 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const MAX_TAG_FIND_OR_CREATE_ATTEMPTS = 3;
 export const TAGS_LIST_MAX_LIMIT = 500;
 export const TAGS_SEARCH_MAX_LENGTH = 200;
+// Source: postgres 3.4.9 refuses 65,534 bind parameters; each transaction_tags row binds 3.
+export const TRANSACTION_TAGS_INSERT_ROWS_PER_STATEMENT = 5_000;
+const TAGS_IN_BATCH_SIZE = 10_000;
 
 export type TagsQueryErrorCode =
   | "invalid_space_id"
@@ -134,13 +137,19 @@ async function assertTagsInSpace(
   tagIds: readonly string[],
 ): Promise<void> {
   if (tagIds.length === 0) return;
-  const rows = await tx
-    .select({ id: tags.id })
-    .from(tags)
-    .where(combineAnd([eq(tags.spaceId, spaceId), inArray(tags.id, [...tagIds])]))
-    .orderBy(asc(tags.id))
-    .for("share");
-  if (rows.length !== tagIds.length) {
+  const orderedTagIds = [...tagIds].sort();
+  let foundCount = 0;
+  for (let at = 0; at < orderedTagIds.length; at += TAGS_IN_BATCH_SIZE) {
+    const batch = orderedTagIds.slice(at, at + TAGS_IN_BATCH_SIZE);
+    const rows = await tx
+      .select({ id: tags.id })
+      .from(tags)
+      .where(combineAnd([eq(tags.spaceId, spaceId), inArray(tags.id, batch)]))
+      .orderBy(asc(tags.id))
+      .for("share");
+    foundCount += rows.length;
+  }
+  if (foundCount !== tagIds.length) {
     throw new TagsQueryError("invalid_tag_id", "tags query: every tagId must belong to this Space");
   }
 }
@@ -153,25 +162,59 @@ async function lockVisibleTransactions(
   readonly missingIds: readonly string[];
   readonly lockedFieldsById: ReadonlyMap<string, readonly string[]>;
 }> {
-  const locked = await tx
-    .select({ id: transactions.id, lockedFields: transactions.lockedFields })
-    .from(transactions)
-    .where(
-      combineAnd([
-        eq(transactions.spaceId, spaceId),
-        inArray(transactions.id, [...transactionIds]),
-        visibleTransactionsWhere(),
-      ]),
-    )
-    .orderBy(asc(transactions.id))
-    .for("update");
-  const lockedFieldsById = new Map<string, readonly string[]>(
-    locked.map((row) => [row.id, row.lockedFields]),
-  );
+  const orderedTxnIds = [...transactionIds].sort();
+  const lockedFieldsById = new Map<string, readonly string[]>();
+  for (let at = 0; at < orderedTxnIds.length; at += TAGS_IN_BATCH_SIZE) {
+    const batch = orderedTxnIds.slice(at, at + TAGS_IN_BATCH_SIZE);
+    const locked = await tx
+      .select({ id: transactions.id, lockedFields: transactions.lockedFields })
+      .from(transactions)
+      .where(
+        combineAnd([
+          eq(transactions.spaceId, spaceId),
+          inArray(transactions.id, batch),
+          visibleTransactionsWhere(),
+        ]),
+      )
+      .orderBy(asc(transactions.id))
+      .for("update");
+    for (const row of locked) {
+      lockedFieldsById.set(row.id, row.lockedFields);
+    }
+  }
   return {
     missingIds: transactionIds.filter((id) => !lockedFieldsById.has(id)),
     lockedFieldsById,
   };
+}
+
+async function loadExistingTransactionTags(
+  tx: Db,
+  spaceId: string,
+  transactionIds: readonly string[],
+): Promise<Map<string, Set<string>>> {
+  const beforeByTxn = new Map<string, Set<string>>();
+  for (let at = 0; at < transactionIds.length; at += TAGS_IN_BATCH_SIZE) {
+    const batch = transactionIds.slice(at, at + TAGS_IN_BATCH_SIZE);
+    const existingRows = await tx
+      .select({
+        transactionId: transactionTags.transactionId,
+        tagId: transactionTags.tagId,
+      })
+      .from(transactionTags)
+      .where(
+        combineAnd([
+          eq(transactionTags.spaceId, spaceId),
+          inArray(transactionTags.transactionId, batch),
+        ]),
+      );
+    for (const row of existingRows) {
+      const set = beforeByTxn.get(row.transactionId) ?? new Set<string>();
+      set.add(row.tagId);
+      beforeByTxn.set(row.transactionId, set);
+    }
+  }
+  return beforeByTxn;
 }
 
 export type ListTagsOptions = {
@@ -387,16 +430,39 @@ export async function findTagsByNames(
   }
   const lowered = [...normalizedSet];
   if (lowered.length === 0) return [];
-  return db
-    .select()
-    .from(tags)
-    .where(
-      combineAnd([
-        eq(tags.spaceId, validSpaceId),
-        inArray(sql`lower(btrim(${tags.name}))`, lowered),
-      ]),
-    )
-    .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
+  if (lowered.length <= TAGS_IN_BATCH_SIZE) {
+    return db
+      .select()
+      .from(tags)
+      .where(
+        combineAnd([
+          eq(tags.spaceId, validSpaceId),
+          inArray(sql`lower(btrim(${tags.name}))`, lowered),
+        ]),
+      )
+      .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
+  }
+  const found: TagRow[] = [];
+  for (let at = 0; at < lowered.length; at += TAGS_IN_BATCH_SIZE) {
+    const batch = lowered.slice(at, at + TAGS_IN_BATCH_SIZE);
+    const rows = await db
+      .select()
+      .from(tags)
+      .where(
+        combineAnd([
+          eq(tags.spaceId, validSpaceId),
+          inArray(sql`lower(btrim(${tags.name}))`, batch),
+        ]),
+      );
+    found.push(...rows);
+  }
+  return found.sort((left, right) => {
+    const leftName = left.name.toLowerCase();
+    const rightName = right.name.toLowerCase();
+    if (leftName < rightName) return -1;
+    if (leftName > rightName) return 1;
+    return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+  });
 }
 
 /** Lists the Tags attached to one visible Transaction within a Space ordered by name case-insensitively and then by id. */
@@ -482,27 +548,29 @@ export async function setTransactionTags(
     const toRemove = [...existingSet].filter((id) => !desiredSet.has(id));
     const toAdd = uniqueTagIds.filter((id) => !existingSet.has(id));
 
-    let actuallyRemoved: readonly string[] = [];
-    if (toRemove.length > 0) {
+    const actuallyRemoved: string[] = [];
+    for (let at = 0; at < toRemove.length; at += TAGS_IN_BATCH_SIZE) {
+      const batch = toRemove.slice(at, at + TAGS_IN_BATCH_SIZE);
       const deletedRows = await tx
         .delete(transactionTags)
         .where(
           combineAnd([
             eq(transactionTags.spaceId, validSpaceId),
             eq(transactionTags.transactionId, validTransactionId),
-            inArray(transactionTags.tagId, toRemove),
+            inArray(transactionTags.tagId, batch),
           ]),
         )
         .returning({ tagId: transactionTags.tagId });
-      actuallyRemoved = deletedRows.map((row) => row.tagId);
+      for (const row of deletedRows) actuallyRemoved.push(row.tagId);
     }
 
-    let actuallyAdded: readonly string[] = [];
-    if (toAdd.length > 0) {
+    const actuallyAdded: string[] = [];
+    for (let at = 0; at < toAdd.length; at += TRANSACTION_TAGS_INSERT_ROWS_PER_STATEMENT) {
+      const batch = toAdd.slice(at, at + TRANSACTION_TAGS_INSERT_ROWS_PER_STATEMENT);
       const insertedRows = await tx
         .insert(transactionTags)
         .values(
-          toAdd.map((tagId) => ({
+          batch.map((tagId) => ({
             spaceId: validSpaceId,
             transactionId: validTransactionId,
             tagId,
@@ -512,7 +580,7 @@ export async function setTransactionTags(
           target: [transactionTags.spaceId, transactionTags.transactionId, transactionTags.tagId],
         })
         .returning({ tagId: transactionTags.tagId });
-      actuallyAdded = insertedRows.map((row) => row.tagId);
+      for (const row of insertedRows) actuallyAdded.push(row.tagId);
     }
 
     const listed = await listTagsForTransaction(tx, validSpaceId, validTransactionId);
@@ -588,24 +656,7 @@ export async function addTransactionTags(
       };
     }
 
-    const existingRows = await tx
-      .select({
-        transactionId: transactionTags.transactionId,
-        tagId: transactionTags.tagId,
-      })
-      .from(transactionTags)
-      .where(
-        combineAnd([
-          eq(transactionTags.spaceId, validSpaceId),
-          inArray(transactionTags.transactionId, [...uniqueTransactionIds]),
-        ]),
-      );
-    const beforeByTxn = new Map<string, Set<string>>();
-    for (const row of existingRows) {
-      const set = beforeByTxn.get(row.transactionId) ?? new Set<string>();
-      set.add(row.tagId);
-      beforeByTxn.set(row.transactionId, set);
-    }
+    const beforeByTxn = await loadExistingTransactionTags(tx, validSpaceId, uniqueTransactionIds);
 
     const pairs: Array<{ spaceId: string; transactionId: string; tagId: string }> = [];
     for (const transactionId of uniqueTransactionIds) {
@@ -614,16 +665,20 @@ export async function addTransactionTags(
       }
     }
 
-    const inserted = await tx
-      .insert(transactionTags)
-      .values(pairs)
-      .onConflictDoNothing({
-        target: [transactionTags.spaceId, transactionTags.transactionId, transactionTags.tagId],
-      })
-      .returning({
-        transactionId: transactionTags.transactionId,
-        tagId: transactionTags.tagId,
-      });
+    const inserted: TransactionTagLink[] = [];
+    for (let at = 0; at < pairs.length; at += TRANSACTION_TAGS_INSERT_ROWS_PER_STATEMENT) {
+      const batchInserted = await tx
+        .insert(transactionTags)
+        .values(pairs.slice(at, at + TRANSACTION_TAGS_INSERT_ROWS_PER_STATEMENT))
+        .onConflictDoNothing({
+          target: [transactionTags.spaceId, transactionTags.transactionId, transactionTags.tagId],
+        })
+        .returning({
+          transactionId: transactionTags.transactionId,
+          tagId: transactionTags.tagId,
+        });
+      inserted.push(...batchInserted);
+    }
 
     const addedByTxn = new Map<string, string[]>();
     for (const row of inserted) {
@@ -716,38 +771,29 @@ export async function removeTransactionTags(
       };
     }
 
-    const existingRows = await tx
-      .select({
-        transactionId: transactionTags.transactionId,
-        tagId: transactionTags.tagId,
-      })
-      .from(transactionTags)
-      .where(
-        combineAnd([
-          eq(transactionTags.spaceId, validSpaceId),
-          inArray(transactionTags.transactionId, [...uniqueTransactionIds]),
-        ]),
-      );
-    const beforeByTxn = new Map<string, Set<string>>();
-    for (const row of existingRows) {
-      const set = beforeByTxn.get(row.transactionId) ?? new Set<string>();
-      set.add(row.tagId);
-      beforeByTxn.set(row.transactionId, set);
-    }
+    const beforeByTxn = await loadExistingTransactionTags(tx, validSpaceId, uniqueTransactionIds);
 
-    const deleted = await tx
-      .delete(transactionTags)
-      .where(
-        combineAnd([
-          eq(transactionTags.spaceId, validSpaceId),
-          inArray(transactionTags.transactionId, [...uniqueTransactionIds]),
-          inArray(transactionTags.tagId, [...uniqueTagIds]),
-        ]),
-      )
-      .returning({
-        transactionId: transactionTags.transactionId,
-        tagId: transactionTags.tagId,
-      });
+    const deleted: TransactionTagLink[] = [];
+    for (let txnAt = 0; txnAt < uniqueTransactionIds.length; txnAt += TAGS_IN_BATCH_SIZE) {
+      const txnBatch = uniqueTransactionIds.slice(txnAt, txnAt + TAGS_IN_BATCH_SIZE);
+      for (let tagAt = 0; tagAt < uniqueTagIds.length; tagAt += TAGS_IN_BATCH_SIZE) {
+        const tagBatch = uniqueTagIds.slice(tagAt, tagAt + TAGS_IN_BATCH_SIZE);
+        const batchDeleted = await tx
+          .delete(transactionTags)
+          .where(
+            combineAnd([
+              eq(transactionTags.spaceId, validSpaceId),
+              inArray(transactionTags.transactionId, txnBatch),
+              inArray(transactionTags.tagId, tagBatch),
+            ]),
+          )
+          .returning({
+            transactionId: transactionTags.transactionId,
+            tagId: transactionTags.tagId,
+          });
+        deleted.push(...batchDeleted);
+      }
+    }
 
     const removedByTxn = new Map<string, string[]>();
     for (const row of deleted) {

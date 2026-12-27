@@ -1222,6 +1222,59 @@ describe("transactions.updateBulk, transactions.exclude, and transactions.delete
     }
   });
 
+  test("adds and removes 115 distinct Tags across 200 Transactions over REST without MAX_PARAMETERS_EXCEEDED", async () => {
+    const person = await doors.mintPerson("tx-bulk-tags-max", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const txnIds = Array.from({ length: 200 }, () => crypto.randomUUID());
+      const tagNames = Array.from(
+        { length: 115 },
+        (_, i) => `BulkMaxTag-${String(i).padStart(3, "0")}`,
+      );
+
+      await inService(async (db) => {
+        await insertTransactions(
+          db,
+          person.spaceId,
+          txnIds.map((id, i) => ({
+            ...posted(accId, id, -(i + 1) * 10),
+            bookedDate: "2026-06-15",
+            rawDescription: `BULK TAG MAX ${i}`,
+          })),
+        );
+      });
+
+      const addAnswer = await doors.call("rest", {
+        bearer: writeKey,
+        procedure: "transactions.updateBulk",
+        input: { ids: txnIds, addTags: tagNames },
+      });
+      expect(addAnswer.ok).toBe(true);
+      const added = TRANSACTIONS_BULK_RESULT.parse(dataOf(addAnswer));
+      expect(added.count).toBe(200);
+
+      const firstTxn = txnIds[0];
+      if (firstTxn === undefined) throw new Error("expected first transaction id");
+      const withTags = await inService((db) => getTransactionById(db, person.spaceId, firstTxn));
+      expect(withTags?.tags).toHaveLength(115);
+
+      const removeAnswer = await doors.call("rest", {
+        bearer: writeKey,
+        procedure: "transactions.updateBulk",
+        input: { ids: txnIds, removeTags: tagNames },
+      });
+      expect(removeAnswer.ok).toBe(true);
+      const removed = TRANSACTIONS_BULK_RESULT.parse(dataOf(removeAnswer));
+      expect(removed.count).toBe(200);
+
+      const withoutTags = await inService((db) => getTransactionById(db, person.spaceId, firstTxn));
+      expect(withoutTags?.tags).toEqual([]);
+    } finally {
+      await person.user.drop();
+    }
+  });
+
   test("[control:B09-S3-EXCLUDE-DOORS] excludes and restores posted rows on all four Doors, refuses non-posted/non-excluded all-or-nothing, and updates accounts.balances after commit", async () => {
     const person = await doors.mintPerson("tx-exclude", HOME);
     const otherPerson = await doors.mintPerson("tx-exclude-other", HOME);
