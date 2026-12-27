@@ -1701,7 +1701,7 @@ const LEXICAL_SCOPES = new Set([
   "SwitchStatement",
 ]);
 
-type BindingKind = "local" | "exported" | "ambient" | "type";
+type BindingKind = "local" | "parameter" | "exported" | "ambient" | "type";
 
 function collectServiceBindings(program: unknown) {
   const parents = new Map<AstNode, AstNode>();
@@ -1754,7 +1754,7 @@ function collectServiceBindings(program: unknown) {
             : "local",
       );
     if (node.type === "CatchClause") bind(node, node.param);
-    if (Array.isArray(node.params)) for (const param of node.params) bind(node, param);
+    if (Array.isArray(node.params)) for (const param of node.params) bind(node, param, "parameter");
     if (node.type === "ClassExpression" || node.type === "FunctionExpression") bind(node, node.id);
     if (
       node.type === "ClassDeclaration" ||
@@ -1792,7 +1792,9 @@ function collectServiceBindings(program: unknown) {
     let child = node;
     for (let at = parents.get(node); at; at = parents.get(at)) {
       const discriminant = at.type === "SwitchStatement" && at.discriminant === child;
-      if (!discriminant && bindings.get(at)?.has(name)) return at;
+      const kind = bindings.get(at)?.get(name);
+      const outsideParameters = kind === "parameter" && at.typeParameters === child;
+      if (kind && !discriminant && !outsideParameters) return at;
       child = at;
     }
   }
@@ -2913,6 +2915,17 @@ export const refs = [leak, x, y];`,
       "const f5 = function (): typeof db.spaces { var db; throw 0; };",
       "class C { f6<T extends typeof db.spaces>() { var db; } }",
       "function f7(fn: (x: typeof db.spaces) => void) { var db; }",
+      "function f8<T extends typeof db.spaces>(db: number): T { throw 0; }",
+      "function f9<T = typeof db.spaces>(db: number): T { throw 0; }",
+      "const f10 = <T extends typeof db.spaces>(db: number): T => { throw 0; };",
+      "class C { m<T extends typeof db.spaces>(db: number): T { throw 0; } }",
+      "const f12 = function g<T extends typeof db.spaces>(db: number): T { throw 0; };",
+      "type Fn = <T extends typeof db.spaces>(db: number) => T;",
+      "interface I { <T extends typeof db.spaces>(db: number): T; }",
+      "interface I { m<T extends typeof db.spaces>(db: number): T; }",
+      "interface I { new<T extends typeof db.spaces>(db: number): T; }",
+      "type Ctor = new <T = typeof db.spaces>(db: number) => T;",
+      "function f18<T = typeof db.spaces>({ db }: { db: number }): T { throw 0; }",
     ];
     const signatureFiles: Record<string, string> = {};
     for (const [index, source] of signatures.entries()) {
@@ -2933,8 +2946,12 @@ export const refs = [leak, x, y];`,
       "ledger/i.ts": `${db} function f() { switch (db.spaces) { case 1: const db = {}; } }`,
       "ledger/j.ts": `${db} function f({ a: [b = db.spaces] }) { var db; }`,
       "ledger/local.ts": `${db}
-        const f = function db() { return db.spaces; };
-        const c = class db { static key = db.spaces; };
+        const f = function db<T extends typeof db.spaces>(x: T) { return db.spaces; };
+        const c = class db<T = typeof db.spaces> { static key = db.spaces; };
+        function outer(db: { spaces: string }): typeof db.spaces {
+          type Inner = <T extends typeof db.spaces>(db: number) => T;
+          return db.spaces;
+        }
         function nested({ a: [db = {}] }) { return db.spaces; }
         function hoisted() { if (true) { var db = {}; } return db.spaces; }
         try {} catch ({ db }) { db.spaces; }
