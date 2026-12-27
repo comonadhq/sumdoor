@@ -1435,16 +1435,19 @@ function resolveExportTargets(packageExports: unknown, subpath: string): readonl
   const table = hasSubpaths ? packageExports : { ".": packageExports };
   if (Object.hasOwn(table, subpath)) return listExportTargets(table[subpath]);
 
-  let longestPrefix = "";
+  let bestPrefixLength = 0;
+  let bestSuffixLength = 0;
   let targets: readonly string[] = [];
   for (const [key, entry] of Object.entries(table)) {
-    const [prefix = "", suffix, extra] = key.split("*");
-    if (suffix === undefined || extra !== undefined) continue;
-    if (prefix.length <= longestPrefix.length) continue;
+    const [prefix, suffix, extra] = key.split("*");
+    if (!prefix || suffix === undefined || extra !== undefined) continue;
+    if (prefix.length < bestPrefixLength) continue;
+    if (prefix.length === bestPrefixLength && suffix.length <= bestSuffixLength) continue;
     if (subpath.length <= prefix.length + suffix.length) continue;
     if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
     const matched = subpath.slice(prefix.length, subpath.length - suffix.length);
-    longestPrefix = prefix;
+    bestPrefixLength = prefix.length;
+    bestSuffixLength = suffix.length;
     targets = listExportTargets(entry).map((target) => target.replaceAll("*", () => matched));
   }
   return targets;

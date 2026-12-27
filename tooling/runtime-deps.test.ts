@@ -884,12 +884,36 @@ describe("runtime dependencies, planted negative controls", () => {
           "node_modules/cfg/strict/base.json": pathsFile("wrong"),
         },
       },
+      ...[
+        { "./*": "./broad/*", "./*.json": "./specific/*.json" },
+        { "./*.json": "./specific/*.json", "./*": "./broad/*" },
+        { "./*": "./broad/*", "./*.json": "./specific/*.json", "./*on": "./broad/*on" },
+      ].map((exports) => ({
+        name: `export patterns with equal prefixes: ${Object.keys(exports).join(", ")}`,
+        extended: "cfg/base.json",
+        files: {
+          "node_modules/cfg/package.json": JSON.stringify({ exports }),
+          "node_modules/cfg/specific/base.json": pathsFile("ok"),
+          "node_modules/cfg/broad/base.json": pathsFile("wrong"),
+        },
+      })),
+      {
+        name: "export pattern with a longer prefix and a shorter suffix",
+        extended: "cfg/strict/base.json",
+        files: {
+          "node_modules/cfg/package.json": JSON.stringify({
+            exports: { "./*/base.json": "./broad/*.json", "./strict/*": "./specific/*" },
+          }),
+          "node_modules/cfg/specific/base.json": pathsFile("ok"),
+          "node_modules/cfg/broad/strict.json": pathsFile("wrong"),
+        },
+      },
       {
         name: "nearest copy without the config",
         extended: "cfg/base.json",
         files: {
           "packages/app/node_modules/cfg/package.json": JSON.stringify({
-            exports: { "./other.json": "./base.json" },
+            exports: { "./other.json": "./base.json", "*.json": "./*.json" },
           }),
           "packages/app/node_modules/cfg/base.json": pathsFile("wrong"),
           "node_modules/cfg/package.json": JSON.stringify({ name: "cfg" }),
@@ -935,6 +959,27 @@ describe("runtime dependencies, planted negative controls", () => {
       });
       expect(rejected, name).toEqual(["@wrong/b"]);
     }
+
+    const verdict = checkRepositoryRuntimeDeps(
+      plantRepo({
+        "packages/app/package.json": JSON.stringify({
+          name: "@sumdoor/app",
+          devDependencies: { "dev-only-pkg": "1.0.0" },
+        }),
+        "packages/app/tsconfig.json": tsconfigText({ extends: "cfg/base.json" }),
+        "packages/app/src/index.ts": 'export * from "dev-only-pkg";\n',
+        "node_modules/cfg/package.json": JSON.stringify({
+          exports: { "./*": "./broad/*", "./*.json": "./specific/*.json" },
+        }),
+        "node_modules/cfg/broad/base.json": tsconfigText({
+          paths: { "dev-only-pkg": ["./src/local"] },
+        }),
+        "node_modules/cfg/specific/base.json": tsconfigText({ paths: {} }),
+      }),
+    );
+    expect(verdict.ok ? [] : verdict.violations.map((v) => [v.kind, v.packageName])).toEqual(
+      DEV_ONLY,
+    );
   });
 
   test("[control:S621-TSCONFIG-ROOT-UNRELATED] rejects root tsconfig aliases that the workspace extends chain does not reach", () => {
