@@ -361,7 +361,7 @@ describe("profile.update reads the Accounts of the Space through Ledger", () => 
     });
   });
 
-  test("a new Base currency waits for an Account that another transaction creates, then is refused", async () => {
+  async function patchDuringAccountInsert(input: Record<string, string>, expectedWaiters: 0 | 1) {
     const maintenance = openDatabase(loginAs("postgres", "postgres"));
     const waitersOn = async (holder: unknown) => {
       const [row] = await maintenance.execute(sql`select count(*)::int as n from pg_stat_activity
@@ -369,22 +369,49 @@ describe("profile.update reads the Accounts of the Space through Ledger", () => 
       return row?.n;
     };
     try {
-      let saving: Promise<unknown> = Promise.resolve();
-      await maintenance.transaction(async (db) => {
+      const result = await maintenance.transaction(async (db) => {
         const [holder] = await db.execute(sql`select pg_backend_pid() as pid`);
-        await createManualAccount(db, principal.spaceId, CHECKING);
-        saving = patch("req-race", { baseCurrency: "USD" });
-        for (let tries = 0; (await waitersOn(holder?.pid)) === 0 && tries < 100; tries += 1) {
-          await Bun.sleep(20);
+        expect((await createManualAccount(db, principal.spaceId, CHECKING)).ok).toBe(true);
+        const saving = patch("req-race", input);
+        for (let tries = 0; tries < 100; tries += 1) {
+          const response = await Promise.race([saving, Bun.sleep(20)]);
+          const waiters = await waitersOn(holder?.pid);
+          if (response !== undefined || waiters !== 0) return { saving, waiters };
         }
-        expect(await waitersOn(holder?.pid)).toBe(1);
+        throw new Error("PATCH /v1/profile neither finished nor waited for the Account insert");
       });
-      expect(await saving).toEqual(lockedAnswer("req-race"));
-      expect(await storedProfile()).toEqual({ fullName: null, baseCurrency: "EUR" });
-      expect(await activitiesOf("req-race")).toBe(0);
+      const response = await result.saving;
+      expect(result.waiters).toBe(expectedWaiters);
+      return response;
     } finally {
       await maintenance.$client.end();
     }
+  }
+
+  test("PATCH /v1/profile saves a name and locale during an open Account insert", async () => {
+    const fields = { fullName: "Ada", locale: "fr-FR" };
+    expect(await patchDuringAccountInsert(fields, 0)).toMatchObject([200, fields]);
+  });
+
+  test("PATCH /v1/profile saves a name with the current Base currency during an open Account insert", async () => {
+    expect(
+      await patchDuringAccountInsert({ fullName: "Ada", baseCurrency: "EUR" }, 0),
+    ).toMatchObject([200, { fullName: "Ada", space: { baseCurrency: "EUR" } }]);
+  });
+
+  test("PATCH /v1/profile refuses an unknown Base currency during an open Account insert", async () => {
+    expect(await patchDuringAccountInsert({ baseCurrency: "ZZZ" }, 0)).toMatchObject([
+      400,
+      { code: "BAD_REQUEST", reason: "baseCurrency: unknown currency" },
+    ]);
+  });
+
+  test("a new Base currency waits for an Account that another transaction creates, then is refused", async () => {
+    expect(await patchDuringAccountInsert({ baseCurrency: "USD" }, 1)).toEqual(
+      lockedAnswer("req-race"),
+    );
+    expect(await storedProfile()).toEqual({ fullName: null, baseCurrency: "EUR" });
+    expect(await activitiesOf("req-race")).toBe(0);
   });
 });
 

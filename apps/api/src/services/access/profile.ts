@@ -126,7 +126,7 @@ export async function readProfile(db: Transaction, userId: string): Promise<Prof
 }
 
 async function lockProfile(db: Transaction, userId: string): Promise<Profile> {
-  const [row] = await profileRows(db, userId).for("update");
+  const [row] = await profileRows(db, userId).for("no key update");
   return profileOf(row);
 }
 
@@ -153,6 +153,8 @@ async function baseCurrencyRefusal(
 ): Promise<ProfileRefusal | null> {
   if (space.baseCurrency === baseCurrency) return null;
   if (!(await isCurrency(db, baseCurrency))) return "unknown_currency";
+  // A first Account insert holds FOR KEY SHARE on this Space until its transaction ends.
+  await db.select({ id: spaces.id }).from(spaces).where(eq(spaces.id, space.id)).for("update");
   if ((await accountCount(db, space.id)) > 0) return "base_currency_locked";
   return null;
 }
