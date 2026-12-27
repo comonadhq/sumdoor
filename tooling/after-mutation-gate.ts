@@ -74,6 +74,7 @@ interface Scope {
 
 type Identifier = Node & { type: "Identifier" };
 type Target = Identifier | (Node & { type: "MemberExpression" });
+const logicalAssignments = new Set(["&&=", "||=", "??="]);
 
 function visitTargets(
   pattern: Node,
@@ -120,12 +121,15 @@ function visitTargets(
         });
       }
       return;
-    case "ArrayPattern":
+    case "ArrayPattern": {
+      const array = value && wrappedExpression(value);
+      if (array) return visitTargets(pattern, visit, array);
       for (const [index, element] of pattern.elements.entries()) {
         if (!element) continue;
         const part = value?.type === "ArrayExpression" ? value.elements[index] : undefined;
         visitTargets(element, visit, part && part.type !== "SpreadElement" ? part : undefined);
       }
+    }
   }
 }
 
@@ -169,6 +173,7 @@ function localBindings(tree: Node, file: string) {
   const writes: { target: Target; value?: Expression }[] = [];
   const blockFunctions: { varScope: Scope; name: string }[] = [];
   const properties = new Map<Node | "api/after-mutation", Map<string | undefined, Set<Node>>>();
+  const spreadMembers = new Map<Node, Map<string, Node>>();
   const calls: { call: CallExpression; owner: Node }[] = [];
 
   function write(target: Target, value?: Expression) {
@@ -284,6 +289,11 @@ function localBindings(tree: Node, file: string) {
     if (node.type === "ConditionalExpression")
       return [...follow(node.consequent), ...follow(node.alternate)];
     if (node.type === "LogicalExpression") return [...follow(node.left), ...follow(node.right)];
+    if (node.type === "AssignmentExpression") {
+      if (node.operator === "=") return follow(node.right);
+      if (logicalAssignments.has(node.operator))
+        return [...follow(node.left), ...follow(node.right)];
+    }
     if (node.type === "SequenceExpression") {
       const last = node.expressions.at(-1);
       return last ? follow(last) : [];
@@ -305,9 +315,15 @@ function localBindings(tree: Node, file: string) {
       values.push(...(properties.get(propertyOwner(object))?.get(name) ?? []));
       if (object.type !== "ObjectExpression") continue;
       for (const property of [...object.properties].reverse()) {
-        if (property.type === "SpreadElement") break;
+        if (property.type === "SpreadElement") {
+          const members = spreadMembers.get(property) ?? new Map<string, Node>();
+          const member = members.get(name) ?? { ...node, object: property.argument };
+          members.set(name, member);
+          spreadMembers.set(property, members);
+          values.push(member);
+          continue;
+        }
         const key = staticName(property.key, property.computed);
-        if (key === undefined) break;
         if (key !== name) continue;
         if (property.kind === "init") values.push(property.value);
         if (property.kind === "get") values.push(...returnedValues(property.value));
@@ -560,7 +576,7 @@ export function inspectMutations(file: string, source: string): MutationInspecti
     if (node.type === "CallExpression" && invokes(node.callee, observed, seen)) return true;
     if (
       node.type === "LogicalExpression" ||
-      (node.type === "AssignmentExpression" && ["&&=", "||=", "??="].includes(node.operator))
+      (node.type === "AssignmentExpression" && logicalAssignments.has(node.operator))
     ) {
       return records(node.left, seen);
     }

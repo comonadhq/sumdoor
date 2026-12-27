@@ -431,6 +431,37 @@ test.each([
   expect(inspectCallee(setup, callee)).toEqual({ checked: [door], violations: [door] });
 });
 
+test.each([
+  ["assignment", "let write;", "(write = spaceProcedure).mutation"],
+  ["chain", "let a, b; a = b = spaceProcedure;", "a.mutation"],
+  ["method", "let m;", "(m = spaceProcedure.mutation)"],
+  ["nullish", "let write;", "(write ??= spaceProcedure).mutation"],
+  ["or", "let write = spaceProcedure;", "(write ||= publicProcedure).mutation"],
+  ["and", "let write = publicProcedure;", "(write &&= spaceProcedure).mutation"],
+  ["namespace", "const p = { ...init };", "p.spaceProcedure.mutation"],
+  ["builder", "const p = { ...spaceProcedure };", "p.mutation"],
+  ["spread", "const p = { sp: spaceProcedure, ...extra };", "p.sp.mutation"],
+  ["key", "const p = { sp: spaceProcedure, [tag]: 1 };", "p.sp.mutation"],
+  ["nested", "const p = { ...{ ...{ sp: spaceProcedure } } };", "p.sp.mutation"],
+  ["array", "const [sp] = [spaceProcedure] as const;", "sp.mutation"],
+  ["wrapped", "const [sp] = (([spaceProcedure] as const)!);", "sp.mutation"],
+])("builder expression: %s", (_, setup, callee) => {
+  const door = `${file}:change`;
+  expect(inspectCallee(setup, callee)).toEqual({ checked: [door], violations: [door] });
+});
+
+test.each([
+  [
+    "override",
+    "const p = { ...init, spaceProcedure: publicProcedure };",
+    "p.spaceProcedure.mutation",
+  ],
+  ["unrelated", "const p = { ...{ other: spaceProcedure } };", "p.sp.mutation"],
+  ["cycle", "let p = {}; p = { ...p };", "p.sp.mutation"],
+])("builder expression: skip %s", (_, setup, callee) => {
+  expect(inspectCallee(setup, callee)).toEqual({ checked: [], violations: [] });
+});
+
 test("callee: skip a discarded value and a nested return", () => {
   const setup = `
     const m = (spaceProcedure.mutation, publicProcedure.mutation);
