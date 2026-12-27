@@ -13,6 +13,7 @@ const stack = lane();
 const OWNER = "owner@sumdoor.localhost";
 const OTHER = "other@sumdoor.localhost";
 const EMPTY = "empty@sumdoor.localhost";
+const OCTOBER_START_ONLY = /\/transactions\?from=2026-10-01$/;
 const MONTH = "from=2026-10-01&to=2026-10-31";
 const THREE_MONTHS = "from=2026-08-01&to=2026-10-31";
 const CHIPS_URL =
@@ -704,7 +705,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       readonly key: string;
       readonly url: RegExp;
       readonly rows: number;
-      readonly backSteps: number;
       readonly apply: () => Promise<void>;
       readonly verify: () => Promise<void>;
     }[] = [
@@ -712,7 +712,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         key: "account",
         url: new RegExp(`account=${gbpAccountId}`),
         rows: 2,
-        backSteps: 1,
         apply: async () => {
           await page.locator('[data-filter-trigger="account"]').click();
           await page.getByRole("checkbox", { name: "Main GBP" }).click();
@@ -726,7 +725,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         key: "currency",
         url: /currency=EUR/,
         rows: 1,
-        backSteps: 1,
         apply: async () => {
           await page.locator('[data-filter-trigger="currency"]').click();
           await page.getByRole("checkbox", { name: "EUR" }).click();
@@ -740,7 +738,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         key: "status",
         url: /status=pending/,
         rows: 1,
-        backSteps: 1,
         apply: async () => {
           await page.locator('[data-filter-trigger="status"]').click();
           await page.getByRole("checkbox", { name: "Pending" }).click();
@@ -754,7 +751,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         key: "kind",
         url: /kind=adjustment/,
         rows: 1,
-        backSteps: 1,
         apply: async () => {
           await page.locator('[data-filter-trigger="kind"]').click();
           await page.getByRole("checkbox", { name: "Adjustment" }).click();
@@ -768,7 +764,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         key: "flow_type",
         url: /flowType=refund/,
         rows: 1,
-        backSteps: 1,
         apply: async () => {
           await page.locator('[data-filter-trigger="flow_type"]').click();
           await page.getByRole("checkbox", { name: "Refund" }).click();
@@ -784,7 +779,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         key: "tag",
         url: new RegExp(`tag=${tagId}`),
         rows: 1,
-        backSteps: 1,
         apply: async () => {
           await page.locator('[data-filter-trigger="tag"]').click();
           await page.getByRole("checkbox", { name: "Autumn trip" }).click();
@@ -798,7 +792,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         key: "synthetic",
         url: /synthetic=true/,
         rows: 1,
-        backSteps: 1,
         apply: async () => {
           await page.locator('[data-filter-trigger="synthetic"]').click();
           await page.getByRole("radio", { name: "Added by Sumdoor", exact: true }).click();
@@ -815,7 +808,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         key: "import_batch",
         url: new RegExp(`importBatch=${importBatchId}`),
         rows: 1,
-        backSteps: 1,
         apply: async () => {
           await page.goto(`/transactions?importBatch=${importBatchId}`);
         },
@@ -830,15 +822,17 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         key: "period",
         url: /from=2026-10-01&to=2026-10-31/,
         rows: 2,
-        backSteps: 2,
         apply: async () => {
           await page.locator('[data-filter-trigger="period"]').click();
           await page.getByLabel("From date").fill("2026-10-01");
+          await expect(page).toHaveURL(OCTOBER_START_ONLY);
           await page.getByLabel("To date").fill("2026-10-31");
           await page.keyboard.press("Escape");
         },
         verify: async () => {
-          await expect(page.locator('[data-filter-chip="period"]')).toBeVisible();
+          await expect(page.locator('[data-filter-chip="period"]')).toHaveText(
+            "1 Oct 2026 to 31 Oct 2026",
+          );
         },
       },
     ];
@@ -870,9 +864,15 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await chipCase.verify();
       await expect(rowsOn(page)).toHaveCount(chipCase.rows);
 
-      for (let step = 0; step < chipCase.backSteps; step += 1) {
+      if (chipCase.key === "period") {
         await page.goBack();
+        await expect(page).toHaveURL(OCTOBER_START_ONLY);
+        await expect(chip.filter({ hasText: "From 1 Oct 2026" })).toBeVisible();
+        await expect(chip.filter({ hasText: "1 Oct 2026 to 31 Oct 2026" })).toHaveCount(0);
+        // The chip can change before the router finishes restoring the start date.
+        await page.waitForLoadState("networkidle");
       }
+      await page.goBack();
       await expect(page).toHaveURL(/\/transactions$/);
       await expect(chip).toHaveCount(0);
       await expect(rowsOn(page)).toHaveCount(3);
