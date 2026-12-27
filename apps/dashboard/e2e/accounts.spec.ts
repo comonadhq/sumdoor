@@ -992,6 +992,7 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await form.getByRole("button", { name: "Save Valuation" }).click();
     await expect(form.getByRole("status")).toHaveText("Valuation saved.");
     await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
     await expect(netWorthOn(page)).toContainText("£1,250.75");
     await expect(netWorthOn(page)).toContainText(
       "History before 1 May 2026 is incomplete — import a CSV to fill it",
