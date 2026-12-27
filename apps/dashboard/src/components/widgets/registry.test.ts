@@ -1,0 +1,54 @@
+import { describe, expect, test } from "bun:test";
+
+import { resolveHomeWidgets, WIDGET_PLACEHOLDERS, type WidgetDefinition } from "./registry";
+
+const NET_WORTH: WidgetDefinition = {
+  id: "net_worth",
+  titleKey: "shell.home.widgets.netWorth",
+  block: "B08",
+  door: "reports.netWorth",
+  input: {},
+  render: () => "net worth figure",
+  defaultSpan: 4,
+  height: 280,
+  defaultOn: true,
+};
+
+function slotShape({ id, block, defaultSpan, height, render }: WidgetDefinition) {
+  return { id, block, defaultSpan, height, isPlaceholder: render === null };
+}
+
+describe("resolveHomeWidgets", () => {
+  test("gives the four placeholders in DZ-74 order when no lane registers a widget", () => {
+    expect(resolveHomeWidgets([]).map(slotShape)).toEqual([
+      { id: "safe_to_spend", block: "B22", defaultSpan: 4, height: 180, isPlaceholder: true },
+      { id: "upcoming_bills", block: "B20", defaultSpan: 8, height: 180, isPlaceholder: true },
+      { id: "money_flow", block: "B15", defaultSpan: 8, height: 280, isPlaceholder: true },
+      { id: "net_worth", block: "B23", defaultSpan: 4, height: 280, isPlaceholder: true },
+    ]);
+  });
+
+  test("puts one registered widget in its own slot and keeps the other three placeholders", () => {
+    expect(resolveHomeWidgets([NET_WORTH])).toEqual([
+      ...WIDGET_PLACEHOLDERS.slice(0, 3),
+      NET_WORTH,
+    ]);
+  });
+
+  test("keeps DZ-74 order when the lanes register in another order", () => {
+    const safeToSpend: WidgetDefinition = { ...NET_WORTH, id: "safe_to_spend", block: "B22" };
+
+    expect(resolveHomeWidgets([NET_WORTH, safeToSpend]).map(slotShape)).toEqual([
+      { id: "safe_to_spend", block: "B22", defaultSpan: 4, height: 280, isPlaceholder: false },
+      { id: "upcoming_bills", block: "B20", defaultSpan: 8, height: 180, isPlaceholder: true },
+      { id: "money_flow", block: "B15", defaultSpan: 8, height: 280, isPlaceholder: true },
+      { id: "net_worth", block: "B08", defaultSpan: 4, height: 280, isPlaceholder: false },
+    ]);
+  });
+
+  test("refuses two registered widgets with one id and names the id", () => {
+    expect(() => resolveHomeWidgets([NET_WORTH, { ...NET_WORTH, block: "B23" }])).toThrow(
+      new Error('Duplicate home widget id "net_worth"'),
+    );
+  });
+});

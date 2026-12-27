@@ -7,8 +7,10 @@ import type { Database } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { CONFIRM_TOKEN_HEADER } from "../api/confirm";
 import { buildRegistry, type Door, toolNameOf } from "../api/registry";
 import { createApp } from "../app";
+import type { LadderRouter } from "../trpc/init";
 import { appRouter } from "../trpc/routers/_app";
 import {
   asServiceRole,
@@ -21,6 +23,7 @@ import {
 
 const API_URL = "https://api.sumdoor.com";
 const REQUEST_ID = "four-doors";
+const ENCRYPTION_KEY = "four-doors-encryption-key-0123456789abcdef";
 
 export const DOORS = ["trpc", "rest", "mcp", "cli"] as const;
 export type DoorName = (typeof DOORS)[number];
@@ -35,7 +38,13 @@ export type Refusal = z.output<typeof REFUSAL>;
 
 export type Answer =
   | { readonly ok: true; readonly data: unknown }
-  | { readonly ok: false; readonly refusal: Refusal; readonly text: string };
+  | {
+      readonly ok: false;
+      readonly refusal: Refusal;
+      readonly text: string;
+      readonly status?: number;
+      readonly confirmToken?: string | undefined;
+    };
 
 type Input = Readonly<Record<string, unknown>>;
 
@@ -44,6 +53,7 @@ type Call = {
   readonly procedure: string;
   readonly input?: Input | undefined;
   readonly requestId?: string | undefined;
+  readonly confirmToken?: string | undefined;
 };
 
 export type Person = {
@@ -52,19 +62,33 @@ export type Person = {
   readonly jwt: string;
 };
 
+export type Home = { readonly homeCountry: string; readonly baseCurrency: string };
+
 export type FourDoors = {
   readonly call: (door: DoorName, call: Call) => Promise<Answer>;
+  readonly confirmed: (door: DoorName, call: Call) => Promise<Answer>;
   readonly cli: (
     bearer: string,
     argv: readonly string[],
   ) => Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>;
-  readonly mintPerson: (label: string, options?: { onboarded: boolean }) => Promise<Person>;
+  readonly mintPerson: (label: string, home: Home | null) => Promise<Person>;
   readonly mintKey: (person: Person, scopes: readonly string[]) => Promise<string>;
   readonly close: () => Promise<void>;
 };
 
 const TRPC_OK = z.object({ result: z.object({ data: z.object({ json: z.unknown() }) }) });
-const TRPC_REFUSED = z.object({ error: z.object({ json: z.object({ data: REFUSAL }) }) });
+const TRPC_REFUSED = z.object({
+  error: z.object({
+    json: z.object({ data: REFUSAL.extend({ confirmToken: z.string().optional() }) }),
+  }),
+});
+const CONFIRMATION = z.object({
+  confirmationRequired: z.literal(true),
+  code: z.string(),
+  effect: z.string(),
+  confirmToken: z.string(),
+  expiresAt: z.iso.datetime(),
+});
 const MINTED_KEY = z.object({ secret: z.string() });
 const TOOL_ANSWER = z.object({
   result: z.object({
@@ -79,8 +103,8 @@ const MCP_META = {
   "io.modelcontextprotocol/clientCapabilities": {},
 };
 
-const refusedWith = (text: string): Answer => ({
-  ok: false,
+const refusedWith = (text: string) => ({
+  ok: false as const,
   refusal: REFUSAL.parse(JSON.parse(text)),
   text,
 });
@@ -95,15 +119,22 @@ export function refusalOf(answer: Answer): Refusal {
   return answer.refusal;
 }
 
-export async function openFourDoors(database: Database): Promise<FourDoors> {
+export async function openFourDoors(
+  database: Database,
+  router: LadderRouter = appRouter,
+): Promise<FourDoors> {
   const jwks: TestJwks = await serveJwks();
   const app = createApp({
     database,
-    env: { SUPABASE_URL: jwks.supabaseUrl, SUMDOOR_API_URL: API_URL },
-    router: appRouter,
+    env: {
+      SUPABASE_URL: jwks.supabaseUrl,
+      SUMDOOR_API_URL: API_URL,
+      SUMDOOR_ENCRYPTION_KEY: ENCRYPTION_KEY,
+    },
+    router,
     onToolCalled: () => {},
   });
-  const doors = new Map(buildRegistry(appRouter).map((door) => [door.path, door]));
+  const doors = new Map(buildRegistry(router).map((door) => [door.path, door]));
   const configDir = mkdtempSync(join(tmpdir(), "sumdoor-four-doors-"));
 
   function doorOf(procedure: string): Door {
@@ -119,7 +150,10 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
   });
 
   async function onTrpc(call: Call): Promise<Answer> {
-    const json = JSON.stringify({ json: call.input });
+    const { confirmToken } = call;
+    const json = JSON.stringify({
+      json: confirmToken === undefined ? call.input : { ...call.input, confirmToken },
+    });
     const isQuery = doors.get(call.procedure)?.type === "query";
     const res = await app.request(
       `/trpc/${call.procedure}${isQuery ? `?input=${encodeURIComponent(json)}` : ""}`,
@@ -127,20 +161,36 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
     );
     const text = await res.text();
     if (res.ok) return { ok: true, data: TRPC_OK.parse(JSON.parse(text)).result.data.json };
-    return { ok: false, refusal: TRPC_REFUSED.parse(JSON.parse(text)).error.json.data, text };
+    const { confirmToken: minted, ...refusal } = TRPC_REFUSED.parse(JSON.parse(text)).error.json
+      .data;
+    return { ok: false, refusal, text, status: res.status, confirmToken: minted };
   }
 
   async function onRest(call: Call): Promise<Answer> {
     const { rest } = doorOf(call.procedure);
     const { id, ...others } = call.input ?? {};
     const isAddressed = rest.path.includes("{id}");
-    const res = await app.request(`/v1${rest.path.replace("{id}", String(id))}`, {
+    const query =
+      rest.method === "GET" && !isAddressed
+        ? new URLSearchParams(
+            Object.entries(others).map(([field, value]): [string, string] => [
+              field,
+              String(value),
+            ]),
+          ).toString()
+        : "";
+    const res = await app.request(`/v1${rest.path.replace("{id}", String(id))}?${query}`, {
       method: rest.method,
-      headers: headersOf(call),
+      headers: {
+        ...headersOf(call),
+        ...(call.confirmToken === undefined ? {} : { [CONFIRM_TOKEN_HEADER]: call.confirmToken }),
+      },
       body: rest.method === "GET" ? null : JSON.stringify(isAddressed ? others : call.input),
     });
     const text = await res.text();
-    return res.ok ? { ok: true, data: JSON.parse(text) } : refusedWith(text);
+    if (res.ok) return { ok: true, data: JSON.parse(text) };
+    const confirmToken = res.headers.get(CONFIRM_TOKEN_HEADER) ?? undefined;
+    return { ...refusedWith(text), status: res.status, confirmToken };
   }
 
   async function onMcp(call: Call): Promise<Answer> {
@@ -158,7 +208,11 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: { name, arguments: call.input ?? {}, _meta: MCP_META },
+        params: {
+          name,
+          arguments: { ...call.input, confirmToken: call.confirmToken },
+          _meta: MCP_META,
+        },
       }),
     });
     const text = await res.text();
@@ -166,7 +220,11 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
     const { result } = TOOL_ANSWER.parse(JSON.parse(text));
     const [content] = result.content;
     if (result.isError === true) return refusedWith(content.text);
-    return { ok: true, data: JSON.parse(content.text) };
+    const data: unknown = JSON.parse(content.text);
+    const asked = CONFIRMATION.safeParse(data);
+    if (!asked.success) return { ok: true, data };
+    const { code, effect: reason, confirmToken } = asked.data;
+    return { ok: false, refusal: { code, reason }, text: content.text, confirmToken };
   }
 
   async function runCommand(bearer: string, argv: readonly string[], stdin = "") {
@@ -193,13 +251,13 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
     return { exitCode, stdout: stdout.join(""), stderr: stderr.join(""), refused };
   }
 
-  async function onCli(call: Call): Promise<Answer> {
+  async function onCli(call: Call, flags: readonly string[] = []): Promise<Answer> {
     const entry = CLI_COMMANDS.find(({ operationId }) => operationId === call.procedure);
     if (entry === undefined) throw new Error(`${call.procedure} has no CLI command`);
     const stdin = call.input === undefined ? [] : ["--stdin"];
     const ran = await runCommand(
       call.bearer,
-      ["--json", ...stdin, ...entry.command.split(" ")],
+      ["--json", ...flags, ...stdin, ...entry.command.split(" ")],
       JSON.stringify(call.input),
     );
     if (ran.exitCode === EXIT_CODES.OK) return { ok: true, data: JSON.parse(ran.stdout) };
@@ -212,25 +270,33 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
     trpc: onTrpc,
     rest: onRest,
     mcp: onMcp,
-    cli: onCli,
+    cli: (call: Call) => onCli(call),
   } as const satisfies Record<DoorName, (call: Call) => Promise<Answer>>;
+
+  async function confirmed(door: DoorName, call: Call): Promise<Answer> {
+    if (door === "cli") return onCli(call, ["--yes"]);
+    const first = await callOn[door](call);
+    if (first.ok || first.confirmToken === undefined) return first;
+    return callOn[door]({ ...call, confirmToken: first.confirmToken });
+  }
 
   return {
     call: (door, call) => callOn[door](call),
+    confirmed,
     cli: (bearer, argv) => runCommand(bearer, argv),
-    mintPerson: async (label, { onboarded } = { onboarded: true }) => {
+    mintPerson: async (label, home) => {
       const user = await mintUser(`${label}-${crypto.randomUUID()}@sumdoor.localhost`);
       const person = {
         user,
         spaceId: await spaceIdOf(database, user.id),
         jwt: await jwks.sign(user.id, "aal2"),
       };
-      if (onboarded) {
+      if (home !== null) {
         dataOf(
           await onTrpc({
             bearer: person.jwt,
             procedure: "profile.update",
-            input: { homeCountry: "GB", baseCurrency: "GBP" },
+            input: home,
           }),
         );
       }
@@ -251,6 +317,14 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
       await jwks.stop();
     },
   };
+}
+
+export async function categoryRowsOf(database: Database, spaceId: string) {
+  const rows = await asServiceRole(
+    database,
+    sql`select to_jsonb(c) as row from public.categories c where space_id = ${spaceId} order by id`,
+  );
+  return rows.map(({ row }) => row);
 }
 
 export async function accountRowsOf(database: Database, spaceId: string) {

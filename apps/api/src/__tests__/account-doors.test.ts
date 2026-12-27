@@ -35,7 +35,10 @@ let doors: FourDoors;
 const people: Person[] = [];
 
 async function person(label: string, onboarded = true): Promise<Person> {
-  const minted = await doors.mintPerson(label, { onboarded });
+  const minted = await doors.mintPerson(
+    label,
+    onboarded ? { homeCountry: "GB", baseCurrency: "GBP" } : null,
+  );
   people.push(minted);
   return minted;
 }

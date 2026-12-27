@@ -3,6 +3,7 @@ import { mcpDescriptors } from "../../api/translate";
 import type { DeveloperToolDescriptor } from "../../services/access/api-keys";
 import { router } from "../init";
 import { accountsRouter } from "./accounts";
+import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
 import { profileRouter } from "./profile";
 import { walletsRouter } from "./wallets";
@@ -28,6 +29,7 @@ export const appRouter = router({
   developer: developerRouter(listRegisteredTools),
   accounts: accountsRouter,
   wallets: walletsRouter,
+  categories: categoriesRouter,
 });
 
 export type AppRouter = typeof appRouter;

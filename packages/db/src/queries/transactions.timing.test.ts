@@ -4,12 +4,13 @@ import { type SQL, sql } from "drizzle-orm";
 
 import { accounts, importBatches, tags, wallets } from "../schema";
 import { openOwnerTestDb, type OwnerTestDb } from "../test/owner";
-import { inRole, type SeededPersonas } from "../test/roles";
+import { inRole, type SeededPersonas, type TestRole } from "../test/roles";
 import type { Db } from "./db";
 import {
   buildListTransactionsQuery,
   listTransactions,
   type ListTransactionsOptions,
+  type SearchMatchMode,
   searchTransactions,
   TRANSACTIONS_LIST_MAX_LIMIT,
 } from "./transactions";
@@ -41,6 +42,7 @@ const MEASURED_CALLS = 20;
 const EXTRA_FILTER_CALLS = 5;
 const EXTRA_SEARCH_CALLS = 3;
 const MAX_MEDIAN_MS = 50;
+const MAX_EVERY_ROW_SEARCH_MS = 500;
 const NON_NEGATIVE_INT_PATTERN = /^\d+$/;
 
 let helper: OwnerTestDb;
@@ -102,6 +104,14 @@ function parsePlanRoot(rows: ReadonlyArray<Record<string, unknown>>): PlanNode {
     throw new Error("EXPLAIN returned unexpected JSON structure");
   }
   return parsePlanNode(list[0].Plan);
+}
+
+function parseCapturedPlan(plan: string): PlanNode {
+  const parsed: unknown = JSON.parse(plan);
+  if (!isRecord(parsed)) {
+    throw new Error("captured plan must be an object");
+  }
+  return parsePlanNode(parsed.Plan);
 }
 
 function collectNodes(root: PlanNode): PlanNode[] {
@@ -341,6 +351,76 @@ async function measureListShape(
   };
 }
 
+type SearchCase = {
+  readonly query: string;
+  readonly matchMode: SearchMatchMode;
+  readonly index: string;
+  readonly statements: number;
+};
+
+type SearchPlanStats = {
+  readonly role: TestRole["role"];
+  readonly query: string;
+  readonly indexes: readonly string[];
+};
+
+const SEARCH_CASES: readonly SearchCase[] = [
+  { query: "waitrose", matchMode: "fts", index: "transactions_fts_idx", statements: 1 },
+  { query: "tesco", matchMode: "fts", index: "transactions_fts_idx", statements: 1 },
+  { query: "card", matchMode: "fts", index: "transactions_fts_idx", statements: 1 },
+  {
+    query: "supermrket",
+    matchMode: "trgm",
+    index: "transactions_raw_description_trgm_idx",
+    statements: 2,
+  },
+];
+
+function scansOfTransactions(plans: readonly string[]): {
+  readonly relationNodes: readonly string[];
+  readonly indexes: readonly string[];
+} {
+  const nodes = plans.flatMap((plan) => collectNodes(parseCapturedPlan(plan)));
+  return {
+    relationNodes: nodes
+      .filter((node) => node["Relation Name"] === "transactions")
+      .map((node) => node["Node Type"]),
+    indexes: [
+      ...new Set(
+        nodes
+          .map((node) => node["Index Name"])
+          .filter((name): name is string => name?.startsWith("transactions_") === true),
+      ),
+    ],
+  };
+}
+
+async function checkSearchPlans(
+  tx: Db,
+  spaceId: string,
+  role: TestRole,
+): Promise<SearchPlanStats[]> {
+  const stats: SearchPlanStats[] = [];
+  for (const entry of SEARCH_CASES) {
+    const search = (roleTx: Db) =>
+      searchTransactions(roleTx, spaceId, { query: entry.query, limit: 200 });
+    const captured = await helper.capturePlans(tx, () => inRole(tx, role, search));
+    expect(captured.result.matchMode).toBe(entry.matchMode);
+    expect(captured.result.items.length).toBeGreaterThan(0);
+    const scans = scansOfTransactions(captured.plans);
+    expect(scans.relationNodes.length).toBeGreaterThan(0);
+    expect(scans.relationNodes).not.toContain("Seq Scan");
+    expect(scans.indexes).toContain(entry.index);
+
+    const counted = await inRole(tx, role, (roleTx) =>
+      helper.countStatements(() => search(roleTx)),
+    );
+    expect(counted.statements).toBe(entry.statements);
+    stats.push({ role: role.role, query: entry.query, indexes: scans.indexes });
+  }
+  return stats;
+}
+
 async function measureSampled(
   warmups: number,
   calls: number,
@@ -458,12 +538,13 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
               when g % 4 = 1 then 'SAINSBURYS LOCAL EDINBURGH SOUTH'
               when g % 4 = 2 then 'COOP FOOD OXFORD STREET'
               else 'PRET A MANGER CANARY WHARF'
-            end,
+            end || ' CARD',
             true,
             case when g <= 500 then ${batch.id}::uuid else null end
           from generate_series(1, ${OWNER_TOTAL_ROWS}) as g
         `);
       const loadMs = performance.now() - loadStart;
+      await tx.execute(sql`analyze public.transactions`);
 
       const ownerTopic = `space:${personas.owner.spaceId}`;
       const otherTopic = `space:${personas.other.spaceId}`;
@@ -514,7 +595,7 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
             'posted',
             'standard',
             'discretionary_irregular',
-            'OTHER PERSONA MERCHANT LONDON',
+            'OTHER PERSONA MERCHANT LONDON CARD',
             true
           from generate_series(1, ${OTHER_SPACE_ROWS}) as g
         `);
@@ -715,7 +796,60 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
           expect(r.matchMode).toBe("trgm");
           return r.items.length;
         });
+        expect(extraTimings.searchFts.medianMs).toBeLessThan(MAX_MEDIAN_MS);
+        expect(extraTimings.searchTrgm.medianMs).toBeLessThan(MAX_MEDIAN_MS);
+        extraTimings.searchFtsEveryRow = await measureSampled(1, EXTRA_SEARCH_CALLS, async () => {
+          const r = await searchTransactions(authTx, personas.owner.spaceId, {
+            query: "card",
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          expect(r.matchMode).toBe("fts");
+          return r.items.length;
+        });
+        expect(extraTimings.searchFtsEveryRow.maxMs).toBeLessThan(MAX_EVERY_ROW_SEARCH_MS);
+
+        const searchFirst = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "card",
+          filters: { accountId: accountA },
+          limit: TRANSACTIONS_LIST_MAX_LIMIT,
+        });
+        const searchSecond = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "card",
+          filters: { accountId: accountA },
+          limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          cursor: searchFirst.nextCursor ?? undefined,
+        });
+        const expectedOrder = await authTx.execute(sql`
+          select id::text as id from public.transactions
+          where account_id = ${accountA}::uuid
+          order by effective_date desc, id desc
+          limit ${2 * TRANSACTIONS_LIST_MAX_LIMIT}
+        `);
+        expect([...searchFirst.items, ...searchSecond.items].map((row) => row.id)).toEqual(
+          expectedOrder.map((row) => String(row.id)),
+        );
       });
+
+      const owner: TestRole = { role: "authenticated", userId: personas.owner.userId };
+      const underRls = await helper.capturePlans(tx, () =>
+        inRole(tx, owner, (roleTx) =>
+          roleTx.execute(sql`
+            select id from public.transactions
+            where space_id = ${personas.owner.spaceId}::uuid
+              and raw_description operator(extensions.%>) 'supermrket'
+          `),
+        ),
+      );
+      expect(underRls.result).toHaveLength(1);
+      expect(scansOfTransactions(underRls.plans).relationNodes.length).toBeGreaterThan(0);
+      expect(scansOfTransactions(underRls.plans).indexes).not.toContain(
+        "transactions_raw_description_trgm_idx",
+      );
+      await tx.execute(sql`grant sumdoor_service to postgres with set true, inherit false`);
+      const searchPlans = [
+        ...(await checkSearchPlans(tx, personas.owner.spaceId, owner)),
+        ...(await checkSearchPlans(tx, personas.owner.spaceId, { role: "sumdoor_service" })),
+      ];
 
       const summary = {
         loadMs: Number(loadMs.toFixed(1)),
@@ -738,6 +872,7 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
             },
           ]),
         ),
+        searchPlans,
       };
       process.stdout.write(`B07_S5_TIMING_SUMMARY ${JSON.stringify(summary)}\n`);
       return trackedBroadcastIds;

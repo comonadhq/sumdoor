@@ -53,7 +53,7 @@ const EXPECTED: readonly RegisteredEvent[] = [
 ];
 
 describe("apps/api/src/services/access/events.ts", () => {
-  test("registers every Access and Agentic event with its bands, priorities and key rule", () => {
+  test("[control:T27-ACCESS-EVENTS] registers every Access and Agentic event with its bands, priorities and key rule", () => {
     expect(
       ACCESS_SPINE_EVENT_REGISTRATIONS.map(({ event }) => defaultActivityRegistry.get(event)),
     ).toEqual([...EXPECTED]);

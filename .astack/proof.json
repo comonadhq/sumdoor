@@ -1,20 +1,10 @@
 {
   "version": 1,
   "change": "B08/S1 Account and Wallet Doors, their audit rows and the emission module",
-  "base": "44c9394154fbf903c610b4574bfc3b03167efde4",
+  "base": "6fd1e12b32e2e95a73ceb5ad915f2d327460b2d2",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/package.json",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
@@ -25,7 +15,7 @@
     },
     {
       "path": "apps/api/src/__tests__/account-doors.test.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "obligation": "B08-S1-AUDIT",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
@@ -34,49 +24,9 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/src/__tests__/activity-wiring.test.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "apps/api/src/__tests__/four-doors.ts",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/__tests__/ladder.test.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/__tests__/profile.test.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/api/after-mutation.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/api/emit-committed.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/app.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
     },
     {
       "path": "apps/api/src/mcp/filter.test.ts",
@@ -99,71 +49,6 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/src/rest/routers/oauth.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/rest/v1.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/access/api-keys.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/access/events.test.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/access/events.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/access/profile.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "B08-S1-EMISSION-MODULE",
-      "modelRefs": ["EmissionReadsEventsOnly"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/context.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.test.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "apps/api/src/services/ledger/__tests__/contracts.test.ts",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
@@ -184,26 +69,6 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/platform/audit.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/trpc/context.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "apps/api/src/trpc/routers/_app.ts",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
@@ -214,49 +79,9 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/src/trpc/routers/developer.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/profile.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "apps/api/src/trpc/routers/wallets.ts",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
@@ -274,24 +99,9 @@
       "modelRefs": ["EmissionReadsEventsOnly"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "docs/product/pending/alex-b08-s1-accounts-wallets.md",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-t27-wire-emit.md",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "docs/product/programme.md",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
     },
     {
       "path": "packages/cli/src/__snapshots__/commands.json",
@@ -304,27 +114,12 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/cli/src/cli.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
       "path": "packages/cli/src/commands.ts",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
       "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/cli/src/http.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/cli/src/output.ts",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
@@ -344,11 +139,6 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "packages/ledger/package.json",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
@@ -364,31 +154,6 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261224190000_space_created_activity.sql",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/92_space_created.sql",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/realtime.test.sql",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/spaces.test.sql",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "tooling/boundaries.test.ts",
       "obligation": "B08-S1-EMISSION-MODULE",
       "modelRefs": ["EmissionReadsEventsOnly"]
@@ -397,6 +162,26 @@
       "path": "tooling/parity/report.md",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "formal/b07-derived-fingerprint/spec-drift.json",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
+    },
+    {
+      "path": "formal/b07-invariants-seed/spec-drift.json",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
+    },
+    {
+      "path": "formal/b10-category-doors/spec-drift.json",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
+    },
+    {
+      "path": "formal/t27-emission-boundary/spec-drift.json",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
     },
     {
       "path": "formal/b08-account-doors/*",

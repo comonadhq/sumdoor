@@ -1,4 +1,5 @@
 import "./access/events";
+import "./enrichment/events";
 import "./ledger/events";
 
 import type { ActivityEnvelope, DomainEvent } from "./notifications/events";

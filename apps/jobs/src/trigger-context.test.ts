@@ -8,6 +8,7 @@ import {
 import { createDatabase } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 
+import { runFxDailyTask } from "./tasks/fx/daily";
 import {
   createTriggerExplicitContext,
   type FetchLike,
@@ -197,6 +198,36 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
       }
     },
   );
+
+  test.each([
+    ["the pinned day, not the date of its cron timestamp", {}, "2026-10-31"],
+    ["the date that a manual run names", { date: "2026-10-08" }, "2026-10-08"],
+  ])("[control:T31-CRON-DAY] an fx.daily run takes %s", async (_label, manual, day) => {
+    const url = new URL(testDatabaseUrl());
+    url.username = "sumdoor_jobs";
+    url.password = "sumdoor_jobs";
+    const before = process.env.SUMDOOR_TODAY;
+    process.env.SUMDOOR_TODAY = "2026-10-31";
+    try {
+      const output = await runTriggerAmbientBody(
+        {
+          databaseUrl: url.toString(),
+          correlationId: "run_t31_cron_day",
+          apiInternalUrl: "https://api.sumdoor.com",
+          internalApiKey: "secret-internal-key",
+          signal: new AbortController().signal,
+        },
+        (ctx) =>
+          runFxDailyTask({ timestamp: new Date("2026-11-24T16:30:00Z"), ...manual }, ctx, {
+            fetch: async () => Response.json({ date: "2026-10-08", base: "EUR", rates: {} }),
+          }),
+      );
+      expect(output.date).toBe(day);
+    } finally {
+      if (before === undefined) delete process.env.SUMDOOR_TODAY;
+      else process.env.SUMDOOR_TODAY = before;
+    }
+  });
 
   test("Trigger follow-on triggerTask and triggerChildrenAndWait reject unknown task ids and invalid payloads before SDK dispatch", async () => {
     let sdkCalls = 0;
