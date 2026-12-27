@@ -16,6 +16,7 @@ export function CardList<TRow>({
   loading,
   getRowId,
   renderCard,
+  isSelected,
 }: {
   readonly ariaLabel: string;
   readonly loadingLabel: string;
@@ -23,6 +24,7 @@ export function CardList<TRow>({
   readonly loading: boolean;
   readonly getRowId: (row: TRow) => string;
   readonly renderCard: (row: TRow) => ReactNode;
+  readonly isSelected?: (row: TRow) => boolean;
 }) {
   const scrollRef = useRef<HTMLElement | null>(null);
   const virtualizer = useVirtualizer({
@@ -67,6 +69,7 @@ export function CardList<TRow>({
           {cards.map(({ index, key }) => {
             const row = rows[index];
             if (row === undefined) return null;
+            const selected = isSelected?.(row) === true;
             return (
               <li
                 key={key}
@@ -74,9 +77,10 @@ export function CardList<TRow>({
                 data-index={index}
                 data-slot="transaction-card"
                 data-row-id={getRowId(row)}
+                data-state={selected ? "selected" : undefined}
                 aria-posinset={index + 1}
                 aria-setsize={rows.length}
-                className="border-b border-border p-4 text-sm"
+                className="border-b border-border p-4 text-sm data-[state=selected]:bg-accent"
               >
                 {renderCard(row)}
               </li>

@@ -3,6 +3,7 @@
 import { Button } from "@sumdoor/ui/components/button";
 import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
+import type { RowSelectionState } from "@tanstack/react-table";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
 import { useCallback, useRef } from "react";
@@ -113,6 +114,7 @@ function TransactionsList({
   query,
   initialSettings,
   places,
+  initialSelection,
   onUpdate,
   onClearFilters,
 }: {
@@ -120,6 +122,7 @@ function TransactionsList({
   readonly query: TransactionsQuery;
   readonly initialSettings: TableColumnSettings;
   readonly places: readonly TransactionPlaceRow[];
+  readonly initialSelection?: RowSelectionState;
   readonly onUpdate: SetTransactionsParams;
   readonly onClearFilters: () => void;
 }) {
@@ -127,6 +130,7 @@ function TransactionsList({
   const copyLocale = useLocale();
   const clearSearchRef = useRef<(() => void) | null>(null);
   const searchText = searchTextOf(params);
+  const selectionScope = JSON.stringify([query, searchText]);
   const list = useTransactions(query, searchText);
   const { format, queries: formatQueries } = useMoneyFormat();
   const queries = [list, ...formatQueries];
@@ -199,6 +203,8 @@ function TransactionsList({
           loading={isLoading}
           initialSettings={initialSettings}
           places={places}
+          selectionScope={selectionScope}
+          initialSelection={initialSelection}
           onNearEnd={() => {
             if (
               !list.isPlaceholderData &&
@@ -229,9 +235,11 @@ function TransactionsList({
 export function TransactionsView({
   initialSettings,
   places = TRANSACTION_PLACES,
+  initialSelection,
 }: {
   readonly initialSettings: TableColumnSettings;
   readonly places?: readonly TransactionPlaceRow[];
+  readonly initialSelection?: RowSelectionState;
 }) {
   const t = useTranslations();
   const [params, setParams] = useQueryStates(TRANSACTIONS_PARAMS);
@@ -276,6 +284,7 @@ export function TransactionsView({
           query={query}
           initialSettings={initialSettings}
           places={places}
+          initialSelection={initialSelection}
           onUpdate={onUpdate}
           onClearFilters={onClearFilters}
         />

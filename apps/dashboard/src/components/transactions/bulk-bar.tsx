@@ -1,0 +1,623 @@
+"use client";
+
+import { Button, buttonVariants } from "@sumdoor/ui/components/button";
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@sumdoor/ui/components/dialog";
+import { ChevronDownIcon, Trash2Icon, XIcon } from "@sumdoor/ui/components/icons";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/popover";
+import { StatusChip } from "@sumdoor/ui/components/status-chip";
+import { cn } from "@sumdoor/ui/lib/utils";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import { Fragment, type ReactNode, useCallback, useId, useMemo, useState } from "react";
+
+import { TRANSACTION_STATUS_VALUES } from "../../lib/search-params/transactions";
+import { useTRPC } from "../../trpc/client";
+import { CategoryPicker } from "../categories/category-picker";
+import type { DataTableBulkAction } from "../tables/core";
+import type { Transaction } from "./door-types";
+import { type BulkActionPlaceProps, rowsAt, type TransactionPlaceRow } from "./registry";
+
+export const TRANSACTIONS_BULK_MAX = 200;
+
+const LEFT_OUT_STATUS = TRANSACTION_STATUS_VALUES[2];
+if (LEFT_OUT_STATUS === undefined) throw new Error("TRANSACTION_STATUS_VALUES has no third value");
+
+const NOT_LEFT_OUT_REASON = `not_${LEFT_OUT_STATUS}`;
+
+type BulkDoorErrorData = {
+  readonly code?: string;
+  readonly reason?: string;
+  readonly confirmToken?: string;
+};
+
+type PendingDelete = {
+  readonly ids: readonly string[];
+  readonly effect: string;
+  readonly confirmToken: string;
+};
+
+type BulkActionSlot = Extract<TransactionPlaceRow, { readonly place: "bulk_action" }>["after"];
+
+function readDoorErrorData(error: unknown): BulkDoorErrorData | null {
+  if (typeof error !== "object" || error === null || !("data" in error)) return null;
+  const data: unknown = error.data;
+  if (typeof data !== "object" || data === null) return null;
+  const code = "code" in data && typeof data.code === "string" ? data.code : undefined;
+  const reason = "reason" in data && typeof data.reason === "string" ? data.reason : undefined;
+  const confirmToken =
+    "confirmToken" in data && typeof data.confirmToken === "string" ? data.confirmToken : undefined;
+  return { code, reason, confirmToken };
+}
+
+function BulkPlaceSlot({
+  after,
+  places,
+  props,
+}: {
+  readonly after: BulkActionSlot;
+  readonly places: readonly TransactionPlaceRow[];
+  readonly props: BulkActionPlaceProps;
+}) {
+  return rowsAt("bulk_action", places)
+    .filter((row) => row.after === after)
+    .map(({ id, component: Row }) => <Row key={id} {...props} />);
+}
+
+function BulkTagsPopover({
+  disabled,
+  saving,
+  onApply,
+}: {
+  readonly disabled: boolean;
+  readonly saving: boolean;
+  readonly onApply: (input: {
+    readonly addTags?: string[];
+    readonly removeTags?: string[];
+  }) => Promise<boolean>;
+}) {
+  const t = useTranslations("ledger.transactions.bulk");
+  const trpc = useTRPC();
+  const inputId = useId();
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"add" | "remove">("add");
+  const [newTagName, setNewTagName] = useState("");
+  const [selectedNames, setSelectedNames] = useState<readonly string[]>([]);
+
+  const tagsQuery = useQuery({
+    ...trpc.tags.list.queryOptions(),
+    enabled: open && !disabled,
+  });
+  const existingTags = tagsQuery.data?.state === "ready" ? tagsQuery.data.data : [];
+
+  const reset = () => {
+    setMode("add");
+    setNewTagName("");
+    setSelectedNames([]);
+  };
+
+  const toggleName = (name: string) => {
+    setSelectedNames((prev) =>
+      prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name],
+    );
+  };
+
+  const trimmedNew = newTagName.trim();
+  const pendingNames =
+    mode === "add"
+      ? [...selectedNames, ...(trimmedNew.length > 0 ? [trimmedNew] : [])]
+      : [...selectedNames];
+  const canApply = !disabled && !saving && pendingNames.length > 0;
+
+  const submit = async () => {
+    if (!canApply) return;
+    const ok = await onApply(
+      mode === "add" ? { addTags: pendingNames } : { removeTags: pendingNames },
+    );
+    if (ok) {
+      reset();
+      setOpen(false);
+    }
+  };
+
+  return (
+    <Popover
+      open={open && !disabled}
+      onOpenChange={(nextOpen) => {
+        if (disabled) return;
+        setOpen(nextOpen);
+        if (!nextOpen) reset();
+      }}
+    >
+      <PopoverTrigger
+        disabled={disabled}
+        data-testid="bulk-tags-trigger"
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        <span>{t("tags")}</span>
+        <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label={t("tagsAria")}
+        align="start"
+        collisionPadding={16}
+        className="w-72 space-y-3 p-3"
+      >
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === "add" ? "default" : "ghost"}
+            data-testid="bulk-tags-tab-add"
+            onClick={() => {
+              setMode("add");
+              setSelectedNames([]);
+            }}
+          >
+            {t("tagsAddTab")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === "remove" ? "default" : "ghost"}
+            data-testid="bulk-tags-tab-remove"
+            onClick={() => {
+              setMode("remove");
+              setSelectedNames([]);
+              setNewTagName("");
+            }}
+          >
+            {t("tagsRemoveTab")}
+          </Button>
+        </div>
+
+        {mode === "add" ? (
+          <div className="space-y-1.5">
+            <Label htmlFor={inputId} className="text-xs font-medium text-foreground">
+              {t("tagsInputLabel")}
+            </Label>
+            <Input
+              id={inputId}
+              value={newTagName}
+              placeholder={t("tagsInputPlaceholder")}
+              data-testid="bulk-tags-input"
+              onChange={(event) => setNewTagName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && canApply) {
+                  event.preventDefault();
+                  void submit();
+                }
+              }}
+            />
+          </div>
+        ) : null}
+
+        {existingTags.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {mode === "add" ? t("tagsEmpty") : t("tagsRemoveEmpty")}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">{t("tagsExistingHeading")}</p>
+            <div className="max-h-40 space-y-1.5 overflow-y-auto">
+              {existingTags.map((tag) => {
+                const checkboxId = `${inputId}-tag-${tag.id}`;
+                return (
+                  <Label
+                    key={tag.id}
+                    htmlFor={checkboxId}
+                    className="flex cursor-pointer items-center gap-2 font-normal text-sm text-foreground"
+                  >
+                    <Checkbox
+                      id={checkboxId}
+                      checked={selectedNames.includes(tag.name)}
+                      onCheckedChange={() => toggleName(tag.name)}
+                    />
+                    <span className="truncate">{tag.name}</span>
+                  </Label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <Button
+          type="button"
+          size="sm"
+          className="w-full"
+          disabled={!canApply}
+          data-testid="bulk-tags-apply"
+          onClick={() => void submit()}
+        >
+          {saving ? t("tagsSaving") : mode === "add" ? t("tagsApplyAdd") : t("tagsApplyRemove")}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function useTransactionsBulkBar({
+  places,
+  onClearSelection,
+}: {
+  readonly places: readonly TransactionPlaceRow[];
+  readonly onClearSelection: () => void;
+}) {
+  const t = useTranslations("ledger.transactions.bulk");
+  const tStatus = useTranslations("status");
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+
+  const [errorState, setErrorState] = useState<{
+    readonly idsKey: string;
+    readonly message: string;
+  } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+
+  const updateBulkMutation = useMutation(trpc.transactions.updateBulk.mutationOptions());
+  const excludeMutation = useMutation(trpc.transactions.exclude.mutationOptions());
+  const deleteMutation = useMutation(trpc.transactions.delete.mutationOptions());
+
+  const busy =
+    updateBulkMutation.isPending || excludeMutation.isPending || deleteMutation.isPending;
+
+  const invalidateAfterMutation = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries(trpc.transactions.pathFilter()),
+      queryClient.invalidateQueries(trpc.tags.list.queryFilter()),
+      queryClient.invalidateQueries(trpc.accounts.balances.queryFilter()),
+      queryClient.invalidateQueries(trpc.accounts.list.queryFilter()),
+    ]);
+  }, [queryClient, trpc]);
+
+  const errorMessageFor = useCallback(
+    (error: unknown): string => {
+      const data = readDoorErrorData(error);
+      if (data === null) return t("errorGeneric");
+      if (data.code === "CONFLICT") {
+        if (data.reason === "not_removable") return t("errorNotRemovable");
+        if (data.reason === "not_posted") return t("errorNotPosted");
+        if (data.reason === NOT_LEFT_OUT_REASON) return t("errorNotLeftOut");
+      }
+      if (data.code === "FORBIDDEN") return t("errorForbidden");
+      if (data.code === "SERVICE_UNAVAILABLE") return t("errorUnavailable");
+      return t("errorGeneric");
+    },
+    [t],
+  );
+
+  const applyCategory = useCallback(
+    async (ids: readonly string[], categoryId: string) => {
+      if (ids.length === 0 || ids.length > TRANSACTIONS_BULK_MAX || busy) return;
+      setErrorState(null);
+      try {
+        await updateBulkMutation.mutateAsync({ ids: [...ids], categoryId });
+        onClearSelection();
+        await invalidateAfterMutation();
+      } catch (error) {
+        setErrorState({ idsKey: ids.join(","), message: errorMessageFor(error) });
+      }
+    },
+    [busy, errorMessageFor, invalidateAfterMutation, onClearSelection, updateBulkMutation],
+  );
+
+  const applyTags = useCallback(
+    async (
+      ids: readonly string[],
+      patch: { readonly addTags?: string[]; readonly removeTags?: string[] },
+    ): Promise<boolean> => {
+      if (ids.length === 0 || ids.length > TRANSACTIONS_BULK_MAX || busy) return false;
+      setErrorState(null);
+      try {
+        await updateBulkMutation.mutateAsync({ ids: [...ids], ...patch });
+        onClearSelection();
+        await invalidateAfterMutation();
+        return true;
+      } catch (error) {
+        setErrorState({ idsKey: ids.join(","), message: errorMessageFor(error) });
+        return false;
+      }
+    },
+    [busy, errorMessageFor, invalidateAfterMutation, onClearSelection, updateBulkMutation],
+  );
+
+  const applyExclude = useCallback(
+    async (ids: readonly string[], excluded: boolean) => {
+      if (ids.length === 0 || ids.length > TRANSACTIONS_BULK_MAX || busy) return;
+      setErrorState(null);
+      try {
+        await excludeMutation.mutateAsync({ ids: [...ids], excluded });
+        onClearSelection();
+        await invalidateAfterMutation();
+      } catch (error) {
+        setErrorState({ idsKey: ids.join(","), message: errorMessageFor(error) });
+      }
+    },
+    [busy, errorMessageFor, excludeMutation, invalidateAfterMutation, onClearSelection],
+  );
+
+  const requestDelete = useCallback(
+    async (ids: readonly string[]) => {
+      if (ids.length === 0 || ids.length > TRANSACTIONS_BULK_MAX || busy) return;
+      setErrorState(null);
+      try {
+        await deleteMutation.mutateAsync({ ids: [...ids] });
+        onClearSelection();
+        await invalidateAfterMutation();
+      } catch (error) {
+        const data = readDoorErrorData(error);
+        if (
+          data?.code === "CONFIRM_REQUIRED" &&
+          data.reason !== undefined &&
+          data.confirmToken !== undefined
+        ) {
+          setPendingDelete({ ids: [...ids], effect: data.reason, confirmToken: data.confirmToken });
+          return;
+        }
+        setErrorState({ idsKey: ids.join(","), message: errorMessageFor(error) });
+      }
+    },
+    [busy, deleteMutation, errorMessageFor, invalidateAfterMutation, onClearSelection],
+  );
+
+  const confirmDelete = useCallback(async () => {
+    if (pendingDelete === null || busy) return;
+    setErrorState(null);
+    const confirmedPayload: { readonly ids: string[]; readonly confirmToken: string } = {
+      ids: [...pendingDelete.ids],
+      confirmToken: pendingDelete.confirmToken,
+    };
+    try {
+      await deleteMutation.mutateAsync(confirmedPayload);
+      setPendingDelete(null);
+      onClearSelection();
+      await invalidateAfterMutation();
+    } catch (error) {
+      const idsKey = pendingDelete.ids.join(",");
+      setPendingDelete(null);
+      setErrorState({ idsKey, message: errorMessageFor(error) });
+    }
+  }, [
+    busy,
+    deleteMutation,
+    errorMessageFor,
+    invalidateAfterMutation,
+    onClearSelection,
+    pendingDelete,
+  ]);
+
+  const clearError = useCallback(() => setErrorState(null), []);
+
+  const bulkActions = useMemo<readonly DataTableBulkAction<Transaction>[]>(
+    () => [
+      {
+        id: "transactions-bulk-controls",
+        render: (selectedRows) => {
+          const ids = selectedRows.map((row) => row.id);
+          const idsKey = ids.join(",");
+          const activeError = errorState?.idsKey === idsKey ? errorState.message : null;
+          const overCeiling = selectedRows.length > TRANSACTIONS_BULK_MAX;
+          const disabled = busy || overCeiling;
+          const allLeftOut =
+            selectedRows.length > 0 && selectedRows.every((row) => row.status === LEFT_OUT_STATUS);
+          const placeProps: BulkActionPlaceProps = {
+            rows: selectedRows,
+            ids,
+            disabled,
+            overCeiling,
+            onClearSelection,
+          };
+
+          return (
+            <div
+              data-slot="transactions-bulk-controls"
+              className="flex flex-wrap items-center gap-2"
+            >
+              {overCeiling ? (
+                <span
+                  role="status"
+                  data-slot="bulk-ceiling"
+                  className="text-xs font-medium text-warning-ink"
+                >
+                  {t("ceiling", { max: TRANSACTIONS_BULK_MAX })}
+                </span>
+              ) : null}
+
+              <span data-slot="bulk-action-category" className="contents">
+                {disabled ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled
+                    data-placement="bulk"
+                    data-testid="bulk-category-disabled"
+                  >
+                    <span className="truncate text-muted-foreground">{t("categoryDisabled")}</span>
+                    <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
+                  </Button>
+                ) : (
+                  <CategoryPicker
+                    placement="bulk"
+                    current={null}
+                    onSelect={(categoryId) => void applyCategory(ids, categoryId)}
+                  />
+                )}
+              </span>
+              <BulkPlaceSlot after="category" places={places} props={placeProps} />
+
+              <span data-slot="bulk-action-tags" className="contents">
+                <BulkTagsPopover
+                  disabled={disabled}
+                  saving={updateBulkMutation.isPending}
+                  onApply={(patch) => applyTags(ids, patch)}
+                />
+              </span>
+              <BulkPlaceSlot after="tags" places={places} props={placeProps} />
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                data-testid="bulk-action-exclude"
+                data-restore={allLeftOut ? "true" : undefined}
+                onClick={() => void applyExclude(ids, !allLeftOut)}
+              >
+                {allLeftOut ? t("restore") : t("exclude")}
+              </Button>
+              <BulkPlaceSlot after="exclude" places={places} props={placeProps} />
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                data-testid="bulk-action-delete"
+                onClick={() => void requestDelete(ids)}
+              >
+                <Trash2Icon aria-hidden="true" />
+                <span>{t("delete")}</span>
+              </Button>
+              <BulkPlaceSlot after="delete" places={places} props={placeProps} />
+
+              {activeError === null ? null : (
+                <div
+                  role="alert"
+                  data-slot="bulk-error"
+                  className="flex basis-full items-center gap-2 border-t border-border pt-2 text-xs text-foreground"
+                >
+                  <StatusChip word={tStatus("error")} variant="danger" />
+                  <span className="min-w-0 flex-1">{activeError}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("dismissError")}
+                    onClick={clearError}
+                  >
+                    <XIcon aria-hidden="true" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          );
+        },
+      },
+    ],
+    [
+      applyCategory,
+      applyExclude,
+      applyTags,
+      busy,
+      clearError,
+      errorState,
+      onClearSelection,
+      places,
+      requestDelete,
+      t,
+      tStatus,
+      updateBulkMutation.isPending,
+    ],
+  );
+
+  const deleteDialog: ReactNode = (
+    <Dialog
+      open={pendingDelete !== null}
+      onOpenChange={(isOpen) => {
+        if (!isOpen && !deleteMutation.isPending) setPendingDelete(null);
+      }}
+    >
+      <DialogContent data-testid="bulk-delete-confirm-dialog">
+        <DialogHeader>
+          <DialogTitle>{t("deleteConfirmTitle")}</DialogTitle>
+          <DialogDescription data-testid="bulk-delete-effect">
+            {pendingDelete?.effect ?? ""}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={deleteMutation.isPending}
+            data-testid="bulk-delete-cancel"
+            onClick={() => setPendingDelete(null)}
+          >
+            {t("deleteCancel")}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={deleteMutation.isPending}
+            data-testid="bulk-delete-confirm"
+            onClick={() => void confirmDelete()}
+          >
+            {deleteMutation.isPending ? t("deleteConfirmWorking") : t("deleteConfirmAction")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
+  return { bulkActions, deleteDialog, clearError };
+}
+
+export function MobileBulkBar({
+  selectedRows,
+  bulkActions,
+  onClearSelection,
+}: {
+  readonly selectedRows: readonly Transaction[];
+  readonly bulkActions: readonly DataTableBulkAction<Transaction>[];
+  readonly onClearSelection: () => void;
+}) {
+  const tUi = useTranslations("ui");
+  if (selectedRows.length === 0) return null;
+  return (
+    <section
+      aria-label={tUi("table.bulkBarAria")}
+      data-slot="mobile-table-bulk-bar"
+      className={cn(
+        "fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground md:hidden",
+      )}
+    >
+      <span data-slot="mobile-table-bulk-count" className="font-medium tabular-nums">
+        {tUi("table.selectedCount", { count: selectedRows.length })}
+      </span>
+      {bulkActions.map((action) =>
+        "render" in action ? (
+          <Fragment key={action.id}>{action.render(selectedRows)}</Fragment>
+        ) : (
+          <Button
+            key={action.id}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => action.onAction(selectedRows)}
+          >
+            {action.label}
+          </Button>
+        ),
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={onClearSelection}
+        data-testid="mobile-table-bulk-clear"
+      >
+        <XIcon aria-hidden="true" />
+        <span>{tUi("table.clearSelection")}</span>
+      </Button>
+    </section>
+  );
+}

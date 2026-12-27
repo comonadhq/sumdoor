@@ -5,6 +5,7 @@ import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n"
 const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
 import { QueryClientProvider } from "@tanstack/react-query";
+import type { RowSelectionState } from "@tanstack/react-table";
 import { createTRPCClient } from "@trpc/client";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -82,6 +83,7 @@ function pageOf(
     }[];
     readonly tags?: readonly { readonly id: string; readonly name: string }[];
     readonly partial?: { readonly completeFrom?: string };
+    readonly initialSelection?: RowSelectionState;
   } = {},
 ): string {
   const client = makeQueryClient();
@@ -127,7 +129,11 @@ function pageOf(
       <NuqsTestingAdapter searchParams={search}>
         <QueryClientProvider client={client}>
           <TRPCProvider trpcClient={trpcClient} queryClient={client}>
-            <TransactionsView initialSettings={SETTINGS} places={places} />
+            <TransactionsView
+              initialSettings={SETTINGS}
+              places={places}
+              initialSelection={extra.initialSelection}
+            />
           </TRPCProvider>
         </QueryClientProvider>
       </NuqsTestingAdapter>,
@@ -183,6 +189,15 @@ const PLANTED = {
     after: "filters",
     component: ({ query, searchText }) => (
       <i data-planted="list_action">{`${JSON.stringify(query)}|${searchText}`}</i>
+    ),
+  },
+  bulk_action: {
+    id: "export-selection",
+    block: "B09",
+    place: "bulk_action",
+    after: "delete",
+    component: ({ ids, disabled, overCeiling }) => (
+      <i data-planted="bulk_action">{`${ids.join(",")}|${String(disabled)}|${String(overCeiling)}`}</i>
     ),
   },
 } as const satisfies { [P in TransactionPlace]: Extract<TransactionPlaceRow, { place: P }> };
@@ -268,6 +283,92 @@ describe("the places of /transactions", () => {
     expect(undated).toContain(enGB.common.state.partial.historyUndated);
     expect(undated).toContain('data-variant="no_match"');
     expect(undated).not.toContain('data-variant="no_data"');
+  });
+
+  test("[control:B09-S3-BULK-PLACES] planted bulk_action renders after each after-slot, bar hides without selection, Restore shows when all selected rows are left out, and 201 rows show the ceiling sentence", () => {
+    const unselected = pageOf(rows, [PLANTED.bulk_action]);
+    expect(unselected).not.toContain('data-slot="table-bulk-bar"');
+    expect(plantedIn(unselected)).toEqual([]);
+
+    const plantedSlots: readonly TransactionPlaceRow[] = [
+      {
+        id: "after-category",
+        block: "B14",
+        place: "bulk_action",
+        after: "category",
+        component: ({ ids }) => <i data-planted-slot="after-category">{ids.join(",")}</i>,
+      },
+      {
+        id: "after-tags",
+        block: "B14",
+        place: "bulk_action",
+        after: "tags",
+        component: ({ ids }) => <i data-planted-slot="after-tags">{ids.join(",")}</i>,
+      },
+      {
+        id: "after-exclude",
+        block: "B21",
+        place: "bulk_action",
+        after: "exclude",
+        component: ({ ids }) => <i data-planted-slot="after-exclude">{ids.join(",")}</i>,
+      },
+      PLANTED.bulk_action,
+    ];
+    const selected = pageOf(rows, plantedSlots, "", { initialSelection: { t1: true } });
+    const bar = selected.split('data-slot="table-bulk-bar"')[1]?.split("</section>")[0] ?? "";
+    expect(bar).toContain('data-placement="bulk"');
+    expect(bar).toContain('data-testid="bulk-action-exclude"');
+    expect(bar).toContain(enGB.ledger.transactions.bulk.exclude);
+    expect(bar).not.toContain('data-slot="bulk-ceiling"');
+
+    const posCategory = bar.indexOf('data-slot="bulk-action-category"');
+    const posAfterCategory = bar.indexOf('data-planted-slot="after-category"');
+    const posTags = bar.indexOf('data-slot="bulk-action-tags"');
+    const posAfterTags = bar.indexOf('data-planted-slot="after-tags"');
+    const posExclude = bar.indexOf('data-testid="bulk-action-exclude"');
+    const posAfterExclude = bar.indexOf('data-planted-slot="after-exclude"');
+    const posDelete = bar.indexOf('data-testid="bulk-action-delete"');
+    const posAfterDelete = bar.indexOf('data-planted="bulk_action"');
+    expect(posCategory).toBeGreaterThan(-1);
+    expect(posAfterCategory).toBeGreaterThan(posCategory);
+    expect(posTags).toBeGreaterThan(posAfterCategory);
+    expect(posAfterTags).toBeGreaterThan(posTags);
+    expect(posExclude).toBeGreaterThan(posAfterTags);
+    expect(posAfterExclude).toBeGreaterThan(posExclude);
+    expect(posDelete).toBeGreaterThan(posAfterExclude);
+    expect(posAfterDelete).toBeGreaterThan(posDelete);
+    expect(bar).toContain('<i data-planted="bulk_action">t1|false|false</i>');
+
+    const withoutPlanted = pageOf(rows, TRANSACTION_PLACES, "", { initialSelection: { t1: true } });
+    expect(withoutPlanted).toContain('data-slot="table-bulk-bar"');
+    expect(withoutPlanted).not.toContain("data-planted-slot");
+    expect(plantedIn(withoutPlanted)).toEqual([]);
+
+    const leftOutRows = [
+      transaction("e1", { status: leftOutStatus }),
+      transaction("e2", { status: leftOutStatus }),
+    ];
+    const restoreHtml = pageOf(leftOutRows, TRANSACTION_PLACES, "", {
+      initialSelection: { e1: true, e2: true },
+    });
+    const restoreBar =
+      restoreHtml.split('data-slot="table-bulk-bar"')[1]?.split("</section>")[0] ?? "";
+    expect(restoreBar).toContain('data-restore="true"');
+    expect(restoreBar).toContain(enGB.ledger.transactions.bulk.restore);
+
+    const manyRows = Array.from({ length: 201 }, (_, index) => transaction(`row-${index + 1}`));
+    const manySelection: RowSelectionState = Object.fromEntries(
+      manyRows.map((row) => [row.id, true]),
+    );
+    const overCeilingHtml = pageOf(manyRows, [PLANTED.bulk_action], "", {
+      initialSelection: manySelection,
+    });
+    const overBar =
+      overCeilingHtml.split('data-slot="table-bulk-bar"')[1]?.split("</section>")[0] ?? "";
+    expect(overBar).toContain('data-slot="bulk-ceiling"');
+    expect(overBar).toContain("Select at most 200 transactions for one action.");
+    expect(overBar).toContain('data-testid="bulk-category-disabled"');
+    expect(overBar).toContain("|true|true</i>");
   });
 });
 

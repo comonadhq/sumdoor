@@ -18,6 +18,7 @@ import {
   type ColumnDef,
   flexRender,
   getCoreRowModel,
+  type OnChangeFn,
   type RowSelectionState,
   useReactTable,
 } from "@tanstack/react-table";
@@ -68,6 +69,8 @@ export interface DataTableProps<TData> {
   readonly bulkActions?: readonly DataTableBulkAction<TData>[];
   readonly viewportHeightPx?: number;
   readonly enableRowSelection?: boolean;
+  readonly rowSelection?: RowSelectionState;
+  readonly onRowSelectionChange?: OnChangeFn<RowSelectionState>;
 }
 
 export function DataTable<TData>({
@@ -86,6 +89,8 @@ export function DataTable<TData>({
   bulkActions = [],
   viewportHeightPx = DEFAULT_VIEWPORT_HEIGHT_PX,
   enableRowSelection = true,
+  rowSelection: controlledRowSelection,
+  onRowSelectionChange,
 }: DataTableProps<TData>) {
   const t = useTranslations("ui");
   const tableRootRef = useRef<HTMLDivElement | null>(null);
@@ -98,7 +103,9 @@ export function DataTable<TData>({
   const resizingRef = useRef(false);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const resizeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [internalRowSelection, setInternalRowSelection] = useState<RowSelectionState>({});
+  const rowSelection = controlledRowSelection ?? internalRowSelection;
+  const setRowSelection = onRowSelectionChange ?? setInternalRowSelection;
   const [stickyActive, setStickyActive] = useState(true);
 
   useEffect(() => {

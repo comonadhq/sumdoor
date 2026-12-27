@@ -16,6 +16,14 @@ export type FilterPlaceProps = {
   readonly searchText: string;
 };
 
+export type BulkActionPlaceProps = {
+  readonly rows: readonly Transaction[];
+  readonly ids: readonly string[];
+  readonly disabled: boolean;
+  readonly overCeiling: boolean;
+  readonly onClearSelection: () => void;
+};
+
 interface PlaceContracts {
   readonly view: {
     readonly after: "list";
@@ -49,6 +57,10 @@ interface PlaceContracts {
   readonly list_action: {
     readonly after: "filters";
     readonly props: FilterPlaceProps;
+  };
+  readonly bulk_action: {
+    readonly after: "category" | "tags" | "exclude" | "delete";
+    readonly props: BulkActionPlaceProps;
   };
 }
 
