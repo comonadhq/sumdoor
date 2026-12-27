@@ -44,6 +44,24 @@ export type RestInput = { readonly ok: true; readonly input: unknown } | Refused
 
 type Decoded = { readonly ok: true; readonly value: unknown } | Refused;
 
+const BASE_10_INTEGER = /^-?\d+$/;
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+
+function decodeNumber(field: z.ZodNumber, key: string, raw: string): Decoded {
+  const value = Number(raw);
+  if (field.isInt) {
+    return BASE_10_INTEGER.test(raw) && Number.isSafeInteger(value)
+      ? { ok: true, value }
+      : {
+          ok: false,
+          reason: `${key}: the value is not a base-10 integer from ${Number.MIN_SAFE_INTEGER} to ${Number.MAX_SAFE_INTEGER}`,
+        };
+  }
+  return DECIMAL.test(raw) && Number.isFinite(value)
+    ? { ok: true, value }
+    : { ok: false, reason: `${key}: the value is not a decimal number` };
+}
+
 function decode(schema: unknown, key: string, raw: string): Decoded {
   const field = withoutWrappers(schema);
   if (isJsonDocument(field)) {
@@ -53,10 +71,7 @@ function decode(schema: unknown, key: string, raw: string): Decoded {
       return { ok: false, reason: `${key}: the value is not valid JSON` };
     }
   }
-  if (field instanceof z.ZodNumber) {
-    const number = Number(raw);
-    return { ok: true, value: raw.trim() !== "" && Number.isFinite(number) ? number : raw };
-  }
+  if (field instanceof z.ZodNumber) return decodeNumber(field, key, raw);
   if (field instanceof z.ZodBoolean) {
     return { ok: true, value: raw === "true" ? true : raw === "false" ? false : raw };
   }
@@ -65,7 +80,12 @@ function decode(schema: unknown, key: string, raw: string): Decoded {
 
 function decodeQuery(schema: unknown, key: string, values: readonly string[]): Decoded {
   const field = withoutWrappers(schema);
-  if (!(field instanceof z.ZodArray)) return decode(field, key, values[0] ?? "");
+  if (!(field instanceof z.ZodArray)) {
+    const [raw = "", ...repeats] = values;
+    return repeats.length === 0
+      ? decode(field, key, raw)
+      : { ok: false, reason: `${key}: the parameter is given more than once` };
+  }
   const items: unknown[] = [];
   for (const raw of values) {
     const item = decode(field.element, key, raw);

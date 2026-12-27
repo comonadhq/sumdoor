@@ -7,8 +7,14 @@ test.describe("realtime broadcast (B06/S5)", { tag: "@lane:spine" }, () => {
   test("a psql update on a Space reaches the owner within 2 s on a private Broadcast channel and another User receives nothing", async ({
     browser,
     mintedUser,
+    freshUser: otherUser,
   }) => {
     const stack = lane();
+    runPsql(
+      stack.dbUrl,
+      `UPDATE public.spaces SET home_country = 'IE', base_currency = 'EUR' WHERE owner_id = '${otherUser.id}'::uuid; ` +
+        `UPDATE public.users SET onboarded_at = now() WHERE id = '${otherUser.id}'::uuid;`,
+    );
     const ctxOwner = await browser.newContext();
     const ctxOther = await browser.newContext();
     try {
@@ -16,7 +22,7 @@ test.describe("realtime broadcast (B06/S5)", { tag: "@lane:spine" }, () => {
       const otherPage = await ctxOther.newPage();
 
       await signInWithLink(stack, ownerPage, mintedUser.email);
-      await signInWithLink(stack, otherPage, "other@sumdoor.localhost");
+      await signInWithLink(stack, otherPage, otherUser.email);
 
       const ownerBridge = ownerPage.locator('[data-slot="realtime-bridge"]');
       const otherBridge = otherPage.locator('[data-slot="realtime-bridge"]');

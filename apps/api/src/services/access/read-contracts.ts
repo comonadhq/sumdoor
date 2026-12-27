@@ -43,7 +43,6 @@ export async function readMcpInstructionContext(
   };
 }
 
-/** The IANA time zone of the Space's User: null while unset, or when the caller cannot see the Space. */
 export async function timeZone(db: Db, spaceId: string): Promise<string | null> {
   const [row] = await db
     .select({ timezone: users.timezone })

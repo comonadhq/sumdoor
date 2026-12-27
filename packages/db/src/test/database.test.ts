@@ -8,6 +8,12 @@ const PACKAGE = resolve(import.meta.dir, "../..");
 // A reserved port no service binds; the connection is refused at once.
 const NOWHERE = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:1/postgres";
 const DATABASE_BACKED = [
+  "__tests__/invariants/I12_account_identity_and_currency.test.ts",
+  "__tests__/invariants/I14_no_resurrection.test.ts",
+  "__tests__/invariants/I1_splits_sum_to_parent.test.ts",
+  "__tests__/invariants/I4_provider_identity.test.ts",
+  "__tests__/invariants/I5_locked_fields_survive.test.ts",
+  "__tests__/invariants/I7_balance_roll_forward.test.ts",
   "src/client.test.ts",
   "src/queries/accounts.test.ts",
   "src/queries/attachments.test.ts",
@@ -56,7 +62,7 @@ describe("a database that is not there", () => {
   });
 
   test("every test file that connects is in the list above", async () => {
-    const glob = new Bun.Glob("src/**/*.test.ts");
+    const glob = new Bun.Glob("{src,__tests__}/**/*.test.ts");
     const connecting: string[] = [];
     for await (const file of glob.scan({ cwd: PACKAGE })) {
       if (file === "src/test/database.test.ts") continue;

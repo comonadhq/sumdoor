@@ -1,12 +1,16 @@
 import type { Database } from "@sumdoor/db";
+import type { ActivityDoor } from "@sumdoor/db/vocabularies";
 
 import type { SpacePrincipal } from "../api/resolve-principal";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
+export type EntryDoor = Exclude<ActivityDoor, "job" | "email">;
+
 export type Context = {
   readonly database: Database;
   readonly requestId: string;
+  readonly entryDoor: EntryDoor;
   readonly principal: SpacePrincipal | null;
   readonly internalKeyPresented: string | undefined;
   readonly internalApiKey: string | undefined;
@@ -18,6 +22,7 @@ const NOOP_EVICT = () => {};
 export function createContext(input: {
   readonly database: Database;
   readonly requestId: string;
+  readonly entryDoor: EntryDoor;
   readonly principal: SpacePrincipal | null;
   readonly request: Request;
   readonly internalApiKey: string | undefined;
@@ -26,6 +31,7 @@ export function createContext(input: {
   return {
     database: input.database,
     requestId: input.requestId,
+    entryDoor: input.entryDoor,
     principal: input.principal,
     internalKeyPresented: input.request.headers.get("x-internal-key") ?? undefined,
     internalApiKey: input.internalApiKey,

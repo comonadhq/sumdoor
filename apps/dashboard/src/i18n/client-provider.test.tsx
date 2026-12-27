@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { enGB, type MissingMessageReport, selectClientMessages } from "@sumdoor/i18n";
-import { useTranslations } from "next-intl";
+import { useTimeZone, useTranslations } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { I18nClientProvider } from "./client-provider";
@@ -12,17 +12,45 @@ function MissingKeyProbe({ rawKey }: { readonly rawKey: string }) {
   return <span>{typeof value === "string" ? value : ""}</span>;
 }
 
+function TimeZoneProbe() {
+  const t = useTranslations("shell");
+  const timeZone = useTimeZone();
+  return (
+    <span>
+      {t("command.trigger")} {timeZone}
+    </span>
+  );
+}
+
+describe("I18nClientProvider time zone [control:i18n-client-provider]", () => {
+  test("renders the first server render of the process in Etc/UTC and reports no error", () => {
+    const reports: MissingMessageReport[] = [];
+    const html = renderToStaticMarkup(
+      <I18nClientProvider
+        locale="en-GB"
+        messages={selectClientMessages(enGB)}
+        strict={false}
+        report={(entry) => reports.push(entry)}
+      >
+        <TimeZoneProbe />
+      </I18nClientProvider>,
+    );
+    expect(reports).toEqual([]);
+    expect(html).toBe("<span>Search Etc/UTC</span>");
+  });
+});
+
 describe("I18nClientProvider missing-message contract [control:i18n-client-provider]", () => {
   const clientMessages = selectClientMessages(enGB);
 
-  test("throws when strict=true on a planted missing key", () => {
+  test("throws MISSING_MESSAGE when strict=true on a planted missing key", () => {
     expect(() =>
       renderToStaticMarkup(
         <I18nClientProvider locale="en-GB" messages={clientMessages} strict={true}>
           <MissingKeyProbe rawKey="plantedMissingKey" />
         </I18nClientProvider>,
       ),
-    ).toThrow();
+    ).toThrow("MISSING_MESSAGE: shell.plantedMissingKey (en-GB)");
   });
 
   test("reports the missing key and renders an empty string, never the key path, when strict=false", () => {
@@ -42,6 +70,7 @@ describe("I18nClientProvider missing-message contract [control:i18n-client-provi
     expect(html).not.toContain("plantedMissingKey");
     expect(reports.length).toBe(1);
     expect(reports[0]).toMatchObject({
+      code: "MISSING_MESSAGE",
       key: "shell.plantedMissingKey",
       route: "/transactions",
     });

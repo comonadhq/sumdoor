@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(31);
+select plan(32);
 
 select has_table('public', 'account_balances_daily', 'public.account_balances_daily exists');
 select columns_are(
@@ -241,6 +241,11 @@ select lives_ok(
      update public.account_balances_daily set balance_minor = 200 where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-11';
      delete from public.account_balances_daily where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-11' $$,
   'sumdoor_jobs holds SELECT, INSERT, UPDATE and DELETE on account_balances_daily'
+);
+select throws_ok(
+  $$ insert into public.account_balances_daily (space_id, account_id, date, balance_minor, currency, source)
+     select space_id, 'aaaaaaaa-3000-4000-8000-000000000001', date '2026-10-11', 100, 'USD', 'provider' from abd_actor where who = 'owner' $$,
+  '23503', null, 'I12_account_identity_and_currency: sumdoor_jobs cannot store a Daily balance in another currency than its Account (23503)'
 );
 reset role;
 

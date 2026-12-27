@@ -1,16 +1,21 @@
 import { sql } from "drizzle-orm";
 
+import type { ActivityActor, DomainEvent } from "../services/emission";
 import { markAuditRecorded, type WrittenFields } from "../services/platform/audit";
-import type { Transaction } from "../trpc/context";
+import type { EntryDoor, Transaction } from "../trpc/context";
+import type { EmitAfterCommit } from "./emit-committed";
 import type { SpacePrincipal } from "./resolve-principal";
 
-export type PrivilegedAuditContext = {
-  readonly db: Transaction;
+export type MutationContext = {
   readonly requestId: string;
   readonly door: string;
+  readonly entryDoor: EntryDoor;
   readonly principal: SpacePrincipal;
-  readonly onAfterCommit?: (callback: () => void) => void;
+  readonly onAfterCommit: (callback: () => void) => void;
+  readonly emitAfterCommit: EmitAfterCommit;
 };
+
+export type PrivilegedMutationContext = MutationContext & { readonly db: Transaction };
 
 export type MutationAuditEntry = {
   readonly targetKind: string;
@@ -21,10 +26,67 @@ export type MutationAuditEntry = {
 
 const jsonbOf = (fields: WrittenFields | null) => (fields === null ? null : JSON.stringify(fields));
 
+function actorOf(principal: SpacePrincipal): ActivityActor {
+  switch (principal.kind) {
+    case "user":
+      return { actorKind: "user", actorId: principal.userId };
+    case "oauth":
+    case "api_key":
+      return { actorKind: "agent", actorId: principal.userId };
+    default: {
+      const unknownKind: never = principal;
+      return unknownKind;
+    }
+  }
+}
+
+function withCredential(principal: SpacePrincipal, event: DomainEvent): DomainEvent {
+  switch (principal.kind) {
+    case "user":
+      return event;
+    case "oauth":
+      return { ...event, payload: { ...event.payload, credentialId: principal.clientId } };
+    case "api_key":
+      return { ...event, payload: { ...event.payload, credentialId: principal.keyId } };
+    default: {
+      const unknownKind: never = principal;
+      return unknownKind;
+    }
+  }
+}
+
+// Source: ADR 0006 D6; B07 Contracts › Activity handler registry.
+export function afterMutation(ctx: MutationContext, events: readonly DomainEvent[]): void {
+  if (events.length > 0) {
+    ctx.emitAfterCommit(
+      {
+        ...actorOf(ctx.principal),
+        spaceId: ctx.principal.spaceId,
+        door: ctx.entryDoor,
+        correlationId: ctx.requestId,
+      },
+      events.map((event) => withCredential(ctx.principal, event)),
+    );
+  }
+  ctx.onAfterCommit(() => {
+    console.info(
+      JSON.stringify({
+        level: "info",
+        event: "API Mutation",
+        door: ctx.door,
+        activityEvents: events.map(({ event }) => event),
+        authKind: ctx.principal.kind,
+        requestId: ctx.requestId,
+      }),
+    );
+  });
+}
+
 // Source: ADR 0009 D2 (DS-8); B05 Contracts › Audit + snapshots.
-export async function afterMutation(
-  ctx: PrivilegedAuditContext,
+export async function afterPrivilegedMutation(
+  ctx: PrivilegedMutationContext,
   entry: MutationAuditEntry,
+  events: readonly [DomainEvent, ...DomainEvent[]],
 ): Promise<void> {
   const afterPayload: WrittenFields = {
     ...entry.after,
@@ -43,22 +105,5 @@ export async function afterMutation(
   )`);
   await ctx.db.execute(sql`select set_config('app.audit_actor_id', ${ctx.principal.userId}, true)`);
   await markAuditRecorded(ctx.db);
-
-  const emitTelemetry = () => {
-    console.info(
-      JSON.stringify({
-        level: "info",
-        event: "API Mutation",
-        door: ctx.door,
-        targetKind: entry.targetKind,
-        authKind: ctx.principal.kind,
-        requestId: ctx.requestId,
-      }),
-    );
-  };
-  if (ctx.onAfterCommit !== undefined) {
-    ctx.onAfterCommit(emitTelemetry);
-  } else {
-    emitTelemetry();
-  }
+  afterMutation(ctx, events);
 }
