@@ -1,0 +1,738 @@
+"use client";
+
+import { type MessageKey, TRANSACTION_STATUS_MESSAGE_KEYS } from "@sumdoor/i18n";
+import { Button, buttonVariants } from "@sumdoor/ui/components/button";
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
+import { ChevronDownIcon, SearchIcon, XIcon } from "@sumdoor/ui/components/icons";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/popover";
+import { RadioGroup, RadioGroupItem } from "@sumdoor/ui/components/radio-group";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import {
+  isFiltered,
+  NO_FILTERS,
+  searchTextOf,
+  TRANSACTION_FLOW_TYPE_VALUES,
+  TRANSACTION_KIND_VALUES,
+  TRANSACTION_STATUS_VALUES,
+  type TransactionKindValue,
+  type TransactionsParams,
+  type TransactionsQuery,
+} from "../../lib/search-params/transactions";
+import { useTRPC } from "../../trpc/client";
+import { hasCurrency } from "../accounts/has-currency";
+import { calendarDate } from "../accounts/history-start";
+import { FlowTypeChip, FlowTypeWord } from "../categories/flow-type-chip";
+import { FLOW_TYPE_MESSAGE_KEYS } from "../categories/messages";
+import { type FilterPlaceProps, rowsAt, type TransactionPlaceRow } from "./registry";
+
+const SEARCH_DEBOUNCE_MS = 200;
+const NO_ROWS: readonly never[] = [];
+
+const KIND_MESSAGE_KEYS = {
+  standard: "ledger.transactions.kind.standard",
+  transfer: "ledger.transactions.kind.transfer",
+  cc_payment: "ledger.transactions.kind.ccPayment",
+  cash_advance: "ledger.transactions.kind.cashAdvance",
+  balance_transfer: "ledger.transactions.kind.balanceTransfer",
+  loan_payment: "ledger.transactions.kind.loanPayment",
+  cash_withdrawal: "ledger.transactions.kind.cashWithdrawal",
+  refund: "ledger.transactions.kind.refund",
+  loan_interest: "ledger.transactions.kind.loanInterest",
+  adjustment: "ledger.transactions.kind.adjustment",
+} as const satisfies Record<TransactionKindValue, MessageKey>;
+
+export type SetTransactionsParams = (
+  patch: Partial<{ [K in keyof TransactionsParams]: TransactionsParams[K] | null }>,
+) => void;
+
+type FilterChipAfter = Extract<TransactionPlaceRow, { readonly place: "filter_chip" }>["after"];
+
+function FilterChipSlot({
+  after,
+  places,
+  placeProps,
+}: {
+  readonly after: FilterChipAfter;
+  readonly places: readonly TransactionPlaceRow[];
+  readonly placeProps: FilterPlaceProps;
+}) {
+  return rowsAt("filter_chip", places)
+    .filter((row) => row.after === after)
+    .map(({ id, component: Row }) => <Row key={id} {...placeProps} />);
+}
+
+function ListActionSlot({
+  places,
+  placeProps,
+}: {
+  readonly places: readonly TransactionPlaceRow[];
+  readonly placeProps: FilterPlaceProps;
+}) {
+  return rowsAt("list_action", places)
+    .filter((row) => row.after === "filters")
+    .map(({ id, component: Row }) => <Row key={id} {...placeProps} />);
+}
+
+function RemovableChip({
+  filterKey,
+  valueKey,
+  text,
+  removeAria,
+  onRemove,
+}: {
+  readonly filterKey: string;
+  readonly valueKey: string;
+  readonly text: string;
+  readonly removeAria: string;
+  readonly onRemove: () => void;
+}) {
+  return (
+    <span
+      data-slot="filter-chip"
+      data-filter-chip={filterKey}
+      data-filter-value={valueKey}
+      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-card pl-2 pr-1 text-xs font-medium text-foreground"
+    >
+      <span>{text}</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="chip"
+        className="size-5 px-0 text-muted-foreground hover:text-foreground"
+        aria-label={removeAria}
+        onClick={onRemove}
+      >
+        <XIcon aria-hidden="true" />
+      </Button>
+    </span>
+  );
+}
+
+function FilterMenu({
+  filterKey,
+  title,
+  count,
+  children,
+}: {
+  readonly filterKey: string;
+  readonly title: string;
+  readonly count: number;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        data-filter-trigger={filterKey}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        <span>{title}</span>
+        {count > 0 ? (
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">{count}</span>
+        ) : null}
+        <ChevronDownIcon aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 space-y-2 p-3">
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function toggleValue<T extends string>(current: readonly T[] | null, value: T): T[] | null {
+  const list = current ?? [];
+  const next = list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value];
+  return next.length === 0 ? null : next;
+}
+
+function removeValue<T extends string>(current: readonly T[] | null, value: T): T[] | null {
+  if (current === null) return null;
+  const next = current.filter((entry) => entry !== value);
+  return next.length === 0 ? null : next;
+}
+
+function PeriodPopover({
+  from,
+  to,
+  onChange,
+}: {
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly onChange: (patch: { from?: string | null; to?: string | null }) => void;
+}) {
+  const t = useTranslations("ledger.transactions.filter");
+  const fromId = useId();
+  const toId = useId();
+  const activeCount = from !== null || to !== null ? 1 : 0;
+
+  return (
+    <FilterMenu filterKey="period" title={t("period")} count={activeCount}>
+      <div className="space-y-3">
+        <div className="space-y-1">
+          <Label htmlFor={fromId} className="text-xs text-muted-foreground">
+            {t("fromDate")}
+          </Label>
+          <Input
+            id={fromId}
+            type="date"
+            value={from ?? ""}
+            onChange={(event) => onChange({ from: event.target.value || null })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={toId} className="text-xs text-muted-foreground">
+            {t("toDate")}
+          </Label>
+          <Input
+            id={toId}
+            type="date"
+            value={to ?? ""}
+            onChange={(event) => onChange({ to: event.target.value || null })}
+          />
+        </div>
+        {activeCount > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start"
+            onClick={() => onChange({ from: null, to: null })}
+          >
+            {t("clearPeriod")}
+          </Button>
+        ) : null}
+      </div>
+    </FilterMenu>
+  );
+}
+
+function SyntheticPopover({
+  value,
+  onChange,
+}: {
+  readonly value: boolean | null;
+  readonly onChange: (next: boolean | null) => void;
+}) {
+  const t = useTranslations("ledger.transactions.filter");
+  const baseId = useId();
+  const selected = value === null ? "all" : value ? "true" : "false";
+  const choices = [
+    { key: "all", text: t("syntheticAll") },
+    { key: "true", text: t("syntheticTrue") },
+    { key: "false", text: t("syntheticFalse") },
+  ] as const;
+
+  return (
+    <FilterMenu filterKey="synthetic" title={t("synthetic")} count={value === null ? 0 : 1}>
+      <RadioGroup
+        value={selected}
+        onValueChange={(next) => {
+          if (next === "true") onChange(true);
+          else if (next === "false") onChange(false);
+          else onChange(null);
+        }}
+      >
+        {choices.map(({ key, text }) => {
+          const itemId = `${baseId}-${key}`;
+          return (
+            <Label
+              key={key}
+              htmlFor={itemId}
+              className="flex cursor-pointer items-center gap-2 font-normal text-sm text-foreground"
+            >
+              <RadioGroupItem id={itemId} value={key} />
+              <span>{text}</span>
+            </Label>
+          );
+        })}
+      </RadioGroup>
+    </FilterMenu>
+  );
+}
+
+function CheckboxOptions<T extends string>({
+  groupKey,
+  options,
+  selected,
+  emptyMessage,
+  onToggle,
+}: {
+  readonly groupKey: string;
+  readonly options: readonly { readonly value: T; readonly content: ReactNode }[];
+  readonly selected: readonly T[] | null;
+  readonly emptyMessage?: string;
+  readonly onToggle: (value: T) => void;
+}) {
+  const baseId = useId();
+  if (options.length === 0) {
+    return emptyMessage === undefined ? null : (
+      <p className="text-xs text-muted-foreground">{emptyMessage}</p>
+    );
+  }
+  const active = new Set(selected ?? []);
+  return (
+    <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+      {options.map(({ value, content }) => {
+        const optionId = `${baseId}-${groupKey}-${value}`;
+        return (
+          <Label
+            key={value}
+            htmlFor={optionId}
+            className="flex cursor-pointer items-center gap-2 font-normal text-sm text-foreground"
+          >
+            <Checkbox
+              id={optionId}
+              checked={active.has(value)}
+              onCheckedChange={() => onToggle(value)}
+            />
+            <span className="flex min-w-0 items-center gap-1.5">{content}</span>
+          </Label>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SearchFilter({
+  params,
+  query,
+  locale,
+  places,
+  onUpdate,
+}: {
+  readonly params: TransactionsParams;
+  readonly query: TransactionsQuery;
+  readonly locale: string;
+  readonly places: readonly TransactionPlaceRow[];
+  readonly onUpdate: SetTransactionsParams;
+}) {
+  const t = useTranslations();
+  const trpc = useTRPC();
+  const accountsRead = useQuery(trpc.accounts.list.queryOptions());
+  const tagsRead = useQuery(trpc.tags.list.queryOptions());
+  const optionsRead = useQuery(trpc.profile.options.queryOptions());
+
+  const accounts = accountsRead.data?.data ?? NO_ROWS;
+  const tags = tagsRead.data?.state === "ready" ? tagsRead.data.data : NO_ROWS;
+
+  const accountNames = useMemo(
+    () => new Map(accounts.map(({ id, name }) => [id, name])),
+    [accounts],
+  );
+  const tagNames = useMemo(() => new Map(tags.map(({ id, name }) => [id, name])), [tags]);
+
+  const currencies = useMemo(() => {
+    const codes = new Set<string>();
+    for (const account of accounts) {
+      if (hasCurrency(account)) codes.add(account.currency);
+    }
+    for (const code of params.currency ?? []) codes.add(code);
+    if (codes.size === 0) {
+      for (const { code } of optionsRead.data?.currencies ?? []) codes.add(code);
+    }
+    return [...codes].sort();
+  }, [accounts, optionsRead.data?.currencies, params.currency]);
+
+  const searchText = searchTextOf(params);
+  const [draft, setDraft] = useState<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const inputValue = draft ?? params.q ?? "";
+
+  const commitSearch = (raw: string) => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const trimmed = raw.trim();
+    const next = trimmed.length === 0 ? null : trimmed;
+    setDraft(null);
+    if ((params.q ?? null) !== next) {
+      onUpdate({ q: next });
+    }
+  };
+
+  const handleSearchChange = (next: string) => {
+    setDraft(next);
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      const trimmed = next.trim();
+      const committed = trimmed.length === 0 ? null : trimmed;
+      setDraft(null);
+      if ((params.q ?? null) !== committed) {
+        onUpdate({ q: committed });
+      }
+    }, SEARCH_DEBOUNCE_MS);
+  };
+
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commitSearch(inputValue);
+    } else if (event.key === "Escape" && inputValue.length > 0) {
+      event.preventDefault();
+      commitSearch("");
+    }
+  };
+
+  const placeProps: FilterPlaceProps = { query, searchText };
+  const hasFilters = isFiltered(query, searchText);
+  const hasFilterPlaceRows = rowsAt("filter_chip", places).length > 0;
+
+  const periodText = (() => {
+    if (query.dateFrom !== undefined && query.dateTo !== undefined) {
+      return t("ledger.transactions.filter.periodRange", {
+        from: calendarDate(query.dateFrom, locale),
+        to: calendarDate(query.dateTo, locale),
+      });
+    }
+    if (query.dateFrom !== undefined) {
+      return t("ledger.transactions.filter.periodFrom", {
+        from: calendarDate(query.dateFrom, locale),
+      });
+    }
+    if (query.dateTo !== undefined) {
+      return t("ledger.transactions.filter.periodTo", {
+        to: calendarDate(query.dateTo, locale),
+      });
+    }
+    return null;
+  })();
+
+  return (
+    <div data-slot="transactions-search-filter" className="space-y-3">
+      <section
+        aria-label={t("ledger.transactions.filter.controlsAria")}
+        className="flex flex-wrap items-center gap-2"
+      >
+        <div className="relative min-w-52 flex-1 sm:max-w-72" data-slot="transactions-search">
+          <SearchIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            value={inputValue}
+            onChange={(event) => handleSearchChange(event.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            onBlur={() => {
+              if (draft !== null) commitSearch(draft);
+            }}
+            placeholder={t("ledger.transactions.filter.searchPlaceholder")}
+            aria-label={t("ledger.transactions.filter.searchAria")}
+            className="h-8 pr-8 pl-8 text-sm"
+          />
+          {inputValue.length > 0 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="chip"
+              aria-label={t("ledger.transactions.filter.clearSearch")}
+              onClick={() => commitSearch("")}
+              className="absolute top-1/2 right-1 size-6 -translate-y-1/2 px-0 text-muted-foreground hover:text-foreground"
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+
+        <PeriodPopover from={params.from} to={params.to} onChange={(patch) => onUpdate(patch)} />
+
+        <FilterMenu
+          filterKey="account"
+          title={t("ledger.transactions.filter.account")}
+          count={params.account?.length ?? 0}
+        >
+          <CheckboxOptions
+            groupKey="account"
+            selected={params.account}
+            emptyMessage={t("ledger.transactions.filter.noAccounts")}
+            options={accounts.map(({ id, name }) => ({ value: id, content: name }))}
+            onToggle={(id) => onUpdate({ account: toggleValue(params.account, id) })}
+          />
+        </FilterMenu>
+
+        <FilterMenu
+          filterKey="currency"
+          title={t("ledger.transactions.filter.currency")}
+          count={params.currency?.length ?? 0}
+        >
+          <CheckboxOptions
+            groupKey="currency"
+            selected={params.currency}
+            options={currencies.map((code) => ({ value: code, content: code }))}
+            onToggle={(code) => onUpdate({ currency: toggleValue(params.currency, code) })}
+          />
+        </FilterMenu>
+
+        <FilterMenu
+          filterKey="flow_type"
+          title={t("ledger.transactions.filter.flowType")}
+          count={params.flowType?.length ?? 0}
+        >
+          <CheckboxOptions
+            groupKey="flow-type"
+            selected={params.flowType}
+            options={TRANSACTION_FLOW_TYPE_VALUES.map((flowType) => ({
+              value: flowType,
+              content: <FlowTypeWord flowType={flowType} />,
+            }))}
+            onToggle={(flowType) => onUpdate({ flowType: toggleValue(params.flowType, flowType) })}
+          />
+        </FilterMenu>
+
+        <FilterMenu
+          filterKey="kind"
+          title={t("ledger.transactions.filter.kind")}
+          count={params.kind?.length ?? 0}
+        >
+          <CheckboxOptions
+            groupKey="kind"
+            selected={params.kind}
+            options={TRANSACTION_KIND_VALUES.map((kind) => ({
+              value: kind,
+              content: t(KIND_MESSAGE_KEYS[kind]),
+            }))}
+            onToggle={(kind) => onUpdate({ kind: toggleValue(params.kind, kind) })}
+          />
+        </FilterMenu>
+
+        <FilterMenu
+          filterKey="status"
+          title={t("ledger.transactions.filter.status")}
+          count={params.status?.length ?? 0}
+        >
+          <CheckboxOptions
+            groupKey="status"
+            selected={params.status}
+            options={TRANSACTION_STATUS_VALUES.map((status) => ({
+              value: status,
+              content: t(TRANSACTION_STATUS_MESSAGE_KEYS[status]),
+            }))}
+            onToggle={(status) => onUpdate({ status: toggleValue(params.status, status) })}
+          />
+        </FilterMenu>
+
+        <FilterMenu
+          filterKey="tag"
+          title={t("ledger.transactions.filter.tag")}
+          count={params.tag?.length ?? 0}
+        >
+          <CheckboxOptions
+            groupKey="tag"
+            selected={params.tag}
+            emptyMessage={t("ledger.transactions.filter.noTags")}
+            options={tags.map(({ id, name }) => ({ value: id, content: name }))}
+            onToggle={(id) => onUpdate({ tag: toggleValue(params.tag, id) })}
+          />
+        </FilterMenu>
+
+        <SyntheticPopover
+          value={params.synthetic}
+          onChange={(synthetic) => onUpdate({ synthetic })}
+        />
+
+        <div data-slot="list-actions" className="ml-auto flex items-center gap-2">
+          <ListActionSlot places={places} placeProps={placeProps} />
+        </div>
+      </section>
+
+      {hasFilters || hasFilterPlaceRows ? (
+        <section
+          aria-label={t("ledger.transactions.filter.activeFiltersAria")}
+          data-slot="active-filter-chips"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {searchText.length > 0 ? (
+            <RemovableChip
+              filterKey="search"
+              valueKey={searchText}
+              text={t("ledger.transactions.filter.searchChip", { query: searchText })}
+              removeAria={t("ledger.transactions.filter.removeChip", {
+                value: t("ledger.transactions.filter.searchChip", { query: searchText }),
+              })}
+              onRemove={() => commitSearch("")}
+            />
+          ) : null}
+
+          {periodText !== null ? (
+            <RemovableChip
+              filterKey="period"
+              valueKey={`${query.dateFrom ?? ""}..${query.dateTo ?? ""}`}
+              text={periodText}
+              removeAria={t("ledger.transactions.filter.removeChip", { value: periodText })}
+              onRemove={() => onUpdate({ from: null, to: null })}
+            />
+          ) : null}
+          <FilterChipSlot after="period" places={places} placeProps={placeProps} />
+
+          {(params.account ?? []).map((id) => {
+            const name = accountNames.get(id) ?? t("ledger.transactions.filter.accountUnknown");
+            return (
+              <RemovableChip
+                key={id}
+                filterKey="account"
+                valueKey={id}
+                text={name}
+                removeAria={t("ledger.transactions.filter.removeChip", { value: name })}
+                onRemove={() => onUpdate({ account: removeValue(params.account, id) })}
+              />
+            );
+          })}
+          <FilterChipSlot after="account" places={places} placeProps={placeProps} />
+
+          {(params.currency ?? []).map((code) => (
+            <RemovableChip
+              key={code}
+              filterKey="currency"
+              valueKey={code}
+              text={code}
+              removeAria={t("ledger.transactions.filter.removeChip", { value: code })}
+              onRemove={() => onUpdate({ currency: removeValue(params.currency, code) })}
+            />
+          ))}
+          <FilterChipSlot after="currency" places={places} placeProps={placeProps} />
+
+          {(params.flowType ?? []).map((flowType) => (
+            <span
+              key={flowType}
+              data-slot="filter-chip"
+              data-filter-chip="flow_type"
+              data-filter-value={flowType}
+              className="inline-flex shrink-0 items-center gap-0.5"
+            >
+              <FlowTypeChip flowType={flowType} />
+              <Button
+                type="button"
+                variant="outline"
+                size="chip"
+                className="size-7 px-0 text-muted-foreground hover:text-foreground"
+                aria-label={t("ledger.transactions.filter.removeChip", {
+                  value: t(FLOW_TYPE_MESSAGE_KEYS[flowType]),
+                })}
+                onClick={() => onUpdate({ flowType: removeValue(params.flowType, flowType) })}
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            </span>
+          ))}
+          <FilterChipSlot after="flow_type" places={places} placeProps={placeProps} />
+
+          {(params.kind ?? []).map((kind) => {
+            const name = t(KIND_MESSAGE_KEYS[kind]);
+            return (
+              <RemovableChip
+                key={kind}
+                filterKey="kind"
+                valueKey={kind}
+                text={name}
+                removeAria={t("ledger.transactions.filter.removeChip", { value: name })}
+                onRemove={() => onUpdate({ kind: removeValue(params.kind, kind) })}
+              />
+            );
+          })}
+          <FilterChipSlot after="kind" places={places} placeProps={placeProps} />
+
+          {(params.status ?? []).map((status) => {
+            const name = t(TRANSACTION_STATUS_MESSAGE_KEYS[status]);
+            return (
+              <RemovableChip
+                key={status}
+                filterKey="status"
+                valueKey={status}
+                text={name}
+                removeAria={t("ledger.transactions.filter.removeChip", { value: name })}
+                onRemove={() => onUpdate({ status: removeValue(params.status, status) })}
+              />
+            );
+          })}
+          <FilterChipSlot after="status" places={places} placeProps={placeProps} />
+
+          {(params.tag ?? []).map((id) => {
+            const name = tagNames.get(id) ?? t("ledger.transactions.filter.tagUnknown");
+            return (
+              <RemovableChip
+                key={id}
+                filterKey="tag"
+                valueKey={id}
+                text={name}
+                removeAria={t("ledger.transactions.filter.removeChip", { value: name })}
+                onRemove={() => onUpdate({ tag: removeValue(params.tag, id) })}
+              />
+            );
+          })}
+          <FilterChipSlot after="tag" places={places} placeProps={placeProps} />
+
+          {params.synthetic !== null ? (
+            <RemovableChip
+              filterKey="synthetic"
+              valueKey={String(params.synthetic)}
+              text={
+                params.synthetic
+                  ? t("ledger.transactions.filter.syntheticTrue")
+                  : t("ledger.transactions.filter.syntheticFalse")
+              }
+              removeAria={t("ledger.transactions.filter.removeChip", {
+                value: params.synthetic
+                  ? t("ledger.transactions.filter.syntheticTrue")
+                  : t("ledger.transactions.filter.syntheticFalse"),
+              })}
+              onRemove={() => onUpdate({ synthetic: null })}
+            />
+          ) : null}
+          <FilterChipSlot after="synthetic" places={places} placeProps={placeProps} />
+
+          {params.importBatch !== null ? (
+            <RemovableChip
+              filterKey="import_batch"
+              valueKey={params.importBatch}
+              text={t("ledger.transactions.filter.importBatchChip")}
+              removeAria={t("ledger.transactions.filter.removeChip", {
+                value: t("ledger.transactions.filter.importBatchChip"),
+              })}
+              onRemove={() => onUpdate({ importBatch: null })}
+            />
+          ) : null}
+          <FilterChipSlot after="import_batch" places={places} placeProps={placeProps} />
+
+          {hasFilters ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="chip"
+              onClick={() => {
+                if (timerRef.current !== null) {
+                  clearTimeout(timerRef.current);
+                  timerRef.current = null;
+                }
+                setDraft(null);
+                onUpdate(NO_FILTERS);
+              }}
+            >
+              {t("ledger.transactions.filter.clearAll")}
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
+    </div>
+  );
+}

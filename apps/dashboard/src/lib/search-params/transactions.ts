@@ -11,10 +11,12 @@ import {
 import { z } from "zod";
 
 type ListInput = Exclude<inferRouterInputs<AppRouter>["transactions"]["list"], void | undefined>;
-type ValueOf<K extends "status" | "kind"> = NonNullable<ListInput[K]>[number];
+type ValueOf<K extends "status" | "kind" | "flowType"> = NonNullable<ListInput[K]>[number];
 
-const STATUSES = TRANSACTION_STATUSES satisfies readonly ValueOf<"status">[];
-const KINDS = [
+export const TRANSACTION_STATUS_VALUES =
+  TRANSACTION_STATUSES satisfies readonly ValueOf<"status">[];
+
+export const TRANSACTION_KIND_VALUES = [
   "standard",
   "transfer",
   "cc_payment",
@@ -26,6 +28,22 @@ const KINDS = [
   "loan_interest",
   "adjustment",
 ] as const satisfies readonly ValueOf<"kind">[];
+
+export type TransactionKindValue = (typeof TRANSACTION_KIND_VALUES)[number];
+
+export const TRANSACTION_FLOW_TYPE_VALUES = [
+  "income",
+  "essential_regular",
+  "discretionary_irregular",
+  "fees_interest",
+  "savings_investment",
+  "loan_principal",
+  "refund",
+  "transfer",
+  "uncategorised",
+] as const satisfies readonly ValueOf<"flowType">[];
+
+export type TransactionFlowTypeValue = (typeof TRANSACTION_FLOW_TYPE_VALUES)[number];
 
 const parsedWith = (schema: z.ZodType<string>) =>
   createParser({
@@ -39,18 +57,26 @@ const parsedWith = (schema: z.ZodType<string>) =>
 const ID = parsedWith(z.guid());
 const DAY = parsedWith(z.iso.date());
 const CURRENCY = parsedWith(z.string().regex(/^[A-Z]{3}$/));
+const STRICT_BOOLEAN = createParser({
+  parse: (value) => (value === "true" ? true : value === "false" ? false : null),
+  serialize: (value: boolean) => (value ? "true" : "false"),
+});
 
 export const LIST_VIEW = "list";
+const MAX_SEARCH_LENGTH = 200;
 
 const PERIOD_PARAMS = { from: DAY, to: DAY };
 
 const FILTER_PARAMS = {
+  q: parseAsString,
   account: parseAsArrayOf(ID),
   currency: parseAsArrayOf(CURRENCY),
-  status: parseAsArrayOf(parseAsStringLiteral(STATUSES)),
-  kind: parseAsArrayOf(parseAsStringLiteral(KINDS)),
+  status: parseAsArrayOf(parseAsStringLiteral(TRANSACTION_STATUS_VALUES)),
+  kind: parseAsArrayOf(parseAsStringLiteral(TRANSACTION_KIND_VALUES)),
+  flowType: parseAsArrayOf(parseAsStringLiteral(TRANSACTION_FLOW_TYPE_VALUES)),
   tag: parseAsArrayOf(ID),
   importBatch: ID,
+  synthetic: STRICT_BOOLEAN,
 };
 
 export const TRANSACTIONS_PARAMS = {
@@ -64,6 +90,10 @@ export type TransactionsParams = inferParserType<typeof TRANSACTIONS_PARAMS>;
 const listed = <T>(values: readonly T[] | null): T[] | undefined =>
   values === null || values.length === 0 ? undefined : [...values];
 
+export function searchTextOf(params: Pick<TransactionsParams, "q">): string {
+  return (params.q ?? "").trim().slice(0, MAX_SEARCH_LENGTH);
+}
+
 export function transactionsQuery(params: TransactionsParams) {
   const inverted = params.from !== null && params.to !== null && params.from > params.to;
   return {
@@ -73,23 +103,28 @@ export function transactionsQuery(params: TransactionsParams) {
     currency: listed(params.currency),
     status: listed(params.status),
     kind: listed(params.kind),
+    flowType: listed(params.flowType),
     tagId: listed(params.tag),
     importBatchId: params.importBatch ?? undefined,
+    synthetic: params.synthetic ?? undefined,
   } satisfies ListInput;
 }
 
 export type TransactionsQuery = ReturnType<typeof transactionsQuery>;
 
-export const isFiltered = (query: TransactionsQuery) =>
-  Object.values(query).some((value) => value !== undefined);
+export const isFiltered = (query: TransactionsQuery, searchText = "") =>
+  searchText.trim().length > 0 || Object.values(query).some((value) => value !== undefined);
 
 export const NO_FILTERS = {
+  q: null,
   from: null,
   to: null,
   account: null,
   currency: null,
   status: null,
   kind: null,
+  flowType: null,
   tag: null,
   importBatch: null,
+  synthetic: null,
 } as const satisfies Partial<Record<keyof TransactionsParams, null>>;

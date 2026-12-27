@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { createLoader } from "nuqs/server";
 
-import { isFiltered, TRANSACTIONS_PARAMS, transactionsQuery } from "./transactions";
+import { isFiltered, searchTextOf, TRANSACTIONS_PARAMS, transactionsQuery } from "./transactions";
 
 const load = createLoader(TRANSACTIONS_PARAMS);
 const ACCOUNT = "00000000-0000-4000-8002-000000000001";
@@ -15,9 +15,12 @@ test("[control:B09-S1-URL-PERIOD] a URL with no period and no filter sends no fi
 });
 
 test("the URL keys reach the Door as its own filters, several values as a list", () => {
-  const query = queryOf(
-    `from=2026-10-01&to=2026-10-31&account=${ACCOUNT}&currency=GBP,EUR&status=posted,pending&kind=refund&tag=${ACCOUNT}&importBatch=${ACCOUNT}`,
+  const params = load(
+    new URLSearchParams(
+      `from=2026-10-01&to=2026-10-31&account=${ACCOUNT}&currency=GBP,EUR&status=posted,pending&kind=refund&flowType=income,refund&tag=${ACCOUNT}&importBatch=${ACCOUNT}&synthetic=true&q=waitrose`,
+    ),
   );
+  const query = transactionsQuery(params);
   expect(query).toEqual({
     dateFrom: "2026-10-01",
     dateTo: "2026-10-31",
@@ -25,14 +28,19 @@ test("the URL keys reach the Door as its own filters, several values as a list",
     currency: ["GBP", "EUR"],
     status: ["posted", "pending"],
     kind: ["refund"],
+    flowType: ["income", "refund"],
     tagId: [ACCOUNT],
     importBatchId: ACCOUNT,
+    synthetic: true,
   });
+  expect(searchTextOf(params)).toBe("waitrose");
   expect(isFiltered(query)).toBe(true);
 });
 
 test("a value the Door cannot take leaves the query", () => {
-  const query = queryOf("from=2026-02-30&account=mine&status=cleared,posted&currency=pounds");
+  const query = queryOf(
+    "from=2026-02-30&account=mine&status=cleared,posted&currency=pounds&flowType=nope&synthetic=maybe",
+  );
   expect(JSON.stringify(query)).toBe('{"status":["posted"]}');
 });
 

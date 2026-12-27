@@ -24,8 +24,11 @@ export default async function TransactionsPage({
     TRANSACTIONS_TABLE_ID,
     TRANSACTIONS_TABLE_DEFAULTS,
   );
+  const query = transactionsQuery(params);
   await Promise.all([
-    prefetch(trpc.transactions.list.queryOptions(transactionsQuery(params))),
+    prefetch(trpc.transactions.list.queryOptions(query)),
+    prefetch(trpc.accounts.list.queryOptions()),
+    prefetch(trpc.tags.list.queryOptions()),
     prefetch(trpc.categories.list.queryOptions()),
     prefetch(trpc.profile.options.queryOptions()),
   ]);

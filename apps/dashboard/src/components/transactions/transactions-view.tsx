@@ -3,7 +3,7 @@
 import { Button } from "@sumdoor/ui/components/button";
 import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
 
 import { useSheet } from "../../hooks/use-sheet";
@@ -11,7 +11,9 @@ import {
   isFiltered,
   LIST_VIEW,
   NO_FILTERS,
+  searchTextOf,
   TRANSACTIONS_PARAMS,
+  type TransactionsParams,
   type TransactionsQuery,
   transactionsQuery,
 } from "../../lib/search-params/transactions";
@@ -21,6 +23,7 @@ import { LoadFailed } from "../accounts/load-failed";
 import { useMoneyFormat } from "../accounts/use-money-format";
 import type { TransactionsRead } from "./door-types";
 import { EMPTY_KEYS, rowsAt, TRANSACTION_PLACES, type TransactionPlaceRow } from "./registry";
+import { SearchFilter, type SetTransactionsParams } from "./search-filter";
 import { TransactionsTable } from "./transactions-table";
 import { useTransactions } from "./use-transactions";
 
@@ -82,17 +85,23 @@ export function NoTransactions({ places }: { readonly places: readonly Transacti
 }
 
 function TransactionsList({
+  params,
   query,
   initialSettings,
   places,
+  onUpdate,
   onClearFilters,
 }: {
+  readonly params: TransactionsParams;
   readonly query: TransactionsQuery;
   readonly initialSettings: TableColumnSettings;
   readonly places: readonly TransactionPlaceRow[];
+  readonly onUpdate: SetTransactionsParams;
   readonly onClearFilters: () => void;
 }) {
   const t = useTranslations();
+  const copyLocale = useLocale();
+  const searchText = searchTextOf(params);
   const list = useTransactions(query);
   const { format, queries: formatQueries } = useMoneyFormat();
   const queries = [list, ...formatQueries];
@@ -112,11 +121,18 @@ function TransactionsList({
   const partial = pages.find((page) => page.state === "partial");
   const isLoading = list.data === undefined || format === null;
 
-  if (!isLoading && rows.length === 0 && partial === undefined && !isFiltered(query)) {
+  if (!isLoading && rows.length === 0 && partial === undefined && !isFiltered(query, searchText)) {
     return <NoTransactions places={places} />;
   }
   return (
     <div className="space-y-4">
+      <SearchFilter
+        params={params}
+        query={query}
+        locale={format?.locale ?? copyLocale}
+        places={places}
+        onUpdate={onUpdate}
+      />
       {partial === undefined || format === null ? null : (
         <PartialBanner read={partial} locale={format.locale} />
       )}
@@ -173,6 +189,9 @@ export function TransactionsView({
   const views = rowsAt("view", places);
   const chosen = views.find(({ id }) => id === params.view);
   const View = chosen?.component;
+  const onUpdate: SetTransactionsParams = (patch) => {
+    void setParams(patch, { history: "push" });
+  };
 
   return (
     <div className="space-y-6">
@@ -197,10 +216,12 @@ export function TransactionsView({
       )}
       {View === undefined ? (
         <TransactionsList
+          params={params}
           query={query}
           initialSettings={initialSettings}
           places={places}
-          onClearFilters={() => void setParams(NO_FILTERS)}
+          onUpdate={onUpdate}
+          onClearFilters={() => void setParams(NO_FILTERS, { history: "push" })}
         />
       ) : (
         <View query={query} />

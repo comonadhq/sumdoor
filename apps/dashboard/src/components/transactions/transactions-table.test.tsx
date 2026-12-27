@@ -85,6 +85,8 @@ function pageOf(
       : { state: "ready", data: { items: rows, nextCursor: null } };
   const query = transactionsQuery(load(new URLSearchParams(search.replace(/^\?/, ""))));
   client.setQueryData(key("transactions.list", query), read);
+  client.setQueryData(key("accounts.list"), { state: "ready", data: [] });
+  client.setQueryData(key("tags.list"), { state: "empty" });
   client.setQueryData(key("profile.get"), { locale: "en-GB" });
   client.setQueryData(key("profile.options"), { currencies: [{ code: "GBP", exponent: 2 }] });
   return renderToStaticMarkup(
@@ -130,6 +132,24 @@ const PLANTED = {
     after: "no_data",
     component: ({ sentenceKey, actionKey }) => (
       <i data-planted="empty">{`${sentenceKey} ${actionKey}`}</i>
+    ),
+  },
+  filter_chip: {
+    id: "country",
+    block: "B28",
+    place: "filter_chip",
+    after: "currency",
+    component: ({ query, searchText }) => (
+      <i data-planted="filter_chip">{`${query.currency?.join(",") ?? ""}|${searchText}`}</i>
+    ),
+  },
+  list_action: {
+    id: "export",
+    block: "B09",
+    place: "list_action",
+    after: "filters",
+    component: ({ query, searchText }) => (
+      <i data-planted="list_action">{`${JSON.stringify(query)}|${searchText}`}</i>
     ),
   },
 } as const satisfies { [P in TransactionPlace]: Extract<TransactionPlaceRow, { place: P }> };
