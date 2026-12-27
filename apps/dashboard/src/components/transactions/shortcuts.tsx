@@ -180,11 +180,19 @@ export function stepPeriod(
   return monthRange(shifted.year, shifted.month);
 }
 
-const TEXT_OR_OVERLAY_TARGET =
-  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"]';
+const EDITING_TARGET =
+  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], [role="menu"]';
+const TEXT_OR_OVERLAY_TARGET = `${EDITING_TARGET}, [role="dialog"], [role="alertdialog"]`;
 
-const OPEN_OVERLAY =
-  '[role="dialog"]:not([hidden]):not([aria-hidden="true"]), [role="alertdialog"]:not([hidden]):not([aria-hidden="true"]), [role="listbox"]:not([hidden]):not([aria-hidden="true"])';
+const OPEN_OVERLAY = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[data-slot="popover-content"][data-open]',
+]
+  .map((selector) => `${selector}:not([hidden]):not([aria-hidden="true"])`)
+  .join(", ");
 
 export type ShortcutTarget = {
   readonly isContentEditable?: boolean;
@@ -278,20 +286,31 @@ export function SheetShortcutsFooter({ inList }: { readonly inList: boolean }) {
   );
 }
 
-function blockedInSheet(target: EventTarget | null) {
+function activeTransactionDrawer() {
   const drawer = document
     .querySelector('[data-slot="transaction-sheet"]')
-    ?.closest('[data-slot="drawer-content"]');
-  if (!drawer || !(target instanceof Element) || !drawer.contains(target)) return true;
-  if (
-    target.closest(
-      'input, textarea, select, [contenteditable], [role="textbox"], [role="combobox"], [role="listbox"], [role="menu"]',
-    )
-  )
-    return true;
-  return Array.from(document.querySelectorAll(OPEN_OVERLAY)).some(
-    (node) => node !== drawer && !node.contains(drawer),
-  );
+    ?.closest<HTMLElement>('[data-slot="drawer-content"][data-open]');
+  if (!drawer) return null;
+  for (const overlay of document.querySelectorAll(OPEN_OVERLAY)) {
+    if (!overlay.contains(drawer)) return null;
+  }
+  return drawer;
+}
+
+const isDocumentTarget = (target: EventTarget | null) =>
+  target === document.body || target === document.documentElement;
+
+export function restoreSheetFocus() {
+  const active = document.activeElement;
+  if (!isDocumentTarget(active) && !active?.matches(":disabled")) return;
+  activeTransactionDrawer()?.focus({ preventScroll: true });
+}
+
+function blockedInSheet(target: EventTarget | null) {
+  const drawer = activeTransactionDrawer();
+  if (!drawer || !(target instanceof Element)) return true;
+  if (!isDocumentTarget(target) && !drawer.contains(target)) return true;
+  return target.closest(EDITING_TARGET) !== null;
 }
 
 function focusRow(root: HTMLElement, id: string, index: number) {
@@ -391,12 +410,15 @@ export function useTransactionNavigation(
         document.activeElement !== active
       )
         return;
-      focused.current = row.id;
       if (detail) {
+        const drawer = activeTransactionDrawer();
+        if (!drawer) return;
+        drawer.focus({ preventScroll: true });
         void setSheet({ id: row.id }, { history: "replace" });
       } else {
         focusRow(root.current, row.id, nextIndex);
       }
+      focused.current = row.id;
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

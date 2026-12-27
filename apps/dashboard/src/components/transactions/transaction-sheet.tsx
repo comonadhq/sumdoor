@@ -17,7 +17,7 @@ import { Textarea } from "@sumdoor/ui/components/textarea";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useState } from "react";
 
 import { useTRPC } from "../../trpc/client";
 import { calendarDate } from "../accounts/history-start";
@@ -32,7 +32,7 @@ import { isStorableTagName } from "./bulk-bar";
 import { CategoryCell, LockedFields, SignedMoney, useTransactionUpdate } from "./cells";
 import type { TransactionDetail } from "./door-types";
 import { rowsAt, TRANSACTION_PLACES, type TransactionPlaceRow } from "./registry";
-import { SheetShortcutsFooter } from "./shortcuts";
+import { restoreSheetFocus, SheetShortcutsFooter } from "./shortcuts";
 
 type Detail = { readonly transaction: TransactionDetail };
 type Section = Extract<TransactionPlaceRow, { place: "sheet_section" }>;
@@ -239,6 +239,7 @@ function Details({ transaction, format }: Detail & { readonly format: MoneyForma
   const update = useTransactionUpdate(transaction.id);
   const [draft, setDraft] = useState<string | undefined>();
   const notesId = useId();
+  useLayoutEffect(restoreSheetFocus, [transaction, update.isPending]);
   const { id, category, notes, accountName, effectiveDate } = transaction;
   const name = transaction.displayName ?? transaction.rawDescription;
   return (

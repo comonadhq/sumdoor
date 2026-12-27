@@ -960,6 +960,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
   test.describe("B09/S4 detail", () => {
     test.describe.configure({ timeout: 90_000 });
     const sheet = (page: Page) => page.locator('[data-slot="transaction-sheet"]');
+    const focusedDrawer = (page: Page) => page.locator('[data-slot="drawer-content"]:focus-within');
     const openDetail = async (page: Page, cell: Locator) => {
       await expect(async () => {
         if (!new URL(page.url()).searchParams.has("sheet")) await cell.click({ timeout: 1000 });
@@ -1046,16 +1047,64 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await expect(detail.locator('[data-slot="transaction-lock"]')).toHaveText(
         "Locked: Category, Flow type override, Notes",
       );
+      await expect(focusedDrawer(page)).toBeVisible();
       expect(called.filter((door) => door.includes("categories.list"))).toEqual([]);
       await page.reload();
       await expect(notes).toHaveValue("Save the receipt");
       await expect(detail.getByRole("button", { name: "Remove Work" })).toBeVisible();
       await expect(picker).toContainText("Groceries");
+      const remove = detail.getByRole("button", { name: "Remove Work" });
+      await remove.click();
+      await expect(remove).toHaveCount(0);
+      await expect(focusedDrawer(page)).toBeVisible();
+      const clear = detail.getByRole("button", { name: "Clear category" });
+      await clear.click();
+      await expect(clear).toHaveCount(0);
+      await expect(focusedDrawer(page)).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(detail).toHaveCount(0);
       await expect(rowOf(page, "ONLY ROW").locator('[data-slot="transaction-lock"]')).toHaveText(
         "Locked: Category, Flow type override, Notes",
       );
+    });
+
+    test("two arrows from a focused detail control step twice and Escape returns to the third row", async ({
+      page,
+      mintedUser,
+    }) => {
+      addRows(mintedUser.id, [
+        { raw: "ROW 0", amount: -100, date: "2026-10-03" },
+        { raw: "ROW 1", amount: -200, date: "2026-10-02" },
+        { raw: "ROW 2", amount: -300, date: "2026-10-01" },
+      ]);
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto(`/transactions?${MONTH}`);
+      await openDetail(page, cellOf(page, "ROW 0", "amount"));
+      const detail = sheet(page);
+      await expect(detail).toContainText("ROW 0");
+      const clear = detail.getByRole("button", { name: "Clear category" });
+      await clear.focus();
+      await expect(clear).toBeFocused();
+      const next = Promise.withResolvers<void>();
+      await page.route(/\/trpc\/transactions\.get\?/, async (route) => {
+        await next.promise;
+        await route.continue();
+      });
+      await page.keyboard.press("ArrowDown");
+      try {
+        await expect(page.locator('[data-slot="sheet-loading"]')).toBeVisible();
+        await expect.soft(focusedDrawer(page)).toBeVisible();
+      } finally {
+        next.resolve();
+      }
+      await expect(detail).toContainText("ROW 1");
+      await expect(focusedDrawer(page)).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await expect(detail).toContainText("ROW 2");
+      await expect(focusedDrawer(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(detail).toHaveCount(0);
+      await expect(rowOf(page, "ROW 2").getByTestId("table-row-open")).toBeFocused();
     });
 
     test("arrows scroll virtual rows across a page, Enter opens, arrows step, Escape and Back restore the list", async ({
