@@ -39,7 +39,7 @@ const CLASSIFICATION_KEYS = {
 } as const satisfies Record<Account["classification"], MessageKey>;
 
 function markHydratedOpener(button: HTMLButtonElement | null) {
-  if (button) button.dataset.testid = "account-open";
+  if (button) button.setAttribute("data-testid", "account-open");
 }
 
 export function AccountsTable({

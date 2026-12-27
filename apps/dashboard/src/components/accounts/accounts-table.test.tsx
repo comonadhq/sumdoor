@@ -2,9 +2,12 @@ import { describe, expect, test } from "bun:test";
 
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
 import { NextIntlClientProvider } from "next-intl";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { sanitizeTableSettings } from "../../lib/table-settings";
+import { createMountedRoot, createTestDom } from "../../test/dom";
 import { AccountsTable } from "./accounts-table";
 import { accountsTableDefaults } from "./accounts-table-config";
 import type { Account, Wallet } from "./door-types";
@@ -46,8 +49,8 @@ const planted = (place: PlaceOfOneAccount): AccountPlaceFiller => ({
   component: ({ account: { id } }) => <i data-planted={place}>{id}</i>,
 });
 
-function tableOf(accounts: readonly Account[], places: readonly AccountPlaceFiller[]): string {
-  return renderToStaticMarkup(
+function tableElement(accounts: readonly Account[], places: readonly AccountPlaceFiller[]) {
+  return (
     <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
       <AccountsTable
         accounts={accounts}
@@ -59,9 +62,31 @@ function tableOf(accounts: readonly Account[], places: readonly AccountPlaceFill
         empty={{ title: "empty", action: <span /> }}
         onOpenAccount={() => {}}
       />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
 }
+
+function tableOf(accounts: readonly Account[], places: readonly AccountPlaceFiller[]): string {
+  return renderToStaticMarkup(tableElement(accounts, places));
+}
+
+test("the Account button gets its test ID only after mount", async () => {
+  const accounts = [account("a")];
+  expect(tableOf(accounts, ACCOUNT_PLACES)).not.toContain('data-testid="account-open"');
+
+  const dom = createTestDom();
+  const container = dom.doc.createElement("div");
+  const root = createMountedRoot(createRoot, container);
+  try {
+    await act(async () => root.render(tableElement(accounts, ACCOUNT_PLACES)));
+    const opener = container.querySelector('[data-testid="account-open"]');
+    expect(opener?.localName).toBe("button");
+    expect(opener?.textContent).toBe("Account a");
+  } finally {
+    await act(async () => root.unmount());
+    dom.restore();
+  }
+});
 
 describe("the places of the accounts page", () => {
   const sheetOf = (places: readonly AccountPlaceFiller[]) =>
