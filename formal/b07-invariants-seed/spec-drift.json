@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b07-invariants-seed/contract.md"
+  ],
+  "tests": [
+    "packages/db/__tests__/invariants/I1_splits_sum_to_parent.test.ts",
+    "packages/db/__tests__/invariants/I4_provider_identity.test.ts",
+    "packages/db/__tests__/invariants/I5_locked_fields_survive.test.ts",
+    "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
+    "packages/db/__tests__/invariants/I12_account_identity_and_currency.test.ts",
+    "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
+    "packages/supabase/supabase/tests/ledger_seed.test.sql",
+    "tooling/boundaries.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B07-S8-INVARIANT-SUITE",
+      "controls": [
+        "B07-S8-I1",
+        "B07-S8-I4",
+        "B07-S8-I5",
+        "B07-S8-I7",
+        "B07-S8-I12",
+        "B07-S8-I14"
+      ]
+    },
+    {
+      "criterion": "B07-S8-LEDGER-SEED",
+      "controls": [
+        "B07-S8-LEDGER-SEED",
+        "B07-S8-SEED-ISOLATION"
+      ]
+    },
+    {
+      "criterion": "B07-S8-CROSS-CONTEXT",
+      "controls": [
+        "B07-S8-CROSS-CONTEXT-TREE",
+        "B07-S8-CROSS-CONTEXT-PLANTED",
+        "B07-S8-CROSS-CONTEXT-FORMS",
+        "B07-S8-CROSS-CONTEXT-MAP"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    }
+  ]
+}

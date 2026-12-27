@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/stack-encryption-key/contract.md"
+  ],
+  "tests": [
+    "tooling/stack/encryption-key.test.ts",
+    "tooling/stack/new.test.ts",
+    "tooling/scripts/dev-bootstrap.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "KEY-FORMAT",
+      "controls": [
+        "KEY-FORMAT"
+      ]
+    },
+    {
+      "criterion": "LANE-KEY",
+      "controls": [
+        "LANE-KEY",
+        "LANE-RENDER",
+        "LANE-RERENDER"
+      ]
+    },
+    {
+      "criterion": "BOOTSTRAP-FILL",
+      "controls": [
+        "BOOTSTRAP-FILL",
+        "DEV-BOOTSTRAP-FILL"
+      ]
+    },
+    {
+      "criterion": "BOOTSTRAP-KEEP",
+      "controls": [
+        "BOOTSTRAP-KEEP",
+        "DEV-BOOTSTRAP-KEEP"
+      ]
+    }
+  ],
+  "exemptions": []
+}

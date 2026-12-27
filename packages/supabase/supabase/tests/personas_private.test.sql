@@ -311,6 +311,7 @@ select results_eq(
             ('private.owns_space(uuid)', 'authenticated'),
             ('private.platform_audit_append_only()', ''),
             ('private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)', 'sumdoor_service'),
+            ('private.search_transaction_ids(uuid,text,text)', 'authenticated,sumdoor_service'),
             ('private.space_has_active_client(uuid)', 'authenticated'),
             ('private.space_ids_for_user()', 'authenticated'),
             ('private.storage_no_truncate()', ''),

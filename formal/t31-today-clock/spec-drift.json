@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "specs": ["formal/t31-today-clock/contract.md"],
+  "tests": [
+    "apps/api/src/api/today.test.ts",
+    "apps/api/src/services/access/read-contracts.test.ts",
+    "apps/api/src/services/fx/jobs/daily.test.ts",
+    "apps/api/src/mcp/filter.test.ts",
+    "apps/jobs/src/trigger-context.test.ts",
+    "apps/dashboard/src/test/pinned-day.test.ts",
+    "tooling/ci/pinned-day.test.ts",
+    "tooling/ci/deploy-filters.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "T31-TODAY-CLOCK",
+      "controls": ["T31-TODAY-CLOCK", "T31-ZONE-DAY", "T31-PIN-ANSWERS", "T31-PIN-IMPORT"]
+    },
+    {
+      "criterion": "T31-ONE-CLOCK",
+      "controls": ["T31-FX-DAY", "T31-MCP-DAY", "T31-MCP-ZONE", "T31-CRON-DAY"]
+    },
+    { "criterion": "T31-TIME-ZONE", "controls": ["T31-TIME-ZONE", "T31-USER-ZONE"] },
+    {
+      "criterion": "T31-PINNED-DAY",
+      "controls": [
+        "T31-PINNED-DAY",
+        "T31-PIN-PLANTED",
+        "T31-PLAYWRIGHT-DAY",
+        "T31-PLAYWRIGHT-REFUSAL"
+      ]
+    },
+    { "criterion": "T31-HOSTED-UNPINNED", "controls": ["T31-HOSTED-UNPINNED", "T31-PIN-PLANTED"] },
+    { "criterion": "T31-TRIGGER-INPUTS", "controls": ["T31-TRIGGER-INPUTS", "CI-DEPLOY-GRAPH"] }
+  ],
+  "exemptions": [
+    {
+      "control": "MCP-filter",
+      "kind": "shared",
+      "reason": "The B05/S4 proof in formal/b05-mcp links this control. This change adds only the day of the MCP instructions."
+    },
+    {
+      "control": "CI-DEPLOY-WAIT",
+      "kind": "shared",
+      "reason": "The proof in formal/ci-deploy links this control. This change adds only the inputs of the Trigger bundle."
+    },
+    {
+      "control": "CI-DEPLOY-DOCKER",
+      "kind": "shared",
+      "reason": "The proof in formal/ci-deploy links this control. This change adds only the inputs of the Trigger bundle."
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import {
   DEFAULT_FULL_RUN_INPUTS_PATH,
   discoverTrackedFiles,
   discoverWorkspacePackages,
+  extractImportSpecifiers,
   isSourceFile,
   parseFullRunInputs,
   parseNameStatusZ,
@@ -59,6 +60,75 @@ const FULL_GLOBS = parseFullRunInputs(
 ).globs;
 
 const GRAPH = buildReverseImportGraph(Object.keys(FILES), (file) => FILES[file] ?? "", WORKSPACES);
+
+describe("import specifier extraction", () => {
+  test.each([
+    ["one side-effect import", 'import "./a";\n', ["./a"]],
+    [
+      "a side-effect import before a named import",
+      'import "./a";\nimport { b } from "./b";\n',
+      ["./a", "./b"],
+    ],
+    [
+      "consecutive side-effect imports before a named import",
+      'import "./a";\nimport "./b";\nimport { c } from "./c";\n',
+      ["./a", "./b", "./c"],
+    ],
+    [
+      "a side-effect import between comments, after another statement",
+      'export {};\n/* one */\nimport "./a";\n/* two */\nimport { b } from "./b";\n',
+      ["./a", "./b"],
+    ],
+    [
+      "side-effect imports with no semicolons",
+      "import './a'\nimport './b'\nimport c from './c'\n",
+      ["./a", "./b", "./c"],
+    ],
+  ])("reads %s", (_name, source, expected) => {
+    expect(extractImportSpecifiers(source).sort()).toEqual(expected);
+  });
+
+  test.each([
+    ["default and named", 'import a, { b as c } from "./a";', ["./a"]],
+    ["comment before from", 'import a /* c */ from "./a"', ["./a"]],
+    ["dollar identifier", 'import $ from "./a"', ["./a"]],
+    ["Unicode identifier", 'import café from "./a"', ["./a"]],
+    ["namespace", 'import * as a from "./a";', ["./a"]],
+    ["type-only", 'import type { A } from "./a";\nexport type { B } from "./b";', ["./a", "./b"]],
+    ["re-export", 'export * from "./a";\nexport { b } from "./b";', ["./a", "./b"]],
+    ["string export name", 'export { a as "a-b" } from "./a";', ["./a"]],
+    ["string namespace re-export", 'export * as "a-b" from "./a"', ["./a"]],
+    [
+      "single-quoted and commented string namespace re-export",
+      "export * /* c */ as /* d */ 'a-b' from './a';",
+      ["./a"],
+    ],
+    ["escaped string namespace re-export", 'export * as "a\\"b" from "./a";', ["./a"]],
+    [
+      "multi-line with quotes and semicolons in comments",
+      'import {\n  a, // don\'t inline; see "b"\n  /* it\'s kept; */ c,\n} from "./a";',
+      ["./a"],
+    ],
+    [
+      "dynamic and require",
+      'const a = await import("./a");\nconst b = require("./b");',
+      ["./a", "./b"],
+    ],
+  ])("reads the %s form", (_name, source, expected) => {
+    expect(extractImportSpecifiers(source).sort()).toEqual(expected);
+  });
+
+  test.each([
+    ["a later string", "export const a = 1;\nconst text = 'moved from \"./ghost\"';\n"],
+    ["a trailing comment", 'export {}; // moved from "./ghost"\n'],
+    ["a default call before a line comment", 'export default foo()\n// moved from "./ghost"\n'],
+    ["a string namespace re-export with no from", 'export * as "a-b"\n// moved from "./ghost"\n'],
+    ["a default string export", 'export default "a-b"\n// moved from "./ghost"\n'],
+    ["repeated unclosed star string aliases", `export ${'* as "a" '.repeat(200)}// no from\n`],
+  ])("does not join an export to a from clause in %s", (_name, source) => {
+    expect(extractImportSpecifiers(source)).toEqual([]);
+  });
+});
 
 describe("affected test selection", () => {
   test("[control:CI-AFFECTED-FULL] merge_group, push to main, and full-run-inputs always select the full suite", () => {
@@ -157,6 +227,84 @@ describe("affected test selection", () => {
       reason:
         "no-test-selected guard: changed source files selected 0 tests: packages/health/src/untested.ts",
       uncoveredFiles: ["packages/health/src/untested.ts"],
+    });
+  });
+
+  test("[control:CI-AFFECTED-SIDE-EFFECT] selects the tests of an importer for each file that it imports only for side effects", () => {
+    const files: Record<string, string> = {
+      "packages/cache/src/register.ts": "globalThis.registered = true;\n",
+      "packages/cache/src/polyfill.ts": "globalThis.polyfilled = true;\n",
+      "packages/cache/src/lru.ts": "export const lru = () => 1;\n",
+      "packages/cache/src/setup.ts":
+        'import "./register";\nimport "./polyfill";\nimport { lru } from "./lru";\n',
+      "packages/cache/src/setup.test.ts": 'import "./setup";\nimport { test } from "bun:test";\n',
+    };
+    const reverseGraph = buildReverseImportGraph(
+      Object.keys(files),
+      (file) => files[file] ?? "",
+      WORKSPACES,
+    );
+    for (const changed of ["register", "polyfill", "lru", "setup"]) {
+      expect(
+        selectAffectedTests({
+          event: "pull_request",
+          changedFiles: [`packages/cache/src/${changed}.ts`],
+          allTestFiles: ["packages/cache/src/setup.test.ts"],
+          fullRunGlobs: FULL_GLOBS,
+          reverseGraph,
+          workspacePackages: WORKSPACES,
+        }),
+        changed,
+      ).toEqual({
+        mode: "affected",
+        reason: expect.any(String),
+        unitFiles: ["packages/cache/src/setup.test.ts"],
+        dbFiles: [],
+        runDbIntegrity: false,
+      });
+    }
+  });
+
+  test("selects an importer test for a workspace side-effect import", () => {
+    const workspaces = [
+      {
+        name: "@sumdoor/ui",
+        dir: "packages/ui",
+        exports: {
+          "./globals.css": "./src/styles/globals.css",
+          "./read": "./src/read.ts",
+        },
+      },
+      { name: "@sumdoor/dashboard", dir: "apps/dashboard" },
+    ] as const;
+    const files: Record<string, string> = {
+      "packages/ui/src/styles/globals.css": "@import 'tailwindcss';\n",
+      "packages/ui/src/read.ts": "export const read = () => 1;\n",
+      "apps/dashboard/src/app/layout.tsx":
+        'import "@sumdoor/ui/globals.css";\nimport { read } from "@sumdoor/ui/read";\nexport const layout = () => read();\n',
+      "apps/dashboard/src/app/layout.test.ts":
+        'import { layout } from "./layout";\nexport const run = () => layout();\n',
+    };
+    const reverseGraph = buildReverseImportGraph(
+      Object.keys(files),
+      (file) => files[file] ?? "",
+      workspaces,
+    );
+    expect(
+      selectAffectedTests({
+        event: "pull_request",
+        changedFiles: ["packages/ui/src/styles/globals.css"],
+        allTestFiles: ["apps/dashboard/src/app/layout.test.ts"],
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages: workspaces,
+      }),
+    ).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: ["apps/dashboard/src/app/layout.test.ts"],
+      dbFiles: [],
+      runDbIntegrity: false,
     });
   });
 
@@ -349,17 +497,19 @@ describe("affected test selection", () => {
       }
     }
 
-    const dockerVerdict = selectAffectedTests({
-      event: "pull_request",
-      changedFiles: ["apps/api/Dockerfile"],
-      allTestFiles,
-      fullRunGlobs: FULL_GLOBS,
-      reverseGraph,
-      workspacePackages,
-    });
-    expect(dockerVerdict.mode).toBe("affected");
-    if (dockerVerdict.mode === "affected") {
-      expect(dockerVerdict.unitFiles).toContain("tooling/ci/deploy-filters.test.ts");
+    for (const deployInput of ["apps/api/Dockerfile", "apps/api/src/services/fx/jobs/daily.ts"]) {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [deployInput],
+        allTestFiles,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages,
+      });
+      expect(verdict.mode).toBe("affected");
+      if (verdict.mode === "affected") {
+        expect(verdict.unitFiles).toContain("tooling/ci/deploy-filters.test.ts");
+      }
     }
 
     const certVerdict = selectAffectedTests({
@@ -373,6 +523,19 @@ describe("affected test selection", () => {
     expect(certVerdict.mode).toBe("affected");
     if (certVerdict.mode === "affected") {
       expect(certVerdict.dbFiles).toContain("packages/db/src/client.test.ts");
+    }
+
+    const localesVerdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/i18n/locales.json"],
+      allTestFiles,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph,
+      workspacePackages,
+    });
+    expect(localesVerdict.mode).toBe("affected");
+    if (localesVerdict.mode === "affected") {
+      expect(localesVerdict.dbFiles).toContain("tooling/seed-reference.test.ts");
     }
 
     const wildcardFiles: Record<string, string> = {
