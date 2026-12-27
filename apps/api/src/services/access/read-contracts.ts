@@ -43,7 +43,15 @@ export async function readMcpInstructionContext(
   };
 }
 
-/** The IANA time zone of the Space's User: null while unset, or when the caller cannot see the Space. */
+/** The home country of a Space: null before onboarding, or when the caller cannot see the Space (ADR 0012 D1). */
+export async function homeCountry(db: Db, spaceId: string): Promise<string | null> {
+  const [space] = await db
+    .select({ homeCountry: spaces.homeCountry })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId));
+  return space?.homeCountry ?? null;
+}
+
 export async function timeZone(db: Db, spaceId: string): Promise<string | null> {
   const [row] = await db
     .select({ timezone: users.timezone })
@@ -51,13 +59,4 @@ export async function timeZone(db: Db, spaceId: string): Promise<string | null> 
     .innerJoin(spaces, eq(spaces.ownerId, users.id))
     .where(eq(spaces.id, spaceId));
   return row?.timezone ?? null;
-}
-
-/** The home country of the Space: null before onboarding, or when the caller cannot see the Space. */
-export async function homeCountry(db: Db, spaceId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ homeCountry: spaces.homeCountry })
-    .from(spaces)
-    .where(eq(spaces.id, spaceId));
-  return row?.homeCountry ?? null;
 }

@@ -48,7 +48,9 @@ where (account_wrappers.country_code, account_wrappers.kind, account_wrappers.ne
 
 insert into public.tax_rules (code, country_code, kind, "group", limit_minor, currency, condition, attribution, effective_from, effective_to, source_url) values
   ('ca.rrsp', 'CA', 'allowance', 'ca.rrsp', 3381000, 'CAD', '{}', null, '2026-01-01', '2027-01-01', 'https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html'),
+  ('ca.rrsp', 'CA', 'allowance', 'ca.rrsp', 3539000, 'CAD', '{}', null, '2027-01-01', null, 'https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html'),
   ('ca.tfsa', 'CA', 'allowance', 'ca.tfsa', 700000, 'CAD', '{}', null, '2026-01-01', '2027-01-01', 'https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html'),
+  ('ca.tfsa', 'CA', 'allowance', 'ca.tfsa', 750000, 'CAD', '{}', null, '2027-01-01', null, 'https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html'),
   ('ca.rrsp.window', 'CA', 'attribution', 'ca.rrsp', null, null, '{}', '{"day_of_next_year":60,"weekend":"next_business_day"}', '2025-01-01', null, 'https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/completing-slips-summaries/financial-slips-summaries/rrsp-contribution-receipt-return/contribution-year.html')
 on conflict (code, effective_from) do update set
   country_code = excluded.country_code,

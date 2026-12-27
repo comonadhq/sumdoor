@@ -48,7 +48,7 @@ afterAll(async () => {
 });
 
 describe("timeZone", () => {
-  test("answers the time zone of the Space's User, for that User and for a service read", async () => {
+  test("[control:T31-USER-ZONE] answers the time zone of the Space's User, for that User and for a service read", async () => {
     expect([
       await asUser(traveller, (db) => timeZone(db, traveller.spaceId)),
       await asUser(owner, (db) => timeZone(db, owner.spaceId)),

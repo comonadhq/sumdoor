@@ -1,15 +1,15 @@
-import type { AmbientJobContext } from "@sumdoor/api/jobs/context";
+import type { ExplicitJobContext } from "@sumdoor/api/jobs/context";
 import { type FetchLike, type FxDailyOutput, runFxDaily } from "@sumdoor/api/jobs/fx-daily";
 import { TASK_PAYLOADS } from "@sumdoor/jobs";
 import { schedules } from "@trigger.dev/sdk";
 
 import { gatedCron } from "../../gated-cron";
 import { dbConcurrencyLimit } from "../../queues";
-import { runTriggerAmbientBody } from "../../trigger-context";
+import { runTriggerExplicitBody } from "../../trigger-context";
 
 export function runFxDailyTask(
   payload: unknown,
-  ctx: AmbientJobContext,
+  ctx: ExplicitJobContext,
   deps?: { readonly fetch?: FetchLike },
 ): Promise<FxDailyOutput> {
   return runFxDaily(TASK_PAYLOADS["fx.daily"].parse(payload), ctx, deps);
@@ -22,7 +22,7 @@ export const fxDailyTask = schedules.task(
     cron: { pattern: "30 17 * * *", timezone: "Europe/Berlin" },
     concurrency: dbConcurrencyLimit,
     run: async (payload, { signal, ctx: { run } }) =>
-      runTriggerAmbientBody(
+      runTriggerExplicitBody(
         {
           databaseUrl: process.env.DATABASE_URL,
           correlationId: run.id,

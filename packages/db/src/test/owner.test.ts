@@ -77,6 +77,21 @@ describe("packages/db owner test helper", () => {
     });
   });
 
+  test("capturePlans records the plan of each statement, also one nested in a function, and stops after the call", async () => {
+    await helper.withRolledBackTransaction(async (tx) => {
+      const captured = await helper.capturePlans(tx, () =>
+        tx.execute(sql`select private.owns_space(${personas.owner.spaceId}::uuid)`),
+      );
+      expect(captured.plans.some((plan) => plan.includes('"Relation Name": "spaces"'))).toBe(true);
+      const seen = captured.plans.length;
+      await tx.execute(sql`select private.owns_space(${personas.owner.spaceId}::uuid)`);
+      expect(captured.plans).toHaveLength(seen);
+      await expect(
+        helper.capturePlans(tx, () => helper.capturePlans(tx, () => Promise.resolve())),
+      ).rejects.toThrow(/nested/);
+    });
+  });
+
   test("withRolledBackTransaction surfaces aborted transactions from unawaited or caught failing SQL", async () => {
     await expect(
       helper.withRolledBackTransaction(async (tx) => {

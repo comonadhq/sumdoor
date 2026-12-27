@@ -142,24 +142,23 @@ describe("the bearer middleware on /trpc", () => {
     ]);
   });
 
+  const JWKS = { SUPABASE_URL: "http://127.0.0.1:1" };
+  const KEYS = { INTERNAL_API_KEY: "the-key", SUMDOOR_ENCRYPTION_KEY: "the-encryption-key" };
   test.each<[string, Record<string, string>, string[]]>([
-    ["INTERNAL_API_KEY is unset", { SUPABASE_URL: "http://127.0.0.1:1" }, ["INTERNAL_API_KEY"]],
-    [
-      "INTERNAL_API_KEY is empty",
-      { SUPABASE_URL: "http://127.0.0.1:1", INTERNAL_API_KEY: "" },
-      ["INTERNAL_API_KEY"],
-    ],
-    ["neither JWKS variable is set", { INTERNAL_API_KEY: "the-key" }, ["SUPABASE_URL"]],
+    ["no variable is set", {}, ["INTERNAL_API_KEY", "SUPABASE_URL", "SUMDOOR_ENCRYPTION_KEY"]],
+    ["INTERNAL_API_KEY is empty", { ...JWKS, ...KEYS, INTERNAL_API_KEY: "" }, ["INTERNAL_API_KEY"]],
+    ["neither JWKS variable is set", KEYS, ["SUPABASE_URL"]],
     [
       "only SUPABASE_JWKS_URL is set",
-      { SUPABASE_JWKS_URL: "http://127.0.0.1:1/keys.json", INTERNAL_API_KEY: "the-key" },
+      { ...KEYS, SUPABASE_JWKS_URL: "http://127.0.0.1:1/keys.json" },
       [],
     ],
     [
-      "every variable is set",
-      { SUPABASE_URL: "http://127.0.0.1:1", INTERNAL_API_KEY: "the-key" },
-      [],
+      "SUMDOOR_ENCRYPTION_KEY is blank",
+      { ...JWKS, ...KEYS, SUMDOOR_ENCRYPTION_KEY: "  " },
+      ["SUMDOOR_ENCRYPTION_KEY"],
     ],
+    ["every variable is set", { ...JWKS, ...KEYS }, []],
   ])("when %s, createApp logs each missing variable by name at boot", (_case, env, variables) => {
     createApp({ database, env, router: fixture });
 
@@ -171,8 +170,7 @@ describe("the bearer middleware on /trpc", () => {
   test("a lookup that fails on the database answers the fixed 500 body and logs only allowlisted fields", async () => {
     const broken = openDatabase(loginAs("sumdoor_api", "not-the-password"));
     try {
-      const env = { SUPABASE_URL: "http://127.0.0.1:1", INTERNAL_API_KEY: "the-key" };
-      const brokenApp = createApp({ database: broken, env, router: fixture });
+      const brokenApp = createApp({ database: broken, env: { ...JWKS, ...KEYS }, router: fixture });
       const res = await call(brokenApp, "/trpc/open", { authorization: `Bearer ${SEED_PAT_READ}` });
 
       expect(res.status).toBe(500);

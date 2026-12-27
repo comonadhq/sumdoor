@@ -282,8 +282,10 @@ select results_eq(
      from public.tax_rules order by code, effective_from $$,
   $$ values
     ('ca.rrsp', 'CA', 'allowance', 'ca.rrsp', 3381000::bigint, 'CAD', '{}'::jsonb, null::jsonb, date '2026-01-01', date '2027-01-01'),
+    ('ca.rrsp', 'CA', 'allowance', 'ca.rrsp', 3539000, 'CAD', '{}', null, '2027-01-01', null),
     ('ca.rrsp.window', 'CA', 'attribution', 'ca.rrsp', null, null, '{}', '{"day_of_next_year": 60, "weekend": "next_business_day"}', '2025-01-01', null),
     ('ca.tfsa', 'CA', 'allowance', 'ca.tfsa', 700000, 'CAD', '{}', null, '2026-01-01', '2027-01-01'),
+    ('ca.tfsa', 'CA', 'allowance', 'ca.tfsa', 750000, 'CAD', '{}', null, '2027-01-01', null),
     ('gb.isa', 'GB', 'allowance', 'gb.isa', 2000000, 'GBP', '{}', null, '2026-04-06', null),
     ('gb.isa.lifetime', 'GB', 'allowance', 'gb.isa', 400000, 'GBP', '{"wrapper_codes": ["gb.isa.lifetime"]}', null, '2026-04-06', null),
     ('us.ira.50-plus', 'US', 'allowance', 'us.ira', 860000, 'USD', '{"age_gte": 50}', null, '2026-01-01', null),

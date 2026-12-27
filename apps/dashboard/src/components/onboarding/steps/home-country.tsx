@@ -285,6 +285,7 @@ export function HomeCountryStep({
                     currency={{ code: sampleCurrency.code, exponent: sampleCurrency.exponent }}
                     locale={previewLocale}
                     sign="never"
+                    className="text-inflow"
                     signedLabel={({ amount }) => amount}
                   />
                 ) : (

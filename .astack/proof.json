@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B08/S2 Valuations, Account kind names and the accounts page",
-  "base": "a0d34c2597be51f069245a7070b5bf6ac1f8f9b3",
+  "base": "d929921be872b634831c20a0b483c591c5c46a3c",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -9,42 +9,7 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": ".env.example",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "NOTICE.md",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
       "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "apps/api/src/__tests__/account-doors.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "apps/api/src/__tests__/account-personas.test.ts",
       "obligation": "B08-S2-VALUATION-DOORS",
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
     },
@@ -54,24 +19,9 @@
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
     },
     {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
       "path": "apps/api/src/__tests__/valuation-doors.test.ts",
       "obligation": "B08-S2-VALUATION-DOORS",
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "apps/api/src/api/today.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/src/api/today.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
     },
     {
       "path": "apps/api/src/mcp/filter.test.ts",
@@ -79,24 +29,9 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": "apps/api/src/mcp/limits.test.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "apps/api/src/mcp/limits.ts",
-      "obligation": "B08-S2-VALUATION-DOORS",
-      "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
       "path": "apps/api/src/mcp/resolvers.ts",
       "obligation": "B08-S2-VALUATION-DOORS",
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
     },
     {
       "path": "apps/api/src/mcp/tools.snapshot.json",
@@ -105,21 +40,6 @@
     },
     {
       "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.ts",
       "obligation": "B08-S2-TODAY",
       "modelRefs": ["CurrentFollowsLatest"]
     },
@@ -149,33 +69,13 @@
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
     },
     {
-      "path": "apps/api/src/services/platform/read-contracts.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/api/src/services/platform/read-contracts.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
       "path": "apps/api/src/trpc/routers/accounts.ts",
       "obligation": "B08-S2-VALUATION-DOORS",
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
     },
     {
-      "path": "apps/api/turbo.json",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
       "path": "apps/dashboard/e2e/accounts.spec.ts",
       "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/dashboard/e2e/lane.ts",
-      "obligation": "B08-S2-TODAY",
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
@@ -324,11 +224,6 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
       "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/accounts/page.tsx",
       "obligation": "B08-S2-PAGE",
       "modelRefs": ["CurrentFollowsLatest"]
@@ -464,6 +359,11 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
+      "path": "apps/dashboard/src/components/search/command-menu.test.tsx",
+      "obligation": "B08-S2-PAGE",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
       "path": "apps/dashboard/src/components/sheets/global-sheets-provider.tsx",
       "obligation": "B08-S2-PAGE",
       "modelRefs": ["CurrentFollowsLatest"]
@@ -494,37 +394,7 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": "apps/dashboard/src/test/pinned-day.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/jobs/src/gated-cron.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
       "path": "bun.lock",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
       "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },
@@ -534,18 +404,8 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
       "path": "docs/product/blocks/B08.md",
       "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
@@ -559,18 +419,18 @@
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
     },
     {
-      "path": "docs/product/pending/alex-b10-s2-categories-seeds.md",
+      "path": "formal/b07-derived-fingerprint/spec-drift.json",
       "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
-      "obligation": "B08-S2-TODAY",
+      "path": "formal/b07-invariants-seed/spec-drift.json",
+      "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": "formal/b05-mcp/spec-drift.json",
-      "obligation": "B08-S2-TODAY",
+      "path": "formal/b08-account-doors/spec-drift.json",
+      "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
@@ -614,92 +474,12 @@
       ]
     },
     {
-      "path": "formal/b10-market-seeds/MarketSeeds.cfg",
+      "path": "formal/b10-category-doors/spec-drift.json",
       "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": "formal/b10-market-seeds/MarketSeeds.tla",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/b10-market-seeds/contract.md",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/b10-market-seeds/spec-drift.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/t31-today-clock/PinnedDay.cfg",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/t31-today-clock/PinnedDay.tla",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/t31-today-clock/contract.md",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "formal/t31-today-clock/spec-drift.json",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/fixtures/plaid-pfc-v2-detailed.txt",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/fixtures/saltedge-v6-personal.txt",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/package.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/hints.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/hints.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/index.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/tree.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/src/tree.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/categories/tsconfig.json",
+      "path": "formal/t27-emission-boundary/spec-drift.json",
       "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },
@@ -779,33 +559,8 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": "packages/i18n/package.json",
-      "obligation": "B08-S2-API-IMAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/i18n/src/catalogue.test.ts",
-      "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
       "path": "packages/i18n/src/namespaces.ts",
       "obligation": "B08-S2-PAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/package.json",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/src/index.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261224202000_seed_markets.sql",
-      "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
@@ -824,81 +579,6 @@
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
     },
     {
-      "path": "packages/supabase/supabase/seed/markets/_global.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/ca.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/de.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/es.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/fr.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/gb.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/ie.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/it.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/nl.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/us.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/account_wrappers.yaml",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/categories.yaml",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/country_profiles.yaml",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/provider_category_map.csv",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/tax_rules.yaml",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
       "path": "packages/supabase/supabase/tests/accounts_history.test.sql",
       "obligation": "B08-S2-HISTORY",
       "modelRefs": ["HistoryMovesEarlierOnly"]
@@ -907,11 +587,6 @@
       "path": "packages/supabase/supabase/tests/ledger_seed.test.sql",
       "obligation": "B08-S2-VALUATION-DOORS",
       "modelRefs": ["CurrentFollowsLatest", "EachWriteIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/market_seeds.test.sql",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
     },
     {
       "path": "packages/supabase/supabase/tests/personas_private.test.sql",
@@ -924,52 +599,7 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
-      "path": "tooling/ci/full-run-inputs.json",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/lint-parity.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
       "path": "tooling/ci/select-affected.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/ci/shard-tests.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/market-defaults.baseline.txt",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/market-defaults.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/package.json",
       "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },
@@ -981,36 +611,6 @@
     {
       "path": "tooling/runtime-imports.test.ts",
       "obligation": "B08-S2-API-IMAGE",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/seed-reference.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/seed-reference.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "B08-S2-TODAY",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "B08-S2-KINDS",
-      "modelRefs": ["CurrentFollowsLatest"]
-    },
-    {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     }
   ],

@@ -86,25 +86,36 @@ export const REPO_INVARIANT_TESTS = [
   "packages/ui/src/lib/raw-palette.test.ts",
   "tooling/b03-preservation.test.ts",
   "tooling/boundaries.test.ts",
+  "tooling/ci/deploy-filters.test.ts",
   "tooling/conflict-markers.test.ts",
   "tooling/docs-check.test.ts",
+  "tooling/fx-rates-writers.test.ts",
   "tooling/lint/chart-islands.test.ts",
   "tooling/lint/copy-literals.test.ts",
   "tooling/lint/logo-img.test.ts",
   "tooling/lint/ui-sdk.test.ts",
   "tooling/market-defaults.test.ts",
   "tooling/mcp-boundaries.test.ts",
+  "tooling/model-ids.test.ts",
   "tooling/never-build.test.ts",
   "tooling/never-name.test.ts",
   "tooling/package-names.test.ts",
   "tooling/parity/doors.test.ts",
   "tooling/proof-scope.test.ts",
+  "tooling/runtime-deps.test.ts",
   "tooling/runtime-imports.test.ts",
   "tooling/toolchain.test.ts",
 ] as const;
 
+const COMMENT = String.raw`\/\/[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/`;
+const NAMED_BINDINGS = String.raw`\{(?:[^{};\/]|${COMMENT})*\}`;
+const MODULE_STRING_NAME = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'`;
+const STAR_CLAUSE = String.raw`\*(?:(?:\s|${COMMENT})*\bas\b(?:\s|${COMMENT})*(?:${MODULE_STRING_NAME}))?`;
+const IMPORT_CLAUSE = String.raw`(?:[\p{ID_Continue}$\s,]|${COMMENT}|${NAMED_BINDINGS}|${STAR_CLAUSE})*?`;
+
 const IMPORT_PATTERNS = [
-  /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g,
+  new RegExp(String.raw`\b(?:import|export)\b${IMPORT_CLAUSE}\bfrom\s+["']([^"'\n]+)["']`, "gu"),
+  /\bimport\s+["']([^"'\n]+)["']/g,
   /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
   /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
 ] as const;
@@ -442,6 +453,16 @@ function addInvariantTests(
   if (changedFiles.some((file) => file.startsWith("packages/ui/src/"))) {
     if (allTestSet.has("packages/ui/src/styles/classes.test.ts")) {
       selected.add("packages/ui/src/styles/classes.test.ts");
+    }
+  }
+  if (changedFiles.some((file) => file.startsWith("packages/categories/src/"))) {
+    if (allTestSet.has("packages/categories/src/purity.test.ts")) {
+      selected.add("packages/categories/src/purity.test.ts");
+    }
+  }
+  if (changedFiles.some((file) => file.startsWith("packages/llm/src/"))) {
+    if (allTestSet.has("packages/llm/src/purity.test.ts")) {
+      selected.add("packages/llm/src/purity.test.ts");
     }
   }
   if (changedFiles.some((file) => file.startsWith("apps/jobs/src/tasks/"))) {
