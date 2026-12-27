@@ -23,8 +23,10 @@ import { TRPCProvider } from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
 import {
+  type BulkErrorState,
   type BulkSelectionBinding,
   type PendingDelete,
+  reconcileBulkErrorState,
   reconcilePendingDelete,
   sameSelectionBinding,
   shouldAcceptDeleteResponse,
@@ -32,7 +34,12 @@ import {
 } from "./bulk-bar";
 import type { Transaction, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
-import { type PreviewRow, TransactionsTable } from "./transactions-table";
+import {
+  type PreviewRow,
+  reconcileSelectionState,
+  type ScopedSelectionState,
+  TransactionsTable,
+} from "./transactions-table";
 import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
 import { TransactionsView } from "./transactions-view";
 
@@ -533,5 +540,86 @@ describe("bulk delete confirmation binding", () => {
     expect(reconcilePendingDelete(pending, bindingB)).toBeNull();
     expect(reconcilePendingDelete(pending, bindingOtherScope)).toBeNull();
     expect(reconcilePendingDelete(pending, bindingSameIdsNewGen)).toBeNull();
+  });
+});
+
+describe("scoped selection and placeholder disabling", () => {
+  test("reconciles selection and error state across filter round trips without restoring stale entries", () => {
+    const octoberSelected: ScopedSelectionState = {
+      scope: "october",
+      selection: { t1: true },
+      generation: 1,
+    };
+    const octoberError: BulkErrorState = {
+      scopeKey: "october",
+      generation: 1,
+      idsKey: "t1",
+      message: "Cannot remove",
+    };
+
+    // Same scope keeps selection and error
+    expect(reconcileSelectionState(octoberSelected, "october")).toBe(octoberSelected);
+    expect(
+      reconcileBulkErrorState(octoberError, {
+        selectionGeneration: 1,
+        scopeKey: "october",
+        sortedIds: ["t1"],
+      }),
+    ).toBe(octoberError);
+
+    // Switching to September clears selection and advances generation
+    const september = reconcileSelectionState(octoberSelected, "september");
+    expect(september).toEqual({ scope: "september", selection: {}, generation: 2 });
+    const clearedError = reconcileBulkErrorState(octoberError, {
+      selectionGeneration: september.generation,
+      scopeKey: september.scope,
+      sortedIds: [],
+    });
+    expect(clearedError).toBeNull();
+
+    // Returning to October never restores old selection or old generation
+    const backToOctober = reconcileSelectionState(september, "october");
+    expect(backToOctober).toEqual({ scope: "october", selection: {}, generation: 3 });
+    expect(
+      reconcileBulkErrorState(octoberError, {
+        selectionGeneration: backToOctober.generation,
+        scopeKey: backToOctober.scope,
+        sortedIds: ["t1"],
+      }),
+    ).toBeNull();
+  });
+
+  test("disables table and card checkboxes and hides bulk bars while selectionDisabled is true", () => {
+    const client = makeQueryClient();
+    const trpcClient = createTRPCClient({
+      links: apiLinks({ headers: () => Promise.resolve({}), postQueries: new Set() }),
+    });
+    const html = renderToStaticMarkup(
+      inCatalogue(
+        <QueryClientProvider client={client}>
+          <TRPCProvider trpcClient={trpcClient} queryClient={client}>
+            <TransactionsTable
+              mode="list"
+              rows={[transaction("t1")]}
+              format={FORMAT}
+              loading={false}
+              initialSettings={SETTINGS}
+              places={TRANSACTION_PLACES}
+              onNearEnd={() => {}}
+              selectionScope="september"
+              selectionDisabled
+              initialSelection={{ t1: true }}
+            />
+          </TRPCProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    expect(html).not.toContain('data-slot="table-bulk-bar"');
+    expect(html).not.toContain('data-slot="mobile-table-bulk-bar"');
+    const checkboxes = [...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)].map((m) => m[0]);
+    expect(checkboxes.length).toBeGreaterThanOrEqual(3);
+    for (const checkbox of checkboxes) {
+      expect(checkbox).toContain("disabled");
+    }
   });
 });

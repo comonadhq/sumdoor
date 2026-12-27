@@ -69,6 +69,7 @@ export interface DataTableProps<TData> {
   readonly bulkActions?: readonly DataTableBulkAction<TData>[];
   readonly viewportHeightPx?: number;
   readonly enableRowSelection?: boolean;
+  readonly selectionDisabled?: boolean;
   readonly rowSelection?: RowSelectionState;
   readonly onRowSelectionChange?: OnChangeFn<RowSelectionState>;
 }
@@ -89,6 +90,7 @@ export function DataTable<TData>({
   bulkActions = [],
   viewportHeightPx = DEFAULT_VIEWPORT_HEIGHT_PX,
   enableRowSelection = true,
+  selectionDisabled = false,
   rowSelection: controlledRowSelection,
   onRowSelectionChange,
 }: DataTableProps<TData>) {
@@ -160,6 +162,7 @@ export function DataTable<TData>({
       header: ({ table }) => (
         <div className="flex items-center justify-center">
           <Checkbox
+            disabled={selectionDisabled}
             checked={
               table.getIsAllRowsSelected()
                 ? true
@@ -167,7 +170,10 @@ export function DataTable<TData>({
                   ? "indeterminate"
                   : false
             }
-            onCheckedChange={(checked) => table.toggleAllRowsSelected(checked === true)}
+            onCheckedChange={(checked) => {
+              if (selectionDisabled) return;
+              table.toggleAllRowsSelected(checked === true);
+            }}
             aria-label={t("table.selectAllAria")}
           />
         </div>
@@ -175,15 +181,26 @@ export function DataTable<TData>({
       cell: ({ row }) => (
         <div className="flex items-center justify-center">
           <Checkbox
+            disabled={selectionDisabled}
             checked={row.getIsSelected()}
-            onCheckedChange={(checked) => row.toggleSelected(checked === true)}
+            onCheckedChange={(checked) => {
+              if (selectionDisabled) return;
+              row.toggleSelected(checked === true);
+            }}
             aria-label={t("table.selectRowAria", { row: row.id })}
           />
         </div>
       ),
     };
     return [selectColumn, ...columns];
-  }, [columns, defaults.defaultWidths.select, defaults.minWidths.select, enableRowSelection, t]);
+  }, [
+    columns,
+    defaults.defaultWidths.select,
+    defaults.minWidths.select,
+    enableRowSelection,
+    selectionDisabled,
+    t,
+  ]);
 
   const tableData = useMemo(() => [...data], [data]);
 
@@ -201,7 +218,7 @@ export function DataTable<TData>({
     onColumnSizingChange: setColumnSizing,
     onColumnOrderChange: setColumnOrder,
     onRowSelectionChange: setRowSelection,
-    enableRowSelection,
+    enableRowSelection: enableRowSelection && !selectionDisabled,
     getCoreRowModel: getCoreRowModel(),
   });
 

@@ -204,6 +204,7 @@ function TransactionsList({
           initialSettings={initialSettings}
           places={places}
           selectionScope={selectionScope}
+          selectionDisabled={list.isPlaceholderData}
           initialSelection={initialSelection}
           onNearEnd={() => {
             if (

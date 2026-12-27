@@ -68,8 +68,23 @@ type ListProps = {
   readonly places: readonly TransactionPlaceRow[];
   readonly onNearEnd: () => void;
   readonly selectionScope?: string;
+  readonly selectionDisabled?: boolean;
   readonly initialSelection?: RowSelectionState;
 };
+
+export type ScopedSelectionState = {
+  readonly scope: string;
+  readonly selection: RowSelectionState;
+  readonly generation: number;
+};
+
+export function reconcileSelectionState(
+  state: ScopedSelectionState,
+  nextScope: string,
+): ScopedSelectionState {
+  if (state.scope === nextScope) return state;
+  return { scope: nextScope, selection: {}, generation: state.generation + 1 };
+}
 
 type PreviewProps = {
   readonly mode: "preview";
@@ -93,6 +108,7 @@ function TableAndCards<TRow>({
   digits,
   onNearEnd,
   enableRowSelection = false,
+  selectionDisabled = false,
   rowSelection,
   onRowSelectionChange,
   bulkActions,
@@ -109,6 +125,7 @@ function TableAndCards<TRow>({
   readonly digits?: ColumnDigits;
   readonly onNearEnd?: () => void;
   readonly enableRowSelection?: boolean;
+  readonly selectionDisabled?: boolean;
   readonly rowSelection?: RowSelectionState;
   readonly onRowSelectionChange?: OnChangeFn<RowSelectionState>;
   readonly bulkActions?: readonly DataTableBulkAction<TRow>[];
@@ -134,6 +151,7 @@ function TableAndCards<TRow>({
       emptyNoneYet={noRow}
       emptyNoMatch={noRow}
       enableRowSelection={enableRowSelection}
+      selectionDisabled={selectionDisabled}
       rowSelection={rowSelection}
       onRowSelectionChange={onRowSelectionChange}
       bulkActions={bulkActions}
@@ -209,39 +227,44 @@ function ListTable({
   places,
   onNearEnd,
   selectionScope = "",
+  selectionDisabled = false,
   initialSelection = {},
 }: Omit<ListProps, "mode">) {
   const t = useTranslations("ledger.transactions");
   const tUi = useTranslations("ui");
 
-  const [selectionState, setSelectionState] = useState<{
-    readonly scope: string;
-    readonly selection: RowSelectionState;
-    readonly generation: number;
-  }>(() => ({ scope: selectionScope, selection: initialSelection, generation: 0 }));
+  const [selectionState, setSelectionState] = useState<ScopedSelectionState>(() => ({
+    scope: selectionScope,
+    selection: initialSelection,
+    generation: 0,
+  }));
 
-  const selectionGeneration =
-    selectionState.scope === selectionScope ? selectionState.generation : -1;
+  const syncedSelection = reconcileSelectionState(selectionState, selectionScope);
+  if (syncedSelection !== selectionState) {
+    setSelectionState(syncedSelection);
+  }
+  const selectionGeneration = syncedSelection.generation;
 
   const rowSelection = useMemo<RowSelectionState>(() => {
-    if (selectionState.scope !== selectionScope) return {};
+    if (selectionDisabled) return {};
     const loadedIds = new Set(rows.map((row) => row.id));
     const pruned: RowSelectionState = {};
-    for (const [id, selected] of Object.entries(selectionState.selection)) {
+    for (const [id, selected] of Object.entries(syncedSelection.selection)) {
       if (selected && loadedIds.has(id)) pruned[id] = true;
     }
     return pruned;
-  }, [rows, selectionScope, selectionState]);
+  }, [rows, selectionDisabled, syncedSelection.selection]);
 
   const handleRowSelectionChange = useCallback<OnChangeFn<RowSelectionState>>(
     (updater) => {
+      if (selectionDisabled) return;
       setSelectionState((prev) => {
-        const current = prev.scope === selectionScope ? prev.selection : {};
-        const next = typeof updater === "function" ? updater(current) : updater;
-        return { scope: selectionScope, selection: next, generation: prev.generation + 1 };
+        const reconciled = reconcileSelectionState(prev, selectionScope);
+        const next = typeof updater === "function" ? updater(reconciled.selection) : updater;
+        return { scope: selectionScope, selection: next, generation: reconciled.generation + 1 };
       });
     },
-    [selectionScope],
+    [selectionDisabled, selectionScope],
   );
 
   const clearSelection = useCallback(() => {
@@ -263,6 +286,7 @@ function ListTable({
     selectionGeneration,
     scopeKey: selectionScope,
     selectedIds,
+    actionsDisabled: selectionDisabled,
     onClearSelection: clearSelection,
   });
 
@@ -273,6 +297,7 @@ function ListTable({
 
   const toggleCardSelection = useCallback(
     (id: string, checked: boolean) => {
+      if (selectionDisabled) return;
       handleRowSelectionChange((prev) => {
         const next = { ...prev };
         if (checked) {
@@ -283,7 +308,7 @@ function ListTable({
         return next;
       });
     },
-    [handleRowSelectionChange],
+    [handleRowSelectionChange, selectionDisabled],
   );
 
   const digits = useMemo<ColumnDigits>(
@@ -364,6 +389,7 @@ function ListTable({
         digits={digits}
         onNearEnd={onNearEnd}
         enableRowSelection
+        selectionDisabled={selectionDisabled}
         rowSelection={rowSelection}
         onRowSelectionChange={handleRowSelectionChange}
         bulkActions={bulkActions}
@@ -373,6 +399,7 @@ function ListTable({
             <Card
               leading={
                 <Checkbox
+                  disabled={selectionDisabled}
                   checked={rowSelection[transaction.id] === true}
                   onCheckedChange={(checked) =>
                     toggleCardSelection(transaction.id, checked === true)

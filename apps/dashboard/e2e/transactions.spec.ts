@@ -1270,6 +1270,112 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "IMPORTED COFFEE")).toHaveCount(0);
   });
 
+  test("period switch disables selection while updating and filter round trip never restores old selection or error on table and cards", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    addRows(mintedUser.id, [{ raw: "SEPTEMBER RENT", amount: -85000, date: "2026-09-10" }]);
+    await signInWithLink(stack, page, mintedUser.email);
+
+    // 1. Desktop: delayed period switch disables table checkboxes so previous-period rows cannot be selected
+    await page.goto(`/transactions?${MONTH}`);
+    await expect(rowOf(page, "MANUAL GROCERY")).toBeVisible();
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+
+    const desktopHeld = Promise.withResolvers<void>();
+    await page.route(LIST_DOOR, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      await desktopHeld.promise;
+      await route.continue();
+    });
+
+    await page.keyboard.press("[");
+    await expect(page).toHaveURL(/from=2026-09-01&to=2026-09-30/);
+    await expect(page.locator('[data-slot="updating-indicator"]')).toBeVisible();
+    await expect(rowOf(page, "MANUAL GROCERY")).toBeVisible();
+    await expect(
+      tableOn(page).getByRole("checkbox", { name: "Select all visible rows" }),
+    ).toBeDisabled();
+    await expect(rowOf(page, "MANUAL GROCERY").getByRole("checkbox")).toBeDisabled();
+    await expect(bulkBar).toHaveCount(0);
+
+    desktopHeld.resolve();
+    await expect(page.locator('[data-slot="updating-indicator"]')).toHaveCount(0);
+    await expect(rowOf(page, "SEPTEMBER RENT")).toBeVisible();
+    await expect(rowOf(page, "SEPTEMBER RENT").getByRole("checkbox")).toBeEnabled();
+    await page.unroute(LIST_DOOR);
+
+    // 2. Desktop: filter round trip clears selection and error and never restores them
+    await page.goto(`/transactions?${MONTH}`);
+    await expect(rowOf(page, "PROVIDER BILL")).toBeVisible();
+    await rowOf(page, "PROVIDER BILL").getByRole("checkbox").click();
+    await expect(bulkBar).toBeVisible();
+    await bulkBar.getByTestId("bulk-action-delete").click();
+    await expect(bulkBar.locator('[data-slot="bulk-error"]')).toBeVisible();
+
+    await page.locator('[data-filter-trigger="status"]').click();
+    await page.getByRole("checkbox", { name: "Pending" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/status=pending/);
+    await expect(bulkBar).toHaveCount(0);
+
+    await page.locator('[data-filter-chip="status"]').getByRole("button").click();
+    await expect(page).not.toHaveURL(/status=pending/);
+    await expect(rowOf(page, "PROVIDER BILL")).toBeVisible();
+    await expect(bulkBar).toHaveCount(0);
+    await expect(rowOf(page, "PROVIDER BILL").getByRole("checkbox")).not.toBeChecked();
+    await rowOf(page, "PROVIDER BILL").getByRole("checkbox").click();
+    await expect(bulkBar.locator('[data-slot="bulk-error"]')).toHaveCount(0);
+    await bulkBar.getByTestId("table-bulk-clear").click();
+
+    // 3. Mobile 390px: delayed period switch disables card checkboxes and filter round trip clears selection/error
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/transactions?${MONTH}`);
+    const cards = page.locator('[data-slot="transaction-card"]');
+    const providerCard = cards.filter({ hasText: "PROVIDER BILL" });
+    const mobileBar = page.locator('[data-slot="mobile-table-bulk-bar"]');
+    await expect(providerCard).toBeVisible();
+
+    await providerCard.getByRole("checkbox").click();
+    await expect(mobileBar).toBeVisible();
+    await mobileBar.getByTestId("bulk-action-delete").click();
+    await expect(mobileBar.locator('[data-slot="bulk-error"]')).toBeVisible();
+
+    const mobileHeld = Promise.withResolvers<void>();
+    await page.route(LIST_DOOR, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      await mobileHeld.promise;
+      await route.continue();
+    });
+
+    await page.keyboard.press("[");
+    await expect(page).toHaveURL(/from=2026-09-01&to=2026-09-30/);
+    await expect(page.locator('[data-slot="updating-indicator"]')).toBeVisible();
+    await expect(mobileBar).toHaveCount(0);
+    await expect(providerCard.getByRole("checkbox")).toBeDisabled();
+
+    mobileHeld.resolve();
+    await expect(page.locator('[data-slot="updating-indicator"]')).toHaveCount(0);
+    await expect(cards.filter({ hasText: "SEPTEMBER RENT" })).toBeVisible();
+    await expect(cards.filter({ hasText: "SEPTEMBER RENT" }).getByRole("checkbox")).toBeEnabled();
+    await page.unroute(LIST_DOOR);
+
+    await page.keyboard.press("]");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await expect(providerCard).toBeVisible();
+    await expect(mobileBar).toHaveCount(0);
+    await expect(providerCard.getByRole("checkbox")).not.toBeChecked();
+    await providerCard.getByRole("checkbox").click();
+    await expect(mobileBar.locator('[data-slot="bulk-error"]')).toHaveCount(0);
+  });
+
   test("selecting 201 rows shows the ceiling sentence, disables actions, and makes no mutation request", async ({
     page,
     mintedUser,
