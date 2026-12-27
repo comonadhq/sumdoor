@@ -58,7 +58,7 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
   ["categories", "List the Category tree and change your own Categories"],
-  ["tx", "Read and search your Transactions"],
+  ["tx", "Read, search and change your Transactions"],
   ["export", "Export Transactions to a zip"],
   ["job", "Read the status of a job"],
   ["tags", "List the Tags of your Space"],
@@ -70,9 +70,16 @@ const textFlag = (description: string, flag?: string): FlagSpec => ({
   flag,
 });
 
-const anyOf = (description: string): FlagSpec => ({
+const textOrNullFlag = (description: string, flag?: string): FlagSpec => ({
+  description,
+  takes: "text_or_null",
+  flag,
+});
+
+const anyOf = (description: string, flag?: string): FlagSpec => ({
   description: `${description}; repeat the flag for more than one`,
   takes: "text_list",
+  flag,
 });
 
 const wholeNumber = (description: string): FlagSpec => ({
@@ -227,6 +234,37 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       flags: flagsOf({
         query: textFlag("Search text across description, Nice name and counterparty"),
         ...TRANSACTION_FILTER_FLAGS,
+      }),
+    },
+  ],
+  [
+    "transactions.updateBulk",
+    {
+      description: "Update Category and Tags on one or more Transactions",
+      flags: flagsOf({
+        ids: anyOf("Transaction id", "id"),
+        categoryId: textOrNullFlag("Category id to assign; use --no-category-id to clear"),
+        addTags: anyOf("Tag name to attach", "add-tag"),
+        removeTags: anyOf("Tag name to detach", "remove-tag"),
+      }),
+    },
+  ],
+  [
+    "transactions.exclude",
+    {
+      description: "Leave out posted Transactions or restore them to posted",
+      flags: flagsOf({
+        ids: anyOf("Transaction id", "id"),
+        excluded: booleanFlag("true to leave out posted rows, false to restore them to posted"),
+      }),
+    },
+  ],
+  [
+    "transactions.delete",
+    {
+      description: "Remove manual or imported Transactions",
+      flags: flagsOf({
+        ids: anyOf("Transaction id", "id"),
       }),
     },
   ],

@@ -191,7 +191,8 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
   const env = io.env ?? process.env;
   const isTTY = io.isTTY ?? process.stdout.isTTY;
   const readStdin = io.readStdin ?? readProcessStdin;
-  const askToConfirm = io.confirmPrompt ?? promptTerminalConfirm;
+  const askToConfirm =
+    io.confirmPrompt ?? (isTTY === true ? promptTerminalConfirm : async () => false);
   const confirmPrompt = (effect: string) => askToConfirm(printableIndentedLines(effect));
   const configPath = resolveConfigPath(env);
 
