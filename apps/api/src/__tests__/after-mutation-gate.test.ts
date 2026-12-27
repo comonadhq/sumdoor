@@ -1,0 +1,125 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import type { AppRouter } from "../trpc/routers/_app";
+import { inspectMutations } from "./after-mutation-gate";
+
+const imports = `
+  import { router, spaceProcedure, rowScoped } from "../init";
+  import { afterMutation } from "../../api/after-mutation";
+`;
+
+test.each([
+  ["Space write", "spaceProcedure", "ctx.db.update(table)"],
+  ["row write", "rowScoped(schema, spaceOf).input(patch)", "({ ok: true })"],
+  ["alias", "write.meta(meta).output(result)", "({ ok: true })"],
+  ["factory", "confirmed().use(auth)", "({ ok: true })"],
+  ["wrapper", "withAuth(spaceProcedure)", "({ ok: true })"],
+  [
+    "comment and string",
+    "spaceProcedure",
+    '{ /* afterMutation(ctx, []) */ return "afterMutation(ctx, [])" }',
+  ],
+  ["helper without a call", "spaceProcedure", "save(ctx)"],
+  ["unused callback", "spaceProcedure", "{ const unused = () => afterMutation(ctx, []); }"],
+  ["after return", "spaceProcedure", "{ return true; afterMutation(ctx, []); }"],
+  ["dead branch", "spaceProcedure", "{ if (false) afterMutation(ctx, []); }"],
+  ["dead loop", "spaceProcedure", "{ while (false) afterMutation(ctx, []); }"],
+  [
+    "both branches exit",
+    "spaceProcedure",
+    "{ if (ok) return true; else throw refusal(); afterMutation(ctx, []); }",
+  ],
+  ["shadowed import", "spaceProcedure", "{ const afterMutation = () => {}; afterMutation(); }"],
+])("reports the file and procedure for a missing call (%s)", (_, builder, body) => {
+  const source = `${imports}
+    const write = spaceProcedure.use(auth);
+    const withAuth = (base) => base.use(auth);
+    function confirmed() { return rowScoped(schema, spaceOf).meta(meta); }
+    function save(ctx) { return ctx.db.update(table); }
+    router({
+      other: spaceProcedure.mutation(({ ctx }) => afterMutation(ctx, [])),
+      change: ${builder}.mutation(({ ctx }) => ${body}),
+    });
+  `;
+  expect(inspectMutations("example.ts", source).violations).toEqual(["example.ts:change"]);
+});
+
+test("accepts a refusal before the call and follows a local helper to the renamed import", () => {
+  const source = `
+    import { router, spaceProcedure as space, rowScoped } from "../init";
+    import { afterMutation as record } from "../../api/after-mutation";
+    const confirmed = () => space.use(auth);
+    function finish(ctx, result) {
+      if (!result.ok) throw refusal(result);
+      record(ctx, result.events);
+      return result.value;
+    }
+    const remove = ({ ctx }) => {
+      if (ctx.valid) record(ctx, []);
+      else throw refusal();
+    };
+    router({
+      add: confirmed().input(schema).mutation(({ ctx }) => finish(ctx, save(ctx))),
+      edit: rowScoped(schema, spaceOf).mutation(({ ctx }) => {
+        if (!ctx.valid) return;
+        record(ctx, []);
+      }),
+      remove: space.mutation(remove),
+    });
+  `;
+  expect(inspectMutations("example.ts", source)).toEqual({
+    checked: ["example.ts:add", "example.ts:edit", "example.ts:remove"],
+    violations: [],
+  });
+});
+
+test("skips queries and mutations on the other procedure rungs", () => {
+  const source = `${imports}
+    router({
+      read: spaceProcedure.query(() => true),
+      get: rowScoped(schema, spaceOf).query(() => true),
+      start: publicProcedure.mutation(handler),
+      auth: authenticatedProcedure.mutation(handler),
+      privateWrite: privateProcedure.mutation(handler),
+      key: privilegedProcedure.input(schema).mutation(handler),
+      job: internalProcedure.mutation(handler),
+      admin: superAdminProcedure(capability).meta(portalOnly).mutation(handler),
+    });
+  `;
+  expect(inspectMutations("example.ts", source)).toEqual({ checked: [], violations: [] });
+});
+
+test("follows namespace imports for the builder and the audit call", () => {
+  const source = `
+    import * as init from "../init";
+    import * as audit from "../../api/after-mutation";
+    init.router({
+      missing: init.spaceProcedure.mutation(() => true),
+      recorded: init.rowScoped(schema, spaceOf).mutation(({ ctx }) => audit.afterMutation(ctx, [])),
+    });
+  `;
+  expect(inspectMutations("example.ts", source)).toEqual({
+    checked: ["example.ts:missing", "example.ts:recorded"],
+    violations: ["example.ts:missing"],
+  });
+});
+
+test("every Space mutation Door calls afterMutation", () => {
+  const root = join(import.meta.dir, "..");
+  const checked: string[] = [];
+  const violations: string[] = [];
+  const files = ["trpc/routers", "services"].flatMap((dir) => [
+    ...new Bun.Glob(`${dir}/**/*.ts`).scanSync(root),
+  ]);
+  for (const file of files) {
+    if (file.endsWith(".test.ts")) continue;
+    const result = inspectMutations(file, readFileSync(join(root, file), "utf8"));
+    checked.push(...result.checked);
+    violations.push(...result.violations);
+  }
+  const controls: (keyof AppRouter["accounts"])[] = ["createManual", "update"];
+  for (const name of controls) expect(checked).toContain(`trpc/routers/accounts.ts:${name}`);
+  expect(violations).toEqual([]);
+});
