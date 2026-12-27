@@ -9,6 +9,7 @@ import type { SpacePrincipal } from "../api/resolve-principal";
 import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
 import type { DomainEvent } from "../services/emission";
+import { registerActivityConsumer } from "../services/notifications/events";
 import { auditedWrite } from "../services/platform/audit";
 import type { Context, Transaction } from "../trpc/context";
 import {
@@ -68,6 +69,25 @@ let other: Person;
 let admin: SpacePrincipal;
 let errorLog: Mock<typeof console.error>;
 
+const runtimeRequestId = crypto.randomUUID();
+const unregisterRuntime = registerActivityConsumer({
+  event: "profile.updated",
+  id: "test.visible_spaces",
+  kind: "inline",
+  run: async ({ envelope }, runtime) => {
+    if (envelope.correlationId !== runtimeRequestId) return;
+    const rows = await runtime.transact((db) =>
+      db.execute(sql`select current_user as role, auth.uid() as actor, id from public.spaces`),
+    );
+    for (const row of rows) {
+      runtime.log.info({
+        event: "test.visible_space",
+        ids: { role: String(row.role), actor: String(row.actor), spaceId: String(row.id) },
+      });
+    }
+  },
+});
+
 async function person(label: string): Promise<Person> {
   const user = await mintUser(`${label}-${crypto.randomUUID()}@sumdoor.localhost`);
   const spaceId = await spaceIdOf(database, user.id);
@@ -94,6 +114,7 @@ beforeAll(async () => {
   await onboard(other, "wiring-onboard-other");
 });
 afterAll(async () => {
+  unregisterRuntime();
   errorLog.mockRestore();
   await owner.user.drop();
   await other.user.drop();
@@ -315,6 +336,124 @@ const callAs = (principal: SpacePrincipal, requestId: string) =>
   fixture({ ...contextFor(database, principal), requestId } satisfies Context);
 
 describe("a mutation Door's events reach emit() after commit with the envelope (T27)", () => {
+  test("an inline consumer uses the Door's logger, role and Space claims", async () => {
+    const info = spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const response = await trpc(
+        owner.jwt,
+        "profile.update",
+        { fullName: "Logged" },
+        runtimeRequestId,
+      );
+      expect(response.status).toBe(200);
+      const lines = info.mock.calls
+        .map(([line]) => String(line))
+        .filter((line) => line.includes("test.visible_space"));
+      expect(lines.map((line): unknown => JSON.parse(line))).toEqual([
+        {
+          level: "info",
+          event: "test.visible_space",
+          ids: { role: "authenticated", actor: owner.user.id, spaceId: owner.spaceId },
+        },
+      ]);
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  test("a failed consumer reaches Sentry with only IDs and the committed Door returns 200", async () => {
+    const requestId = crypto.randomUUID();
+    const capture = spyOn(Sentry, "captureException").mockImplementation(() => "event-id");
+    const unregister = registerActivityConsumer({
+      event: "profile.updated",
+      id: "test.profile",
+      kind: "inline",
+      run: async () => {
+        throw new Error(
+          "Failed query: update transactions set amount_minor = -6382173 for user@example.com",
+        );
+      },
+    });
+    try {
+      errorLog.mockClear();
+      const response = await trpc(other.jwt, "profile.update", { fullName: "Kept" }, requestId);
+      expect(response.status).toBe(200);
+      expect(await fullNameOf(database, other.user.id)).toBe("Kept");
+      expect(await activitiesOf(other.spaceId, requestId)).toEqual([
+        profileUpdated(other, ["fullName"], requestId),
+      ]);
+      expect(loggedEvents()).toMatchObject([
+        {
+          event: "activity_consumer_failed",
+          ids: { consumerId: "test.profile", correlationId: requestId },
+        },
+      ]);
+      expect(capture.mock.calls).toEqual([
+        [
+          expect.objectContaining({ name: "ActivityConsumerFailureError" }),
+          { tags: { requestId } },
+        ],
+      ]);
+      expect(capture.mock.calls[0]?.[0]).not.toHaveProperty("cause");
+      expect(Bun.inspect([capture.mock.calls, loggedEvents()])).not.toMatch(
+        /6382173|Failed query|update transactions|amount_minor|user@example.com|Kept/i,
+      );
+    } finally {
+      unregister();
+      capture.mockRestore();
+    }
+  });
+
+  test("only a committed Door calls its consumer, with the recorded correlation id", async () => {
+    const requestId = crypto.randomUUID();
+    const caller = callAs(owner.principal, requestId);
+    const observations: unknown[] = [];
+    const keys: string[] = [];
+    const unregister = registerActivityConsumer({
+      event: "profile.home_country_changed",
+      id: "test.observer",
+      kind: "inline",
+      run: async ({ envelope, idempotencyKey }) => {
+        keys.push(idempotencyKey);
+        observations.push({
+          name: await fullNameOf(database, owner.user.id),
+          audit: (await activitiesOf(envelope.spaceId, envelope.correlationId)).length,
+          correlationId: envelope.correlationId,
+        });
+        throw new Error("private error");
+      },
+    });
+    try {
+      await expect(caller.renameThenFail({ name: "never" })).rejects.toThrow();
+      expect(keys).toEqual([]);
+      errorLog.mockClear();
+      expect(await caller.rename({ name: "after" })).toBe(0);
+      expect(observations).toEqual([{ name: "after", audit: 1, correlationId: requestId }]);
+      expect(loggedEvents()).toEqual([
+        {
+          level: "error",
+          event: "activity_consumer_failed",
+          ids: {
+            eventName: "profile.home_country_changed",
+            consumerId: "test.observer",
+            spaceId: owner.spaceId,
+            correlationId: requestId,
+            idempotencyKey: keys[0],
+          },
+        },
+      ]);
+      await caller.rename({ name: "after" });
+      expect(observations[1]).toEqual({
+        name: "after",
+        audit: 1,
+        correlationId: expect.stringMatching(new RegExp(`^${requestId}:`)),
+      });
+      expect(keys[1]).not.toBe(keys[0]);
+    } finally {
+      unregister();
+    }
+  });
+
   test("onboarding on tRPC writes one space_onboarded row as the User, and a later save writes no second", async () => {
     expect(await activitiesOf(owner.spaceId, "wiring-onboard-owner")).toEqual([
       {
@@ -422,7 +561,21 @@ describe("a mutation Door's events reach emit() after commit with the envelope (
   test("a row Postgres refuses leaves the committed change and its answer, and is reported with ids only", async () => {
     errorLog.mockClear();
     const caller = callAs(owner.principal, "wiring-refused");
-    expect(await caller.renameUnwritable({ name: "kept" })).toBe("renamed");
+    const consumed: string[] = [];
+    const unregister = registerActivityConsumer({
+      event: "profile.home_country_changed",
+      id: "test.observer",
+      kind: "inline",
+      run: async ({ envelope }) => {
+        consumed.push(envelope.correlationId);
+      },
+    });
+    try {
+      expect(await caller.renameUnwritable({ name: "kept" })).toBe("renamed");
+      expect(consumed).toEqual(["wiring-refused"]);
+    } finally {
+      unregister();
+    }
     expect(await fullNameOf(database, owner.user.id)).toBe("kept");
     expect(await activitiesOf(owner.spaceId, "wiring-refused")).toEqual([]);
     expect(loggedEvents()).toEqual([
