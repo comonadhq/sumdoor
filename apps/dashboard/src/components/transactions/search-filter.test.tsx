@@ -15,6 +15,7 @@ import { TRANSACTION_PLACES } from "./registry";
 import {
   applyPeriodInputChange,
   createSearchCommitter,
+  isSearchClearTarget,
   PeriodPopover,
   SearchFilter,
 } from "./search-filter";
@@ -234,6 +235,180 @@ describe("createSearchCommitter", () => {
     // Blur with no pending draft commits nothing
     committer.blur();
     expect(commits).toHaveLength(4);
+  });
+
+  test("cancels a pending debounce timer and clears draft when URL q changes on Back within 200 ms", () => {
+    const commits: { readonly next: string | null; readonly history: "push" | "replace" }[] = [];
+    const drafts: (string | null)[] = [];
+    const scheduled = new Map<number, () => void>();
+    let nextId = 1;
+
+    const committer = createSearchCommitter({
+      delayMs: 200,
+      schedule: (callback) => {
+        const id = nextId;
+        nextId += 1;
+        scheduled.set(id, callback);
+        return () => {
+          scheduled.delete(id);
+        };
+      },
+      onDraft: (next) => drafts.push(next),
+    });
+
+    const onCommit = (next: string | null, history: "push" | "replace") => {
+      commits.push({ next, history });
+    };
+
+    const flushTimers = () => {
+      for (const [id, fn] of scheduled.entries()) {
+        scheduled.delete(id);
+        fn();
+      }
+    };
+
+    committer.sync(null, onCommit);
+    committer.commit("GREENFIELD");
+    expect(commits).toEqual([{ next: "GREENFIELD", history: "push" }]);
+
+    committer.sync("GREENFIELD", onCommit);
+    committer.change("RIVERSIDE");
+    expect(scheduled.size).toBe(1);
+    expect(drafts.at(-1)).toBe("RIVERSIDE");
+
+    // Browser Back restores the empty query within 200 ms
+    committer.sync(null, onCommit);
+    expect(scheduled.size).toBe(0);
+    expect(drafts.at(-1)).toBeNull();
+
+    // No stale timer remains to overwrite the restored URL
+    flushTimers();
+    expect(commits).toEqual([{ next: "GREENFIELD", history: "push" }]);
+  });
+
+  test("cancels pending debounce before Clear and avoids duplicate history pushes", () => {
+    const commits: { readonly next: string | null; readonly history: "push" | "replace" }[] = [];
+    const drafts: (string | null)[] = [];
+    const scheduled = new Map<number, () => void>();
+    let nextId = 1;
+
+    const committer = createSearchCommitter({
+      delayMs: 200,
+      schedule: (callback) => {
+        const id = nextId;
+        nextId += 1;
+        scheduled.set(id, callback);
+        return () => {
+          scheduled.delete(id);
+        };
+      },
+      onDraft: (next) => drafts.push(next),
+    });
+
+    const onCommit = (next: string | null, history: "push" | "replace") => {
+      commits.push({ next, history });
+    };
+
+    const flushTimers = () => {
+      for (const [id, fn] of scheduled.entries()) {
+        scheduled.delete(id);
+        fn();
+      }
+    };
+
+    // Rapid submit then clear before sync re-runs must still clear
+    committer.sync(null, onCommit);
+    committer.commit("GREENFIELD");
+    committer.commit("");
+    expect(commits).toEqual([
+      { next: "GREENFIELD", history: "push" },
+      { next: null, history: "push" },
+    ]);
+
+    // Typing a draft from empty URL and clicking Clear before debounce pushes nothing
+    commits.length = 0;
+    committer.sync(null, onCommit);
+    committer.change("RIVERSIDE");
+    expect(scheduled.size).toBe(1);
+    committer.clear();
+    committer.commit("");
+    expect(scheduled.size).toBe(0);
+    expect(drafts.at(-1)).toBeNull();
+    flushTimers();
+    expect(commits).toEqual([]);
+
+    // Typing a draft over a committed query and clicking Clear pushes once and cancels timer
+    committer.sync("GREENFIELD", onCommit);
+    committer.change("RIVERSIDE");
+    expect(scheduled.size).toBe(1);
+    committer.clear();
+    committer.commit("");
+    expect(scheduled.size).toBe(0);
+    expect(drafts.at(-1)).toBeNull();
+    flushTimers();
+    expect(commits).toEqual([{ next: null, history: "push" }]);
+
+    // Clear controls carry data-search-clear="true" so clicking them does not blur-push a draft
+    const html = renderSearchFilter("?q=GREENFIELD");
+    expect(html).toContain('aria-label="Clear search"');
+    const clearButtons = [...html.matchAll(/<button[^>]*data-search-clear="true"[^>]*>/g)];
+    expect(clearButtons.length).toBeGreaterThanOrEqual(3);
+    expect(
+      isSearchClearTarget({
+        closest: (selector) => (selector === '[data-search-clear="true"]' ? {} : null),
+      }),
+    ).toBe(true);
+    expect(isSearchClearTarget({ closest: () => null })).toBe(false);
+    expect(isSearchClearTarget(null)).toBe(false);
+  });
+
+  test("preserves newer typing draft when an earlier debounced commit arrives in sync", () => {
+    const commits: { readonly next: string | null; readonly history: "push" | "replace" }[] = [];
+    const drafts: (string | null)[] = [];
+    const scheduled = new Map<number, () => void>();
+    let nextId = 1;
+
+    const committer = createSearchCommitter({
+      delayMs: 200,
+      schedule: (callback) => {
+        const id = nextId;
+        nextId += 1;
+        scheduled.set(id, callback);
+        return () => {
+          scheduled.delete(id);
+        };
+      },
+      onDraft: (next) => drafts.push(next),
+    });
+
+    const onCommit = (next: string | null, history: "push" | "replace") => {
+      commits.push({ next, history });
+    };
+
+    const flushTimers = () => {
+      for (const [id, fn] of scheduled.entries()) {
+        scheduled.delete(id);
+        fn();
+      }
+    };
+
+    committer.sync(null, onCommit);
+    committer.change("gre");
+    flushTimers();
+    expect(commits).toEqual([{ next: "gre", history: "replace" }]);
+
+    // User types more before React re-renders with q=gre
+    committer.change("green");
+    expect(scheduled.size).toBe(1);
+    committer.sync("gre", onCommit);
+    expect(scheduled.size).toBe(1);
+    expect(drafts.at(-1)).toBe("green");
+
+    flushTimers();
+    expect(commits).toEqual([
+      { next: "gre", history: "replace" },
+      { next: "green", history: "replace" },
+    ]);
   });
 });
 

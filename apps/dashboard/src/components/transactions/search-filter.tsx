@@ -80,7 +80,9 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
   const schedule = options.schedule ?? defaultSchedule;
   let cancelTimer: (() => void) | null = null;
   let draft: string | null = null;
-  let syncedCommitted: string | null = null;
+  let initialized = false;
+  let lastUrlCommitted: string | null = null;
+  let lastCommitted: string | null = null;
   let syncedCommit: ((next: string | null, history: SearchHistoryMode) => void) | undefined =
     options.onCommit;
 
@@ -92,7 +94,7 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
   };
 
   const currentCommitted = () =>
-    options.getCommitted === undefined ? syncedCommitted : options.getCommitted();
+    options.getCommitted === undefined ? lastCommitted : options.getCommitted();
 
   const flush = (raw: string, history: SearchHistoryMode) => {
     clearPending();
@@ -101,6 +103,7 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
     draft = null;
     options.onDraft?.(null);
     if (currentCommitted() !== next) {
+      lastCommitted = next;
       syncedCommit?.(next, history);
     }
   };
@@ -110,8 +113,22 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
       committed: string | null,
       onCommit: (next: string | null, history: SearchHistoryMode) => void,
     ) {
-      syncedCommitted = committed;
       syncedCommit = onCommit;
+      if (!initialized) {
+        initialized = true;
+        lastUrlCommitted = committed;
+        lastCommitted = committed;
+        return;
+      }
+      if (committed !== lastUrlCommitted) {
+        lastUrlCommitted = committed;
+        if (committed !== lastCommitted) {
+          clearPending();
+          draft = null;
+          options.onDraft?.(null);
+          lastCommitted = committed;
+        }
+      }
     },
     change(raw: string) {
       draft = raw;
@@ -139,6 +156,15 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
       clearPending();
     },
   };
+}
+
+export function isSearchClearTarget(
+  target: EventTarget | { readonly closest?: (selector: string) => unknown } | null,
+): boolean {
+  if (typeof target !== "object" || target === null) return false;
+  return "closest" in target && typeof target.closest === "function"
+    ? target.closest('[data-search-clear="true"]') !== null
+    : false;
 }
 
 type FilterChipAfter = Extract<TransactionPlaceRow, { readonly place: "filter_chip" }>["after"];
@@ -174,12 +200,14 @@ function RemovableChip({
   valueKey,
   text,
   removeAria,
+  searchClear,
   onRemove,
 }: {
   readonly filterKey: string;
   readonly valueKey: string;
   readonly text: string;
   readonly removeAria: string;
+  readonly searchClear?: boolean;
   readonly onRemove: () => void;
 }) {
   return (
@@ -196,6 +224,8 @@ function RemovableChip({
         size="chip"
         className="size-5 px-0 text-muted-foreground hover:text-foreground"
         aria-label={removeAria}
+        data-search-clear={searchClear === true ? "true" : undefined}
+        onMouseDown={searchClear === true ? (event) => event.preventDefault() : undefined}
         onClick={onRemove}
       >
         <XIcon aria-hidden="true" />
@@ -542,7 +572,16 @@ export function SearchFilter({
     committer.sync(params.q ?? null, (next, history) => onUpdate({ q: next }, { history }));
   }, [committer, onUpdate, params.q]);
 
-  useEffect(() => () => committer.dispose(), [committer]);
+  useEffect(() => {
+    const onPopState = () => {
+      committer.clear();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      committer.dispose();
+    };
+  }, [committer]);
 
   const inputValue = draft ?? params.q ?? "";
 
@@ -604,8 +643,10 @@ export function SearchFilter({
             value={inputValue}
             onChange={(event) => handleSearchChange(event.target.value)}
             onKeyDown={handleSearchKeyDown}
-            onBlur={() => {
-              committer.blur();
+            onBlur={(event) => {
+              if (!isSearchClearTarget(event.relatedTarget)) {
+                committer.blur();
+              }
             }}
             placeholder={t("ledger.transactions.filter.searchPlaceholder")}
             aria-label={t("ledger.transactions.filter.searchAria")}
@@ -617,7 +658,12 @@ export function SearchFilter({
               variant="ghost"
               size="chip"
               aria-label={t("ledger.transactions.filter.clearSearch")}
-              onClick={() => commitSearch("")}
+              data-search-clear="true"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                committer.clear();
+                commitSearch("");
+              }}
               className="absolute top-1/2 right-1 size-6 -translate-y-1/2 px-0 text-muted-foreground hover:text-foreground"
             >
               <XIcon aria-hidden="true" />
@@ -746,7 +792,11 @@ export function SearchFilter({
               removeAria={t("ledger.transactions.filter.removeChip", {
                 value: t("ledger.transactions.filter.searchChip", { query: searchText }),
               })}
-              onRemove={() => commitSearch("")}
+              searchClear
+              onRemove={() => {
+                committer.clear();
+                commitSearch("");
+              }}
             />
           ) : null}
 
@@ -897,6 +947,8 @@ export function SearchFilter({
               type="button"
               variant="ghost"
               size="chip"
+              data-search-clear="true"
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 committer.clear();
                 onUpdate(NO_FILTERS);
