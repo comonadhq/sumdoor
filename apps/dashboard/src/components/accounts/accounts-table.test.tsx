@@ -10,7 +10,12 @@ import { accountsTableDefaults } from "./accounts-table-config";
 import type { Account, Wallet } from "./door-types";
 import { groupAccounts } from "./group-accounts";
 import { PlaceSlot } from "./place-slot";
-import { ACCOUNT_PLACES, type AccountPlace, type AccountPlaceFiller, fillersOf } from "./registry";
+import {
+  ACCOUNT_PLACES,
+  type AccountPlaceFiller,
+  fillersOf,
+  type PlaceOfOneAccount,
+} from "./registry";
 
 const PLACES = ["sparkline", "last_synced", "row_signal", "sheet_section"] as const;
 
@@ -34,7 +39,7 @@ const account = (id: string, change: Partial<Account> = {}): Account => ({
 
 const wallet = (id: string): Wallet => ({ id, name: `Wallet ${id}`, institutionId: null });
 
-const planted = (place: AccountPlace): AccountPlaceFiller => ({
+const planted = (place: PlaceOfOneAccount): AccountPlaceFiller => ({
   place,
   id: `planted_${place}`,
   block: "B08",

@@ -42,6 +42,12 @@
     "walletNameRefused": "The account was not created. Enter a Wallet name with at least one visible character.",
     "walletRefused": "The account was not created. That Wallet is no longer in your Space. Choose another one."
   },
+  "empty": {
+    "netWorth": {
+      "action": "Show accounts",
+      "sentence": "No account is in use. Enable an account to count it in your net worth."
+    }
+  },
   "field": {
     "classification": "Type",
     "currency": "Currency",
@@ -69,6 +75,27 @@
     "property": "Property",
     "savings": "Savings account",
     "vehicle": "Vehicle"
+  },
+  "netWorth": {
+    "axis": {
+      "complete": "This range runs from {from} to {asOf}.",
+      "hatched": "This range runs from {from} to {asOf}. The hatched part before {date} has no complete history.",
+      "hatchedWhole": "This range runs from {from} to {asOf}. All of it is hatched, because no account has a complete history yet."
+    },
+    "leftOut": "Some accounts are not in this figure, because their balance or its exchange rate is not known.",
+    "loadError": "Your net worth did not load.",
+    "table": {
+      "basis": "Basis",
+      "basisNow": "Balance now",
+      "currency": "Currency",
+      "date": "Date",
+      "heading": "Data table",
+      "series": "Series",
+      "source": "Source",
+      "sourceAccounts": "Accounts in use",
+      "value": "Value"
+    },
+    "title": "Net worth"
   },
   "sheet": {
     "body": "See and change the details of this account.",

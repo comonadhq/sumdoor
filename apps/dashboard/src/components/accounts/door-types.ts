@@ -8,3 +8,5 @@ export type AccountKind = Outputs["accounts"]["kinds"]["data"][number];
 export type Wallet = Extract<Outputs["wallets"]["list"], { state: "ready" }>["data"][number];
 export type Valuation = Outputs["accounts"]["valuations"]["data"]["valuations"][number];
 export type Figure = Account["current"];
+export type NetWorthRead = Outputs["reports"]["netWorth"];
+export type NetWorth = Extract<NetWorthRead, { state: "ready" }>["data"];

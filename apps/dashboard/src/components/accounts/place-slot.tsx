@@ -1,12 +1,12 @@
 import type { Account } from "./door-types";
-import { type AccountPlace, type AccountPlaceFiller, fillersOf } from "./registry";
+import { type AccountPlaceFiller, fillersOf, type PlaceOfOneAccount } from "./registry";
 
 export function PlaceSlot({
   place,
   places,
   account,
 }: {
-  readonly place: AccountPlace;
+  readonly place: PlaceOfOneAccount;
   readonly places: readonly AccountPlaceFiller[];
   readonly account: Account;
 }) {

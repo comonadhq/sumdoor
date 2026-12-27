@@ -2,10 +2,15 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { createDatabase, type Database, fxRates } from "@sumdoor/db";
 import { TASK_PAYLOADS } from "@sumdoor/jobs";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { DATABASE_URL, loginAs, withPinnedDay } from "../../../__tests__/harness";
 import { sqlstateOf } from "../../../api/sqlstate";
+import {
+  createInlineExplicitContext,
+  type JobLogEntry,
+  JobSessionLockLostError,
+} from "../../jobs/context";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import {
   insertRow,
@@ -409,7 +414,8 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
         fetch: async (input, init) => {
           if (!isOverlapped && !String(input).endsWith(".zip")) {
             isOverlapped = true;
-            await runOn(store, "2026-10-30", THREE, thursday);
+            const concurrent = await runOn(store, "2026-10-30", THREE, upTo(AUTUMN, "2026-10-29"));
+            expect(concurrent.backfilled).toEqual([]);
           }
           return friday.fetch(input, init);
         },
@@ -461,13 +467,11 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
   });
 });
 
-describe("[control:B12-S2-RETRY-TRIGGER] fx.daily: the retry of blocked snapshots (I10, DS-161)", () => {
-  const retryOf = (date: string) => [
-    "ledger.retry_snapshots",
-    { date },
-    `ledger.retry_snapshots:${date}:run_fx_daily`,
-  ];
+function retryOf(date: string) {
+  return ["ledger.retry_snapshots", { date }, `ledger.retry_snapshots:${date}:run_fx_daily`];
+}
 
+describe("[control:B12-S2-RETRY-TRIGGER] fx.daily: the retry of blocked snapshots (I10, DS-161)", () => {
   test("starts one retry after its load commits, for the latest date it wrote, and none after a run that wrote no row", async () => {
     await withEmptyStore("sumdoor_jobs", async (store) => {
       await runOn(store, "2026-10-31", AUTUMN);
@@ -485,6 +489,27 @@ describe("[control:B12-S2-RETRY-TRIGGER] fx.daily: the retry of blocked snapshot
       const error = await failureOf(runOn(store, "2026-11-02", AUTUMN, thursday));
       expect(String(error)).toBe("FxDailyError: fx.daily failed for the daily load");
       expect(store.triggered).toEqual([retryOf("2026-10-29"), retryOf("2026-10-30")]);
+    });
+  });
+
+  test("a session failure before any write starts no retry", async () => {
+    await withEmptyStore("sumdoor_jobs", async (store) => {
+      const reason = new Error("lock wait cancelled");
+      const ctx = {
+        ...store.ctx,
+        withSessionLock: async () => {
+          throw reason;
+        },
+      };
+      const source = fakeEcb({ history: AUTUMN, frankfurter: AUTUMN });
+      const error = await failureOf(runFxDaily({ date: "2026-10-30" }, ctx, source));
+      expect(await store.rows()).toEqual([]);
+      expect(store.triggered).toEqual([]);
+      expect(error).toMatchObject({
+        name: "FxDailyError",
+        failed: ["the session lock"],
+        cause: reason,
+      });
     });
   });
 
@@ -564,6 +589,186 @@ describe("fx.daily: its commits (ADR 0005 D1)", () => {
     await owner.$client.end({ timeout: 1 });
   });
 
+  test.each(["succeeds", "fails"] as const)(
+    "a session failure after commit still starts the snapshot retry when dispatch %s",
+    async (dispatch) => {
+      const logs: JobLogEntry[] = [];
+      const retries: unknown[] = [];
+      const ctx = createInlineExplicitContext({
+        database,
+        correlationId: "run_fx_daily",
+        signal: new AbortController().signal,
+        log: { info: (entry) => logs.push(entry), error: (entry) => logs.push(entry) },
+        callApi: async () => null,
+        triggerChildrenAndWait: async () => ({ outcomes: [], failedEntityIds: [] }),
+        triggerTask: async (taskId, payload, options) => {
+          retries.push([taskId, payload, options?.idempotencyKey]);
+          if (dispatch === "fails") throw new Error("queue unavailable");
+          return { mode: "inline", runId: "retry", taskId };
+        },
+      });
+      const date = "1998-06-02";
+      const rates = and(eq(fxRates.date, date), inArray(fxRates.quote, ["KES", "UGX"]));
+      const stored = () => owner.select({ quote: fxRates.quote }).from(fxRates).where(rates);
+      const disconnectOnUnlock: typeof ctx.withSessionLock = (key, work) =>
+        ctx.withSessionLock(key, async (transact) => {
+          const result = await work(transact);
+          const [row] = await transact((db) => db.execute(sql`select pg_backend_pid() as pid`));
+          if (typeof row?.pid !== "number") throw new Error("Missing job PID");
+          await owner.execute(sql`select pg_terminate_backend(${row.pid}, 1000)`);
+          return result;
+        });
+      expect(await stored()).toEqual([]);
+      try {
+        const error = await failureOf(
+          runFxDaily(
+            { date: "1998-06-03" },
+            { ...ctx, withSessionLock: disconnectOnUnlock },
+            fakeEcb({ history: OLD, frankfurter: OLD }),
+          ),
+        );
+        expect(await stored()).toHaveLength(2);
+        expect(retries).toEqual([retryOf(date)]);
+        const failed =
+          dispatch === "fails" ? ["the session lock", "the snapshot retry"] : ["the session lock"];
+        expect(error).toBeInstanceOf(FxDailyError);
+        expect(error).toMatchObject({ failed, cause: expect.any(JobSessionLockLostError) });
+        expect(logs.slice(0, -1).map((log) => log.ids?.failed)).toEqual(failed);
+        expect(logs.at(-1)).toMatchObject({
+          event: "fx.daily.failed",
+          ids: { backfillWritten: 2, failed },
+        });
+      } finally {
+        await owner.delete(fxRates).where(rates);
+      }
+    },
+  );
+
+  test("history and latest precede the lock, while range requests use the locked dates", async () => {
+    await withEmptyStore("sumdoor_jobs", async (store) => {
+      const thursday = upTo(AUTUMN, "2026-10-29");
+      const source = fakeEcb({ history: thursday, frankfurter: AUTUMN });
+      const events: string[] = [];
+      await runFxDaily(
+        { date: "2026-11-02" },
+        {
+          ...store.ctx,
+          withSessionLock: (key, work) =>
+            store.ctx.withSessionLock(key, async (transact) => {
+              events.push("locked");
+              const result = await work(transact);
+              events.push("released");
+              return result;
+            }),
+        },
+        {
+          fetch: (input, init) => {
+            const url = new URL(String(input));
+            events.push(
+              url.pathname.endsWith(".zip")
+                ? "history"
+                : url.searchParams.has("date")
+                  ? "latest"
+                  : "between",
+            );
+            return source.fetch(input, init);
+          },
+        },
+      );
+      expect(events).toEqual(["history", "latest", "locked", "between", "released"]);
+    });
+  });
+
+  test("[control:FX-570-OVERLAP] overlapping runs on an empty currency leave no gap after a short history and a failed backfill", async () => {
+    const monday = { "1998-06-01": { KES: "70" } };
+    const week = { ...monday, "1998-06-02": { KES: "71" }, "1998-06-03": { KES: "72" } };
+    const dates = async () =>
+      (
+        await owner
+          .select({ date: fxRates.date })
+          .from(fxRates)
+          .where(eq(fxRates.quote, "KES"))
+          .orderBy(fxRates.date)
+      ).map(({ date }) => date);
+    const queued = Promise.withResolvers<void>();
+    const run = (date: string, history: PublishedRates | null) => {
+      const source = fakeEcb({ history: history ?? {}, frankfurter: week });
+      const ctx = createInlineExplicitContext({
+        database,
+        correlationId: crypto.randomUUID(),
+        log: { info: () => {}, error: () => {} },
+        signal: new AbortController().signal,
+        triggerTask: async (taskId) => ({ mode: "inline", runId: "retry", taskId }),
+        callApi: async () => {
+          throw new Error("unexpected API call");
+        },
+        triggerChildrenAndWait: async () => {
+          throw new Error("unexpected child task");
+        },
+      });
+      return runFxDaily(
+        { date },
+        {
+          ...ctx,
+          withSessionLock: (key, work) => {
+            const result = ctx.withSessionLock(key, work);
+            if (history === null) queued.resolve();
+            return result;
+          },
+        },
+        {
+          fetch: async (input, init) =>
+            history === null && String(input).endsWith(".zip")
+              ? new Response("gone", { status: 503 })
+              : source.fetch(input, init),
+        },
+      );
+    };
+    expect(await dates()).toEqual([]);
+    const runs: Promise<unknown>[] = [];
+    try {
+      await owner.transaction(async (tx) => {
+        await tx.execute(sql`lock table public.fx_rates in share mode`);
+        const waitForRun = async () => {
+          const deadline = Date.now() + 2000;
+          do {
+            const [row] = await tx.execute(sql`select pid from pg_locks
+              where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`);
+            if (typeof row?.pid === "number") return row.pid;
+            await Bun.sleep(10);
+          } while (Date.now() < deadline);
+          throw new Error("the FX run never waited for the table or the first writer");
+        };
+        runs.push(failureOf(run("1998-06-01", monday)));
+        await waitForRun();
+        runs.push(failureOf(run("1998-06-03", null)));
+        await Promise.race([queued.promise, ...runs]);
+        const [lock] = await tx.execute(
+          sql`select pg_try_advisory_xact_lock(hashtextextended('job:fx.daily', 0)) as available`,
+        );
+        expect(lock?.available).toBe(false);
+      });
+      const [first, second] = await Promise.all(runs);
+      expect(first).toBeNull();
+      expect(String(second)).toBe("FxDailyError: fx.daily failed for the ECB history");
+      const [lock] = await owner.execute(
+        sql`select pg_try_advisory_xact_lock(hashtextextended('job:fx.daily', 0)) as available`,
+      );
+      expect(lock?.available).toBe(true);
+      const afterOverlap = await dates();
+      await run("1998-06-03", week);
+      expect({ afterOverlap, afterRetry: await dates() }).toEqual({
+        afterOverlap: Object.keys(week),
+        afterRetry: Object.keys(week),
+      });
+    } finally {
+      await Promise.all(runs);
+      await owner
+        .delete(fxRates)
+        .where(and(eq(fxRates.quote, "KES"), inArray(fxRates.date, Object.keys(week))));
+    }
+  });
+
   test("dispatched inline it commits each currency on its own, so a failed one does not roll back the others", async () => {
     const source = fakeEcb({ history: OLD, frankfurter: OLD });
     const retries: unknown[] = [];
@@ -579,12 +784,16 @@ describe("fx.daily: its commits (ADR 0005 D1)", () => {
               TASK_PAYLOADS["fx.daily"].parse(payload),
               {
                 ...ctx,
-                withTransaction: (work) => {
-                  calls += 1;
-                  return calls === 4
-                    ? Promise.reject(new Error("planted failure"))
-                    : ctx.withTransaction(work);
-                },
+                withSessionLock: (key, work) =>
+                  ctx.withSessionLock(key, (transact) =>
+                    work((step) =>
+                      transact(async (db) => {
+                        calls += 1;
+                        if (calls === 3) await db.execute(sql`select 1 / 0`);
+                        return step(db);
+                      }),
+                    ),
+                  ),
               },
               {
                 fetch: async (input, init) =>
