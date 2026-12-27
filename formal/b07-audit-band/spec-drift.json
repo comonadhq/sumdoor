@@ -77,6 +77,36 @@
       "control": "W-boundary",
       "kind": "shared",
       "reason": "The wave-windows proof in formal/wave-windows links this control. B07/S7 does not touch wave windows."
+    },
+    {
+      "control": "B08-S5-POSTED-ONCE",
+      "kind": "shared",
+      "reason": "The proof in formal/b08-needs-review links this control."
+    },
+    {
+      "control": "S612-STATUS-A-EXCLUDED",
+      "kind": "shared",
+      "reason": "The proof in formal/s0-612-excluded-status links this control."
+    },
+    {
+      "control": "S612-LEDGER-EXCLUDED",
+      "kind": "shared",
+      "reason": "The proof in formal/s0-612-excluded-status links this control."
+    },
+    {
+      "control": "S612-DOCS-EXCLUDED",
+      "kind": "shared",
+      "reason": "The proof in formal/s0-612-excluded-status links this control."
+    },
+    {
+      "control": "S612-STATUS-A-INTERNAL",
+      "kind": "shared",
+      "reason": "The proof in formal/s0-612-excluded-status links this control."
+    },
+    {
+      "control": "S612-RULE-SPLIT",
+      "kind": "shared",
+      "reason": "The proof in formal/s0-612-excluded-status links this control."
     }
   ]
 }

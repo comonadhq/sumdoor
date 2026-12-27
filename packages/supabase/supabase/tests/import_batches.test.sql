@@ -72,8 +72,12 @@ select ok(pg_temp.index_leads_with('public.import_batches', array['space_id', 'a
   'import_batches has a non-partial index led by (space_id, account_id)');
 select ok(pg_temp.index_leads_with('public.import_batches', array['space_id', 'file_sha256']),
   'import_batches has a non-partial index led by (space_id, file_sha256)');
-select ok(pg_temp.index_leads_with('public.transactions', array['space_id', 'import_batch_id']),
-  'transactions has a non-partial index led by (space_id, import_batch_id)');
+select is(
+  (select pg_get_indexdef(indexrelid) from pg_index
+   where indexrelid = to_regclass('public.transactions_space_import_batch_idx') and indisvalid),
+  'CREATE INDEX transactions_space_import_batch_idx ON public.transactions USING btree (space_id, import_batch_id) WHERE (import_batch_id IS NOT NULL)',
+  'transactions indexes only rows with an Import batch by (space_id, import_batch_id)'
+);
 
 create function pg_temp.holdings(tbl regclass) returns text[] language sql as $$
   select coalesce(array_agg(r || ':' || p order by r, p), '{}')

@@ -1,7 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
+import * as amounts from "@sumdoor/ui/components/amount";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createTRPCClient } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
@@ -11,11 +12,13 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { sanitizeTableSettings } from "../../lib/table-settings";
-import { TRPCProvider } from "../../trpc/client";
+import * as client from "../../trpc/client";
+import { createRefreshQueue } from "../../trpc/refresh-queue";
 import { resolveHomeWidgets, WIDGET_REGISTRY } from "../widgets/registry";
 import { ACCOUNTS_TABLE_DEFAULTS } from "./accounts-table-config";
 import { AccountsView } from "./accounts-view";
 import type { Account, NetWorth, NetWorthRead } from "./door-types";
+import { MoneyOrNa } from "./money-or-na";
 import { hatchedShare } from "./net-worth-axis";
 import { NET_WORTH_INPUT } from "./net-worth-input";
 import { NetWorthWidgetContent } from "./net-worth-widget-view";
@@ -29,20 +32,54 @@ const DATA: NetWorth = {
   earliestCompleteFrom: "2020-01-01",
 };
 
-const htmlOf = (node: ReactNode) =>
-  renderToStaticMarkup(
-    <NuqsTestingAdapter>
-      <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
-        {node}
-      </NextIntlClientProvider>
-    </NuqsTestingAdapter>,
-  );
+function htmlOf(node: ReactNode) {
+  const queue = createRefreshQueue(() => {});
+  const refresh = spyOn(client, "useRouterRefresh").mockImplementation(() => queue);
+  try {
+    return renderToStaticMarkup(
+      <NuqsTestingAdapter>
+        <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
+          {node}
+        </NextIntlClientProvider>
+      </NuqsTestingAdapter>,
+    );
+  } finally {
+    refresh.mockRestore();
+  }
+}
 const widget = (read: NetWorthRead) =>
   htmlOf(<NetWorthWidgetContent read={read} format={FORMAT} />);
 
 const AXIS = 'data-slot="net-worth-axis"';
 const BANNER = 'data-slot="partial-banner"';
 const LEFT_OUT = "Some accounts are not in this figure";
+const BALANCES = [
+  [82_550, "£825.50", "£825.50"],
+  [-25, "-£0.25", "minus £0.25"],
+  [0, "£0.00", "£0.00"],
+] as const;
+
+test("MoneyOrNa uses the balance sign for every amount", () => {
+  const amount = spyOn(amounts, "Amount");
+  try {
+    for (const [amountMinor, visible, spoken] of BALANCES) {
+      const data = { ...DATA.total, amountMinor };
+      const html = htmlOf(
+        <MoneyOrNa figure={{ state: "ready", data }} reason="" format={FORMAT} />,
+      );
+      expect(html).toContain(`aria-hidden="true">${visible}</span>`);
+      expect(html).toContain(`class="sr-only select-none">${spoken}</span>`);
+      expect(html).not.toContain("text-inflow");
+    }
+    expect(amount.mock.calls.map(([props]) => props.sign)).toEqual([
+      "negative",
+      "negative",
+      "negative",
+    ]);
+  } finally {
+    amount.mockRestore();
+  }
+});
 
 const ACCOUNT: Account = {
   id: "00000000-0000-4000-8000-0000000000aa",
@@ -94,12 +131,12 @@ function pageOf(
   queryClient.setQueryData(trpc.profile.options.queryKey(), OPTIONS);
   return htmlOf(
     <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+      <client.TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
         <AccountsView
           initialSettings={sanitizeTableSettings(undefined, ACCOUNTS_TABLE_DEFAULTS)}
           places={places}
         />
-      </TRPCProvider>
+      </client.TRPCProvider>
     </QueryClientProvider>,
   );
 }
@@ -175,6 +212,28 @@ describe("the net_worth Widget", () => {
     expect(html).toContain(AXIS);
     expect(html).toContain('data-slot="data-table-twin"');
     expect(html).not.toContain(BANNER);
+  });
+
+  test.each(BALANCES)(
+    "the table shows and announces %i minor units as a balance",
+    (amountMinor, visible, spoken) => {
+      const data = { ...DATA, total: { ...DATA.total, amountMinor } };
+      const table = widget({ state: "ready", data }).match(/<tbody[^>]*>.*?<\/tbody>/)?.[0];
+      expect(table?.match(/aria-hidden="true">([^<]+)/)?.[1]).toBe(visible);
+      expect(table).toContain(`class="sr-only select-none">${spoken}</span>`);
+      expect(table).not.toContain("text-inflow");
+    },
+  );
+
+  test("the table keeps horizontal scrolling in its focusable region", () => {
+    const html = widget({ state: "ready", data: DATA });
+    const container = html.match(/<div data-slot="table-container"[^>]*>/)?.[0];
+    expect(container).toMatch(/tabindex="0"/i);
+    expect(container).toContain('role="region"');
+    expect(container).toContain("overflow-x-auto");
+    const axis = html.match(/<figure[^>]*>/)?.[0];
+    expect(axis).not.toContain("overflow-visible");
+    expect(axis).not.toContain("min-w-max");
   });
 
   test("the server draws a skeleton in the fixed height of the axis, and no line", () => {

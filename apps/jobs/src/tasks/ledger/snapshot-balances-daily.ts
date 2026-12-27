@@ -9,7 +9,7 @@ import { runTriggerExplicitBody } from "../../trigger-context";
 export const snapshotBalancesDailyTask = schedules.task(
   gatedCron({
     id: "ledger.snapshot_balances_daily",
-    cron: { pattern: "15 0 * * *", timezone: "Etc/UTC" },
+    cron: { pattern: "15 0 * * *", timezone: "UTC" },
     concurrency: dbConcurrencyLimit,
     retry: { maxAttempts: 1 },
     run: async (payload, { signal, ctx }) =>

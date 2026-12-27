@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
+    "@trigger.dev/core": "catalog:",
     "@types/bun": "catalog:",
     "drizzle-orm": "catalog:"
   }

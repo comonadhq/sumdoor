@@ -5,7 +5,9 @@ import {
   type ExplicitJobContext,
   type InternalApiCaller,
   type JobLogger,
+  jobSessionLock,
   type RecordedTransaction,
+  type WithSessionLock,
 } from "@sumdoor/api/jobs/context";
 import { createDatabase, type Database } from "@sumdoor/db";
 import {
@@ -17,6 +19,8 @@ import {
   type TriggerSender,
 } from "@sumdoor/jobs";
 import { logger } from "@trigger.dev/sdk";
+
+import { toRunDataError } from "./run-error";
 
 export type TriggerDatabase = Database;
 export type TriggerTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -126,6 +130,8 @@ export async function runTriggerAmbientBody<Output>(
         triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children, waiter),
       }),
     );
+  } catch (error) {
+    throw toRunDataError(error);
   } finally {
     await database.$client.end({ timeout: 1 });
   }
@@ -133,7 +139,9 @@ export async function runTriggerAmbientBody<Output>(
 
 /** Creates a Trigger transactionMode: 'explicit' context over a per-run sumdoor_jobs pool (ADR 0005 D1, T30). */
 export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
+  readonly correlationId: string;
   readonly runTransaction: RecordedTransaction<Tx>;
+  readonly withSessionLock?: WithSessionLock;
   readonly apiInternalUrl: string;
   readonly internalApiKey: string;
   readonly signal: AbortSignal;
@@ -150,7 +158,9 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
   const sender = deps.triggerSender ?? defaultTriggerSender;
   const waiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
   return createGuardedExplicitContext<Tx>({
+    correlationId: deps.correlationId,
     runTransaction: deps.runTransaction,
+    withSessionLock: deps.withSessionLock,
     callApi,
     log: createTriggerJobLogger(),
     signal: deps.signal,
@@ -173,7 +183,9 @@ export async function runTriggerExplicitBody<Output>(
 ): Promise<Output> {
   const database = createTriggerJobDatabase(deps.databaseUrl);
   const ctx = createTriggerExplicitContext<TriggerTransaction>({
+    correlationId: deps.correlationId,
     runTransaction: jobTransaction(database, deps.correlationId),
+    withSessionLock: jobSessionLock(database, "sumdoor_jobs", deps.signal),
     apiInternalUrl: deps.apiInternalUrl,
     internalApiKey: deps.internalApiKey,
     signal: deps.signal,
@@ -181,6 +193,8 @@ export async function runTriggerExplicitBody<Output>(
   });
   try {
     return await body(ctx);
+  } catch (error) {
+    throw toRunDataError(error);
   } finally {
     await database.$client.end({ timeout: 1 });
   }

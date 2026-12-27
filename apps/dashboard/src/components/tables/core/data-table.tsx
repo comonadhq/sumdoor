@@ -92,7 +92,7 @@ export function DataTable<TData>({
   viewportHeightPx = DEFAULT_VIEWPORT_HEIGHT_PX,
   enableRowSelection = true,
   selectionDisabled = false,
-  rowSelection: controlledRowSelection,
+  rowSelection,
   onRowSelectionChange,
 }: DataTableProps<TData>) {
   const t = useTranslations("ui");
@@ -107,10 +107,6 @@ export function DataTable<TData>({
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const resizeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [internalRowSelection, setInternalRowSelection] = useState<RowSelectionState>({});
-  const rowSelection = selectionDisabled
-    ? EMPTY_ROW_SELECTION
-    : (controlledRowSelection ?? internalRowSelection);
-  const setRowSelection = onRowSelectionChange ?? setInternalRowSelection;
   const [stickyActive, setStickyActive] = useState(true);
 
   useEffect(() => {
@@ -173,10 +169,7 @@ export function DataTable<TData>({
                   ? "indeterminate"
                   : false
             }
-            onCheckedChange={(checked) => {
-              if (selectionDisabled) return;
-              table.toggleAllRowsSelected(checked === true);
-            }}
+            onCheckedChange={(checked) => table.toggleAllRowsSelected(checked === true)}
             aria-label={t("table.selectAllAria")}
           />
         </div>
@@ -186,10 +179,7 @@ export function DataTable<TData>({
           <Checkbox
             disabled={selectionDisabled}
             checked={row.getIsSelected()}
-            onCheckedChange={(checked) => {
-              if (selectionDisabled) return;
-              row.toggleSelected(checked === true);
-            }}
+            onCheckedChange={(checked) => row.toggleSelected(checked === true)}
             aria-label={t("table.selectRowAria", { row: row.id })}
           />
         </div>
@@ -206,6 +196,15 @@ export function DataTable<TData>({
   ]);
 
   const tableData = useMemo(() => [...data], [data]);
+  const selectionActive = enableRowSelection && !selectionDisabled;
+  const visibleRowIds = useMemo(() => new Set(tableData.map(getRowId)), [tableData, getRowId]);
+  const rawSelection = rowSelection ?? internalRowSelection;
+  const effectiveRowSelection = useMemo(() => {
+    const selected = Object.entries(rawSelection).filter(
+      ([id, checked]) => checked === true && visibleRowIds.has(id),
+    );
+    return selected.length === 0 ? EMPTY_ROW_SELECTION : Object.fromEntries(selected);
+  }, [rawSelection, visibleRowIds]);
 
   const table = useReactTable({
     data: tableData,
@@ -215,13 +214,17 @@ export function DataTable<TData>({
       columnVisibility,
       columnSizing,
       columnOrder,
-      rowSelection,
+      rowSelection: selectionActive ? effectiveRowSelection : EMPTY_ROW_SELECTION,
     },
     onColumnVisibilityChange: setColumnVisibility,
     onColumnSizingChange: setColumnSizing,
     onColumnOrderChange: setColumnOrder,
-    onRowSelectionChange: setRowSelection,
-    enableRowSelection: enableRowSelection && !selectionDisabled,
+    onRowSelectionChange: (update) => {
+      if (!selectionActive) return;
+      if (rowSelection === undefined) setInternalRowSelection(update);
+      onRowSelectionChange?.(update);
+    },
+    enableRowSelection: selectionActive,
     getCoreRowModel: getCoreRowModel(),
   });
 

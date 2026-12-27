@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B09/S3 bulk bar, bulk_action place, confirm dialog, ceiling guard, and transactions_update_bulk / exclude / delete on four Doors",
-  "base": "d92ad56c03b9d9c89c905aa8c07036e8f206a770",
+  "base": "64567602c52e4849063e99f3d2d4da65b9014a4a",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -102,11 +102,6 @@
       "path": "tooling/parity/**",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/dashboard/src/components/tables/core/data-table*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
     },
     {
       "path": "apps/dashboard/src/components/transactions/*",

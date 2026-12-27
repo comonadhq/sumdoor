@@ -18,6 +18,7 @@ import {
   useId,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -76,11 +77,33 @@ const defaultSchedule: ScheduleTimer = (callback, ms) => {
   return () => clearTimeout(handle);
 };
 
+export type SearchDraft = {
+  readonly base: string | null;
+  readonly pendingBase?: string | null;
+  readonly value: string;
+};
+
+export function reconcileSearchDraft(
+  draft: SearchDraft | null,
+  committed: string | null,
+): SearchDraft | null {
+  if (draft === null) return null;
+  if (draft.base === committed) return draft;
+  if (draft.pendingBase !== undefined && draft.pendingBase === committed) {
+    return draft.value === (committed ?? "") ? null : { base: committed, value: draft.value };
+  }
+  return null;
+}
+
+export function resolveSearchDraft(draft: SearchDraft | null, committed: string | null): string {
+  return reconcileSearchDraft(draft, committed)?.value ?? committed ?? "";
+}
+
 export type SearchCommitterOptions = {
   readonly delayMs?: number;
   readonly schedule?: ScheduleTimer;
   readonly getCommitted?: () => string | null;
-  readonly onDraft?: (draft: string | null) => void;
+  readonly onDraft?: (draft: SearchDraft | null) => void;
   readonly onCommit?: (next: string | null, history: SearchHistoryMode) => void;
 };
 
@@ -109,9 +132,27 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
     clearPending();
     const trimmed = raw.trim();
     const next = trimmed.length === 0 ? null : trimmed;
+    const committed = currentCommitted();
+    if (history === "replace") {
+      const base = initialized ? lastUrlCommitted : committed;
+      const hasEdgeWhitespace = raw !== (next ?? "");
+      draft = hasEdgeWhitespace ? raw : null;
+      if (committed !== next) {
+        if (next !== base) {
+          options.onDraft?.({ base, pendingBase: next, value: raw });
+        } else {
+          options.onDraft?.(hasEdgeWhitespace ? { base, value: raw } : null);
+        }
+        lastCommitted = next;
+        syncedCommit?.(next, history);
+      } else if (!hasEdgeWhitespace && next === base) {
+        options.onDraft?.(null);
+      }
+      return;
+    }
     draft = null;
     options.onDraft?.(null);
-    if (currentCommitted() !== next) {
+    if (committed !== next) {
       lastCommitted = next;
       syncedCommit?.(next, history);
     }
@@ -134,14 +175,17 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
         if (committed !== lastCommitted) {
           clearPending();
           draft = null;
-          options.onDraft?.(null);
           lastCommitted = committed;
         }
       }
     },
     change(raw: string) {
       draft = raw;
-      options.onDraft?.(raw);
+      const base = initialized ? lastUrlCommitted : currentCommitted();
+      const pendingBase = currentCommitted();
+      options.onDraft?.(
+        pendingBase !== base ? { base, pendingBase, value: raw } : { base, value: raw },
+      );
       clearPending();
       cancelTimer = schedule(() => {
         cancelTimer = null;
@@ -298,9 +342,15 @@ export type PeriodCommitted = {
   readonly to: string | null;
 };
 
+export const PERIOD_BAD_INPUT = { kind: "bad_input" } as const;
+
+export type PeriodBadInput = typeof PERIOD_BAD_INPUT;
+
+export type PeriodDraftValue = string | PeriodBadInput | null;
+
 export type PeriodDraft = {
-  readonly from: string | null;
-  readonly to: string | null;
+  readonly from: PeriodDraftValue;
+  readonly to: PeriodDraftValue;
 };
 
 export type PeriodDraftState = {
@@ -313,7 +363,16 @@ export type PeriodPatch = {
   readonly to?: string | null;
 };
 
+export type PeriodTransition = {
+  readonly draft: PeriodDraft;
+  readonly patch: PeriodPatch | null;
+};
+
 export const EMPTY_PERIOD_DRAFT: PeriodDraft = { from: null, to: null };
+
+export function isBadPeriodInput(value: PeriodDraftValue): value is PeriodBadInput {
+  return value !== null && typeof value === "object" && value.kind === "bad_input";
+}
 
 export function periodKeyOf(committed: PeriodCommitted): string {
   return `${committed.from ?? ""}..${committed.to ?? ""}`;
@@ -330,14 +389,20 @@ export function reconcilePeriodDraftState(
   return state !== null && state.key === periodKeyOf(committed) ? state : null;
 }
 
+function resolvePeriodField(draftValue: PeriodDraftValue, committedValue: string | null): string {
+  if (draftValue === null) return committedValue ?? "";
+  if (isBadPeriodInput(draftValue)) return "";
+  return draftValue;
+}
+
 export function resolvePeriodDraft(
   state: PeriodDraftState,
   committed: PeriodCommitted,
 ): { readonly from: string; readonly to: string } {
   const active = reconcilePeriodDraftState(state, committed)?.draft ?? null;
   return {
-    from: active?.from ?? committed.from ?? "",
-    to: active?.to ?? committed.to ?? "",
+    from: resolvePeriodField(active?.from ?? null, committed.from),
+    to: resolvePeriodField(active?.to ?? null, committed.to),
   };
 }
 
@@ -356,42 +421,89 @@ export function applyPeriodInputChange(
   committed: PeriodCommitted,
   field: "from" | "to",
   rawValue: string,
-): { readonly draft: PeriodDraft; readonly patch: PeriodPatch | null } {
-  const clearedField: PeriodDraft =
-    field === "from" ? { ...draft, from: null } : { ...draft, to: null };
-
-  if (rawValue === "") {
-    if (field === "from") {
-      const patch = committed.from === null ? null : { from: null, to: committed.to };
-      return {
-        draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
-        patch,
-      };
-    }
-    const patch = committed.to === null ? null : { from: committed.from, to: null };
-    return {
-      draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
-      patch,
-    };
-  }
-
-  if (!isLedgerDate(rawValue)) {
+  badInput = false,
+): PeriodTransition {
+  if (badInput) {
     const held: PeriodDraft =
-      field === "from" ? { ...draft, from: rawValue } : { ...draft, to: rawValue };
+      field === "from" ? { ...draft, from: PERIOD_BAD_INPUT } : { ...draft, to: PERIOD_BAD_INPUT };
     return { draft: held, patch: null };
   }
 
-  if (field === "from") {
-    const patch = committed.from === rawValue ? null : { from: rawValue, to: committed.to };
+  const held: PeriodDraft =
+    field === "from" ? { ...draft, from: rawValue } : { ...draft, to: rawValue };
+
+  if (rawValue !== "" && !isLedgerDate(rawValue)) {
+    return { draft: held, patch: null };
+  }
+
+  const otherField = field === "from" ? "to" : "from";
+  const otherDraft = draft[otherField];
+  if (
+    isBadPeriodInput(otherDraft) ||
+    (otherDraft !== null && otherDraft !== "" && !isLedgerDate(otherDraft))
+  ) {
+    return { draft: held, patch: null };
+  }
+
+  const fieldValue = rawValue === "" ? null : rawValue;
+  const otherValue =
+    otherDraft !== null ? (otherDraft === "" ? null : otherDraft) : committed[otherField];
+
+  const candidateFrom = field === "from" ? fieldValue : otherValue;
+  const candidateTo = field === "to" ? fieldValue : otherValue;
+
+  if (candidateFrom !== null && candidateTo !== null && candidateFrom > candidateTo) {
+    return { draft: held, patch: null };
+  }
+
+  if (candidateFrom === committed.from && candidateTo === committed.to) {
+    return { draft: EMPTY_PERIOD_DRAFT, patch: null };
+  }
+
+  return {
+    draft: EMPTY_PERIOD_DRAFT,
+    patch: { from: candidateFrom, to: candidateTo },
+  };
+}
+
+export function applyPeriodClearedBadInput(
+  draft: PeriodDraft,
+  committed: PeriodCommitted,
+  field: "from" | "to",
+  rawValue: string,
+  badInput: boolean,
+): PeriodTransition | null {
+  if (!isBadPeriodInput(draft[field]) || rawValue !== "" || badInput) {
+    return null;
+  }
+  return applyPeriodInputChange(draft, committed, field, "", false);
+}
+
+export function applyPeriodInputBlur(
+  draft: PeriodDraft,
+  committed: PeriodCommitted,
+  field: "from" | "to",
+  rawValue: string,
+  badInput: boolean,
+): PeriodTransition {
+  const cleared = applyPeriodClearedBadInput(draft, committed, field, rawValue, badInput);
+  if (cleared !== null) {
+    return cleared;
+  }
+  const value = draft[field];
+  if (badInput) {
+    if (value === null) return { draft, patch: null };
     return {
-      draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
-      patch,
+      draft: field === "from" ? { ...draft, from: null } : { ...draft, to: null },
+      patch: null,
     };
   }
-  const patch = committed.to === rawValue ? null : { from: committed.from, to: rawValue };
+  if (value === null || (typeof value === "string" && isLedgerDate(value))) {
+    return { draft, patch: null };
+  }
   return {
-    draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
-    patch,
+    draft: field === "from" ? { ...draft, from: null } : { ...draft, to: null },
+    patch: null,
   };
 }
 
@@ -413,6 +525,7 @@ export function PeriodPopover({
   const activeCount = committed.from !== null || committed.to !== null ? 1 : 0;
   const periodKey = periodKeyOf(committed);
   const [draftState, setDraftState] = useState<PeriodDraftState>(null);
+  const latestDraftRef = useRef<PeriodDraftState>(null);
 
   const syncedState = reconcilePeriodDraftState(draftState, committed);
   if (syncedState !== draftState) {
@@ -420,7 +533,14 @@ export function PeriodPopover({
   }
 
   useEffect(() => {
+    if (latestDraftRef.current !== null && latestDraftRef.current.key !== periodKey) {
+      latestDraftRef.current = null;
+    }
+  }, [periodKey]);
+
+  useEffect(() => {
     const onPopState = () => {
+      latestDraftRef.current = null;
       setDraftState(null);
     };
     window.addEventListener("popstate", onPopState);
@@ -429,30 +549,53 @@ export function PeriodPopover({
     };
   }, []);
 
-  const activeDraft: PeriodDraft = syncedState?.draft ?? EMPTY_PERIOD_DRAFT;
   const values = resolvePeriodDraft(syncedState, committed);
 
-  const handleDateChange = (field: "from" | "to", rawValue: string) => {
-    const { draft: nextDraft, patch } = applyPeriodInputChange(
-      activeDraft,
-      committed,
-      field,
-      rawValue,
-    );
-    setDraftState(toPeriodDraftState(periodKey, nextDraft));
-    if (patch !== null) onChange(patch);
+  const readCurrentDraft = (): PeriodDraft =>
+    reconcilePeriodDraftState(latestDraftRef.current, committed)?.draft ?? EMPTY_PERIOD_DRAFT;
+
+  const commitTransition = (next: PeriodTransition) => {
+    const nextState = toPeriodDraftState(periodKey, next.draft);
+    latestDraftRef.current = nextState;
+    setDraftState(nextState);
+    if (next.patch !== null) onChange(next.patch);
   };
 
-  const handleDateBlur = (field: "from" | "to") => {
-    if (activeDraft[field] !== null) {
-      const nextDraft: PeriodDraft =
-        field === "from" ? { ...activeDraft, from: null } : { ...activeDraft, to: null };
-      setDraftState(toPeriodDraftState(periodKey, nextDraft));
+  const handleDateChange = (field: "from" | "to", rawValue: string, badInput = false) => {
+    commitTransition(
+      applyPeriodInputChange(readCurrentDraft(), committed, field, rawValue, badInput),
+    );
+  };
+
+  const handleClearedBadInput = (field: "from" | "to", input: HTMLInputElement) => {
+    const cleared = applyPeriodClearedBadInput(
+      readCurrentDraft(),
+      committed,
+      field,
+      input.value,
+      input.validity.badInput,
+    );
+    if (cleared !== null) {
+      commitTransition(cleared);
+    }
+  };
+
+  const handleDateBlur = (field: "from" | "to", input: HTMLInputElement) => {
+    const rawValue = input.value;
+    const badInput = input.validity.badInput;
+    if (badInput) {
+      input.value = committed[field] ?? "";
+    }
+    const currentDraft = readCurrentDraft();
+    const next = applyPeriodInputBlur(currentDraft, committed, field, rawValue, badInput);
+    if (next.draft !== currentDraft || next.patch !== null) {
+      commitTransition(next);
     }
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
+      latestDraftRef.current = null;
       setDraftState(null);
     }
   };
@@ -476,8 +619,16 @@ export function PeriodPopover({
             min={FIRST_LEDGER_DATE}
             max={LAST_LEDGER_DATE}
             value={values.from}
-            onChange={(event) => handleDateChange("from", event.target.value)}
-            onBlur={() => handleDateBlur("from")}
+            onInput={(event) => handleClearedBadInput("from", event.currentTarget)}
+            onChange={(event) =>
+              handleDateChange(
+                "from",
+                event.currentTarget.value,
+                event.currentTarget.validity.badInput,
+              )
+            }
+            onKeyUp={(event) => handleClearedBadInput("from", event.currentTarget)}
+            onBlur={(event) => handleDateBlur("from", event.currentTarget)}
           />
         </div>
         <div className="space-y-1">
@@ -490,8 +641,16 @@ export function PeriodPopover({
             min={FIRST_LEDGER_DATE}
             max={LAST_LEDGER_DATE}
             value={values.to}
-            onChange={(event) => handleDateChange("to", event.target.value)}
-            onBlur={() => handleDateBlur("to")}
+            onInput={(event) => handleClearedBadInput("to", event.currentTarget)}
+            onChange={(event) =>
+              handleDateChange(
+                "to",
+                event.currentTarget.value,
+                event.currentTarget.validity.badInput,
+              )
+            }
+            onKeyUp={(event) => handleClearedBadInput("to", event.currentTarget)}
+            onBlur={(event) => handleDateBlur("to", event.currentTarget)}
           />
         </div>
         {activeCount > 0 ? (
@@ -501,6 +660,7 @@ export function PeriodPopover({
             size="sm"
             className="w-full justify-start"
             onClick={() => {
+              latestDraftRef.current = null;
               setDraftState(null);
               onChange({ from: null, to: null });
             }}
@@ -643,8 +803,14 @@ export function SearchFilter({
   }, [accounts, optionsRead.data?.currencies, query.currency]);
 
   const searchText = searchTextOf(params);
-  const [draft, setDraft] = useState<string | null>(null);
+  const committedQ = params.q ?? null;
+  const [draft, setDraft] = useState<SearchDraft | null>(null);
   const [committer] = useState(() => createSearchCommitter({ onDraft: setDraft }));
+
+  const reconciledDraft = reconcileSearchDraft(draft, committedQ);
+  if (reconciledDraft !== draft) {
+    setDraft(reconciledDraft);
+  }
 
   useImperativeHandle(
     clearSearchRef,
@@ -655,8 +821,8 @@ export function SearchFilter({
   );
 
   useEffect(() => {
-    committer.sync(params.q ?? null, (next, history) => onUpdate({ q: next }, { history }));
-  }, [committer, onUpdate, params.q]);
+    committer.sync(committedQ, (next, history) => onUpdate({ q: next }, { history }));
+  }, [committer, committedQ, onUpdate]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -669,7 +835,7 @@ export function SearchFilter({
     };
   }, [committer]);
 
-  const inputValue = draft ?? params.q ?? "";
+  const inputValue = resolveSearchDraft(reconciledDraft, committedQ);
 
   const commitSearch = (raw: string) => {
     committer.commit(raw);

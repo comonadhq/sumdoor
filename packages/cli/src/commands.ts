@@ -193,6 +193,20 @@ export const CLI_COMMANDS = [
   },
 
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D8) ═════════════════════════════════ */
+  {
+    operationId: "fx.ratesGet",
+    command: "fx rates-get",
+    method: "GET",
+    path: "/fx/rates",
+    scope: "reports.read",
+  },
+  {
+    operationId: "fx.ratesConvert",
+    command: "fx rates-convert",
+    method: "GET",
+    path: "/fx/convert",
+    scope: "reports.read",
+  },
 ] as const satisfies readonly CliCommandEntry[];
 
 export function renderCommandsSnapshot(

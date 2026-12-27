@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 
@@ -19,9 +19,10 @@ import {
   transactionsQuery,
 } from "../../lib/search-params/transactions";
 import { sanitizeTableSettings } from "../../lib/table-settings";
-import { TRPCProvider } from "../../trpc/client";
+import * as trpc from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
+import { createRefreshQueue } from "../../trpc/refresh-queue";
 import {
   type BulkErrorState,
   type BulkRequestOrigin,
@@ -145,22 +146,28 @@ function pageOf(
   );
   client.setQueryData(key("profile.get"), { locale: "en-GB" });
   client.setQueryData(key("profile.options"), { currencies: [{ code: "GBP", exponent: 2 }] });
-  return renderToStaticMarkup(
-    inCatalogue(
-      <NuqsTestingAdapter searchParams={search}>
-        <QueryClientProvider client={client}>
-          <TRPCProvider trpcClient={trpcClient} queryClient={client}>
-            <TransactionsView
-              initialSettings={SETTINGS}
-              places={places}
-              initialSelection={extra.initialSelection}
-              initialBulkAlert={extra.initialBulkAlert}
-            />
-          </TRPCProvider>
-        </QueryClientProvider>
-      </NuqsTestingAdapter>,
-    ),
-  );
+  const queue = createRefreshQueue(() => {});
+  const refresh = spyOn(trpc, "useRouterRefresh").mockImplementation(() => queue);
+  try {
+    return renderToStaticMarkup(
+      inCatalogue(
+        <NuqsTestingAdapter searchParams={search}>
+          <QueryClientProvider client={client}>
+            <trpc.TRPCProvider trpcClient={trpcClient} queryClient={client}>
+              <TransactionsView
+                initialSettings={SETTINGS}
+                places={places}
+                initialSelection={extra.initialSelection}
+                initialBulkAlert={extra.initialBulkAlert}
+              />
+            </trpc.TRPCProvider>
+          </QueryClientProvider>
+        </NuqsTestingAdapter>,
+      ),
+    );
+  } finally {
+    refresh.mockRestore();
+  }
 }
 
 const PLANTED = {
@@ -586,7 +593,7 @@ describe("scoped selection and placeholder disabling", () => {
     const html = renderToStaticMarkup(
       inCatalogue(
         <QueryClientProvider client={client}>
-          <TRPCProvider trpcClient={trpcClient} queryClient={client}>
+          <trpc.TRPCProvider trpcClient={trpcClient} queryClient={client}>
             <TransactionsTable
               mode="list"
               rows={[transaction("t1")]}
@@ -604,7 +611,7 @@ describe("scoped selection and placeholder disabling", () => {
               onSelectionStateChange={() => {}}
               bulkRequests={NO_BULK_REQUESTS}
             />
-          </TRPCProvider>
+          </trpc.TRPCProvider>
         </QueryClientProvider>,
       ),
     );
