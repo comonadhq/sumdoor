@@ -4,7 +4,12 @@ import {
   type SnapshotRowCounts,
 } from "@sumdoor/db/queries/base_currency_snapshots";
 import type { Db } from "@sumdoor/db/queries/db";
+import { currencyExponents } from "@sumdoor/db/queries/fx_snapshots";
+import type { DatedRate } from "@sumdoor/ledger/fx";
+import { convert } from "@sumdoor/ledger/money";
 import type { Read } from "@sumdoor/permissions/read";
+
+import { lookupRate } from "./rate-read";
 
 export type BaseCurrencyRun = {
   readonly id: string;
@@ -62,4 +67,51 @@ export function baseCurrencyRead<T>(
   return rows.counted === 0
     ? { state: "not_available", ...gap }
     : { state: "partial", data, ...gap };
+}
+
+const MISSING_RATE = { state: "not_available", reason: "missing_rate" } as const;
+
+/** A `Read` of one rate or one conversion, which is ready or has no rate, and is never partial. */
+export type RateRead<T> = Extract<Read<T>, { state: "ready" }> | typeof MISSING_RATE;
+
+export type ConvertedAmount = DatedRate & {
+  readonly amountMinor: number;
+  readonly currency: string;
+};
+
+/** The units of `quote` that one unit of `base` buys on a date, or `missing_rate`, never 1:1 (I10, ADR 0012 D4). */
+export async function rateOn(
+  db: Db,
+  pair: { readonly base: string; readonly quote: string; readonly date: string },
+): Promise<RateRead<DatedRate>> {
+  const rate = await lookupRate(db, pair);
+  return rate === null ? MISSING_RATE : { state: "ready", data: rate };
+}
+
+/**
+ * Converts minor units of `currency` into `to` at the rate of a date, or answers `missing_rate`, never 1:1 (I10, ADR 0012 D4).
+ * It throws a `MoneyError` with the code `out_of_range` when the converted amount is no safe integer.
+ */
+export async function convertOn(
+  db: Db,
+  amount: {
+    readonly amountMinor: number;
+    readonly currency: string;
+    readonly to: string;
+    readonly date: string;
+  },
+): Promise<RateRead<ConvertedAmount>> {
+  const { amountMinor, currency, to, date } = amount;
+  const rate = await lookupRate(db, { base: currency, quote: to, date });
+  if (rate === null) return MISSING_RATE;
+  const exponents = await currencyExponents(db, new Set([currency, to]));
+  const from = exponents.get(currency);
+  const into = exponents.get(to);
+  if (from === undefined || into === undefined) {
+    throw new RangeError(`currencies holds no exponent for ${currency} or ${to}`);
+  }
+  return {
+    state: "ready",
+    data: { amountMinor: convert(amountMinor, rate.rate, from, into), currency: to, ...rate },
+  };
 }

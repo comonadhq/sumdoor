@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B08/S2 Valuations, Account kind names and the accounts page",
-  "base": "4026b2e181afc2e24e375990a74f3d6a34ade62f",
+  "base": "0746459fa11ad4c19ac968d61d5e116ac7181726",
   "scope": [
     {
       "path": ".astack/proof.json",

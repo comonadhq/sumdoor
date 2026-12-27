@@ -569,6 +569,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `REPO_INVARIANT_TESTS` of `tooling/ci/select-affected.ts` is a constant list, so CI selects that test on each change.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-25, B12/S4 — The Doors of the FX rates.**
+> Source: B12/S4, #343 and `formal/b12-fx-doors/contract.md`.
+> `rateDaysToWrite` maps the two `Publication` values around the Easter weekend to `RateDay` lists without I/O effects.
+> `packages/ledger/src/fx/easter-weekend.test.ts` is its compiled typed witness.
+> The selected model is `formal/b12-fx-doors/FxDoors.tla` with `formal/b12-fx-doors/FxDoors.cfg`, checking `NoFigureWithoutRate`, `OneOnlyIntoItself`, `ScopeBeforeRate`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-doors/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -910,6 +918,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `afterMutation` corresponds to `EmitActivity`, and preserves `EachWriteIsAudited`.
 > `formal/b08-valuations/Valuations.tla`, `formal/b08-valuations/Valuations.cfg`, and `formal/b08-valuations/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, B12/S4 — The Doors of the FX rates.**
+> Source: B12/S4, #343 and `formal/b12-fx-doors/contract.md`.
+> `readFxRate` corresponds to `ResolveDay`, `convertOn` to `AnswerRate`, `rateOn` to `AnswerMissing`, `lookupRate` to `AnswerItself`, and `requireScope` to `RefuseScope`.
+> They preserve `NoFigureWithoutRate`, `OneOnlyIntoItself`, `ScopeBeforeRate`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-doors/FxDoors.tla`, `formal/b12-fx-doors/FxDoors.cfg`, and `formal/b12-fx-doors/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D4 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
