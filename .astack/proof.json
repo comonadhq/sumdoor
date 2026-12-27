@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 enforce the owners of tables and queries in API services (#551)",
-  "base": "7820a065a6b7b3cb68d741e0ead45c34db7de7ec",
+  "base": "e91d95bb8983625c25975d98f4e87a65b14fedb5",
   "scope": [
     {
       "path": ".astack/proof.json",

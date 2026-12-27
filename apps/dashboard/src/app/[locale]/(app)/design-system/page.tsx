@@ -1,3 +1,5 @@
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
+import owner from "@sumdoor/supabase/seed/owner-market.json" with { type: "json" };
 import { Lockup, Mark, Wordmark } from "@sumdoor/ui/brand";
 import { Amount } from "@sumdoor/ui/components/amount";
 import { Button } from "@sumdoor/ui/components/button";
@@ -29,14 +31,14 @@ const signedAmount = ({ amount, sign }: { amount: string; sign: "minus" | "plus"
 const CURRENCY_FIXTURES = [
   {
     id: "gbp-inflow",
-    title: "GBP inflow (exponent 2)",
+    title: `${owner.currency.code} inflow (exponent ${owner.currency.exponent})`,
     amountMinor: 245050,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     mask: false as const,
   },
   {
     id: "usd-outflow",
-    title: "USD outflow in en-GB (exponent 2)",
+    title: `USD outflow in ${SOURCE_LOCALE} (exponent 2)`,
     amountMinor: -4250,
     currency: { code: "USD", exponent: 2 },
     mask: false as const,
@@ -126,7 +128,7 @@ export default async function DesignSystemPage() {
               <Amount
                 amountMinor={item.amountMinor}
                 currency={item.currency}
-                locale="en-GB"
+                locale={SOURCE_LOCALE}
                 signedLabel={signedAmount}
               />
             </div>
@@ -138,8 +140,8 @@ export default async function DesignSystemPage() {
             <span className="text-xs text-muted-foreground">Masked amount</span>
             <Amount
               amountMinor={245050}
-              currency={{ code: "GBP", exponent: 2 }}
-              locale="en-GB"
+              currency={owner.currency}
+              locale={SOURCE_LOCALE}
               mask
               maskedLabel="Hidden amount"
               signedLabel={signedAmount}

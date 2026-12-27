@@ -6,6 +6,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
+
 import { CALENDAR, isCalendarDate, londonDate, workingDaysBetween } from "./forecast/calendar";
 import { type Graph, ledgerBlocks, parseGraph } from "./forecast/graph";
 import {
@@ -170,7 +172,7 @@ function table(rows: string[][]): string[] {
 export function renderReport(report: Report): string {
   const open = report.milestones.filter((one) => !one.reached);
   return [
-    `Milestone forecast as of ${report.asOf} — ${report.basis} — ${report.runs.toLocaleString("en-GB")} runs, seed ${report.seed}`,
+    `Milestone forecast as of ${report.asOf} — ${report.basis} — ${report.runs.toLocaleString(SOURCE_LOCALE)} runs, seed ${report.seed}`,
     "Advisory, never a gate (DZ-83).",
     "",
     ...table([

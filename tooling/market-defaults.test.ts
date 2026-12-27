@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { gitEnv } from "./never-name";
@@ -27,9 +28,9 @@ const DEFAULTS = [
   ["G", "B"].join(""),
   ["Europe", "London"].join("/"),
   ["en-G", "B"].join(""),
-];
+] as const;
 const TAX_YEAR = ["6", "April"].join(" ");
-const TAX_YEAR_START = new RegExp(`(?<!\\d)${TAX_YEAR}`);
+const TAX_YEAR_START = new RegExp(`(?<![1-9])${TAX_YEAR}`);
 const QUOTED = DEFAULTS.flatMap((value) => QUOTES.map((quote) => `${quote}${value}${quote}`));
 
 const scanned = (path: string): boolean => !EXEMPT.some((glob) => glob.match(path));
@@ -39,32 +40,50 @@ const literalsIn = (source: string): string[] => [
   ...(TAX_YEAR_START.exec(source) ?? []),
 ];
 
-function filesWithMarketLiteral(): string[] {
-  return execFileSync(
+function violations(root: string): string[] {
+  const files = execFileSync(
     "git",
     ["ls-files", "-co", "--exclude-standard", "-z", "apps", "packages", "tooling"],
-    { cwd: ROOT, encoding: "utf8", env: gitEnv(), maxBuffer: 64 * 1024 * 1024 },
+    { cwd: root, encoding: "utf8", env: gitEnv(), maxBuffer: 64 * 1024 * 1024 },
   )
     .split("\0")
-    .filter((path) => path !== "" && scanned(path) && existsSync(join(ROOT, path)))
-    .filter((path) => literalsIn(readFileSync(join(ROOT, path), "utf8")).length > 0)
+    .filter((path) => path !== "" && scanned(path) && existsSync(join(root, path)))
+    .filter((path) => literalsIn(readFileSync(join(root, path), "utf8")).length > 0)
     .sort();
+  if (readFileSync(join(root, BASELINE), "utf8") !== "") files.push(BASELINE);
+  return files;
 }
 
-const baseline = readFileSync(join(ROOT, BASELINE), "utf8")
-  .split("\n")
-  .filter((line) => line !== "");
+function planted(source: string, baseline = ""): string[] {
+  const root = mkdtempSync(join(tmpdir(), "market-defaults-"));
+  try {
+    execFileSync("git", ["init", "--quiet"], { cwd: root, env: gitEnv() });
+    mkdirSync(join(root, "tooling"));
+    writeFileSync(join(root, BASELINE), baseline);
+    writeFileSync(join(root, "tooling/new.ts"), source);
+    return violations(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
 
 describe("[control:B10-S2-MARKET-LITERALS] market defaults", () => {
-  test("only the files of the baseline hold a market literal, and each of them still does", () => {
-    expect(filesWithMarketLiteral()).toEqual(baseline.map((line) => line.split(" ")[0] ?? ""));
+  test("the repository has no market literals and an empty baseline", () => {
+    expect(violations(ROOT)).toEqual([]);
   });
 
-  test("the baseline names an issue for each file, and no file of the seeds or their generator", () => {
-    for (const line of baseline) expect(line).toMatch(/^\S+ #\d+$/);
-    expect(baseline.join("\n")).not.toMatch(
-      /seed-reference|packages\/categories|services\/platform/,
-    );
+  test("[control:S546-NEW] a literal in an untracked file fails the gate", () => {
+    expect(planted(`const market = "${DEFAULTS[0]}";`)).toEqual(["tooling/new.ts"]);
+  });
+
+  test("[control:S546-DATE] a zero-padded tax year start fails the gate", () => {
+    expect(planted(`const start = "0${TAX_YEAR}";`)).toEqual(["tooling/new.ts"]);
+  });
+
+  test("[control:S546-BASELINE] a stale or matching baseline line always fails the gate", () => {
+    const line = "tooling/new.ts #546\n";
+    expect(planted("", line)).toEqual([BASELINE]);
+    expect(planted(TAX_YEAR, line)).toEqual(["tooling/new.ts", BASELINE]);
   });
 
   test.each([...QUOTED, TAX_YEAR])("planted: %s reds in code", (literal) => {

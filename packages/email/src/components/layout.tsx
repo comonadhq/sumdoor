@@ -1,3 +1,4 @@
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
 import type { CSSProperties, ReactNode } from "react";
 
 import {
@@ -88,7 +89,7 @@ export function Layout({
   readonly children: ReactNode;
 }) {
   return (
-    <html lang="en-GB">
+    <html lang={new Intl.Locale(SOURCE_LOCALE).language}>
       <head>
         <meta content="text/html; charset=UTF-8" httpEquiv="Content-Type" />
         <meta name="color-scheme" content="light dark" />

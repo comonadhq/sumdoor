@@ -41,6 +41,8 @@
     "tailwindcss": "catalog:"
   },
   "devDependencies": {
+    "@sumdoor/i18n": "workspace:*",
+    "@sumdoor/supabase": "workspace:*",
     "@sumdoor/tsconfig": "workspace:*",
     "@storybook/react-vite": "9.1.21",
     "@tailwindcss/postcss": "catalog:",

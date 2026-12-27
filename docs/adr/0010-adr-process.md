@@ -500,6 +500,13 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/s0-621-runtime-deps/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **S0 market defaults (#546, 2026-12-27)**
+> The function `literalsIn` reads a string and returns an ordered list of matches without I/O.
+> `tooling/market-defaults.test.ts` supplies the typed witness. Two lists agree when each match has the same value and position.
+> The scan defines no custom composition, functor or monad.
+> `formal/s0-546-market-defaults/MarketDefaults.tla` and `formal/s0-546-market-defaults/MarketDefaults.cfg` check `RefusesLiterals`, `RefusesPaddedDate`, `RequiresEmptyBaseline` and `AllowsClean`.
+> `formal/s0-546-market-defaults/spec-drift.json` links each criterion to its tests.
+
 > **Note 2026-12-27, S0: Stack test ports (#579).**
 > `blockPorts` maps a `PortBlock` to the ordered list of its ports, including both ends, without I/O.
 > `tooling/stack/new.test.ts` is its compiled typed witness.
@@ -945,6 +952,11 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `verifyWorkspaceRuntimeDeps` corresponds to `AdmitSafeRuntimeImport`, `AdmitNonRuntimeOrLocal`, `RejectDevOnlyImport`, `RejectUndeclaredImport`, `RejectUnresolvableDynamicImport`, and `RejectParseOrManifestFailure`, and preserves `DevOnlyRuntimeImportNeverAdmitted`, `UndeclaredRuntimeImportNeverAdmitted`, `UnresolvableDynamicImportNeverAdmitted`, `ParseFailureNeverAdmitted`, and `AdmittedRuntimeImportDeclared`.
 > `formal/s0-621-runtime-deps/RuntimeDeps.tla`, `formal/s0-621-runtime-deps/RuntimeDeps.cfg`, and `formal/s0-621-runtime-deps/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **S0 market defaults (#546, 2026-12-27)**
+> `Check` represents `scanned`, `literalsIn` and `violations` in `tooling/market-defaults.test.ts`.
+> `formal/s0-546-market-defaults/contract.md` gives the bounds of the model under DZ-95.
+> `formal/s0-546-market-defaults/MarketDefaultsNegative.cfg` restores the missed date and violates `RefusesPaddedDate`.
 
 > **Note 2026-12-27, S0: Stack test ports (#579).**
 > `Render` uses the blocks selected by `STACK_ARGS` in `tooling/stack/fixture.ts`.

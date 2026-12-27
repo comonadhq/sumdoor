@@ -1,5 +1,7 @@
 "use client";
 
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
+import owner from "@sumdoor/supabase/seed/owner-market.json" with { type: "json" };
 import { Amount } from "@sumdoor/ui/components/amount";
 import { Button } from "@sumdoor/ui/components/button";
 import { Input } from "@sumdoor/ui/components/input";
@@ -37,7 +39,7 @@ const MERCHANTS = [
 const ACCOUNTS = ["Monzo Current", "Barclays Reserve", "Wise EUR", "Amex Everyday"] as const;
 const CATEGORIES = ["Utilities", "Transport", "Groceries", "Income", "Dining", "Bills"] as const;
 const CURRENCIES = [
-  { code: "GBP", exponent: 2 },
+  owner.currency,
   { code: "EUR", exponent: 2 },
   { code: "USD", exponent: 2 },
 ] as const;
@@ -189,7 +191,7 @@ export function TableDemo({ initialSettings }: { readonly initialSettings: Table
           <Amount
             amountMinor={row.original.amountMinor}
             currency={row.original.currency}
-            locale="en-GB"
+            locale={SOURCE_LOCALE}
             signedLabel={signedAmount}
           />
         ),
@@ -239,7 +241,7 @@ export function TableDemo({ initialSettings }: { readonly initialSettings: Table
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="gallery-table-heading" className="text-base font-medium">
-            Tables kit ({DEMO_ROW_COUNT.toLocaleString("en-GB")} virtualised rows)
+            Tables kit ({DEMO_ROW_COUNT.toLocaleString(SOURCE_LOCALE)} virtualised rows)
           </h2>
           <p className="text-xs text-muted-foreground">
             Square 45px virtual rows, sticky leading columns, column resize and drag reorder, and

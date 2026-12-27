@@ -13,7 +13,10 @@
     },
     { "criterion": "B10-S2-VERIFIED-ONLY", "controls": ["B10-S2-VERIFIED-ONLY"] },
     { "criterion": "B10-S2-REFERENCE-REFUSED", "controls": ["B10-S2-REFERENCE-REFUSED"] },
-    { "criterion": "B10-S2-MARKET-LITERALS", "controls": ["B10-S2-MARKET-LITERALS"] }
+    {
+      "criterion": "B10-S2-MARKET-LITERALS",
+      "controls": ["B10-S2-MARKET-LITERALS", "S546-NEW", "S546-DATE", "S546-BASELINE"]
+    }
   ],
   "exemptions": []
 }
