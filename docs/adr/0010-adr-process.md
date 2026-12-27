@@ -465,11 +465,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/s0-615-ci-build-cache/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
-> **Note 2026-12-24, S0 — An encryption key in each local stack `.env` (#572).**
+> **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
 > Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
-> `renderEnv` maps the example text, the lane, its ports and a key generator to `Rendered`, and `bootstrapEntries` maps the `.env` text, the minted entries and a key generator to the entries to write, without I/O effects for a pure generator.
+> `renderEnv` maps the example text, the lane, its ports and a key generator to `Rendered`.
+> `bootstrapEntries` maps the `.env` text, the minted entries and a key generator to the entries to write.
+> Neither function has I/O effects for a pure generator.
 > `tooling/stack/encryption-key.test.ts` is their compiled typed witness.
-> The selected model is `formal/stack-encryption-key/StackEncryptionKey.tla` with `formal/stack-encryption-key/StackEncryptionKey.cfg`, checking `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
+> The selected model is `formal/stack-encryption-key/StackEncryptionKey.tla` with `formal/stack-encryption-key/StackEncryptionKey.cfg`.
+> It examines `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
 > `formal/stack-encryption-key/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
@@ -737,9 +740,10 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/s0-615-ci-build-cache/BuildCache.tla`, `formal/s0-615-ci-build-cache/BuildCache.cfg`, and `formal/s0-615-ci-build-cache/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
-> **Note 2026-12-24, S0 — An encryption key in each local stack `.env` (#572).**
+> **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
 > Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
-> `renderEnv` corresponds to `RenderLane`, and `bootstrapEntries` corresponds to `BootstrapFill` and `BootstrapKeep`, preserving `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
+> `renderEnv` corresponds to `RenderLane`, and `bootstrapEntries` corresponds to `BootstrapFill` and `BootstrapKeep`.
+> They preserve `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
 > `formal/stack-encryption-key/StackEncryptionKey.tla`, `formal/stack-encryption-key/StackEncryptionKey.cfg`, and `formal/stack-encryption-key/spec-drift.json` record the finite correspondence and controls.
 > ADR 0005 D6 governs the per-worktree value and stays Proposed. ADR 0010 D4 governs the gate proof record.
 
