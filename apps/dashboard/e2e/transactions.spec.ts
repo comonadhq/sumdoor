@@ -369,6 +369,129 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true);
     });
+
+    test("search uses transactions_search for FTS and trigram fallback, and [ and ] step the period with kbd footer", async ({
+      page,
+    }) => {
+      await signInWithLink(stack, page, OWNER);
+      await page.goto("/transactions");
+      await expect(rowsOn(page).first()).toBeVisible();
+
+      const footer = page.locator('[data-slot="transactions-shortcuts"]');
+      await expect(footer).toContainText("[");
+      await expect(footer).toContainText("]");
+
+      // [ and ] start from the month of the newest loaded row (Oct 2026 -> Sep 2026 -> Oct 2026)
+      await page.keyboard.press("[");
+      await expect(page).toHaveURL(/from=2026-09-01&to=2026-09-30/);
+      await expect(page.locator('[data-filter-chip="period"]')).toBeVisible();
+      await page.keyboard.press("]");
+      await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+
+      // Open filter popover (role="dialog") blocks [ and ] without changing the period or URL
+      const accountTrigger = page.locator('[data-filter-trigger="account"]');
+      await accountTrigger.click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("[");
+      await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+      await page.keyboard.press("]");
+      await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+      await accountTrigger.focus();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("[");
+      await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+      await page.keyboard.press("]");
+      await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+
+      // Focus inside search input blocks [ from stepping period and searches via transactions_search
+      const searchCalls: string[] = [];
+      page.on("request", (request) => {
+        if (SEARCH_DOOR.test(request.url())) searchCalls.push(request.url());
+      });
+      const searchInput = page.getByRole("searchbox", {
+        name: "Search transactions",
+      });
+      await searchInput.click();
+      await page.keyboard.type("[");
+      await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+
+      // FTS match
+      await searchInput.fill("GREENFIELD");
+      await searchInput.press("Enter");
+      await expect(page).toHaveURL(/q=GREENFIELD/);
+      await expect(page.locator('[data-filter-chip="search"]')).toContainText("GREENFIELD");
+      await expect(rowOf(page, "GREENFIELD GROCERS").first()).toBeVisible();
+      expect(searchCalls.length).toBeGreaterThan(0);
+      await page.reload();
+      await expect(page.locator('[data-filter-chip="search"]')).toContainText("GREENFIELD");
+      await expect(rowOf(page, "GREENFIELD GROCERS").first()).toBeVisible();
+
+      // Trigram fallback match
+      await searchInput.fill("BRIGHTWATE");
+      await searchInput.press("Enter");
+      await expect(page).toHaveURL(/q=BRIGHTWATE/);
+      await expect(rowOf(page, "BRIGHTWATER ENERGY").first()).toBeVisible();
+      await page.locator('[data-filter-chip="search"]').getByRole("button").click();
+      await expect(page).not.toHaveURL(/q=/);
+    });
+
+    test("partial history banners show dated and no_match variants, updating keeps rows at full contrast, and captures S2 states", async ({
+      page,
+    }) => {
+      // Seeded owner: dated partial banner over rows, and over no_match when wholly before 2025-11-01
+      await signInWithLink(stack, page, OWNER);
+      const banner = page.locator('[data-slot="partial-banner"]');
+      await page.goto(`/transactions?${PARTIAL_URL}`);
+      await expect(banner).toContainText("History before 1 Nov 2025 is incomplete");
+      await expect(rowsOn(page).first()).toBeVisible();
+      await captureNamed(page, "transactions--state-partial");
+
+      await page.goto("/transactions?from=2025-09-01&to=2025-09-30");
+      await expect(banner).toContainText("History before 1 Nov 2025 is incomplete");
+      await expect(emptyOn(page, "no_match")).toBeVisible();
+      await expect(emptyOn(page, "no_data")).toHaveCount(0);
+
+      // Captures for base, chips, search, no_match and updating state
+      await page.goto(`/transactions?${MONTH}`);
+      await expect(rowsOn(page).first()).toBeVisible();
+      await captureNamed(page, "transactions");
+
+      await page.goto(`/transactions?${CHIPS_URL}`);
+      await expect(page.locator('[data-slot="flow-type-chip"]')).toBeVisible();
+      await expect(rowsOn(page).first()).toBeVisible();
+      await captureNamed(page, "transactions--chips");
+
+      await page.goto(`/transactions?${SEARCH_URL}`);
+      await expect(page.locator('[data-filter-chip="search"]')).toContainText("GREENFIELD");
+      await expect(rowsOn(page).first()).toBeVisible();
+      await captureNamed(page, "transactions--search");
+
+      await page.goto(`/transactions?${MONTH}&status=${LEFT_OUT}`);
+      await expect(emptyOn(page, "no_match")).toBeVisible();
+      await captureNamed(page, "transactions--state-no-match");
+
+      // Updating state: hold next filter fetch after rows are loaded
+      await page.goto(`/transactions?${MONTH}`);
+      await expect(rowOf(page, "NORTHGATE STUDIO SALARY")).toBeVisible();
+      const held = Promise.withResolvers<void>();
+      await page.route(LIST_DOOR, async (route) => {
+        if (route.request().method() === "OPTIONS") {
+          await route.continue();
+          return;
+        }
+        await held.promise;
+        await route.continue();
+      });
+      await page.keyboard.press("[");
+      await expect(page.locator('[data-slot="updating-indicator"]')).toContainText("Updating");
+      await expect(rowOf(page, "NORTHGATE STUDIO SALARY")).toBeVisible();
+      await captureState(page, "updating");
+      held.resolve();
+      await expect(page.locator('[data-slot="updating-indicator"]')).toHaveCount(0);
+      await page.unroute(LIST_DOOR);
+    });
   });
 
   test("a hidden, a resized and a moved column survive a reload under the id of this table", async ({
@@ -772,129 +895,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.locator('[data-filter-chip="import_batch"]').getByRole("button").click();
     await expect(page).toHaveURL(/\/transactions$/);
     await expect(rowsOn(page)).toHaveCount(3);
-  });
-
-  test("search uses transactions_search for FTS and trigram fallback, and [ and ] step the period with kbd footer", async ({
-    page,
-  }) => {
-    await signInWithLink(stack, page, OWNER);
-    await page.goto("/transactions");
-    await expect(rowsOn(page).first()).toBeVisible();
-
-    const footer = page.locator('[data-slot="transactions-shortcuts"]');
-    await expect(footer).toContainText("[");
-    await expect(footer).toContainText("]");
-
-    // [ and ] start from the month of the newest loaded row (Oct 2026 -> Sep 2026 -> Oct 2026)
-    await page.keyboard.press("[");
-    await expect(page).toHaveURL(/from=2026-09-01&to=2026-09-30/);
-    await expect(page.locator('[data-filter-chip="period"]')).toBeVisible();
-    await page.keyboard.press("]");
-    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
-
-    // Open filter popover (role="dialog") blocks [ and ] without changing the period or URL
-    const accountTrigger = page.locator('[data-filter-trigger="account"]');
-    await accountTrigger.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.keyboard.press("[");
-    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
-    await page.keyboard.press("]");
-    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
-    await accountTrigger.focus();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.keyboard.press("[");
-    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
-    await page.keyboard.press("]");
-    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-
-    // Focus inside search input blocks [ from stepping period and searches via transactions_search
-    const searchCalls: string[] = [];
-    page.on("request", (request) => {
-      if (SEARCH_DOOR.test(request.url())) searchCalls.push(request.url());
-    });
-    const searchInput = page.getByRole("searchbox", {
-      name: "Search transactions",
-    });
-    await searchInput.click();
-    await page.keyboard.type("[");
-    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
-
-    // FTS match
-    await searchInput.fill("GREENFIELD");
-    await searchInput.press("Enter");
-    await expect(page).toHaveURL(/q=GREENFIELD/);
-    await expect(page.locator('[data-filter-chip="search"]')).toContainText("GREENFIELD");
-    await expect(rowOf(page, "GREENFIELD GROCERS").first()).toBeVisible();
-    expect(searchCalls.length).toBeGreaterThan(0);
-    await page.reload();
-    await expect(page.locator('[data-filter-chip="search"]')).toContainText("GREENFIELD");
-    await expect(rowOf(page, "GREENFIELD GROCERS").first()).toBeVisible();
-
-    // Trigram fallback match
-    await searchInput.fill("BRIGHTWATE");
-    await searchInput.press("Enter");
-    await expect(page).toHaveURL(/q=BRIGHTWATE/);
-    await expect(rowOf(page, "BRIGHTWATER ENERGY").first()).toBeVisible();
-    await page.locator('[data-filter-chip="search"]').getByRole("button").click();
-    await expect(page).not.toHaveURL(/q=/);
-  });
-
-  test("partial history banners show dated and no_match variants, updating keeps rows at full contrast, and captures S2 states", async ({
-    page,
-  }) => {
-    // Seeded owner: dated partial banner over rows, and over no_match when wholly before 2025-11-01
-    await signInWithLink(stack, page, OWNER);
-    const banner = page.locator('[data-slot="partial-banner"]');
-    await page.goto(`/transactions?${PARTIAL_URL}`);
-    await expect(banner).toContainText("History before 1 Nov 2025 is incomplete");
-    await expect(rowsOn(page).first()).toBeVisible();
-    await captureNamed(page, "transactions--state-partial");
-
-    await page.goto("/transactions?from=2025-09-01&to=2025-09-30");
-    await expect(banner).toContainText("History before 1 Nov 2025 is incomplete");
-    await expect(emptyOn(page, "no_match")).toBeVisible();
-    await expect(emptyOn(page, "no_data")).toHaveCount(0);
-
-    // Captures for base, chips, search, no_match and updating state
-    await page.goto(`/transactions?${MONTH}`);
-    await expect(rowsOn(page).first()).toBeVisible();
-    await captureNamed(page, "transactions");
-
-    await page.goto(`/transactions?${CHIPS_URL}`);
-    await expect(page.locator('[data-slot="flow-type-chip"]')).toBeVisible();
-    await expect(rowsOn(page).first()).toBeVisible();
-    await captureNamed(page, "transactions--chips");
-
-    await page.goto(`/transactions?${SEARCH_URL}`);
-    await expect(page.locator('[data-filter-chip="search"]')).toContainText("GREENFIELD");
-    await expect(rowsOn(page).first()).toBeVisible();
-    await captureNamed(page, "transactions--search");
-
-    await page.goto(`/transactions?${MONTH}&status=${LEFT_OUT}`);
-    await expect(emptyOn(page, "no_match")).toBeVisible();
-    await captureNamed(page, "transactions--state-no-match");
-
-    // Updating state: hold next filter fetch after rows are loaded
-    await page.goto(`/transactions?${MONTH}`);
-    await expect(rowOf(page, "NORTHGATE STUDIO SALARY")).toBeVisible();
-    const held = Promise.withResolvers<void>();
-    await page.route(LIST_DOOR, async (route) => {
-      if (route.request().method() === "OPTIONS") {
-        await route.continue();
-        return;
-      }
-      await held.promise;
-      await route.continue();
-    });
-    await page.keyboard.press("[");
-    await expect(page.locator('[data-slot="updating-indicator"]')).toContainText("Updating");
-    await expect(rowOf(page, "NORTHGATE STUDIO SALARY")).toBeVisible();
-    await captureState(page, "updating");
-    held.resolve();
-    await expect(page.locator('[data-slot="updating-indicator"]')).toHaveCount(0);
-    await page.unroute(LIST_DOOR);
   });
 
   test("an Account without history_complete_from shows the undated partial banner", async ({
