@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { createPrincipalResolver } from "../api/resolve-principal";
 import {
   ONBOARDING,
   type Progress,
@@ -195,11 +196,43 @@ test("[control:ONBOARDING-DISMISS] dismissal changes only the caller and emits n
     doors.call("trpc", { bearer: who.jwt, procedure, input, requestId: "checklist-test" });
   expect((await read(who.jwt)).checklistDismissedAt).toBeNull();
   dataOf(await call("onboarding.dismissChecklist"));
-  expect((await read(who.jwt)).checklistDismissedAt).toBeString();
+  const firstDismissal = (await read(who.jwt)).checklistDismissedAt;
+  expect(firstDismissal).toBeString();
+  dataOf(await call("onboarding.dismissChecklist"));
+  expect((await read(who.jwt)).checklistDismissedAt).toBe(firstDismissal);
   expect(await read(other.jwt)).toEqual(before);
   expect(await activities()).toHaveLength(0);
   dataOf(await call("accounts.createManual", { name: "Travel", kind: "savings", currency: "GBP" }));
   expect((await activities()).map((row) => row.type)).toEqual(["account_created"]);
+});
+
+test("an all-scoped API key cannot dismiss the Portal-only checklist", async () => {
+  const who = await person();
+  const bearer = await doors.mintKey(who, ["all"]);
+  const denied = await doors.call("trpc", { bearer, procedure: "onboarding.dismissChecklist" });
+  expect(denied).toMatchObject({
+    ok: false,
+    status: 403,
+    refusal: { code: "SCOPE_REQUIRED" },
+  });
+  const principal = await createPrincipalResolver({ database, jwks: null }).resolve(bearer);
+  if (principal?.kind !== "api_key") throw new Error("Expected an API key");
+  const caller = createCallerFactory(appRouter)(contextFor(database, principal));
+  await expect(caller.onboarding.dismissChecklist()).rejects.toMatchObject({
+    cause: { doorError: { code: "SCOPE_REQUIRED", requiredScope: null } },
+  });
+  expect((await read(who.jwt)).checklistDismissedAt).toBeNull();
+});
+
+test("a User must finish required onboarding before dismissing the checklist", async () => {
+  const { jwt: bearer } = await person(false);
+  const denied = await doors.call("trpc", { bearer, procedure: "onboarding.dismissChecklist" });
+  expect(denied).toMatchObject({
+    ok: false,
+    status: 409,
+    refusal: { code: "CONFLICT", reason: "onboarding_incomplete" },
+  });
+  expect((await read(bearer)).checklistDismissedAt).toBeNull();
 });
 
 test("[control:ONBOARDING-PERSONAS] owner@ and other@ control their own list. pat-read sees only the owner's state and cannot dismiss", async () => {

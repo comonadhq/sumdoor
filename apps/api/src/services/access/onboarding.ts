@@ -107,6 +107,6 @@ export async function readOnboarding(
 export async function dismissChecklist(db: Transaction, userId: string) {
   await db
     .update(users)
-    .set({ checklistDismissedAt: sql`now()` })
+    .set({ checklistDismissedAt: sql`coalesce(${users.checklistDismissedAt}, now())` })
     .where(eq(users.id, userId));
 }

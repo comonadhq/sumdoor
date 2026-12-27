@@ -26,7 +26,25 @@ export function Checklist() {
     );
   const data = progress.data?.data;
   if (!data || data.checklistDismissedAt !== null || dismiss.isSuccess) return null;
-  const todo = data.steps.filter((step) => !step.required && step.state === "todo");
+  const todo = [];
+  for (const { id, required, state } of data.steps) {
+    if (required || state !== "todo") continue;
+    switch (id) {
+      case "home_country":
+      case "base_currency":
+        break;
+      case "first_data":
+        todo.push({ id, title: t("firstData.title") });
+        break;
+      case "ai_client":
+        todo.push({ id, title: t("aiClient.title") });
+        break;
+      default: {
+        const unhandled: never = id;
+        return unhandled;
+      }
+    }
+  }
   if (todo.length === 0) return null;
   return (
     <article
@@ -46,10 +64,10 @@ export function Checklist() {
         </Button>
       </header>
       <ul className="flex flex-wrap gap-3">
-        {todo.map(({ id }) => (
+        {todo.map(({ id, title }) => (
           <li key={id}>
             <Button variant="outline" render={<Link href={`/onboarding?step=${id}`} />}>
-              {id === "first_data" ? t("firstData.title") : t("aiClient.title")}
+              {title}
             </Button>
           </li>
         ))}
