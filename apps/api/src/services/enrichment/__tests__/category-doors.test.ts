@@ -14,8 +14,10 @@ import {
   refusalOf,
 } from "../../../__tests__/four-doors";
 import { asServiceRole, openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { CONFIRM_TOKEN_HEADER } from "../../../api/confirm";
 import { buildRegistry } from "../../../api/registry";
 import { rlsContextStatement } from "../../../api/roles";
+import { createApp } from "../../../app";
 import { MAX_LIST_RESPONSE_CHARS } from "../../../mcp/limits";
 import { appRouter } from "../../../trpc/routers/_app";
 import { CATEGORIES_READ, CATEGORY, type Category } from "../categories";
@@ -560,5 +562,87 @@ describe("categories.delete", () => {
     const { id } = await created(who, { name: "Gone" });
     expect(await deleted(who, id)).toEqual({ id });
     expect(refusalOf(await onTrpc(who, "categories.delete", { id }))).toEqual(FORBIDDEN);
+  });
+
+  test("a cross-origin browser REST delete completes the 412, preflight and replay exchange", async () => {
+    const origin = "http://localhost:3511";
+    const { id } = await created(who, { name: "Cors delete" });
+    const app = createApp({
+      database,
+      env: {
+        INTERNAL_API_KEY: "cors-test-internal-key",
+        SUPABASE_URL: "http://127.0.0.1:1",
+        SUMDOOR_CORS_ORIGINS: origin,
+        SUMDOOR_ENCRYPTION_KEY: "cors-test-encryption-key-0123456789abcdef",
+      },
+      router: appRouter,
+      onToolCalled: () => {},
+    });
+
+    const disallowed = await app.request(`/v1/categories/${id}`, {
+      method: "DELETE",
+      headers: {
+        Origin: "https://app.sumdoor.com.example.com",
+        Authorization: `Bearer ${key}`,
+      },
+    });
+    expect(disallowed.status).toBe(412);
+    expect(disallowed.headers.get("access-control-allow-origin")).toBeNull();
+    expect(disallowed.headers.get("access-control-allow-credentials")).toBeNull();
+    expect(disallowed.headers.get("access-control-expose-headers")).toBeNull();
+
+    const first = await app.request(`/v1/categories/${id}`, {
+      method: "DELETE",
+      headers: {
+        Origin: origin,
+        Authorization: `Bearer ${key}`,
+      },
+    });
+    const confirmToken = first.headers.get(CONFIRM_TOKEN_HEADER);
+    expect(first.status).toBe(412);
+    expect(confirmToken).toMatch(/^sumdoor_cfm_/);
+    expect(first.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(first.headers.get("access-control-allow-credentials")).toBe("true");
+    expect(
+      (first.headers.get("access-control-expose-headers") ?? "")
+        .split(",")
+        .map((header) => header.trim()),
+    ).toContain(CONFIRM_TOKEN_HEADER);
+
+    const preflight = await app.request(`/v1/categories/${id}`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: origin,
+        "Access-Control-Request-Method": "DELETE",
+        "Access-Control-Request-Headers": "authorization, sumdoor-confirm-token",
+      },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(preflight.headers.get("access-control-allow-credentials")).toBe("true");
+    expect(
+      (preflight.headers.get("access-control-allow-headers") ?? "")
+        .split(",")
+        .map((header) => header.trim()),
+    ).toContain(CONFIRM_TOKEN_HEADER);
+    expect(
+      (preflight.headers.get("access-control-allow-methods") ?? "")
+        .split(",")
+        .map((method) => method.trim()),
+    ).toContain("DELETE");
+
+    const replay = await app.request(`/v1/categories/${id}`, {
+      method: "DELETE",
+      headers: {
+        Origin: origin,
+        Authorization: `Bearer ${key}`,
+        [CONFIRM_TOKEN_HEADER]: confirmToken ?? "",
+      },
+    });
+    expect(replay.status).toBe(200);
+    expect(replay.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(replay.headers.get("access-control-allow-credentials")).toBe("true");
+    expect(await replay.json()).toEqual({ id });
+    expect((await listed(who, { seeded: false })).map((row) => row.id)).not.toContain(id);
   });
 });

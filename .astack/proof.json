@@ -80,6 +80,16 @@
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
     },
     {
+      "path": "apps/api/src/cors.test.ts",
+      "obligation": "B10-S5-CONFIRM-DOOR",
+      "modelRefs": ["DeleteNeedsToken"]
+    },
+    {
+      "path": "apps/api/src/cors.ts",
+      "obligation": "B10-S5-CONFIRM-DOOR",
+      "modelRefs": ["DeleteNeedsToken"]
+    },
+    {
       "path": "apps/api/src/logger.ts",
       "obligation": "B10-S5-CONFIRM-DOOR",
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
