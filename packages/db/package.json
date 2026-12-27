@@ -22,6 +22,7 @@
     "postgres": "catalog:"
   },
   "devDependencies": {
+    "@sumdoor/ledger": "workspace:*",
     "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "drizzle-kit": "catalog:"

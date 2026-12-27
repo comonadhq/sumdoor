@@ -88,6 +88,21 @@ async function seedTransaction(
 }
 
 describe("I1_splits_sum_to_parent", () => {
+  test("[control:B08-S5-HELD-SPLITS] a Transaction whose amount is not known takes no Split, and an empty set changes nothing", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      const held = { amountMinor: null, status: "needs_review" } as const;
+      const { transactionId } = await seedTransaction(tx, spaceId, 0, "GBP", held);
+      await expect(
+        replaceTransactionSplits(tx, spaceId, transactionId, [{ amountMinor: -1 }]),
+      ).rejects.toMatchObject({ name: "SplitsQueryError", code: "amount_not_available" });
+      expect(await replaceTransactionSplits(tx, spaceId, transactionId, [])).toEqual({
+        splits: [],
+        events: [],
+      });
+    });
+  });
+
   test("[control:B07-S6-SPLITS-I1] refuses unbalanced splits before commit, enforces currency and safe-integer sum guard, and replaces/clears balanced splits cleanly", async () => {
     await ownerHelper.withRolledBackTransaction(async (rootTx) => {
       const [globalCat] = await rootTx

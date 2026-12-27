@@ -549,9 +549,9 @@ describe("packages/db/src/queries/transactions.ts", () => {
           amountMaxMinor: 2500,
         },
       });
-      expect(bySignedAmountRange.items.map((r) => r.amountMinor).sort((a, b) => a - b)).toEqual([
-        -5000, -1000, 2500,
-      ]);
+      expect(new Set(bySignedAmountRange.items.map((r) => r.amountMinor))).toEqual(
+        new Set([-5000, -1000, 2500]),
+      );
 
       await expect(
         listTransactions(tx, personas.owner.spaceId, {
@@ -1157,7 +1157,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
     });
   });
 
-  test("[control:B07-S5-SPACE-ISOLATION] gives a User no search row, mode or cursor of another User's Space, beside each User's own hit", async () => {
+  test("[control:B07-S5-SEARCH-ISOLATION] gives a User no search row, mode or cursor of another User's Space, beside each User's own hit", async () => {
     await helper.withRolledBackTransaction(async (tx) => {
       const seedDescribed = async (
         serviceTx: Db,

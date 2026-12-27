@@ -107,6 +107,11 @@
       "control": "B08-S4-INSIGHTS-CONTRACTS",
       "kind": "shared",
       "reason": "The proof in formal/b08-net-worth links this control."
+    },
+    {
+      "control": "B08-S5-I7-QUERIES",
+      "kind": "shared",
+      "reason": "The proof in formal/b08-needs-review links this control."
     }
   ]
 }

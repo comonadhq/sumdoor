@@ -6,6 +6,7 @@
   "exports": {
     "./accounts": "./src/accounts.ts",
     "./balances": "./src/balances.ts",
+    "./balances-fixtures": "./src/balances-fixtures.ts",
     "./fingerprint": "./src/fingerprint.ts",
     "./fx": "./src/fx/index.ts",
     "./money": "./src/money/index.ts"

@@ -1030,6 +1030,44 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     expect(await content.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   });
 
+  test("a pounds Account and a euro Account made by hand, with a Valuation on the pounds one, give a partial net worth in the Base currency", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    const sheet = sheetOf(page);
+    for (const [name, currency] of [
+      ["Everyday", /\(GBP\)$/],
+      ["Holiday euros", /\(EUR\)$/],
+    ] as const) {
+      await page.goto("/accounts?sheet=account-create");
+      await sheet.getByRole("switch", { name: "Kept by hand" }).click();
+      await sheet.getByLabel("Opened on").fill("2025-10-01");
+      await createAccount(page, { name, kind: "Current account", currency });
+    }
+    await expect(netWorthOn(page)).toContainText("Not available");
+
+    await rowOf(page, "Everyday").getByTestId("account-open").click();
+    const form = sheet.locator('[data-slot="valuation-form"]');
+    await form.getByLabel("Balance at the end of the day (GBP)").fill("2,410.55");
+    await form.getByRole("button", { name: "Save Valuation" }).click();
+    await expect(form.getByRole("status")).toHaveText("Valuation saved.");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+
+    await page.goto("/accounts");
+    const figure = netWorthOn(page);
+    await expect(figure.locator('[data-slot="amount"]')).toHaveCount(1);
+    await expect(figure).toContainText("£2,410.55");
+    await expect(figure).toContainText("Partial");
+    await expect(figure.locator('[data-slot="partial-banner"]')).toHaveText(
+      "Some accounts are not in this figure, because their balance or its exchange rate is not known.",
+    );
+    await expect(rowOf(page, "Everyday")).toContainText("£2,410.55");
+    await expect(rowOf(page, "Holiday euros")).toContainText("Not available");
+    await expect(rowOf(page, "Holiday euros")).not.toContainText("0");
+  });
+
   test("an Account with no start of its history gives the undated banner, and the hatch stops at the earliest start that is set", async ({
     page,
     mintedUser,

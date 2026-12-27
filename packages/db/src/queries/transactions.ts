@@ -28,6 +28,8 @@ import {
 // Source: docs/product/blocks/B07.md Open question 39.
 export const TRANSACTIONS_LIST_DEFAULT_LIMIT = 50;
 export const TRANSACTIONS_LIST_MAX_LIMIT = 200;
+// Source: postgres 3.4.9 refuses 65,534 bind parameters, and a row binds at most 47.
+export const TRANSACTIONS_INSERT_ROWS_PER_STATEMENT = 1_000;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -690,6 +692,64 @@ export async function searchTransactions(
   }
 
   return { items: [], nextCursor: null, matchMode: null };
+}
+
+type StatedOnInsert =
+  | "spaceId"
+  | "accountId"
+  | "currency"
+  | "bookedDate"
+  | "authorizedDate"
+  | "status"
+  | "amountMinor"
+  | "fingerprint"
+  | keyof TransactionFxSnapshotValues;
+
+type NewTransactionDates =
+  | { readonly bookedDate: string; readonly authorizedDate?: string | null }
+  | { readonly bookedDate?: string | null; readonly authorizedDate: string };
+
+type NewTransactionAmount =
+  | ({
+      readonly status: TransactionStatus;
+      readonly amountMinor: number;
+      readonly fingerprint: string | null;
+    } & TransactionFxSnapshotValues)
+  | ({
+      readonly status: "needs_review";
+      readonly amountMinor: null;
+      readonly fingerprint: null;
+    } & Extract<TransactionFxSnapshotValues, { readonly baseAmountMinor: null }>);
+
+/** One row of `insertTransactions`: its amount, fingerprint and FX snapshot are stated, and a column left out takes its SQL default. */
+export type NewTransaction = Readonly<
+  Omit<typeof transactions.$inferInsert, StatedOnInsert | "effectiveDate">
+> & {
+  readonly accountId: string;
+  readonly currency: string;
+} & NewTransactionDates &
+  NewTransactionAmount;
+
+/** Inserts Transactions into one Space, all of them or none, and returns their ids in the order given. It writes no Activity, so the caller emits its own event. */
+export async function insertTransactions(
+  db: Db,
+  spaceId: string,
+  rows: readonly NewTransaction[],
+): Promise<readonly string[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const values = rows.map((row) => ({
+    ...row,
+    id: row.id ?? crypto.randomUUID(),
+    spaceId: validSpaceId,
+  }));
+  await db.transaction(async (tx) => {
+    for (let at = 0; at < values.length; at += TRANSACTIONS_INSERT_ROWS_PER_STATEMENT) {
+      await tx
+        .insert(transactions)
+        .values(values.slice(at, at + TRANSACTIONS_INSERT_ROWS_PER_STATEMENT));
+    }
+  });
+  return values.map(({ id }) => id);
 }
 
 export const TRANSACTION_UPDATE_ACTORS = ["user", "system"] as const;
@@ -1724,16 +1784,17 @@ async function updateTransactionsWhere(
           ? (validated.rawDescription ?? null)
           : row.rawDescription;
         const normalisedDescription = normaliseDescriptionForFingerprint(nextRawDescription);
-        if (normalisedDescription === "" && validFingerprint !== null) {
+        const hasFingerprint = normalisedDescription !== "" && nextAmountMinor !== null;
+        if (!hasFingerprint && validFingerprint !== null) {
           throw new TransactionsQueryError(
             "invalid_patch",
-            "transactions query: fingerprint must be null when normalised rawDescription is empty",
+            "transactions query: fingerprint must be null when normalised rawDescription is empty or amountMinor is null",
           );
         }
-        if (normalisedDescription !== "" && validFingerprint === null) {
+        if (hasFingerprint && validFingerprint === null) {
           throw new TransactionsQueryError(
             "invalid_patch",
-            "transactions query: fingerprint must be a 64-character hex SHA-256 when normalised rawDescription is non-empty",
+            "transactions query: fingerprint must be a 64-character hex SHA-256 when normalised rawDescription is non-empty and amountMinor is known",
           );
         }
         const tupleKey = `${row.accountId}\u001f${nextAmountMinor}\u001f${row.currency}\u001f${normalisedDescription === "" ? "0" : `1:${normalisedDescription}`}`;

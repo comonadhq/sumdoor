@@ -30,7 +30,7 @@ import {
 import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { emit } from "../notifications/events";
+import { emit, registerActivityEvents } from "../notifications/events";
 import { defaultActivityRegistry } from "../notifications/registry";
 import { LEDGER_LANE_A_EVENT_REGISTRATIONS } from "./events";
 
@@ -106,6 +106,11 @@ describe("apps/api/src/services/ledger/events.ts", () => {
         type: "balances_snapshotted",
         includeCorrelationIdInKey: true,
       },
+      {
+        event: "transaction.posted",
+        type: "transactions_posted",
+        includeCorrelationIdInKey: false,
+      },
     ] as const;
 
     expect(LEDGER_LANE_A_EVENT_REGISTRATIONS.map((entry) => entry.event)).toEqual(
@@ -123,6 +128,22 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       expect(laneATypes.has(expected.type)).toBe(true);
       expect(eventsMarkdown).toContain(`\`${expected.type}\``);
     }
+  });
+
+  test("[control:B08-S5-POSTED-ONCE] a second registration of transaction.posted is refused, and the first one stands", () => {
+    const registered = defaultActivityRegistry.get("transaction.posted");
+    expect(() =>
+      registerActivityEvents(
+        ["posted_again"],
+        [
+          {
+            event: "transaction.posted",
+            activities: [{ type: "posted_again", band: "audit", priority: 5 }],
+          },
+        ],
+      ),
+    ).toThrow('activity registry: event "transaction.posted" is already registered');
+    expect(defaultActivityRegistry.get("transaction.posted")).toEqual(registered);
   });
 
   test("[control:B07-S7-AUDIT-BAND-ALL-MUTATIONS] every S6 mutation returns registered events without writing activities, emits audit rows with exact undo after commit, and exempts import_batches", async () => {

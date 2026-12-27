@@ -96,7 +96,7 @@ export function atParity(baseCurrency: string, baseAmountMinor: number, fxRateDa
 export async function insertInBase(
   db: Db,
   { spaceId, accountId, currency }: Omit<MintedAccount, "userId">,
-  row: Partial<Parameters<typeof insertRow>[1]> = {},
+  row: Partial<Parameters<typeof insertRow>[1]> & { readonly amountMinor?: number } = {},
 ): Promise<string> {
   const { bookedDate = "2026-10-30", amountMinor = -1000 } = row;
   return insertRow(db, {

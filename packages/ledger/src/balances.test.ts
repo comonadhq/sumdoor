@@ -4,11 +4,13 @@ import {
   type AccountToRoll,
   flowsFactor,
   rollAccount,
+  type RolledSource,
   rollEnd,
   snapshotDate,
   snapshotKey,
   yearBefore,
 } from "./balances";
+import { BALANCE_ROLL_FIXTURES } from "./balances-fixtures";
 import { MoneyError } from "./money";
 
 const FLOWS = [
@@ -284,6 +286,53 @@ describe("the roll of one Account", () => {
     expect(derived.map(({ balanceMinor }) => Object.is(balanceMinor, -0))).toEqual([false, false]);
   });
 });
+
+describe.each(Object.values(BALANCE_ROLL_FIXTURES))(
+  "the exported fixture of the $classification Account",
+  ({ classification, dayBeforeHistory, opening, closing, flows, balances }) => {
+    const roll = (change: Partial<AccountToRoll>) =>
+      rollAccount(
+        account({ classification, historyCompleteFrom: opening.date, flows, ...change }),
+        closing.date,
+      );
+    const sourced = (source: RolledSource) =>
+      balances.map(({ date, amountMinor }) => ({ date, balanceMinor: amountMinor, source }));
+
+    test("I7_balance_roll_forward: each expected balance is that of the day before plus the factor times the flows of the day", () => {
+      const factor = classification === "liability" ? -1 : 1;
+      for (const [at, { date, amountMinor }] of balances.entries()) {
+        const before = balances[at - 1];
+        if (before === undefined) continue;
+        const flowed = flows
+          .filter((flow) => flow.date === date)
+          .reduce((sum, flow) => sum + flow.amountMinor, 0);
+        expect([date, amountMinor]).toEqual([date, before.amountMinor + factor * flowed]);
+      }
+      expect([balances[0], balances.at(-1)]).toEqual([opening, closing]);
+    });
+
+    test("I7_balance_roll_forward: the opening Valuation rolls forward to the expected balances [control:B08-S5-I7-FORWARD]", () => {
+      const [, ...derived] = sourced("derived");
+      expect(roll({ valuations: [opening] })).toEqual({
+        currentMinor: closing.amountMinor,
+        days: [
+          { date: opening.date, balanceMinor: opening.amountMinor, source: "valuation" },
+          ...derived,
+        ],
+      });
+    });
+
+    test("I7_balance_roll_forward: the closing balance derives backwards to the same balances and to no day before the history [control:B08-S5-I7-REVERSE]", () => {
+      const { currentMinor, days } = roll({ currentMinor: closing.amountMinor });
+      expect({ currentMinor, days }).toEqual({
+        currentMinor: closing.amountMinor,
+        days: sourced("reverse_derived"),
+      });
+      expect(flows.map(({ date }) => date)).toContain(dayBeforeHistory);
+      expect(days.map(({ date }) => date)).not.toContain(dayBeforeHistory);
+    });
+  },
+);
 
 describe("the date and the key of a run", () => {
   test.each([

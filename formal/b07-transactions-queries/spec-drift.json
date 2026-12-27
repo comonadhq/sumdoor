@@ -13,9 +13,20 @@
     },
     { "criterion": "B07-S5-TRANSACTIONS-GET", "controls": ["B07-S5-TRANSACTIONS-GET"] },
     { "criterion": "B07-S5-TRANSACTIONS-SEARCH", "controls": ["B07-S5-TRANSACTIONS-SEARCH"] },
-    { "criterion": "B07-S5-SPACE-ISOLATION", "controls": ["B07-S5-SPACE-ISOLATION"] },
+    { "criterion": "B07-S5-SPACE-ISOLATION", "controls": ["B07-S5-SPACE-ISOLATION", "B07-S5-SEARCH-ISOLATION"] },
     { "criterion": "B07-S5-TIMING-50K", "controls": ["B07-S5-TIMING-50K"] },
     { "criterion": "B07-S5-OWNER-HELPER", "controls": ["B07-S5-OWNER-HELPER"] }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "B07-S6-LOCKED-FIELDS-I5",
+      "kind": "shared",
+      "reason": "The proof in formal/b07-queries-part2 links this control."
+    },
+    {
+      "control": "B07-S6-TRANSACTIONS-AGGREGATE-GUARD",
+      "kind": "shared",
+      "reason": "The proof in formal/b07-queries-part2 links this control."
+    }
+  ]
 }

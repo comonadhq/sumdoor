@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { flowsFactor } from "@sumdoor/ledger/balances";
+import { BALANCE_ROLL_FIXTURES } from "@sumdoor/ledger/balances-fixtures";
 import { eq } from "drizzle-orm";
 
 import {
@@ -8,10 +10,16 @@ import {
   listAccounts,
   updateAccount,
 } from "../../src/queries/accounts";
-import { listDailyFlows } from "../../src/queries/balances";
+import {
+  listAccountBalances,
+  listAccountsOnDay,
+  listDailyFlows,
+  saveRolledBalances,
+} from "../../src/queries/balances";
 import type { Db } from "../../src/queries/db";
 import {
   getTransactionById,
+  insertTransactions,
   listTransactions,
   searchTransactions,
 } from "../../src/queries/transactions";
@@ -29,6 +37,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await helper?.close();
 });
+
+const NO_SNAPSHOT = { baseAmountMinor: null, baseCurrency: null, fxRate: null, fxRateDate: null };
 
 type StoredBalances = {
   readonly currentMinor: number | null;
@@ -166,4 +176,83 @@ describe("I7_balance_roll_forward", () => {
       ]);
     });
   });
+
+  test.each(Object.values(BALANCE_ROLL_FIXTURES))(
+    "the stored balances of the $classification Account keep their sign, roll with its stored flows and give no day before its history [control:B08-S5-I7-QUERIES]",
+    async ({ classification, dayBeforeHistory, opening, closing, flows, balances }) => {
+      await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+        const { spaceId } = personas.owner;
+        const accountId = await accountHolding(tx, classification, {
+          currentMinor: closing.amountMinor,
+          availableMinor: null,
+          creditLimitMinor: null,
+        });
+        await tx
+          .update(accounts)
+          .set({ historyCompleteFrom: opening.date })
+          .where(eq(accounts.id, accountId));
+        await insertTransactions(tx, spaceId, [
+          ...flows.map(({ date, amountMinor }) => ({
+            accountId,
+            currency: "GBP",
+            bookedDate: date,
+            status: "posted" as const,
+            amountMinor,
+            fingerprint: null,
+            ...NO_SNAPSHOT,
+          })),
+          {
+            accountId,
+            currency: "GBP",
+            bookedDate: closing.date,
+            status: "needs_review",
+            amountMinor: null,
+            fingerprint: null,
+            ...NO_SNAPSHOT,
+          },
+        ]);
+        await saveRolledBalances(
+          tx,
+          spaceId,
+          balances.map(({ date, amountMinor }) => ({
+            accountId,
+            date,
+            balanceMinor: amountMinor,
+            source: "derived" as const,
+            currency: "GBP",
+          })),
+        );
+
+        const range = { from: dayBeforeHistory, to: closing.date };
+        const read = await listAccountBalances(tx, spaceId, accountId, range);
+        expect(read.map(({ date, balanceMinor }) => ({ date, amountMinor: balanceMinor }))).toEqual(
+          [...balances],
+        );
+
+        const flowOn = new Map(
+          (await listDailyFlows(tx, spaceId, closing.date))
+            .filter((flow) => flow.accountId === accountId)
+            .map(({ date, amountMinor }) => [date, amountMinor]),
+        );
+        const rolled = read
+          .slice(0, -1)
+          .map(
+            ({ balanceMinor }, at) =>
+              balanceMinor +
+              flowsFactor(classification) * (flowOn.get(read[at + 1]?.date ?? "") ?? 0),
+          );
+        expect(rolled).toEqual(read.slice(1).map(({ balanceMinor }) => balanceMinor));
+
+        const onDay = async (date: string) =>
+          (await listAccountsOnDay(tx, spaceId, date)).find((row) => row.accountId === accountId);
+        expect(await onDay(dayBeforeHistory)).toMatchObject({
+          historyCompleteFrom: opening.date,
+          balanceMinor: null,
+          source: null,
+          hasDailyBalance: true,
+        });
+        expect(await onDay(opening.date)).toMatchObject({ balanceMinor: opening.amountMinor });
+      });
+    },
+  );
 });
