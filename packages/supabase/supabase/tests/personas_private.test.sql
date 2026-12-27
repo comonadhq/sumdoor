@@ -298,6 +298,7 @@ select results_eq(
      where p.pronamespace = 'private'::regnamespace
      order by p.proname $$,
   $$ values ('private.accounts_currency_fixed()', ''),
+            ('private.accounts_history_earlier_only()', ''),
             ('private.activities_append_only()', ''),
             ('private.broadcast_space_change()', ''),
             ('private.categories_lineage()', ''),

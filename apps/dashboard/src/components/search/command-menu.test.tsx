@@ -113,7 +113,7 @@ const PLANTED: readonly SearchRegistration[] = [
     kind: "page",
     id: "planted-page",
     block: "B09",
-    labelKey: "shell.sheets.quickSheetTitle",
+    labelKey: "shell.home.widgets.netWorth",
     component: (props) => {
       mounted.pages.push(props);
       return (
@@ -301,8 +301,8 @@ if (!IS_LIVE_CHILD) {
 
     test("opens a registered page in place of the root commands, and back returns to the root list", () => {
       const menu = openMenu();
-      menu.dispatch({ type: "query-changed", query: "quick" });
-      expect(menu.html()).toContain("Quick sheet");
+      menu.dispatch({ type: "query-changed", query: "net" });
+      expect(menu.html()).toContain("Net worth");
 
       menu.openPage("planted-page");
 
@@ -370,7 +370,7 @@ if (!IS_LIVE_CHILD) {
           kind: "page",
           id: "suspending-page",
           block: "B09",
-          labelKey: "shell.sheets.quickSheetTitle",
+          labelKey: "shell.home.widgets.netWorth",
           component: () => <p>{use(pending)}</p>,
         },
       ];
@@ -804,7 +804,7 @@ if (!IS_LIVE_CHILD) {
           kind: "page",
           id: "tracked-page",
           block: "B09",
-          labelKey: "shell.sheets.quickSheetTitle",
+          labelKey: "shell.home.widgets.netWorth",
           component: (props) => (
             <div>
               <p>Tracked page body</p>
@@ -977,7 +977,7 @@ if (!IS_LIVE_CHILD) {
           kind: "page",
           id: "autofocus-page",
           block: "B09",
-          labelKey: "shell.sheets.quickSheetTitle",
+          labelKey: "shell.home.widgets.netWorth",
           component: AutoFocusPage,
         },
       ];

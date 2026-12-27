@@ -12,7 +12,8 @@ import {
   type UpdateAccountPatch,
 } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
-import { ACCOUNT_CLASSIFICATIONS, ACCOUNT_KINDS } from "@sumdoor/db/vocabularies";
+import { ACCOUNT_CLASSIFICATIONS, ACCOUNT_KINDS, type AccountKind } from "@sumdoor/db/vocabularies";
+import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import {
   type AccountChange,
   type AccountField,
@@ -24,18 +25,20 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { DoorError } from "../../api/errors";
+import { homeCountry } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
+import { accountKindLabels } from "../platform/read-contracts";
 
-const NO_CURRENCY = "XXX";
+export const NO_CURRENCY = "XXX";
 const VISIBLE_CHARACTER = /[^\s\p{Cc}\p{Cf}\p{Cs}]/u;
 const LONE_SURROGATE = /\p{Cs}/u;
 
-const isStorableName = (name: string) =>
-  VISIBLE_CHARACTER.test(name) && !name.includes("\u0000") && !LONE_SURROGATE.test(name);
+export const isStorableText = (text: string) =>
+  VISIBLE_CHARACTER.test(text) && !text.includes("\u0000") && !LONE_SURROGATE.test(text);
 
 export const LEDGER_NAME = z
   .string()
-  .refine(isStorableName, { error: "a name is valid text with at least one visible character" });
+  .refine(isStorableText, { error: "a name is valid text with at least one visible character" });
 
 const GUID = z.guid();
 
@@ -51,14 +54,14 @@ const CURRENCY = z
 
 const FIRST_STORABLE_DATE = "0001-01-01";
 
-const DATE = z.iso
+export const LEDGER_DATE = z.iso
   .date()
   .refine((date) => date >= FIRST_STORABLE_DATE, { error: "a date starts at year 1" });
 
 const KIND = z.enum(ACCOUNT_KINDS);
 const CLASSIFICATION = z.enum(ACCOUNT_CLASSIFICATIONS);
 
-const MONEY = z.object({ amountMinor: z.int(), currency: z.string() });
+export const MONEY = z.object({ amountMinor: z.int(), currency: z.string() });
 
 type Money = z.output<typeof MONEY>;
 
@@ -96,6 +99,11 @@ export const ACCOUNTS_READ = z.object({ state: z.literal("ready"), data: z.array
 
 export const ACCOUNT_ROW = z.object({ id: ACCOUNT_ID });
 
+export const ACCOUNT_KINDS_READ = z.object({
+  state: z.literal("ready"),
+  data: z.array(z.object({ kind: KIND, name: z.string() })),
+});
+
 export const ACCOUNT_CREATE = z
   .strictObject({
     name: LEDGER_NAME,
@@ -103,7 +111,7 @@ export const ACCOUNT_CREATE = z
     currency: CURRENCY,
     classification: CLASSIFICATION.optional(),
     walletId: z.guid().nullable().optional(),
-    openedAt: DATE.nullable().optional(),
+    openedAt: LEDGER_DATE.nullable().optional(),
     manual: z.boolean().optional(),
   })
   .refine(({ kind, manual }) => kind !== "cash" || manual !== false, {
@@ -150,7 +158,7 @@ export type AccountWritten =
   | { readonly ok: true; readonly account: Account; readonly events: readonly DomainEvent[] }
   | Refused;
 
-const refused = (refusal: DoorError): Refused => ({ ok: false, refusal });
+export const refused = (refusal: DoorError): Refused => ({ ok: false, refusal });
 
 export const withNullUndo = (events: readonly DomainEvent[]): readonly DomainEvent[] =>
   events.map((event) => ({ ...event, undo: null }));
@@ -199,6 +207,37 @@ export async function readAccounts(
   spaceId: string,
 ): Promise<z.output<typeof ACCOUNTS_READ>> {
   return { state: "ready", data: (await listAccounts(db, spaceId)).map(accountOf) };
+}
+
+const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ledger" });
+
+const KIND_WORDS: Readonly<Record<AccountKind, string>> = {
+  checking: t("kind.checking"),
+  savings: t("kind.savings"),
+  credit_card: t("kind.creditCard"),
+  loan: t("kind.loan"),
+  mortgage: t("kind.mortgage"),
+  investment: t("kind.investment"),
+  crypto: t("kind.crypto"),
+  ewallet: t("kind.ewallet"),
+  cash: t("kind.cash"),
+  property: t("kind.property"),
+  vehicle: t("kind.vehicle"),
+  pension: t("kind.pension"),
+  other: t("kind.other"),
+};
+
+export async function readAccountKinds(
+  db: Db,
+  spaceId: string,
+): Promise<z.output<typeof ACCOUNT_KINDS_READ>> {
+  const country = await homeCountry(db, spaceId);
+  const stored = country === null ? [] : await accountKindLabels(db, country);
+  const names = new Map(stored.map(({ kind, labels }) => [kind, labels[SOURCE_LOCALE]]));
+  return {
+    state: "ready",
+    data: ACCOUNT_KINDS.map((kind) => ({ kind, name: names.get(kind) ?? KIND_WORDS[kind] })),
+  };
 }
 
 export async function readAccount(db: Db, spaceId: string, id: string): Promise<Account | null> {

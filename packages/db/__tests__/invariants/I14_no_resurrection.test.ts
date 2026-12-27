@@ -205,6 +205,7 @@ describe("I14_no_resurrection", () => {
       "attachments.ts: attachments",
       "splits.ts: transactionSplits",
       "tags.ts: transactionTags",
+      "valuations.ts: valuations",
     ]);
   });
 });

@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 
-select plan(21);
+select plan(22);
 
 create temporary table persona on commit drop as
   select v.who, s.id as space_id,
@@ -112,6 +112,18 @@ select is_empty(
   $$ select t.id from seeded_transactions t join seeded_accounts a on (a.id = t.account_id)
      where a.classification = 'liability' and t.amount_minor >= 0 $$,
   'no inflow lands on a liability Account'
+);
+
+select results_eq(
+  $$ select v.date, v.currency::text, v.kind, v.value_minor
+     from public.valuations v join seeded_accounts a on (a.space_id = v.space_id and a.id = v.account_id) $$,
+  $$ select a.history_complete_from, a.currency::text, 'opening_anchor',
+            (a.current_minor - sum(t.amount_minor))::bigint
+     from seeded_accounts a
+     join seeded_transactions t on (t.account_id = a.id and t.effective_date > a.history_complete_from)
+     where a.who = 'owner' and a.kind = 'checking' and a.currency = 'EUR'
+     group by a.history_complete_from, a.currency, a.current_minor $$,
+  'I7_balance_roll_forward: the one seeded Valuation is the current balance less each later flow of its Account'
 );
 
 select results_eq(

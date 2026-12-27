@@ -559,6 +559,16 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b12-base-recompute/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B08/S2 — Valuations, Account kind names and the accounts page.**
+> Source: B08/S2, #321 and `formal/b08-valuations/contract.md`.
+> `judgeValuation` maps one Account, one Valuation input and the day to its first refusal, or to null, without I/O effects.
+> `apps/api/src/services/ledger/__tests__/valuations.test.ts` is its compiled typed witness.
+> The selected model is `formal/b08-valuations/Valuations.tla` with `formal/b08-valuations/Valuations.cfg`, checking `HistoryMovesEarlierOnly`, `CurrentFollowsLatest`, `UndoKeepsAnAnchor`, and `EachWriteIsAudited`.
+> `formal/b08-valuations/spec-drift.json` links the implementation controls.
+> `undeclaredImports` of `tooling/runtime-imports.test.ts` maps one package and its module files to the ordered imports that `packages/i18n/package.json`, or the manifest of another package, does not declare. Its one effect is the file read.
+> `REPO_INVARIANT_TESTS` of `tooling/ci/select-affected.ts` is a constant list, so CI selects that test on each change.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 > **Note 2026-12-25, B12/S4 — The Doors of the FX rates.**
 > Source: B12/S4, #343 and `formal/b12-fx-doors/contract.md`.
 > `rateDaysToWrite` maps the two `Publication` values around the Easter weekend to `RateDay` lists without I/O effects.
@@ -900,6 +910,14 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > They preserve `RowsFollowSwitch`, `SnapshotMatchesRow`, `LockKeepsSnapshot`, `SwitchOnlyAtEnd`, `FailedRunStaysFailed`, and `NoLateChild`.
 > `formal/b12-base-recompute/BaseRecompute.tla`, `formal/b12-base-recompute/BaseRecompute.cfg`, and `formal/b12-base-recompute/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D2 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B08/S2 — Valuations, Account kind names and the accounts page.**
+> Source: B08/S2, #321 and `formal/b08-valuations/contract.md`.
+> `setValuation` corresponds to `SetValuation`, and preserves `HistoryMovesEarlierOnly` and `CurrentFollowsLatest`.
+> `revertValuation` corresponds to `RevertValuation`, and preserves `UndoKeepsAnAnchor`.
+> `afterMutation` corresponds to `EmitActivity`, and preserves `EachWriteIsAudited`.
+> `formal/b08-valuations/Valuations.tla`, `formal/b08-valuations/Valuations.cfg`, and `formal/b08-valuations/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
 
 > **Note 2026-12-25, B12/S4 — The Doors of the FX rates.**
 > Source: B12/S4, #343 and `formal/b12-fx-doors/contract.md`.
