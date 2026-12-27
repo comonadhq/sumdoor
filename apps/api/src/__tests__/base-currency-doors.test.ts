@@ -138,6 +138,20 @@ test.each(DOORS)(
       if (first.ok) throw new Error("Expected confirmation");
       expect(first.refusal.code).toBe("CONFIRM_REQUIRED");
       expect(first.confirmToken).toStartWith("sumdoor_cfm_");
+      if (door === "trpc") {
+        expect(JSON.parse(first.text)).toMatchObject({
+          error: {
+            json: {
+              data: {
+                code: "CONFIRM_REQUIRED",
+                reason: first.refusal.reason,
+                confirmToken: first.confirmToken,
+                expiresAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.+Z$/),
+              },
+            },
+          },
+        });
+      }
       if (door === "mcp") {
         expect(JSON.parse(first.text)).toMatchObject({ confirmationRequired: true });
       } else {

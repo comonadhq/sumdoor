@@ -1,6 +1,14 @@
 "use client";
 
 import { Button } from "@sumdoor/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@sumdoor/ui/components/dialog";
 import { Input } from "@sumdoor/ui/components/input";
 import { Label } from "@sumdoor/ui/components/label";
 import {
@@ -11,7 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@sumdoor/ui/components/select";
-import { useMutation } from "@tanstack/react-query";
+import { StatusChip } from "@sumdoor/ui/components/status-chip";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
@@ -20,34 +29,124 @@ import type {
   FormattedCurrencyOption,
 } from "../../lib/onboarding/country-suggestions";
 import { useTRPC } from "../../trpc/client";
+import { generalProfileInput, profileRefusal } from "./general-profile";
+
+type Feedback = ReturnType<typeof profileRefusal> | { kind: "saved" };
+
+function SaveFeedback({ feedback, running }: { feedback: Feedback | null; running: boolean }) {
+  const t = useTranslations("settings.general");
+  if (feedback === null || feedback.kind === "confirm") return null;
+  if (feedback.kind === "saved") {
+    return (
+      <p role="status" className="text-sm text-inflow">
+        {t("saved")}
+      </p>
+    );
+  }
+  if (feedback.kind === "recomputeOpen" && !running) return null;
+  const messages = {
+    recomputeOpen: t("recomputeOpen"),
+    saveError: t("saveError"),
+    switchUnavailable: t("switchUnavailable"),
+  };
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {messages[feedback.kind]}
+    </p>
+  );
+}
+
+function useGeneralProfile() {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const { data: profile } = useQuery(trpc.profile.get.queryOptions());
+  const current = profile?.space.baseCurrency ?? null;
+  const run = profile?.space.baseCurrencyRun;
+  const [selected, setSelected] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const confirmation = feedback?.kind === "confirm" ? feedback : null;
+  const [pending, setPending] = useState<{ to: string; previousId: string | undefined } | null>(
+    null,
+  );
+
+  // Dispatch can return before the new run exists. A previous failure can still be visible then.
+  if (pending && (run ? run.id !== pending.previousId : current === pending.to)) {
+    setPending(null);
+  }
+  const updating = run?.status === "running" ? run.to : pending?.to;
+  const failed = !updating && run?.status === "failed" ? run : null;
+  const baseCurrency = updating ? current : (selected ?? current);
+  if (updating && selected) setSelected(null);
+
+  const updateProfile = useMutation(
+    trpc.profile.update.mutationOptions({
+      onMutate: () => setFeedback(null),
+      onSuccess: (saved, input) => {
+        if (input.baseCurrency) setSelected(null);
+        if (saved.baseCurrencyRunId === null) {
+          if (input.baseCurrency) setPending(null);
+          setFeedback({ kind: "saved" });
+        }
+      },
+      onError: ({ data }, input) => {
+        if (input.baseCurrency) setPending(null);
+        const refusal = profileRefusal(data, input);
+        setFeedback(refusal);
+        if (refusal.kind === "recomputeOpen") setSelected(null);
+        if (refusal.kind === "recomputeOpen" || refusal.kind === "switchUnavailable") {
+          void queryClient.invalidateQueries({ queryKey: trpc.profile.get.queryKey() });
+        }
+      },
+    }),
+  );
+
+  const confirm = () => {
+    if (!confirmation) return;
+    setPending({ to: confirmation.to, previousId: run?.id });
+    updateProfile.mutate(confirmation.replay);
+  };
+
+  const cancel = () => {
+    setFeedback(null);
+    setSelected(null);
+  };
+
+  return {
+    profile,
+    current,
+    baseCurrency,
+    setSelected,
+    updateProfile,
+    feedback,
+    confirmation,
+    confirm,
+    cancel,
+    updating,
+    failed,
+    confirming:
+      updateProfile.isPending &&
+      pending !== null &&
+      updateProfile.variables.baseCurrency !== undefined,
+  };
+}
 
 export function SettingsGeneralForm({
-  initialFullName,
-  initialCountry,
-  initialLocale,
-  initialTimezone,
-  initialBaseCurrency,
   countries,
   currencies,
 }: {
-  readonly initialFullName: string | null;
-  readonly initialCountry: string | null;
-  readonly initialLocale: string | null;
-  readonly initialTimezone: string | null;
-  readonly initialBaseCurrency: string | null;
   readonly countries: readonly FormattedCountryOption[];
   readonly currencies: readonly FormattedCurrencyOption[];
 }) {
   const t = useTranslations("settings.general");
   const tOnboarding = useTranslations("onboarding");
-  const trpc = useTRPC();
-
-  const [fullName, setFullName] = useState(initialFullName ?? "");
-  const [homeCountry, setHomeCountry] = useState(initialCountry ?? "");
-  const [locale, setLocale] = useState(initialLocale ?? "");
-  const [timezone, setTimezone] = useState(initialTimezone ?? "");
-  const [baseCurrency, setBaseCurrency] = useState(initialBaseCurrency ?? "");
-  const [feedback, setFeedback] = useState<"saved" | "error" | null>(null);
+  const { profile, current, updateProfile, feedback, ...currencyChange } = useGeneralProfile();
+  const { baseCurrency, updating, failed, confirmation } = currencyChange;
+  const [fullName, setFullName] = useState(profile?.fullName ?? "");
+  const [homeCountry, setHomeCountry] = useState(profile?.space.homeCountry ?? "");
+  const [locale, setLocale] = useState(profile?.locale ?? "");
+  const [timezone, setTimezone] = useState(profile?.timezone ?? "");
+  const currencyName = (code: string) =>
+    currencies.find((option) => option.code === code)?.displayName ?? code;
 
   const countryItems = useMemo(
     () => countries.map((country) => ({ value: country.code, label: country.displayName })),
@@ -62,23 +161,20 @@ export function SettingsGeneralForm({
     [currencies],
   );
 
-  const updateProfile = useMutation(trpc.profile.update.mutationOptions());
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setFeedback(null);
-    try {
-      await updateProfile.mutateAsync({
-        ...(fullName.trim() !== "" ? { fullName: fullName.trim() } : {}),
-        ...(homeCountry !== "" ? { homeCountry } : {}),
-        ...(locale.trim() !== "" ? { locale: locale.trim() } : {}),
-        ...(timezone.trim() !== "" ? { timezone: timezone.trim() } : {}),
-        ...(baseCurrency !== "" ? { baseCurrency } : {}),
-      });
-      setFeedback("saved");
-    } catch {
-      setFeedback("error");
-    }
+    updateProfile.mutate(
+      generalProfileInput(
+        {
+          fullName,
+          homeCountry,
+          locale,
+          timezone,
+          baseCurrency: baseCurrency ?? "",
+        },
+        current,
+      ),
+    );
   };
 
   return (
@@ -147,15 +243,19 @@ export function SettingsGeneralForm({
         <div className="space-y-1.5">
           <Select
             items={currencyItems}
-            value={baseCurrency === "" ? null : baseCurrency}
+            value={baseCurrency}
+            disabled={updating !== undefined || updateProfile.isPending}
             onValueChange={(next) => {
-              if (next !== null) setBaseCurrency(next);
+              if (next !== null) currencyChange.setSelected(next === current ? null : next);
             }}
             placeholder={tOnboarding("baseCurrency.currencyPlaceholder")}
           >
             <SelectLabel>{t("baseCurrencyLabel")}</SelectLabel>
-            <SelectTrigger id="settings-base-currency" className="w-full">
-              <SelectValue />
+            <SelectTrigger
+              id="settings-base-currency"
+              className="w-full disabled:opacity-100 data-disabled:opacity-100"
+            >
+              <SelectValue className={updating ? "text-muted-foreground" : ""} />
             </SelectTrigger>
             <SelectContent>
               {currencies.map((currency) => (
@@ -165,25 +265,80 @@ export function SettingsGeneralForm({
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">{t("baseCurrencyLocked")}</p>
+          {updating ? (
+            <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
+              <StatusChip variant="info" word={t("updating")} />
+              <span>
+                {currencyChange.confirming
+                  ? t("confirming")
+                  : t("updatingMessage", { currency: currencyName(updating) })}
+              </span>
+            </div>
+          ) : failed && current ? (
+            <div className="space-y-2">
+              <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+                <StatusChip variant="danger" word={t("failed")} />
+                <span>{t("failedMessage", { currency: currencyName(failed.to) })}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-9 max-w-full whitespace-normal"
+                  disabled={updateProfile.isPending}
+                  onClick={() => updateProfile.mutate({ baseCurrency: failed.to })}
+                >
+                  {t("retryCurrency", { currency: currencyName(failed.to) })}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-9 max-w-full whitespace-normal"
+                  disabled={updateProfile.isPending}
+                  onClick={() => updateProfile.mutate({ baseCurrency: current })}
+                >
+                  {t("keepCurrency", { currency: currencyName(current) })}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("baseCurrencyHelp")}</p>
+          )}
         </div>
       </div>
 
-      {feedback === "saved" ? (
-        <p role="status" className="text-sm text-inflow">
-          {t("saved")}
-        </p>
-      ) : feedback === "error" ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t("saveError")}
-        </p>
-      ) : null}
+      <SaveFeedback feedback={feedback} running={updating !== undefined} />
 
       <div className="flex justify-end">
         <Button type="submit" disabled={updateProfile.isPending}>
           {updateProfile.isPending ? t("saving") : t("save")}
         </Button>
       </div>
+      <Dialog
+        open={confirmation !== null}
+        onOpenChange={(open) => {
+          if (!open) currencyChange.cancel();
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="pr-6">{t("confirmTitle")}</DialogTitle>
+            <DialogDescription>{confirmation?.effect}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={currencyChange.cancel}>
+              {t("cancel")}
+            </Button>
+            <Button
+              type="button"
+              onClick={currencyChange.confirm}
+              disabled={updateProfile.isPending}
+            >
+              {t("confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }
