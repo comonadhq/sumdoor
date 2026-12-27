@@ -233,7 +233,7 @@ export const transactionsRouter = router({
     .meta({
       rest: {
         method: "POST",
-        path: "/transactions/{transactionId}/attach",
+        path: "/transactions/{id}/attach",
         summary: "Attach an uploaded file to a Transaction",
       },
       mcp: {

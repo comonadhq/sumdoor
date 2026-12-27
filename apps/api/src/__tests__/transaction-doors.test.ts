@@ -3023,7 +3023,7 @@ describe("B09/S5", () => {
           },
         ],
         ["transactions.split", { id: ids.pending, splits: [] }],
-        ["transactions.attach", { transactionId: ids.pending, uploadPath: "x" }],
+        ["transactions.attach", { id: ids.pending, uploadPath: "x" }],
         ["transactions.detach", { id: ids.pending, attachmentId: crypto.randomUUID() }],
       ] as const) {
         for (const door of DOORS) {

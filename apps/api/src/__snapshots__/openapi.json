@@ -8247,14 +8247,14 @@
         }
       }
     },
-    "/v1/transactions/{transactionId}/attach": {
+    "/v1/transactions/{id}/attach": {
       "post": {
         "operationId": "transactions.attach",
         "summary": "Attach an uploaded file to a Transaction",
         "x-sumdoor-scope": "transactions.write",
         "parameters": [
           {
-            "name": "transactionId",
+            "name": "id",
             "in": "path",
             "required": true,
             "schema": {

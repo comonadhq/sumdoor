@@ -14,7 +14,7 @@ import { refused } from "./accounts";
 import { checkAttachment, MAX_ATTACHMENT_BYTES } from "./attachment-file";
 
 export const TRANSACTIONS_ATTACH = z.strictObject({
-  transactionId: z.guid(),
+  id: z.guid(),
   uploadPath: z.string(),
   kind: z.enum(ATTACHMENT_KINDS).default("receipt"),
 });
@@ -84,7 +84,7 @@ function attachmentStorage() {
 export async function attachTransaction(
   db: Db,
   spaceId: string,
-  { transactionId, uploadPath, kind }: z.output<typeof TRANSACTIONS_ATTACH>,
+  { id: transactionId, uploadPath, kind }: z.output<typeof TRANSACTIONS_ATTACH>,
   onAfterCommit: OnAfterCommit,
 ) {
   const invalidPath = refused({

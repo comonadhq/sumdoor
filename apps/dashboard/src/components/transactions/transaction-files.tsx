@@ -81,7 +81,7 @@ export function TransactionFiles({ transaction }: { readonly transaction: Transa
       if (signed.error) throw signed.error;
       const written = await storage.uploadToSignedUrl(uploadPath, signed.data.token, file);
       if (written.error) throw written.error;
-      await attach.mutateAsync({ transactionId: id, uploadPath });
+      await attach.mutateAsync({ id, uploadPath });
     } catch {
       setFailed(true);
     } finally {

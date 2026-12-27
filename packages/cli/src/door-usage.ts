@@ -253,7 +253,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     {
       description: "Attach an uploaded file to a Transaction",
       flags: flagsOf({
-        transactionId: textFlag("Transaction id"),
+        id: textFlag("Transaction id"),
         uploadPath: textFlag("Vault upload path"),
         kind: textFlag("receipt, invoice or statement"),
       }),

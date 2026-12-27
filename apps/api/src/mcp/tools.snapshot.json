@@ -1336,7 +1336,7 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "transactionId": {
+        "id": {
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
@@ -1350,7 +1350,7 @@
           "enum": ["receipt", "invoice", "statement"]
         }
       },
-      "required": ["transactionId", "uploadPath"],
+      "required": ["id", "uploadPath"],
       "additionalProperties": false
     },
     "annotations": {

@@ -90,7 +90,7 @@ const attach = (uploadPath: string, patch: Record<string, unknown> = {}) =>
   doors.call("rest", {
     procedure: "transactions.attach",
     bearer,
-    input: { transactionId, uploadPath, ...patch },
+    input: { id: transactionId, uploadPath, ...patch },
     requestId: requestId(),
   });
 const audit = () =>
@@ -246,7 +246,7 @@ test("[control:B09-S5-REJECT] invalid files are removed, foreign and unrelated p
     status: 400,
     refusal: { code: "BAD_REQUEST" },
   });
-  expect(await attach(good, { transactionId: crypto.randomUUID() })).toMatchObject({
+  expect(await attach(good, { id: crypto.randomUUID() })).toMatchObject({
     status: 404,
     refusal: { code: "NOT_FOUND" },
   });
@@ -331,7 +331,7 @@ test("[control:B09-S5-FILES] each Door can attach and confirm removal", async ()
         await doors.call(door, {
           procedure: "transactions.attach",
           bearer,
-          input: { transactionId, uploadPath, kind },
+          input: { id: transactionId, uploadPath, kind },
           requestId: requestId(),
         }),
       ),

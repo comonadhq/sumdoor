@@ -179,7 +179,7 @@ export const CLI_COMMANDS = [
     operationId: "transactions.attach",
     command: "tx attach",
     method: "POST",
-    path: "/transactions/{transactionId}/attach",
+    path: "/transactions/{id}/attach",
     scope: "transactions.write",
   },
   {
