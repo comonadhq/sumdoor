@@ -1,228 +1,223 @@
 {
   "version": 1,
-  "change": "S0 Remove the market literals and keep the baseline empty (#546)",
-  "base": "7820a065a6b7b3cb68d741e0ead45c34db7de7ec",
+  "change": "S0 enforce the owners of tables and queries in API services (#551)",
+  "base": "e91d95bb8983625c25975d98f4e87a65b14fedb5",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "RefusesPaddedDate", "RequiresEmptyBaseline", "AllowsClean"]
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["AllowsClean"]
+      "path": "apps/api/src/services/access/oauth.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
+      "path": "apps/api/src/services/access/profile.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/sign-in.ts",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
+      "path": "apps/api/src/services/access/read-contracts.test.ts",
+      "obligation": "S551-SPACE",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "S551-SPACE",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/dashboard/src/components/design-system/gallery-client.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
+      "path": "apps/api/src/services/enrichment/categories.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/dashboard/src/components/design-system/table-demo.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
+      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/docs/package.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/docs/src/app/layout.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "S551-SPACE",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/website/package.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
+      "path": "apps/api/src/services/platform/read-contracts.test.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/website/src/app/layout.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
+      "path": "apps/api/src/services/platform/read-contracts.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "RefusesPaddedDate", "RequiresEmptyBaseline", "AllowsClean"]
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/b10-market-seeds/spec-drift.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "RefusesPaddedDate", "RequiresEmptyBaseline", "AllowsClean"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/s0-546-market-defaults/MarketDefaults.cfg",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "RefusesPaddedDate", "RequiresEmptyBaseline", "AllowsClean"]
+      "path": "formal/s0-551-db-context-boundaries/DatabaseImports.cfg",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/s0-546-market-defaults/MarketDefaults.tla",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "RefusesPaddedDate", "RequiresEmptyBaseline", "AllowsClean"]
+      "path": "formal/s0-551-db-context-boundaries/DatabaseImports.tla",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/s0-546-market-defaults/MarketDefaultsNegative.cfg",
-      "obligation": "S546-DATE",
-      "modelRefs": ["RefusesPaddedDate"]
+      "path": "formal/s0-551-db-context-boundaries/DatabaseImportsNegative.cfg",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/s0-546-market-defaults/contract.md",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "RefusesPaddedDate", "RequiresEmptyBaseline", "AllowsClean"]
+      "path": "formal/s0-551-db-context-boundaries/contract.md",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/s0-546-market-defaults/spec-drift.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "RefusesPaddedDate", "RequiresEmptyBaseline", "AllowsClean"]
+      "path": "formal/s0-551-db-context-boundaries/spec-drift.json",
+      "obligation": "S551-MAP",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "packages/email/package.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/email/src/components/layout.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/i18n/src/cldr.ts",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/supabase/package.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/owner-market.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/supabase/supabase/templates/email_change.html",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/supabase/supabase/templates/magic_link.html",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/supabase/supabase/templates/reauthentication.html",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/ui/package.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/ui/src/charts/chart-shell.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/ui/src/stories/amount.stories.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/ui/src/stories/chart-shell.stories.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "packages/ui/src/stories/read.stories.tsx",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "tooling/forecast.test.ts",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "tooling/forecast.ts",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "tooling/forecast/calendar.ts",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "tooling/market-defaults.baseline.txt",
-      "obligation": "S546-BASELINE",
-      "modelRefs": ["RequiresEmptyBaseline"]
-    },
-    {
-      "path": "tooling/market-defaults.test.ts",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "RefusesPaddedDate", "RequiresEmptyBaseline", "AllowsClean"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["RefusesLiterals", "AllowsClean"]
-    },
-    {
-      "path": "tooling/scripts/production-migrate.test.ts",
-      "obligation": "S546-SCAN",
-      "modelRefs": ["AllowsClean"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/market-defaults.test.ts",
-      "symbol": "violations"
+      "path": "tooling/boundaries.test.ts",
+      "symbol": "judgeServiceImport"
     },
-    "terms": ["Market", "Base currency", "Tax year"],
+    "terms": ["Gate run", "Space", "Account", "Activity"],
     "invariants": [
       {
-        "name": "RefusesLiterals",
-        "modelRef": "RefusesLiterals"
+        "name": "MappedOnly",
+        "modelRef": "MappedOnly"
       },
       {
-        "name": "RefusesPaddedDate",
-        "modelRef": "RefusesPaddedDate"
+        "name": "ForeignReadsRefused",
+        "modelRef": "ForeignReadsRefused"
       },
       {
-        "name": "RequiresEmptyBaseline",
-        "modelRef": "RequiresEmptyBaseline"
+        "name": "ContractsAdmitted",
+        "modelRef": "ContractsAdmitted"
       },
       {
-        "name": "AllowsClean",
-        "modelRef": "AllowsClean"
+        "name": "OwnerAndSharedAdmitted",
+        "modelRef": "OwnerAndSharedAdmitted"
       }
     ],
     "adrs": [
@@ -232,8 +227,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-546-market-defaults/spec-drift.json",
-      "criteria": ["S546-SCAN", "S546-DATE", "S546-BASELINE"]
+      "matrix": "formal/s0-551-db-context-boundaries/spec-drift.json",
+      "criteria": ["S551-MAP", "S551-IMPORTS", "S551-CONTRACT", "S551-SPACE"]
     }
   },
   "category": {
@@ -242,152 +237,146 @@
     },
     "objects": [
       {
-        "name": "Source",
+        "name": "ServiceImport",
         "link": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "literalsIn"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "ServiceImport"
         }
       },
       {
-        "name": "Matches",
+        "name": "ServiceImportVerdict",
         "link": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "literalsIn"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "ServiceImportVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "literalsIn",
-        "from": "Source",
-        "to": "Matches",
+        "name": "judgeServiceImport",
+        "from": "ServiceImport",
+        "to": "ServiceImportVerdict",
+        "effects": [],
         "link": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "literalsIn"
-        },
-        "effects": []
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
+        }
       }
     ],
     "composites": [],
-    "equality": "Two match lists have the same length and the same strings in the same order.",
+    "equality": "The same import has the same verdict, crossing and diagnostic under the same ownership map.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The literal scan defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The literal scan defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The literal scan defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The literal scan defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The literal scan defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The literal scan defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The literal scan defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The literal scan defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/market-defaults.test.ts"
+    "typedWitness": "tooling/boundaries.test.ts"
   },
   "abstraction": {
-    "hides": "The scan turns a file into the market literals that it contains.",
+    "hides": "The scanner maps names, paths and aliases to the owner of a table or query module before it asks for a verdict.",
     "callersKnow": [
-      "The gate checks tracked and new files in the three source roots.",
-      "The baseline must be empty even when its lines match the scan."
+      "Each import has a source file and a target. The database target carries the name and owner.",
+      "The gate reports a breach with its source file. A published service contract can cross contexts.",
+      "A missing owner or a hidden database name fails the gate."
     ],
-    "deletionTest": "Without the scan, each caller would have to repeat the rules for quotes and the preceding digit.",
+    "deletionTest": "Without this check a service can bypass a published read contract with a direct table or query import.",
     "alternatives": [
       {
-        "name": "Reject all preceding digits",
-        "rejectedBecause": "A leading zero then hides the start of the tax year."
+        "name": "Check only paths between services",
+        "rejectedBecause": "The database package exposes tables and queries outside the service directories."
       },
       {
-        "name": "Match findings to a list of allowed paths",
-        "rejectedBecause": "A new line could allow the same defect to return."
+        "name": "Allow all global tables",
+        "rejectedBecause": "A global write rule cannot grant direct access to FX rates or Categories."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "scanned"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
         },
-        "modelAction": "Check"
-      },
-      {
-        "concrete": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "literalsIn"
-        },
-        "modelAction": "Check"
-      },
-      {
-        "concrete": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "violations"
-        },
-        "modelAction": "Check"
+        "modelAction": "Decide"
       }
     ],
     "omitted": [
-      "Git supplies the paths and the file system supplies the contents. The tests check both against a temporary repository."
+      "Inventory tests cover table and query ownership.",
+      "S551-LOADERS checks CommonJS module.require calls, indirect loaders and reads of import.meta across JavaScript and TypeScript services.",
+      "S551-LOADERS distinguishes local bindings from top-level var declarations and conditional functions that can leave loader names intact.",
+      "S551-LOADERS rejects reads of the CommonJS wrapper arguments through top-level code and arrows. Functions and methods retain their own arguments.",
+      "S551-ASSIGNMENTS checks compound reads and assignments to external bindings.",
+      "S551-SCOPES checks which names are visible in generic constraints, defaults, signatures and function bodies.",
+      "S551-PATHS checks query strings, fragments, file URLs and symbolic links to source files and directories.",
+      "Service tests exercise the transaction role and the visibility of the Space owner."
     ]
   },
   "model": {
-    "module": "formal/s0-546-market-defaults/MarketDefaults.tla",
-    "config": "formal/s0-546-market-defaults/MarketDefaults.cfg",
+    "module": "formal/s0-551-db-context-boundaries/DatabaseImports.tla",
+    "config": "formal/s0-551-db-context-boundaries/DatabaseImports.cfg",
     "dependencies": [],
     "bounds": [
-      "One path from three path classes, one of nine text samples and one of three baseline states."
+      "Two representative contexts, four table names, three query modules and three service paths. Each run judges one import."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "RefusesLiterals",
-      "RefusesPaddedDate",
-      "RequiresEmptyBaseline",
-      "AllowsClean"
+      "MappedOnly",
+      "ForeignReadsRefused",
+      "ContractsAdmitted",
+      "OwnerAndSharedAdmitted"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-546-market-defaults/MarketDefaults.tla",
-    "action": "Check",
-    "original": "  /\\ LET padded == MatchPadded /\\ text = \"06 April\"",
-    "replacement": "  /\\ LET padded == FALSE /\\ text = \"06 April\"",
-    "defect": "The scan accepts the start of the tax year when the day has a leading zero.",
+    "file": "formal/s0-551-db-context-boundaries/DatabaseImports.tla",
+    "action": "Decide",
+    "original": "\\/ AllowForeign)",
+    "replacement": "\\/ TRUE)",
+    "defect": "A service can import a foreign table or query module directly.",
     "expect": {
       "kind": "invariant",
-      "name": "RefusesPaddedDate"
+      "name": "ForeignReadsRefused"
     }
   },
   "limits": [
-    "The model groups all quote styles by value. The tests check each quote style and the actual path patterns.",
-    "The model checks the gate verdict. It does not render charts, deliver mail or run an MCP client."
+    "The model starts with a classified import. Tests cover the parser and the concrete ownership map.",
+    "The gate examines imports. It cannot infer table use from raw SQL or prove database permissions."
   ]
 }

@@ -1,9 +1,10 @@
 import type { Db } from "@sumdoor/db/queries/db";
-import type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
-import { activities, spaces } from "@sumdoor/db/schema";
+import { activities } from "@sumdoor/db/schema";
 import type { ActivityBand, ActivityDoor } from "@sumdoor/db/vocabularies";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
+import { spaceOwnerId } from "../access/read-contracts";
+import type { DomainEvent, JsonObject } from "../ledger/events";
 import {
   type ActivitySpec,
   type AuditPriority,
@@ -168,12 +169,8 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
   }
   const groupId = normalizeOptionalGroupId(input.groupId);
 
-  const [space] = await db
-    .select({ ownerId: spaces.ownerId })
-    .from(spaces)
-    .where(eq(spaces.id, input.spaceId))
-    .limit(1);
-  if (space === undefined) {
+  const ownerId = await spaceOwnerId(db, input.spaceId);
+  if (ownerId === null) {
     throw new SpaceAccessError(input.spaceId);
   }
 
@@ -193,7 +190,7 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
       groupId,
       dedupKey: input.dedupKey,
       correlationId: input.correlationId,
-      userId: space.ownerId,
+      userId: ownerId,
     })
     .onConflictDoNothing({
       target: [activities.spaceId, activities.type, activities.dedupKey],
