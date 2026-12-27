@@ -1153,6 +1153,27 @@ describe("transactions.updateBulk, transactions.exclude, and transactions.delete
         state: "empty",
       });
 
+      const mixed = await doors.call("rest", {
+        bearer: writeKey,
+        procedure: "transactions.updateBulk",
+        requestId: "mixed-removal",
+        input: { ids: [rowOutflow, rowInflow], removeTags: ["BrandNewTag"] },
+      });
+      expect(dataOf(mixed)).toEqual({ updatedIds: [rowInflow], count: 1 });
+      const mixedAudit = (await spaceActivities(person.spaceId, ["transaction_updated"])).filter(
+        (row) => row.correlationId === "mixed-removal",
+      );
+      expect(mixedAudit).toHaveLength(2);
+      expect(
+        mixedAudit.find((row) => row.dedupKey === `${rowOutflow}:mixed-removal`)?.undo,
+      ).toBeNull();
+      expect(
+        mixedAudit.find((row) => row.dedupKey === `${rowInflow}:mixed-removal`)?.undo,
+      ).toMatchObject({
+        op: "transaction.revert",
+        tags: { op: "attach" },
+      });
+
       // Refusals: foreign/missing Category 400 byte-identical, foreign/missing Transaction 403 byte-identical, 201 ceiling 400, pat-read 403 SCOPE_REQUIRED, 0 Activities
       const actCountBeforeRefusals = (await spaceActivities(person.spaceId)).length;
       const missingCatId = crypto.randomUUID();
@@ -1219,6 +1240,100 @@ describe("transactions.updateBulk, transactions.exclude, and transactions.delete
     } finally {
       await person.user.drop();
       await otherPerson.user.drop();
+    }
+  });
+
+  test.each(["removeTags", "addTags", "categoryId"] as const)(
+    "audits a bulk no-op for %s once per Transaction without offering an inverse",
+    async (field) => {
+      const person = await doors.mintPerson("tx-bulk-noop", HOME);
+      try {
+        const bearer = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+        const procedure = "transactions.updateBulk";
+        const accId = await insertAccount(person, "2026-01-01");
+        const first = crypto.randomUUID();
+        const second = crypto.randomUUID();
+        const selected = [first, second];
+        await inService((db) =>
+          insertTransactions(db, person.spaceId, [
+            posted(accId, first, -100),
+            posted(accId, second, -200),
+          ]),
+        );
+        const edits = { categoryId: groceries, addTags: ["Attached"] };
+        const setup = await doors.call("rest", {
+          bearer,
+          procedure,
+          input: { ids: selected, ...edits },
+        });
+        expect(dataOf(setup)).toEqual({ updatedIds: selected, count: 2 });
+        const readRows = () =>
+          inService((db) =>
+            Promise.all(selected.map((id) => getTransactionById(db, person.spaceId, id))),
+          );
+        const before = await readRows();
+        const requestId = "bulk-noop";
+        const values = { ...edits, removeTags: ["Absent"] };
+        const result = await doors.call("rest", {
+          bearer,
+          procedure,
+          requestId,
+          input: { ids: [...selected, first.toUpperCase()], [field]: values[field] },
+        });
+        expect(dataOf(result)).toEqual({ updatedIds: [], count: 0 });
+        expect(await readRows()).toEqual(before);
+        expect(await readTagsOn("rest", bearer, { search: "Absent" })).toEqual({ state: "empty" });
+        const audit = (await spaceActivities(person.spaceId)).filter(
+          (row) => row.correlationId === requestId,
+        );
+        expect(audit).toHaveLength(2);
+        for (const transactionId of selected) {
+          expect(
+            audit.find((row) => row.dedupKey === `${transactionId}:${requestId}`),
+          ).toMatchObject({
+            type: "transaction_updated",
+            band: "audit",
+            actorKind: "agent",
+            actorId: person.user.id,
+            door: "rest",
+            payload: { transactionId, diff: [], lockedFields: ["category_id"] },
+            undo: null,
+          });
+        }
+      } finally {
+        await person.user.drop();
+      }
+    },
+  );
+
+  test("refuses a bulk no-op with a missing, foreign or removed Transaction before audit", async () => {
+    const person = await doors.mintPerson("tx-bulk-refusal", HOME);
+    try {
+      const bearer = await doors.mintKey(person, ["transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const visible = crypto.randomUUID();
+      const removed = crypto.randomUUID();
+      await inService((db) =>
+        insertTransactions(db, person.spaceId, [
+          posted(accId, visible, -100),
+          { ...posted(accId, removed, -200), removedAt: "2026-06-11T00:00:00Z" },
+        ]),
+      );
+      const before = await spaceActivities(person.spaceId);
+      const answers = [];
+      for (const id of [crypto.randomUUID(), ids.foreign, removed]) {
+        const refused = await doors.call("rest", {
+          bearer,
+          procedure: "transactions.updateBulk",
+          input: { ids: [visible, id], removeTags: ["Absent"] },
+        });
+        expect(refused).toMatchObject({ ok: false, status: 403, refusal: { code: "FORBIDDEN" } });
+        answers.push(stripRequestId(refused));
+      }
+      expect(new Set(answers).size).toBe(1);
+      expect(await spaceActivities(person.spaceId)).toEqual(before);
+    } finally {
+      await person.user.drop();
     }
   });
 

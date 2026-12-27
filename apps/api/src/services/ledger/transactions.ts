@@ -532,7 +532,17 @@ export async function updateTransactionsBulk(
     }
   }
 
-  const events = joinTransactionUpdatedEvents(rawEvents);
+  const events = [...joinTransactionUpdatedEvents(rawEvents)];
+  // B09 requires one audit row per selection. Only real diffs participate in the reversible join.
+  for (const { id, lockedFields } of locked.rows) {
+    if (changedIds.has(id)) continue;
+    events.push({
+      event: "transaction.updated",
+      keyParts: [id],
+      payload: { transactionId: id, diff: [], lockedFields },
+      undo: null,
+    });
+  }
   const updatedIds = uniqueIds.filter((id) => changedIds.has(id));
   return { ok: true, result: { updatedIds, count: updatedIds.length }, events };
 }
