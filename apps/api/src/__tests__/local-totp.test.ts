@@ -41,6 +41,12 @@ test("[control:T45-code] RFC 6238 SHA-1 vectors give six digits including leadin
   expect(generateTotpCode(secret, 1_111_111_109_000)).toBe("081804");
 });
 
+test("[control:T45-padding] Base32 padding cannot replace the secret or separate its digits", () => {
+  expect(generateTotpCode("MZXW6===", 59_000)).toBe("398408");
+  expect(() => generateTotpCode("======", 59_000)).toThrow("Invalid Base32 TOTP secret");
+  expect(() => generateTotpCode("MZ=XW6", 59_000)).toThrow("Invalid Base32 TOTP secret");
+});
+
 test("[control:T45-admin] governance refuses a Platform Admin at AAL1 and admits their verified AAL2 session", async () => {
   await withLocalTotpUser("governance", async ({ id, token, enrolTotp }) => {
     expect(decodeJwt(token)).toMatchObject({ sub: id, aal: "aal1" });
