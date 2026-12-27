@@ -1,5 +1,11 @@
 import { logger } from "@trigger.dev/sdk";
 
+// Node omits UTC from its list. Bun includes Etc/GMT offsets that Trigger rejects.
+const SUPPORTED_TRIGGER_TIMEZONES: ReadonlySet<string> = new Set([
+  "UTC",
+  ...Intl.supportedValuesOf("timeZone").filter((zone) => !zone.startsWith("Etc/")),
+]);
+
 export type CronEnv = Readonly<Record<string, string | undefined>>;
 
 export type SkippedCronOutput<Id extends string> = {
@@ -39,10 +45,11 @@ export function gatedCron<
 ): Omit<Config, "run"> & {
   readonly run: (payload: Payload, params: Context) => Promise<Output | SkippedCronOutput<Id>>;
 } {
-  const timezone = typeof config.cron === "object" ? config.cron.timezone : undefined;
-  if (timezone?.startsWith("Etc/")) {
+  const timezone =
+    config.cron !== null && typeof config.cron === "object" ? config.cron.timezone : undefined;
+  if (timezone !== undefined && !SUPPORTED_TRIGGER_TIMEZONES.has(timezone)) {
     throw new Error(
-      `${config.id} uses an unsupported Trigger timezone ${timezone}. Use UTC or a supported region.`,
+      `${config.id} uses an unsupported Trigger timezone ${JSON.stringify(timezone)}. Use UTC or a supported region.`,
     );
   }
   const readEnv = options?.readEnv ?? (() => process.env);

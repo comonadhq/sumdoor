@@ -17,14 +17,44 @@ function listTsFiles(dir: string): string[] {
 }
 
 describe("[control:B04-JOBS-CRON] gatedCron (ADR 0005 D4)", () => {
-  test.each(["Etc/UTC", "Etc/GMT"])("rejects %s at schedule registration", (timezone) => {
-    expect(() =>
-      gatedCron({
-        id: "fx.daily",
-        cron: { pattern: "30 17 * * *", timezone },
-        run: async () => {},
-      }),
-    ).toThrow(`${timezone}. Use UTC`);
+  const task = { id: "fx.daily", run: async () => {} };
+  const pattern = "15 0 * * *";
+
+  test.each([
+    { pattern, timezone: "UTC" },
+    { pattern, timezone: "Europe/Berlin" },
+    { pattern },
+    pattern,
+  ])("preserves %p at schedule registration", (cron) => {
+    expect(gatedCron({ ...task, cron }).cron).toEqual(cron);
+  });
+
+  test("accepts a task without a cron", () => {
+    expect(gatedCron(task)).not.toHaveProperty("cron");
+  });
+
+  test.each([
+    "Etc/UTC",
+    "Etc/GMT",
+    "Etc/GMT+0",
+    "Etc/GMT+1",
+    "Etc/Universal",
+    "etc/utc",
+    "utc",
+    " UTC ",
+    " Etc/UTC",
+    "",
+    "   ",
+    "GMT",
+    "GMT0",
+    "CET",
+    "US/Eastern",
+    "Europe/Berln",
+    "Invalid/Zone",
+  ])('rejects "%s" at schedule registration', (timezone) => {
+    expect(() => gatedCron({ ...task, cron: { pattern, timezone } })).toThrow(
+      `fx.daily uses an unsupported Trigger timezone "${timezone}". Use UTC or a supported region.`,
+    );
   });
 
   test.each([
