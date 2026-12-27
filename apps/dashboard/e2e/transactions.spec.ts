@@ -851,6 +851,41 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "UNDATED ROW")).toBeVisible();
   });
 
+  test("pressing Back clears the Period end date input so picking the same date again applies the filter", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [
+      { raw: "AUGUST GROCER", amount: -1200, date: "2026-08-15" },
+      { raw: "OCTOBER RENT", amount: -95000, date: "2026-10-05" },
+    ]);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions?from=2026-08-01");
+    await expect(rowsOn(page)).toHaveCount(2);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    await page.locator('[data-filter-trigger="period"]').click();
+    await page.getByLabel("To date").fill("2026-08-31");
+    await expect(page).toHaveURL(/from=2026-08-01&to=2026-08-31/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "AUGUST GROCER")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.goBack();
+    await expect(page).toHaveURL(/from=2026-08-01$/);
+    await expect(rowsOn(page)).toHaveCount(2);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    await page.locator('[data-filter-trigger="period"]').click();
+    await expect(page.getByLabel("From date")).toHaveValue("2026-08-01");
+    await expect(page.getByLabel("To date")).toHaveValue("");
+
+    await page.getByLabel("To date").fill("2026-08-31");
+    await expect(page).toHaveURL(/from=2026-08-01&to=2026-08-31/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "AUGUST GROCER")).toBeVisible();
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing in the rows, the cards, chips, search, partial and empty states in ${theme}`, async ({
       page,

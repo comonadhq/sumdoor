@@ -239,16 +239,18 @@ function FilterMenu({
   title,
   count,
   open,
+  onOpenChange,
   children,
 }: {
   readonly filterKey: string;
   readonly title: string;
   readonly count: number;
   readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
   readonly children: ReactNode;
 }) {
   return (
-    <Popover open={open}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
         data-filter-trigger={filterKey}
         className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -278,20 +280,55 @@ function removeValue<T extends string>(current: readonly T[] | null, value: T): 
   return next.length === 0 ? null : next;
 }
 
-export type PeriodDraft = {
-  readonly from: string;
-  readonly to: string;
+export type PeriodCommitted = {
+  readonly from: string | null;
+  readonly to: string | null;
 };
+
+export type PeriodDraft = {
+  readonly from: string | null;
+  readonly to: string | null;
+};
+
+export type PeriodDraftState = {
+  readonly key: string;
+  readonly draft: PeriodDraft;
+} | null;
 
 export type PeriodPatch = {
   readonly from?: string | null;
   readonly to?: string | null;
 };
 
-export function sanitizePeriod(
-  from: string | null,
-  to: string | null,
-): { readonly from: string | null; readonly to: string | null } {
+export const EMPTY_PERIOD_DRAFT: PeriodDraft = { from: null, to: null };
+
+export function periodKeyOf(committed: PeriodCommitted): string {
+  return `${committed.from ?? ""}..${committed.to ?? ""}`;
+}
+
+export function toPeriodDraftState(key: string, draft: PeriodDraft): PeriodDraftState {
+  return draft.from === null && draft.to === null ? null : { key, draft };
+}
+
+export function reconcilePeriodDraftState(
+  state: PeriodDraftState,
+  committed: PeriodCommitted,
+): PeriodDraftState {
+  return state !== null && state.key === periodKeyOf(committed) ? state : null;
+}
+
+export function resolvePeriodDraft(
+  state: PeriodDraftState,
+  committed: PeriodCommitted,
+): { readonly from: string; readonly to: string } {
+  const active = reconcilePeriodDraftState(state, committed)?.draft ?? null;
+  return {
+    from: active?.from ?? committed.from ?? "",
+    to: active?.to ?? committed.to ?? "",
+  };
+}
+
+export function sanitizePeriod(from: string | null, to: string | null): PeriodCommitted {
   const validFrom = from !== null && isLedgerDate(from) ? from : null;
   const validTo = to !== null && isLedgerDate(to) ? to : null;
   const inverted = validFrom !== null && validTo !== null && validFrom > validTo;
@@ -303,39 +340,45 @@ export function sanitizePeriod(
 
 export function applyPeriodInputChange(
   draft: PeriodDraft,
-  committed: { readonly from: string | null; readonly to: string | null },
+  committed: PeriodCommitted,
   field: "from" | "to",
   rawValue: string,
 ): { readonly draft: PeriodDraft; readonly patch: PeriodPatch | null } {
-  const nextDraft: PeriodDraft =
-    field === "from" ? { ...draft, from: rawValue } : { ...draft, to: rawValue };
+  const clearedField: PeriodDraft =
+    field === "from" ? { ...draft, from: null } : { ...draft, to: null };
 
   if (rawValue === "") {
     if (field === "from") {
+      const patch = committed.from === null ? null : { from: null, to: committed.to };
       return {
-        draft: nextDraft,
-        patch: committed.from === null ? null : { from: null, to: committed.to },
+        draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
+        patch,
       };
     }
+    const patch = committed.to === null ? null : { from: committed.from, to: null };
     return {
-      draft: nextDraft,
-      patch: committed.to === null ? null : { from: committed.from, to: null },
+      draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
+      patch,
     };
   }
 
   if (!isLedgerDate(rawValue)) {
-    return { draft: nextDraft, patch: null };
+    const held: PeriodDraft =
+      field === "from" ? { ...draft, from: rawValue } : { ...draft, to: rawValue };
+    return { draft: held, patch: null };
   }
 
   if (field === "from") {
+    const patch = committed.from === rawValue ? null : { from: rawValue, to: committed.to };
     return {
-      draft: nextDraft,
-      patch: committed.from === rawValue ? null : { from: rawValue, to: committed.to },
+      draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
+      patch,
     };
   }
+  const patch = committed.to === rawValue ? null : { from: committed.from, to: rawValue };
   return {
-    draft: nextDraft,
-    patch: committed.to === rawValue ? null : { from: committed.from, to: rawValue },
+    draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
+    patch,
   };
 }
 
@@ -355,40 +398,60 @@ export function PeriodPopover({
   const toId = useId();
   const committed = sanitizePeriod(from, to);
   const activeCount = committed.from !== null || committed.to !== null ? 1 : 0;
-  const periodKey = `${committed.from ?? ""}..${committed.to ?? ""}`;
-  const [draftState, setDraftState] = useState<{
-    readonly key: string;
-    readonly draft: PeriodDraft;
-  }>(() => ({
-    key: periodKey,
-    draft: { from: committed.from ?? "", to: committed.to ?? "" },
-  }));
-  const draft: PeriodDraft =
-    draftState.key === periodKey
-      ? draftState.draft
-      : { from: committed.from ?? "", to: committed.to ?? "" };
+  const periodKey = periodKeyOf(committed);
+  const [draftState, setDraftState] = useState<PeriodDraftState>(null);
+
+  const syncedState = reconcilePeriodDraftState(draftState, committed);
+  if (syncedState !== draftState) {
+    setDraftState(syncedState);
+  }
+
+  useEffect(() => {
+    const onPopState = () => {
+      setDraftState(null);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, []);
+
+  const activeDraft: PeriodDraft = syncedState?.draft ?? EMPTY_PERIOD_DRAFT;
+  const values = resolvePeriodDraft(syncedState, committed);
 
   const handleDateChange = (field: "from" | "to", rawValue: string) => {
-    const { draft: nextDraft, patch } = applyPeriodInputChange(draft, committed, field, rawValue);
-    setDraftState({ key: periodKey, draft: nextDraft });
+    const { draft: nextDraft, patch } = applyPeriodInputChange(
+      activeDraft,
+      committed,
+      field,
+      rawValue,
+    );
+    setDraftState(toPeriodDraftState(periodKey, nextDraft));
     if (patch !== null) onChange(patch);
   };
 
   const handleDateBlur = (field: "from" | "to") => {
-    const value = draft[field];
-    if (value !== "" && !isLedgerDate(value)) {
-      setDraftState({
-        key: periodKey,
-        draft: {
-          ...draft,
-          [field]: (field === "from" ? committed.from : committed.to) ?? "",
-        },
-      });
+    if (activeDraft[field] !== null) {
+      const nextDraft: PeriodDraft =
+        field === "from" ? { ...activeDraft, from: null } : { ...activeDraft, to: null };
+      setDraftState(toPeriodDraftState(periodKey, nextDraft));
+    }
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setDraftState(null);
     }
   };
 
   return (
-    <FilterMenu filterKey="period" title={t("period")} count={activeCount} open={open}>
+    <FilterMenu
+      filterKey="period"
+      title={t("period")}
+      count={activeCount}
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
       <div className="space-y-3">
         <div className="space-y-1">
           <Label htmlFor={fromId} className="text-xs text-muted-foreground">
@@ -399,7 +462,7 @@ export function PeriodPopover({
             type="date"
             min={FIRST_LEDGER_DATE}
             max={LAST_LEDGER_DATE}
-            value={draft.from}
+            value={values.from}
             onChange={(event) => handleDateChange("from", event.target.value)}
             onBlur={() => handleDateBlur("from")}
           />
@@ -413,7 +476,7 @@ export function PeriodPopover({
             type="date"
             min={FIRST_LEDGER_DATE}
             max={LAST_LEDGER_DATE}
-            value={draft.to}
+            value={values.to}
             onChange={(event) => handleDateChange("to", event.target.value)}
             onBlur={() => handleDateBlur("to")}
           />
@@ -425,7 +488,7 @@ export function PeriodPopover({
             size="sm"
             className="w-full justify-start"
             onClick={() => {
-              setDraftState({ key: periodKey, draft: { from: "", to: "" } });
+              setDraftState(null);
               onChange({ from: null, to: null });
             }}
           >

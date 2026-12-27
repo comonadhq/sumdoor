@@ -15,9 +15,16 @@ import { TRANSACTION_PLACES } from "./registry";
 import {
   applyPeriodInputChange,
   createSearchCommitter,
+  EMPTY_PERIOD_DRAFT,
   isSearchClearTarget,
+  type PeriodCommitted,
+  type PeriodDraftState,
+  periodKeyOf,
   PeriodPopover,
+  reconcilePeriodDraftState,
+  resolvePeriodDraft,
   SearchFilter,
+  toPeriodDraftState,
 } from "./search-filter";
 
 const load = createLoader(TRANSACTIONS_PARAMS);
@@ -111,12 +118,14 @@ describe("PeriodPopover inverted period", () => {
 
   test("holds partial year keystrokes in local draft and commits only valid ledger dates or empty clear", () => {
     const patches: { from?: string | null; to?: string | null }[] = [];
-    let draft = { from: "", to: "" };
-    let committed: { from: string | null; to: string | null } = { from: null, to: null };
+    let draftState: PeriodDraftState = null;
+    let committed: PeriodCommitted = { from: null, to: null };
 
     const typeInto = (field: "from" | "to", value: string) => {
-      const next = applyPeriodInputChange(draft, committed, field, value);
-      draft = next.draft;
+      const synced = reconcilePeriodDraftState(draftState, committed);
+      const active = synced?.draft ?? EMPTY_PERIOD_DRAFT;
+      const next = applyPeriodInputChange(active, committed, field, value);
+      draftState = toPeriodDraftState(periodKeyOf(committed), next.draft);
       if (next.patch !== null) {
         patches.push(next.patch);
         committed = {
@@ -128,27 +137,30 @@ describe("PeriodPopover inverted period", () => {
 
     for (const partial of ["0002-10-01", "0020-10-01", "0202-10-01", "1899-12-31", "10000-01-01"]) {
       typeInto("from", partial);
-      expect(draft.from).toBe(partial);
+      expect(resolvePeriodDraft(draftState, committed).from).toBe(partial);
       expect(patches).toEqual([]);
     }
 
     typeInto("from", "2026-10-01");
-    expect(draft.from).toBe("2026-10-01");
+    expect(draftState).toBeNull();
+    expect(resolvePeriodDraft(draftState, committed).from).toBe("2026-10-01");
     expect(patches).toEqual([{ from: "2026-10-01", to: null }]);
 
     for (const partial of ["0002-10-31", "0020-10-31", "0202-10-31", "2026-02-30"]) {
       typeInto("to", partial);
-      expect(draft.to).toBe(partial);
+      expect(resolvePeriodDraft(draftState, committed).to).toBe(partial);
       expect(patches).toHaveLength(1);
     }
 
     typeInto("to", "2026-10-31");
+    expect(draftState).toBeNull();
     expect(patches).toEqual([
       { from: "2026-10-01", to: null },
       { from: "2026-10-01", to: "2026-10-31" },
     ]);
 
     typeInto("from", "");
+    expect(draftState).toBeNull();
     expect(patches).toEqual([
       { from: "2026-10-01", to: null },
       { from: "2026-10-01", to: "2026-10-31" },
@@ -158,6 +170,43 @@ describe("PeriodPopover inverted period", () => {
     typeInto("from", "1900-01-01");
     typeInto("to", "9999-12-31");
     expect(committed).toEqual({ from: "1900-01-01", to: "9999-12-31" });
+  });
+
+  test("clears local draft on valid date commit and external period changes so Back does not restore a stale end date", () => {
+    const initial: PeriodCommitted = { from: "2026-08-01", to: null };
+    const committedChange = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, initial, "to", "2026-08-31");
+    expect(committedChange.patch).toEqual({ from: "2026-08-01", to: "2026-08-31" });
+    expect(committedChange.draft).toEqual(EMPTY_PERIOD_DRAFT);
+
+    const draftState = toPeriodDraftState(periodKeyOf(initial), committedChange.draft);
+    expect(draftState).toBeNull();
+
+    // Navigating Back restores ?from=2026-08-01 with an empty end date input
+    expect(resolvePeriodDraft(draftState, initial)).toEqual({ from: "2026-08-01", to: "" });
+
+    // Picking 2026-08-31 again produces a clean patch
+    const reselected = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, initial, "to", "2026-08-31");
+    expect(reselected.patch).toEqual({ from: "2026-08-01", to: "2026-08-31" });
+
+    // An uncommitted draft is dropped when the URL period changes externally and stays cleared on Forward
+    const partialChange = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, initial, "to", "0020-08-31");
+    expect(partialChange.patch).toBeNull();
+    const partialState = toPeriodDraftState(periodKeyOf(initial), partialChange.draft);
+    expect(resolvePeriodDraft(partialState, initial)).toEqual({
+      from: "2026-08-01",
+      to: "0020-08-31",
+    });
+    const afterExternalChange = reconcilePeriodDraftState(partialState, { from: null, to: null });
+    expect(afterExternalChange).toBeNull();
+    expect(resolvePeriodDraft(afterExternalChange, initial)).toEqual({
+      from: "2026-08-01",
+      to: "",
+    });
+
+    // Clearing an uncommitted partial back to empty clears the local draft with no URL patch
+    const clearedPartial = applyPeriodInputChange(partialChange.draft, initial, "to", "");
+    expect(clearedPartial.patch).toBeNull();
+    expect(clearedPartial.draft).toEqual(EMPTY_PERIOD_DRAFT);
   });
 });
 
