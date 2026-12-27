@@ -40,7 +40,7 @@ import {
 } from "./bulk-bar";
 import type { Transaction, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
-import { SplitAmount } from "./split-editor";
+import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
 import { SheetSection } from "./transaction-sheet";
 import {
   type PreviewRow,
@@ -964,4 +964,68 @@ test("[control:B09-S5-COPY] the file name and action use the kind identifier", (
   expect(html).toContain('aria-label="Open invoice 2">Invoice 2');
   expect(html).toContain('aria-label="Open statement 3">Statement 3');
   expect(html).toContain('aria-label="Open file 4">File 4');
+});
+
+test("[control:B09-S5-ROWS] the sheet shows each saved Split with its Category, amount, Flow type and note", () => {
+  const client = makeQueryClient();
+  const trpcClient = createTRPCClient({
+    links: apiLinks({ headers: () => Promise.resolve({}), postQueries: new Set() }),
+  });
+  const cache = (path: string, data: unknown) =>
+    client.setQueryData([path.split("."), { type: "query" }], data);
+  cache("profile.get", { locale: "en-GB" });
+  cache("profile.options", { currencies: [{ code: "GBP", exponent: 2 }] });
+  cache("categories.list", { state: "ready", data: [{ id: "rent", name: "Rent" }] });
+  const detail = {
+    ...transaction("t1", { splitCount: 2 }),
+    notes: null,
+    tags: [],
+    attachments: [],
+    splitsStale: false,
+    flowTypeOverride: null,
+    splits: [
+      {
+        id: "a",
+        categoryId: "rent",
+        amountMinor: -1500,
+        currency: "GBP",
+        flowType: "essential_regular" as const,
+        note: "Room",
+      },
+      {
+        id: "b",
+        categoryId: null,
+        amountMinor: 250,
+        currency: "GBP",
+        flowType: "refund" as const,
+        note: null,
+      },
+    ],
+  };
+  const html = renderToStaticMarkup(
+    inCatalogue(
+      <QueryClientProvider client={client}>
+        <trpc.TRPCProvider trpcClient={trpcClient} queryClient={client}>
+          <SplitEditor transaction={detail} />
+        </trpc.TRPCProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  expect(html).toContain("Edit splits");
+  expect(html).toContain("Rent");
+  expect(html).toContain("Room");
+  expect(html).toContain("−£15.00");
+  expect(html).toContain("+£2.50");
+  expect(html).toContain("Refund");
+  expect(html).toContain("Uncategorised");
+  expect(html.match(/data-slot="flow-type-chip"/g)).toHaveLength(2);
+});
+
+test("clearing a Split Category leaves the other line and both amounts and notes intact", () => {
+  const first = { id: "a", categoryId: "food", amount: "-12", note: "Tea" };
+  const second = { id: "b", categoryId: "rent", amount: "-50", note: "Room" };
+  expect(updateSplitLine([first, second], "b", { categoryId: null })).toEqual([
+    first,
+    { ...second, categoryId: null },
+  ]);
 });
