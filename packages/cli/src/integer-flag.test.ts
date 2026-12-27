@@ -3,9 +3,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { Command } from "commander";
+
 import { runCli } from "./cli";
 import { writeCliConfig } from "./config";
 import { EXIT_CODES } from "./errors";
+import { parseIntegerFlag } from "./integer-flag";
 
 const dir = mkdtempSync(join(tmpdir(), "sumdoor-cli-integer-"));
 const configPath = join(dir, "config.json");
@@ -33,16 +36,18 @@ const VALUATION = [
   "EUR",
 ];
 
-async function runAmount(command: readonly string[], ...amounts: string[]) {
-  const flags = amounts.flatMap((raw) => ["--amount-minor", raw]);
-  const sent: string[] = [];
+async function runAmount(command: readonly string[], ...flags: string[]) {
+  const sent: { url: string; body?: unknown }[] = [];
   const stderr: string[] = [];
   const exitCode = await runCli(["node", "sumdoor", ...command, ...flags], {
     env: { SUMDOOR_CONFIG_PATH: configPath },
     stdout: () => {},
     stderr: (text) => stderr.push(text),
-    fetch: async (url) => {
-      sent.push(String(url));
+    fetch: async (url, init) => {
+      sent.push({
+        url: String(url),
+        ...(typeof init?.body === "string" ? { body: JSON.parse(init.body) } : {}),
+      });
       return Response.json({});
     },
   });
@@ -55,6 +60,8 @@ describe("an integer flag", () => {
     "0b11",
     "0o10",
     "1e3",
+    "1_000",
+    "10.0",
     "9007199254740990.6",
     "1.5",
     "",
@@ -68,7 +75,7 @@ describe("an integer flag", () => {
     "-9007199254740992",
   ])("refuses %p before sending a request, naming the flag", async (raw) => {
     for (const command of [CONVERT, VALUATION]) {
-      expect(await runAmount(command, raw)).toEqual({
+      expect(await runAmount(command, "--amount-minor", raw)).toEqual({
         sent: [],
         exitCode: EXIT_CODES.USAGE,
         stderr: expect.stringContaining("--amount-minor"),
@@ -76,22 +83,69 @@ describe("an integer flag", () => {
     }
   });
 
-  test.each(["0", "-100", "100", "9007199254740991", "-9007199254740991"])(
-    "sends %s as the conversion amount",
+  test.each(["0", "-0", "-100", "100", "9007199254740991", "-9007199254740991"])(
+    "sends %s for conversion and Valuation",
     async (raw) => {
-      expect(await runAmount(CONVERT, raw)).toEqual({
-        sent: [`https://api.sumdoor.test/v1/fx/convert?amountMinor=${raw}&currency=EUR&to=GBP`],
+      const amountMinor = raw === "-0" ? 0 : Number(raw);
+      expect(await runAmount(CONVERT, "--amount-minor", raw)).toEqual({
+        sent: [
+          {
+            url: `https://api.sumdoor.test/v1/fx/convert?amountMinor=${amountMinor}&currency=EUR&to=GBP`,
+          },
+        ],
+        exitCode: EXIT_CODES.OK,
+        stderr: "",
+      });
+      expect(await runAmount(VALUATION, "--amount-minor", raw)).toEqual({
+        sent: [
+          {
+            url: "https://api.sumdoor.test/v1/accounts/a1/valuations/2026-06-01",
+            body: { value: { amountMinor, currency: "EUR" } },
+          },
+        ],
         exitCode: EXIT_CODES.OK,
         stderr: "",
       });
     },
   );
 
-  test.each([CONVERT, VALUATION])("%s refuses a repeated amount", async (...command) => {
-    expect(await runAmount(command, "100", "200")).toEqual({
-      sent: [],
-      exitCode: EXIT_CODES.USAGE,
-      stderr: expect.stringContaining("--amount-minor"),
-    });
+  test("normalises negative zero before serialisation", () => {
+    expect(Object.is(parseIntegerFlag("amount-minor")("-0"), 0)).toBe(true);
+  });
+
+  test.each([CONVERT, VALUATION])("%s accepts a negative amount after =", async (...command) => {
+    expect(await runAmount(command, "--amount-minor=-100")).toEqual(
+      await runAmount(command, "--amount-minor", "-100"),
+    );
+  });
+
+  test.each(["100", "0"])("refuses a repeated amount after %s", async (first) => {
+    for (const command of [CONVERT, VALUATION]) {
+      expect(await runAmount(command, "--amount-minor", first, "--amount-minor", "1")).toEqual({
+        sent: [],
+        exitCode: EXIT_CODES.USAGE,
+        stderr: expect.stringContaining("Give --amount-minor only once"),
+      });
+    }
+  });
+});
+
+describe("an integer flag with a Commander default", () => {
+  function limit(...args: string[]) {
+    const command = new Command().option("--limit <n>", "Row count", parseIntegerFlag("limit"), 10);
+    return command.parse(args, { from: "user" }).getOptionValue("limit");
+  }
+
+  test("the default does not count as an occurrence", () => {
+    expect(limit()).toBe(10);
+    expect(limit("--limit", "20")).toBe(20);
+  });
+
+  test.each([
+    ["20", "30"],
+    ["0", "1"],
+    ["10", "20"],
+  ])("refuses %s followed by %s", (first, second) => {
+    expect(() => limit("--limit", first, "--limit", second)).toThrow("Give --limit only once");
   });
 });

@@ -141,9 +141,14 @@ describe("/v1 query parameters with transforms", () => {
     "0b11",
     "0o10",
     "1e3",
+    "1_000",
+    "10.0",
+    "NaN",
+    "Infinity",
     "9007199254740990.6",
     "9007199254740992",
     "9007199254740993",
+    "-9007199254740992",
     "",
     " ",
     " 10 ",
@@ -164,6 +169,31 @@ describe("/v1 query parameters with transforms", () => {
       ]);
     },
   );
+
+  test("one tag reaches the array transform", async () => {
+    expect(await read("tag=a")).toEqual([200, { amountMinor: "0", tag: "a" }]);
+  });
+
+  test("the procedure receives positive zero before JSON serialisation", async () => {
+    const isPositiveZero = (value: number) => Object.is(value, 0);
+    const readZeros = serveFigures(
+      z.object({
+        amountMinor: z.int().transform(isPositiveZero),
+        ratio: z.number().transform(isPositiveZero),
+      }),
+    );
+    expect(await readZeros("amountMinor=-0&ratio=-0")).toEqual([
+      200,
+      { amountMinor: true, ratio: true },
+    ]);
+  });
+
+  test.each(["NaN", "Infinity", "", "+1.5", "1e3"])("refuses ratio %p", async (ratio) => {
+    expect(await read(String(new URLSearchParams({ ratio })))).toMatchObject([
+      400,
+      { code: "BAD_REQUEST" },
+    ]);
+  });
 
   test.each([
     "amountMinor=100&amountMinor=200",

@@ -71,7 +71,8 @@ const BASE_10_INTEGER = /^-?\d+$/;
 const DECIMAL = /^-?\d+(\.\d+)?$/;
 
 function decodeNumber(field: z.ZodNumber, key: string, raw: string): Decoded {
-  const value = Number(raw);
+  const parsed = Number(raw);
+  const value = parsed === 0 ? 0 : parsed;
   if (field.isInt) {
     return BASE_10_INTEGER.test(raw) && Number.isSafeInteger(value)
       ? { ok: true, value }
