@@ -1,413 +1,79 @@
 {
   "version": 1,
-  "change": "B09/S2 filters, search chips, shortcuts, transactions_search, tags_list and synthetic filter on four Doors",
-  "base": "88e28c4916adf2470cbcc7b0d30ea7bda359bd7f",
+  "change": "S0 Stack test ports and render diagnostics (#579)",
+  "base": "64567602c52e4849063e99f3d2d4da65b9014a4a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/tags.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/tags.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/transactions.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other__dark__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other__dark__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other__light__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other__light__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--chips__dark__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--chips__dark__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--chips__light__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--chips__light__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--search__dark__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--search__dark__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--search__light__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--search__light__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-loading__dark__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-loading__dark__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-loading__light__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-loading__light__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no-match__dark__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no-match__dark__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no-match__light__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no-match__light__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-partial__dark__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-partial__dark__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-partial__light__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-partial__light__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-updating__dark__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-updating__dark__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-updating__light__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-updating__light__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions__dark__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions__dark__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions__light__1440.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions__light__390.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": [
-        "PartialNeverNoData",
-        "NoFilterNeverPartial",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/registry.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/search-filter.test.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/search-filter.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/shortcuts.test.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/shortcuts.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/use-transactions.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/transactions.test.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["NoFilterNeverPartial", "PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["NoFilterNeverPartial", "PartialNeverNoData"]
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
-      "path": "docs/product/blocks/B09.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "path": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
-      "path": "docs/product/pending/alex-b09-s2-filters-search-chips.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "path": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
-      "path": "formal/b09-transactions-table/contract.md",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
+      "path": "formal/s0-579-stack-test-ports/contract.md",
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
-      "path": "formal/b09-transactions-table/spec-drift.json",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
+      "path": "formal/s0-579-stack-test-ports/spec-drift.json",
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "path": "formal/stack-encryption-key/spec-drift.json",
+      "obligation": "TEST-PORT-RESERVATIONS",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "path": "tooling/stack/fixture.ts",
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "TEST-PORT-RESERVATIONS",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
-      "path": "packages/db/src/queries/tags.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/db/src/queries/tags.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
+      "path": "tooling/stack/down.test.ts",
+      "obligation": "RENDER-DIAGNOSTICS",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "symbol": "readTransactions"
+      "path": "tooling/stack/fixture.ts",
+      "symbol": "stackRepo"
     },
-    "terms": [
-      "Space",
-      "Account",
-      "Transaction",
-      "Tag",
-      "History complete from",
-      "Needs review",
-      "Nice name",
-      "Category",
-      "Empty state"
-    ],
+    "terms": ["Stack", "Lane"],
     "invariants": [
       {
-        "name": "NoFilterNeverPartial",
-        "modelRef": "NoFilterNeverPartial"
+        "name": "BelowEphemeralRange",
+        "modelRef": "BelowEphemeralRange"
       },
       {
-        "name": "PartialNeverNoData",
-        "modelRef": "PartialNeverNoData"
+        "name": "OutsideReservedBlocks",
+        "modelRef": "OutsideReservedBlocks"
       },
       {
-        "name": "UnknownAmountHidesBaseRate",
-        "modelRef": "UnknownAmountHidesBaseRate"
-      },
-      {
-        "name": "MissingRateNeverReady",
-        "modelRef": "MissingRateNeverReady"
+        "name": "FailureSurfacesDiagnostics",
+        "modelRef": "FailureSurfacesDiagnostics"
       }
     ],
     "adrs": [
@@ -417,14 +83,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b09-transactions-table/spec-drift.json",
-      "criteria": [
-        "B09-S1-COVERAGE",
-        "B09-S1-MONEY-STATES",
-        "B09-S1-DOORS",
-        "B09-S1-SEED",
-        "B09-S1-SURFACE"
-      ]
+      "matrix": "formal/s0-579-stack-test-ports/spec-drift.json",
+      "criteria": ["TEST-PORT-RANGE", "TEST-PORT-RESERVATIONS", "RENDER-DIAGNOSTICS"]
     }
   },
   "category": {
@@ -433,156 +93,158 @@
     },
     "objects": [
       {
-        "name": "TransactionsParams",
+        "name": "PortBlock",
         "link": {
-          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-          "symbol": "TransactionsParams"
+          "path": "tooling/stack/lanes.ts",
+          "symbol": "PortBlock"
         }
       },
       {
-        "name": "TransactionsQuery",
+        "name": "Ports",
         "link": {
-          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-          "symbol": "TransactionsQuery"
+          "path": "tooling/stack/lanes.ts",
+          "symbol": "blockPorts"
         }
       }
     ],
     "arrows": [
       {
-        "name": "transactionsQuery",
-        "from": "TransactionsParams",
-        "to": "TransactionsQuery",
+        "name": "blockPorts",
+        "from": "PortBlock",
+        "to": "Ports",
         "link": {
-          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-          "symbol": "transactionsQuery"
+          "path": "tooling/stack/lanes.ts",
+          "symbol": "blockPorts"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on the query, coverage state, absent-money figures and rendered surface state.",
+    "equality": "Two enumerations are equal when they contain the same port numbers in the same order, including both ends of the block.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "The port enumeration defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "The port enumeration defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "The port enumeration defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "The port enumeration defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "The port enumeration defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "The port enumeration defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "The port enumeration defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "The port enumeration defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
+    "typedWitness": "tooling/stack/new.test.ts"
   },
   "abstraction": {
-    "hides": "Period coverage derivation, absent-money figure wrapping and Category resolution behind readTransactions and readTransactionsSearch, and filter chips, shortcuts, table column settings, places and preview rendering behind TransactionsView.",
+    "hides": "The fixture supplies the lane arguments and the expected port map to both Stack test suites.",
     "callersKnow": [
-      "A query with no date filter never answers partial.",
-      "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
-      "A partial answer with zero rows renders no_match under the banner and never no_data.",
-      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, and SearchFilter reflects URL filters as removable chips."
+      "STACK_ARGS selects the same two blocks for the initial render, a forced render and the setup for stack:down.",
+      "A successful render with --no-start must match RENDERED on the exit code, stdout and stderr."
     ],
-    "deletionTest": "Without readTransactions, readTransactionsSearch and TransactionsView, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding, filter chip state and virtual card rendering.",
+    "deletionTest": "Separate render arguments let the setup for stack:down keep the old base after stack:new moves to a new one.",
     "alternatives": [
       {
-        "name": "Return JSON null or 0 for missing base or held amounts",
-        "rejectedBecause": "A reader cannot tell a missing FX rate or held row from a real zero or distinguish the reason."
+        "name": "Keep 59920 as the Supabase base",
+        "rejectedBecause": "The default Linux ephemeral range includes that port. A listener can cause a refusal even with --force."
       },
       {
-        "name": "Default /transactions to the current calendar month",
-        "rejectedBecause": "The dashboard reads no wall clock for default periods and Open question 43 requires no default date filter."
+        "name": "Compare only the exit code",
+        "rejectedBecause": "Exit 2 alone does not identify which port has a listener."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "readTransactions"
+          "path": "tooling/stack/fixture.ts",
+          "symbol": "STACK_ARGS"
         },
-        "modelAction": "ReadList"
+        "modelAction": "Render"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "readTransactionsSearch"
+          "path": "tooling/stack/lanes.ts",
+          "symbol": "blockPorts"
         },
-        "modelAction": "ReadList"
+        "modelAction": "Render"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
-          "symbol": "TransactionsView"
+          "path": "tooling/stack/new.test.ts",
+          "symbol": "stackNew"
         },
-        "modelAction": "RenderSurface"
+        "modelAction": "CheckRender"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/down.test.ts",
+          "symbol": "render"
+        },
+        "modelAction": "CheckRender"
       }
     ],
     "omitted": [
-      "Cursor pagination, Space RLS isolation, FTS/trigram search fallback, tags.list and REST array/boolean coercion are verified by transaction-doors.test.ts and packages/db/src/queries/transactions.test.ts.",
-      "Category seed derivation is verified by seeded-flow-types.test.ts.",
-      "Filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions.spec.ts."
+      "The model represents stdout by a port map and stderr by the refusal reason and port. The tests compare the actual strings."
     ]
   },
   "model": {
-    "module": "formal/b09-transactions-table/TransactionsList.tla",
-    "config": "formal/b09-transactions-table/TransactionsList.cfg",
+    "module": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
+    "config": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate."
+      "Three render callers, ten Supabase ports and four app ports. The two blocks must be disjoint. Either no port has a listener or one of the fourteen does."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "NoFilterNeverPartial",
-      "PartialNeverNoData",
-      "UnknownAmountHidesBaseRate",
-      "MissingRateNeverReady"
+      "BelowEphemeralRange",
+      "OutsideReservedBlocks",
+      "FailureSurfacesDiagnostics"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b09-transactions-table/TransactionsList.tla",
-    "action": "RenderSurface",
-    "original": "  /\\ surface' = SurfaceOf",
-    "replacement": "  /\\ surface' = IF answer.state = \"partial\" /\\ ~hasRows THEN \"no_data\" ELSE SurfaceOf",
-    "defect": "A partial answer with zero rows falls through to the no_data empty state instead of no_match under the banner.",
+    "file": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
+    "action": "CheckRender",
+    "original": "  /\\ observed' = Result(listener)",
+    "replacement": "  /\\ observed' = IF caller = \"down\" THEN [exitCode |-> Result(listener).exitCode] ELSE Result(listener)",
+    "defect": "The setup for stack:down compares only the exit code. A refusal hides both output streams and the port number.",
     "expect": {
       "kind": "invariant",
-      "name": "PartialNeverNoData"
+      "name": "FailureSurfacesDiagnostics"
     }
   },
   "limits": [
-    "The finite model checks coverage states, absent-money states and empty-state selection over two Accounts and one representative row.",
-    "API Door, DB query, seed, unit and Playwright tests provide the runtime, isolation, cursor, search and visual evidence."
+    "The model uses the default Linux ephemeral range and the D63 reservations. An explicit listener can still occupy a test port.",
+    "The model covers one listener at a time. It does not start a Stack or model how Bun formats an assertion failure."
   ]
 }
