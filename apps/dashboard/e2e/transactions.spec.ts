@@ -1951,18 +1951,17 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     expect(consoleIssues).toEqual([]);
   });
 
-  test("bulk Category, Tags, Exclude/Restore, Provider refusal, and Delete confirm work end to end", async ({
-    page,
-    mintedUser,
-  }) => {
-    addBulkFixtures(mintedUser.id);
-    await signInWithLink(stack, page, mintedUser.email);
+  async function openBulkList(page: Page, user: { readonly id: string; readonly email: string }) {
+    addBulkFixtures(user.id);
+    await signInWithLink(stack, page, user.email);
     await page.goto("/transactions");
     await expect(rowsOn(page)).toHaveCount(4);
+    return page.locator('[data-slot="table-bulk-bar"]');
+  }
 
-    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+  test("bulk Category and Tags apply to manual and imported rows", async ({ page, mintedUser }) => {
+    const bulkBar = await openBulkList(page, mintedUser);
 
-    // 1. Bulk Category via B10 bulk-bar placement
     await selectNamedRows(page, "MANUAL GROCERY", "IMPORTED COFFEE");
     await expect(bulkBar).toBeVisible();
     await bulkBar.locator('[data-placement="bulk"]').click();
@@ -1974,7 +1973,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(cellOf(page, "MANUAL GROCERY", "category")).toContainText("Rent");
     await expect(cellOf(page, "IMPORTED COFFEE", "category")).toContainText("Rent");
 
-    // 2. Bulk Tags: add existing + create new Tag, verify via Tag filter
     await selectNamedRows(page, "MANUAL GROCERY", "IMPORTED COFFEE");
     await bulkBar.getByTestId("bulk-tags-trigger").click();
     await page.getByTestId("bulk-tags-input").fill("Bulk New Tag");
@@ -1990,8 +1988,14 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "IMPORTED COFFEE")).toBeVisible();
     await page.locator('[data-filter-chip="tag"]').getByRole("button").click();
     await expect(rowsOn(page)).toHaveCount(4);
+  });
 
-    // 3. Bulk Exclude and Restore toggle
+  test("bulk Exclude and Restore work, and Delete refuses Provider rows and removes confirmed rows", async ({
+    page,
+    mintedUser,
+  }) => {
+    const bulkBar = await openBulkList(page, mintedUser);
+
     await selectNamedRows(page, "MANUAL GROCERY", "IMPORTED COFFEE");
     await expect(bulkBar.getByTestId("bulk-action-exclude")).toHaveText("Exclude");
     await bulkBar.getByTestId("bulk-action-exclude").click();
@@ -2006,7 +2010,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText("Posted");
     await expect(cellOf(page, "IMPORTED COFFEE", "status")).toHaveText("Posted");
 
-    // 4. Provider row refusal shows inline alert without opening confirm dialog and changes neither row
     await selectNamedRows(page, "PROVIDER BILL", "MANUAL GROCERY");
     await bulkBar.getByTestId("bulk-action-delete").click();
     await expect(page.getByTestId("bulk-delete-confirm-dialog")).toHaveCount(0);
@@ -2022,7 +2025,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(bulkBar.locator('[data-slot="bulk-error"]')).toHaveCount(0);
     await bulkBar.getByTestId("table-bulk-clear").click();
 
-    // 5. Delete confirm dialog removes manual + imported rows and keeps Provider + Pending rows
     await selectNamedRows(page, "MANUAL GROCERY", "IMPORTED COFFEE");
     await bulkBar.getByTestId("bulk-action-delete").click();
     const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
