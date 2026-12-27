@@ -125,15 +125,17 @@ function FilterMenu({
   filterKey,
   title,
   count,
+  open,
   children,
 }: {
   readonly filterKey: string;
   readonly title: string;
   readonly count: number;
+  readonly open?: boolean;
   readonly children: ReactNode;
 }) {
   return (
-    <Popover>
+    <Popover open={open}>
       <PopoverTrigger
         data-filter-trigger={filterKey}
         className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -163,22 +165,27 @@ function removeValue<T extends string>(current: readonly T[] | null, value: T): 
   return next.length === 0 ? null : next;
 }
 
-function PeriodPopover({
+export function PeriodPopover({
   from,
   to,
+  open,
   onChange,
 }: {
   readonly from: string | null;
   readonly to: string | null;
+  readonly open?: boolean;
   readonly onChange: (patch: { from?: string | null; to?: string | null }) => void;
 }) {
   const t = useTranslations("ledger.transactions.filter");
   const fromId = useId();
   const toId = useId();
-  const activeCount = from !== null || to !== null ? 1 : 0;
+  const inverted = from !== null && to !== null && from > to;
+  const effectiveFrom = inverted ? null : from;
+  const effectiveTo = inverted ? null : to;
+  const activeCount = effectiveFrom !== null || effectiveTo !== null ? 1 : 0;
 
   return (
-    <FilterMenu filterKey="period" title={t("period")} count={activeCount}>
+    <FilterMenu filterKey="period" title={t("period")} count={activeCount} open={open}>
       <div className="space-y-3">
         <div className="space-y-1">
           <Label htmlFor={fromId} className="text-xs text-muted-foreground">
@@ -187,8 +194,8 @@ function PeriodPopover({
           <Input
             id={fromId}
             type="date"
-            value={from ?? ""}
-            onChange={(event) => onChange({ from: event.target.value || null })}
+            value={effectiveFrom ?? ""}
+            onChange={(event) => onChange({ from: event.target.value || null, to: effectiveTo })}
           />
         </div>
         <div className="space-y-1">
@@ -198,8 +205,8 @@ function PeriodPopover({
           <Input
             id={toId}
             type="date"
-            value={to ?? ""}
-            onChange={(event) => onChange({ to: event.target.value || null })}
+            value={effectiveTo ?? ""}
+            onChange={(event) => onChange({ from: effectiveFrom, to: event.target.value || null })}
           />
         </div>
         {activeCount > 0 ? (
@@ -455,7 +462,11 @@ export function SearchFilter({
           ) : null}
         </div>
 
-        <PeriodPopover from={params.from} to={params.to} onChange={(patch) => onUpdate(patch)} />
+        <PeriodPopover
+          from={query.dateFrom ?? null}
+          to={query.dateTo ?? null}
+          onChange={(patch) => onUpdate(patch)}
+        />
 
         <FilterMenu
           filterKey="account"
