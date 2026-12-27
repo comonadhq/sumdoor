@@ -96,7 +96,7 @@ export class ExplicitTransactionNestedError extends Error {
   override readonly name = "ExplicitTransactionNestedError";
 
   constructor() {
-    super("Nested ctx.withTransaction is forbidden to avoid pool deadlock (ADR 0005 D1)");
+    super("Nested or concurrent transactions on one job session are forbidden (ADR 0005 D1)");
   }
 }
 
@@ -109,7 +109,20 @@ export class ExplicitTransactionTriggerError extends Error {
   }
 }
 
+export class ExplicitSessionLockError extends Error {
+  override readonly name = "ExplicitSessionLockError";
+
+  constructor(method: string) {
+    super(`ctx.${method} is forbidden inside ctx.withSessionLock (ADR 0005 D1)`);
+  }
+}
+
 const explicitTransactionDepth = new AsyncLocalStorage<number>();
+const sessionLockScope = new AsyncLocalStorage<boolean>();
+
+function assertOutsideSession(method: string) {
+  if (sessionLockScope.getStore()) throw new ExplicitSessionLockError(method);
+}
 
 type JobRole = "sumdoor_jobs" | "sumdoor_service";
 
@@ -142,12 +155,18 @@ function lockedTransaction(
   key: string,
   assertOpen: () => void,
   discard: () => void,
-): LockedTransaction {
-  return async (step) => {
-    if (explicitTransactionDepth.getStore()) throw new ExplicitTransactionNestedError();
+) {
+  let inTransaction = false;
+  const assertIdle = () => {
+    if (inTransaction || explicitTransactionDepth.getStore())
+      throw new ExplicitTransactionNestedError();
+  };
+  const transact: LockedTransaction = async (step) => {
     assertOpen();
-    await db.execute(sql`begin`);
+    assertIdle();
+    inTransaction = true;
     try {
+      await db.execute(sql`begin`);
       const [held] = await db.execute(sql`select 1 from pg_locks
         where pid = pg_backend_pid() and locktype = 'advisory' and granted
           and mode = 'ExclusiveLock' and objsubid = 1
@@ -166,8 +185,11 @@ function lockedTransaction(
         discard();
       }
       throw error;
+    } finally {
+      inTransaction = false;
     }
   };
+  return { transact, assertIdle };
 }
 
 export function jobSessionLock(
@@ -209,10 +231,18 @@ export function jobSessionLock(
           } finally {
             signal.removeEventListener("abort", discard);
           }
+          const { transact, assertIdle } = lockedTransaction(
+            db,
+            role,
+            lockKey,
+            assertOpen,
+            discard,
+          );
           return withCleanup(
-            () => work(lockedTransaction(db, role, lockKey, assertOpen, discard)),
+            () => work(transact),
             async () => {
               assertOpen();
+              assertIdle();
               const [row] =
                 await session`select pg_advisory_unlock(hashtextextended(${lockKey}, 0)) as released`;
               if (row?.released !== true) throw new JobSessionLockLostError();
@@ -280,12 +310,16 @@ export function createGuardedExplicitContext<Tx>(deps: {
 }): ExplicitJobContext<Tx> {
   return {
     correlationId: deps.correlationId,
-    withSessionLock: (key, work) => {
+    withSessionLock: async (key, work) => {
+      assertOutsideSession("withSessionLock");
       if (explicitTransactionDepth.getStore()) throw new ExplicitTransactionNestedError();
       if (!deps.withSessionLock) throw new Error("Job session lock unavailable");
-      return deps.withSessionLock(key, work);
+      return deps.withSessionLock(key, (transact) =>
+        sessionLockScope.run(true, () => work(transact)),
+      );
     },
     withTransaction: async (work) => {
+      assertOutsideSession("withTransaction");
       const depth = explicitTransactionDepth.getStore() ?? 0;
       if (depth > 0) {
         throw new ExplicitTransactionNestedError();
@@ -303,12 +337,14 @@ export function createGuardedExplicitContext<Tx>(deps: {
     log: deps.log,
     signal: deps.signal,
     triggerTask: async (id, payload, options) => {
+      assertOutsideSession("triggerTask");
       if ((explicitTransactionDepth.getStore() ?? 0) > 0) {
         throw new ExplicitTransactionTriggerError(id);
       }
       return deps.triggerTask(id, payload, options);
     },
     triggerChildrenAndWait: async (children) => {
+      assertOutsideSession("triggerChildrenAndWait");
       if ((explicitTransactionDepth.getStore() ?? 0) > 0) {
         throw new ExplicitTransactionChildWaitError();
       }

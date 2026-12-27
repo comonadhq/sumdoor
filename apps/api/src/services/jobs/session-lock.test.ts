@@ -211,3 +211,59 @@ describe("waiting for a job lock", () => {
     }
   });
 });
+
+describe("explicit context inside a session lock", () => {
+  test.each([
+    "withTransaction",
+    "withSessionLock",
+    "triggerTask",
+    "triggerChildrenAndWait",
+  ] as const)("rejects ctx.%s before it starts any other work", async (method) => {
+    const ctx = inline(api);
+    await ctx.withSessionLock(crypto.randomUUID(), async (transact) => {
+      const attempts = {
+        withTransaction: () => ctx.withTransaction(backend),
+        withSessionLock: () => ctx.withSessionLock(crypto.randomUUID(), async () => "nested"),
+        triggerTask: () => ctx.triggerTask("fx.daily", {}),
+        triggerChildrenAndWait: () => ctx.triggerChildrenAndWait([]),
+      };
+      await expect(attempts[method]()).rejects.toMatchObject({ name: "ExplicitSessionLockError" });
+      expect(await transact(backend)).toBeNumber();
+    });
+    expect(await ctx.withTransaction(backend)).toBeNumber();
+  });
+
+  test("a concurrent sibling transaction cannot enter the first transaction", async () => {
+    const ctx = inline(api);
+    await ctx.withSessionLock(crypto.randomUUID(), async (transact) => {
+      const release = Promise.withResolvers<void>();
+      const first = transact(async (db) => {
+        const pid = await backend(db);
+        await release.promise;
+        return pid;
+      });
+      let entered = false;
+      const both = Promise.all([
+        first,
+        transact(async (db) => {
+          entered = true;
+          return backend(db);
+        }),
+      ]);
+      try {
+        const result = await Promise.race([
+          both.catch((error: unknown) => error),
+          Bun.sleep(300).then(() => "no rejection"),
+        ]);
+        expect({ result, entered }).toMatchObject({
+          result: { name: "ExplicitTransactionNestedError" },
+          entered: false,
+        });
+      } finally {
+        release.resolve();
+        await Promise.allSettled([first, both]);
+      }
+      expect(await transact(backend)).toBe(await first);
+    });
+  });
+});
