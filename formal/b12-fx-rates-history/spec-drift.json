@@ -6,10 +6,15 @@
   "tests": [
     "packages/ledger/src/fx/fx.test.ts",
     "apps/api/src/services/fx/__tests__/fx.daily.test.ts",
+    "apps/jobs/src/tasks/tasks.test.ts",
     "apps/api/src/services/fx/__tests__/rate-read.test.ts",
     "tooling/seed-fx-rates.test.ts"
   ],
   "links": [
+    {
+      "criterion": "FX-570-SERIALIZE",
+      "controls": ["FX-570-OVERLAP", "FX-570-TRIGGER"]
+    },
     {
       "criterion": "B12-S1-CURRENCY-FRONTIER",
       "controls": [

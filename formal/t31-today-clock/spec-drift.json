@@ -35,6 +35,11 @@
   ],
   "exemptions": [
     {
+      "control": "FX-570-OVERLAP",
+      "kind": "shared",
+      "reason": "The FX history proof in formal/b12-fx-rates-history covers concurrent writers."
+    },
+    {
       "control": "MCP-filter",
       "kind": "shared",
       "reason": "The B05/S4 proof in formal/b05-mcp links this control. This change adds only the day of the MCP instructions."

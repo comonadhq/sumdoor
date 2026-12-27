@@ -20,7 +20,7 @@ export const fxDailyTask = schedules.task(
   gatedCron({
     id: "fx.daily",
     cron: { pattern: "30 17 * * *", timezone: "Europe/Berlin" },
-    concurrency: dbConcurrencyLimit,
+    concurrency: [{ total: 1 }, dbConcurrencyLimit],
     run: async (payload, { signal, ctx: { run } }) =>
       runTriggerExplicitBody(
         {

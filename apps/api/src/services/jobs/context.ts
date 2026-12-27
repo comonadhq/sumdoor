@@ -3,8 +3,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { Database } from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
 import type { ChildSpec, ChildWaitSummary, TriggerOptions, TriggerReceipt } from "@sumdoor/jobs";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
 
-import { asService } from "../../api/roles";
+import { asService, serviceContextStatement } from "../../api/roles";
 import type { Transaction } from "../../trpc/context";
 import {
   type ActivityEnvelope,
@@ -42,6 +44,13 @@ export type RecordedTransaction<Tx> = <R>(
   work: (db: Tx, recordEvents: RecordEvents) => Promise<R>,
 ) => Promise<R>;
 
+export type LockedDb = Pick<Db, "select" | "insert" | "execute">;
+export type LockedTransaction = <R>(work: (db: LockedDb) => Promise<R>) => Promise<R>;
+export type WithSessionLock = <R>(
+  key: string,
+  work: (transact: LockedTransaction) => Promise<R>,
+) => Promise<R>;
+
 export type AmbientJobContext<Tx = Transaction> = {
   readonly db: Tx;
   readonly recordEvents: RecordEvents;
@@ -55,6 +64,7 @@ export type AmbientJobContext<Tx = Transaction> = {
 export type ExplicitJobContext<Tx = Transaction> = {
   readonly correlationId: string;
   readonly withTransaction: RecordedTransaction<Tx>;
+  readonly withSessionLock: WithSessionLock;
   readonly callApi: InternalApiCaller;
   readonly log: JobLogger;
   readonly signal: AbortSignal;
@@ -100,6 +110,43 @@ export class ExplicitTransactionTriggerError extends Error {
 
 const explicitTransactionDepth = new AsyncLocalStorage<number>();
 
+type JobRole = "sumdoor_jobs" | "sumdoor_service";
+
+function lockedTransaction(db: LockedDb, role: JobRole): LockedTransaction {
+  return async (step) => {
+    if (explicitTransactionDepth.getStore()) throw new ExplicitTransactionNestedError();
+    await db.execute(sql`begin`);
+    try {
+      if (role === "sumdoor_service") await db.execute(serviceContextStatement(null));
+      const result = await explicitTransactionDepth.run(1, () => step(db));
+      await db.execute(sql`commit`);
+      return result;
+    } catch (error) {
+      await db.execute(sql`rollback`);
+      throw error;
+    }
+  };
+}
+
+/** Holds one session across independent commits, even on the one-connection Trigger pool (ADR 0005 D1). */
+export function jobSessionLock(database: Database, role: JobRole): WithSessionLock {
+  return async (key, work) => {
+    const session = await database.$client.reserve();
+    try {
+      // postgres.js 3.4.9 omits options on reserved clients. Drizzle needs the pool's codecs.
+      const db = drizzle(Object.assign(session, { options: database.$client.options }));
+      await session`select pg_advisory_lock(hashtextextended(${key}, 0))`;
+      try {
+        return await work(lockedTransaction(db, role));
+      } finally {
+        await session`select pg_advisory_unlock(hashtextextended(${key}, 0))`;
+      }
+    } finally {
+      session.release();
+    }
+  };
+}
+
 export function defaultConsoleJobLogger(): JobLogger {
   return {
     info: (entry) => {
@@ -144,6 +191,7 @@ export function createRecordedTransaction<Tx extends Db>(run: {
 export function createGuardedExplicitContext<Tx>(deps: {
   readonly correlationId: string;
   readonly runTransaction: RecordedTransaction<Tx>;
+  readonly withSessionLock?: WithSessionLock | undefined;
   readonly callApi: InternalApiCaller;
   readonly log: JobLogger;
   readonly signal: AbortSignal;
@@ -152,6 +200,11 @@ export function createGuardedExplicitContext<Tx>(deps: {
 }): ExplicitJobContext<Tx> {
   return {
     correlationId: deps.correlationId,
+    withSessionLock: (key, work) => {
+      if (explicitTransactionDepth.getStore()) throw new ExplicitTransactionNestedError();
+      if (!deps.withSessionLock) throw new Error("Job session lock unavailable");
+      return deps.withSessionLock(key, work);
+    },
     withTransaction: async (work) => {
       const depth = explicitTransactionDepth.getStore() ?? 0;
       if (depth > 0) {
@@ -233,6 +286,7 @@ export function createInlineExplicitContext(deps: {
   return createGuardedExplicitContext<Transaction>({
     correlationId: deps.correlationId,
     runTransaction: inlineTransaction(deps),
+    withSessionLock: jobSessionLock(deps.database, "sumdoor_service"),
     callApi: deps.callApi,
     log: deps.log,
     signal: deps.signal,

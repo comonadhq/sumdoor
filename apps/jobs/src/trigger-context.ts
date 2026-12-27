@@ -5,7 +5,9 @@ import {
   type ExplicitJobContext,
   type InternalApiCaller,
   type JobLogger,
+  jobSessionLock,
   type RecordedTransaction,
+  type WithSessionLock,
 } from "@sumdoor/api/jobs/context";
 import { createDatabase, type Database } from "@sumdoor/db";
 import {
@@ -139,6 +141,7 @@ export async function runTriggerAmbientBody<Output>(
 export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
   readonly correlationId: string;
   readonly runTransaction: RecordedTransaction<Tx>;
+  readonly withSessionLock?: WithSessionLock;
   readonly apiInternalUrl: string;
   readonly internalApiKey: string;
   readonly signal: AbortSignal;
@@ -157,6 +160,7 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
   return createGuardedExplicitContext<Tx>({
     correlationId: deps.correlationId,
     runTransaction: deps.runTransaction,
+    withSessionLock: deps.withSessionLock,
     callApi,
     log: createTriggerJobLogger(),
     signal: deps.signal,
@@ -181,6 +185,7 @@ export async function runTriggerExplicitBody<Output>(
   const ctx = createTriggerExplicitContext<TriggerTransaction>({
     correlationId: deps.correlationId,
     runTransaction: jobTransaction(database, deps.correlationId),
+    withSessionLock: jobSessionLock(database, "sumdoor_jobs"),
     apiInternalUrl: deps.apiInternalUrl,
     internalApiKey: deps.internalApiKey,
     signal: deps.signal,

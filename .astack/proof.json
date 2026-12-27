@@ -1,224 +1,90 @@
 {
   "version": 1,
-  "change": "B12/S4 Doors fx_rates_get and fx_rates_convert: the read contracts of a rate and of a conversion, the four Doors, the attribution and the named tests",
-  "base": "4026b2e181afc2e24e375990a74f3d6a34ade62f",
+  "change": "Part of #570. Serialize the FX history and daily writes across inline and Trigger runs.",
+  "base": "0746459fa11ad4c19ac968d61d5e116ac7181726",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "B12-S4-ATTRIBUTION",
-      "modelRefs": ["NoFigureWithoutRate"]
+      "path": "apps/api/src/services/fx/__tests__/fx-store.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B12-S4-ATTRIBUTION",
-      "modelRefs": ["NoFigureWithoutRate"]
+      "path": "apps/api/src/services/fx/__tests__/fx.daily.test.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B12-S4-PERSONAS",
-      "modelRefs": ["ScopeBeforeRate"]
+      "path": "apps/api/src/services/fx/jobs/daily.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B12-S4-ATTRIBUTION",
-      "modelRefs": ["NoFigureWithoutRate"]
+      "path": "apps/api/src/services/jobs/context.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/door-reads.test.ts",
-      "obligation": "B12-S4-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
+      "path": "apps/jobs/src/tasks/fx/daily.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/four-fx-doors.ts",
-      "obligation": "B12-S4-READ-BACK",
-      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
-      "obligation": "B12-S4-READ-BACK",
-      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
+      "path": "apps/jobs/src/trigger-context.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/read-contracts.test.ts",
-      "obligation": "B12-S4-CONVERT",
-      "modelRefs": ["NoFigureWithoutRate", "OneOnlyIntoItself"]
+      "path": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/fx/door-reads.ts",
-      "obligation": "B12-S4-MISSING",
-      "modelRefs": ["NoFigureWithoutRate"]
+      "path": "formal/b12-fx-rates-history/contract.md",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/fx/read-contracts.ts",
-      "obligation": "B12-S4-CONVERT",
-      "modelRefs": ["NoFigureWithoutRate", "OneOnlyIntoItself"]
+      "path": "formal/b12-fx-rates-history/spec-drift.json",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B12-S4-PERSONAS",
-      "modelRefs": ["ScopeBeforeRate"]
+      "path": "formal/b12-fx-snapshot/spec-drift.json",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/trpc/routers/fx.ts",
-      "obligation": "B12-S4-PERSONAS",
-      "modelRefs": ["ScopeBeforeRate"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
-    },
-    {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
-    },
-    {
-      "path": "docs/product/blocks/B12.md",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
-    },
-    {
-      "path": "docs/product/pending/alex-b12-s4-fx-doors-runbook.md",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
-    },
-    {
-      "path": "formal/b12-base-recompute/spec-drift.json",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": ["NoFigureWithoutRate"]
-    },
-    {
-      "path": "formal/b12-fx-doors/FxDoors.cfg",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
-    },
-    {
-      "path": "formal/b12-fx-doors/FxDoors.tla",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
-    },
-    {
-      "path": "formal/b12-fx-doors/contract.md",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
-    },
-    {
-      "path": "formal/b12-fx-doors/spec-drift.json",
-      "obligation": "B12-S4-RATE",
-      "modelRefs": [
-        "NoFigureWithoutRate",
-        "OneOnlyIntoItself",
-        "ScopeBeforeRate",
-        "NoRateAfterItsDay"
-      ]
-    },
-    {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B12-S4-ATTRIBUTION",
-      "modelRefs": ["NoFigureWithoutRate"]
-    },
-    {
-      "path": "packages/cli/src/cli.ts",
-      "obligation": "B12-S4-ATTRIBUTION",
-      "modelRefs": ["NoFigureWithoutRate"]
-    },
-    {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B12-S4-ATTRIBUTION",
-      "modelRefs": ["NoFigureWithoutRate"]
-    },
-    {
-      "path": "packages/ledger/src/fx/easter-weekend.test.ts",
-      "obligation": "B12-S4-EASTER",
-      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
-    },
-    {
-      "path": "packages/ledger/src/fx/rounding-spec.test.ts",
-      "obligation": "B12-S4-ROUNDING",
-      "modelRefs": ["NoFigureWithoutRate"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B12-S4-ATTRIBUTION",
-      "modelRefs": ["NoFigureWithoutRate"]
+      "path": "formal/t31-today-clock/spec-drift.json",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/fx/read-contracts.ts",
-      "symbol": "convertOn"
+      "path": "apps/api/src/services/fx/jobs/daily.ts",
+      "symbol": "runFxDaily"
     },
-    "terms": ["Base currency", "FX rate", "Minor units", "Door", "Scope"],
+    "terms": ["FX rate", "Effective date", "Base currency"],
     "invariants": [
       {
-        "name": "NoFigureWithoutRate",
-        "modelRef": "NoFigureWithoutRate"
+        "name": "LoadReachesEachCurrency",
+        "modelRef": "LoadReachesEachCurrency"
       },
       {
-        "name": "OneOnlyIntoItself",
-        "modelRef": "OneOnlyIntoItself"
-      },
-      {
-        "name": "ScopeBeforeRate",
-        "modelRef": "ScopeBeforeRate"
+        "name": "WholeHistoryHasNoGap",
+        "modelRef": "WholeHistoryHasNoGap"
       },
       {
         "name": "NoRateAfterItsDay",
@@ -232,18 +98,17 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b12-fx-doors/spec-drift.json",
+      "matrix": "formal/b12-fx-rates-history/spec-drift.json",
       "criteria": [
-        "B12-S4-RATE",
-        "B12-S4-CONVERT",
-        "B12-S4-DAY",
-        "B12-S4-READ-BACK",
-        "B12-S4-MISSING",
-        "B12-S4-REFUSED-INPUT",
-        "B12-S4-PERSONAS",
-        "B12-S4-ATTRIBUTION",
-        "B12-S4-ROUNDING",
-        "B12-S4-EASTER"
+        "FX-570-SERIALIZE",
+        "B12-S1-CURRENCY-FRONTIER",
+        "B12-S1-CURRENCY-ISOLATION",
+        "B12-S1-SHORT-HISTORY",
+        "B12-S1-DAY-COMMITS",
+        "B12-S1-CARRY",
+        "B12-S1-RATE-READ",
+        "B12-S1-SEED-RATES",
+        "B12-S1-RUN-DAY"
       ]
     }
   },
@@ -280,7 +145,7 @@
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on the date, the provider and the rates of each day.",
+    "equality": "Exact structural equality on ordered RateDay arrays and on ten-decimal rate strings.",
     "laws": [
       {
         "law": "id-left",
@@ -323,105 +188,102 @@
         "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/fx/easter-weekend.test.ts"
+    "typedWitness": "packages/ledger/src/fx/fx.test.ts"
   },
   "abstraction": {
-    "hides": "The rate read, the exponents, the day of a call with no date and the check of each currency code.",
+    "hides": "runFxDaily holds a PostgreSQL session lock from the first backfill read through the last daily write. Each currency and each later date keeps its own commit.",
     "callersKnow": [
-      "A read is ready or not_available with missing_rate, and never partial.",
-      "rateDate can be before the day asked, and never after it.",
-      "convertOn throws a MoneyError with the code out_of_range when the converted amount is no safe integer.",
-      "rateOn and convertOn read no Space."
+      "Trigger counts each fx.daily run against its own slot and the shared db limit.",
+      "A second writer waits for the first writer to finish before it reads the stored dates.",
+      "The snapshot retry starts after the writer releases the session, including when only some writes succeed."
     ],
-    "deletionTest": "Without the two contracts each context joins fx_rates itself, and one of them can convert at 1:1 where a rate is missing.",
+    "deletionTest": "Without the lock, a load can see an empty currency before a short history commits. The load then writes only the latest day. Later runs skip the missing dates between those rows.",
     "alternatives": [
       {
-        "name": "Answer 400 for XXX",
-        "rejectedBecause": "currencies holds XXX, and the brief gives not_available with missing_rate for it."
+        "name": "Only the Trigger task limit",
+        "rejectedBecause": "An inline run bypasses Trigger and can race another writer."
       },
       {
-        "name": "Answer a rate of 1 for a missing rate",
-        "rejectedBecause": "I10 forbids it: a report would show a false figure."
+        "name": "One transaction for the run",
+        "rejectedBecause": "A failed currency would roll back the others. The job would hold a transaction during source requests."
       },
       {
-        "name": "Let an amount that is too large answer 500",
-        "rejectedBecause": "The caller sent the amount, so the caller can correct it. A 500 reads as a defect of the API."
+        "name": "A lock per write",
+        "rejectedBecause": "A second run could still read an old frontier between the first read and the write."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/door-reads.ts",
-          "symbol": "readFxRate"
+          "path": "apps/api/src/services/jobs/context.ts",
+          "symbol": "jobSessionLock"
         },
-        "modelAction": "ResolveDay"
+        "modelAction": "Acquire"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/read-contracts.ts",
-          "symbol": "convertOn"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "backfillHistory"
         },
-        "modelAction": "AnswerRate"
+        "modelAction": "BackfillCurrency"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/read-contracts.ts",
-          "symbol": "rateOn"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "readStoredSpans"
         },
-        "modelAction": "AnswerMissing"
+        "modelAction": "ReadFrontiers"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/rate-read.ts",
-          "symbol": "lookupRate"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "loadPublications"
         },
-        "modelAction": "AnswerItself"
+        "modelAction": "WriteLaterDay"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/scope.ts",
-          "symbol": "requireScope"
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "runFxDaily"
         },
-        "modelAction": "RefuseScope"
+        "modelAction": "FailRun"
       }
     ],
     "omitted": [
-      "The model has no amount and no rounding. read-contracts.test.ts and rounding-spec.test.ts prove the figures.",
-      "The model has one Door. fx-doors.test.ts proves that the four Doors give one answer.",
-      "The model has no refused input. fx-doors.test.ts proves the 400 answers."
+      "Each model day has a publication for every currency. The ledger tests cover skipped days and the FX tests cover stopped series.",
+      "The model treats a missing file as day 0 and a failed currency as a skipped backfill. A failed load keeps all earlier commits.",
+      "The model checks the shared lock. The task registration test checks both Trigger limits."
     ]
   },
   "model": {
-    "module": "formal/b12-fx-doors/FxDoors.tla",
-    "config": "formal/b12-fx-doors/FxDoors.cfg",
+    "module": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+    "config": "formal/b12-fx-rates-history/FxRatesHistory.cfg",
     "dependencies": [],
     "bounds": [
-      "Two days, EUR and two quoted currencies, each set of rates that a day can hold, and any number of calls, one at a time."
+      "Two callers can each request any number of runs over three publication days and three currencies. Each request can name a past day. The history may be missing or end on any day up to the requested date."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "NoFigureWithoutRate",
-      "OneOnlyIntoItself",
-      "ScopeBeforeRate",
+      "LoadReachesEachCurrency",
+      "WholeHistoryHasNoGap",
       "NoRateAfterItsDay"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b12-fx-doors/FxDoors.tla",
-    "action": "AnswerRate",
-    "original": "  /\\ HasRate(from, LatestDay(day))\n",
+    "file": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+    "action": "Acquire",
+    "original": "  /\\ \\A other \\in Runs : ~Active(other)\n",
     "replacement": "",
-    "defect": "A Door that does not check the rate of the first currency gives a figure with no rate.",
+    "defect": "Without mutual exclusion, a run with no history reads an empty currency. Another run commits day 1 before the first run writes day 3. Neither run writes day 2.",
     "expect": {
       "kind": "invariant",
-      "name": "NoFigureWithoutRate"
+      "name": "WholeHistoryHasNoGap"
     }
   },
   "limits": [
-    "The finite model checks when a call can give a figure. It does not run TypeScript, SQL, HTTP or the CLI.",
-    "read-contracts.test.ts, door-reads.test.ts, fx-doors.test.ts, rounding-spec.test.ts and easter-weekend.test.ts give the implementation evidence.",
-    "No live run of fx.daily on Trigger.dev proved the steps of RUNBOOK §fx for production, because DZ-100 defers the project."
+    "TLC checks safety for the bounded model. It makes no guarantee about wait times or recovery of gaps that already exist.",
+    "The tests exercise PostgreSQL on the lane stack and the local Trigger SDK. They use synthetic publications and do not run a hosted schedule."
   ]
 }

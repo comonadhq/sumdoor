@@ -1,80 +1,92 @@
 ---- MODULE FxRatesHistory ----
 EXTENDS Naturals
 
-Currencies == {"GBP", "JPY", "USD"}
+Currencies == {"AUD", "JPY", "USD"}
 LastDay == 3
 Days == 1..LastDay
+Runs == {"inline", "worker"}
 
-VARIABLES day, stored, loading, runDay, frontier, nextDay, loadedDay
+VARIABLES day, stored, runs, loadedDay
 
-vars == <<day, stored, loading, runDay, frontier, nextDay, loadedDay>>
+vars == <<day, stored, runs, loadedDay>>
 
 MaxOf(S) == IF S = {} THEN 0 ELSE CHOOSE m \in S : \A n \in S : n <= m
+Frontiers == [c \in Currencies |-> MaxOf(stored[c])]
+Active(r) == runs[r].stage \in {"backfill", "load"}
+
+Idle == [stage |-> "idle", runDay |-> 0, fileDay |-> 0,
+         frontier |-> [c \in Currencies |-> 0], nextDay |-> 1]
 
 TypeOK ==
   /\ day \in Days
   /\ stored \in [Currencies -> SUBSET Days]
-  /\ loading \in BOOLEAN
-  /\ runDay \in 0..LastDay
-  /\ frontier \in [Currencies -> 0..LastDay]
-  /\ nextDay \in Days
+  /\ runs \in [Runs -> [stage : {"idle", "waiting", "backfill", "load"},
+                        runDay : 0..LastDay, fileDay : 0..LastDay,
+                        frontier : [Currencies -> 0..LastDay], nextDay : Days]]
   /\ loadedDay \in 0..LastDay
 
 Init ==
   /\ day = 1
   /\ stored = [c \in Currencies |-> {}]
-  /\ loading = FALSE
-  /\ runDay = 0
-  /\ frontier = [c \in Currencies |-> 0]
-  /\ nextDay = 1
+  /\ runs = [r \in Runs |-> Idle]
   /\ loadedDay = 0
 
 Publish ==
   /\ day < LastDay
   /\ day' = day + 1
-  /\ UNCHANGED <<stored, loading, runDay, frontier, nextDay, loadedDay>>
+  /\ UNCHANGED <<stored, runs, loadedDay>>
 
-BackfillCurrency(c, fileDay) ==
-  /\ 1 \notin stored[c]
-  /\ fileDay <= day
-  /\ fileDay >= MaxOf(stored[c])
-  /\ loading => fileDay >= runDay - 1
-  /\ stored' = [stored EXCEPT ![c] = @ \cup 1..fileDay]
-  /\ UNCHANGED <<day, loading, runDay, frontier, nextDay, loadedDay>>
-
-ReadFrontiers ==
-  /\ ~loading
-  /\ loading' = TRUE
-  /\ runDay' = day
-  /\ frontier' = [c \in Currencies |-> MaxOf(stored[c])]
-  /\ nextDay' = 1
+Request(r, d) ==
+  /\ runs[r].stage = "idle"
+  /\ d <= day
+  /\ runs' = [runs EXCEPT ![r].stage = "waiting", ![r].runDay = d]
   /\ UNCHANGED <<day, stored, loadedDay>>
 
-WriteLaterDay ==
-  /\ loading
+Acquire(r, fileDay) ==
+  /\ runs[r].stage = "waiting"
+  /\ \A other \in Runs : ~Active(other)
+  /\ fileDay <= runs[r].runDay
+  /\ runs' = [runs EXCEPT ![r].stage = "backfill", ![r].fileDay = fileDay,
+                          ![r].frontier = Frontiers]
+  /\ UNCHANGED <<day, stored, loadedDay>>
+
+BackfillCurrency(r, c) ==
+  /\ runs[r].stage = "backfill"
+  /\ 1 \notin stored[c]
+  /\ runs[r].fileDay > 0
+  /\ runs[r].fileDay >= runs[r].frontier[c]
+  /\ stored' = [stored EXCEPT ![c] = @ \cup 1..runs[r].fileDay]
+  /\ UNCHANGED <<day, runs, loadedDay>>
+
+ReadFrontiers(r) ==
+  /\ runs[r].stage = "backfill"
+  /\ runs' = [runs EXCEPT ![r].stage = "load", ![r].frontier = Frontiers]
+  /\ UNCHANGED <<day, stored, loadedDay>>
+
+WriteLaterDay(r) ==
+  LET run == runs[r] IN
+  /\ run.stage = "load"
   /\ stored' = [c \in Currencies |-> stored[c] \cup
-       {d \in {nextDay} : IF frontier[c] = 0 THEN d = runDay ELSE d > frontier[c]}]
-  /\ IF nextDay = runDay
-       THEN loading' = FALSE /\ loadedDay' = runDay /\ UNCHANGED nextDay
-       ELSE nextDay' = nextDay + 1 /\ UNCHANGED <<loading, loadedDay>>
-  /\ UNCHANGED <<day, runDay, frontier>>
+       {d \in {run.nextDay} : IF run.frontier[c] = 0 THEN d = run.runDay ELSE d > run.frontier[c]}]
+  /\ IF run.nextDay = run.runDay
+       THEN runs' = [runs EXCEPT ![r] = Idle] /\ loadedDay' = MaxOf({loadedDay, run.runDay})
+       ELSE runs' = [runs EXCEPT ![r].nextDay = @ + 1] /\ UNCHANGED loadedDay
+  /\ UNCHANGED day
 
-FailLoad ==
-  /\ loading
-  /\ loading' = FALSE
-  /\ UNCHANGED <<day, stored, runDay, frontier, nextDay, loadedDay>>
-
-Finished ==
-  /\ day = LastDay
-  /\ UNCHANGED vars
+FailRun(r) ==
+  /\ Active(r)
+  /\ runs' = [runs EXCEPT ![r] = Idle]
+  /\ UNCHANGED <<day, stored, loadedDay>>
 
 Next ==
   \/ Publish
-  \/ \E c \in Currencies, fileDay \in Days : BackfillCurrency(c, fileDay)
-  \/ ReadFrontiers
-  \/ WriteLaterDay
-  \/ FailLoad
-  \/ Finished
+  \/ \E r \in Runs :
+      \/ \E d \in Days : Request(r, d)
+      \/ \E fileDay \in 0..LastDay : Acquire(r, fileDay)
+      \/ \E c \in Currencies : BackfillCurrency(r, c)
+      \/ ReadFrontiers(r)
+      \/ WriteLaterDay(r)
+      \/ FailRun(r)
 
 Spec == Init /\ [][Next]_vars
 

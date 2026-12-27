@@ -1,12 +1,29 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
 import { TASK_IDS } from "@sumdoor/jobs";
+import { resourceCatalog } from "@trigger.dev/core/v3";
 
 import { fxDailyTask } from "./fx/daily";
 import { recomputeBaseTask } from "./ledger/recompute-base";
 import { recomputeBaseAccountTask } from "./ledger/recompute-base-account";
 import { retrySnapshotsTask } from "./ledger/retry-snapshots";
 import { retrySnapshotsSpaceTask } from "./ledger/retry-snapshots-space";
+
+test("[control:FX-570-TRIGGER] Trigger registers one fx.daily slot alongside the shared db limit", async () => {
+  const register = spyOn(resourceCatalog, "registerTaskMetadata");
+  try {
+    const freshModule = "./fx/daily.ts?registration";
+    await import(freshModule);
+    expect(register).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "fx.daily",
+        concurrency: { inline: { total: 1 }, limits: ["db"] },
+      }),
+    );
+  } finally {
+    register.mockRestore();
+  }
+});
 
 test("each registered task id has one Trigger task that carries it (ADR 0005 D1)", () => {
   const tasks = [

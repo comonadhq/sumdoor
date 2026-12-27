@@ -28,20 +28,25 @@ class RolledBack extends Error {}
 export function jobContextIn(
   tx: Transaction,
   role: "sumdoor_jobs" | "sumdoor_service",
-  deps: Omit<ExplicitJobContext, "withTransaction" | "callApi" | "signal"> & {
+  deps: Omit<ExplicitJobContext, "withTransaction" | "withSessionLock" | "callApi" | "signal"> & {
     readonly recordEvents: RecordEvents;
   },
 ): ExplicitJobContext {
   const { recordEvents, ...ctx } = deps;
+  const withTransaction: ExplicitJobContext["withTransaction"] = (work) =>
+    tx.transaction(async (nested) => {
+      await nested.execute(sql`select set_config('role', ${role}, true)`);
+      const result = await work(nested, recordEvents);
+      await nested.execute(sql`reset role`);
+      return result;
+    });
   return {
     ...ctx,
-    withTransaction: (work) =>
-      tx.transaction(async (nested) => {
-        await nested.execute(sql`select set_config('role', ${role}, true)`);
-        const result = await work(nested, recordEvents);
-        await nested.execute(sql`reset role`);
-        return result;
-      }),
+    withTransaction,
+    withSessionLock: async (key, work) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+      return work(withTransaction);
+    },
     callApi: async (procedure) => {
       throw new Error(`the body calls no internal procedure, and it called ${procedure}`);
     },
