@@ -9,6 +9,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { LANE_PORTS } from "./stack/lanes";
+import { laneConfigValues, renderConfig } from "./stack/render";
+
 const CONFIG = resolve(import.meta.dir, "../packages/supabase/supabase/config.toml");
 
 // Source: docs/product/blocks/B02.md, Contracts › Ports (D63); the edge inspector's 54826 is B02/S1's
@@ -145,6 +148,17 @@ function planted(find: string, replace: string): string {
 describe("supabase config.toml", () => {
   test("holds the Ports contract, keeps private out of PostgREST and seeds on reset", () => {
     expect(checkConfig(REAL)).toEqual([]);
+  });
+
+  test("[control:T45-config] local Auth and a rendered lane both allow TOTP enrolment and verification", () => {
+    const template = readFileSync(`${CONFIG}.template`, "utf8");
+    const lane = renderConfig(template, laneConfigValues("c", LANE_PORTS.c));
+    if (!lane.ok) throw new Error(lane.problems.join("\n"));
+    for (const text of [REAL, lane.text]) {
+      expect(Bun.TOML.parse(text)).toMatchObject({
+        auth: { mfa: { totp: { enroll_enabled: true, verify_enabled: true } } },
+      });
+    }
   });
 
   const reds: [string, () => string, string][] = [
