@@ -35,6 +35,7 @@ export interface DataTableTwinProps {
   readonly locale: string;
   readonly summary: string;
   readonly signedLabel: AmountProps["signedLabel"];
+  readonly sign?: AmountProps["sign"];
   readonly defaultOpen?: boolean;
   readonly heading?: string;
   readonly columns?: DataTableTwinColumns;
@@ -45,6 +46,7 @@ export function DataTableTwin({
   locale,
   summary,
   signedLabel,
+  sign,
   defaultOpen = false,
   heading = "Data table",
   columns = DEFAULT_DATA_TABLE_TWIN_COLUMNS,
@@ -64,7 +66,7 @@ export function DataTableTwin({
         {heading} ({series.length})
       </summary>
       <div className="border-t border-border">
-        <Table>
+        <Table containerLabel={`${heading}: ${summary}`}>
           <caption className="sr-only">{summary}</caption>
           <TableHeader>
             <TableRow>
@@ -86,6 +88,7 @@ export function DataTableTwin({
                     amountMinor={row.amountMinor}
                     currency={row.currency}
                     locale={locale}
+                    sign={sign}
                     signedLabel={signedLabel}
                   />
                 </TableCell>

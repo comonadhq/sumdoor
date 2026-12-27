@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 Match bare side-effect imports in the affected-test selector (#552)",
-  "base": "2168585bdc6301d9ccb6a534c8c77ee367ac2f45",
+  "base": "368521aefb4e1be85b66b081d308e88d3edaa340",
   "scope": [
     {
       "path": ".astack/proof.json",
