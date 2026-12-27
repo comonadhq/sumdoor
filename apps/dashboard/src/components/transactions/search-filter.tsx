@@ -151,13 +151,13 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
     commit(raw: string) {
       flush(raw, "push");
     },
-    blur() {
+    blur(relatedTarget?: SearchBlurTarget) {
+      if (isSearchClearTarget(relatedTarget ?? null)) {
+        return;
+      }
       if (draft !== null) {
         flush(draft, "push");
       }
-    },
-    cancelPending() {
-      clearPending();
     },
     clear() {
       clearPending();
@@ -170,9 +170,10 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
   };
 }
 
-export function isSearchClearTarget(
-  target: EventTarget | { readonly closest?: (selector: string) => unknown } | null,
-): boolean {
+export type SearchBlurTarget =
+  EventTarget | { readonly closest?: (selector: string) => unknown } | null;
+
+export function isSearchClearTarget(target: SearchBlurTarget): boolean {
   if (typeof target !== "object" || target === null) return false;
   return "closest" in target && typeof target.closest === "function"
     ? target.closest("[data-clear-filters]") !== null
@@ -729,11 +730,7 @@ export function SearchFilter({
             onChange={(event) => handleSearchChange(event.target.value)}
             onKeyDown={handleSearchKeyDown}
             onBlur={(event) => {
-              if (isSearchClearTarget(event.relatedTarget)) {
-                committer.cancelPending();
-                return;
-              }
-              committer.blur();
+              committer.blur(event.relatedTarget);
             }}
             placeholder={t("ledger.transactions.filter.searchPlaceholder")}
             aria-label={t("ledger.transactions.filter.searchAria")}

@@ -948,6 +948,59 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     expect(searchRequests.some((url) => url.includes("RIVERSIDE"))).toBe(false);
   });
 
+  test("tabbing past Clear search within 200 ms commits the typed search, and activating Clear search with keyboard cancels it", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [
+      { raw: "GREENFIELD GROCERS", amount: -4200 },
+      { raw: "RIVERSIDE LETTINGS RENT", amount: -145000 },
+    ]);
+    await signInWithLink(stack, page, mintedUser.email);
+
+    // R4.1: typing RIVERSIDE over GREENFIELD and pressing Tab twice within 200 ms still commits RIVERSIDE
+    await page.goto("/transactions?q=GREENFIELD");
+    await expect(rowOf(page, "GREENFIELD GROCERS")).toBeVisible();
+    await expect(rowOf(page, "RIVERSIDE LETTINGS RENT")).toHaveCount(0);
+
+    const searchInput = page.getByRole("searchbox", { name: "Search transactions" });
+    await searchInput.focus();
+    await searchInput.fill("RIVERSIDE");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.locator('[data-filter-trigger="period"]')).toBeFocused();
+
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 800)));
+    await expect(page).toHaveURL(/q=RIVERSIDE/, { timeout: 2000 });
+    await expect(searchInput).toHaveValue("RIVERSIDE");
+    await expect(page.locator('[data-filter-chip="search"]')).toContainText("RIVERSIDE");
+    await expect(rowOf(page, "RIVERSIDE LETTINGS RENT")).toBeVisible();
+    await expect(rowOf(page, "GREENFIELD GROCERS")).toHaveCount(0);
+
+    // Keyboard Tab onto Clear search followed by Enter or Space within 200 ms cancels pending debounce and clears search
+    const searchRequests: string[] = [];
+    page.on("request", (request) => {
+      if (SEARCH_DOOR.test(request.url())) searchRequests.push(decodeURIComponent(request.url()));
+    });
+
+    for (const key of ["Enter", "Space"] as const) {
+      await page.goto("/transactions?q=GREENFIELD");
+      await expect(rowOf(page, "GREENFIELD GROCERS")).toBeVisible();
+      await searchInput.focus();
+      await searchInput.fill("RIVERSIDE");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press(key);
+
+      await expect(page).toHaveURL(/\/transactions$/);
+      await expect(searchInput).toHaveValue("");
+      await expect(rowOf(page, "GREENFIELD GROCERS")).toBeVisible();
+      await expect(rowOf(page, "RIVERSIDE LETTINGS RENT")).toBeVisible();
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 350)));
+      expect(new URL(page.url()).searchParams.has("q")).toBe(false);
+      expect(searchRequests.some((url) => url.includes("RIVERSIDE"))).toBe(false);
+    }
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing in the rows, the cards, chips, search, partial and empty states in ${theme}`, async ({
       page,

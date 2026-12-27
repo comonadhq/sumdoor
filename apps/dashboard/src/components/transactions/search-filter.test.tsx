@@ -412,7 +412,7 @@ describe("createSearchCommitter", () => {
     expect(isSearchClearTarget(null)).toBe(false);
   });
 
-  test("marks empty-state Clear filters with data-clear-filters and cancels pending search timer on clear target blur", () => {
+  test("marks empty-state Clear filters with data-clear-filters and keeps debounce active on clear-target blur until Clear runs", () => {
     const emptyHtml = renderToStaticMarkup(
       <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
         <NoMatchTransactions onClearFilters={() => {}} />
@@ -422,6 +422,7 @@ describe("createSearchCommitter", () => {
     expect(emptyHtml).toMatch(/<button[^>]*data-clear-filters="true"[^>]*>/);
 
     const commits: { readonly next: string | null; readonly history: "push" | "replace" }[] = [];
+    const drafts: (string | null)[] = [];
     const scheduled = new Map<number, () => void>();
     let nextId = 1;
     const committer = createSearchCommitter({
@@ -434,35 +435,77 @@ describe("createSearchCommitter", () => {
           scheduled.delete(id);
         };
       },
+      onDraft: (next) => drafts.push(next),
     });
     const onCommit = (next: string | null, history: "push" | "replace") => {
       commits.push({ next, history });
     };
+    const flushTimers = () => {
+      for (const [id, fn] of scheduled.entries()) {
+        scheduled.delete(id);
+        fn();
+      }
+    };
+    const clearTarget = {
+      closest: (selector: string) => (selector === "[data-clear-filters]" ? {} : null),
+    };
+    const otherTarget = { closest: () => null };
 
+    // R4.1: tabbing from search input onto a [data-clear-filters] target and past it without activating
+    // skips the immediate blur push but keeps the pending debounce timer active
+    committer.sync("GREENFIELD", onCommit);
+    committer.change("RIVERSIDE");
+    expect(scheduled.size).toBe(1);
+    committer.blur(clearTarget);
+    expect(commits).toEqual([]);
+    expect(scheduled.size).toBe(1);
+    flushTimers();
+    expect(commits).toEqual([{ next: "RIVERSIDE", history: "replace" }]);
+    expect(drafts.at(-1)).toBeNull();
+
+    // Keyboard Tab onto Clear search followed by Enter/Space within 200 ms cancels debounce and clears search
+    commits.length = 0;
+    committer.sync("GREENFIELD", onCommit);
+    committer.change("RIVERSIDE");
+    expect(scheduled.size).toBe(1);
+    committer.blur(clearTarget);
+    expect(commits).toEqual([]);
+    expect(scheduled.size).toBe(1);
+    committer.clear();
+    committer.commit("");
+    expect(scheduled.size).toBe(0);
+    expect(drafts.at(-1)).toBeNull();
+    flushTimers();
+    expect(commits).toEqual([{ next: null, history: "push" }]);
+
+    // Empty-state Clear filters click within 200 ms cancels pending timer with and without URL q
+    commits.length = 0;
     committer.sync("NOMATCHXYZ", onCommit);
     committer.change("RIVERSIDE");
     expect(scheduled.size).toBe(1);
-
-    // Focus moving to a [data-clear-filters] target cancels pending debounce and skips blur commit
-    committer.cancelPending();
+    committer.blur(clearTarget);
+    expect(commits).toEqual([]);
+    expect(scheduled.size).toBe(1);
+    committer.clear();
     expect(scheduled.size).toBe(0);
-    for (const [id, fn] of scheduled.entries()) {
-      scheduled.delete(id);
-      fn();
-    }
+    flushTimers();
     expect(commits).toEqual([]);
 
-    // Empty-state Clear filters cancels any pending timer even when URL had no q parameter
     committer.sync(null, onCommit);
     committer.change("RIVERSIDE");
     expect(scheduled.size).toBe(1);
     committer.clear();
     expect(scheduled.size).toBe(0);
-    for (const [id, fn] of scheduled.entries()) {
-      scheduled.delete(id);
-      fn();
-    }
+    flushTimers();
     expect(commits).toEqual([]);
+
+    // Blurring to a non-clear target still cancels debounce and pushes immediately
+    committer.sync("GREENFIELD", onCommit);
+    committer.change("RIVERSIDE");
+    expect(scheduled.size).toBe(1);
+    committer.blur(otherTarget);
+    expect(scheduled.size).toBe(0);
+    expect(commits).toEqual([{ next: "RIVERSIDE", history: "push" }]);
   });
 
   test("preserves newer typing draft when an earlier debounced commit arrives in sync", () => {
