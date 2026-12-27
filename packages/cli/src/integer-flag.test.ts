@@ -8,7 +8,7 @@ import { Command } from "commander";
 import { runCli } from "./cli";
 import { writeCliConfig } from "./config";
 import { EXIT_CODES } from "./errors";
-import { parseIntegerFlag } from "./integer-flag";
+import { integerOption, parseIntegerFlag } from "./integer-flag";
 
 const dir = mkdtempSync(join(tmpdir(), "sumdoor-cli-integer-"));
 const configPath = join(dir, "config.json");
@@ -131,14 +131,31 @@ describe("an integer flag", () => {
 });
 
 describe("an integer flag with a Commander default", () => {
+  function countCommand() {
+    const command = new Command();
+    return command.addOption(integerOption(command, "--count <n>", "Row count").default(10));
+  }
+
   function count(...args: string[]) {
-    const command = new Command().option("--count <n>", "Row count", parseIntegerFlag("count"), 10);
-    return command.parse(args, { from: "user" }).getOptionValue("count");
+    return countCommand().parse(args, { from: "user" }).getOptionValue("count");
   }
 
   test("the default does not count as an occurrence", () => {
     expect(count()).toBe(10);
     expect(count("--count", "20")).toBe(20);
+  });
+
+  test.each(["parse", "parseAsync"] as const)("%s counts flags per invocation", async (method) => {
+    const command = countCommand();
+    const read = async (...args: string[]) => {
+      await command[method](args, { from: "user" });
+      return command.getOptionValue("count");
+    };
+    expect(await read("--count", "20")).toBe(20);
+    expect(await read("--count", "30")).toBe(30);
+    expect(await read()).toBe(10);
+    await expect(read("--count", "20", "--count", "30")).rejects.toThrow("Give --count only once");
+    expect(await read("--count", "10")).toBe(10);
   });
 
   test.each([
