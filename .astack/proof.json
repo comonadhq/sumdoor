@@ -9,6 +9,7 @@
       "modelRefs": [
         "DevOnlyRuntimeImportNeverAdmitted",
         "UndeclaredRuntimeImportNeverAdmitted",
+        "UnresolvableDynamicImportNeverAdmitted",
         "ParseFailureNeverAdmitted",
         "AdmittedRuntimeImportDeclared"
       ]
@@ -19,6 +20,7 @@
       "modelRefs": [
         "DevOnlyRuntimeImportNeverAdmitted",
         "UndeclaredRuntimeImportNeverAdmitted",
+        "UnresolvableDynamicImportNeverAdmitted",
         "ParseFailureNeverAdmitted",
         "AdmittedRuntimeImportDeclared"
       ]
@@ -39,6 +41,7 @@
       "modelRefs": [
         "DevOnlyRuntimeImportNeverAdmitted",
         "UndeclaredRuntimeImportNeverAdmitted",
+        "UnresolvableDynamicImportNeverAdmitted",
         "ParseFailureNeverAdmitted",
         "AdmittedRuntimeImportDeclared"
       ]
@@ -49,6 +52,7 @@
       "modelRefs": [
         "DevOnlyRuntimeImportNeverAdmitted",
         "UndeclaredRuntimeImportNeverAdmitted",
+        "UnresolvableDynamicImportNeverAdmitted",
         "ParseFailureNeverAdmitted",
         "AdmittedRuntimeImportDeclared"
       ]
@@ -64,6 +68,7 @@
       "modelRefs": [
         "DevOnlyRuntimeImportNeverAdmitted",
         "UndeclaredRuntimeImportNeverAdmitted",
+        "UnresolvableDynamicImportNeverAdmitted",
         "ParseFailureNeverAdmitted",
         "AdmittedRuntimeImportDeclared"
       ]
@@ -87,6 +92,10 @@
         "modelRef": "UndeclaredRuntimeImportNeverAdmitted"
       },
       {
+        "name": "UnresolvableDynamicImportNeverAdmitted",
+        "modelRef": "UnresolvableDynamicImportNeverAdmitted"
+      },
+      {
         "name": "ParseFailureNeverAdmitted",
         "modelRef": "ParseFailureNeverAdmitted"
       },
@@ -107,6 +116,7 @@
         "S621-REAL-REPO",
         "S621-REJECT-DEV-ONLY",
         "S621-REJECT-UNDECLARED",
+        "S621-REJECT-DYNAMIC",
         "S621-ALLOW-NON-RUNTIME",
         "S621-FAIL-CLOSED"
       ]
@@ -191,13 +201,14 @@
     "typedWitness": "tooling/runtime-deps.test.ts"
   },
   "abstraction": {
-    "hides": "AST parsing with oxc-parser, type-context tracking, package-name normalization, and workspace manifest reading behind verifyWorkspaceRuntimeDeps.",
+    "hides": "AST parsing with oxc-parser (module and CommonJS), lexical scope and const-binding resolution, dynamic loader detection, configured tsconfig path alias matching, built-in detection, package-name normalization, and workspace manifest checks behind verifyWorkspaceRuntimeDeps.",
     "callersKnow": [
       "verifyWorkspaceRuntimeDeps admits a runtime import of an external package only when it is in dependencies or peerDependencies.",
-      "Runtime imports declared only in devDependencies fail with dev_dependency_only.",
-      "Undeclared runtime imports, including fumadocs-mdx:collections outside apps/docs, fail with undeclared_dependency.",
-      "Type-only imports, test and story files, relative paths, @/ aliases, Node/Bun built-ins, and fumadocs-mdx:collections in apps/docs are admitted.",
-      "Unparseable runtime source files fail closed with parse_error."
+      "Runtime imports declared only in devDependencies fail with dev_dependency_only across static imports, re-exports, dynamic import(), require(), import.meta.require(), const-bound specifiers, template subpaths, and CommonJS .cjs/.cts files.",
+      "Undeclared runtime imports, unconfigured alias prefixes, and fumadocs-mdx:collections outside apps/docs fail with undeclared_dependency.",
+      "Dynamic import(), require(), and import.meta.require() calls whose specifiers cannot be statically resolved fail with dynamic_specifier.",
+      "Type-only imports, test and story files, relative paths, configured tsconfig.json paths aliases, bare and prefixed Node/Bun built-ins, shadowed local require calls, and fumadocs-mdx:collections in apps/docs are admitted.",
+      "Unparseable runtime source files fail closed with parse_error, and workspaces with runtime files under src/ without package.json fail closed with missing_manifest."
     ],
     "deletionTest": "Without verifyWorkspaceRuntimeDeps a workspace can declare a runtime package in devDependencies and crash under bun install --production in Docker.",
     "alternatives": [
@@ -207,7 +218,7 @@
       },
       {
         "name": "Run a regex scan instead of oxc-parser AST parsing",
-        "rejectedBecause": "Regex matching misses mixed type and value specifiers, template dynamic imports, or comments and strings."
+        "rejectedBecause": "Regex matching misses mixed type and value specifiers, lexical shadowing, const-bound dynamic imports, or comments and strings."
       },
       {
         "name": "Allow devDependencies during Docker production install",
@@ -248,11 +259,18 @@
           "path": "tooling/runtime-deps.ts",
           "symbol": "verifyWorkspaceRuntimeDeps"
         },
+        "modelAction": "RejectUnresolvableDynamicImport"
+      },
+      {
+        "concrete": {
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "verifyWorkspaceRuntimeDeps"
+        },
         "modelAction": "RejectParseOrManifestFailure"
       }
     ],
     "omitted": [
-      "The model abstracts AST extraction and manifest parsing to Boolean predicates. tooling/runtime-deps.test.ts proves the parser and filesystem scanner.",
+      "The model abstracts AST extraction, scope tracking, alias matching, and manifest parsing to Boolean predicates. tooling/runtime-deps.test.ts proves the parser and filesystem scanner.",
       "The model does not run turbo prune or bun install --production; production boot verification exercises the real pruned tree."
     ]
   },
@@ -261,13 +279,14 @@
     "config": "formal/s0-621-runtime-deps/RuntimeDeps.cfg",
     "dependencies": [],
     "bounds": [
-      "One runtime-dependency verdict over file kind, import kind, package locality, declaration location, and parse validity."
+      "One runtime-dependency verdict over file kind, import kind, package locality, declaration location, specifier resolvability, and parse or manifest validity."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
       "DevOnlyRuntimeImportNeverAdmitted",
       "UndeclaredRuntimeImportNeverAdmitted",
+      "UnresolvableDynamicImportNeverAdmitted",
       "ParseFailureNeverAdmitted",
       "AdmittedRuntimeImportDeclared"
     ],

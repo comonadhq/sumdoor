@@ -487,7 +487,8 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Source: #621 and `formal/s0-621-runtime-deps/contract.md`.
 > `verifyWorkspaceRuntimeDeps` maps `WorkspaceRuntimeInput` arrays to `RuntimeDepsVerdict` without I/O effects.
 > `tooling/runtime-deps.test.ts` is its compiled typed witness.
-> The selected model is `formal/s0-621-runtime-deps/RuntimeDeps.tla` with `formal/s0-621-runtime-deps/RuntimeDeps.cfg`, checking `DevOnlyRuntimeImportNeverAdmitted`, `UndeclaredRuntimeImportNeverAdmitted`, `ParseFailureNeverAdmitted`, and `AdmittedRuntimeImportDeclared`.
+> The selected model is `formal/s0-621-runtime-deps/RuntimeDeps.tla` with `formal/s0-621-runtime-deps/RuntimeDeps.cfg`.
+> It examines `DevOnlyRuntimeImportNeverAdmitted`, `UndeclaredRuntimeImportNeverAdmitted`, `UnresolvableDynamicImportNeverAdmitted`, `ParseFailureNeverAdmitted`, and `AdmittedRuntimeImportDeclared`.
 > `formal/s0-621-runtime-deps/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
@@ -804,7 +805,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-12-27, S0 — Move `zod` to `@sumdoor/i18n` dependencies and gate runtime package imports.**
 > Source: #621 and `formal/s0-621-runtime-deps/contract.md`.
-> `verifyWorkspaceRuntimeDeps` corresponds to `AdmitSafeRuntimeImport`, `AdmitNonRuntimeOrLocal`, `RejectDevOnlyImport`, `RejectUndeclaredImport`, and `RejectParseOrManifestFailure`, and preserves `DevOnlyRuntimeImportNeverAdmitted`, `UndeclaredRuntimeImportNeverAdmitted`, `ParseFailureNeverAdmitted`, and `AdmittedRuntimeImportDeclared`.
+> `verifyWorkspaceRuntimeDeps` corresponds to `AdmitSafeRuntimeImport`, `AdmitNonRuntimeOrLocal`, `RejectDevOnlyImport`, `RejectUndeclaredImport`, `RejectUnresolvableDynamicImport`, and `RejectParseOrManifestFailure`, and preserves `DevOnlyRuntimeImportNeverAdmitted`, `UndeclaredRuntimeImportNeverAdmitted`, `UnresolvableDynamicImportNeverAdmitted`, `ParseFailureNeverAdmitted`, and `AdmittedRuntimeImportDeclared`.
 > `formal/s0-621-runtime-deps/RuntimeDeps.tla`, `formal/s0-621-runtime-deps/RuntimeDeps.cfg`, and `formal/s0-621-runtime-deps/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 

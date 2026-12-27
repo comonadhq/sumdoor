@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { isBuiltin } from "node:module";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { parseSync } from "oxc-parser";
 
@@ -25,10 +26,16 @@ export interface WorkspaceRuntimeInput {
   readonly workspaceDir: string;
   readonly manifest: WorkspaceManifest;
   readonly files: readonly WorkspaceSourceFile[];
+  readonly pathAliases?: readonly string[];
 }
 
 export type RuntimeDepFailureKind =
-  "dev_dependency_only" | "undeclared_dependency" | "parse_error" | "invalid_manifest";
+  | "dev_dependency_only"
+  | "undeclared_dependency"
+  | "dynamic_specifier"
+  | "parse_error"
+  | "missing_manifest"
+  | "invalid_manifest";
 
 export interface RuntimeDepViolation {
   readonly kind: RuntimeDepFailureKind;
@@ -43,11 +50,40 @@ export type RuntimeDepsVerdict =
   | { readonly ok: true }
   | { readonly ok: false; readonly violations: readonly RuntimeDepViolation[] };
 
+export type RuntimeLoaderKind = "import" | "require" | "import.meta.require";
+
+export type RuntimeSpecifierEntry =
+  | { readonly kind: "exact"; readonly value: string }
+  | { readonly kind: "prefix"; readonly value: string; readonly loader: RuntimeLoaderKind }
+  | { readonly kind: "unresolvable"; readonly loader: RuntimeLoaderKind };
+
 type ExtractSpecifiersResult =
-  | { readonly ok: true; readonly specifiers: readonly string[] }
+  | { readonly ok: true; readonly entries: readonly RuntimeSpecifierEntry[] }
   | { readonly ok: false; readonly errors: readonly string[] };
 
+type SpecifierCandidate =
+  | { readonly kind: "exact"; readonly value: string }
+  | { readonly kind: "prefix"; readonly value: string };
+
+interface ExprResolution {
+  readonly candidates: readonly SpecifierCandidate[];
+  readonly hasUnresolvable: boolean;
+}
+
+type Binding =
+  | { readonly kind: "const"; readonly init: unknown; readonly scope: Scope }
+  | { readonly kind: "loader"; readonly loader: "require" | "import.meta.require" }
+  | { readonly kind: "other" };
+
+interface Scope {
+  readonly parent: Scope | null;
+  readonly bindings: Map<string, Binding>;
+}
+
 type AstNode = { readonly type?: unknown; readonly [key: string]: unknown };
+
+const OTHER_BINDING: Binding = { kind: "other" };
+const MAX_SPECIFIER_CANDIDATES = 32;
 
 const WORKSPACE_GROUPS = ["apps", "packages"] as const;
 const WORKSPACE_SRC_PREFIX = /^(?:apps|packages)\/[^/]+\/src\//;
@@ -56,6 +92,7 @@ const RUNTIME_SOURCE_EXTENSION = /\.(?:[mc]?[jt]s|[jt]sx)$/;
 const DECLARATION_FILE = /\.d\.[mc]?ts$/;
 const TEST_OR_STORY_FILE = /(?:\.(?:test|test-d|spec|stories)|_test)\.(?:[mc]?[jt]s|[jt]sx)$/;
 const SKIPPED_DIR_SEGMENTS = new Set(["node_modules", ".next", ".turbo", "dist", "__tests__"]);
+const NODE_MODULES_TARGET = /(?:^|[\\/])node_modules(?:[\\/]|$)/;
 
 const TYPE_CHILD_KEYS = new Set([
   "typeAnnotation",
@@ -74,12 +111,81 @@ const VALUE_WRAPPING_TS_NODES = new Set([
   "TSTypeAssertion",
 ]);
 
+const VAR_SCOPE_BOUNDARIES = new Set([
+  "FunctionDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+  "StaticBlock",
+  "TSModuleDeclaration",
+]);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isNode(value: unknown): value is AstNode {
   return isRecord(value);
+}
+
+function createScope(parent: Scope | null): Scope {
+  return { parent, bindings: new Map() };
+}
+
+function lookupBinding(scope: Scope, name: string): Binding | undefined {
+  let current: Scope | null = scope;
+  while (current !== null) {
+    const found = current.bindings.get(name);
+    if (found !== undefined) return found;
+    current = current.parent;
+  }
+  return undefined;
+}
+
+function bindPattern(pattern: unknown, scope: Scope): void {
+  if (!isNode(pattern)) return;
+  switch (pattern.type) {
+    case "Identifier": {
+      if (typeof pattern.name === "string") {
+        scope.bindings.set(pattern.name, OTHER_BINDING);
+      }
+      break;
+    }
+    case "RestElement": {
+      bindPattern(pattern.argument, scope);
+      break;
+    }
+    case "AssignmentPattern": {
+      bindPattern(pattern.left, scope);
+      break;
+    }
+    case "TSParameterProperty": {
+      bindPattern(pattern.parameter, scope);
+      break;
+    }
+    case "ArrayPattern": {
+      if (Array.isArray(pattern.elements)) {
+        for (const element of pattern.elements) {
+          bindPattern(element, scope);
+        }
+      }
+      break;
+    }
+    case "ObjectPattern": {
+      if (Array.isArray(pattern.properties)) {
+        for (const prop of pattern.properties) {
+          if (!isNode(prop)) continue;
+          if (prop.type === "RestElement") {
+            bindPattern(prop.argument, scope);
+          } else if (prop.type === "Property") {
+            bindPattern(prop.value, scope);
+          }
+        }
+      }
+      break;
+    }
+    default:
+      break;
+  }
 }
 
 function isExecutableTsValueEdge(parent: AstNode, parentType: string, key: string): boolean {
@@ -107,6 +213,155 @@ function nextInTypeContext(parent: AstNode, key: string, parentInType: boolean):
   return false;
 }
 
+function hoistVars(node: unknown, targetScope: Scope): void {
+  if (Array.isArray(node)) {
+    for (const item of node) hoistVars(item, targetScope);
+    return;
+  }
+  if (!isNode(node)) return;
+  if (node.declare === true) return;
+  const nodeType = typeof node.type === "string" ? node.type : "";
+  if (VAR_SCOPE_BOUNDARIES.has(nodeType)) return;
+  if (nodeType === "VariableDeclaration" && node.kind === "var") {
+    const decls = Array.isArray(node.declarations) ? node.declarations : [];
+    for (const decl of decls) {
+      if (isNode(decl) && decl.type === "VariableDeclarator") {
+        bindPattern(decl.id, targetScope);
+      }
+    }
+    return;
+  }
+  for (const [key, child] of Object.entries(node)) {
+    if (key === "type" || TYPE_CHILD_KEYS.has(key)) continue;
+    if (typeof child === "object" && child !== null) {
+      if (nodeType.startsWith("TS") && !isExecutableTsValueEdge(node, nodeType, key)) continue;
+      hoistVars(child, targetScope);
+    }
+  }
+}
+
+function collectDirectDeclaration(node: AstNode, scope: Scope, includeVar: boolean): void {
+  if (node.declare === true) return;
+  switch (node.type) {
+    case "VariableDeclaration": {
+      if (node.kind === "var" && !includeVar) return;
+      const isConst = node.kind === "const";
+      const decls = Array.isArray(node.declarations) ? node.declarations : [];
+      for (const decl of decls) {
+        if (!isNode(decl) || decl.type !== "VariableDeclarator") continue;
+        if (
+          isConst &&
+          isNode(decl.id) &&
+          decl.id.type === "Identifier" &&
+          typeof decl.id.name === "string" &&
+          decl.init !== null &&
+          decl.init !== undefined
+        ) {
+          if (!scope.bindings.has(decl.id.name)) {
+            scope.bindings.set(decl.id.name, { kind: "const", init: decl.init, scope });
+          } else {
+            scope.bindings.set(decl.id.name, OTHER_BINDING);
+          }
+        } else if (
+          isConst &&
+          isNode(decl.id) &&
+          decl.id.type === "ObjectPattern" &&
+          isImportMetaNode(decl.init)
+        ) {
+          bindPattern(decl.id, scope);
+          if (Array.isArray(decl.id.properties)) {
+            for (const prop of decl.id.properties) {
+              if (!isNode(prop) || prop.type !== "Property") continue;
+              const isRequireKey =
+                (prop.computed !== true &&
+                  isNode(prop.key) &&
+                  prop.key.type === "Identifier" &&
+                  prop.key.name === "require") ||
+                (prop.computed === true &&
+                  isNode(prop.key) &&
+                  prop.key.type === "Literal" &&
+                  prop.key.value === "require");
+              if (
+                isRequireKey &&
+                isNode(prop.value) &&
+                prop.value.type === "Identifier" &&
+                typeof prop.value.name === "string"
+              ) {
+                scope.bindings.set(prop.value.name, {
+                  kind: "loader",
+                  loader: "import.meta.require",
+                });
+              }
+            }
+          }
+        } else {
+          bindPattern(decl.id, scope);
+        }
+      }
+      break;
+    }
+    case "FunctionDeclaration":
+    case "ClassDeclaration":
+    case "TSEnumDeclaration":
+    case "TSModuleDeclaration": {
+      if (isNode(node.id) && node.id.type === "Identifier" && typeof node.id.name === "string") {
+        scope.bindings.set(node.id.name, OTHER_BINDING);
+      }
+      break;
+    }
+    case "ImportDeclaration": {
+      if (node.importKind === "type") return;
+      const specs = Array.isArray(node.specifiers) ? node.specifiers : [];
+      for (const spec of specs) {
+        if (!isNode(spec) || spec.importKind === "type") continue;
+        if (
+          isNode(spec.local) &&
+          spec.local.type === "Identifier" &&
+          typeof spec.local.name === "string"
+        ) {
+          scope.bindings.set(spec.local.name, OTHER_BINDING);
+        }
+      }
+      break;
+    }
+    case "TSImportEqualsDeclaration": {
+      if (node.importKind === "type") return;
+      if (isNode(node.id) && node.id.type === "Identifier" && typeof node.id.name === "string") {
+        scope.bindings.set(node.id.name, OTHER_BINDING);
+      }
+      break;
+    }
+    case "ExportNamedDeclaration": {
+      if (node.exportKind === "type") return;
+      if (isNode(node.declaration)) {
+        collectDirectDeclaration(node.declaration, scope, includeVar);
+      }
+      break;
+    }
+    case "ExportDefaultDeclaration": {
+      if (
+        isNode(node.declaration) &&
+        (node.declaration.type === "FunctionDeclaration" ||
+          node.declaration.type === "ClassDeclaration")
+      ) {
+        collectDirectDeclaration(node.declaration, scope, includeVar);
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function collectStatementListBindings(statements: unknown, scope: Scope): void {
+  if (!Array.isArray(statements)) return;
+  for (const stmt of statements) {
+    if (isNode(stmt)) {
+      collectDirectDeclaration(stmt, scope, false);
+    }
+  }
+}
+
 function unwrapExpression(node: unknown): unknown {
   let current = node;
   while (
@@ -121,31 +376,217 @@ function unwrapExpression(node: unknown): unknown {
   return current;
 }
 
-function extractStaticStringLiterals(node: unknown): string[] {
+function deduplicateCandidates(candidates: readonly SpecifierCandidate[]): SpecifierCandidate[] {
+  const seen = new Set<string>();
+  const unique: SpecifierCandidate[] = [];
+  for (const candidate of candidates) {
+    const key = `${candidate.kind}:${candidate.value}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(candidate);
+  }
+  return unique;
+}
+
+function concatResolutions(left: ExprResolution, right: ExprResolution): ExprResolution {
+  const combined: SpecifierCandidate[] = [];
+  let hasUnresolvable = left.hasUnresolvable;
+
+  for (const lhs of left.candidates) {
+    if (lhs.kind === "prefix") {
+      combined.push(lhs);
+      continue;
+    }
+    for (const rhs of right.candidates) {
+      combined.push({ kind: rhs.kind, value: lhs.value + rhs.value });
+    }
+    if (right.hasUnresolvable) {
+      combined.push({ kind: "prefix", value: lhs.value });
+    }
+  }
+
+  const deduped = deduplicateCandidates(combined);
+  if (deduped.length > MAX_SPECIFIER_CANDIDATES) {
+    return { candidates: [], hasUnresolvable: true };
+  }
+  if (deduped.length === 0 && !hasUnresolvable) {
+    hasUnresolvable = true;
+  }
+  return { candidates: deduped, hasUnresolvable };
+}
+
+function extractCookedQuasi(node: unknown): string | null {
+  if (isNode(node) && isNode(node.value) && typeof node.value.cooked === "string") {
+    return node.value.cooked;
+  }
+  return null;
+}
+
+function resolveExpressionSpecifiers(
+  node: unknown,
+  scope: Scope,
+  visiting: ReadonlySet<Binding>,
+): ExprResolution {
   const unwrapped = unwrapExpression(node);
-  if (!isNode(unwrapped)) return [];
-  if (unwrapped.type === "Literal" && typeof unwrapped.value === "string") {
-    return [unwrapped.value];
+  if (!isNode(unwrapped)) {
+    return { candidates: [], hasUnresolvable: true };
   }
-  if (
-    unwrapped.type === "TemplateLiteral" &&
-    Array.isArray(unwrapped.expressions) &&
-    unwrapped.expressions.length === 0 &&
-    Array.isArray(unwrapped.quasis) &&
-    unwrapped.quasis.length === 1 &&
-    isNode(unwrapped.quasis[0]) &&
-    isNode(unwrapped.quasis[0].value) &&
-    typeof unwrapped.quasis[0].value.cooked === "string"
-  ) {
-    return [unwrapped.quasis[0].value.cooked];
+
+  switch (unwrapped.type) {
+    case "Literal": {
+      if (typeof unwrapped.value === "string") {
+        return {
+          candidates: [{ kind: "exact", value: unwrapped.value }],
+          hasUnresolvable: false,
+        };
+      }
+      return { candidates: [], hasUnresolvable: true };
+    }
+    case "Identifier": {
+      if (typeof unwrapped.name !== "string") {
+        return { candidates: [], hasUnresolvable: true };
+      }
+      const binding = lookupBinding(scope, unwrapped.name);
+      if (binding === undefined || binding.kind !== "const" || visiting.has(binding)) {
+        return { candidates: [], hasUnresolvable: true };
+      }
+      const nextVisiting = new Set(visiting);
+      nextVisiting.add(binding);
+      return resolveExpressionSpecifiers(binding.init, binding.scope, nextVisiting);
+    }
+    case "TemplateLiteral": {
+      const quasis = unwrapped.quasis;
+      const expressions = unwrapped.expressions;
+      if (
+        !Array.isArray(quasis) ||
+        !Array.isArray(expressions) ||
+        quasis.length !== expressions.length + 1
+      ) {
+        return { candidates: [], hasUnresolvable: true };
+      }
+      const first = extractCookedQuasi(quasis[0]);
+      if (first === null) {
+        return { candidates: [], hasUnresolvable: true };
+      }
+      let current: ExprResolution = {
+        candidates: [{ kind: "exact", value: first }],
+        hasUnresolvable: false,
+      };
+      for (let i = 0; i < expressions.length; i += 1) {
+        const nextQuasi = extractCookedQuasi(quasis[i + 1]);
+        if (nextQuasi === null) {
+          return { candidates: [], hasUnresolvable: true };
+        }
+        const exprRes = resolveExpressionSpecifiers(expressions[i], scope, visiting);
+        current = concatResolutions(current, exprRes);
+        current = concatResolutions(current, {
+          candidates: [{ kind: "exact", value: nextQuasi }],
+          hasUnresolvable: false,
+        });
+      }
+      return current;
+    }
+    case "BinaryExpression": {
+      if (unwrapped.operator !== "+") {
+        return { candidates: [], hasUnresolvable: true };
+      }
+      const leftRes = resolveExpressionSpecifiers(unwrapped.left, scope, visiting);
+      const rightRes = resolveExpressionSpecifiers(unwrapped.right, scope, visiting);
+      return concatResolutions(leftRes, rightRes);
+    }
+    case "ConditionalExpression": {
+      const consequent = resolveExpressionSpecifiers(unwrapped.consequent, scope, visiting);
+      const alternate = resolveExpressionSpecifiers(unwrapped.alternate, scope, visiting);
+      const combined = deduplicateCandidates([...consequent.candidates, ...alternate.candidates]);
+      if (combined.length > MAX_SPECIFIER_CANDIDATES) {
+        return { candidates: [], hasUnresolvable: true };
+      }
+      return {
+        candidates: combined,
+        hasUnresolvable: consequent.hasUnresolvable || alternate.hasUnresolvable,
+      };
+    }
+    case "LogicalExpression": {
+      if (unwrapped.operator !== "||" && unwrapped.operator !== "??") {
+        return { candidates: [], hasUnresolvable: true };
+      }
+      const leftRes = resolveExpressionSpecifiers(unwrapped.left, scope, visiting);
+      const rightRes = resolveExpressionSpecifiers(unwrapped.right, scope, visiting);
+      const combined = deduplicateCandidates([...leftRes.candidates, ...rightRes.candidates]);
+      if (combined.length > MAX_SPECIFIER_CANDIDATES) {
+        return { candidates: [], hasUnresolvable: true };
+      }
+      return {
+        candidates: combined,
+        hasUnresolvable: leftRes.hasUnresolvable || rightRes.hasUnresolvable,
+      };
+    }
+    default:
+      return { candidates: [], hasUnresolvable: true };
   }
-  if (unwrapped.type === "ConditionalExpression") {
-    return [
-      ...extractStaticStringLiterals(unwrapped.consequent),
-      ...extractStaticStringLiterals(unwrapped.alternate),
-    ];
+}
+
+function isImportMetaNode(node: unknown): boolean {
+  const unwrapped = unwrapExpression(node);
+  return (
+    isNode(unwrapped) &&
+    unwrapped.type === "MetaProperty" &&
+    isNode(unwrapped.meta) &&
+    unwrapped.meta.type === "Identifier" &&
+    unwrapped.meta.name === "import" &&
+    isNode(unwrapped.property) &&
+    unwrapped.property.type === "Identifier" &&
+    unwrapped.property.name === "meta"
+  );
+}
+
+function resolveRuntimeLoader(
+  calleeNode: unknown,
+  scope: Scope,
+  visiting: ReadonlySet<Binding>,
+): "require" | "import.meta.require" | null {
+  const callee = unwrapExpression(calleeNode);
+  if (!isNode(callee)) return null;
+
+  if (callee.type === "Identifier" && typeof callee.name === "string") {
+    const binding = lookupBinding(scope, callee.name);
+    if (binding === undefined) {
+      return callee.name === "require" ? "require" : null;
+    }
+    if (binding.kind === "loader") {
+      return binding.loader;
+    }
+    if (binding.kind === "const" && !visiting.has(binding)) {
+      const nextVisiting = new Set(visiting);
+      nextVisiting.add(binding);
+      return resolveRuntimeLoader(binding.init, binding.scope, nextVisiting);
+    }
+    return null;
   }
-  return [];
+
+  if (callee.type === "MemberExpression" && isImportMetaNode(callee.object)) {
+    if (callee.computed !== true) {
+      if (
+        isNode(callee.property) &&
+        callee.property.type === "Identifier" &&
+        callee.property.name === "require"
+      ) {
+        return "import.meta.require";
+      }
+      return null;
+    }
+    const propRes = resolveExpressionSpecifiers(callee.property, scope, new Set());
+    if (
+      !propRes.hasUnresolvable &&
+      propRes.candidates.length === 1 &&
+      propRes.candidates[0]?.kind === "exact" &&
+      propRes.candidates[0].value === "require"
+    ) {
+      return "import.meta.require";
+    }
+  }
+
+  return null;
 }
 
 function parserLangForFile(filePath: string): "ts" | "tsx" | "js" | "jsx" {
@@ -153,6 +594,11 @@ function parserLangForFile(filePath: string): "ts" | "tsx" | "js" | "jsx" {
   if (filePath.endsWith(".jsx")) return "jsx";
   if (/\.(?:js|mjs|cjs)$/.test(filePath)) return "js";
   return "ts";
+}
+
+function parserSourceTypeForFile(filePath: string): "commonjs" | "module" {
+  if (/\.(?:cjs|cts)$/.test(filePath)) return "commonjs";
+  return "module";
 }
 
 export function isRuntimeSourceFile(relPath: string): boolean {
@@ -172,7 +618,7 @@ export function extractRuntimeImportSpecifiers(
 ): ExtractSpecifiersResult {
   const parsed = parseSync(filePath, content, {
     lang: parserLangForFile(filePath),
-    sourceType: "module",
+    sourceType: parserSourceTypeForFile(filePath),
     preserveParens: false,
   });
   if (parsed.errors.length > 0) {
@@ -182,95 +628,108 @@ export function extractRuntimeImportSpecifiers(
     };
   }
 
-  const specifiers = new Set<string>();
-  const stack: Array<{ readonly value: unknown; readonly inTypeContext: boolean }> = [
-    { value: parsed.program, inTypeContext: false },
-  ];
+  const exactSpecifiers = new Set<string>();
+  const prefixSpecifiers = new Map<string, RuntimeLoaderKind>();
+  const unresolvableLoaders = new Set<RuntimeLoaderKind>();
 
-  while (stack.length > 0) {
-    const frame = stack.pop();
-    if (frame === undefined) continue;
-    const { value: current, inTypeContext } = frame;
-    if (Array.isArray(current)) {
-      for (let i = current.length - 1; i >= 0; i -= 1) {
-        stack.push({ value: current[i], inTypeContext });
+  function recordDynamicExpression(expr: unknown, scope: Scope, loader: RuntimeLoaderKind): void {
+    const resolved = resolveExpressionSpecifiers(expr, scope, new Set());
+    for (const candidate of resolved.candidates) {
+      if (candidate.kind === "exact") {
+        exactSpecifiers.add(candidate.value);
+      } else if (!prefixSpecifiers.has(candidate.value)) {
+        prefixSpecifiers.set(candidate.value, loader);
       }
-      continue;
     }
-    if (!isNode(current)) continue;
+    if (resolved.hasUnresolvable) {
+      unresolvableLoaders.add(loader);
+    }
+  }
+
+  function recordStaticSource(sourceNode: unknown): void {
+    const unwrapped = unwrapExpression(sourceNode);
+    if (isNode(unwrapped) && unwrapped.type === "Literal" && typeof unwrapped.value === "string") {
+      exactSpecifiers.add(unwrapped.value);
+    }
+  }
+
+  function walkChildren(
+    node: AstNode,
+    scope: Scope,
+    inTypeContext: boolean,
+    skipKeys?: ReadonlySet<string>,
+  ): void {
+    for (const [key, child] of Object.entries(node)) {
+      if (key === "type" || (skipKeys !== undefined && skipKeys.has(key))) continue;
+      if (typeof child === "object" && child !== null) {
+        walkValue(child, scope, nextInTypeContext(node, key, inTypeContext));
+      }
+    }
+  }
+
+  function walkValue(value: unknown, scope: Scope, inTypeContext: boolean): void {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        walkValue(item, scope, inTypeContext);
+      }
+      return;
+    }
+    if (!isNode(value)) return;
 
     if (!inTypeContext) {
-      switch (current.type) {
+      switch (value.type) {
         case "ImportDeclaration": {
-          if (current.importKind !== "type") {
-            const specs = Array.isArray(current.specifiers) ? current.specifiers : [];
+          if (value.importKind !== "type") {
+            const specs = Array.isArray(value.specifiers) ? value.specifiers : [];
             const hasValueSpecifier =
               specs.length === 0 ||
               specs.some((spec) => isNode(spec) && spec.importKind !== "type");
             if (hasValueSpecifier) {
-              for (const lit of extractStaticStringLiterals(current.source)) {
-                specifiers.add(lit);
-              }
+              recordStaticSource(value.source);
             }
           }
           break;
         }
         case "ExportNamedDeclaration": {
-          if (
-            current.exportKind !== "type" &&
-            current.source !== null &&
-            current.source !== undefined
-          ) {
-            const specs = Array.isArray(current.specifiers) ? current.specifiers : [];
+          if (value.exportKind !== "type" && value.source !== null && value.source !== undefined) {
+            const specs = Array.isArray(value.specifiers) ? value.specifiers : [];
             const hasValueSpecifier =
               specs.length === 0 ||
               specs.some((spec) => isNode(spec) && spec.exportKind !== "type");
             if (hasValueSpecifier) {
-              for (const lit of extractStaticStringLiterals(current.source)) {
-                specifiers.add(lit);
-              }
+              recordStaticSource(value.source);
             }
           }
           break;
         }
         case "ExportAllDeclaration": {
-          if (current.exportKind !== "type") {
-            for (const lit of extractStaticStringLiterals(current.source)) {
-              specifiers.add(lit);
-            }
+          if (value.exportKind !== "type") {
+            recordStaticSource(value.source);
           }
           break;
         }
         case "ImportExpression": {
-          for (const lit of extractStaticStringLiterals(current.source)) {
-            specifiers.add(lit);
-          }
+          recordDynamicExpression(value.source, scope, "import");
           break;
         }
         case "TSImportEqualsDeclaration": {
           if (
-            current.importKind !== "type" &&
-            current.declare !== true &&
-            isNode(current.moduleReference) &&
-            current.moduleReference.type === "TSExternalModuleReference"
+            value.importKind !== "type" &&
+            value.declare !== true &&
+            isNode(value.moduleReference) &&
+            value.moduleReference.type === "TSExternalModuleReference"
           ) {
-            for (const lit of extractStaticStringLiterals(current.moduleReference.expression)) {
-              specifiers.add(lit);
-            }
+            recordStaticSource(value.moduleReference.expression);
           }
           break;
         }
         case "CallExpression": {
-          const callee = unwrapExpression(current.callee);
-          if (
-            isNode(callee) &&
-            callee.type === "Identifier" &&
-            callee.name === "require" &&
-            Array.isArray(current.arguments) &&
-            current.arguments.length === 1
-          ) {
-            for (const lit of extractStaticStringLiterals(current.arguments[0])) {
-              specifiers.add(lit);
+          const loader = resolveRuntimeLoader(value.callee, scope, new Set());
+          if (loader !== null) {
+            if (Array.isArray(value.arguments) && value.arguments.length >= 1) {
+              recordDynamicExpression(value.arguments[0], scope, loader);
+            } else {
+              unresolvableLoaders.add(loader);
             }
           }
           break;
@@ -280,21 +739,137 @@ export function extractRuntimeImportSpecifiers(
       }
     }
 
-    const entries = Object.entries(current);
-    for (let i = entries.length - 1; i >= 0; i -= 1) {
-      const entry = entries[i];
-      if (entry === undefined) continue;
-      const [key, child] = entry;
-      if (key !== "type" && typeof child === "object" && child !== null) {
-        stack.push({
-          value: child,
-          inTypeContext: nextInTypeContext(current, key, inTypeContext),
-        });
+    switch (value.type) {
+      case "Program": {
+        const programScope = createScope(null);
+        hoistVars(value.body, programScope);
+        collectStatementListBindings(value.body, programScope);
+        walkChildren(value, programScope, inTypeContext);
+        return;
       }
+      case "BlockStatement": {
+        const blockScope = createScope(scope);
+        collectStatementListBindings(value.body, blockScope);
+        walkChildren(value, blockScope, inTypeContext);
+        return;
+      }
+      case "TSModuleBlock": {
+        const moduleScope = createScope(scope);
+        hoistVars(value.body, moduleScope);
+        collectStatementListBindings(value.body, moduleScope);
+        walkChildren(value, moduleScope, inTypeContext);
+        return;
+      }
+      case "StaticBlock": {
+        const staticScope = createScope(scope);
+        hoistVars(value.body, staticScope);
+        collectStatementListBindings(value.body, staticScope);
+        walkChildren(value, staticScope, inTypeContext);
+        return;
+      }
+      case "SwitchStatement": {
+        walkValue(
+          value.discriminant,
+          scope,
+          nextInTypeContext(value, "discriminant", inTypeContext),
+        );
+        const switchScope = createScope(scope);
+        if (Array.isArray(value.cases)) {
+          for (const switchCase of value.cases) {
+            if (isNode(switchCase)) {
+              collectStatementListBindings(switchCase.consequent, switchScope);
+            }
+          }
+        }
+        walkChildren(value, switchScope, inTypeContext, new Set(["discriminant"]));
+        return;
+      }
+      case "ForStatement": {
+        const forScope = createScope(scope);
+        if (isNode(value.init) && value.init.type === "VariableDeclaration") {
+          collectDirectDeclaration(value.init, forScope, false);
+        }
+        walkChildren(value, forScope, inTypeContext);
+        return;
+      }
+      case "ForInStatement":
+      case "ForOfStatement": {
+        const forScope = createScope(scope);
+        if (isNode(value.left) && value.left.type === "VariableDeclaration") {
+          collectDirectDeclaration(value.left, forScope, false);
+        }
+        walkChildren(value, forScope, inTypeContext);
+        return;
+      }
+      case "CatchClause": {
+        const catchScope = createScope(scope);
+        bindPattern(value.param, catchScope);
+        walkChildren(value, catchScope, inTypeContext);
+        return;
+      }
+      case "FunctionDeclaration":
+      case "FunctionExpression":
+      case "ArrowFunctionExpression": {
+        const fnScope = createScope(scope);
+        if (
+          value.type === "FunctionExpression" &&
+          isNode(value.id) &&
+          value.id.type === "Identifier" &&
+          typeof value.id.name === "string"
+        ) {
+          fnScope.bindings.set(value.id.name, OTHER_BINDING);
+        }
+        if (Array.isArray(value.params)) {
+          for (const param of value.params) {
+            bindPattern(param, fnScope);
+          }
+        }
+        hoistVars(value.body, fnScope);
+        walkChildren(value, fnScope, inTypeContext);
+        return;
+      }
+      case "ClassDeclaration":
+      case "ClassExpression": {
+        walkValue(value.decorators, scope, nextInTypeContext(value, "decorators", inTypeContext));
+        walkValue(value.superClass, scope, nextInTypeContext(value, "superClass", inTypeContext));
+        let classScope = scope;
+        if (
+          value.type === "ClassExpression" &&
+          isNode(value.id) &&
+          value.id.type === "Identifier" &&
+          typeof value.id.name === "string"
+        ) {
+          classScope = createScope(scope);
+          classScope.bindings.set(value.id.name, OTHER_BINDING);
+        }
+        walkChildren(value, classScope, inTypeContext, new Set(["decorators", "superClass"]));
+        return;
+      }
+      default:
+        walkChildren(value, scope, inTypeContext);
     }
   }
 
-  return { ok: true, specifiers: [...specifiers].sort((a, b) => a.localeCompare(b)) };
+  walkValue(parsed.program, createScope(null), false);
+
+  const entries: RuntimeSpecifierEntry[] = [];
+  for (const value of [...exactSpecifiers].sort((a, b) => a.localeCompare(b))) {
+    entries.push({ kind: "exact", value });
+  }
+  for (const [value, loader] of [...prefixSpecifiers.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0]),
+  )) {
+    entries.push({ kind: "prefix", value, loader });
+  }
+  for (const loader of [...unresolvableLoaders].sort((a, b) => a.localeCompare(b))) {
+    entries.push({ kind: "unresolvable", loader });
+  }
+
+  return { ok: true, entries };
+}
+
+function stripQueryAndHash(specifier: string): string {
+  return specifier.split(/[?#]/, 1)[0] ?? specifier;
 }
 
 function isAllowedVirtualModule(workspaceDir: string, specifier: string): boolean {
@@ -302,7 +877,66 @@ function isAllowedVirtualModule(workspaceDir: string, specifier: string): boolea
   return allowed.some((prefix) => specifier === prefix || specifier.startsWith(`${prefix}/`));
 }
 
-export function resolveExternalPackageName(workspaceDir: string, specifier: string): string | null {
+function isAllowedVirtualModulePrefix(workspaceDir: string, prefixValue: string): boolean {
+  const allowed = VIRTUAL_MODULE_ALLOWLIST[workspaceDir] ?? [];
+  return allowed.some((prefix) => prefixValue.startsWith(`${prefix}/`));
+}
+
+function isBuiltinSpecifier(clean: string): boolean {
+  return (
+    clean.startsWith("node:") || clean === "bun" || clean.startsWith("bun:") || isBuiltin(clean)
+  );
+}
+
+function matchesPathAliasExact(clean: string, pathAliases: readonly string[]): boolean {
+  for (const pattern of pathAliases) {
+    const starIndex = pattern.indexOf("*");
+    if (starIndex !== -1) {
+      if (starIndex === 0 || pattern.indexOf("*", starIndex + 1) !== -1) continue;
+      const prefix = pattern.slice(0, starIndex);
+      const suffix = pattern.slice(starIndex + 1);
+      if (
+        clean.startsWith(prefix) &&
+        clean.endsWith(suffix) &&
+        clean.length >= prefix.length + suffix.length
+      ) {
+        return true;
+      }
+      continue;
+    }
+    if (pattern.endsWith("/")) {
+      if (clean.startsWith(pattern)) return true;
+      continue;
+    }
+    if (clean === pattern) return true;
+  }
+  return false;
+}
+
+function matchesPathAliasPrefix(prefixValue: string, pathAliases: readonly string[]): boolean {
+  for (const pattern of pathAliases) {
+    const starIndex = pattern.indexOf("*");
+    if (starIndex !== -1) {
+      if (starIndex === 0 || pattern.indexOf("*", starIndex + 1) !== -1) continue;
+      const prefix = pattern.slice(0, starIndex);
+      const suffix = pattern.slice(starIndex + 1);
+      if (suffix.length === 0 && prefixValue.startsWith(prefix)) {
+        return true;
+      }
+      continue;
+    }
+    if (pattern.endsWith("/") && prefixValue.startsWith(pattern)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function resolveExternalPackageName(
+  workspaceDir: string,
+  specifier: string,
+  pathAliases: readonly string[] = [],
+): string | null {
   if (
     specifier === "." ||
     specifier === ".." ||
@@ -311,13 +945,12 @@ export function resolveExternalPackageName(workspaceDir: string, specifier: stri
   ) {
     return null;
   }
-  if (specifier.startsWith("@/")) return null;
-  if (specifier.startsWith("node:") || specifier === "bun" || specifier.startsWith("bun:")) {
-    return null;
-  }
-  if (isAllowedVirtualModule(workspaceDir, specifier)) return null;
 
-  const clean = specifier.split(/[?#]/, 1)[0] ?? specifier;
+  const clean = stripQueryAndHash(specifier);
+  if (isBuiltinSpecifier(clean)) return null;
+  if (matchesPathAliasExact(clean, pathAliases)) return null;
+  if (isAllowedVirtualModule(workspaceDir, clean)) return null;
+
   if (clean.startsWith("@")) {
     const parts = clean.split("/");
     const scope = parts[0] ?? "";
@@ -328,6 +961,88 @@ export function resolveExternalPackageName(workspaceDir: string, specifier: stri
     return clean;
   }
   return clean.split("/", 1)[0] ?? clean;
+}
+
+type PrefixResolution =
+  { readonly resolved: true; readonly packageName: string | null } | { readonly resolved: false };
+
+function resolveExternalPackagePrefix(
+  workspaceDir: string,
+  prefixValue: string,
+  pathAliases: readonly string[],
+): PrefixResolution {
+  const queryIndex = prefixValue.search(/[?#]/);
+  if (queryIndex !== -1) {
+    const beforeQuery = prefixValue.slice(0, queryIndex);
+    if (beforeQuery.length === 0) return { resolved: false };
+    return {
+      resolved: true,
+      packageName: resolveExternalPackageName(workspaceDir, beforeQuery, pathAliases),
+    };
+  }
+
+  if (prefixValue.startsWith("./") || prefixValue.startsWith("../")) {
+    return { resolved: true, packageName: null };
+  }
+  if (prefixValue.startsWith("node:") || prefixValue.startsWith("bun:")) {
+    return { resolved: true, packageName: null };
+  }
+  if (matchesPathAliasPrefix(prefixValue, pathAliases)) {
+    return { resolved: true, packageName: null };
+  }
+  if (isAllowedVirtualModulePrefix(workspaceDir, prefixValue)) {
+    return { resolved: true, packageName: null };
+  }
+
+  if (prefixValue.startsWith("@")) {
+    const parts = prefixValue.split("/");
+    const scope = parts[0] ?? "";
+    const name = parts[1] ?? "";
+    if (parts.length >= 3 && scope.length > 1 && name.length > 0) {
+      return { resolved: true, packageName: `${scope}/${name}` };
+    }
+    return { resolved: false };
+  }
+
+  const parts = prefixValue.split("/");
+  const first = parts[0] ?? "";
+  if (parts.length >= 2 && first.length > 0) {
+    if (isBuiltin(first)) return { resolved: true, packageName: null };
+    return { resolved: true, packageName: first };
+  }
+  return { resolved: false };
+}
+
+function recordPackageViolation(
+  workspaceDir: string,
+  filePath: string,
+  specifier: string,
+  packageName: string,
+  runtimeDeps: ReadonlySet<string>,
+  devDeps: ReadonlySet<string>,
+  violations: RuntimeDepViolation[],
+): void {
+  if (runtimeDeps.has(packageName)) return;
+
+  if (devDeps.has(packageName)) {
+    violations.push({
+      kind: "dev_dependency_only",
+      workspaceDir,
+      file: filePath,
+      specifier,
+      packageName,
+      message: `${filePath}: runtime import "${specifier}" resolves to "${packageName}", which is declared only in ${workspaceDir}/package.json devDependencies`,
+    });
+  } else {
+    violations.push({
+      kind: "undeclared_dependency",
+      workspaceDir,
+      file: filePath,
+      specifier,
+      packageName,
+      message: `${filePath}: runtime import "${specifier}" resolves to "${packageName}", which is missing from ${workspaceDir}/package.json dependencies and peerDependencies`,
+    });
+  }
 }
 
 export function verifyWorkspaceRuntimeDeps(
@@ -341,6 +1056,7 @@ export function verifyWorkspaceRuntimeDeps(
       ...Object.keys(workspace.manifest.peerDependencies ?? {}),
     ]);
     const devDeps = new Set<string>(Object.keys(workspace.manifest.devDependencies ?? {}));
+    const pathAliases = workspace.pathAliases ?? [];
 
     for (const file of workspace.files) {
       if (!isRuntimeSourceFile(file.path)) continue;
@@ -355,35 +1071,258 @@ export function verifyWorkspaceRuntimeDeps(
         continue;
       }
 
-      for (const specifier of extracted.specifiers) {
-        const packageName = resolveExternalPackageName(workspace.workspaceDir, specifier);
-        if (packageName === null) continue;
-        if (runtimeDeps.has(packageName)) continue;
-
-        if (devDeps.has(packageName)) {
-          violations.push({
-            kind: "dev_dependency_only",
-            workspaceDir: workspace.workspaceDir,
-            file: file.path,
-            specifier,
-            packageName,
-            message: `${file.path}: runtime import "${specifier}" resolves to "${packageName}", which is declared only in ${workspace.workspaceDir}/package.json devDependencies`,
-          });
-        } else {
-          violations.push({
-            kind: "undeclared_dependency",
-            workspaceDir: workspace.workspaceDir,
-            file: file.path,
-            specifier,
-            packageName,
-            message: `${file.path}: runtime import "${specifier}" resolves to "${packageName}", which is missing from ${workspace.workspaceDir}/package.json dependencies and peerDependencies`,
-          });
+      for (const entry of extracted.entries) {
+        switch (entry.kind) {
+          case "exact": {
+            const packageName = resolveExternalPackageName(
+              workspace.workspaceDir,
+              entry.value,
+              pathAliases,
+            );
+            if (packageName === null) break;
+            recordPackageViolation(
+              workspace.workspaceDir,
+              file.path,
+              entry.value,
+              packageName,
+              runtimeDeps,
+              devDeps,
+              violations,
+            );
+            break;
+          }
+          case "prefix": {
+            const resolved = resolveExternalPackagePrefix(
+              workspace.workspaceDir,
+              entry.value,
+              pathAliases,
+            );
+            if (!resolved.resolved) {
+              violations.push({
+                kind: "dynamic_specifier",
+                workspaceDir: workspace.workspaceDir,
+                file: file.path,
+                specifier: entry.value,
+                message: `${file.path}: dynamic ${entry.loader}() prefix "${entry.value}" does not identify a relative path, built-in, configured alias, or complete package name`,
+              });
+              break;
+            }
+            if (resolved.packageName === null) break;
+            recordPackageViolation(
+              workspace.workspaceDir,
+              file.path,
+              entry.value,
+              resolved.packageName,
+              runtimeDeps,
+              devDeps,
+              violations,
+            );
+            break;
+          }
+          case "unresolvable": {
+            violations.push({
+              kind: "dynamic_specifier",
+              workspaceDir: workspace.workspaceDir,
+              file: file.path,
+              message: `${file.path}: dynamic ${entry.loader}() specifier cannot be statically resolved`,
+            });
+            break;
+          }
+          default: {
+            const exhaustive: never = entry;
+            throw new Error(`Unhandled entry kind: ${JSON.stringify(exhaustive)}`);
+          }
         }
       }
     }
   }
 
   return violations.length === 0 ? { ok: true } : { ok: false, violations };
+}
+
+function stripJsoncCommentsAndTrailingCommas(text: string): string {
+  let noComments = "";
+  let inString = false;
+  let escaped = false;
+  let i = 0;
+
+  while (i < text.length) {
+    const ch = text[i] ?? "";
+    const next = text[i + 1] ?? "";
+
+    if (inString) {
+      noComments += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      noComments += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === "/" && next === "/") {
+      i += 2;
+      while (i < text.length && text[i] !== "\n") {
+        i += 1;
+      }
+      continue;
+    }
+
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
+        i += 1;
+      }
+      i += 2;
+      continue;
+    }
+
+    noComments += ch;
+    i += 1;
+  }
+
+  let out = "";
+  inString = false;
+  escaped = false;
+  for (let j = 0; j < noComments.length; j += 1) {
+    const ch = noComments[j] ?? "";
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === ",") {
+      let k = j + 1;
+      while (k < noComments.length && /\s/.test(noComments[k] ?? "")) {
+        k += 1;
+      }
+      const lookahead = noComments[k];
+      if (lookahead === "}" || lookahead === "]") {
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function isExistingFile(filePath: string): boolean {
+  if (!existsSync(filePath)) return false;
+  try {
+    return statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function resolveTsconfigExtendsTarget(
+  fromFile: string,
+  specifier: string,
+  root: string,
+  workspaceDir: string,
+): string | null {
+  const candidates: string[] = [];
+  if (specifier.startsWith(".") || specifier.startsWith("/")) {
+    const base = resolve(dirname(fromFile), specifier);
+    candidates.push(base, `${base}.json`, join(base, "tsconfig.json"));
+  } else {
+    const wsNodeModules = join(root, workspaceDir, "node_modules", specifier);
+    const rootNodeModules = join(root, "node_modules", specifier);
+    candidates.push(
+      wsNodeModules,
+      `${wsNodeModules}.json`,
+      join(wsNodeModules, "tsconfig.json"),
+      rootNodeModules,
+      `${rootNodeModules}.json`,
+      join(rootNodeModules, "tsconfig.json"),
+    );
+  }
+  for (const candidate of candidates) {
+    if (isExistingFile(candidate)) return candidate;
+  }
+  return null;
+}
+
+function collectTsconfigPathAliases(
+  tsconfigPath: string,
+  root: string,
+  workspaceDir: string,
+  aliases: Set<string>,
+  visited: Set<string>,
+): void {
+  const resolvedPath = resolve(tsconfigPath);
+  if (visited.has(resolvedPath) || !isExistingFile(resolvedPath)) return;
+  visited.add(resolvedPath);
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripJsoncCommentsAndTrailingCommas(readFileSync(resolvedPath, "utf8")));
+  } catch {
+    return;
+  }
+  if (!isRecord(parsed)) return;
+
+  const extendsList =
+    typeof parsed.extends === "string"
+      ? [parsed.extends]
+      : Array.isArray(parsed.extends)
+        ? parsed.extends.filter((item): item is string => typeof item === "string")
+        : [];
+  for (const ext of extendsList) {
+    const target = resolveTsconfigExtendsTarget(resolvedPath, ext, root, workspaceDir);
+    if (target !== null) {
+      collectTsconfigPathAliases(target, root, workspaceDir, aliases, visited);
+    }
+  }
+
+  const compilerOptions = parsed.compilerOptions;
+  if (!isRecord(compilerOptions) || !isRecord(compilerOptions.paths)) return;
+
+  for (const [pattern, rawTargets] of Object.entries(compilerOptions.paths)) {
+    if (pattern.length === 0 || pattern.startsWith("*")) continue;
+    if (!Array.isArray(rawTargets) || rawTargets.length === 0) continue;
+    const allLocalStrings = rawTargets.every(
+      (target) =>
+        typeof target === "string" && target.length > 0 && !NODE_MODULES_TARGET.test(target),
+    );
+    if (!allLocalStrings) continue;
+    aliases.add(pattern);
+  }
+}
+
+function readWorkspacePathAliases(root: string, workspaceDir: string): readonly string[] {
+  const aliases = new Set<string>();
+  const visited = new Set<string>();
+  collectTsconfigPathAliases(join(root, "tsconfig.json"), root, workspaceDir, aliases, visited);
+  collectTsconfigPathAliases(
+    join(root, workspaceDir, "tsconfig.json"),
+    root,
+    workspaceDir,
+    aliases,
+    visited,
+  );
+  return [...aliases].sort((a, b) => a.localeCompare(b));
 }
 
 function parseDependencyMap(
@@ -476,6 +1415,11 @@ function readWorkspaceManifest(
 function collectWorkspaceRuntimeFiles(root: string, workspaceDir: string): WorkspaceSourceFile[] {
   const srcDir = join(root, workspaceDir, "src");
   if (!existsSync(srcDir)) return [];
+  try {
+    if (!statSync(srcDir).isDirectory()) return [];
+  } catch {
+    return [];
+  }
 
   const files: WorkspaceSourceFile[] = [];
   function walk(currentDir: string): void {
@@ -514,11 +1458,22 @@ export function checkRepositoryRuntimeDeps(root: string = REPO_ROOT): RuntimeDep
 
     for (const name of entries) {
       const workspaceDir = `${group}/${name}`;
-      if (!existsSync(join(root, workspaceDir, "package.json"))) continue;
+      const files = collectWorkspaceRuntimeFiles(root, workspaceDir);
+      if (!isExistingFile(join(root, workspaceDir, "package.json"))) {
+        if (files.length > 0) {
+          manifestViolations.push({
+            kind: "missing_manifest",
+            workspaceDir,
+            file: `${workspaceDir}/package.json`,
+            message: `${workspaceDir}/package.json: missing manifest for workspace with runtime source files under ${workspaceDir}/src`,
+          });
+        }
+        continue;
+      }
       const manifest = readWorkspaceManifest(root, workspaceDir, manifestViolations);
       if (manifest === null) continue;
-      const files = collectWorkspaceRuntimeFiles(root, workspaceDir);
-      workspaces.push({ workspaceDir, manifest, files });
+      const pathAliases = readWorkspacePathAliases(root, workspaceDir);
+      workspaces.push({ workspaceDir, manifest, files, pathAliases });
     }
   }
 
