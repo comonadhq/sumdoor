@@ -2005,4 +2005,55 @@ describe("transactions.updateBulk, transactions.exclude, and transactions.delete
       await person.user.drop();
     }
   });
+
+  test("concurrent bulk updates creating ten shared Tags in opposite orders never deadlock", async () => {
+    const person = await doors.mintPerson("tx-tag-deadlock", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const txnA = crypto.randomUUID();
+      const txnB = crypto.randomUUID();
+      await inService((db) =>
+        insertTransactions(db, person.spaceId, [
+          { ...posted(accId, txnA, -1000), rawDescription: "DEADLOCK A" },
+          { ...posted(accId, txnB, -2000), rawDescription: "DEADLOCK B" },
+        ]),
+      );
+
+      for (let round = 0; round < 5; round += 1) {
+        const names = Array.from(
+          { length: 10 },
+          (_, index) => `Deadlock-R${round}-${String(index).padStart(2, "0")}`,
+        );
+        const reversed = [...names].reverse();
+        const [resA, resB] = await Promise.all([
+          doors.call("rest", {
+            bearer: writeKey,
+            procedure: "transactions.updateBulk",
+            input: { ids: [txnA], addTags: names },
+            requestId: `deadlock-a-${round}`,
+          }),
+          doors.call("rest", {
+            bearer: writeKey,
+            procedure: "transactions.updateBulk",
+            input: { ids: [txnB], addTags: reversed },
+            requestId: `deadlock-b-${round}`,
+          }),
+        ]);
+        expect(resA.ok).toBe(true);
+        expect(resB.ok).toBe(true);
+      }
+
+      const [detailA, detailB] = await inService((db) =>
+        Promise.all([
+          getTransactionById(db, person.spaceId, txnA),
+          getTransactionById(db, person.spaceId, txnB),
+        ]),
+      );
+      expect(detailA?.tags).toHaveLength(50);
+      expect(detailB?.tags).toHaveLength(50);
+    } finally {
+      await person.user.drop();
+    }
+  });
 });

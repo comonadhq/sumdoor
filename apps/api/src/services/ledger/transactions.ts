@@ -417,18 +417,18 @@ function uniqueNormalizedIds(ids: readonly string[]): readonly [string, ...strin
   return [first, ...rest];
 }
 
-function uniqueTagNames(names: readonly string[]): readonly string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
+export function uniqueTagNames(names: readonly string[]): readonly string[] {
+  const byKey = new Map<string, string>();
   for (const name of names) {
     const trimmed = name.trim();
     const key = trimmed.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(trimmed);
+    if (!byKey.has(key)) {
+      byKey.set(key, trimmed);
     }
   }
-  return out;
+  return [...byKey.entries()]
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([, display]) => display);
 }
 
 export async function updateTransactionsBulk(

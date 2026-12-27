@@ -9,7 +9,7 @@ import {
   type TransactionStatus as I18nTransactionStatus,
 } from "@sumdoor/i18n";
 
-import { coverageOf } from "../transactions";
+import { coverageOf, uniqueTagNames } from "../transactions";
 
 type AssertEqual<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : never;
@@ -48,5 +48,20 @@ describe("TRANSACTION_STATUSES vocabulary parity", () => {
     expect(sameUnion).toBe(true);
     expect(sameTuple).toBe(true);
     expect([...I18N_TRANSACTION_STATUSES]).toEqual([...DB_TRANSACTION_STATUSES]);
+  });
+});
+
+describe("uniqueTagNames", () => {
+  test("deduplicates case-insensitively, keeps first-seen display spelling, and sorts by canonical code-point order", () => {
+    expect(uniqueTagNames(["  Zebra ", "alpha", "ALPHA", "Beta", "  beta  "])).toEqual([
+      "alpha",
+      "Beta",
+      "Zebra",
+    ]);
+    expect(uniqueTagNames(["Tag-10", "Tag-02", "tag-01", "TAG-02"])).toEqual([
+      "tag-01",
+      "Tag-02",
+      "Tag-10",
+    ]);
   });
 });
