@@ -7,6 +7,7 @@ import type { AppRouter } from "@sumdoor/api/trpc";
 import { inspectMutations } from "./after-mutation-gate";
 import { isRuntimeSourceFile, REPO_ROOT } from "./runtime-deps";
 
+const file = "trpc/routers/example.ts";
 const imports = `
   import { router, spaceProcedure, rowScoped } from "../init";
   import { afterMutation } from "../../api/after-mutation";
@@ -45,12 +46,12 @@ test.each([
       change: ${builder}.mutation(({ ctx }) => ${body}),
     });
   `;
-  expect(inspectMutations("example.ts", source).violations).toEqual(["example.ts:change"]);
+  expect(inspectMutations(file, source).violations).toEqual([`${file}:change`]);
 });
 
 function inspectHandler(body: string) {
   return inspectMutations(
-    "example.ts",
+    file,
     `${imports}
     function saveAndAudit(ctx) {
       const result = save(ctx);
@@ -91,7 +92,7 @@ test.each([
   "ok ||= saveAndAudit(ctx);",
   "ok ??= saveAndAudit(ctx);",
 ])("[control:S553-RETURN] rejects a normal path without a call in %s", (body) => {
-  expect(inspectHandler(body).violations).toEqual(["example.ts:change"]);
+  expect(inspectHandler(body).violations).toEqual([`${file}:change`]);
 });
 
 test.each([
@@ -105,7 +106,7 @@ test.each([
   "switch (kind) { case 1: case 2: return saveAndAudit(ctx); default: afterMutation(ctx, []); }",
   "let res; res = saveAndAudit(ctx); return res;",
 ])("[control:S553-RECORD] accepts a call on each normal path in %s", (body) => {
-  expect(inspectHandler(body)).toEqual({ checked: ["example.ts:change"], violations: [] });
+  expect(inspectHandler(body)).toEqual({ checked: [`${file}:change`], violations: [] });
 });
 
 test("accepts a refusal before the call and follows a local helper to the renamed import", () => {
@@ -131,8 +132,8 @@ test("accepts a refusal before the call and follows a local helper to the rename
       remove: space.mutation(remove),
     });
   `;
-  expect(inspectMutations("example.ts", source)).toEqual({
-    checked: ["example.ts:add", "example.ts:edit", "example.ts:remove"],
+  expect(inspectMutations(file, source)).toEqual({
+    checked: [`${file}:add`, `${file}:edit`, `${file}:remove`],
     violations: [],
   });
 });
@@ -150,7 +151,28 @@ test("skips queries and mutations on the other procedure rungs", () => {
       admin: superAdminProcedure(capability).meta(portalOnly).mutation(handler),
     });
   `;
-  expect(inspectMutations("example.ts", source)).toEqual({ checked: [], violations: [] });
+  expect(inspectMutations(file, source)).toEqual({ checked: [], violations: [] });
+});
+
+test.each([
+  ["./fake/api/after-mutation", false],
+  ["evil-pkg/api/after-mutation", false],
+  ["../../api/after-mutation.ts", true],
+])("[control:S553-IMPORT] resolves %s from the router", (specifier, valid) => {
+  const source = `
+    import { spaceProcedure } from "../init";
+    import { afterMutation as record } from "${specifier}";
+    import * as audit from "${specifier}";
+    router({
+      named: spaceProcedure.mutation(({ ctx }) => record(ctx, [])),
+      namespaced: spaceProcedure.mutation(({ ctx }) => audit.afterMutation(ctx, [])),
+    });
+  `;
+  const doors = [`${file}:named`, `${file}:namespaced`];
+  expect(inspectMutations(file, source)).toEqual({
+    checked: doors,
+    violations: valid ? [] : doors,
+  });
 });
 
 test("follows namespace imports for the builder and the audit call", () => {
@@ -162,9 +184,9 @@ test("follows namespace imports for the builder and the audit call", () => {
       recorded: init.rowScoped(schema, spaceOf).mutation(({ ctx }) => audit.afterMutation(ctx, [])),
     });
   `;
-  expect(inspectMutations("example.ts", source)).toEqual({
-    checked: ["example.ts:missing", "example.ts:recorded"],
-    violations: ["example.ts:missing"],
+  expect(inspectMutations(file, source)).toEqual({
+    checked: [`${file}:missing`, `${file}:recorded`],
+    violations: [`${file}:missing`],
   });
 });
 

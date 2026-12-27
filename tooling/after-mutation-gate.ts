@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 import { type BindingPattern, type CallExpression, type Node, parseSync } from "oxc-parser";
 
 export interface MutationInspection {
@@ -237,7 +239,9 @@ export function inspectMutations(file: string, source: string): MutationInspecti
   function isAfterMutation(node: Node) {
     if (importedName(node) !== "afterMutation") return false;
     const binding = node.type === "MemberExpression" ? resolve(node.object) : node;
-    return imports.get(binding)?.endsWith("/api/after-mutation");
+    const spec = imports.get(binding);
+    if (!spec?.startsWith(".")) return false;
+    return posix.join(posix.dirname(file), spec).replace(/\.ts$/, "") === "api/after-mutation";
   }
 
   function isSpace(expression: Node, seen = new Set<Node>()): boolean {
