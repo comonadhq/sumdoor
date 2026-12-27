@@ -326,3 +326,11 @@ export async function categoryRowsOf(database: Database, spaceId: string) {
   );
   return rows.map(({ row }) => row);
 }
+
+export async function accountRowsOf(database: Database, spaceId: string) {
+  const rows = await asServiceRole(
+    database,
+    sql`select to_jsonb(a) as row from public.accounts a where space_id = ${spaceId} order by id`,
+  );
+  return rows.map(({ row }) => row);
+}

@@ -535,6 +535,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b12-fx-rates-history/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B08/S1, Account and Wallet Doors, their audit rows and the emission module.**
+> Source: B08/S1, #320 and `formal/b08-account-doors/contract.md`.
+> `judgeAccountChange` maps one `AccountState` and `AccountChange` to its `AccountChangeVerdict` without I/O effects.
+> `packages/ledger/src/accounts.test.ts` is its compiled typed witness.
+> TLC examines `RowsFixClassification`, `EachCommitIsAudited` and `EmissionReadsEventsOnly` in `formal/b08-account-doors/AccountDoors.tla` with `formal/b08-account-doors/AccountDoors.cfg`.
+> `formal/b08-account-doors/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -842,6 +850,16 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > They preserve `LoadReachesEachCurrency`, `WholeHistoryHasNoGap`, and `NoRateAfterItsDay`.
 > `formal/b12-fx-rates-history/FxRatesHistory.tla`, `formal/b12-fx-rates-history/FxRatesHistory.cfg`, and `formal/b12-fx-rates-history/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D4 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B08/S1, Account and Wallet Doors, their audit rows and the emission module.**
+> Source: B08/S1, #320 and `formal/b08-account-doors/contract.md`.
+> `lockAccount` corresponds to `LockAccount`, `changeAccount` to `CommitChange` and `RollBack`, and they preserve `RowsFixClassification`.
+> `afterMutation` corresponds to `EmitActivity`, and preserves `EachCommitIsAudited`.
+> `judgeServiceImport` corresponds to `AdmitImport`, and preserves `EmissionReadsEventsOnly`.
+
+> The model counts `services/jobs` and each module outside `services` as `outside`, which a context can import and `emission.ts` cannot.
+> `formal/b08-account-doors/AccountDoors.tla`, `formal/b08-account-doors/AccountDoors.cfg`, and `formal/b08-account-doors/spec-drift.json` record the finite correspondence and controls.
+> `docs/product/domain/context-map.md` §5 governs the import rule, and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

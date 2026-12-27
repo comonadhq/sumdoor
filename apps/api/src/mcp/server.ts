@@ -23,6 +23,7 @@ import { createContext } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
 import { translateMcpError } from "./error-translation";
 import { sanitizeOutput, truncateListResponse } from "./limits";
+import { withResolvedAccount } from "./resolvers";
 
 export type McpInstructionsContext = {
   readonly today: string;
@@ -141,6 +142,10 @@ export function createApiMcpRuntime(deps: {
         if (door === undefined) {
           throw new Error(`missing door ${descriptor.operationId}`);
         }
+        const resolved = await withResolvedAccount(
+          { database: deps.database, principal: binding.principal, tool: descriptor.name },
+          args,
+        );
         const call = callTRPCProcedure({
           router: deps.router,
           path: door.path,
@@ -154,7 +159,7 @@ export function createApiMcpRuntime(deps: {
             internalApiKey: undefined,
             encryptionKey: deps.encryptionKey,
           }),
-          getRawInput: async () => rawInputOf(door, args),
+          getRawInput: async () => rawInputOf(door, resolved),
           signal: request?.signal,
           batchIndex: 0,
         });

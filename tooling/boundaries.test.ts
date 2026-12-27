@@ -2284,6 +2284,18 @@ export const refs = [leak, x, y];`,
     );
   });
 
+  test("[control:B08-S1-EMISSION-MODULE] Account and Wallet services use the shared emission module that registers Ledger events", () => {
+    const { crossings, breaches } = crossContextReport(SERVICES_DIR);
+    expect(breaches).toEqual([]);
+    expect(crossings).toEqual(
+      expect.arrayContaining([
+        "ledger/accounts.ts -> emission",
+        "ledger/wallets.ts -> emission",
+        "emission.ts -> ledger/events",
+      ]),
+    );
+  });
+
   test("[control:T27-EMISSION-ADMITTED] services/emission.ts imports the events.ts of each mapped context, and each mapped context imports services/emission.ts", () => {
     const planted = plantFiles("sumdoor-boundary-emission-admitted-", {
       "emission.ts": `import "./access/events";

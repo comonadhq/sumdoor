@@ -1,229 +1,214 @@
 {
   "version": 1,
-  "change": "B12/S1 FX rate history, backfill per currency, carry-forward, rate lookup and seed data",
-  "base": "50c7198e98792a1cc4b0956b307474dac1218809",
+  "change": "B08/S1 Account and Wallet Doors, their audit rows and the emission module",
+  "base": "df6aa3952f9e091514e5b55b575a9362df6e2527",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B12-S1-CURRENCY-FRONTIER",
-      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "formal/b12-fx-rates-history/*",
-      "obligation": "B12-S1-CURRENCY-FRONTIER",
-      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/26_fx_rates_history.sql",
-      "obligation": "B12-S1-RATE-READ",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/__tests__/account-doors.test.ts",
+      "obligation": "B08-S1-AUDIT",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261224003000_fx_rates_history.sql",
-      "obligation": "B12-S1-RATE-READ",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/__tests__/account-personas.test.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/supabase/supabase/tests/fx_rates_history.test.sql",
-      "obligation": "B12-S1-RATE-READ",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/db/src/queries/fx_rates.ts",
-      "obligation": "B12-S1-RATE-READ",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/db/src/queries/fx_rates.test.ts",
-      "obligation": "B12-S1-RATE-READ",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/mcp/resolvers.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B12-S1-RATE-READ",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/mcp/server.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "B12-S1-CARRY",
-      "modelRefs": ["NoRateAfterItsDay"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/ledger/src/fx/*",
-      "obligation": "B12-S1-CARRY",
-      "modelRefs": ["NoRateAfterItsDay"]
+      "path": "apps/api/src/services/ledger/__tests__/contracts.test.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/services/ledger/accounts.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "B12-S1-SEED-RATES",
-      "modelRefs": ["NoRateAfterItsDay"]
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/src/services/fx/*.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/services/ledger/wallets.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/*",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/src/services/fx/jobs/daily.ts",
-      "obligation": "B12-S1-CURRENCY-FRONTIER",
-      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap"]
+      "path": "apps/api/src/trpc/routers/accounts.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "B12-S1-CURRENCY-FRONTIER",
-      "modelRefs": ["LoadReachesEachCurrency"]
-    },
-    {
-      "path": "apps/api/src/api/sqlstate.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
-    },
-    {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.test.ts",
-      "obligation": "B12-S1-SEED-RATES",
-      "modelRefs": ["WholeHistoryHasNoGap"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "tooling/fx-rates-writers.test.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
-    },
-    {
-      "path": "tooling/seed-fx-rates.ts",
-      "obligation": "B12-S1-SEED-RATES",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "tooling/seed-fx-rates.test.ts",
-      "obligation": "B12-S1-SEED-RATES",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "B12-S1-SEED-RATES",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B12-S1-SEED-RATES",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "tooling/ci/test-timings.json",
-      "obligation": "B12-S1-CURRENCY-FRONTIER",
-      "modelRefs": ["LoadReachesEachCurrency"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/c.sql",
-      "obligation": "B12-S1-SEED-RATES",
-      "modelRefs": ["WholeHistoryHasNoGap", "NoRateAfterItsDay"]
-    },
-    {
-      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
-      "obligation": "B12-S1-CARRY",
-      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/trpc/routers/wallets.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B12-S1-CURRENCY-FRONTIER",
-      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "B12-S1-RATE-READ",
-      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+      "path": "docs/product/blocks/B08.md",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B12-S1-CARRY",
-      "modelRefs": ["NoRateAfterItsDay"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
     },
     {
-      "path": "docs/product/blocks/B12.md",
-      "obligation": "B12-S1-CURRENCY-FRONTIER",
-      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+      "path": "docs/product/pending/alex-b08-s1-accounts-wallets.md",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "docs/product/pending/alex-b12-s1-fx-rates-history.md",
-      "obligation": "B12-S1-CURRENCY-FRONTIER",
-      "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "formal/t31-today-clock/spec-drift.json",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
-      "path": "tooling/ci/deploy-filters.test.ts",
-      "obligation": "B12-S1-CURRENCY-ISOLATION",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "packages/db/src/queries/accounts.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "packages/db/src/queries/wallets.test.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "packages/db/src/queries/wallets.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "packages/ledger/package.json",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "packages/ledger/src/accounts.test.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "packages/ledger/src/accounts.ts",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
+      "path": "formal/b07-derived-fingerprint/spec-drift.json",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
+    },
+    {
+      "path": "formal/b07-invariants-seed/spec-drift.json",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
+    },
+    {
+      "path": "formal/b10-category-doors/spec-drift.json",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
+    },
+    {
+      "path": "formal/t27-emission-boundary/spec-drift.json",
+      "obligation": "B08-S1-EMISSION-MODULE",
+      "modelRefs": ["EmissionReadsEventsOnly"]
+    },
+    {
+      "path": "formal/b08-account-doors/*",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited", "EmissionReadsEventsOnly"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/fx/rate-days.ts",
-      "symbol": "rateDaysToWrite"
+      "path": "packages/ledger/src/accounts.ts",
+      "symbol": "judgeAccountChange"
     },
-    "terms": ["FX rate", "Effective date", "Base currency"],
+    "terms": ["Space", "Account", "Wallet", "Transaction", "Door", "Activity"],
     "invariants": [
       {
-        "name": "LoadReachesEachCurrency",
-        "modelRef": "LoadReachesEachCurrency"
+        "name": "RowsFixClassification",
+        "modelRef": "RowsFixClassification"
       },
       {
-        "name": "WholeHistoryHasNoGap",
-        "modelRef": "WholeHistoryHasNoGap"
+        "name": "EachCommitIsAudited",
+        "modelRef": "EachCommitIsAudited"
       },
       {
-        "name": "NoRateAfterItsDay",
-        "modelRef": "NoRateAfterItsDay"
+        "name": "EmissionReadsEventsOnly",
+        "modelRef": "EmissionReadsEventsOnly"
       }
     ],
     "adrs": [
@@ -233,17 +218,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b12-fx-rates-history/spec-drift.json",
-      "criteria": [
-        "B12-S1-CURRENCY-FRONTIER",
-        "B12-S1-CURRENCY-ISOLATION",
-        "B12-S1-SHORT-HISTORY",
-        "B12-S1-DAY-COMMITS",
-        "B12-S1-CARRY",
-        "B12-S1-RATE-READ",
-        "B12-S1-SEED-RATES",
-        "B12-S1-RUN-DAY"
-      ]
+      "matrix": "formal/b08-account-doors/spec-drift.json",
+      "criteria": ["B08-S1-ACCOUNT-DOORS", "B08-S1-AUDIT", "B08-S1-EMISSION-MODULE"]
     }
   },
   "category": {
@@ -252,167 +228,168 @@
     },
     "objects": [
       {
-        "name": "Publication",
+        "name": "AccountChange",
         "link": {
-          "path": "packages/ledger/src/fx/rate-days.ts",
-          "symbol": "Publication"
+          "path": "packages/ledger/src/accounts.ts",
+          "symbol": "AccountChange"
         }
       },
       {
-        "name": "RateDay",
+        "name": "AccountChangeVerdict",
         "link": {
-          "path": "packages/ledger/src/fx/rate-days.ts",
-          "symbol": "RateDay"
+          "path": "packages/ledger/src/accounts.ts",
+          "symbol": "AccountChangeVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "rateDaysToWrite",
-        "from": "Publication",
-        "to": "RateDay",
+        "name": "judgeAccountChange",
+        "from": "AccountChange",
+        "to": "AccountChangeVerdict",
         "link": {
-          "path": "packages/ledger/src/fx/rate-days.ts",
-          "symbol": "rateDaysToWrite"
+          "path": "packages/ledger/src/accounts.ts",
+          "symbol": "judgeAccountChange"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on ordered RateDay arrays and on ten-decimal rate strings.",
+    "equality": "Exact structural equality on AccountChangeVerdict values, Door answers, stored rows and ordered breach messages.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/fx/fx.test.ts"
+    "typedWitness": "packages/ledger/src/accounts.test.ts"
   },
   "abstraction": {
-    "hides": "The calendar arithmetic, the test for a skipped day, the frontier of each currency and the two sources behind one run of fx.daily.",
+    "hides": "The row lock, the test for rows, the order of the refusals and the mapping of a stored row to a Door answer, behind changeAccount.",
     "callersKnow": [
-      "rateDaysToWrite takes publications, the date of the run and one start date for each currency, and gives days in date order.",
-      "lookupRate gives a rate with its date, or null where a rate is missing.",
-      "fx.daily throws after its other currencies are stored, and the error names each currency or step that failed."
+      "A change that is refused writes nothing and gives no event.",
+      "The router gives the events of a change to afterMutation, which emits them after commit.",
+      "The currency and the manual flag of an Account never change on a Door.",
+      "Each context imports services/emission.ts, and that module imports only the events.ts of a mapped context."
     ],
-    "deletionTest": "Without rateDaysToWrite the daily load, the backfill and the seed generator each repeat the carry rule, and the seeded rows can differ from the rows of a run.",
+    "deletionTest": "Without judgeAccountChange, the Door, the inverse operation and the link write of B13 each state the refusal order again.",
     "alternatives": [
       {
-        "name": "One frontier for all currencies",
-        "rejectedBecause": "A currency that a backfill moves ahead would hide the later publications of the other currencies."
+        "name": "Read the rows of the Account without a lock",
+        "rejectedBecause": "A Transaction can then land between the test and the write, and the new classification changes what its balance means."
       },
       {
-        "name": "One ambient transaction for the run",
-        "rejectedBecause": "The error that names a failed currency would roll back each stored currency."
-      },
-      {
-        "name": "Read each day from the ECB file only",
-        "rejectedBecause": "ADR 0012 D4 gives the daily load to Frankfurter v2, and one unreadable file would then stop the day's rates."
+        "name": "List emission.ts beside services/jobs as outside every context",
+        "rejectedBecause": "The rule would then let emission.ts import any service of any context."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/jobs/daily.ts",
-          "symbol": "backfillHistory"
+          "path": "packages/db/src/queries/accounts.ts",
+          "symbol": "lockAccount"
         },
-        "modelAction": "BackfillCurrency"
+        "modelAction": "LockAccount"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/jobs/daily.ts",
-          "symbol": "readStoredSpans"
+          "path": "apps/api/src/services/ledger/accounts.ts",
+          "symbol": "changeAccount"
         },
-        "modelAction": "ReadFrontiers"
+        "modelAction": "CommitChange"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/jobs/daily.ts",
-          "symbol": "loadPublications"
+          "path": "apps/api/src/services/ledger/accounts.ts",
+          "symbol": "changeAccount"
         },
-        "modelAction": "WriteLaterDay"
+        "modelAction": "RollBack"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/jobs/daily.ts",
-          "symbol": "runFxDaily"
+          "path": "apps/api/src/api/after-mutation.ts",
+          "symbol": "afterMutation"
         },
-        "modelAction": "FailLoad"
+        "modelAction": "EmitActivity"
+      },
+      {
+        "concrete": {
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
+        },
+        "modelAction": "AdmitImport"
       }
     ],
     "omitted": [
-      "The model holds publication days only. fx.test.ts proves the carried days.",
-      "The model holds one load at a time beside any backfill. fx.daily.test.ts overlaps two complete runs.",
-      "A backfill beside a load has a history that ends at most one day before the date of that load. Two runs that overlap with an older history can leave a gap in a currency with no stored rows, and no code refuses it.",
-      "The T31 clock model and controls stay in formal/t31-today-clock. The FX run day control moves with the job tests.",
-      "The base manifest at 50c7198e records the S621 runtime dependency checks. The model and all six criteria stay in formal/s0-621-runtime-deps."
+      "The Doors, their Scopes and their error bodies run against Postgres in apps/api/src/__tests__. The model does not restate them.",
+      "A process that stops after a commit loses the Activity of that commit. The model does not include a crash (DS-281)."
     ]
   },
   "model": {
-    "module": "formal/b12-fx-rates-history/FxRatesHistory.tla",
-    "config": "formal/b12-fx-rates-history/FxRatesHistory.cfg",
+    "module": "formal/b08-account-doors/AccountDoors.tla",
+    "config": "formal/b08-account-doors/AccountDoors.cfg",
     "dependencies": [],
     "bounds": [
-      "Three currencies, three publication days, one load, and a history file of any earlier day."
+      "One Account, one lock holder, two classifications, at most three commits and eight import edges."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "LoadReachesEachCurrency",
-      "WholeHistoryHasNoGap",
-      "NoRateAfterItsDay"
+      "RowsFixClassification",
+      "EachCommitIsAudited",
+      "EmissionReadsEventsOnly"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b12-fx-rates-history/FxRatesHistory.tla",
-    "action": "WriteLaterDay",
-    "original": "d > frontier[c]",
-    "replacement": "d > MaxOf({frontier[q] : q \\in Currencies})",
-    "defect": "One frontier for all currencies loses the later days of each currency that did not move it.",
+    "file": "formal/b08-account-doors/AccountDoors.tla",
+    "action": "InsertRow",
+    "original": "  /\\ holder = \"none\"",
+    "replacement": "  /\\ TRUE",
+    "defect": "A row that lands while a change holds no lock on the Account makes the classification change after rows exist.",
     "expect": {
       "kind": "invariant",
-      "name": "LoadReachesEachCurrency"
+      "name": "RowsFixClassification"
     }
   },
   "limits": [
-    "The finite model checks which days a run stores for each currency. It does not run TypeScript, SQL or Trigger.dev.",
-    "fx.test.ts, fx.daily.test.ts, rate-read.test.ts and fx_rates_history.test.sql give the implementation evidence."
+    "The finite model holds the lock, commit, audit and import rules. It does not run SQL and does not parse TypeScript.",
+    "The Door tests, the service tests and boundaries.test.ts give the implementation evidence."
   ]
 }

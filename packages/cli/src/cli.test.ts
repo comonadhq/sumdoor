@@ -987,14 +987,16 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
         },
       },
     });
-    const err: string[] = [];
-    const code = await runCli(["node", "sumdoor", "categories", "list"], {
-      env: { SUMDOOR_CONFIG_PATH: configPath },
-      stderr: (text) => err.push(text),
-      fetch: async () =>
-        Response.json({ ...refusal, code: "CONFLICT", requestId: "r-1" }, { status: 409 }),
-    });
-    expect([code, err.join("")]).toEqual([EXIT_CODES.ERROR, printed]);
+    for (const group of ["accounts", "wallets", "categories"]) {
+      const err: string[] = [];
+      const code = await runCli(["node", "sumdoor", group, "list"], {
+        env: { SUMDOOR_CONFIG_PATH: configPath },
+        stderr: (text) => err.push(text),
+        fetch: async () =>
+          Response.json({ ...refusal, code: "CONFLICT", requestId: "r-1" }, { status: 409 }),
+      });
+      expect([code, err.join("")]).toEqual([EXIT_CODES.ERROR, printed]);
+    }
   });
 
   test("an unexpected error keeps its line breaks, and each later line is indented", async () => {
