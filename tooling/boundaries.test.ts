@@ -5,11 +5,14 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { parseSync } from "oxc-parser";
 
@@ -1631,15 +1634,42 @@ function databaseInventory(root: string) {
 
 const DATABASE = databaseInventory(DB_SRC_DIR);
 
-function databaseModule(file: string, specifier: string): string | null {
-  let path: string;
+function databasePath(path: string): string | null {
+  const fromPackage = relative(dirname(DB_SRC_DIR), path);
+  if (fromPackage !== ".." && !fromPackage.startsWith("../")) return fromPackage;
+  const packagePath = `/node_modules/${dbPackage.name}`;
+  const installed = path.lastIndexOf(`${packagePath}/`);
+  if (installed >= 0) return path.slice(installed + packagePath.length + 1);
+  return path.endsWith(packagePath) ? "" : null;
+}
+
+function resolvedDatabasePath(path: string): string | null {
+  for (const suffix of ["", ".ts", ".tsx", ".mts", ".js", ".mjs", "/index.ts"]) {
+    const candidate = path + suffix;
+    if (!existsSync(candidate)) continue;
+    const resolved = databasePath(realpathSync(candidate));
+    if (resolved !== null) return resolved;
+  }
+  return databasePath(path);
+}
+
+function databaseModule(
+  file: string,
+  specifier: string,
+  servicesDir = SERVICES_DIR,
+): string | null {
+  let path: string | null;
   if (specifier === dbPackage.name) return "";
   if (specifier.startsWith(`${dbPackage.name}/`)) {
     path = specifier.slice(dbPackage.name.length + 1);
+  } else if (/^file:/i.test(specifier)) {
+    path = resolvedDatabasePath(fileURLToPath(specifier));
   } else if (specifier.startsWith(".") || isAbsolute(specifier)) {
-    path = relative(dirname(DB_SRC_DIR), resolve(SERVICES_DIR, dirname(file), specifier));
-    if (path.startsWith("..")) return null;
+    path = resolvedDatabasePath(resolve(servicesDir, dirname(file), specifier));
+    if (path === null && servicesDir !== SERVICES_DIR)
+      path = databasePath(resolve(SERVICES_DIR, dirname(file), specifier));
   } else return null;
+  if (path === null) return null;
   return sourceStem(join(path || "index"))
     .replace(/^src(?:\/|$)/, "")
     .replace(/(?:^|\/)index$/, "");
@@ -1803,7 +1833,9 @@ function importedMembers(program: unknown, node: AstNode): (string | null)[] {
       .flatMap((spec) =>
         spec.type === "ImportNamespaceSpecifier"
           ? namespaceMembers(program, spec)
-          : [propertyName(spec.imported ?? spec.local, false)],
+          : spec.type === "ImportDefaultSpecifier"
+            ? ["default"]
+            : [propertyName(spec.imported ?? spec.local, false)],
       );
   }
   if (node.type === "TSImportType") {
@@ -1822,12 +1854,7 @@ interface DatabaseTarget {
 
 function databaseTargets(program: unknown, node: AstNode, module: string): DatabaseTarget[] {
   if (module.startsWith("queries/")) return [{ name: module, owner: QUERY_OWNERS.get(module) }];
-  if (
-    SHARED_MODULES.has(module) ||
-    module === "supabase-ca" ||
-    module.startsWith("types/") ||
-    module.startsWith("test/")
-  )
+  if (SHARED_MODULES.has(module) || module === "supabase-ca" || module.startsWith("types/"))
     return [];
   const leaf = DATABASE.tables.get(module);
   if (module !== "" && module !== "schema" && !leaf) return [{ name: module, owner: undefined }];
@@ -1913,7 +1940,7 @@ export function collectServiceImports(servicesDir: string): ServiceImport[] {
       const specifier = stringLiteralValue(source);
       const target = specifier === null ? null : serviceTarget(servicesDir, filePath, specifier);
       const edge = { file, specifier, fromDirectory, target };
-      const module = specifier === null ? null : databaseModule(file, specifier);
+      const module = specifier === null ? null : databaseModule(file, specifier, servicesDir);
       if (module === null || file === `${EMISSION_HUB}.ts`) {
         imports.push(edge);
         return;
@@ -1929,6 +1956,11 @@ export function collectServiceImports(servicesDir: string): ServiceImport[] {
 export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
   const { file, specifier, fromDirectory, target } = edge;
   const admitted: ServiceImportVerdict = { kind: "admitted", crossing: null };
+  if (edge.database?.name?.startsWith("test/")) {
+    return file.split("/").includes("__tests__")
+      ? admitted
+      : { kind: "breach", message: `${file}: ${edge.database.name} is only for test fixtures` };
+  }
   if (SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS.has(fromDirectory)) return admitted;
   if (specifier === null) {
     return { kind: "breach", message: `${file}: a computed import path hides its context` };
@@ -2790,6 +2822,48 @@ export const refs = [leak, x, y];`,
       "ledger/f.ts: Ledger imports users of Access",
       "ledger/f.ts: Ledger imports spaces of Access",
       ...[..."ghijklm"].map((file) => `ledger/${file}.ts: @sumdoor/db hides a database export`),
+    ]);
+  });
+
+  test("database paths include file URLs, package links and symlinks", () => {
+    const links = plantFiles("sumdoor-db-links-", {});
+    symlinkSync(DB_SRC_DIR, join(links, "linked"));
+    symlinkSync(join(SCHEMA_DIR, "spaces.ts"), join(links, "alias.ts"));
+    const url = pathToFileURL(join(SCHEMA_DIR, "spaces.ts")).href;
+    const planted = plantFiles("sumdoor-boundary-paths-", {
+      "ledger/a.ts":
+        'import { spaces } from "../../../node_modules/@sumdoor/db/src/schema/spaces";',
+      "ledger/b.ts": `import { spaces } from "${url}";`,
+      "ledger/c.ts": `import { spaces } from "${links}/linked/schema/spaces";`,
+      "ledger/d.ts": `import { spaces } from "${links}/alias";`,
+      "ledger/e.ts": 'import { spaces } from "../../node_modules/@sumdoor/db";',
+      "ledger/f.ts": `import { spaces } from "${url.replace("spaces.ts", "%73paces.ts")}";`,
+    });
+    expect(crossContextReport(planted).breaches).toEqual(
+      [..."abcdef"].map((file) => `ledger/${file}.ts: Ledger imports spaces of Access`),
+    );
+  });
+
+  test("database test helpers stay in test fixtures", () => {
+    const planted = plantFiles("sumdoor-boundary-fixtures-", {
+      "ledger/a.ts": 'import { openOwnerDb } from "@sumdoor/db/test/owner";',
+      "ledger/b.ts": 'import { openRoleTestDb } from "@sumdoor/db/test/roles";',
+      "ledger/__tests__/fixture.ts": 'import { openRoleTestDb } from "@sumdoor/db/test/roles";',
+    });
+    expect(crossContextReport(planted).breaches).toEqual([
+      "ledger/a.ts: test/owner is only for test fixtures",
+      "ledger/b.ts: test/roles is only for test fixtures",
+    ]);
+  });
+
+  test("database default imports cannot pick an owner through a local name", () => {
+    const planted = plantFiles("sumdoor-boundary-defaults-", {
+      "ledger/a.ts": 'import currencies from "@sumdoor/db/schema/spaces";',
+      "ledger/b.ts": 'import accounts from "@sumdoor/db";',
+    });
+    expect(crossContextReport(planted).breaches).toEqual([
+      "ledger/a.ts: default has no database owner",
+      "ledger/b.ts: default has no database owner",
     ]);
   });
 
