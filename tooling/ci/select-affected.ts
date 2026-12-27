@@ -101,6 +101,7 @@ export const REPO_INVARIANT_TESTS = [
   "tooling/package-names.test.ts",
   "tooling/parity/doors.test.ts",
   "tooling/proof-scope.test.ts",
+  "tooling/runtime-deps.test.ts",
   "tooling/toolchain.test.ts",
 ] as const;
 
