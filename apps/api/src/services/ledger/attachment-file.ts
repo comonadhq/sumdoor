@@ -118,7 +118,7 @@ function jpeg(bytes: Buffer) {
       if (!frame || length < 8 || length !== 6 + 2 * bytes.readUInt8(end - length + 2)) return null;
       scan = true;
       const data = at;
-      // Stuffed FF bytes and restart markers belong to the scan, including in progressive files.
+      // Source: ITU-T T.81 §B.1.1.2. Fill bytes can precede restart markers.
       while (at < bytes.length) {
         if (bytes[at] !== 0xff) {
           at++;
