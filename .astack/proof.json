@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 encryption key in local stack .env files (#572)",
-  "base": "b4d29f8b68324373683b5c389a30bbb29799738e",
+  "base": "4ca5808155d23239c473f31e258af512eab693c3",
   "scope": [
     {
       "path": ".astack/proof.json",

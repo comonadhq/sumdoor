@@ -281,6 +281,7 @@ const LANE_ENV = [
   "PORT=3592",
   "DATABASE_URL=postgresql://sumdoor_api:sumdoor_api@127.0.0.1:59922/postgres",
   "SUMDOOR_CORS_ORIGINS=http://localhost:3591",
+  "SUMDOOR_TODAY=2026-10-31",
   "SUMDOOR_WEBSITE_PORT=3590",
   "SUMDOOR_DASHBOARD_PORT=3591",
   "SUMDOOR_DOCS_PORT=3593",

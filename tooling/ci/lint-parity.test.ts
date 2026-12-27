@@ -112,7 +112,7 @@ describe("Bun + Oxlint single-pass lint parity", () => {
   test("[control:CI-TOOL-SINGLE-PASS] real repository runs bun fmt (with sortImports), bun check, and single-pass Oxlint with zero Biome leftovers", () => {
     const config = readCurrentLintConfig();
     expect(config.packageLintScripts.length).toBeGreaterThanOrEqual(15);
-    expect(config.packageTypecheckScripts.length).toBe(18);
+    expect(config.packageTypecheckScripts.length).toBe(19);
     expect(checkLintConfig(config)).toEqual({
       ok: true,
       checkedPackages: config.packageLintScripts.length,

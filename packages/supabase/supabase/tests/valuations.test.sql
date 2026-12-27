@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(30);
+select plan(31);
 
 select has_table('public', 'valuations', 'public.valuations exists');
 select columns_are(
@@ -229,6 +229,11 @@ select lives_ok(
      update public.valuations set value_minor = 200 where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-11';
      delete from public.valuations where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-11' $$,
   'sumdoor_jobs holds SELECT, INSERT, UPDATE and DELETE on valuations'
+);
+select throws_ok(
+  $$ insert into public.valuations (space_id, account_id, date, value_minor, currency, kind)
+     select space_id, 'aaaaaaaa-4000-4000-8000-000000000001', date '2026-10-11', 100, 'USD', 'reconciliation' from val_actor where who = 'owner' $$,
+  '23503', null, 'I12_account_identity_and_currency: sumdoor_jobs cannot store a Valuation in another currency than its Account (23503)'
 );
 reset role;
 

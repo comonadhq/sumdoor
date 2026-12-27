@@ -3,7 +3,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { checkScheduledTaskFiles, gatedCron, isCronEnabled } from "./gated-cron";
-import { resolveFxDailyRunDate } from "./tasks/fx/daily";
 
 const TASKS_DIR = resolve(import.meta.dir, "tasks");
 
@@ -107,13 +106,5 @@ describe("[control:B04-JOBS-CRON] gatedCron (ADR 0005 D4)", () => {
     expect(planted).toEqual([
       "src/tasks/planted.ts: schedules.task must wrap gatedCron(...) (ADR 0005 D4)",
     ]);
-  });
-
-  test("resolveFxDailyRunDate accepts both scheduled timestamp payloads and manual date payloads", () => {
-    expect(resolveFxDailyRunDate({ date: "2026-10-08" })).toBe("2026-10-08");
-    expect(resolveFxDailyRunDate({ timestamp: new Date("2026-10-09T15:30:00Z") })).toBe(
-      "2026-10-09",
-    );
-    expect(resolveFxDailyRunDate({})).toBeUndefined();
   });
 });

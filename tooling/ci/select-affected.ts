@@ -86,12 +86,14 @@ export const REPO_INVARIANT_TESTS = [
   "packages/ui/src/lib/raw-palette.test.ts",
   "tooling/b03-preservation.test.ts",
   "tooling/boundaries.test.ts",
+  "tooling/ci/deploy-filters.test.ts",
   "tooling/conflict-markers.test.ts",
   "tooling/docs-check.test.ts",
   "tooling/lint/chart-islands.test.ts",
   "tooling/lint/copy-literals.test.ts",
   "tooling/lint/logo-img.test.ts",
   "tooling/lint/ui-sdk.test.ts",
+  "tooling/market-defaults.test.ts",
   "tooling/mcp-boundaries.test.ts",
   "tooling/never-build.test.ts",
   "tooling/never-name.test.ts",
@@ -101,8 +103,15 @@ export const REPO_INVARIANT_TESTS = [
   "tooling/toolchain.test.ts",
 ] as const;
 
+const COMMENT = String.raw`\/\/[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/`;
+const NAMED_BINDINGS = String.raw`\{(?:[^{};\/]|${COMMENT})*\}`;
+const MODULE_STRING_NAME = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'`;
+const STAR_CLAUSE = String.raw`\*(?:(?:\s|${COMMENT})*\bas\b(?:\s|${COMMENT})*(?:${MODULE_STRING_NAME}))?`;
+const IMPORT_CLAUSE = String.raw`(?:[\p{ID_Continue}$\s,]|${COMMENT}|${NAMED_BINDINGS}|${STAR_CLAUSE})*?`;
+
 const IMPORT_PATTERNS = [
-  /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g,
+  new RegExp(String.raw`\b(?:import|export)\b${IMPORT_CLAUSE}\bfrom\s+["']([^"'\n]+)["']`, "gu"),
+  /\bimport\s+["']([^"'\n]+)["']/g,
   /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
   /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
 ] as const;
@@ -261,7 +270,12 @@ export function buildReverseImportGraph(
 }
 
 const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
-  ".env.example": ["tooling/stack/app-ports.test.ts"],
+  ".env.example": [
+    "tooling/ci/pinned-day.test.ts",
+    "tooling/scripts/dev-bootstrap.test.ts",
+    "tooling/stack/app-ports.test.ts",
+    "tooling/stack/new.test.ts",
+  ],
   "apps/api/Dockerfile": ["tooling/ci/deploy-filters.test.ts"],
   "apps/api/fly.toml": [
     "apps/api/src/__tests__/logger-redaction.test.ts",
@@ -283,6 +297,7 @@ const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
     "packages/i18n/src/catalogue.test.ts",
     "packages/i18n/src/runtime.test.ts",
     "tooling/lint/copy-literals.test.ts",
+    "tooling/seed-reference.test.ts",
   ],
   "tooling/pg-tap.ts": ["tooling/pg-tap.test.ts"],
   "tooling/auth/sign-in-link.ts": [
