@@ -37,6 +37,7 @@ const FILES: Record<string, string> = {
   "packages/health/src/untested.ts": "export const orphan = () => 42;\n",
   "apps/api/src/routes/health.ts": 'import { probe } from "@sumdoor/health";\n',
   "apps/api/src/routes/health.test.ts": 'import "./health";\n',
+  "tooling/after-mutation-gate.test.ts": "export {};\n",
   "tooling/boundaries.test.ts": "export {};\n",
   "tooling/lint/copy-literals.test.ts": "export {};\n",
   "tooling/docs-check.test.ts": "export {};\n",
@@ -46,6 +47,7 @@ const FILES: Record<string, string> = {
 };
 
 const FIXTURE_INVARIANTS = [
+  "tooling/after-mutation-gate.test.ts",
   "tooling/boundaries.test.ts",
   "tooling/conflict-markers.test.ts",
   "tooling/docs-check.test.ts",
@@ -211,6 +213,22 @@ describe("affected test selection", () => {
       expect(realTests.has(inv), `${inv} exists in repo test inventory`).toBe(true);
       expect(classifyPool(inv), `${inv} runs in unit pool`).toBe("unit");
     }
+  });
+
+  test("[control:S553-UNIT] checks an unmounted router in the unit pool", () => {
+    const verdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["apps/api/src/trpc/routers/new.ts"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(verdict).toMatchObject({
+      mode: "affected",
+      unitFiles: [...FIXTURE_INVARIANTS].sort(),
+      dbFiles: [],
+    });
   });
 
   test("[control:CI-AFFECTED-GUARD] fails closed when a changed source file selects zero tests (deliberate-miss proof)", () => {

@@ -2,8 +2,10 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { AppRouter } from "../trpc/routers/_app";
+import type { AppRouter } from "@sumdoor/api/trpc";
+
 import { inspectMutations } from "./after-mutation-gate";
+import { isRuntimeSourceFile, REPO_ROOT } from "./runtime-deps";
 
 const imports = `
   import { router, spaceProcedure, rowScoped } from "../init";
@@ -106,20 +108,28 @@ test("follows namespace imports for the builder and the audit call", () => {
   });
 });
 
-test("every Space mutation Door calls afterMutation", () => {
-  const root = join(import.meta.dir, "..");
+test("[control:S553-REAL] every Space mutation Door calls afterMutation", () => {
+  const root = join(REPO_ROOT, "apps/api/src");
   const checked: string[] = [];
   const violations: string[] = [];
-  const files = ["trpc/routers", "services"].flatMap((dir) => [
-    ...new Bun.Glob(`${dir}/**/*.ts`).scanSync(root),
-  ]);
-  for (const file of files) {
-    if (file.endsWith(".test.ts")) continue;
+  for (const file of new Bun.Glob("**/*.ts").scanSync(root)) {
+    if (!isRuntimeSourceFile(`apps/api/src/${file}`)) continue;
     const result = inspectMutations(file, readFileSync(join(root, file), "utf8"));
     checked.push(...result.checked);
     violations.push(...result.violations);
   }
-  const controls: (keyof AppRouter["accounts"])[] = ["createManual", "update"];
-  for (const name of controls) expect(checked).toContain(`trpc/routers/accounts.ts:${name}`);
+  const controls = {
+    accounts: ["createManual", "update", "setValuation"],
+    categories: ["create", "update", "delete"],
+    profile: ["update"],
+    wallets: ["upsert"],
+  } satisfies { [K in keyof AppRouter]?: (keyof AppRouter[K])[] };
+  for (const [router, names] of Object.entries(controls)) {
+    for (const name of names) expect(checked).toContain(`trpc/routers/${router}.ts:${name}`);
+  }
   expect(violations).toEqual([]);
+});
+
+test("[control:S553-PARSE] refuses malformed router source", () => {
+  expect(() => inspectMutations("broken.ts", "const broken = ;")).toThrow("broken.ts");
 });
