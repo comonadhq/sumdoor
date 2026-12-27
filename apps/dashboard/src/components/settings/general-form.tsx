@@ -281,15 +281,17 @@ export function SettingsGeneralForm({
                 <span>{t("failedMessage", { currency: currencyName(failed.to) })}</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-auto min-h-9 max-w-full whitespace-normal"
-                  disabled={updateProfile.isPending}
-                  onClick={() => updateProfile.mutate({ baseCurrency: failed.to })}
-                >
-                  {t("retryCurrency", { currency: currencyName(failed.to) })}
-                </Button>
+                {failed.to !== current && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-auto min-h-9 max-w-full whitespace-normal"
+                    disabled={updateProfile.isPending}
+                    onClick={() => updateProfile.mutate({ baseCurrency: failed.to })}
+                  >
+                    {t("retryCurrency", { currency: currencyName(failed.to) })}
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"

@@ -1,22 +1,28 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
 import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
 import { parseSpaceBroadcastEvent } from "@sumdoor/supabase/realtime";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createTRPCClient } from "@trpc/client";
+import { createTRPCClient, getUntypedClient } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { NextIntlClientProvider } from "next-intl";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { formatCurrencyOptions } from "../../lib/onboarding/country-suggestions";
+import { createMountedRoot, createTestDom, DomEvent } from "../../test/dom";
 import { TRPCProvider } from "../../trpc/client";
 import { SettingsGeneralForm } from "./general-form";
 import { generalProfileInput, profileRefusal } from "./general-profile";
 
-function renderForm(status: "running" | "failed") {
-  const queryClient = new QueryClient();
-  const client = createTRPCClient<AppRouter>({ links: [] });
+function formElement(
+  status: "running" | "failed",
+  to = "EUR",
+  client = createTRPCClient<AppRouter>({ links: [] }),
+) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
   const profile = {
     id: "user",
@@ -31,7 +37,7 @@ function renderForm(status: "running" | "failed") {
       id: "space",
       homeCountry: "GB",
       baseCurrency: "GBP",
-      baseCurrencyRun: { id: "run", to: "EUR", status, startedAt: "2026-10-31T00:00:00Z" },
+      baseCurrencyRun: { id: "run", to, status, startedAt: "2026-10-31T00:00:00Z" },
     },
   };
   queryClient.setQueryData(trpc.profile.get.queryKey(), profile);
@@ -45,29 +51,71 @@ function renderForm(status: "running" | "failed") {
       "en-GB",
     ),
   };
-  return renderToStaticMarkup(
+  return (
     <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
       <QueryClientProvider client={queryClient}>
         <TRPCProvider trpcClient={client} queryClient={queryClient}>
           <SettingsGeneralForm {...options} />
         </TRPCProvider>
       </QueryClientProvider>
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
 }
 
 test("a running switch keeps the previous Base currency with the Updating chip", () => {
-  const html = renderForm("running");
+  const html = renderToStaticMarkup(formElement("running"));
   expect(html).toContain("Updating…");
   expect(html).toContain("text-info-ink");
   expect(html).toContain("British Pound (GBP)");
 });
 
 test("a failed switch offers both retry and repair", () => {
-  const html = renderForm("failed");
+  const html = renderToStaticMarkup(formElement("failed"));
   expect(html).toContain("Try Euro again");
   expect(html).toContain("Keep British Pound");
   expect(html).toContain("text-danger-ink");
+});
+
+test("a failed repair offers one action and replays the current currency after confirmation", async () => {
+  const client = createTRPCClient<AppRouter>({ links: [] });
+  const mutation = spyOn(getUntypedClient(client), "mutation")
+    .mockRejectedValueOnce({
+      data: { code: "CONFIRM_REQUIRED", reason: "Repair GBP", confirmToken: "token" },
+    })
+    .mockResolvedValueOnce({ baseCurrencyRunId: "repair" });
+  const dom = createTestDom();
+  const container = dom.doc.createElement("div");
+  dom.doc.body?.appendChild(container);
+  const root = createMountedRoot(createRoot, container);
+  try {
+    await act(async () => root.render(formElement("failed", "GBP", client)));
+    const actions = container
+      .querySelector('[role="alert"]')
+      ?.parentElement?.querySelectorAll("button");
+    expect(actions?.map((button) => button.textContent)).toEqual(["Keep British Pound"]);
+    await act(async () => {
+      actions?.[0]?.dispatchEvent(new DomEvent("click", { bubbles: true }));
+    });
+    expect(mutation.mock.calls.map(([path, input]) => [path, input])).toEqual([
+      ["profile.update", { baseCurrency: "GBP" }],
+    ]);
+    const dialog = dom.doc.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain("Repair GBP");
+    const confirm = dialog
+      ?.querySelectorAll("button")
+      .find((button) => button.textContent === "Confirm");
+    await act(async () => {
+      confirm?.dispatchEvent(new DomEvent("click", { bubbles: true }));
+    });
+    expect(mutation.mock.calls.map(([path, input]) => [path, input])).toEqual([
+      ["profile.update", { baseCurrency: "GBP" }],
+      ["profile.update", { baseCurrency: "GBP", confirmToken: "token" }],
+    ]);
+  } finally {
+    await act(async () => root.unmount());
+    dom.restore();
+    mutation.mockRestore();
+  }
 });
 
 test("the Space channel accepts a Base currency run broadcast", () => {
