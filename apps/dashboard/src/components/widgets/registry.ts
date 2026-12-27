@@ -87,6 +87,22 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   /* lane: C */
 ];
 
+// Conditional Widgets own their heading and disappear with their content (DZ-77).
+export const CONDITIONAL_WIDGETS = [
+  /* lane: C */
+  {
+    id: "get_started",
+    titleKey: "onboarding.checklist.title",
+    block: "B09",
+    door: "onboarding.get",
+    input: {},
+    render: () => import("../get-started/render").then(({ renderChecklist }) => renderChecklist()),
+    defaultSpan: 12,
+    height: 180,
+    defaultOn: true,
+  },
+] as const satisfies readonly (Omit<WidgetDefinition, "id"> & { readonly id: string })[];
+
 export function resolveHomeWidgets(
   registered: readonly WidgetDefinition[] = WIDGET_REGISTRY,
 ): readonly WidgetDefinition[] {

@@ -200,6 +200,13 @@ export const CLI_COMMANDS = [
     path: "/jobs/{id}",
     scope: "transactions.read",
   },
+  {
+    operationId: "onboarding.get",
+    command: "onboarding get",
+    method: "GET",
+    path: "/onboarding",
+    scope: "profile.read",
+  },
 ] as const satisfies readonly CliCommandEntry[];
 
 export function renderCommandsSnapshot(

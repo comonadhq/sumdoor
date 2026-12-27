@@ -39,4 +39,10 @@ export const PORTAL_ONLY = [
     reason: "jobs → API only",
     lands: "B09",
   },
+  {
+    procedure: "onboarding.dismissChecklist",
+    kind: "portal_only",
+    reason: "a UI preference: it hides Home's Get started checklist (DZ-77)",
+    lands: "B09",
+  },
 ] as const satisfies readonly PortalOnlyRow[];

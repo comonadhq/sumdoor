@@ -294,4 +294,6 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       flags: [text("id", "id", "Job id"), text("kind", "kind", "export, import or recompute")],
     },
   ],
+  /* lane: C */
+  ["onboarding.get", { description: "Read onboarding progress", flags: [] }],
 ]);

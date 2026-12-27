@@ -435,7 +435,7 @@ describe("profile.update reads the Accounts of the Space through Ledger", () => 
 });
 
 describe("profile.options", () => {
-  test("REST and tRPC answer the same object, without XXX and with null defaults [control:P-options]", async () => {
+  test("REST and tRPC answer the same object, without XXX and with country defaults [control:P-options]", async () => {
     const [status, body] = await rest("/v1/profile/options");
     const viaTrpc = await callApp(contextFor(database, owner)).profile.options();
 
@@ -444,6 +444,12 @@ describe("profile.options", () => {
     expect(viaTrpc.currencies).toContainEqual({ code: "GBP", exponent: 2 });
     expect(viaTrpc.countries).toContainEqual({
       code: "GB",
+      currencyDefault: "GBP",
+      localeDefault: "en-GB",
+      timezoneDefault: "Europe/London",
+    });
+    expect(viaTrpc.countries).toContainEqual({
+      code: "JP",
       currencyDefault: null,
       localeDefault: null,
       timezoneDefault: null,

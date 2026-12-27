@@ -1268,5 +1268,22 @@
     "confirm": false,
     "scope": "transactions.read",
     "operationId": "job.status"
+  },
+  {
+    "name": "onboarding_get",
+    "title": "Read onboarding progress",
+    "description": "Lists required and optional setup steps, bank connection availability and checklist dismissal. Use before setup to see which steps remain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "profile.read",
+    "operationId": "onboarding.get"
   }
 ]
