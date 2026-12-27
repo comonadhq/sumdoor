@@ -14,7 +14,22 @@
       "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/*",
+      "path": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+    },
+    {
+      "path": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+    },
+    {
+      "path": "formal/s0-579-stack-test-ports/contract.md",
+      "obligation": "TEST-PORT-RANGE",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+    },
+    {
+      "path": "formal/s0-579-stack-test-ports/spec-drift.json",
       "obligation": "TEST-PORT-RANGE",
       "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
@@ -206,7 +221,7 @@
     "config": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
     "dependencies": [],
     "bounds": [
-      "Three render callers, ten Supabase ports and four app ports. Either no port has a listener or one of the fourteen does."
+      "Three render callers, ten Supabase ports and four app ports. The two blocks must be disjoint. Either no port has a listener or one of the fourteen does."
     ],
     "fairness": [],
     "invariants": [
