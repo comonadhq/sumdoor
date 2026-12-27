@@ -430,13 +430,13 @@ function declareVarScope(statements: unknown, scope: Scope): void {
 }
 
 function openFunctionBodyScope(statements: unknown, paramScope: Scope): Scope {
-  const declaredInBody = createScope(null);
+  const bodyFunctions = createScope(null);
   for (const stmt of Array.isArray(statements) ? statements : []) {
-    if (isNode(stmt) && stmt.type !== "TSModuleDeclaration") {
-      collectDirectDeclaration(stmt, declaredInBody);
+    if (isNode(stmt) && stmt.type === "FunctionDeclaration" && isNode(stmt.body)) {
+      collectDirectDeclaration(stmt, bodyFunctions);
     }
   }
-  const inherited = [...paramScope.bindings].filter(([name]) => !declaredInBody.bindings.has(name));
+  const inherited = [...paramScope.bindings].filter(([name]) => !bodyFunctions.bindings.has(name));
   const bodyScope: Scope = { parent: paramScope, bindings: new Map(inherited) };
   declareVarScope(statements, bodyScope);
   return bodyScope;
