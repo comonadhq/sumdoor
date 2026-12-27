@@ -218,18 +218,22 @@ describe("the places of /transactions", () => {
     expect(html).not.toContain('data-variant="no_data"');
   });
 
-  test("[control:B09-S2-PLACES] planted filter_chip and list_action rows render with query and searchText and vanish when removed", () => {
+  test("[control:B09-S2-PLACES] planted filter_chip sits immediately after the currency chip, list_action renders with query and searchText, and both vanish when removed", () => {
     const html = pageOf(
       rows,
       [PLANTED.filter_chip, PLANTED.list_action],
-      "?currency=GBP&q=waitrose",
+      "?currency=GBP&flowType=income&q=waitrose",
     );
     expect(plantedIn(html)).toEqual(["filter_chip", "list_action"]);
-    expect(html).toContain('<i data-planted="filter_chip">GBP|waitrose</i>');
-    expect(html).toContain(
-      '<i data-planted="list_action">{&quot;currency&quot;:[&quot;GBP&quot;]}|waitrose</i>',
+    expect(html).toMatch(
+      /data-filter-chip="currency" data-filter-value="GBP"[^>]*><span>GBP<\/span><button[^>]*>[\s\S]*?<\/button><\/span><i data-planted="filter_chip">GBP\|waitrose<\/i><span[^>]*data-filter-chip="flow_type"/,
     );
-    expect(plantedIn(pageOf(rows, TRANSACTION_PLACES, "?currency=GBP&q=waitrose"))).toEqual([]);
+    expect(html).toContain(
+      '<i data-planted="list_action">{&quot;currency&quot;:[&quot;GBP&quot;],&quot;flowType&quot;:[&quot;income&quot;]}|waitrose</i>',
+    );
+    expect(
+      plantedIn(pageOf(rows, TRANSACTION_PLACES, "?currency=GBP&flowType=income&q=waitrose")),
+    ).toEqual([]);
   });
 
   test("[control:B09-S2-CHIPS-AND-PARTIAL] active chips reuse FlowTypeChip, show importBatch copy, render kbd footer and partial banners", () => {
