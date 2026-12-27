@@ -1,6 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
+import * as accountQueries from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
+import * as spaceQueries from "@sumdoor/db/queries/space_base_currency";
 import { findOrCreateTagByName } from "@sumdoor/db/queries/tags";
 import {
   getTransactionById,
@@ -2904,6 +2906,41 @@ describe("B09/S5", () => {
       expect((await change("cli", { splits: [] })).splits).toEqual([]);
     } finally {
       await person.user.drop();
+    }
+  });
+
+  test("[control:B09-S5-LOCK] manual creation locks the Space before the Account", async () => {
+    const bearer = await write(owner);
+    const locks: string[] = [];
+    const holdSpace = spaceQueries.holdSpaceBaseCurrency;
+    const lockAccount = accountQueries.lockAccount;
+    const space = spyOn(spaceQueries, "holdSpaceBaseCurrency").mockImplementation(
+      async (...args) => {
+        await holdSpace(...args);
+        locks.push("space");
+      },
+    );
+    const accountLock = spyOn(accountQueries, "lockAccount").mockImplementation((...args) => {
+      locks.push("account");
+      return lockAccount(...args);
+    });
+    try {
+      const response = await doors.call("rest", {
+        bearer,
+        procedure: "transactions.create",
+        input: {
+          accountId: account,
+          currency: "ZZZ",
+          amountMinor: 100,
+          bookedDate: "2026-06-12",
+          description: "Wrong currency",
+        },
+      });
+      expect(response).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
+      expect(locks).toEqual(["space", "account"]);
+    } finally {
+      accountLock.mockRestore();
+      space.mockRestore();
     }
   });
 

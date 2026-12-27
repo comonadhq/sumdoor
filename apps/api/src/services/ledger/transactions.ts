@@ -7,6 +7,7 @@ import {
 } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
+import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import { listSplitsByTransaction, replaceTransactionSplits } from "@sumdoor/db/queries/splits";
 import {
   addTransactionTags,
@@ -906,6 +907,7 @@ export async function createTransaction(
   hooks: WriteHooks,
 ) {
   const { accountId, amountMinor, currency, bookedDate, categoryId, notes, description } = input;
+  await holdSpaceBaseCurrency(db, spaceId);
   const account = await lockAccount(db, spaceId, accountId);
   if (!account)
     return refused({
