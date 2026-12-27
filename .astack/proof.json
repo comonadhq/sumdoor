@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B09/S2 filters, search chips, shortcuts, transactions_search, tags_list and synthetic filter on four Doors",
-  "base": "30f0e2b49de94df55f4a6cd957300c0df19eb726",
+  "base": "88e28c4916adf2470cbcc7b0d30ea7bda359bd7f",
   "scope": [
     {
       "path": ".astack/proof.json",
