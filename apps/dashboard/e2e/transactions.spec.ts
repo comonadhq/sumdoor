@@ -1204,6 +1204,72 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowsOn(page)).toHaveCount(2);
   });
 
+  test("delayed delete confirmation response is discarded after clearing selection and selecting another Transaction", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    await expect(rowsOn(page)).toHaveCount(4);
+
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+    const firstDeleteStarted = Promise.withResolvers<void>();
+    const firstDeleteRelease = Promise.withResolvers<void>();
+    let interceptedFirst = false;
+
+    await page.route(/\/trpc\/transactions\.delete/, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      if (!interceptedFirst) {
+        interceptedFirst = true;
+        firstDeleteStarted.resolve();
+        await firstDeleteRelease.promise;
+      }
+      await route.continue();
+    });
+
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await expect(bulkBar).toBeVisible();
+    const firstResponseDone = page.waitForResponse(
+      (res) =>
+        /\/trpc\/transactions\.delete/.test(res.url()) && res.request().method() !== "OPTIONS",
+    );
+    await bulkBar.getByTestId("bulk-action-delete").click();
+    await firstDeleteStarted.promise;
+
+    await bulkBar.getByTestId("table-bulk-clear").click();
+    await expect(bulkBar).toHaveCount(0);
+    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await expect(bulkBar).toBeVisible();
+    await expect(bulkBar.locator('[data-slot="table-bulk-count"]')).toHaveText("1 row selected");
+
+    firstDeleteRelease.resolve();
+    const firstRes = await firstResponseDone;
+    expect(firstRes.status()).toBe(412);
+
+    await expect(bulkBar.getByTestId("bulk-action-delete")).toBeEnabled();
+    await expect(page.getByTestId("bulk-delete-confirm-dialog")).toHaveCount(0);
+    await expect(rowOf(page, "MANUAL GROCERY")).toBeVisible();
+    await expect(rowOf(page, "IMPORTED COFFEE")).toBeVisible();
+
+    await page.unroute(/\/trpc\/transactions\.delete/);
+    await bulkBar.getByTestId("bulk-action-delete").click();
+    const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
+    await expect(confirmDialog).toBeVisible();
+    await page.getByTestId("bulk-delete-confirm").click();
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(bulkBar).toHaveCount(0);
+    await expect(rowsOn(page)).toHaveCount(3);
+    await expect(rowOf(page, "MANUAL GROCERY")).toBeVisible();
+    await expect(rowOf(page, "IMPORTED COFFEE")).toHaveCount(0);
+    await page.reload();
+    await expect(rowOf(page, "MANUAL GROCERY")).toBeVisible();
+    await expect(rowOf(page, "IMPORTED COFFEE")).toHaveCount(0);
+  });
+
   test("selecting 201 rows shows the ceiling sentence, disables actions, and makes no mutation request", async ({
     page,
     mintedUser,

@@ -22,6 +22,14 @@ import { sanitizeTableSettings } from "../../lib/table-settings";
 import { TRPCProvider } from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
+import {
+  type BulkSelectionBinding,
+  type PendingDelete,
+  reconcilePendingDelete,
+  sameSelectionBinding,
+  shouldAcceptDeleteResponse,
+  sortedSelectionIds,
+} from "./bulk-bar";
 import type { Transaction, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
 import { type PreviewRow, TransactionsTable } from "./transactions-table";
@@ -454,5 +462,76 @@ describe("the preview mode", () => {
     ]);
     expect(headersOf(html)).toEqual(["date", "name", "amount", "original_amount"]);
     expect(tableOf(html)).toContain("-US$7.00");
+  });
+});
+
+describe("bulk delete confirmation binding", () => {
+  test("discards delayed responses and pending confirmation whenever selection generation, scope, or sorted ids change", () => {
+    const bindingA: BulkSelectionBinding = {
+      selectionGeneration: 1,
+      scopeKey: "october",
+      sortedIds: sortedSelectionIds(["b", "a"]),
+    };
+    const sameOrderIndependent: BulkSelectionBinding = {
+      selectionGeneration: 1,
+      scopeKey: "october",
+      sortedIds: sortedSelectionIds(["a", "b"]),
+    };
+    const bindingB: BulkSelectionBinding = {
+      selectionGeneration: 3,
+      scopeKey: "october",
+      sortedIds: sortedSelectionIds(["c"]),
+    };
+    const bindingOtherScope: BulkSelectionBinding = {
+      selectionGeneration: 1,
+      scopeKey: "september",
+      sortedIds: sortedSelectionIds(["a", "b"]),
+    };
+    const bindingSameIdsNewGen: BulkSelectionBinding = {
+      selectionGeneration: 2,
+      scopeKey: "october",
+      sortedIds: sortedSelectionIds(["a", "b"]),
+    };
+
+    expect(sameSelectionBinding(bindingA, sameOrderIndependent)).toBe(true);
+    expect(sameSelectionBinding(bindingA, bindingB)).toBe(false);
+    expect(sameSelectionBinding(bindingA, bindingOtherScope)).toBe(false);
+    expect(sameSelectionBinding(bindingA, bindingSameIdsNewGen)).toBe(false);
+
+    expect(
+      shouldAcceptDeleteResponse({
+        activeRequestToken: 1,
+        requestToken: 1,
+        requestBinding: bindingA,
+        currentBinding: sameOrderIndependent,
+      }),
+    ).toBe(true);
+    expect(
+      shouldAcceptDeleteResponse({
+        activeRequestToken: 1,
+        requestToken: 1,
+        requestBinding: bindingA,
+        currentBinding: bindingB,
+      }),
+    ).toBe(false);
+    expect(
+      shouldAcceptDeleteResponse({
+        activeRequestToken: 2,
+        requestToken: 1,
+        requestBinding: bindingA,
+        currentBinding: bindingA,
+      }),
+    ).toBe(false);
+
+    const pending: PendingDelete = {
+      ids: ["b", "a"],
+      effect: "Removes 2 transactions from Everyday; they leave every list, search and report.",
+      confirmToken: "sumdoor_cfm_test",
+      binding: bindingA,
+    };
+    expect(reconcilePendingDelete(pending, sameOrderIndependent)).toBe(pending);
+    expect(reconcilePendingDelete(pending, bindingB)).toBeNull();
+    expect(reconcilePendingDelete(pending, bindingOtherScope)).toBeNull();
+    expect(reconcilePendingDelete(pending, bindingSameIdsNewGen)).toBeNull();
   });
 });

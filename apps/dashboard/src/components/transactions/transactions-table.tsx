@@ -252,9 +252,17 @@ function ListTable({
     }));
   }, [selectionScope]);
 
+  const selectedRows = useMemo(
+    () => rows.filter((row) => rowSelection[row.id] === true),
+    [rowSelection, rows],
+  );
+  const selectedIds = useMemo(() => selectedRows.map((row) => row.id), [selectedRows]);
+
   const { bulkActions, deleteDialog, clearError } = useTransactionsBulkBar({
     places,
     selectionGeneration,
+    scopeKey: selectionScope,
+    selectedIds,
     onClearSelection: clearSelection,
   });
 
@@ -262,11 +270,6 @@ function ListTable({
     clearError();
     clearSelection();
   }, [clearError, clearSelection]);
-
-  const selectedRows = useMemo(
-    () => rows.filter((row) => rowSelection[row.id] === true),
-    [rowSelection, rows],
-  );
 
   const toggleCardSelection = useCallback(
     (id: string, checked: boolean) => {

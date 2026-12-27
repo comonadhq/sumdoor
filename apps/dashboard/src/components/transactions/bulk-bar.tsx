@@ -18,7 +18,16 @@ import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { cn } from "@sumdoor/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Fragment, type ReactNode, useCallback, useId, useMemo, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { TRANSACTION_STATUS_VALUES } from "../../lib/search-params/transactions";
 import { useTRPC } from "../../trpc/client";
@@ -40,11 +49,59 @@ type BulkDoorErrorData = {
   readonly confirmToken?: string;
 };
 
-type PendingDelete = {
+export type BulkSelectionBinding = {
+  readonly selectionGeneration: number;
+  readonly scopeKey: string;
+  readonly sortedIds: readonly string[];
+};
+
+export type PendingDelete = {
   readonly ids: readonly string[];
   readonly effect: string;
   readonly confirmToken: string;
+  readonly binding: BulkSelectionBinding;
 };
+
+export function sortedSelectionIds(ids: readonly string[]): readonly string[] {
+  return [...ids].sort();
+}
+
+export function sameSelectionBinding(
+  left: BulkSelectionBinding,
+  right: BulkSelectionBinding,
+): boolean {
+  if (
+    left.selectionGeneration !== right.selectionGeneration ||
+    left.scopeKey !== right.scopeKey ||
+    left.sortedIds.length !== right.sortedIds.length
+  ) {
+    return false;
+  }
+  for (let index = 0; index < left.sortedIds.length; index += 1) {
+    if (left.sortedIds[index] !== right.sortedIds[index]) return false;
+  }
+  return true;
+}
+
+export function reconcilePendingDelete(
+  pending: PendingDelete | null,
+  current: BulkSelectionBinding,
+): PendingDelete | null {
+  if (pending === null) return null;
+  return sameSelectionBinding(pending.binding, current) ? pending : null;
+}
+
+export function shouldAcceptDeleteResponse(params: {
+  readonly activeRequestToken: number;
+  readonly requestToken: number;
+  readonly requestBinding: BulkSelectionBinding;
+  readonly currentBinding: BulkSelectionBinding;
+}): boolean {
+  return (
+    params.activeRequestToken === params.requestToken &&
+    sameSelectionBinding(params.requestBinding, params.currentBinding)
+  );
+}
 
 type BulkActionSlot = Extract<TransactionPlaceRow, { readonly place: "bulk_action" }>["after"];
 
@@ -274,10 +331,14 @@ function BulkTagsPopover({
 export function useTransactionsBulkBar({
   places,
   selectionGeneration,
+  scopeKey,
+  selectedIds,
   onClearSelection,
 }: {
   readonly places: readonly TransactionPlaceRow[];
   readonly selectionGeneration: number;
+  readonly scopeKey: string;
+  readonly selectedIds: readonly string[];
   readonly onClearSelection: () => void;
 }) {
   const t = useTranslations("ledger.transactions.bulk");
@@ -285,12 +346,28 @@ export function useTransactionsBulkBar({
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
+  const currentSortedIds = useMemo(() => sortedSelectionIds(selectedIds), [selectedIds]);
+  const currentBinding = useMemo<BulkSelectionBinding>(
+    () => ({ selectionGeneration, scopeKey, sortedIds: currentSortedIds }),
+    [selectionGeneration, scopeKey, currentSortedIds],
+  );
+  const liveBindingRef = useRef<BulkSelectionBinding>(currentBinding);
+  useLayoutEffect(() => {
+    liveBindingRef.current = currentBinding;
+  }, [currentBinding]);
+  const deleteRequestTokenRef = useRef(0);
+
   const [errorState, setErrorState] = useState<{
     readonly generation: number;
     readonly idsKey: string;
     readonly message: string;
   } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+
+  const activePendingDelete = reconcilePendingDelete(pendingDelete, currentBinding);
+  if (activePendingDelete !== pendingDelete) {
+    setPendingDelete(activePendingDelete);
+  }
 
   const updateBulkMutation = useMutation(trpc.transactions.updateBulk.mutationOptions());
   const excludeMutation = useMutation(trpc.transactions.exclude.mutationOptions());
@@ -410,23 +487,55 @@ export function useTransactionsBulkBar({
   const requestDelete = useCallback(
     async (ids: readonly string[]) => {
       if (ids.length === 0 || ids.length > TRANSACTIONS_BULK_MAX || busy) return;
+      const requestBinding: BulkSelectionBinding = {
+        selectionGeneration,
+        scopeKey,
+        sortedIds: sortedSelectionIds(ids),
+      };
+      if (!sameSelectionBinding(requestBinding, liveBindingRef.current)) return;
+      const requestToken = deleteRequestTokenRef.current + 1;
+      deleteRequestTokenRef.current = requestToken;
       setErrorState(null);
       try {
         await deleteMutation.mutateAsync({ ids: [...ids] });
-        onClearSelection();
+        if (
+          shouldAcceptDeleteResponse({
+            activeRequestToken: deleteRequestTokenRef.current,
+            requestToken,
+            requestBinding,
+            currentBinding: liveBindingRef.current,
+          })
+        ) {
+          onClearSelection();
+        }
         await invalidateAfterMutation();
       } catch (error) {
+        if (
+          !shouldAcceptDeleteResponse({
+            activeRequestToken: deleteRequestTokenRef.current,
+            requestToken,
+            requestBinding,
+            currentBinding: liveBindingRef.current,
+          })
+        ) {
+          return;
+        }
         const data = readDoorErrorData(error);
         if (
           data?.code === "CONFIRM_REQUIRED" &&
           data.reason !== undefined &&
           data.confirmToken !== undefined
         ) {
-          setPendingDelete({ ids: [...ids], effect: data.reason, confirmToken: data.confirmToken });
+          setPendingDelete({
+            ids: [...ids],
+            effect: data.reason,
+            confirmToken: data.confirmToken,
+            binding: requestBinding,
+          });
           return;
         }
         setErrorState({
-          generation: selectionGeneration,
+          generation: requestBinding.selectionGeneration,
           idsKey: ids.join(","),
           message: errorMessageFor(error),
         });
@@ -438,30 +547,56 @@ export function useTransactionsBulkBar({
       errorMessageFor,
       invalidateAfterMutation,
       onClearSelection,
+      scopeKey,
       selectionGeneration,
     ],
   );
 
   const confirmDelete = useCallback(async () => {
-    if (pendingDelete === null || busy) return;
+    const active = reconcilePendingDelete(pendingDelete, liveBindingRef.current);
+    if (active === null || busy) {
+      if (pendingDelete !== null) setPendingDelete(null);
+      return;
+    }
+    const confirmBinding = active.binding;
+    const requestToken = deleteRequestTokenRef.current + 1;
+    deleteRequestTokenRef.current = requestToken;
     setErrorState(null);
     const confirmedPayload: { readonly ids: string[]; readonly confirmToken: string } = {
-      ids: [...pendingDelete.ids],
-      confirmToken: pendingDelete.confirmToken,
+      ids: [...active.ids],
+      confirmToken: active.confirmToken,
     };
     try {
       await deleteMutation.mutateAsync(confirmedPayload);
       setPendingDelete(null);
-      onClearSelection();
+      if (
+        shouldAcceptDeleteResponse({
+          activeRequestToken: deleteRequestTokenRef.current,
+          requestToken,
+          requestBinding: confirmBinding,
+          currentBinding: liveBindingRef.current,
+        })
+      ) {
+        onClearSelection();
+      }
       await invalidateAfterMutation();
     } catch (error) {
-      const idsKey = pendingDelete.ids.join(",");
+      const idsKey = active.ids.join(",");
       setPendingDelete(null);
-      setErrorState({
-        generation: selectionGeneration,
-        idsKey,
-        message: errorMessageFor(error),
-      });
+      if (
+        shouldAcceptDeleteResponse({
+          activeRequestToken: deleteRequestTokenRef.current,
+          requestToken,
+          requestBinding: confirmBinding,
+          currentBinding: liveBindingRef.current,
+        })
+      ) {
+        setErrorState({
+          generation: confirmBinding.selectionGeneration,
+          idsKey,
+          message: errorMessageFor(error),
+        });
+      }
     }
   }, [
     busy,
@@ -470,7 +605,6 @@ export function useTransactionsBulkBar({
     invalidateAfterMutation,
     onClearSelection,
     pendingDelete,
-    selectionGeneration,
   ]);
 
   const clearError = useCallback(() => setErrorState(null), []);
@@ -612,18 +746,23 @@ export function useTransactionsBulkBar({
     ],
   );
 
+  const dismissPendingDelete = useCallback(() => {
+    deleteRequestTokenRef.current += 1;
+    setPendingDelete(null);
+  }, []);
+
   const deleteDialog: ReactNode = (
     <Dialog
-      open={pendingDelete !== null}
+      open={activePendingDelete !== null}
       onOpenChange={(isOpen) => {
-        if (!isOpen && !deleteMutation.isPending) setPendingDelete(null);
+        if (!isOpen && !deleteMutation.isPending) dismissPendingDelete();
       }}
     >
       <DialogContent data-testid="bulk-delete-confirm-dialog">
         <DialogHeader>
           <DialogTitle>{t("deleteConfirmTitle")}</DialogTitle>
           <DialogDescription data-testid="bulk-delete-effect">
-            {pendingDelete?.effect ?? ""}
+            {activePendingDelete?.effect ?? ""}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -632,7 +771,7 @@ export function useTransactionsBulkBar({
             variant="outline"
             disabled={deleteMutation.isPending}
             data-testid="bulk-delete-cancel"
-            onClick={() => setPendingDelete(null)}
+            onClick={dismissPendingDelete}
           >
             {t("deleteCancel")}
           </Button>
