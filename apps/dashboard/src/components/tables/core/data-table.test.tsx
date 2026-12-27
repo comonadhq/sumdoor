@@ -13,7 +13,7 @@ import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { sanitizeTableSettings, type TableColumnDefaults } from "../../../lib/table-settings";
-import { createMountedRoot, createTestDom, type DomNode } from "../../../test/dom";
+import { createMountedRoot, createTestDom, DomEvent, type DomNode } from "../../../test/dom";
 import { DataTable, type DataTableProps } from "./data-table";
 
 type Row = { readonly id: string };
@@ -186,6 +186,84 @@ describe("DataTable row selection", () => {
     expect(table.getState().rowSelection).toEqual({ a: true });
   });
 
+  test("clearing a controlled selection sends an empty object and waits for the owner", async () => {
+    await withMountedTable(async (render, container) => {
+      const onRowSelectionChange = mock();
+      const table = await render({ rowSelection: { a: true, z: true }, onRowSelectionChange });
+      const clear = container.querySelector('[data-testid="table-bulk-clear"]');
+      if (!clear) throw new Error("Missing clear button");
+      await act(async () => {
+        clear.dispatchEvent(new DomEvent("click", { bubbles: true, cancelable: true }));
+      });
+      expect(onRowSelectionChange).toHaveBeenCalledTimes(1);
+      expect(onRowSelectionChange).toHaveBeenCalledWith({});
+      expect(table.getRow("a").getIsSelected()).toBe(true);
+      await render({ rowSelection: {}, onRowSelectionChange });
+      expect(container.querySelector('[data-slot="table-bulk-bar"]')).toBeNull();
+    });
+  });
+
+  test("a selection without a change handler is read-only", async () => {
+    await withMountedTable(async (render) => {
+      const table = await render({ rowSelection: { a: true } });
+      await act(async () => table.getRow("b").toggleSelected(true));
+      expect(table.getState().rowSelection).toEqual({ a: true });
+      await act(async () => table.resetRowSelection());
+      expect(table.getState().rowSelection).toEqual({ a: true });
+    });
+  });
+
+  test("a change handler alone observes changes to the table's own selection", async () => {
+    await withMountedTable(async (render, container) => {
+      const selections: RowSelectionState[] = [];
+      const table = await render({
+        onRowSelectionChange: (update) => {
+          selections.push(functionalUpdate(update, selections.at(-1) ?? {}));
+        },
+      });
+      await act(async () => table.getRow("b").toggleSelected(true));
+      expect(table.getState().rowSelection).toEqual({ b: true });
+      expect(container.querySelector('[data-slot="table-bulk-bar"]')).not.toBeNull();
+      await act(async () => table.resetRowSelection());
+      expect(table.getState().rowSelection).toEqual({});
+      expect(container.querySelector('[data-slot="table-bulk-bar"]')).toBeNull();
+      expect(selections).toEqual([{ b: true }, {}]);
+    });
+  });
+
+  test.each(["controlled", "uncontrolled"])(
+    "hides selection while disabled and restores it in %s mode",
+    async (mode) => {
+      await withMountedTable(async (render, container) => {
+        const onRowSelectionChange = mock();
+        const props =
+          mode === "controlled" ? { rowSelection: { a: true }, onRowSelectionChange } : {};
+        const table = await render({ ...props, selectionDisabled: false });
+        if (mode === "uncontrolled") {
+          await act(async () => table.getRow("a").toggleSelected(true));
+        }
+        const rowState = () =>
+          container.querySelector('[data-row-id="a"]')?.getAttribute("data-state");
+        const bar = () => container.querySelector('[data-slot="table-bulk-bar"]');
+        expect(rowState()).toBe("selected");
+        expect(bar()).not.toBeNull();
+
+        await render({ ...props, selectionDisabled: true });
+        expect(table.getState().rowSelection).toEqual({});
+        expect(rowState()).toBeNull();
+        expect(bar()).toBeNull();
+        await act(async () => table.resetRowSelection());
+        if (mode === "controlled") expect(onRowSelectionChange).not.toHaveBeenCalled();
+
+        await render({ ...props, selectionDisabled: false });
+        expect(table.getRow("a").getCanSelect()).toBe(true);
+        expect(table.getState().rowSelection).toEqual({ a: true });
+        expect(rowState()).toBe("selected");
+        expect(bar()).not.toBeNull();
+      });
+    },
+  );
+
   test("ignores the supplied selection and reset when row selection is off", () => {
     const onRowSelectionChange = mock();
     const { table, checkboxes, html, bar } = renderTable({
@@ -230,6 +308,7 @@ describe("DataTable row selection", () => {
     expect(table.getRow("b").getCanSelect()).toBe(false);
     table.getRow("b").toggleSelected(true);
     table.toggleAllRowsSelected(true);
+    table.resetRowSelection();
     expect(onRowSelectionChange).not.toHaveBeenCalled();
   });
 
