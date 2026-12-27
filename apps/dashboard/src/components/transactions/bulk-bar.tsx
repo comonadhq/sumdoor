@@ -572,7 +572,7 @@ export function useTransactionsBulkBar({
   const busy =
     updateBulkMutation.isPending || excludeMutation.isPending || deleteMutation.isPending;
 
-  const invalidateAfterMutation = useCallback(async () => {
+  const invalidateAfterUncertainOutcome = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries(trpc.transactions.pathFilter()),
       queryClient.invalidateQueries(trpc.tags.list.queryFilter()),
@@ -623,10 +623,10 @@ export function useTransactionsBulkBar({
         });
       }
       if (classified.refreshReads) {
-        await invalidateAfterMutation();
+        await invalidateAfterUncertainOutcome();
       }
     },
-    [invalidateAfterMutation, messageForErrorKey],
+    [invalidateAfterUncertainOutcome, messageForErrorKey],
   );
 
   const applyCategory = useCallback(
@@ -644,7 +644,6 @@ export function useTransactionsBulkBar({
         if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
           onClearSelection();
         }
-        await invalidateAfterMutation();
       } catch (error) {
         await recordMutationError(requestBinding, error);
       }
@@ -652,7 +651,6 @@ export function useTransactionsBulkBar({
     [
       actionsDisabled,
       busy,
-      invalidateAfterMutation,
       onClearSelection,
       recordMutationError,
       scopeKey,
@@ -681,7 +679,6 @@ export function useTransactionsBulkBar({
         if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
           onClearSelection();
         }
-        await invalidateAfterMutation();
         return true;
       } catch (error) {
         await recordMutationError(requestBinding, error);
@@ -691,7 +688,6 @@ export function useTransactionsBulkBar({
     [
       actionsDisabled,
       busy,
-      invalidateAfterMutation,
       onClearSelection,
       recordMutationError,
       scopeKey,
@@ -715,7 +711,6 @@ export function useTransactionsBulkBar({
         if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
           onClearSelection();
         }
-        await invalidateAfterMutation();
       } catch (error) {
         await recordMutationError(requestBinding, error);
       }
@@ -724,7 +719,6 @@ export function useTransactionsBulkBar({
       actionsDisabled,
       busy,
       excludeMutation,
-      invalidateAfterMutation,
       onClearSelection,
       recordMutationError,
       scopeKey,
@@ -756,7 +750,6 @@ export function useTransactionsBulkBar({
         ) {
           onClearSelection();
         }
-        await invalidateAfterMutation();
       } catch (error) {
         if (
           !shouldAcceptDeleteResponse({
@@ -789,7 +782,6 @@ export function useTransactionsBulkBar({
       actionsDisabled,
       busy,
       deleteMutation,
-      invalidateAfterMutation,
       onClearSelection,
       recordMutationError,
       scopeKey,
@@ -824,7 +816,6 @@ export function useTransactionsBulkBar({
       ) {
         onClearSelection();
       }
-      await invalidateAfterMutation();
     } catch (error) {
       setPendingDelete(null);
       if (
@@ -837,14 +828,14 @@ export function useTransactionsBulkBar({
       ) {
         await recordMutationError(confirmBinding, error);
       } else if (classifyBulkError(error).refreshReads) {
-        await invalidateAfterMutation();
+        await invalidateAfterUncertainOutcome();
       }
     }
   }, [
     actionsDisabled,
     busy,
     deleteMutation,
-    invalidateAfterMutation,
+    invalidateAfterUncertainOutcome,
     onClearSelection,
     pendingDelete,
     recordMutationError,

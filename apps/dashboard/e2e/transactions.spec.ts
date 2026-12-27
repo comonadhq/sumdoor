@@ -1564,6 +1564,31 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(mobileDelete).toBeFocused();
   });
 
+  test("bulk Exclude refetches each affected query once without duplicate reads", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    await expect(rowOf(page, "MANUAL GROCERY")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    const called = doorsCalled(page);
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-action-exclude").click();
+    await expect(bulkBar).toHaveCount(0);
+    await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText(LEFT_OUT_WORD);
+    await page.waitForLoadState("networkidle");
+
+    const countOf = (door: string) => called.filter((name) => name === door).length;
+    expect(countOf("transactions.exclude")).toBe(1);
+    expect(countOf("transactions.list")).toBe(1);
+    expect(countOf("tags.list")).toBe(1);
+    expect(countOf("accounts.list")).toBe(1);
+  });
+
   test("selecting 201 rows shows the ceiling sentence, disables actions, and makes no mutation request", async ({
     page,
     mintedUser,
