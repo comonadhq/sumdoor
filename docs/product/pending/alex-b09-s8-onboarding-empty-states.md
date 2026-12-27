@@ -6,4 +6,4 @@ Stack lane: `b`
 
 | Block | Status |
 |---|---|
-| B09 | in progress (S8) — #332 |
+| B09 | in progress (S8) — [#643](https://github.com/comonadhq/sumdoor/pull/643) |
