@@ -3,20 +3,42 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Db } from "@sumdoor/db/queries/db";
 import { findOrCreateTagByName } from "@sumdoor/db/queries/tags";
 import {
+  getTransactionById,
   insertTransactions,
   searchTransactions,
   updateTransactionSnapshot,
 } from "@sumdoor/db/queries/transactions";
-import { accounts, categories, tags, transactions } from "@sumdoor/db/schema";
-import { and, eq, isNull } from "drizzle-orm";
+import {
+  accounts,
+  activities,
+  categories,
+  importBatches,
+  tags,
+  transactions,
+  transactionSplits,
+} from "@sumdoor/db/schema";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { buildRegistry } from "../api/registry";
 import { asService } from "../api/roles";
+import { BALANCES_READ } from "../services/ledger/balances";
 import { TAGS_READ } from "../services/ledger/tags";
-import { TRANSACTIONS_READ } from "../services/ledger/transactions";
+import {
+  TRANSACTIONS_BULK_RESULT,
+  TRANSACTIONS_DELETE_RESULT,
+  TRANSACTIONS_READ,
+} from "../services/ledger/transactions";
 import { appRouter } from "../trpc/routers/_app";
-import { dataOf, DOORS, type FourDoors, openFourDoors, type Person, refusalOf } from "./four-doors";
+import {
+  type Answer,
+  dataOf,
+  DOORS,
+  type FourDoors,
+  openFourDoors,
+  type Person,
+  refusalOf,
+} from "./four-doors";
 import {
   keepPatReadLastUsed,
   openDatabase,
@@ -896,6 +918,1456 @@ describe("tags.list", () => {
     } finally {
       await bulkOwner.user.drop();
       await bulkOther.user.drop();
+    }
+  });
+});
+
+function stripRequestId(answer: Answer): string {
+  return answer.ok ? "" : answer.text.replace(/"requestId":"[^"]+"/, '"requestId":"<id>"');
+}
+
+async function spaceActivities(spaceId: string, types?: readonly string[]) {
+  return inService((db) =>
+    db
+      .select()
+      .from(activities)
+      .where(
+        types === undefined
+          ? eq(activities.spaceId, spaceId)
+          : and(eq(activities.spaceId, spaceId), inArray(activities.type, [...types])),
+      )
+      .orderBy(asc(activities.createdAt), asc(activities.id)),
+  );
+}
+
+async function globalCategoryId(slug: string): Promise<string> {
+  const [row] = await inService((db) =>
+    db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(isNull(categories.spaceId), eq(categories.slug, slug))),
+  );
+  if (row === undefined) throw new Error(`no seeded global Category ${slug}`);
+  return row.id;
+}
+
+describe("transactions.updateBulk, transactions.exclude, and transactions.delete (B09/S3)", () => {
+  test("[control:B09-S3-UPDATE-BULK-DOORS] updates Category and Tags on all four Doors, enforces I5_locked_fields_survive and deriveFlowType(), keeps Splits intact, and emits I13_doors_emit_audit", async () => {
+    const person = await doors.mintPerson("tx-bulk-update", HOME);
+    const otherPerson = await doors.mintPerson("tx-bulk-other", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+      const readKey = await doors.mintKey(person, ["transactions.read"]);
+      const rentId = await globalCategoryId("rent");
+      const diningId = await globalCategoryId("pets");
+      const otherCat = z.object({ id: z.guid() }).parse(
+        dataOf(
+          await doors.call("trpc", {
+            bearer: otherPerson.jwt,
+            procedure: "categories.create",
+            input: { name: "Other Private Cat" },
+          }),
+        ),
+      );
+
+      const accId = await insertAccount(person, "2026-01-01");
+      const otherAccId = await insertAccount(otherPerson, "2026-01-01");
+
+      const rowOutflow = crypto.randomUUID();
+      const rowInflow = crypto.randomUUID();
+      const rowOverride = crypto.randomUUID();
+      const rowLockedFlow = crypto.randomUUID();
+      const rowSplit = crypto.randomUUID();
+      const rowOther = crypto.randomUUID();
+
+      await inService(async (db) => {
+        await insertTransactions(db, person.spaceId, [
+          {
+            ...posted(accId, rowOutflow, -1200),
+            bookedDate: "2026-06-15",
+            rawDescription: "OUTFLOW ONE",
+            notes: "keep my note",
+          },
+          {
+            ...posted(accId, rowInflow, 50000),
+            bookedDate: "2026-06-14",
+            rawDescription: "INFLOW ONE",
+            flowType: "income",
+          },
+          {
+            ...posted(accId, rowOverride, -2000),
+            bookedDate: "2026-06-13",
+            rawDescription: "OVERRIDE ONE",
+            flowType: "savings_investment",
+            flowTypeOverride: "savings_investment",
+          },
+          {
+            ...posted(accId, rowLockedFlow, -3000),
+            bookedDate: "2026-06-12",
+            rawDescription: "LOCKED FLOW",
+            flowType: "fees_interest",
+            lockedFields: ["flow_type"],
+          },
+          {
+            ...posted(accId, rowSplit, -1000),
+            bookedDate: "2026-06-11",
+            rawDescription: "SPLIT PARENT",
+          },
+        ]);
+        await db.insert(transactionSplits).values([
+          {
+            spaceId: person.spaceId,
+            transactionId: rowSplit,
+            amountMinor: -400,
+            currency: "EUR",
+            categoryId: groceries,
+            flowType: "discretionary_irregular",
+          },
+          {
+            spaceId: person.spaceId,
+            transactionId: rowSplit,
+            amountMinor: -600,
+            currency: "EUR",
+            categoryId: rentId,
+            flowType: "essential_regular",
+          },
+        ]);
+        await insertTransactions(db, otherPerson.spaceId, [
+          { ...posted(otherAccId, rowOther, -500), rawDescription: "FOREIGN TXN" },
+        ]);
+      });
+
+      // Read-back across all four Doors for Category assignment (one Door per write, read back on all 4)
+      const expectedCategory = [rentId, diningId, groceries, rentId] as const;
+      for (let i = 0; i < DOORS.length; i += 1) {
+        const door = DOORS[i];
+        const targetCategory = expectedCategory[i];
+        if (door === undefined || targetCategory === undefined) continue;
+        const written = TRANSACTIONS_BULK_RESULT.parse(
+          dataOf(
+            await doors.call(door, {
+              bearer: writeKey,
+              procedure: "transactions.updateBulk",
+              input: {
+                ids: [rowOutflow, rowInflow, rowOverride, rowLockedFlow, rowSplit],
+                categoryId: targetCategory,
+              },
+            }),
+          ),
+        );
+        expect(written.count).toBe(5);
+        const listed = itemsOf(await readOnEachDoor(writeKey, {}));
+        const byId = new Map(listed.map((row) => [row.id, row]));
+        expect(byId.get(rowOutflow)?.category?.id).toBe(targetCategory);
+        expect(byId.get(rowInflow)?.category?.id).toBe(targetCategory);
+        expect(byId.get(rowOverride)?.category?.id).toBe(targetCategory);
+        expect(byId.get(rowLockedFlow)?.category?.id).toBe(targetCategory);
+        expect(byId.get(rowSplit)?.category?.id).toBe(targetCategory);
+      }
+
+      // I5_locked_fields_survive + deriveFlowType() + Splits preserved + single-field leaves notes intact
+      const [outflowDetail, inflowDetail, overrideDetail, lockedFlowDetail, splitDetail] =
+        await inService((db) =>
+          Promise.all([
+            getTransactionById(db, person.spaceId, rowOutflow),
+            getTransactionById(db, person.spaceId, rowInflow),
+            getTransactionById(db, person.spaceId, rowOverride),
+            getTransactionById(db, person.spaceId, rowLockedFlow),
+            getTransactionById(db, person.spaceId, rowSplit),
+          ]),
+        );
+
+      expect(outflowDetail?.lockedFields).toEqual(["category_id"]);
+      expect(outflowDetail?.lockedFields).not.toContain("flow_type");
+      expect(outflowDetail?.flowType).toBe("essential_regular");
+      expect(outflowDetail?.notes).toBe("keep my note");
+
+      expect(inflowDetail?.flowType).toBe("income");
+      expect(inflowDetail?.lockedFields).toEqual(["category_id"]);
+
+      expect(overrideDetail?.flowType).toBe("savings_investment");
+      expect(overrideDetail?.flowTypeOverride).toBe("savings_investment");
+      expect(overrideDetail?.lockedFields).toEqual(["category_id"]);
+
+      expect(lockedFlowDetail?.flowType).toBe("fees_interest");
+      expect(lockedFlowDetail?.lockedFields).toEqual(["flow_type", "category_id"]);
+
+      expect(splitDetail?.categoryId).toBe(rentId);
+      expect(
+        splitDetail?.splits.map((s) => ({
+          amountMinor: s.amountMinor,
+          categoryId: s.categoryId,
+          flowType: s.flowType,
+        })),
+      ).toEqual(
+        expect.arrayContaining([
+          { amountMinor: -400, categoryId: groceries, flowType: "discretionary_irregular" },
+          { amountMinor: -600, categoryId: rentId, flowType: "essential_regular" },
+        ]),
+      );
+
+      // Clearing Category via CLI flags (--no-category-id) re-derives outflow to uncategorised and keeps category_id lock
+      const clearedCli = await doors.cli(writeKey, [
+        "--json",
+        "tx",
+        "update-bulk",
+        "--id",
+        rowOutflow,
+        "--no-category-id",
+      ]);
+      expect(clearedCli.exitCode).toBe(0);
+      const afterClear = await inService((db) =>
+        getTransactionById(db, person.spaceId, rowOutflow),
+      );
+      expect(afterClear?.categoryId).toBeNull();
+      expect(afterClear?.flowType).toBe("uncategorised");
+      expect(afterClear?.lockedFields).toEqual(["category_id"]);
+
+      // Bulk Tags: add existing + newly created Tag in one tx, preserving existing Tags and emitting tag_created + 1 transaction_updated per row
+      const existingTag = await inService((db) =>
+        findOrCreateTagByName(db, person.spaceId, "ExistingTag"),
+      );
+      await doors.call("trpc", {
+        bearer: writeKey,
+        procedure: "transactions.updateBulk",
+        input: { ids: [rowOutflow], addTags: ["ExistingTag"] },
+      });
+
+      const beforeTagActs = await spaceActivities(person.spaceId, [
+        "tag_created",
+        "transaction_updated",
+      ]);
+      const tagged = TRANSACTIONS_BULK_RESULT.parse(
+        dataOf(
+          await doors.call("rest", {
+            bearer: writeKey,
+            procedure: "transactions.updateBulk",
+            input: {
+              ids: [rowOutflow, rowInflow],
+              addTags: ["BrandNewTag", "ExistingTag"],
+            },
+          }),
+        ),
+      );
+      expect(tagged.count).toBe(2);
+
+      const [outflowTagged, inflowTagged] = await inService((db) =>
+        Promise.all([
+          getTransactionById(db, person.spaceId, rowOutflow),
+          getTransactionById(db, person.spaceId, rowInflow),
+        ]),
+      );
+      expect(outflowTagged?.tags.map((t) => t.name).sort()).toEqual([
+        "BrandNewTag",
+        existingTag.tag.name,
+      ]);
+      expect(inflowTagged?.tags.map((t) => t.name).sort()).toEqual([
+        "BrandNewTag",
+        existingTag.tag.name,
+      ]);
+
+      const afterTagActs = (
+        await spaceActivities(person.spaceId, ["tag_created", "transaction_updated"])
+      ).slice(beforeTagActs.length);
+      const tagCreatedActs = afterTagActs.filter((a) => a.type === "tag_created");
+      expect(tagCreatedActs).toHaveLength(1);
+      expect(tagCreatedActs[0]).toMatchObject({
+        band: "audit",
+        actorKind: "agent",
+        actorId: person.user.id,
+        door: "rest",
+      });
+      const txTagActs = afterTagActs.filter((a) => a.type === "transaction_updated");
+      expect(txTagActs).toHaveLength(2);
+      for (const act of txTagActs) {
+        expect(act.band).toBe("audit");
+        expect(act.actorKind).toBe("agent");
+        expect(act.actorId).toBe(person.user.id);
+        expect(act.door).toBe("rest");
+        expect(act.undo).toMatchObject({ op: "transaction.revert" });
+      }
+
+      // Remove Tag via CLI flags
+      const detachedCli = await doors.cli(writeKey, [
+        "--json",
+        "tx",
+        "update-bulk",
+        "--id",
+        rowOutflow,
+        "--remove-tag",
+        "BrandNewTag",
+        "--remove-tag",
+        "NeverCreatedTag",
+      ]);
+      expect(detachedCli.exitCode).toBe(0);
+      const afterDetach = await inService((db) =>
+        getTransactionById(db, person.spaceId, rowOutflow),
+      );
+      expect(afterDetach?.tags.map((t) => t.name)).toEqual(["ExistingTag"]);
+      expect(await readTagsOnEachDoor(writeKey, { search: "NeverCreatedTag" })).toEqual({
+        state: "empty",
+      });
+
+      const mixed = await doors.call("rest", {
+        bearer: writeKey,
+        procedure: "transactions.updateBulk",
+        requestId: "mixed-removal",
+        input: { ids: [rowOutflow, rowInflow], removeTags: ["BrandNewTag"] },
+      });
+      expect(dataOf(mixed)).toEqual({ updatedIds: [rowInflow], count: 1 });
+      const mixedAudit = (await spaceActivities(person.spaceId, ["transaction_updated"])).filter(
+        (row) => row.correlationId === "mixed-removal",
+      );
+      expect(mixedAudit).toHaveLength(2);
+      expect(
+        mixedAudit.find((row) => row.dedupKey === `${rowOutflow}:mixed-removal`)?.undo,
+      ).toBeNull();
+      expect(
+        mixedAudit.find((row) => row.dedupKey === `${rowInflow}:mixed-removal`)?.undo,
+      ).toMatchObject({
+        op: "transaction.revert",
+        tags: { op: "attach" },
+      });
+
+      // Refusals: foreign/missing Category 400 byte-identical, foreign/missing Transaction 403 byte-identical, 201 ceiling 400, pat-read 403 SCOPE_REQUIRED, 0 Activities
+      const actCountBeforeRefusals = (await spaceActivities(person.spaceId)).length;
+      const missingCatId = crypto.randomUUID();
+      const missingTxnId = crypto.randomUUID();
+      for (const door of DOORS) {
+        const readOnlyRefusal = refusalOf(
+          await doors.call(door, {
+            bearer: readKey,
+            procedure: "transactions.updateBulk",
+            input: { ids: [rowOutflow], categoryId: rentId },
+          }),
+        );
+        expect(readOnlyRefusal).toMatchObject({
+          code: "SCOPE_REQUIRED",
+          requiredScope: "transactions.write",
+        });
+
+        const foreignCatRes = await doors.call(door, {
+          bearer: writeKey,
+          procedure: "transactions.updateBulk",
+          input: { ids: [rowOutflow], categoryId: otherCat.id },
+          requestId: "same-cat",
+        });
+        const missingCatRes = await doors.call(door, {
+          bearer: writeKey,
+          procedure: "transactions.updateBulk",
+          input: { ids: [rowOutflow], categoryId: missingCatId },
+          requestId: "same-cat",
+        });
+        expect(refusalOf(foreignCatRes)).toMatchObject({ code: "BAD_REQUEST" });
+        expect(stripRequestId(foreignCatRes)).toBe(stripRequestId(missingCatRes));
+
+        const foreignTxnRes = await doors.call(door, {
+          bearer: writeKey,
+          procedure: "transactions.updateBulk",
+          input: { ids: [rowOutflow, rowOther], addTags: ["ShouldNotCreateTag"] },
+          requestId: "same-txn",
+        });
+        const missingTxnRes = await doors.call(door, {
+          bearer: writeKey,
+          procedure: "transactions.updateBulk",
+          input: { ids: [rowOutflow, missingTxnId], addTags: ["ShouldNotCreateTag"] },
+          requestId: "same-txn",
+        });
+        expect(refusalOf(foreignTxnRes)).toMatchObject({ code: "FORBIDDEN" });
+        expect(stripRequestId(foreignTxnRes)).toBe(stripRequestId(missingTxnRes));
+
+        const tooMany = refusalOf(
+          await doors.call(door, {
+            bearer: writeKey,
+            procedure: "transactions.updateBulk",
+            input: {
+              ids: Array.from({ length: 201 }, () => crypto.randomUUID()),
+              categoryId: rentId,
+            },
+          }),
+        );
+        expect(tooMany).toMatchObject({ code: "BAD_REQUEST" });
+      }
+      expect(await readTagsOnEachDoor(writeKey, { search: "ShouldNotCreateTag" })).toEqual({
+        state: "empty",
+      });
+      expect((await spaceActivities(person.spaceId)).length).toBe(actCountBeforeRefusals);
+    } finally {
+      await person.user.drop();
+      await otherPerson.user.drop();
+    }
+  });
+
+  test.each(["removeTags", "addTags", "categoryId"] as const)(
+    "audits a bulk no-op for %s once per Transaction without offering an inverse",
+    async (field) => {
+      const person = await doors.mintPerson("tx-bulk-noop", HOME);
+      try {
+        const bearer = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+        const procedure = "transactions.updateBulk";
+        const accId = await insertAccount(person, "2026-01-01");
+        const first = crypto.randomUUID();
+        const second = crypto.randomUUID();
+        const selected = [first, second];
+        await inService((db) =>
+          insertTransactions(db, person.spaceId, [
+            posted(accId, first, -100),
+            posted(accId, second, -200),
+          ]),
+        );
+        const edits = { categoryId: groceries, addTags: ["Attached"] };
+        const setup = await doors.call("rest", {
+          bearer,
+          procedure,
+          input: { ids: selected, ...edits },
+        });
+        expect(dataOf(setup)).toEqual({ updatedIds: selected, count: 2 });
+        const readRows = () =>
+          inService((db) =>
+            Promise.all(selected.map((id) => getTransactionById(db, person.spaceId, id))),
+          );
+        const before = await readRows();
+        const requestId = "bulk-noop";
+        const values = { ...edits, removeTags: ["Absent"] };
+        const result = await doors.call("rest", {
+          bearer,
+          procedure,
+          requestId,
+          input: { ids: [...selected, first.toUpperCase()], [field]: values[field] },
+        });
+        expect(dataOf(result)).toEqual({ updatedIds: [], count: 0 });
+        expect(await readRows()).toEqual(before);
+        expect(await readTagsOn("rest", bearer, { search: "Absent" })).toEqual({ state: "empty" });
+        const audit = (await spaceActivities(person.spaceId)).filter(
+          (row) => row.correlationId === requestId,
+        );
+        expect(audit).toHaveLength(2);
+        for (const transactionId of selected) {
+          expect(
+            audit.find((row) => row.dedupKey === `${transactionId}:${requestId}`),
+          ).toMatchObject({
+            type: "transaction_updated",
+            band: "audit",
+            actorKind: "agent",
+            actorId: person.user.id,
+            door: "rest",
+            payload: { transactionId, diff: [], lockedFields: ["category_id"] },
+            undo: null,
+          });
+        }
+      } finally {
+        await person.user.drop();
+      }
+    },
+  );
+
+  test("refuses a bulk no-op with a missing, foreign or removed Transaction before audit", async () => {
+    const person = await doors.mintPerson("tx-bulk-refusal", HOME);
+    try {
+      const bearer = await doors.mintKey(person, ["transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const visible = crypto.randomUUID();
+      const removed = crypto.randomUUID();
+      await inService((db) =>
+        insertTransactions(db, person.spaceId, [
+          posted(accId, visible, -100),
+          { ...posted(accId, removed, -200), removedAt: "2026-06-11T00:00:00Z" },
+        ]),
+      );
+      const before = await spaceActivities(person.spaceId);
+      const answers = [];
+      for (const id of [crypto.randomUUID(), ids.foreign, removed]) {
+        const refused = await doors.call("rest", {
+          bearer,
+          procedure: "transactions.updateBulk",
+          input: { ids: [visible, id], removeTags: ["Absent"] },
+        });
+        expect(refused).toMatchObject({ ok: false, status: 403, refusal: { code: "FORBIDDEN" } });
+        answers.push(stripRequestId(refused));
+      }
+      expect(new Set(answers).size).toBe(1);
+      expect(await spaceActivities(person.spaceId)).toEqual(before);
+    } finally {
+      await person.user.drop();
+    }
+  });
+
+  test("adds and removes İstanbul by the same Tag name in a bulk update", async () => {
+    const person = await doors.mintPerson("tx-bulk-istanbul", HOME);
+    try {
+      const bearer = await doors.mintKey(person, ["transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const id = crypto.randomUUID();
+      await inService((db) => insertTransactions(db, person.spaceId, [posted(accId, id, -100)]));
+      const update = (edits: Input) =>
+        doors.call("rest", {
+          bearer,
+          procedure: "transactions.updateBulk",
+          requestId: crypto.randomUUID(),
+          input: { ids: [id], ...edits },
+        });
+      const readTags = async () =>
+        (await inService((db) => getTransactionById(db, person.spaceId, id)))?.tags;
+      const changed = { updatedIds: [id], count: 1 };
+      expect(dataOf(await update({ addTags: ["İstanbul"] }))).toEqual(changed);
+      expect(await readTags()).toMatchObject([{ name: "İstanbul" }]);
+      const removed = await update({ removeTags: ["İstanbul"] });
+      expect(await readTags()).toEqual([]);
+      expect(dataOf(removed)).toEqual(changed);
+
+      const names = ["  İstanbul  ", "i\u0307stanbul", "istanbul"];
+      const expected = new Set<string>();
+      for (const name of names) {
+        const { tag } = await inService((db) => findOrCreateTagByName(db, person.spaceId, name));
+        expected.add(tag.id);
+      }
+      expect(dataOf(await update({ addTags: names }))).toEqual(changed);
+      expect((await readTags())?.map((tag) => tag.id).sort()).toEqual([...expected].sort());
+      expect(dataOf(await update({ removeTags: names }))).toEqual(changed);
+      expect(await readTags()).toEqual([]);
+
+      const before = await spaceActivities(person.spaceId);
+      const conflict = await update({ addTags: [" New ", "İstanbul"], removeTags: ["İSTANBUL"] });
+      expect(conflict).toMatchObject({ ok: false, status: 400, refusal: { code: "BAD_REQUEST" } });
+      expect(await spaceActivities(person.spaceId)).toEqual(before);
+      expect(await readTags()).toEqual([]);
+    } finally {
+      await person.user.drop();
+    }
+  });
+
+  test("adds and removes 115 distinct Tags across 200 Transactions over REST without MAX_PARAMETERS_EXCEEDED", async () => {
+    const person = await doors.mintPerson("tx-bulk-tags-max", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const txnIds = Array.from({ length: 200 }, () => crypto.randomUUID());
+      const tagNames = Array.from(
+        { length: 115 },
+        (_, i) => `BulkMaxTag-${String(i).padStart(3, "0")}`,
+      );
+
+      await inService(async (db) => {
+        await insertTransactions(
+          db,
+          person.spaceId,
+          txnIds.map((id, i) => ({
+            ...posted(accId, id, -(i + 1) * 10),
+            bookedDate: "2026-06-15",
+            rawDescription: `BULK TAG MAX ${i}`,
+          })),
+        );
+      });
+
+      const addAnswer = await doors.call("rest", {
+        bearer: writeKey,
+        procedure: "transactions.updateBulk",
+        input: { ids: txnIds, addTags: tagNames },
+      });
+      expect(addAnswer.ok).toBe(true);
+      const added = TRANSACTIONS_BULK_RESULT.parse(dataOf(addAnswer));
+      expect(added.count).toBe(200);
+
+      const firstTxn = txnIds[0];
+      if (firstTxn === undefined) throw new Error("expected first transaction id");
+      const withTags = await inService((db) => getTransactionById(db, person.spaceId, firstTxn));
+      expect(withTags?.tags).toHaveLength(115);
+
+      const removeAnswer = await doors.call("rest", {
+        bearer: writeKey,
+        procedure: "transactions.updateBulk",
+        input: { ids: txnIds, removeTags: tagNames },
+      });
+      expect(removeAnswer.ok).toBe(true);
+      const removed = TRANSACTIONS_BULK_RESULT.parse(dataOf(removeAnswer));
+      expect(removed.count).toBe(200);
+
+      const withoutTags = await inService((db) => getTransactionById(db, person.spaceId, firstTxn));
+      expect(withoutTags?.tags).toEqual([]);
+    } finally {
+      await person.user.drop();
+    }
+  }, 30_000);
+
+  test("[control:B09-S3-EXCLUDE-DOORS] excludes and restores posted rows on all four Doors, refuses non-posted/non-excluded all-or-nothing, and updates accounts.balances after commit", async () => {
+    const person = await doors.mintPerson("tx-exclude", HOME);
+    const otherPerson = await doors.mintPerson("tx-exclude-other", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, [
+        "transactions.read",
+        "transactions.write",
+        "accounts.read",
+        "accounts.write",
+      ]);
+      const readKey = await doors.mintKey(person, ["transactions.read"]);
+      const gbpAccountId = crypto.randomUUID();
+      await inService((db) =>
+        db.insert(accounts).values({
+          id: gbpAccountId,
+          spaceId: person.spaceId,
+          name: "Exclude GBP",
+          kind: "checking",
+          classification: "asset",
+          currency: "GBP",
+          manual: true,
+          historyCompleteFrom: "2026-06-01",
+        }),
+      );
+      const otherAccId = await insertAccount(otherPerson, "2026-06-01");
+
+      const postedA = crypto.randomUUID();
+      const postedB = crypto.randomUUID();
+      const pendingRow = crypto.randomUUID();
+      const reviewRow = crypto.randomUUID();
+      const otherRow = crypto.randomUUID();
+
+      await inService(async (db) => {
+        await insertTransactions(db, person.spaceId, [
+          {
+            id: postedA,
+            accountId: gbpAccountId,
+            currency: "GBP",
+            status: "posted",
+            bookedDate: "2026-06-02",
+            amountMinor: -2500,
+            fingerprint: null,
+            rawDescription: "POSTED A",
+            baseAmountMinor: -2500,
+            baseCurrency: "GBP",
+            fxRate: "1.0000000000",
+            fxRateDate: "2026-06-02",
+          },
+          {
+            id: postedB,
+            accountId: gbpAccountId,
+            currency: "GBP",
+            status: "posted",
+            bookedDate: "2026-06-02",
+            amountMinor: -1500,
+            fingerprint: null,
+            rawDescription: "POSTED B",
+            baseAmountMinor: -1500,
+            baseCurrency: "GBP",
+            fxRate: "1.0000000000",
+            fxRateDate: "2026-06-02",
+          },
+          {
+            id: pendingRow,
+            accountId: gbpAccountId,
+            currency: "GBP",
+            status: "pending",
+            bookedDate: "2026-06-03",
+            amountMinor: -400,
+            fingerprint: null,
+            rawDescription: "PENDING ROW",
+            ...NO_SNAPSHOT,
+          },
+          {
+            id: reviewRow,
+            accountId: gbpAccountId,
+            currency: "GBP",
+            status: "needs_review",
+            bookedDate: "2026-06-03",
+            amountMinor: null,
+            fingerprint: null,
+            rawDescription: "REVIEW ROW",
+            ...NO_SNAPSHOT,
+          },
+        ]);
+        await insertTransactions(db, otherPerson.spaceId, [
+          { ...posted(otherAccId, otherRow, -100), rawDescription: "OTHER EXCLUDE" },
+        ]);
+      });
+
+      // Set opening anchor Valuation on 2026-06-01 = 100_000 -> rolled balance on 2026-06-05 = 96_000
+      dataOf(
+        await doors.call("trpc", {
+          bearer: writeKey,
+          procedure: "accounts.setValuation",
+          input: {
+            id: gbpAccountId,
+            date: "2026-06-01",
+            value: { amountMinor: 100_000, currency: "GBP" },
+            kind: "opening_anchor",
+          },
+        }),
+      );
+
+      const balanceOn = async (date: string) => {
+        const read = BALANCES_READ.parse(
+          dataOf(
+            await doors.call("trpc", {
+              bearer: writeKey,
+              procedure: "accounts.balances",
+              input: { date },
+            }),
+          ),
+        );
+        if (read.state !== "ready" && read.state !== "partial") {
+          throw new Error(`unexpected balance state ${read.state}`);
+        }
+        const entry = read.data.accounts.find((a) => a.accountId === gbpAccountId);
+        return entry?.balance.state === "ready" ? entry.balance.data.amountMinor : null;
+      };
+      expect(await balanceOn("2026-06-05")).toBe(96_000);
+
+      // Refusals: pending & needs_review rows refused 409 not_posted all-or-nothing, 0 snapshot runs, 0 Activities
+      const snapCountBefore = (await spaceActivities(person.spaceId, ["balances_snapshotted"]))
+        .length;
+      const actCountBefore = (await spaceActivities(person.spaceId)).length;
+      for (const badId of [pendingRow, reviewRow]) {
+        expect(
+          refusalOf(
+            await doors.call("rest", {
+              bearer: writeKey,
+              procedure: "transactions.exclude",
+              input: { ids: [postedA, badId], excluded: true },
+            }),
+          ),
+        ).toEqual({ code: "CONFLICT", reason: "not_posted" });
+      }
+      expect(
+        refusalOf(
+          await doors.call("trpc", {
+            bearer: writeKey,
+            procedure: "transactions.exclude",
+            input: { ids: [postedA], excluded: false },
+          }),
+        ),
+      ).toEqual({ code: "CONFLICT", reason: "not_excluded" });
+      expect((await spaceActivities(person.spaceId, ["balances_snapshotted"])).length).toBe(
+        snapCountBefore,
+      );
+      expect((await spaceActivities(person.spaceId)).length).toBe(actCountBefore);
+      expect(await balanceOn("2026-06-05")).toBe(96_000);
+
+      // Exclude and restore on each of the four Doors + verify balance read-back, status lock, and I13_doors_emit_audit
+      for (const door of DOORS) {
+        const actsBeforeDoor = (await spaceActivities(person.spaceId, ["transaction_updated"]))
+          .length;
+        const excludedRes = TRANSACTIONS_BULK_RESULT.parse(
+          dataOf(
+            await doors.call(door, {
+              bearer: writeKey,
+              procedure: "transactions.exclude",
+              input: { ids: [postedA, postedB], excluded: true },
+            }),
+          ),
+        );
+        expect(excludedRes).toEqual({ updatedIds: [postedA, postedB], count: 2 });
+        expect(await balanceOn("2026-06-05")).toBe(100_000);
+
+        const listedExcluded = itemsOf(await readOnEachDoor(writeKey, { status: ["excluded"] }));
+        expect(listedExcluded.map((r) => r.id).sort()).toEqual([postedA, postedB].sort());
+        const detailExcluded = await inService((db) =>
+          getTransactionById(db, person.spaceId, postedA),
+        );
+        expect(detailExcluded?.status).toBe("excluded");
+        expect(detailExcluded?.removedAt).toBeNull();
+        expect(detailExcluded?.lockedFields).toContain("status");
+
+        const excludeActs = (await spaceActivities(person.spaceId, ["transaction_updated"])).slice(
+          actsBeforeDoor,
+        );
+        expect(excludeActs).toHaveLength(2);
+        for (const act of excludeActs) {
+          expect(act).toMatchObject({
+            band: "audit",
+            actorKind: "agent",
+            actorId: person.user.id,
+            door,
+            undo: { op: "transaction.revert", columns: { before: { status: "posted" } } },
+          });
+        }
+
+        const restoredRes = TRANSACTIONS_BULK_RESULT.parse(
+          dataOf(
+            await doors.call(door, {
+              bearer: writeKey,
+              procedure: "transactions.exclude",
+              input: { ids: [postedA, postedB], excluded: false },
+            }),
+          ),
+        );
+        expect(restoredRes).toEqual({ updatedIds: [postedA, postedB], count: 2 });
+        expect(await balanceOn("2026-06-05")).toBe(96_000);
+
+        const restoreActs = (await spaceActivities(person.spaceId, ["transaction_updated"])).slice(
+          actsBeforeDoor + 2,
+        );
+        expect(restoreActs).toHaveLength(2);
+        for (const act of restoreActs) {
+          expect(act).toMatchObject({
+            band: "audit",
+            actorKind: "agent",
+            actorId: person.user.id,
+            door,
+            undo: { op: "transaction.revert", columns: { before: { status: "excluded" } } },
+          });
+        }
+      }
+
+      // CLI flags round-trip
+      const cliExclude = await doors.cli(writeKey, [
+        "--json",
+        "tx",
+        "exclude",
+        "--id",
+        postedB,
+        "--excluded",
+        "true",
+      ]);
+      expect(cliExclude.exitCode).toBe(0);
+      expect(await balanceOn("2026-06-05")).toBe(97_500);
+
+      // pat-read 403 SCOPE_REQUIRED, other@ 403 byte-identical to missing id, 201 ceiling 400
+      const missingId = crypto.randomUUID();
+      for (const door of DOORS) {
+        expect(
+          refusalOf(
+            await doors.call(door, {
+              bearer: readKey,
+              procedure: "transactions.exclude",
+              input: { ids: [postedA], excluded: true },
+            }),
+          ),
+        ).toMatchObject({ code: "SCOPE_REQUIRED", requiredScope: "transactions.write" });
+
+        const foreignRes = await doors.call(door, {
+          bearer: writeKey,
+          procedure: "transactions.exclude",
+          input: { ids: [otherRow], excluded: true },
+          requestId: "same-exc",
+        });
+        const missingRes = await doors.call(door, {
+          bearer: writeKey,
+          procedure: "transactions.exclude",
+          input: { ids: [missingId], excluded: true },
+          requestId: "same-exc",
+        });
+        expect(refusalOf(foreignRes)).toMatchObject({ code: "FORBIDDEN" });
+        expect(stripRequestId(foreignRes)).toBe(stripRequestId(missingRes));
+
+        expect(
+          refusalOf(
+            await doors.call(door, {
+              bearer: writeKey,
+              procedure: "transactions.exclude",
+              input: {
+                ids: Array.from({ length: 201 }, () => crypto.randomUUID()),
+                excluded: true,
+              },
+            }),
+          ),
+        ).toMatchObject({ code: "BAD_REQUEST" });
+      }
+    } finally {
+      await person.user.drop();
+      await otherPerson.user.drop();
+    }
+  });
+
+  test("[control:B09-S3-DELETE-CONFIRM] enforces Confirm token flow, refusal-before-mint order, G20 soft removal, undo diff, and balance read-back on all four Doors", async () => {
+    const person = await doors.mintPerson("tx-delete", HOME);
+    const otherPerson = await doors.mintPerson("tx-delete-other", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, [
+        "transactions.read",
+        "transactions.write",
+        "accounts.read",
+        "accounts.write",
+      ]);
+      const readKey = await doors.mintKey(person, ["transactions.read"]);
+
+      const gbpAccountId = crypto.randomUUID();
+      const secondAccountId = crypto.randomUUID();
+      const otherAccId = await insertAccount(otherPerson, "2026-06-01");
+      const batchId = crypto.randomUUID();
+
+      await inService(async (db) => {
+        await db.insert(accounts).values([
+          {
+            id: gbpAccountId,
+            spaceId: person.spaceId,
+            name: "Primary Cash",
+            kind: "cash",
+            classification: "asset",
+            currency: "GBP",
+            manual: true,
+            historyCompleteFrom: "2026-06-01",
+          },
+          {
+            id: secondAccountId,
+            spaceId: person.spaceId,
+            name: "Holiday Cash",
+            kind: "cash",
+            classification: "asset",
+            currency: "GBP",
+            manual: true,
+            historyCompleteFrom: "2026-06-01",
+          },
+        ]);
+        await db.insert(importBatches).values({
+          id: batchId,
+          spaceId: person.spaceId,
+          accountId: gbpAccountId,
+          source: "csv",
+          fileSha256: "f".repeat(64),
+          mapping: {},
+          signage: "outflow_negative",
+          rowCount: 1,
+          status: "completed",
+        });
+      });
+
+      const manualByDoor = [
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+      ] as const;
+      const importedRow = crypto.randomUUID();
+      const secondAccRow = crypto.randomUUID();
+      const providerRow = crypto.randomUUID();
+      const syntheticRow = crypto.randomUUID();
+      const otherRow = crypto.randomUUID();
+
+      await inService(async (db) => {
+        await insertTransactions(db, person.spaceId, [
+          ...manualByDoor.map((id, idx) => ({
+            id,
+            accountId: gbpAccountId,
+            currency: "GBP",
+            status: "posted" as const,
+            bookedDate: "2026-06-02",
+            amountMinor: -1000 * (idx + 1),
+            fingerprint: null,
+            rawDescription: `MANUAL ${idx}`,
+            manual: true,
+            baseAmountMinor: -1000 * (idx + 1),
+            baseCurrency: "GBP",
+            fxRate: "1.0000000000",
+            fxRateDate: "2026-06-02",
+          })),
+          {
+            id: importedRow,
+            accountId: gbpAccountId,
+            currency: "GBP",
+            status: "posted",
+            bookedDate: "2026-06-02",
+            amountMinor: -500,
+            fingerprint: null,
+            rawDescription: "IMPORTED ROW",
+            manual: false,
+            importBatchId: batchId,
+            baseAmountMinor: -500,
+            baseCurrency: "GBP",
+            fxRate: "1.0000000000",
+            fxRateDate: "2026-06-02",
+          },
+          {
+            id: secondAccRow,
+            accountId: secondAccountId,
+            currency: "GBP",
+            status: "posted",
+            bookedDate: "2026-06-02",
+            amountMinor: -700,
+            fingerprint: null,
+            rawDescription: "SECOND ACCOUNT ROW",
+            manual: true,
+            baseAmountMinor: -700,
+            baseCurrency: "GBP",
+            fxRate: "1.0000000000",
+            fxRateDate: "2026-06-02",
+          },
+          {
+            id: providerRow,
+            accountId: gbpAccountId,
+            currency: "GBP",
+            status: "posted",
+            bookedDate: "2026-06-02",
+            amountMinor: -900,
+            fingerprint: null,
+            rawDescription: "PROVIDER ROW",
+            manual: false,
+            providerTxnId: "provider-ref-999",
+            ...NO_SNAPSHOT,
+          },
+          {
+            id: syntheticRow,
+            accountId: gbpAccountId,
+            currency: "GBP",
+            status: "posted",
+            bookedDate: "2026-06-02",
+            amountMinor: -100,
+            fingerprint: null,
+            rawDescription: "SYNTHETIC ROW",
+            manual: true,
+            synthetic: true,
+            ...NO_SNAPSHOT,
+          },
+        ]);
+        await insertTransactions(db, otherPerson.spaceId, [
+          { ...posted(otherAccId, otherRow, -300), manual: true, rawDescription: "OTHER MANUAL" },
+        ]);
+      });
+
+      dataOf(
+        await doors.call("trpc", {
+          bearer: writeKey,
+          procedure: "accounts.setValuation",
+          input: {
+            id: gbpAccountId,
+            date: "2026-06-01",
+            value: { amountMinor: 50_000, currency: "GBP" },
+            kind: "opening_anchor",
+          },
+        }),
+      );
+
+      const primaryBalance = async () => {
+        const read = BALANCES_READ.parse(
+          dataOf(
+            await doors.call("trpc", {
+              bearer: writeKey,
+              procedure: "accounts.balances",
+              input: { date: "2026-06-05" },
+            }),
+          ),
+        );
+        if (read.state !== "ready" && read.state !== "partial") {
+          throw new Error(`unexpected balance state ${read.state}`);
+        }
+        const entry = read.data.accounts.find((a) => a.accountId === gbpAccountId);
+        return entry?.balance.state === "ready" ? entry.balance.data.amountMinor : null;
+      };
+      // 50_000 - (1000+2000+3000+4000+500+900+100) = 38_500
+      expect(await primaryBalance()).toBe(38_500);
+
+      const totalRowsCount = async () => {
+        const [row] = await inService((db) =>
+          db
+            .select({ total: sql<number>`count(*)::int` })
+            .from(transactions)
+            .where(eq(transactions.spaceId, person.spaceId)),
+        );
+        return row?.total ?? 0;
+      };
+      const rowCountBefore = await totalRowsCount();
+
+      // Refusal order: 403 SCOPE_REQUIRED, 403 foreign/missing, 409 not_removable (provider, synthetic, mixed) BEFORE minting any token!
+      const actCountBefore = (await spaceActivities(person.spaceId)).length;
+      const missingId = crypto.randomUUID();
+      for (const door of DOORS) {
+        const scopeRefusal = await doors.call(door, {
+          bearer: readKey,
+          procedure: "transactions.delete",
+          input: { ids: [manualByDoor[0]] },
+        });
+        expect(refusalOf(scopeRefusal)).toMatchObject({
+          code: "SCOPE_REQUIRED",
+          requiredScope: "transactions.write",
+        });
+        expect(scopeRefusal.ok ? undefined : scopeRefusal.confirmToken).toBeUndefined();
+
+        const foreignRefusal = await doors.call(door, {
+          bearer: writeKey,
+          procedure: "transactions.delete",
+          input: { ids: [otherRow] },
+          requestId: "same-del",
+        });
+        const missingRefusal = await doors.call(door, {
+          bearer: writeKey,
+          procedure: "transactions.delete",
+          input: { ids: [missingId] },
+          requestId: "same-del",
+        });
+        expect(refusalOf(foreignRefusal)).toMatchObject({ code: "FORBIDDEN" });
+        expect(foreignRefusal.ok ? undefined : foreignRefusal.confirmToken).toBeUndefined();
+        expect(stripRequestId(foreignRefusal)).toBe(stripRequestId(missingRefusal));
+
+        for (const badIds of [[providerRow], [syntheticRow], [manualByDoor[0], providerRow]]) {
+          const conflictRes = await doors.call(door, {
+            bearer: writeKey,
+            procedure: "transactions.delete",
+            input: { ids: badIds },
+          });
+          expect(refusalOf(conflictRes)).toEqual({
+            code: "CONFLICT",
+            reason: "not_removable",
+          });
+          expect(conflictRes.ok ? undefined : conflictRes.confirmToken).toBeUndefined();
+          expect(conflictRes.ok ? "" : conflictRes.text).toContain("transactions_exclude");
+        }
+      }
+      // Mixed manual + provider changed neither row and emitted 0 Activities
+      expect(
+        await inService((db) => getTransactionById(db, person.spaceId, manualByDoor[0])),
+      ).not.toBeNull();
+      expect((await spaceActivities(person.spaceId)).length).toBe(actCountBefore);
+      expect(await primaryBalance()).toBe(38_500);
+
+      // Multi-account effect sentence
+      const multiPrompt = await doors.call("rest", {
+        bearer: writeKey,
+        procedure: "transactions.delete",
+        input: { ids: [manualByDoor[0], secondAccRow] },
+      });
+      expect(refusalOf(multiPrompt)).toEqual({
+        code: "CONFIRM_REQUIRED",
+        reason:
+          "Removes 2 transactions across 2 accounts; they leave every list, search and report.",
+      });
+      expect(multiPrompt.ok ? undefined : multiPrompt.confirmToken).toMatch(/^sumdoor_cfm_/);
+
+      // Wrong-input token refused and writes nothing
+      const wrongInputReplay = await doors.call("rest", {
+        bearer: writeKey,
+        procedure: "transactions.delete",
+        input: { ids: [manualByDoor[1]] },
+        confirmToken: multiPrompt.ok ? undefined : multiPrompt.confirmToken,
+      });
+      expect(refusalOf(wrongInputReplay).code).toBe("CONFIRM_REQUIRED");
+      expect(
+        await inService((db) => getTransactionById(db, person.spaceId, manualByDoor[1])),
+      ).not.toBeNull();
+
+      // CLI --dry-run and declined (exit 4)
+      const dryRun = await doors.cli(writeKey, [
+        "--json",
+        "--dry-run",
+        "tx",
+        "delete",
+        "--id",
+        manualByDoor[3],
+      ]);
+      expect(dryRun.exitCode).toBe(0);
+      expect(JSON.parse(dryRun.stdout)).toEqual({
+        dryRun: true,
+        method: "POST",
+        path: "/v1/transactions/delete",
+        body: { ids: [manualByDoor[3]] },
+        effect: "Removes 1 transaction from Primary Cash; it leaves every list, search and report.",
+      });
+      const declined = await doors.cli(writeKey, [
+        "--json",
+        "tx",
+        "delete",
+        "--id",
+        manualByDoor[3],
+      ]);
+      expect(declined.exitCode).toBe(4);
+      expect(
+        await inService((db) => getTransactionById(db, person.spaceId, manualByDoor[3])),
+      ).not.toBeNull();
+      expect((await spaceActivities(person.spaceId)).length).toBe(actCountBefore);
+
+      // First call (412) + confirmed call on each of the 4 Doors; also removes importedRow on trpc
+      for (let i = 0; i < DOORS.length; i += 1) {
+        const door = DOORS[i];
+        const targetId = manualByDoor[i];
+        if (door === undefined || targetId === undefined) continue;
+        const targetIds: string[] = i === 0 ? [targetId, importedRow] : [targetId];
+        const expectedEffect =
+          targetIds.length === 2
+            ? "Removes 2 transactions from Primary Cash; they leave every list, search and report."
+            : "Removes 1 transaction from Primary Cash; it leaves every list, search and report.";
+
+        const actsBeforeFirst = (await spaceActivities(person.spaceId)).length;
+        const snapsBeforeFirst = (await spaceActivities(person.spaceId, ["balances_snapshotted"]))
+          .length;
+        const first = await doors.call(door, {
+          bearer: writeKey,
+          procedure: "transactions.delete",
+          input: { ids: targetIds },
+        });
+        expect(refusalOf(first)).toEqual({
+          code: "CONFIRM_REQUIRED",
+          reason: expectedEffect,
+        });
+        if (door === "trpc" || door === "rest") {
+          expect(first).toMatchObject({
+            status: 412,
+            confirmToken: expect.stringMatching(/^sumdoor_cfm_/),
+          });
+        }
+        expect((await spaceActivities(person.spaceId)).length).toBe(actsBeforeFirst);
+        expect((await spaceActivities(person.spaceId, ["balances_snapshotted"])).length).toBe(
+          snapsBeforeFirst,
+        );
+        expect(
+          await inService((db) => getTransactionById(db, person.spaceId, targetId)),
+        ).not.toBeNull();
+
+        const confirmed = TRANSACTIONS_DELETE_RESULT.parse(
+          dataOf(
+            await doors.confirmed(door, {
+              bearer: writeKey,
+              procedure: "transactions.delete",
+              input: { ids: targetIds },
+            }),
+          ),
+        );
+        expect(confirmed).toEqual({ removedIds: targetIds, count: targetIds.length });
+
+        const afterActs = (await spaceActivities(person.spaceId, ["transaction_updated"])).filter(
+          (a) =>
+            typeof a.payload === "object" &&
+            a.payload !== null &&
+            "transactionId" in a.payload &&
+            targetIds.includes(String(a.payload.transactionId)),
+        );
+        expect(afterActs).toHaveLength(targetIds.length);
+        for (const act of afterActs) {
+          expect(act.band).toBe("audit");
+          expect(act.actorKind).toBe("agent");
+          expect(act.actorId).toBe(person.user.id);
+          expect(act.door).toBe(door);
+          expect(act.undo).toMatchObject({
+            op: "transaction.revert",
+            columns: { before: { removed_at: null } },
+          });
+        }
+
+        // Removed rows leave transactions_list on all 4 Doors, stay in public.transactions, and answer 403 byte-identical to missing id
+        const listedIds = new Set(itemsOf(await readOnEachDoor(writeKey, {})).map((r) => r.id));
+        for (const removedId of targetIds) {
+          expect(listedIds.has(removedId)).toBe(false);
+          const [storedRow] = await inService((db) =>
+            db.select().from(transactions).where(eq(transactions.id, removedId)),
+          );
+          expect(storedRow?.removedAt).not.toBeNull();
+          expect(storedRow?.lockedFields).toContain("removed_at");
+        }
+      }
+
+      // Total row count unchanged (G20 interim soft removal), and balance updated!
+      // Remaining posted on Primary Cash: providerRow (-900) + syntheticRow (-100) = -1000 -> 50_000 - 1_000 = 49_000
+      expect(await totalRowsCount()).toBe(rowCountBefore);
+      expect(await primaryBalance()).toBe(49_000);
+
+      // Already-removed row answers 403 identical to missing id on all three bulk Doors
+      for (const proc of [
+        {
+          procedure: "transactions.updateBulk",
+          input: { ids: [manualByDoor[0]], categoryId: groceries },
+        },
+        { procedure: "transactions.exclude", input: { ids: [manualByDoor[0]], excluded: true } },
+        { procedure: "transactions.delete", input: { ids: [manualByDoor[0]] } },
+      ] as const) {
+        const removedAns = await doors.call("rest", {
+          bearer: writeKey,
+          procedure: proc.procedure,
+          input: proc.input,
+          requestId: "same-removed",
+        });
+        const missingAns = await doors.call("rest", {
+          bearer: writeKey,
+          procedure: proc.procedure,
+          input: { ...proc.input, ids: [missingId] },
+          requestId: "same-removed",
+        });
+        expect(refusalOf(removedAns)).toMatchObject({ code: "FORBIDDEN" });
+        expect(removedAns.ok ? "" : removedAns.text).toBe(missingAns.ok ? "" : missingAns.text);
+      }
+
+      // Seeded pat-read persona gets 403 SCOPE_REQUIRED with requiredScope: transactions.write on all three Doors across all four surfaces (and no Confirm token)
+      const [seededRow] = itemsOf(await readOnEachDoor(SEED_PAT_READ, { limit: 1 }));
+      if (seededRow === undefined) throw new Error("expected at least one seeded Transaction");
+      for (const door of DOORS) {
+        for (const call of [
+          {
+            procedure: "transactions.updateBulk",
+            input: { ids: [seededRow.id], categoryId: groceries },
+          },
+          { procedure: "transactions.exclude", input: { ids: [seededRow.id], excluded: true } },
+          { procedure: "transactions.delete", input: { ids: [seededRow.id] } },
+        ] as const) {
+          const ans = await doors.call(door, {
+            bearer: SEED_PAT_READ,
+            procedure: call.procedure,
+            input: call.input,
+          });
+          expect(refusalOf(ans)).toMatchObject({
+            code: "SCOPE_REQUIRED",
+            requiredScope: "transactions.write",
+          });
+          expect(ans.ok ? undefined : ans.confirmToken).toBeUndefined();
+        }
+      }
+
+      // 201 IDs refused 400
+      expect(
+        refusalOf(
+          await doors.call("rest", {
+            bearer: writeKey,
+            procedure: "transactions.delete",
+            input: { ids: Array.from({ length: 201 }, () => crypto.randomUUID()) },
+          }),
+        ),
+      ).toMatchObject({ code: "BAD_REQUEST" });
+    } finally {
+      await person.user.drop();
+      await otherPerson.user.drop();
+    }
+  });
+
+  test("[control:B09-S3-CONCURRENT-LOCKS] two concurrent edits of different fields of one Transaction preserve both names in locked_fields and each Activity undo holds the prior value", async () => {
+    const person = await doors.mintPerson("tx-concurrent", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const rentId = await globalCategoryId("rent");
+      const targetId = crypto.randomUUID();
+
+      await inService((db) =>
+        insertTransactions(db, person.spaceId, [
+          {
+            ...posted(accId, targetId, -1800),
+            rawDescription: "CONCURRENT ROW",
+            categoryId: null,
+            lockedFields: [],
+          },
+        ]),
+      );
+
+      const [catRes, excRes] = await Promise.all([
+        doors.call("trpc", {
+          bearer: writeKey,
+          procedure: "transactions.updateBulk",
+          input: { ids: [targetId], categoryId: rentId },
+          requestId: "concurrent-cat",
+        }),
+        doors.call("rest", {
+          bearer: writeKey,
+          procedure: "transactions.exclude",
+          input: { ids: [targetId], excluded: true },
+          requestId: "concurrent-exc",
+        }),
+      ]);
+      expect(catRes.ok).toBe(true);
+      expect(excRes.ok).toBe(true);
+
+      const stored = await inService((db) => getTransactionById(db, person.spaceId, targetId));
+      expect(stored?.categoryId).toBe(rentId);
+      expect(stored?.status).toBe("excluded");
+      expect([...(stored?.lockedFields ?? [])].sort()).toEqual(["category_id", "status"]);
+      expect(stored?.lockedFields).not.toContain("flow_type");
+
+      const acts = await spaceActivities(person.spaceId, ["transaction_updated"]);
+      expect(acts).toHaveLength(2);
+      const catAct = acts.find((a) => a.correlationId === "concurrent-cat");
+      const excAct = acts.find((a) => a.correlationId === "concurrent-exc");
+      expect(catAct?.undo).toMatchObject({
+        op: "transaction.revert",
+        transactionId: targetId,
+        columns: { before: { category_id: null } },
+      });
+      expect(excAct?.undo).toMatchObject({
+        op: "transaction.revert",
+        transactionId: targetId,
+        columns: { before: { status: "posted" } },
+      });
+    } finally {
+      await person.user.drop();
+    }
+  });
+
+  test("concurrent bulk updates creating ten shared Tags in opposite orders never deadlock", async () => {
+    const person = await doors.mintPerson("tx-tag-deadlock", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const txnA = crypto.randomUUID();
+      const txnB = crypto.randomUUID();
+      await inService((db) =>
+        insertTransactions(db, person.spaceId, [
+          { ...posted(accId, txnA, -1000), rawDescription: "DEADLOCK A" },
+          { ...posted(accId, txnB, -2000), rawDescription: "DEADLOCK B" },
+        ]),
+      );
+
+      for (let round = 0; round < 5; round += 1) {
+        const names = Array.from(
+          { length: 10 },
+          (_, index) => `Deadlock-R${round}-${String(index).padStart(2, "0")}`,
+        );
+        const reversed = [...names].reverse();
+        const [resA, resB] = await Promise.all([
+          doors.call("rest", {
+            bearer: writeKey,
+            procedure: "transactions.updateBulk",
+            input: { ids: [txnA], addTags: names },
+            requestId: `deadlock-a-${round}`,
+          }),
+          doors.call("rest", {
+            bearer: writeKey,
+            procedure: "transactions.updateBulk",
+            input: { ids: [txnB], addTags: reversed },
+            requestId: `deadlock-b-${round}`,
+          }),
+        ]);
+        expect(resA.ok).toBe(true);
+        expect(resB.ok).toBe(true);
+      }
+
+      const [detailA, detailB] = await inService((db) =>
+        Promise.all([
+          getTransactionById(db, person.spaceId, txnA),
+          getTransactionById(db, person.spaceId, txnB),
+        ]),
+      );
+      expect(detailA?.tags).toHaveLength(50);
+      expect(detailB?.tags).toHaveLength(50);
+    } finally {
+      await person.user.drop();
+    }
+  });
+
+  test("attaches and detaches an existing 101-character Tag via bulk update on all four Doors", async () => {
+    const person = await doors.mintPerson("tx-long-tag", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const txnId = crypto.randomUUID();
+      const longTagName = `LongTag-${"x".repeat(93)}`;
+      expect(longTagName.length).toBe(101);
+
+      await inService(async (db) => {
+        await findOrCreateTagByName(db, person.spaceId, longTagName);
+        await insertTransactions(db, person.spaceId, [
+          { ...posted(accId, txnId, -1500), rawDescription: "LONG TAG TXN" },
+        ]);
+      });
+
+      for (const door of DOORS) {
+        const added = TRANSACTIONS_BULK_RESULT.parse(
+          dataOf(
+            await doors.call(door, {
+              bearer: writeKey,
+              procedure: "transactions.updateBulk",
+              input: { ids: [txnId], addTags: [longTagName] },
+            }),
+          ),
+        );
+        expect(added).toEqual({ updatedIds: [txnId], count: 1 });
+
+        const withTag = await inService((db) => getTransactionById(db, person.spaceId, txnId));
+        expect(withTag?.tags.map((tag) => tag.name)).toEqual([longTagName]);
+
+        const removed = TRANSACTIONS_BULK_RESULT.parse(
+          dataOf(
+            await doors.call(door, {
+              bearer: writeKey,
+              procedure: "transactions.updateBulk",
+              input: { ids: [txnId], removeTags: [longTagName] },
+            }),
+          ),
+        );
+        expect(removed).toEqual({ updatedIds: [txnId], count: 1 });
+      }
+    } finally {
+      await person.user.drop();
     }
   });
 });
