@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "change": "B09/S2 filters, search chips, shortcuts, transactions_search, tags_list and synthetic filter on four Doors",
-  "base": "7af418ad43c49b0a206351c0eee515b19ae2dc23",
+  "change": "B09/S3 bulk bar, bulk_action place, confirm dialog, ceiling guard, and transactions_update_bulk / exclude / delete on four Doors",
+  "base": "d92ad56c03b9d9c89c905aa8c07036e8f206a770",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -39,7 +39,12 @@
       "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "docs/product/pending/alex-b09-s2-filters-search-chips.md",
+      "path": "docs/product/domain/events.md",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "docs/product/pending/alex-b09-s3-bulk-bar-doors.md",
       "obligation": "B09-S1-SURFACE",
       "modelRefs": ["PartialNeverNoData"]
     },
@@ -54,34 +59,19 @@
       "modelRefs": ["NoFilterNeverPartial"]
     },
     {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
       "path": "apps/api/src/services/ledger/transactions.ts",
       "obligation": "B09-S1-COVERAGE",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/api/src/services/ledger/tags.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
       "path": "apps/api/src/trpc/routers/transactions.ts",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/tags.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
       "path": "apps/api/src/__tests__/*",
@@ -109,19 +99,24 @@
       "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
+      "path": "apps/dashboard/src/components/tables/core/data-table.tsx",
       "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/transactions*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["NoFilterNeverPartial", "PartialNeverNoData"]
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
       "path": "apps/dashboard/src/components/transactions/*",
       "obligation": "B09-S1-SURFACE",
       "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/playwright.config.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
+    },
+    {
+      "path": "apps/dashboard/e2e/lane.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
       "path": "apps/dashboard/e2e/transactions.spec.ts",
@@ -160,7 +155,9 @@
       "Needs review",
       "Nice name",
       "Category",
-      "Empty state"
+      "Empty state",
+      "Locked fields",
+      "Confirm token"
     ],
     "invariants": [
       {
@@ -235,63 +232,63 @@
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       }
     ],
     "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "Period coverage derivation, absent-money figure wrapping and Category resolution behind readTransactions and readTransactionsSearch, and filter chips, shortcuts, table column settings, places and preview rendering behind TransactionsView.",
+    "hides": "Period coverage derivation, absent-money figure wrapping, Category resolution and bulk Transaction mutation/exclusion/soft-removal orchestration behind readTransactions, readTransactionsSearch, updateTransactionsBulk, excludeTransactions and deleteTransactions, and filter chips, shortcuts, table column settings, bulk bar controls, places and preview rendering behind TransactionsView.",
     "callersKnow": [
       "A query with no date filter never answers partial.",
       "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
       "A partial answer with zero rows renders no_match under the banner and never no_data.",
-      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, and SearchFilter reflects URL filters as removable chips."
+      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, SearchFilter reflects URL filters as removable chips, and bulk actions honour the 200-row ceiling and Confirm token protocol."
     ],
-    "deletionTest": "Without readTransactions, readTransactionsSearch and TransactionsView, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding, filter chip state and virtual card rendering.",
+    "deletionTest": "Without readTransactions, readTransactionsSearch, updateTransactionsBulk, excludeTransactions, deleteTransactions and TransactionsView, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding, bulk lock/audit/confirm rules, filter chip state and virtual card rendering.",
     "alternatives": [
       {
         "name": "Return JSON null or 0 for missing base or held amounts",
         "rejectedBecause": "A reader cannot tell a missing FX rate or held row from a real zero or distinguish the reason."
       },
       {
-        "name": "Default /transactions to the current calendar month",
-        "rejectedBecause": "The dashboard reads no wall clock for default periods and Open question 43 requires no default date filter."
+        "name": "Hard-delete Transaction rows in transactions_delete or mint Confirm tokens before refusal checks",
+        "rejectedBecause": "G20 interim soft removal preserves every row via removed_at with undo, and refusing 403/409 before minting prevents an effect sentence from promising a removal its replay refuses."
       }
     ],
     "relation": [
@@ -318,9 +315,9 @@
       }
     ],
     "omitted": [
-      "Cursor pagination, Space RLS isolation, FTS/trigram search fallback, tags.list and REST array/boolean coercion are verified by transaction-doors.test.ts and packages/db/src/queries/transactions.test.ts.",
+      "Bulk Category/Tag updates, Flow type derivation, I5 locked_fields, concurrent-edit lock union, I13 audit Activities, exclude/restore balance read-back, G20 soft removal and Confirm token refusal-before-mint order are verified by transaction-doors.test.ts, packages/db/src/queries/transactions.test.ts and packages/db/src/queries/tags.test.ts.",
       "Category seed derivation is verified by seeded-flow-types.test.ts.",
-      "Filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions.spec.ts."
+      "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts."
     ]
   },
   "model": {
@@ -353,6 +350,6 @@
   },
   "limits": [
     "The finite model checks coverage states, absent-money states and empty-state selection over two Accounts and one representative row.",
-    "API Door, DB query, seed, unit and Playwright tests provide the runtime, isolation, cursor, search and visual evidence."
+    "API Door, DB query, seed, unit and Playwright tests provide the runtime, isolation, bulk mutation, Confirm token, concurrent lock, balance read-back and visual evidence."
   ]
 }
