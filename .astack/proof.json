@@ -1,50 +1,54 @@
 {
   "version": 1,
-  "change": "S0 Match bare side-effect imports in the affected-test selector (#552)",
-  "base": "368521aefb4e1be85b66b081d308e88d3edaa340",
+  "change": "S0 encryption key in local stack .env files (#572)",
+  "base": "4ca5808155d23239c473f31e258af512eab693c3",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-AFFECTED-SIDE-EFFECT",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "obligation": "LANE-KEY",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     },
     {
-      "path": "formal/ci-affected/contract.md",
-      "obligation": "CI-AFFECTED-SIDE-EFFECT",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "path": "docs/**",
+      "obligation": "LANE-KEY",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     },
     {
-      "path": "formal/ci-affected/spec-drift.json",
-      "obligation": "CI-AFFECTED-SIDE-EFFECT",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "path": "formal/stack-encryption-key/**",
+      "obligation": "KEY-FORMAT",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "CI-AFFECTED-SIDE-EFFECT",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "path": "tooling/scripts/**",
+      "obligation": "BOOTSTRAP-FILL",
+      "modelRefs": ["ToolAlwaysLeavesKey", "BootstrapKeepsHeldKey"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "CI-AFFECTED-SIDE-EFFECT",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "path": "tooling/stack/**",
+      "obligation": "LANE-KEY",
+      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/select-affected.ts",
-      "symbol": "selectAffectedTests"
+      "path": "tooling/stack/render.ts",
+      "symbol": "renderEnv"
     },
-    "terms": ["Gate run"],
+    "terms": ["Stack", "Confirm token"],
     "invariants": [
       {
-        "name": "ProtectedEventsRunFull",
-        "modelRef": "ProtectedEventsRunFull"
+        "name": "ToolAlwaysLeavesKey",
+        "modelRef": "ToolAlwaysLeavesKey"
       },
       {
-        "name": "UncoveredSourceNeverPasses",
-        "modelRef": "UncoveredSourceNeverPasses"
+        "name": "RenderTakesFreshKey",
+        "modelRef": "RenderTakesFreshKey"
+      },
+      {
+        "name": "BootstrapKeepsHeldKey",
+        "modelRef": "BootstrapKeepsHeldKey"
       }
     ],
     "adrs": [
@@ -54,13 +58,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-affected/spec-drift.json",
-      "criteria": [
-        "CI-AFFECTED-FULL",
-        "CI-AFFECTED-GRAPH",
-        "CI-AFFECTED-GUARD",
-        "CI-AFFECTED-SIDE-EFFECT"
-      ]
+      "matrix": "formal/stack-encryption-key/spec-drift.json",
+      "criteria": ["KEY-FORMAT", "LANE-KEY", "BOOTSTRAP-FILL", "BOOTSTRAP-KEEP"]
     }
   },
   "category": {
@@ -69,155 +68,167 @@
     },
     "objects": [
       {
-        "name": "SelectionInput",
+        "name": "EnvText",
         "link": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "SelectionInput"
+          "path": "tooling/stack/render.ts",
+          "symbol": "parseEnv"
         }
       },
       {
-        "name": "SelectionVerdict",
+        "name": "StackBases",
         "link": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "SelectionVerdict"
+          "path": "tooling/stack/render.ts",
+          "symbol": "laneEnv"
+        }
+      },
+      {
+        "name": "Rendered",
+        "link": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "Rendered"
+        }
+      },
+      {
+        "name": "BootstrapEntries",
+        "link": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
         }
       }
     ],
     "arrows": [
       {
-        "name": "selectAffectedTests",
-        "from": "SelectionInput",
-        "to": "SelectionVerdict",
+        "name": "renderEnv",
+        "from": "StackBases",
+        "to": "Rendered",
         "link": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
+          "path": "tooling/stack/render.ts",
+          "symbol": "renderEnv"
+        },
+        "effects": []
+      },
+      {
+        "name": "bootstrapEntries",
+        "from": "EnvText",
+        "to": "BootstrapEntries",
+        "link": {
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on SelectionVerdict and sorted selected or uncovered file paths.",
+    "equality": "Exact structural equality on the rendered text and on the ordered entries, for one given key generator.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure key functions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/select-affected.test.ts"
+    "typedWitness": "tooling/stack/encryption-key.test.ts"
   },
   "abstraction": {
-    "hides": "Import extraction, import graph traversal, full-run input matching, and fail-closed zero-test detection behind selectAffectedTests.",
+    "hides": "The name, the format and the source of the key, and the rule for when a local stack gets a new one.",
     "callersKnow": [
-      "selectAffectedTests always returns full mode for merge_group, push, and full-run-inputs changes, and returns error mode whenever a changed source file selects zero tests.",
-      "A changed file that an importer names only in a bare side-effect import selects the tests that reach that importer."
+      "renderEnv always gives a lane .env a new key.",
+      "bootstrapEntries adds a key only when .env holds no key or a blank key."
     ],
-    "deletionTest": "Deleting selectAffectedTests or its uncovered-source guard lets an untested source change pass pull request checks with zero tests executed.",
+    "deletionTest": "Without bootstrapEntries, dev-bootstrap either leaves Confirm tokens without a key or replaces the key that encrypted local data.",
     "alternatives": [
       {
-        "name": "Package-level turbo --affected only without zero-test source guard",
-        "rejectedBecause": "Package-level selection misses fine-grained import paths and silently passes when a new source file is added without any test."
+        "name": "One fixed development key in .env.example",
+        "rejectedBecause": "ADR 0005 D6 and DEPLOYMENT §5.5 give each worktree a random value, and a committed key is a shared secret in Git."
       },
       {
-        "name": "Add only a second pattern for the bare form and keep the old from pattern",
-        "rejectedBecause": "The old pattern crosses quotes, comments and semicolons, so it still joins an export to text of a later statement and adds an edge that no import declares."
-      },
-      {
-        "name": "Parse each file with the TypeScript compiler",
-        "rejectedBecause": "Ticket 552 puts a rewrite of the selector on the TypeScript compiler out of scope."
+        "name": "Keep the key of the previous lane .env on --force",
+        "rejectedBecause": "A lane .env is rendered and never copied. The backup file still holds the old key."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
+          "path": "tooling/stack/render.ts",
+          "symbol": "renderEnv"
         },
-        "modelAction": "RunProtectedEvent"
+        "modelAction": "RenderLane"
       },
       {
         "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
         },
-        "modelAction": "RunFullInputPr"
+        "modelAction": "BootstrapFill"
       },
       {
         "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
+          "path": "tooling/stack/render.ts",
+          "symbol": "bootstrapEntries"
         },
-        "modelAction": "RunAffectedPr"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
-        },
-        "modelAction": "RejectUncoveredSourcePr"
+        "modelAction": "BootstrapKeep"
       }
     ],
     "omitted": [
-      "The model holds coverage as one boolean. It does not hold the source text or the import patterns that decide coverage. The extraction and side-effect tests in select-affected.test.ts prove them."
+      "The entropy of randomBytes, the .env parser and the file writes are outside the model. Tests examine them."
     ]
   },
   "model": {
-    "module": "formal/ci-affected/AffectedSelection.tla",
-    "config": "formal/ci-affected/AffectedSelection.cfg",
+    "module": "formal/stack-encryption-key/StackEncryptionKey.tla",
+    "config": "formal/stack-encryption-key/StackEncryptionKey.cfg",
     "dependencies": [],
-    "bounds": ["Three workflow events, two input/coverage booleans, and three selection modes."],
+    "bounds": ["Four numbered keys and one .env."],
     "fairness": [],
-    "invariants": ["TypeOK", "ProtectedEventsRunFull", "UncoveredSourceNeverPasses"],
+    "invariants": ["TypeOK", "ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-affected/AffectedSelection.tla",
-    "action": "RejectUncoveredSourcePr",
-    "original": "  /\\ mode' = \"error\"",
-    "replacement": "  /\\ mode' = \"affected\"",
-    "defect": "Allowing an uncovered source change to succeed in affected mode violates UncoveredSourceNeverPasses.",
+    "file": "formal/stack-encryption-key/StackEncryptionKey.tla",
+    "action": "BootstrapKeep",
+    "original": "  /\\ key' = key\n",
+    "replacement": "  /\\ key' = next\n",
+    "defect": "dev-bootstrap replaces a key that .env holds, so local data encrypted with that key cannot be decrypted.",
     "expect": {
       "kind": "invariant",
-      "name": "UncoveredSourceNeverPasses"
+      "name": "BootstrapKeepsHeldKey"
     }
   },
   "limits": [
-    "The finite model checks the event and guard decisions of the selector. It does not run TypeScript or GitHub Actions.",
-    "select-affected.test.ts gives the implementation evidence for import extraction. The matcher is lexical, so an import in a comment or a string can still select more tests than necessary."
+    "The finite model examines when a key is written. It does not prove randomness or file writes."
   ]
 }
