@@ -80,7 +80,7 @@ export function CardList<TRow>({
                 data-state={selected ? "selected" : undefined}
                 aria-posinset={index + 1}
                 aria-setsize={rows.length}
-                className="border-b border-border p-4 text-sm data-[state=selected]:bg-accent"
+                className="relative border-b border-border p-4 text-sm data-[state=selected]:bg-accent"
               >
                 {renderCard(row)}
               </li>

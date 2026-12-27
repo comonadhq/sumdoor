@@ -204,6 +204,9 @@ describe("isShortcutBlocked", () => {
       parent: body,
     });
     expect(isShortcutBlocked(bareEditable, emptyDoc)).toBe(true);
+    expect(
+      isShortcutBlocked(makeElement({ tag: "div", attrs: { contenteditable: "false" } }), emptyDoc),
+    ).toBe(false);
 
     const plaintextEditable = makeElement({
       tag: "div",
@@ -234,6 +237,13 @@ describe("isShortcutBlocked", () => {
     expect(isShortcutBlocked(button, makeDocument([hiddenDialog, ariaHiddenDialog]))).toBe(false);
 
     expect(isShortcutBlocked(button, makeDocument([openListbox]))).toBe(true);
+    const menu = makeElement({ tag: "div", attrs: { role: "menu" } });
+    const popover = makeElement({
+      tag: "div",
+      attrs: { "data-slot": "popover-content", "data-open": "" },
+    });
+    expect(isShortcutBlocked(button, makeDocument([menu]))).toBe(true);
+    expect(isShortcutBlocked(button, makeDocument([popover]))).toBe(true);
     expect(isShortcutBlocked(null, makeDocument([openListbox]))).toBe(true);
     expect(isShortcutBlocked(button, makeDocument([hiddenListbox]))).toBe(false);
   });
@@ -246,7 +256,7 @@ describe("TableShortcutsFooter", () => {
         <TableShortcutsFooter />
       </NextIntlClientProvider>,
     );
-    expect(TRANSACTIONS_SHORTCUTS.map(({ key }) => key)).toEqual(["[", "]"]);
+    expect(TRANSACTIONS_SHORTCUTS.map(({ key }) => key)).toEqual(["↑", "↓", "Enter", "[", "]"]);
     expect(html).toContain('data-slot="transactions-shortcuts"');
     expect(html).toContain(">[</kbd>");
     expect(html).toContain(">]</kbd>");

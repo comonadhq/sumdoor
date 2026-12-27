@@ -178,6 +178,13 @@
     "scope": "transactions.write"
   },
   {
+    "operationId": "transactions.get",
+    "command": "tx get",
+    "method": "GET",
+    "path": "/transactions/{id}",
+    "scope": "transactions.read"
+  },
+  {
     "operationId": "transactions.list",
     "command": "tx list",
     "method": "GET",
@@ -190,6 +197,13 @@
     "method": "GET",
     "path": "/transactions/search",
     "scope": "transactions.read"
+  },
+  {
+    "operationId": "transactions.update",
+    "command": "tx update",
+    "method": "PATCH",
+    "path": "/transactions/{id}",
+    "scope": "transactions.write"
   },
   {
     "operationId": "transactions.updateBulk",

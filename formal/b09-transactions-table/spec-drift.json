@@ -65,6 +65,18 @@
 				"B09-S2-CHIPS-AND-PARTIAL",
 				"B09-S3-BULK-PLACES"
 			]
+		},
+		{
+			"criterion": "B09-S4-DETAIL",
+			"controls": ["B09-S4-READ", "B09-S4-REFUSE"]
+		},
+		{
+			"criterion": "B09-S4-EDIT",
+			"controls": ["B09-S4-WRITE"]
+		},
+		{
+			"criterion": "B09-S4-SHEET",
+			"controls": ["B09-S4-SECTIONS"]
 		}
 	],
 	"exemptions": [

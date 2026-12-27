@@ -375,6 +375,15 @@ function selectAllRows(page: Page, expectedCount: number): Promise<void> {
   return selectRows(page, [checkbox], expectedCount);
 }
 
+async function openPopover(trigger: Locator) {
+  await expect(async () => {
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+      await trigger.click({ timeout: 1000 });
+    }
+    await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+}
+
 async function openFilterList(page: Page, user: { readonly id: string; readonly email: string }) {
   const fixtures = addFilterFixtures(user.id);
   await signInWithLink(stack, page, user.email);
@@ -415,7 +424,10 @@ async function checkFilterChips(
     await page.reload();
     await expectFiltered();
 
-    await chip.getByRole("button").click();
+    await expect(async () => {
+      if (await chip.isVisible()) await chip.getByRole("button").click({ timeout: 1000 });
+      await expect(chip).toHaveCount(0, { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
     await expectUnfiltered();
 
     await page.goBack();
@@ -459,6 +471,12 @@ async function captureNamed(page: Page, prefix: string): Promise<void> {
         const rows = width === 390 ? page.locator('[data-slot="transaction-card"]') : rowsOn(page);
         await expect(rows.first()).toBeVisible();
         await expect(rows.first()).toHaveAttribute("data-row-id", firstId);
+      }
+      if (prefix.startsWith("transactions--sheet")) {
+        const drawer = page.locator('[data-slot="drawer-content"]');
+        await expect
+          .poll(() => drawer.evaluate((node) => node.getBoundingClientRect().right))
+          .toBe(width);
       }
       await page.screenshot({
         path: join(SCREENS, `${prefix}__${theme}__${width}.png`),
@@ -853,7 +871,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.goto("/transactions");
     await expect(rowsOn(page)).toHaveCount(1);
     const table = tableOn(page);
-    await table.getByTestId("table-columns-trigger").click();
+    await openPopover(table.getByTestId("table-columns-trigger"));
     await page.getByRole("checkbox", { name: "In Base currency" }).click();
     await page.keyboard.press("Escape");
     const account = table.locator('th[data-column-id="account"]');
@@ -939,22 +957,319 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     }
   });
 
-  test("a choice in the Category cell writes nothing, reads no list from the browser and leaves the stored Category", async ({
-    page,
-    mintedUser,
-  }) => {
-    addRows(mintedUser.id, [{ raw: "ONLY ROW", amount: -100 }]);
-    await signInWithLink(stack, page, mintedUser.email);
-    const called = doorsCalled(page);
-    await page.goto("/transactions");
-    const cell = cellOf(page, "ONLY ROW", "category");
-    await expect(cell).toContainText("Groceries");
-    await cell.getByRole("button").click();
-    await page.getByRole("option", { name: "Rent", exact: false }).first().click();
-    await expect(page.getByRole("option")).toHaveCount(0);
-    await page.waitForLoadState("networkidle");
-    await expect(cell).toContainText("Groceries");
-    expect(called).toEqual([]);
+  test.describe("B09/S4 detail", () => {
+    test.describe.configure({ timeout: 90_000 });
+    const sheet = (page: Page) => page.locator('[data-slot="transaction-sheet"]');
+    const focusedDrawer = (page: Page) => page.locator('[data-slot="drawer-content"]:focus-within');
+    const openDetail = async (page: Page, cell: Locator) => {
+      await expect(async () => {
+        if (!new URL(page.url()).searchParams.has("sheet")) await cell.click({ timeout: 1000 });
+        await expect(page).toHaveURL(/sheet=transaction/, { timeout: 700 });
+      }).toPass({ timeout: 10000 });
+      await expect(sheet(page)).toBeVisible();
+    };
+    const errors = new WeakMap<Page, string[]>();
+    test.beforeEach(({ page }) => {
+      const failures: string[] = [];
+      errors.set(page, failures);
+      page.on("pageerror", (error) => failures.push(error.message));
+      page.on("console", (message) => {
+        if (message.type() === "error") failures.push(message.text());
+      });
+    });
+    test.afterEach(({ page }) => {
+      expect(errors.get(page)).toEqual([]);
+    });
+
+    test("Category cell writes without opening a sheet, detail loads on an amount click and edits fields", async ({
+      page,
+      mintedUser,
+    }) => {
+      addRows(mintedUser.id, [
+        { raw: "ONLY ROW", amount: -100 },
+        { raw: "NEXT ROW", amount: -420 },
+      ]);
+      await signInWithLink(stack, page, mintedUser.email);
+      const called = doorsCalled(page);
+      const scripts: Promise<string>[] = [];
+      page.on("response", (response) => {
+        if (response.request().resourceType() === "script") scripts.push(response.text());
+      });
+      const loaded = async () =>
+        (await Promise.all(scripts)).some((source) =>
+          source.includes('"data-slot":"transaction-sheet"'),
+        );
+      await page.goto(`/transactions?${MONTH}`);
+      const cell = cellOf(page, "ONLY ROW", "category");
+      await expect(cell).toContainText("Groceries");
+      await page.waitForLoadState("networkidle");
+      expect(await loaded()).toBe(false);
+      expect(called).toEqual([]);
+      await openPopover(cell.locator('[data-placement="cell"]'));
+      const rent = page.getByRole("option", { name: /^Rent\b/ }).first();
+      await expect(rent).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await expect(page).not.toHaveURL(/sheet=/);
+      await expect(rowsOn(page).first().getByTestId("table-row-open")).not.toBeFocused();
+      await rent.click();
+      await expect(cell).toContainText("Rent");
+      await expect(page).not.toHaveURL(/sheet=/);
+      await expect(rowOf(page, "ONLY ROW").locator('[data-slot="transaction-lock"]')).toHaveText(
+        "Locked: Category",
+      );
+      await openDetail(page, cellOf(page, "ONLY ROW", "amount"));
+      const detail = sheet(page);
+      expect(await loaded()).toBe(true);
+      await expect(detail).toContainText("ONLY ROW");
+      const picker = detail.locator('[data-placement="sheet"]');
+      await expect(picker).toContainText("Rent");
+      await picker.click();
+      await page.keyboard.press("ArrowDown");
+      await expect(detail).toContainText("ONLY ROW");
+      await page.getByRole("option", { name: "Groceries" }).first().click();
+      await expect(picker).toContainText("Groceries");
+      const override = detail.getByRole("combobox", { name: "Flow type override" });
+      await override.click();
+      await expect(page.getByRole("option")).toHaveCount(10);
+      await page.getByRole("option", { name: "Refund", exact: true }).click();
+      await expect(override).toContainText("Refund");
+      await override.click();
+      await page.getByRole("option", { name: "Automatic" }).click();
+      await expect(override).toContainText("Automatic");
+      await detail.getByLabel("Tags", { exact: true }).fill("Work");
+      await detail.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(detail.getByRole("button", { name: "Remove Work" })).toBeVisible();
+      const notes = detail.getByLabel("Notes", { exact: true });
+      await notes.fill("Save the receipt");
+      await notes.press("ArrowUp");
+      await expect(detail).toContainText("ONLY ROW");
+      await detail.getByRole("button", { name: "Save notes" }).click();
+      await expect(detail.locator('[data-slot="transaction-lock"]')).toHaveText(
+        "Locked: Category, Flow type override, Notes",
+      );
+      await expect(focusedDrawer(page)).toBeVisible();
+      expect(called.filter((door) => door.includes("categories.list"))).toEqual([]);
+      await page.reload();
+      await expect(notes).toHaveValue("Save the receipt");
+      await expect(detail.getByRole("button", { name: "Remove Work" })).toBeVisible();
+      await expect(picker).toContainText("Groceries");
+      const remove = detail.getByRole("button", { name: "Remove Work" });
+      await remove.click();
+      await expect(remove).toHaveCount(0);
+      await expect(focusedDrawer(page)).toBeVisible();
+      const clear = detail.getByRole("button", { name: "Clear category" });
+      await clear.click();
+      await expect(clear).toHaveCount(0);
+      await expect(focusedDrawer(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(detail).toHaveCount(0);
+      await expect(rowOf(page, "ONLY ROW").locator('[data-slot="transaction-lock"]')).toHaveText(
+        "Locked: Category, Flow type override, Notes",
+      );
+    });
+
+    test("two arrows from a focused detail control step twice and Escape returns to the third row", async ({
+      page,
+      mintedUser,
+    }) => {
+      addRows(mintedUser.id, [
+        { raw: "ROW 0", amount: -100, date: "2026-10-03" },
+        { raw: "ROW 1", amount: -200, date: "2026-10-02" },
+        { raw: "ROW 2", amount: -300, date: "2026-10-01" },
+      ]);
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto(`/transactions?${MONTH}`);
+      await openDetail(page, cellOf(page, "ROW 0", "amount"));
+      const detail = sheet(page);
+      await expect(detail).toContainText("ROW 0");
+      const clear = detail.getByRole("button", { name: "Clear category" });
+      await clear.focus();
+      await expect(clear).toBeFocused();
+      const next = Promise.withResolvers<void>();
+      await page.route(/\/trpc\/transactions\.get\?/, async (route) => {
+        await next.promise;
+        await route.continue();
+      });
+      await page.keyboard.press("ArrowDown");
+      try {
+        await expect(page.locator('[data-slot="sheet-loading"]')).toBeVisible();
+        await expect.soft(focusedDrawer(page)).toBeVisible();
+      } finally {
+        next.resolve();
+      }
+      await expect(detail).toContainText("ROW 1");
+      await expect(focusedDrawer(page)).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await expect(detail).toContainText("ROW 2");
+      await expect(focusedDrawer(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(detail).toHaveCount(0);
+      await expect(rowOf(page, "ROW 2").getByTestId("table-row-open")).toBeFocused();
+    });
+
+    test("arrows scroll virtual rows across a page, Enter opens, arrows step, Escape and Back restore the list", async ({
+      page,
+      mintedUser,
+    }) => {
+      addRows(
+        mintedUser.id,
+        Array.from({ length: 55 }, (_, index) => ({ raw: `ROW ${index}`, amount: -100 - index })),
+      );
+      const ids = storedIds(mintedUser.email, "2026-10-01", "2026-10-31");
+      await signInWithLink(stack, page, mintedUser.email);
+      const called = doorsCalled(page);
+      const nextPage = Promise.withResolvers<void>();
+      await page.route(LIST_DOOR, async (route) => {
+        await nextPage.promise;
+        await route.continue();
+      });
+      await page.goto(`/transactions?${MONTH}`);
+      const trigger = (index: number) =>
+        rowsOn(page)
+          .and(page.locator(`[data-row-id="${ids[index]}"]`))
+          .getByTestId("table-row-open");
+      const footer = page.locator('[data-slot="transactions-shortcuts"]');
+      await expect(footer.locator("kbd")).toHaveText(["↑", "↓", "Enter", "[", "]"]);
+      await expect(async () => {
+        await trigger(0).focus();
+        await page.keyboard.press("ArrowDown");
+        await expect(trigger(1)).toBeFocused({ timeout: 500 });
+      }).toPass({ timeout: 10000 });
+      await page.keyboard.press("ArrowUp");
+      await expect(trigger(0)).toBeFocused();
+      for (let i = 1; i < 50; i++) await page.keyboard.press("ArrowDown");
+      await expect(trigger(49)).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      nextPage.resolve();
+      await expect(trigger(50)).toBeFocused();
+      await expect(trigger(50)).toBeInViewport();
+      await expect(trigger(0)).toHaveCount(0);
+      expect(called).toContain("transactions.list");
+      await page.keyboard.press("Enter");
+      const detail = sheet(page);
+      await expect(detail).toHaveAttribute("data-transaction-id", String(ids[50]));
+      await expect(detail.locator("kbd")).toHaveText(["↑", "↓", "Esc"]);
+      await page.keyboard.press("ArrowUp");
+      await expect(detail).toHaveAttribute("data-transaction-id", String(ids[49]));
+      await page.keyboard.press("ArrowDown");
+      await expect(detail).toHaveAttribute("data-transaction-id", String(ids[50]));
+      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(detail).toHaveCount(0);
+      await expect(trigger(50)).toBeFocused();
+      await trigger(50).press("Enter");
+      await expect(detail).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await expect(detail).toHaveAttribute("data-transaction-id", String(ids[51]));
+      await expect(page).toHaveURL(new RegExp(String(ids[51])));
+      await page.goBack();
+      await expect(page).toHaveURL(`/transactions?${MONTH}`);
+      await expect(detail).toHaveCount(0);
+    });
+
+    test("off the list, a direct URL loads in the sheet and arrows stay inactive", async ({
+      page,
+      mintedUser,
+    }) => {
+      addRows(mintedUser.id, [{ raw: "OFF ROUTE", amount: -400 }]);
+      const [id] = storedIds(mintedUser.email, "2026-10-01", "2026-10-31");
+      await signInWithLink(stack, page, mintedUser.email);
+      const { promise, resolve } = Promise.withResolvers<void>();
+      await page.route(/\/trpc\/transactions\.get\?/, async (route) => {
+        await promise;
+        await route.continue();
+      });
+      const path = `/?sheet=transaction&id=${id}`;
+      const response = await page.goto(path);
+      expect(response?.status()).toBe(200);
+      expect(await response?.text()).not.toContain("Switched to client rendering");
+      await expect(page.locator('[data-slot="sheet-loading"]')).toBeVisible();
+      resolve();
+      await expect(sheet(page)).toContainText("OFF ROUTE");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowUp");
+      await expect(page).toHaveURL(path);
+      await expect(sheet(page).locator("kbd")).toHaveText(["Esc"]);
+    });
+
+    test("captures original, locked and missing amounts with accessible controls", async ({
+      page,
+      mintedUser,
+    }) => {
+      addRows(mintedUser.id, [
+        {
+          raw: "HARBOUR COFFEE ROOMS",
+          display: "Harbour Coffee Rooms",
+          amount: -1295,
+          date: "2026-10-28",
+        },
+        { raw: "ATELIER LUMEN", display: "Atelier Lumen", amount: -4280, date: "2026-10-25" },
+        { raw: "CITYLOOP CABS", display: "Cityloop Cabs", amount: -2535, date: "2026-10-21" },
+        { raw: "MERCADO DEL SOL", display: "Mercado del Sol", amount: -5810, date: "2026-10-20" },
+      ]);
+      const ids = storedIds(mintedUser.email, "2026-10-01", "2026-10-31").map((id) =>
+        z.guid().parse(id),
+      );
+      runPsql(
+        stack.dbUrl,
+        `UPDATE public.transactions SET base_amount_minor=amount_minor,base_currency=currency,fx_rate=1,fx_rate_date=effective_date,flow_type='discretionary_irregular' WHERE id IN ('${ids[0]}','${ids[1]}','${ids[2]}');
+        UPDATE public.transactions SET original_amount_minor=-5000,original_currency='EUR' WHERE id='${ids[1]}';
+        UPDATE public.transactions SET notes='Taxi to the station', locked_fields=ARRAY['notes','flow_type'] WHERE id='${ids[2]}';`,
+      );
+      await signInWithLink(stack, page, mintedUser.email);
+      const called = doorsCalled(page);
+      for (const [index, prefix] of [
+        "transactions--sheet",
+        "transactions--sheet-original",
+        "transactions--sheet-locked",
+        "transactions--sheet-not-available",
+      ].entries()) {
+        await page.goto(`/transactions?${MONTH}&sheet=transaction&id=${ids[index]}`);
+        const detail = sheet(page);
+        await expect(detail).toHaveAttribute("data-transaction-id", String(ids[index]));
+        await expect(detail.locator('[data-slot="original-amount"]')).toHaveCount(
+          index === 1 ? 1 : 0,
+        );
+        if (index === 1)
+          await expect(detail.locator('[data-slot="original-amount"]')).toContainText("EUR");
+        if (index === 2)
+          await expect(detail.locator('[data-slot="transaction-lock"]')).toHaveText(
+            "Locked: Notes",
+          );
+        if (index === 3) {
+          await expect(detail.locator('[data-slot="base-amount"]')).toContainText("Not available");
+          await expect(detail).toContainText(enGB.ledger.transactions.absent.missingRate);
+        }
+        await captureNamed(page, prefix);
+      }
+      expect(
+        called.filter(
+          (door) => door.includes("categories.list") || door.includes("transactions.get"),
+        ),
+      ).toEqual([]);
+      for (const [theme, width] of [
+        ["light", 1440],
+        ["dark", 390],
+      ] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate(
+          (value) => document.documentElement.classList.toggle("dark", value === "dark"),
+          theme,
+        );
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(violations).toEqual([]);
+      }
+    });
+
+    test("other@ opens only the other Space's sheet at 390px", async ({ page }) => {
+      await signInWithLink(stack, page, OTHER);
+      await page.setViewportSize({ width: 390, height: 900 });
+      await page.goto(`/transactions?${MONTH}`);
+      const card = page.locator('[data-slot="transaction-card"]').first();
+      await openDetail(page, card.getByTestId("table-row-open"));
+      await expect(sheet(page)).toContainText("BUCHHANDLUNG AM MARKT");
+      await captureNamed(page, "transactions--sheet--as-other");
+    });
   });
 
   test("a list with no Transaction asks for data, and filters that match nothing can be cleared", async ({
@@ -1052,7 +1367,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         url: new RegExp(`account=${gbpAccountId}`),
         rows: 2,
         apply: async () => {
-          await page.locator('[data-filter-trigger="account"]').click();
+          await openPopover(page.locator('[data-filter-trigger="account"]'));
           await page.getByRole("checkbox", { name: "Main GBP" }).click();
           await page.keyboard.press("Escape");
         },
@@ -1065,7 +1380,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         url: /currency=EUR/,
         rows: 1,
         apply: async () => {
-          await page.locator('[data-filter-trigger="currency"]').click();
+          await openPopover(page.locator('[data-filter-trigger="currency"]'));
           await page.getByRole("checkbox", { name: "EUR" }).click();
           await page.keyboard.press("Escape");
         },
@@ -1119,7 +1434,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         url: /kind=adjustment/,
         rows: 1,
         apply: async () => {
-          await page.locator('[data-filter-trigger="kind"]').click();
+          await openPopover(page.locator('[data-filter-trigger="kind"]'));
           await page.getByRole("checkbox", { name: "Adjustment" }).click();
           await page.keyboard.press("Escape");
         },
@@ -1132,7 +1447,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         url: /flowType=refund/,
         rows: 1,
         apply: async () => {
-          await page.locator('[data-filter-trigger="flow_type"]').click();
+          await openPopover(page.locator('[data-filter-trigger="flow_type"]'));
           await page.getByRole("checkbox", { name: "Refund" }).click();
           await page.keyboard.press("Escape");
         },
@@ -1147,7 +1462,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         url: new RegExp(`tag=${tagId}`),
         rows: 1,
         apply: async () => {
-          await page.locator('[data-filter-trigger="tag"]').click();
+          await openPopover(page.locator('[data-filter-trigger="tag"]'));
           await page.getByRole("checkbox", { name: "Autumn trip" }).click();
           await page.keyboard.press("Escape");
         },
@@ -1169,7 +1484,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         url: /status=pending/,
         rows: 1,
         apply: async () => {
-          await page.locator('[data-filter-trigger="status"]').click();
+          await openPopover(page.locator('[data-filter-trigger="status"]'));
           await page.getByRole("checkbox", { name: "Pending" }).click();
           await page.keyboard.press("Escape");
         },
@@ -1182,7 +1497,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         url: /synthetic=true/,
         rows: 1,
         apply: async () => {
-          await page.locator('[data-filter-trigger="synthetic"]').click();
+          await openPopover(page.locator('[data-filter-trigger="synthetic"]'));
           await page.getByRole("radio", { name: "Added by Sumdoor", exact: true }).click();
           await page.keyboard.press("Escape");
         },
@@ -1198,7 +1513,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         url: /from=2026-10-01&to=2026-10-31/,
         rows: 2,
         apply: async () => {
-          await page.locator('[data-filter-trigger="period"]').click();
+          await openPopover(page.locator('[data-filter-trigger="period"]'));
           await page.getByLabel("From date").fill("2026-10-01");
           await expect(page).toHaveURL(OCTOBER_START_ONLY);
           await page.getByLabel("To date").fill("2026-10-31");

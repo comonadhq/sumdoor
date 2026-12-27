@@ -3,7 +3,12 @@
 import type { MessageKey } from "@sumdoor/i18n";
 import { Kbd } from "@sumdoor/ui/components/kbd";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useQueryStates } from "nuqs";
+import { useEffect, useRef } from "react";
+
+import { TRANSACTION_SHEET, TRANSACTION_SHEET_PARAMS } from "../../lib/search-params/transactions";
+import { DATA_TABLE_ROW_HEIGHT_PX } from "../tables/core";
+import type { Transaction } from "./door-types";
 
 export type TransactionShortcut = {
   readonly id: string;
@@ -12,7 +17,33 @@ export type TransactionShortcut = {
   readonly descriptionKey: MessageKey;
 };
 
+const PREVIOUS = {
+  id: "previous",
+  key: "↑",
+  keyLabelKey: "ledger.transactions.shortcuts.up",
+  descriptionKey: "ledger.transactions.shortcuts.previous",
+} as const;
+const NEXT = {
+  id: "next",
+  key: "↓",
+  keyLabelKey: "ledger.transactions.shortcuts.down",
+  descriptionKey: "ledger.transactions.shortcuts.next",
+} as const;
+const CLOSE = {
+  id: "close",
+  key: "Esc",
+  keyLabelKey: "ledger.transactions.shortcuts.escape",
+  descriptionKey: "ledger.transactions.shortcuts.close",
+} as const;
 export const TRANSACTIONS_SHORTCUTS = [
+  PREVIOUS,
+  NEXT,
+  {
+    id: "open",
+    key: "Enter",
+    keyLabelKey: "ledger.transactions.shortcuts.enter",
+    descriptionKey: "ledger.transactions.shortcuts.open",
+  },
   {
     id: "previous_period",
     key: "[",
@@ -149,11 +180,19 @@ export function stepPeriod(
   return monthRange(shifted.year, shifted.month);
 }
 
-const TEXT_OR_OVERLAY_TARGET =
-  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"]';
+const EDITING_TARGET =
+  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], [role="menu"]';
+const TEXT_OR_OVERLAY_TARGET = `${EDITING_TARGET}, [role="dialog"], [role="alertdialog"]`;
 
-const OPEN_OVERLAY =
-  '[role="dialog"]:not([hidden]):not([aria-hidden="true"]), [role="alertdialog"]:not([hidden]):not([aria-hidden="true"]), [role="listbox"]:not([hidden]):not([aria-hidden="true"])';
+const OPEN_OVERLAY = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[data-slot="popover-content"][data-open]',
+]
+  .map((selector) => `${selector}:not([hidden]):not([aria-hidden="true"])`)
+  .join(", ");
 
 export type ShortcutTarget = {
   readonly isContentEditable?: boolean;
@@ -210,15 +249,21 @@ export function useTransactionsShortcuts({
   }, [from, newestRowDate, onStep, to]);
 }
 
-export function TableShortcutsFooter() {
+function ShortcutsFooter({
+  keys,
+  slot,
+}: {
+  readonly keys: readonly TransactionShortcut[];
+  readonly slot: string;
+}) {
   const t = useTranslations();
   return (
     <footer
       aria-label={t("ledger.transactions.shortcuts.footerAria")}
-      data-slot="transactions-shortcuts"
+      data-slot={slot}
       className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground"
     >
-      {TRANSACTIONS_SHORTCUTS.map(({ id, key, keyLabelKey, descriptionKey }) => (
+      {keys.map(({ id, key, keyLabelKey, descriptionKey }) => (
         <span key={id} data-shortcut-id={id} className="inline-flex items-center gap-1.5">
           <Kbd label={t(keyLabelKey)}>{key}</Kbd>
           <span>{t(descriptionKey)}</span>
@@ -226,4 +271,157 @@ export function TableShortcutsFooter() {
       ))}
     </footer>
   );
+}
+
+export function TableShortcutsFooter() {
+  return <ShortcutsFooter slot="transactions-shortcuts" keys={TRANSACTIONS_SHORTCUTS} />;
+}
+
+export function SheetShortcutsFooter({ inList }: { readonly inList: boolean }) {
+  return (
+    <ShortcutsFooter
+      slot="transaction-sheet-shortcuts"
+      keys={inList ? [PREVIOUS, NEXT, CLOSE] : [CLOSE]}
+    />
+  );
+}
+
+function activeTransactionDrawer() {
+  const drawer = document
+    .querySelector('[data-slot="transaction-sheet"]')
+    ?.closest<HTMLElement>('[data-slot="drawer-content"][data-open]');
+  if (!drawer) return null;
+  for (const overlay of document.querySelectorAll(OPEN_OVERLAY)) {
+    if (!overlay.contains(drawer)) return null;
+  }
+  return drawer;
+}
+
+const isDocumentTarget = (target: EventTarget | null) =>
+  target === document.body || target === document.documentElement;
+
+export function restoreSheetFocus() {
+  const active = document.activeElement;
+  if (!isDocumentTarget(active) && !active?.matches(":disabled")) return;
+  activeTransactionDrawer()?.focus({ preventScroll: true });
+}
+
+function blockedInSheet(target: EventTarget | null) {
+  const drawer = activeTransactionDrawer();
+  if (!drawer || !(target instanceof Element)) return true;
+  if (!isDocumentTarget(target) && !drawer.contains(target)) return true;
+  return target.closest(EDITING_TARGET) !== null;
+}
+
+function focusRow(root: HTMLElement, id: string, index: number) {
+  const viewport = Array.from(
+    root.querySelectorAll<HTMLElement>(
+      '[data-slot="data-table-scroll"], [data-slot="transaction-cards"]',
+    ),
+  ).find((node) => node.clientHeight > 0);
+  if (!viewport) return;
+  const focus = () => {
+    const trigger = viewport.querySelector<HTMLElement>(
+      `[data-row-id="${CSS.escape(id)}"] [data-testid="table-row-open"]`,
+    );
+    if (!trigger) return false;
+    trigger.focus({ preventScroll: true });
+    trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const header = viewport.querySelector("thead");
+    if (header && trigger.getBoundingClientRect().top < header.getBoundingClientRect().bottom) {
+      viewport.scrollTop -= header.clientHeight;
+    }
+    return true;
+  };
+  if (focus()) return;
+  const height =
+    viewport.dataset.slot === "transaction-cards"
+      ? viewport.scrollHeight /
+        Number(viewport.querySelector("[aria-setsize]")?.getAttribute("aria-setsize"))
+      : DATA_TABLE_ROW_HEIGHT_PX;
+  viewport.scrollTop = index * height;
+  requestAnimationFrame(() => {
+    if (!focus()) requestAnimationFrame(focus);
+  });
+}
+
+export function useTransactionNavigation(
+  rows: readonly Transaction[],
+  loadNext: () => Promise<Transaction | undefined>,
+) {
+  const root = useRef<HTMLDivElement>(null);
+  const focused = useRef<string | null>(null);
+  const [{ sheet, id }, setSheet] = useQueryStates(TRANSACTION_SHEET_PARAMS);
+  const open = (row: Transaction) => {
+    focused.current = row.id;
+    void setSheet({ sheet: TRANSACTION_SHEET, id: row.id }, { history: "push" });
+  };
+  const detail = sheet === TRANSACTION_SHEET;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && sheet === null && root.current) {
+      const index = rows.findIndex((row) => row.id === focused.current);
+      const row = rows[index];
+      if (row) {
+        requestAnimationFrame(() => {
+          if (root.current) focusRow(root.current, row.id, index);
+        });
+      }
+    }
+    wasOpen.current = detail;
+    if (detail) focused.current = id;
+  }, [detail, id, rows, sheet]);
+
+  useEffect(() => {
+    if (sheet !== null && !detail) return;
+    const onKeyDown = async (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey ||
+        event.isComposing
+      )
+        return;
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      if (detail ? blockedInSheet(event.target) : isShortcutBlocked(event.target, document)) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (
+        !detail &&
+        target?.closest("button, a") &&
+        !target.closest('[data-testid="table-row-open"]')
+      )
+        return;
+      const current = detail
+        ? id
+        : (target?.closest<HTMLElement>("[data-row-id]")?.dataset.rowId ?? focused.current);
+      const index = rows.findIndex((row) => row.id === current);
+      if (detail && index === -1) return;
+      event.preventDefault();
+      const nextIndex = Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1));
+      const origin = window.location.href;
+      const active = document.activeElement;
+      const row = rows[nextIndex] ?? (await loadNext());
+      if (
+        !row ||
+        !root.current ||
+        window.location.href !== origin ||
+        document.activeElement !== active
+      )
+        return;
+      if (detail) {
+        const drawer = activeTransactionDrawer();
+        if (!drawer) return;
+        drawer.focus({ preventScroll: true });
+        void setSheet({ id: row.id }, { history: "replace" });
+      } else {
+        focusRow(root.current, row.id, nextIndex);
+      }
+      focused.current = row.id;
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [rows, detail, id, sheet, setSheet, loadNext]);
+  return { root, open };
 }

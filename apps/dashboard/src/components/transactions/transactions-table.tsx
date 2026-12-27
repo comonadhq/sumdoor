@@ -1,7 +1,8 @@
 "use client";
 
+import { Button } from "@sumdoor/ui/components/button";
 import { Checkbox } from "@sumdoor/ui/components/checkbox";
-import { cn } from "@sumdoor/ui/lib/utils";
+import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
 import type { ColumnDef, OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { useTranslations } from "next-intl";
 import {
@@ -69,6 +70,7 @@ type ListProps = {
   readonly initialSettings: TableColumnSettings;
   readonly places: readonly TransactionPlaceRow[];
   readonly onNearEnd: () => void;
+  readonly onOpen?: (row: Transaction) => void;
   readonly selectionDisabled?: boolean;
   readonly selectionState: ScopedSelectionState;
   readonly onSelectionStateChange: Dispatch<SetStateAction<ScopedSelectionState>>;
@@ -118,6 +120,7 @@ function TableAndCards<TRow>({
   renderCard,
   digits,
   onNearEnd,
+  onOpen,
   enableRowSelection = false,
   selectionDisabled = false,
   rowSelection,
@@ -135,6 +138,7 @@ function TableAndCards<TRow>({
   readonly renderCard: (row: TRow) => ReactNode;
   readonly digits?: ColumnDigits;
   readonly onNearEnd?: () => void;
+  readonly onOpen?: (row: TRow) => void;
   readonly enableRowSelection?: boolean;
   readonly selectionDisabled?: boolean;
   readonly rowSelection?: RowSelectionState;
@@ -154,6 +158,7 @@ function TableAndCards<TRow>({
       tableId={tableId}
       ariaLabel={t("tableAria")}
       data={rows}
+      onRowClick={onOpen}
       columns={columns}
       getRowId={getRowId}
       initialSettings={initialSettings}
@@ -237,6 +242,7 @@ function ListTable({
   initialSettings,
   places,
   onNearEnd,
+  onOpen,
   selectionDisabled = false,
   selectionState,
   onSelectionStateChange,
@@ -334,7 +340,11 @@ function ListTable({
       id: string,
       label: string,
       render: (transaction: Transaction, shown: MoneyFormat) => ReactNode,
-      meta: { readonly numeric?: boolean; readonly sticky?: boolean } = {},
+      meta: {
+        readonly numeric?: boolean;
+        readonly sticky?: boolean;
+        readonly rowTrigger?: boolean;
+      } = {},
     ): ColumnDef<Transaction, unknown> => ({
       id,
       header: label,
@@ -355,7 +365,7 @@ function ListTable({
         "date",
         t("column.date"),
         ({ effectiveDate }, { locale }) => <DateText date={effectiveDate} locale={locale} />,
-        { sticky: true },
+        { sticky: true, rowTrigger: true },
       ),
       column(
         "name",
@@ -389,6 +399,7 @@ function ListTable({
         getRowId={({ id }) => id}
         digits={digits}
         onNearEnd={onNearEnd}
+        onOpen={onOpen}
         enableRowSelection
         selectionDisabled={selectionDisabled}
         rowSelection={rowSelection}
@@ -399,14 +410,30 @@ function ListTable({
           format === null ? null : (
             <Card
               leading={
-                <Checkbox
-                  disabled={selectionDisabled}
-                  checked={rowSelection[transaction.id] === true}
-                  onCheckedChange={(checked) =>
-                    toggleCardSelection(transaction.id, checked === true)
-                  }
-                  aria-label={tUi("table.selectRowAria", { row: transaction.id })}
-                />
+                <>
+                  <Button
+                    type="button"
+                    unstyled
+                    data-testid="table-row-open"
+                    aria-label={t("detail.open", {
+                      name:
+                        transaction.displayName ??
+                        transaction.rawDescription ??
+                        transaction.accountName,
+                    })}
+                    className={cn("absolute inset-0 cursor-pointer", focusRingInset)}
+                    onClick={() => onOpen?.(transaction)}
+                  />
+                  <Checkbox
+                    className="relative"
+                    disabled={selectionDisabled}
+                    checked={rowSelection[transaction.id] === true}
+                    onCheckedChange={(checked) =>
+                      toggleCardSelection(transaction.id, checked === true)
+                    }
+                    aria-label={tUi("table.selectRowAria", { row: transaction.id })}
+                  />
+                </>
               }
               name={<NameCell transaction={transaction} places={places} />}
               amount={<RowMoney transaction={transaction} amount="amountMinor" format={format} />}
