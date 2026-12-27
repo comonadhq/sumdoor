@@ -143,6 +143,16 @@ function flagInput(
   return input;
 }
 
+function queryOf(fields: Readonly<Record<string, unknown>>): string {
+  const query = new URLSearchParams();
+  for (const [field, value] of Object.entries(fields)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      query.append(field, typeof item === "string" ? item : JSON.stringify(item));
+    }
+  }
+  return query.size === 0 ? "" : `?${query}`;
+}
+
 const PATH_FIELD = /\{([^}]+)\}/g;
 
 function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unknown>>) {
@@ -155,12 +165,8 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
     }
     return encodeURIComponent(value);
   });
+  if (door.method === "GET") return { path: `${path}${queryOf(body)}` };
   const isBare = Object.keys(body).length === 0;
-  if (door.method === "GET") {
-    const query = new URLSearchParams();
-    for (const [field, value] of Object.entries(body)) query.append(field, String(value));
-    return { path: isBare ? path : `${path}?${query}` };
-  }
   if (isBare && door.method === "DELETE") return { path };
   if (isBare) {
     throw new CliError(

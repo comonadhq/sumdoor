@@ -44,6 +44,16 @@
   ],
   "exemptions": [
     {
+      "control": "B08-S3-FLOWS",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots checks the flows in the Daily balance roll."
+    },
+    {
+      "control": "B08-S3-SEED-ROLL",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots checks each seeded Daily balance against the flows of its day."
+    },
+    {
       "control": "B08-S1-EMISSION-MODULE",
       "kind": "shared",
       "reason": "The B08/S1 proof in formal/b08-account-doors checks the Ledger imports of the emission module."

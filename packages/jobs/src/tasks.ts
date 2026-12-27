@@ -33,9 +33,27 @@ const SPINE_TASK_DESCRIPTORS = {
 const SPINE_ROUTED_TASKS: readonly TaskId[] = ["fx.daily"];
 
 /* ═══ Lane A — ledger & rhythm (ADR 0005 D1) ═════════════════════════════════════════════════ */
-const LANE_A_TASK_DESCRIPTORS = {} as const;
+const LANE_A_TASK_DESCRIPTORS = {
+  "ledger.snapshot_balances": {
+    id: "ledger.snapshot_balances",
+    payload: TASK_PAYLOADS["ledger.snapshot_balances"],
+    routed: true,
+    transactionMode: "ambient",
+    usesDb: true,
+  },
+  "ledger.snapshot_balances_daily": {
+    id: "ledger.snapshot_balances_daily",
+    payload: TASK_PAYLOADS["ledger.snapshot_balances_daily"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
+} as const;
 
-const LANE_A_ROUTED_TASKS: readonly TaskId[] = [];
+const LANE_A_ROUTED_TASKS: readonly TaskId[] = [
+  "ledger.snapshot_balances",
+  "ledger.snapshot_balances_daily",
+];
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
 const LANE_B_TASK_DESCRIPTORS = {} as const;

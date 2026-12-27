@@ -12,7 +12,7 @@ import {
 import type { VALUATION_KINDS } from "@sumdoor/db/vocabularies";
 import { eq, sql } from "drizzle-orm";
 
-import { withPinnedDay } from "../../../__tests__/harness";
+import { recordTriggers, withPinnedDay } from "../../../__tests__/harness";
 import { emit } from "../../emission";
 import { ACCOUNT_CREATE, createManualAccount } from "../accounts";
 import {
@@ -23,6 +23,7 @@ import {
   VALUATION_SET,
 } from "../valuations";
 
+const { hooks } = recordTriggers();
 const TODAY = "2026-06-15";
 const UNDO_STALE = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 
@@ -76,13 +77,13 @@ function onAccount(
         write: async (date, amountMinor, details) => {
           const value = { amountMinor, currency: "GBP" };
           const set = { id: accountId, date, value, kind: "current_anchor", ...details };
-          const written = await setValuation(tx, spaceId, VALUATION_SET.parse(set));
+          const written = await setValuation(tx, spaceId, VALUATION_SET.parse(set), hooks);
           if (!written.ok) throw new Error(`refused: ${JSON.stringify(written.refusal)}`);
           const [event] = written.events;
           if (event === undefined) throw new Error("the write gave no event");
           return event;
         },
-        revert: (event) => revertValuation(tx, spaceId, event.undo),
+        revert: (event) => revertValuation(tx, spaceId, event.undo, hooks),
         addFlow: async (row) => {
           await tx.insert(transactions).values({
             id: crypto.randomUUID(),
@@ -355,7 +356,7 @@ describe("the inverse of a Valuation", () => {
     await onAccount({}, async ({ tx, write, state }) => {
       const event = await write("2026-06-01", 500);
       const before = await state();
-      expect(await revertValuation(tx, personas.other.spaceId, event.undo)).toEqual({
+      expect(await revertValuation(tx, personas.other.spaceId, event.undo, hooks)).toEqual({
         ok: false,
         refusal: { code: "FORBIDDEN" },
       });
@@ -410,12 +411,13 @@ describe("a flow cannot land on the Account", () => {
             value: { amountMinor: 1, currency: "EUR" },
             kind: "opening_anchor",
           }),
+          hooks,
         ),
     ],
     [
       "revertValuation judged it",
       UNDO_STALE,
-      (tx: Db, spaceId: string) => revertValuation(tx, spaceId, undo),
+      (tx: Db, spaceId: string) => revertValuation(tx, spaceId, undo, hooks),
     ],
   ])("after %s and before the transaction ends", async (_case, answer, act) => {
     const { userId, spaceId } = personas.owner;
@@ -438,7 +440,7 @@ test("an id in upper case gives the stored id to the key, the payload and the un
       kind: "current_anchor",
     });
     expect(input.id).not.toBe(accountId);
-    expect(await setValuation(tx, spaceId, input)).toMatchObject({
+    expect(await setValuation(tx, spaceId, input, hooks)).toMatchObject({
       ok: true,
       events: [
         {

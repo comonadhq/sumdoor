@@ -48,6 +48,13 @@ export const CLI_COMMANDS = [
     scope: "accounts.read",
   },
   {
+    operationId: "accounts.balances",
+    command: "accounts balances",
+    method: "GET",
+    path: "/accounts/balances",
+    scope: "accounts.read",
+  },
+  {
     operationId: "accounts.get",
     command: "accounts get",
     method: "GET",
@@ -67,6 +74,13 @@ export const CLI_COMMANDS = [
     method: "PATCH",
     path: "/accounts/{id}",
     scope: "accounts.write",
+  },
+  {
+    operationId: "accounts.history",
+    command: "accounts history",
+    method: "GET",
+    path: "/accounts/{id}/history",
+    scope: "accounts.read",
   },
   {
     operationId: "accounts.valuations",

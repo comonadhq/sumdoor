@@ -16,6 +16,8 @@ export function resolveOutputMode(flags: OutputFlags, isTTY: boolean | undefined
   return isTTY === true ? "table" : "json";
 }
 
+type Row = Readonly<Record<string, unknown>>;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -47,15 +49,15 @@ function stringifyCell(cell: unknown): string {
   return printable(JSON.stringify(value) ?? "—");
 }
 
-function flattenEntries(record: Record<string, unknown>, prefix = ""): Array<[string, string]> {
-  const rows: Array<[string, string]> = [];
+function flattenEntries(record: Row, prefix = ""): Array<[string, unknown]> {
+  const rows: Array<[string, unknown]> = [];
   for (const [key, field] of Object.entries(record)) {
     const value = shownValue(field);
     const label = printable(prefix === "" ? key : `${prefix}.${key}`);
     if (isRecord(value)) {
       rows.push(...flattenEntries(value, label));
     } else {
-      rows.push([label, stringifyCell(value)]);
+      rows.push([label, value]);
     }
   }
   return rows;
@@ -71,28 +73,47 @@ function formatTableRows(headers: readonly string[], rows: readonly (readonly st
   return [padRow(headers), separator, ...rows.map(padRow)].join("\n");
 }
 
+const isRowList = (value: unknown): value is readonly Row[] =>
+  Array.isArray(value) && value.length > 0 && value.every(isRecord);
+
+function renderRows(rows: readonly Row[]): string {
+  const headers = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+  return formatTableRows(
+    headers.map(printable),
+    rows.map((row) =>
+      headers.map((key) => stringifyCell(Object.hasOwn(row, key) ? row[key] : undefined)),
+    ),
+  );
+}
+
+function renderRecord(record: Row): string {
+  const entries = flattenEntries(record);
+  if (entries.length === 0) return "(empty)";
+  const fields = entries.filter(([, value]) => !isRowList(value));
+  const lists = entries.flatMap(([label, value]) => (isRowList(value) ? [{ label, value }] : []));
+  return [
+    ...(fields.length === 0
+      ? []
+      : [
+          formatTableRows(
+            ["field", "value"],
+            fields.map(([label, value]) => [label, stringifyCell(value)]),
+          ),
+        ]),
+    ...lists.map(({ label, value }) => `${label}\n${renderRows(value)}`),
+  ].join("\n\n");
+}
+
 function renderAsTable(data: unknown): string {
+  if (isRowList(data)) return `${renderRows(data)}\n`;
   if (Array.isArray(data)) {
     if (data.length === 0) return "(empty)\n";
-    const first = data[0];
-    if (isRecord(first)) {
-      const headers = Object.keys(first);
-      const rows = data.map((item) => {
-        const rec = isRecord(item) ? item : {};
-        return headers.map((key) => stringifyCell(Object.hasOwn(rec, key) ? rec[key] : undefined));
-      });
-      return `${formatTableRows(headers.map(printable), rows)}\n`;
-    }
     return `${formatTableRows(
       ["value"],
       data.map((item) => [stringifyCell(item)]),
     )}\n`;
   }
-  if (isRecord(data)) {
-    const entries = flattenEntries(data);
-    if (entries.length === 0) return "(empty)\n";
-    return `${formatTableRows(["field", "value"], entries)}\n`;
-  }
+  if (isRecord(data)) return `${renderRecord(data)}\n`;
   return `${stringifyCell(data)}\n`;
 }
 

@@ -115,6 +115,30 @@
     "operationId": "accounts.kinds"
   },
   {
+    "name": "accounts_balances",
+    "title": "Read the balance of each Account at the end of a day",
+    "description": "Reads the Daily balance of every enabled Account on one day, today when no date is given. Amounts are integers in minor units beside their currency, and the balance of a liability is positive when it is owed. The answer is partial when some Accounts have no balance on that day. Such an Account reads not_available, never 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "accounts.read",
+    "operationId": "accounts.balances"
+  },
+  {
     "name": "accounts_get",
     "title": "Read an Account",
     "description": "Reads one Account by its id or its name. A figure that is not known reads not_available, never 0.",
@@ -275,6 +299,39 @@
     "confirm": false,
     "scope": "accounts.write",
     "operationId": "accounts.update"
+  },
+  {
+    "name": "accounts_history",
+    "title": "Read the Daily balances of an Account",
+    "description": "Reads the Daily balances of one Account over a range of days, in date order. The range ends today when no to is given, and starts one year before its end when no from is given. A day with no known balance is absent, never 0. The answer is partial when the range starts before the complete history of the Account.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The Account id. An MCP tool also takes the name of the Account."
+        },
+        "from": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "to": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        }
+      },
+      "required": ["id"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "accounts.read",
+    "operationId": "accounts.history"
   },
   {
     "name": "accounts_valuations",

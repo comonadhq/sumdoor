@@ -1,5 +1,12 @@
 [
   {
+    "operationId": "accounts.balances",
+    "command": "accounts balances",
+    "method": "GET",
+    "path": "/accounts/balances",
+    "scope": "accounts.read"
+  },
+  {
     "operationId": "accounts.createManual",
     "command": "accounts create-manual",
     "method": "POST",
@@ -11,6 +18,13 @@
     "command": "accounts get",
     "method": "GET",
     "path": "/accounts/{id}",
+    "scope": "accounts.read"
+  },
+  {
+    "operationId": "accounts.history",
+    "command": "accounts history",
+    "method": "GET",
+    "path": "/accounts/{id}/history",
     "scope": "accounts.read"
   },
   {

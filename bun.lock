@@ -25,6 +25,7 @@
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/mcp": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
+        "@sumdoor/supabase": "workspace:*",
         "@trpc/server": "catalog:",
         "drizzle-orm": "catalog:",
         "hono": "catalog:",

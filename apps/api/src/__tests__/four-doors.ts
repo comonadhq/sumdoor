@@ -181,7 +181,7 @@ export async function openFourDoors(
             Object.entries(body).map(([field, value]): [string, string] => [field, String(value)]),
           ).toString()
         : "";
-    const res = await app.request(`/v1${path}?${query}`, {
+    const res = await app.request(`/v1${path}${query === "" ? "" : `?${query}`}`, {
       method: rest.method,
       headers: {
         ...headersOf(call),

@@ -16,6 +16,14 @@ import {
   spaceOfAccount,
 } from "../../services/ledger/accounts";
 import {
+  BALANCES_QUERY,
+  BALANCES_READ,
+  HISTORY_QUERY,
+  HISTORY_READ,
+  readBalances,
+  readHistory,
+} from "../../services/ledger/balances";
+import {
   readValuations,
   setValuation,
   VALUATION,
@@ -57,6 +65,31 @@ export const accountsRouter = router({
     })
     .output(ACCOUNT_KINDS_READ)
     .query(({ ctx }) => readAccountKinds(ctx.db, ctx.principal.spaceId)),
+  balances: spaceProcedure
+    .meta({
+      rest: {
+        method: "GET",
+        path: "/accounts/balances",
+        summary: "Read the balance of each Account at the end of a day",
+      },
+      mcp: {
+        tool: "accounts_balances",
+        title: "Read the balance of each Account at the end of a day",
+        description:
+          "Reads the Daily balance of every enabled Account on one day, today when no date is given. Amounts are integers in minor units beside their currency, and the balance of a liability is positive when it is owed. The answer is partial when some Accounts have no balance on that day. Such an Account reads not_available, never 0.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "accounts.read",
+    })
+    .input(BALANCES_QUERY.default({}))
+    .output(BALANCES_READ)
+    .query(async ({ ctx, input }) => {
+      const answered = await readBalances(ctx.db, ctx.principal.spaceId, input);
+      if (!answered.ok) throw doorError(answered.refusal);
+      return answered.read;
+    }),
   get: rowScoped(ACCOUNT_ROW, spaceOfAccount)
     .meta({
       rest: { method: "GET", path: "/accounts/{id}", summary: "Read an Account" },
@@ -116,10 +149,35 @@ export const accountsRouter = router({
     .input(ACCOUNT_UPDATE)
     .output(ACCOUNT)
     .mutation(async ({ ctx, input: { id, ...patch } }) => {
-      const updated = await changeAccount(ctx.db, ctx.principal.spaceId, id, patch);
+      const updated = await changeAccount(ctx.db, ctx.principal.spaceId, id, patch, ctx);
       if (!updated.ok) throw doorError(updated.refusal);
       afterMutation(ctx, updated.events);
       return updated.account;
+    }),
+  history: rowScoped(ACCOUNT_ROW, spaceOfAccount)
+    .meta({
+      rest: {
+        method: "GET",
+        path: "/accounts/{id}/history",
+        summary: "Read the Daily balances of an Account",
+      },
+      mcp: {
+        tool: "accounts_history",
+        title: "Read the Daily balances of an Account",
+        description:
+          "Reads the Daily balances of one Account over a range of days, in date order. The range ends today when no to is given, and starts one year before its end when no from is given. A day with no known balance is absent, never 0. The answer is partial when the range starts before the complete history of the Account.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "accounts.read",
+    })
+    .input(HISTORY_QUERY)
+    .output(HISTORY_READ)
+    .query(async ({ ctx, input }) => {
+      const answered = await readHistory(ctx.db, ctx.principal.spaceId, input);
+      if (!answered.ok) throw doorError(answered.refusal);
+      return answered.read;
     }),
   valuations: rowScoped(ACCOUNT_ROW, spaceOfAccount)
     .meta({
@@ -162,7 +220,7 @@ export const accountsRouter = router({
     .input(VALUATION_SET)
     .output(VALUATION)
     .mutation(async ({ ctx, input }) => {
-      const written = await setValuation(ctx.db, ctx.principal.spaceId, input);
+      const written = await setValuation(ctx.db, ctx.principal.spaceId, input, ctx);
       if (!written.ok) throw doorError(written.refusal);
       afterMutation(ctx, written.events);
       return written.valuation;

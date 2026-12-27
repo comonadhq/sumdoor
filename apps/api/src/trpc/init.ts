@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 import type { PlatformCapability } from "@sumdoor/db";
+import type { TaskId, TaskPayload, TriggerOptions } from "@sumdoor/jobs";
 import { initTRPC, type TRPCError } from "@trpc/server";
 import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";
@@ -19,6 +20,7 @@ import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { requireScope } from "../api/scope";
 import { assertEmittable } from "../services/emission";
+import { jobDispatcherOf } from "../services/jobs/dispatcher-of";
 import { hasUnauditedWrite, openAuditCount } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
 
@@ -62,9 +64,16 @@ const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) =>
 export type AfterCommitCallback = () => unknown;
 export type OnAfterCommit = (callback: AfterCommitCallback) => void;
 
+export type TriggerAfterCommit = <Id extends TaskId>(
+  id: Id,
+  payload: TaskPayload<Id>,
+  options?: TriggerOptions,
+) => void;
+
 type CommitHooks = {
   readonly onAfterCommit: OnAfterCommit;
   readonly emitAfterCommit: EmitAfterCommit;
+  readonly triggerAfterCommit: TriggerAfterCommit;
 };
 
 // ADR 0009 D2: tRPC's next() answers { ok: false } instead of throwing, so the rung rolls back.
@@ -76,18 +85,24 @@ async function inTransaction<R extends { readonly ok: boolean }>(
 ): Promise<R> {
   const failed: { result?: R } = {};
   const afterCommitCallbacks: AfterCommitCallback[] = [];
+  const jobTriggers: AfterCommitCallback[] = [];
   const onAfterCommit: OnAfterCommit = (callback) => {
     afterCommitCallbacks.push(callback);
+  };
+  const onJobTrigger: OnAfterCommit = (callback) => {
+    jobTriggers.push(callback);
   };
   const emitAfterCommit: EmitAfterCommit = (envelope, events) => {
     assertEmittable(envelope, events);
     onAfterCommit(() => emitCommitted(database, setup, { envelope, events }));
   };
+  const triggerAfterCommit: TriggerAfterCommit = (id, payload, options) =>
+    jobDispatcherOf(database).triggerAfterCommit(onJobTrigger, id, payload, options);
   let committed: R;
   try {
     committed = await database.transaction(async (db) => {
       await db.execute(setup);
-      const result = await run(db, { onAfterCommit, emitAfterCommit });
+      const result = await run(db, { onAfterCommit, emitAfterCommit, triggerAfterCommit });
       if (!result.ok) {
         failed.result = result;
         db.rollback();
@@ -101,7 +116,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
   if (committed.ok) {
     let firstError: unknown;
     let hasError = false;
-    for (const callback of afterCommitCallbacks) {
+    for (const callback of [...afterCommitCallbacks, ...jobTriggers]) {
       try {
         await callback();
       } catch (error) {

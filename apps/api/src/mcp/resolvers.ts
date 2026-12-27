@@ -63,6 +63,7 @@ const ACCOUNT_ARGUMENT_OF_TOOL: ReadonlyMap<string, string> = new Map([
   ["accounts_update", "id"],
   ["accounts_valuations", "id"],
   ["accounts_set_valuation", "id"],
+  ["accounts_history", "id"],
 ]);
 
 async function resolveAccount(
