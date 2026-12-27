@@ -252,6 +252,24 @@ test.each([
   expect(inspectHandler(body).violations).toEqual([`${file}:change`]);
 });
 
+const failedWrite = "try { save(ctx); throw refusal(); }";
+
+test.each([
+  ["break", `do { ${failedWrite} finally { break; } } while (false);`],
+  ["continue", `do { ${failedWrite} finally { continue; } } while (false);`],
+  ["switch", `switch (kind) { default: ${failedWrite} finally { break; } }`],
+  ["conditional", `switch (kind) { default: ${failedWrite} finally { if (ok) break; } }`],
+  ["labelled break", `outer: do { ${failedWrite} finally { break outer; } } while (false);`],
+  ["labelled continue", `outer: do { ${failedWrite} finally { continue outer; } } while (false);`],
+])("finally: %s can suppress a throw", (_, body) => {
+  expect(inspectHandler(body).violations).toEqual([`${file}:change`]);
+});
+
+test.each(["break", "continue"])("finally: %s reaches an audit call after the loop", (jump) => {
+  const body = `do { ${failedWrite} finally { ${jump}; } } while (false); afterMutation(ctx, []);`;
+  expect(inspectHandler(body)).toEqual({ checked: [`${file}:change`], violations: [] });
+});
+
 test.each([
   "if (ok) throw refusal(); else afterMutation(ctx, []);",
   "if (ok) save(ctx); else throw refusal(); afterMutation(ctx, []);",

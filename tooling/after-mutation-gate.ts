@@ -448,7 +448,10 @@ function handlerOutcome(body: Node, records: (node: Node, returned?: boolean) =>
       }
       case "TryStatement": {
         if (node.finalizer) {
-          const final = outcome(node.finalizer, "next", jumps);
+          const final = outcome(node.finalizer, "next", {
+            onBreak: jumps.onBreak === "recorded" ? "recorded" : "missing",
+            onContinue: jumps.onContinue === "recorded" ? "recorded" : "missing",
+          });
           if (final !== "next") return final;
         }
         const attempt = outcome(node.block, next, jumps);
