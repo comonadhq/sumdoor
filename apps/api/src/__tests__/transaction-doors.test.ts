@@ -2056,4 +2056,51 @@ describe("transactions.updateBulk, transactions.exclude, and transactions.delete
       await person.user.drop();
     }
   });
+
+  test("attaches and detaches an existing 101-character Tag via bulk update on all four Doors", async () => {
+    const person = await doors.mintPerson("tx-long-tag", HOME);
+    try {
+      const writeKey = await doors.mintKey(person, ["transactions.read", "transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const txnId = crypto.randomUUID();
+      const longTagName = `LongTag-${"x".repeat(93)}`;
+      expect(longTagName.length).toBe(101);
+
+      await inService(async (db) => {
+        await findOrCreateTagByName(db, person.spaceId, longTagName);
+        await insertTransactions(db, person.spaceId, [
+          { ...posted(accId, txnId, -1500), rawDescription: "LONG TAG TXN" },
+        ]);
+      });
+
+      for (const door of DOORS) {
+        const added = TRANSACTIONS_BULK_RESULT.parse(
+          dataOf(
+            await doors.call(door, {
+              bearer: writeKey,
+              procedure: "transactions.updateBulk",
+              input: { ids: [txnId], addTags: [longTagName] },
+            }),
+          ),
+        );
+        expect(added).toEqual({ updatedIds: [txnId], count: 1 });
+
+        const withTag = await inService((db) => getTransactionById(db, person.spaceId, txnId));
+        expect(withTag?.tags.map((tag) => tag.name)).toEqual([longTagName]);
+
+        const removed = TRANSACTIONS_BULK_RESULT.parse(
+          dataOf(
+            await doors.call(door, {
+              bearer: writeKey,
+              procedure: "transactions.updateBulk",
+              input: { ids: [txnId], removeTags: [longTagName] },
+            }),
+          ),
+        );
+        expect(removed).toEqual({ updatedIds: [txnId], count: 1 });
+      }
+    } finally {
+      await person.user.drop();
+    }
+  });
 });

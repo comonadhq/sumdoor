@@ -26,6 +26,7 @@ import {
   type BulkErrorState,
   type BulkSelectionBinding,
   classifyBulkError,
+  isStorableTagName,
   type PendingDelete,
   reconcileBulkErrorState,
   reconcilePendingDelete,
@@ -680,5 +681,25 @@ describe("post-commit jobs_unavailable classification", () => {
         sortedIds: [],
       }),
     ).toBeNull();
+  });
+});
+
+describe("client-side Tag name validation", () => {
+  test("accepts visible storable Tag names including 101-character names and rejects blank, format, NUL, and lone surrogate input", () => {
+    expect(isStorableTagName("a".repeat(101))).toBe(true);
+    expect(isStorableTagName("  Café trip  ")).toBe(true);
+    expect(isStorableTagName("")).toBe(false);
+    expect(isStorableTagName("   ")).toBe(false);
+    expect(isStorableTagName("\u200B")).toBe(false);
+    expect(isStorableTagName("\u0007")).toBe(false);
+    expect(isStorableTagName("bad\u0000tag")).toBe(false);
+    expect(isStorableTagName("bad\uD800tag")).toBe(false);
+    expect(
+      classifyBulkError({ data: { code: "BAD_REQUEST", reason: "addTags.0: invalid" } }),
+    ).toEqual({
+      messageKey: "tagsInvalidName",
+      refreshReads: false,
+      persistWhenSelectionEmpty: false,
+    });
   });
 });

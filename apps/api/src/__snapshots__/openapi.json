@@ -5401,7 +5401,7 @@
                   },
                   "addTags": {
                     "minItems": 1,
-                    "maxItems": 100,
+                    "maxItems": 500,
                     "type": "array",
                     "items": {
                       "type": "string"
@@ -5409,7 +5409,7 @@
                   },
                   "removeTags": {
                     "minItems": 1,
-                    "maxItems": 100,
+                    "maxItems": 500,
                     "type": "array",
                     "items": {
                       "type": "string"

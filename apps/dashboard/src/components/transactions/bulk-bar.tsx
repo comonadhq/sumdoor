@@ -38,6 +38,12 @@ import { type BulkActionPlaceProps, rowsAt, type TransactionPlaceRow } from "./r
 
 export const TRANSACTIONS_BULK_MAX = 200;
 
+const VISIBLE_CHARACTER = /[^\s\p{Cc}\p{Cf}\p{Cs}]/u;
+const LONE_SURROGATE = /\p{Cs}/u;
+
+export const isStorableTagName = (text: string): boolean =>
+  VISIBLE_CHARACTER.test(text) && !text.includes("\u0000") && !LONE_SURROGATE.test(text);
+
 const LEFT_OUT_STATUS = TRANSACTION_STATUS_VALUES[2];
 if (LEFT_OUT_STATUS === undefined) throw new Error("TRANSACTION_STATUS_VALUES has no third value");
 
@@ -77,7 +83,8 @@ export type BulkErrorMessageKey =
   | "errorNotLeftOut"
   | "errorNotPosted"
   | "errorNotRemovable"
-  | "errorUnavailable";
+  | "errorUnavailable"
+  | "tagsInvalidName";
 
 export type ClassifiedBulkError = {
   readonly messageKey: BulkErrorMessageKey;
@@ -92,6 +99,17 @@ export function classifyBulkError(error: unknown): ClassifiedBulkError {
       messageKey: "errorGeneric",
       refreshReads: true,
       persistWhenSelectionEmpty: true,
+    };
+  }
+  if (
+    data.code === "BAD_REQUEST" &&
+    data.reason !== undefined &&
+    (data.reason.startsWith("addTags") || data.reason.startsWith("removeTags"))
+  ) {
+    return {
+      messageKey: "tagsInvalidName",
+      refreshReads: false,
+      persistWhenSelectionEmpty: false,
     };
   }
   if (data.code === "CONFLICT") {
@@ -303,10 +321,12 @@ function BulkTagsPopover({
   const t = useTranslations("ledger.transactions.bulk");
   const trpc = useTRPC();
   const inputId = useId();
+  const errorId = useId();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"add" | "remove">("add");
   const [newTagName, setNewTagName] = useState("");
   const [selectedNames, setSelectedNames] = useState<readonly string[]>([]);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const tagsQuery = useQuery({
     ...trpc.tags.list.queryOptions(),
@@ -319,6 +339,7 @@ function BulkTagsPopover({
     setMode("add");
     setNewTagName("");
     setSelectedNames([]);
+    setValidationError(null);
   };
 
   const toggleName = (name: string) => {
@@ -327,15 +348,28 @@ function BulkTagsPopover({
     );
   };
 
-  const trimmedNew = newTagName.trim();
-  const pendingNames =
-    mode === "add"
-      ? [...selectedNames, ...(trimmedNew.length > 0 ? [trimmedNew] : [])]
-      : [...selectedNames];
-  const canApply = !disabled && !saving && pendingNames.length > 0;
+  const hasTypedInput = newTagName.length > 0;
+  const canApply =
+    !disabled &&
+    !saving &&
+    (mode === "add" ? selectedNames.length > 0 || hasTypedInput : selectedNames.length > 0);
 
   const submit = async () => {
     if (!canApply) return;
+    if (mode === "add" && hasTypedInput && !isStorableTagName(newTagName)) {
+      setValidationError(t("tagsInvalidName"));
+      return;
+    }
+    const trimmedNew = newTagName.trim();
+    const pendingNames =
+      mode === "add"
+        ? [...selectedNames, ...(trimmedNew.length > 0 ? [trimmedNew] : [])]
+        : [...selectedNames];
+    if (pendingNames.length === 0) {
+      setValidationError(t("tagsInvalidName"));
+      return;
+    }
+    setValidationError(null);
     const ok = await onApply(
       mode === "add" ? { addTags: pendingNames } : { removeTags: pendingNames },
     );
@@ -348,6 +382,7 @@ function BulkTagsPopover({
   const switchMode = (nextMode: "add" | "remove") => {
     setMode(nextMode);
     setSelectedNames([]);
+    setValidationError(null);
     if (nextMode === "remove") setNewTagName("");
   };
 
@@ -404,8 +439,13 @@ function BulkTagsPopover({
               id={inputId}
               value={newTagName}
               placeholder={t("tagsInputPlaceholder")}
+              aria-invalid={validationError !== null}
+              aria-describedby={validationError !== null ? errorId : undefined}
               data-testid="bulk-tags-input"
-              onChange={(event) => setNewTagName(event.target.value)}
+              onChange={(event) => {
+                setNewTagName(event.target.value);
+                if (validationError !== null) setValidationError(null);
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.nativeEvent.isComposing && canApply) {
                   event.preventDefault();
@@ -413,6 +453,16 @@ function BulkTagsPopover({
                 }
               }}
             />
+            {validationError === null ? null : (
+              <p
+                id={errorId}
+                role="alert"
+                data-slot="bulk-tags-validation-error"
+                className="text-xs text-danger-ink"
+              >
+                {validationError}
+              </p>
+            )}
           </div>
         ) : null}
 
@@ -516,6 +566,8 @@ export function useTransactionsBulkBar({
           return t("errorNotRemovable");
         case "errorUnavailable":
           return t("errorUnavailable");
+        case "tagsInvalidName":
+          return t("tagsInvalidName");
         default: {
           const unknownKey: never = key;
           return unknownKey;

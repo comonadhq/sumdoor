@@ -1477,6 +1477,45 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.unroute(/\/trpc\/transactions\.delete/);
   });
 
+  test("bulk Tags validates invalid Tag names client-side without calling the API and accepts a 101-character Tag", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    await expect(rowsOn(page)).toHaveCount(4);
+
+    const bulkUpdateCalls: string[] = [];
+    page.on("request", (request) => {
+      if (
+        /\/trpc\/transactions\.updateBulk/.test(request.url()) &&
+        request.method() !== "OPTIONS"
+      ) {
+        bulkUpdateCalls.push(request.url());
+      }
+    });
+
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-tags-trigger").click();
+
+    await page.getByTestId("bulk-tags-input").fill("\u200B");
+    await page.getByTestId("bulk-tags-apply").click();
+    await expect(page.locator('[data-slot="bulk-tags-validation-error"]')).toHaveText(
+      "Enter a tag name with at least one visible character.",
+    );
+    expect(bulkUpdateCalls).toEqual([]);
+
+    const longTagName = `LongUiTag-${"a".repeat(91)}`;
+    expect(longTagName.length).toBe(101);
+    await page.getByTestId("bulk-tags-input").fill(longTagName);
+    await expect(page.locator('[data-slot="bulk-tags-validation-error"]')).toHaveCount(0);
+    await page.getByTestId("bulk-tags-apply").click();
+    await expect(bulkBar).toHaveCount(0);
+    expect(bulkUpdateCalls).toHaveLength(1);
+  });
+
   test("selecting 201 rows shows the ceiling sentence, disables actions, and makes no mutation request", async ({
     page,
     mintedUser,

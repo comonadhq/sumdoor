@@ -155,6 +155,7 @@
       "tagsExistingHeading": "Existing tags",
       "tagsInputLabel": "New tag name",
       "tagsInputPlaceholder": "Type a tag name",
+      "tagsInvalidName": "Enter a tag name with at least one visible character.",
       "tagsRemoveEmpty": "No tags exist in your Space yet.",
       "tagsRemoveTab": "Remove tags",
       "tagsSaving": "Saving tags"

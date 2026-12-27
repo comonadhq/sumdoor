@@ -7,6 +7,7 @@ import {
   findOrCreateTagByName,
   findTagsByNames,
   removeTransactionTags,
+  TAGS_LIST_MAX_LIMIT,
 } from "@sumdoor/db/queries/tags";
 import {
   listTransactions,
@@ -148,11 +149,7 @@ export const TRANSACTIONS_SEARCH_QUERY = z
 
 const BULK_IDS = z.array(z.guid()).min(1).max(TRANSACTIONS_LIST_MAX_LIMIT);
 
-const TAG_NAME = LEDGER_NAME.refine((text) => text.trim().length <= 100, {
-  error: "a Tag name is at most 100 characters",
-});
-
-const TAG_NAMES = z.array(TAG_NAME).min(1).max(100);
+const TAG_NAMES = z.array(LEDGER_NAME).min(1).max(TAGS_LIST_MAX_LIMIT);
 
 export const TRANSACTIONS_UPDATE_BULK = z
   .strictObject({

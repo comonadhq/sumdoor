@@ -9,7 +9,7 @@ import {
   type TransactionStatus as I18nTransactionStatus,
 } from "@sumdoor/i18n";
 
-import { coverageOf, uniqueTagNames } from "../transactions";
+import { coverageOf, TRANSACTIONS_UPDATE_BULK, uniqueTagNames } from "../transactions";
 
 type AssertEqual<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : never;
@@ -63,5 +63,30 @@ describe("uniqueTagNames", () => {
       "Tag-02",
       "Tag-10",
     ]);
+  });
+});
+
+describe("TRANSACTIONS_UPDATE_BULK Tag schema", () => {
+  test("accepts 101-character Tag names and up to TAGS_LIST_MAX_LIMIT entries while rejecting blank names and 501 entries", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    const longTag = "a".repeat(101);
+    expect(TRANSACTIONS_UPDATE_BULK.safeParse({ ids: [id], addTags: [longTag] }).success).toBe(
+      true,
+    );
+    expect(TRANSACTIONS_UPDATE_BULK.safeParse({ ids: [id], addTags: ["\u200B"] }).success).toBe(
+      false,
+    );
+    expect(
+      TRANSACTIONS_UPDATE_BULK.safeParse({
+        ids: [id],
+        addTags: Array.from({ length: 101 }, (_, idx) => `tag-${idx}`),
+      }).success,
+    ).toBe(true);
+    expect(
+      TRANSACTIONS_UPDATE_BULK.safeParse({
+        ids: [id],
+        addTags: Array.from({ length: 501 }, (_, idx) => `tag-${idx}`),
+      }).success,
+    ).toBe(false);
   });
 });
