@@ -185,6 +185,13 @@
     "loadMoreError": "The next transactions did not load.",
     "loading": "Loading transactions",
     "noRow": "No transactions to show",
+    "shortcuts": {
+      "footerAria": "Keyboard shortcuts",
+      "nextPeriod": "Next period",
+      "nextPeriodKey": "Right bracket",
+      "previousPeriod": "Previous period",
+      "previousPeriodKey": "Left bracket"
+    },
     "synthetic": "Added by Sumdoor",
     "tableAria": "Transactions, newest first",
     "views": "Views of your transactions"

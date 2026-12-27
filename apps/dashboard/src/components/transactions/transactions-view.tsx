@@ -5,6 +5,7 @@ import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
+import { useCallback } from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
 import {
@@ -24,6 +25,7 @@ import { useMoneyFormat } from "../accounts/use-money-format";
 import type { TransactionsRead } from "./door-types";
 import { EMPTY_KEYS, rowsAt, TRANSACTION_PLACES, type TransactionPlaceRow } from "./registry";
 import { SearchFilter, type SetTransactionsParams } from "./search-filter";
+import { type PeriodBounds, TableShortcutsFooter, useTransactionsShortcuts } from "./shortcuts";
 import { TransactionsTable } from "./transactions-table";
 import { useTransactions } from "./use-transactions";
 
@@ -102,9 +104,27 @@ function TransactionsList({
   const t = useTranslations();
   const copyLocale = useLocale();
   const searchText = searchTextOf(params);
-  const list = useTransactions(query);
+  const list = useTransactions(query, searchText);
   const { format, queries: formatQueries } = useMoneyFormat();
   const queries = [list, ...formatQueries];
+
+  const pages = list.data?.pages ?? [];
+  const rows = pages.flatMap((page) => (page.state === "empty" ? [] : page.data.items));
+  const newestRowDate = rows[0]?.effectiveDate ?? null;
+
+  const onStepPeriod = useCallback(
+    (next: PeriodBounds) => {
+      onUpdate({ from: next.from, to: next.to });
+    },
+    [onUpdate],
+  );
+
+  useTransactionsShortcuts({
+    from: query.dateFrom ?? null,
+    to: query.dateTo ?? null,
+    newestRowDate,
+    onStep: onStepPeriod,
+  });
 
   if (queries.some(({ isLoadingError }) => isLoadingError)) {
     return (
@@ -116,10 +136,9 @@ function TransactionsList({
     );
   }
 
-  const pages = list.data?.pages ?? [];
-  const rows = pages.flatMap((page) => (page.state === "empty" ? [] : page.data.items));
   const partial = pages.find((page) => page.state === "partial");
   const isLoading = list.data === undefined || format === null;
+  const isUpdating = list.isPlaceholderData && list.isFetching;
 
   if (!isLoading && rows.length === 0 && partial === undefined && !isFiltered(query, searchText)) {
     return <NoTransactions places={places} />;
@@ -133,6 +152,11 @@ function TransactionsList({
         places={places}
         onUpdate={onUpdate}
       />
+      {isUpdating ? (
+        <div role="status" data-slot="updating-indicator" className="flex items-center gap-2">
+          <StatusChip word={t("status.updating")} variant="info" />
+        </div>
+      ) : null}
       {partial === undefined || format === null ? null : (
         <PartialBanner read={partial} locale={format.locale} />
       )}
@@ -156,7 +180,12 @@ function TransactionsList({
           initialSettings={initialSettings}
           places={places}
           onNearEnd={() => {
-            if (list.hasNextPage && !list.isFetching && !list.isFetchNextPageError) {
+            if (
+              !list.isPlaceholderData &&
+              list.hasNextPage &&
+              !list.isFetching &&
+              !list.isFetchNextPageError
+            ) {
               void list.fetchNextPage();
             }
           }}
@@ -169,6 +198,7 @@ function TransactionsList({
           onRetry={() => void list.fetchNextPage()}
         />
       ) : null}
+      <TableShortcutsFooter />
       <p role="status" className="sr-only">
         {list.isFetchingNextPage ? t("ledger.transactions.loading") : null}
       </p>
@@ -189,9 +219,15 @@ export function TransactionsView({
   const views = rowsAt("view", places);
   const chosen = views.find(({ id }) => id === params.view);
   const View = chosen?.component;
-  const onUpdate: SetTransactionsParams = (patch) => {
-    void setParams(patch, { history: "push" });
-  };
+  const onUpdate = useCallback<SetTransactionsParams>(
+    (patch) => {
+      void setParams(patch, { history: "push" });
+    },
+    [setParams],
+  );
+  const onClearFilters = useCallback(() => {
+    void setParams(NO_FILTERS, { history: "push" });
+  }, [setParams]);
 
   return (
     <div className="space-y-6">
@@ -221,7 +257,7 @@ export function TransactionsView({
           initialSettings={initialSettings}
           places={places}
           onUpdate={onUpdate}
-          onClearFilters={() => void setParams(NO_FILTERS, { history: "push" })}
+          onClearFilters={onClearFilters}
         />
       ) : (
         <View query={query} />
