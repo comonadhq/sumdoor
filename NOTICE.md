@@ -35,6 +35,7 @@ The licence is confirmed from the installed package by the block named in the la
 | `@swc/helpers` | Apache-2.0 (confirmed from the installed package) | runtime helpers compiled into both Next apps by `next` | the licence text and any NOTICE file the package ships | B01/S2 |
 | `baseline-browser-mapping` | Apache-2.0 (confirmed from the installed package) | browser baseline data used by `next` at build time and shipped with it | the licence text and any NOTICE file the package ships | B01/S2 |
 | `drizzle-orm` 0.45.x | Apache-2.0 (confirmed from the installed package's `package.json`; the package ships no LICENSE or NOTICE file) | the derived schema and column types in `packages/db`, shipped by the API and jobs from B04 | the Apache-2.0 licence text, kept with the shipped third-party licences | B02/S4 |
+| `ai` 7.1.x, `@ai-sdk/gateway` 4.0.x and the packages that they bring under Apache-2.0 (`@ai-sdk/provider`, `@ai-sdk/provider-utils`, `@vercel/cli-config`, `@vercel/cli-exec`, `@vercel/oidc`, `@workflow/serde`, `human-signals`) | Apache-2.0 (confirmed from the installed `ai` 7.1.20 and `@ai-sdk/gateway` 4.0.180: each `package.json` declares `Apache-2.0`, the `LICENSE` of `ai` holds the Apache-2.0 notice under `Copyright 2023 Vercel, Inc.`, and no package ships a NOTICE file) | the model seam in `packages/llm` (DS-179), which the API ships from B11/S2 | the Apache-2.0 licence text, kept with the shipped third-party licences | T33 |
 
 ### 2.2 Dependency licences (generated)
 

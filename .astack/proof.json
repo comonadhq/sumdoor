@@ -1,54 +1,164 @@
 {
   "version": 1,
-  "change": "S0 encryption key in local stack .env files (#572)",
-  "base": "4ca5808155d23239c473f31e258af512eab693c3",
+  "change": "S0 T33 model seam package, model-ids gate and AI SDK pin",
+  "base": "edecb7a669363b080ebc6851dc9d99d13b030c6f",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "LANE-KEY",
-      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
     },
     {
-      "path": "docs/**",
-      "obligation": "LANE-KEY",
-      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
+      "path": "formal/t33-model-seam/*",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
     },
     {
-      "path": "formal/stack-encryption-key/**",
-      "obligation": "KEY-FORMAT",
-      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
+      "path": "packages/llm/package.json",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
     },
     {
-      "path": "tooling/scripts/**",
-      "obligation": "BOOTSTRAP-FILL",
-      "modelRefs": ["ToolAlwaysLeavesKey", "BootstrapKeepsHeldKey"]
+      "path": "packages/llm/tsconfig.json",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
     },
     {
-      "path": "tooling/stack/**",
-      "obligation": "LANE-KEY",
-      "modelRefs": ["ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"]
+      "path": "packages/llm/src/index.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/purity.test.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/request.ts",
+      "obligation": "T33-REQUEST-ANONYMOUS",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/fake.ts",
+      "obligation": "T33-FAKE-REPLAY",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/fake.test.ts",
+      "obligation": "T33-FAKE-REPLAY",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/provider.ts",
+      "obligation": "T33-REFUSALS",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/gateway.ts",
+      "obligation": "T33-REFUSALS",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/gateway.test.ts",
+      "obligation": "T33-REFUSALS",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/gateway-options.ts",
+      "obligation": "T33-ZERO-RETENTION",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "packages/llm/src/gateway-options.test.ts",
+      "obligation": "T33-ZERO-RETENTION",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/model-ids.ts",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/model-ids.test.ts",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/gates.test.ts",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "docs/product/pending/alex-s0-t33-model-seam-evals.md",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/docs-check.test.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
+      "path": "tooling/ci/lint-parity.test.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/stack/render.ts",
-      "symbol": "renderEnv"
+      "path": "tooling/model-ids.ts",
+      "symbol": "checkModelIds"
     },
-    "terms": ["Stack", "Confirm token"],
+    "terms": ["Gate run", "Zero data retention", "Extraction"],
     "invariants": [
       {
-        "name": "ToolAlwaysLeavesKey",
-        "modelRef": "ToolAlwaysLeavesKey"
+        "name": "SentWithZeroRetention",
+        "modelRef": "SentWithZeroRetention"
       },
       {
-        "name": "RenderTakesFreshKey",
-        "modelRef": "RenderTakesFreshKey"
+        "name": "UnconfiguredSendsNothing",
+        "modelRef": "UnconfiguredSendsNothing"
       },
       {
-        "name": "BootstrapKeepsHeldKey",
-        "modelRef": "BootstrapKeepsHeldKey"
+        "name": "AnswerMeetsSchema",
+        "modelRef": "AnswerMeetsSchema"
       }
     ],
     "adrs": [
@@ -58,8 +168,15 @@
       }
     ],
     "controls": {
-      "matrix": "formal/stack-encryption-key/spec-drift.json",
-      "criteria": ["KEY-FORMAT", "LANE-KEY", "BOOTSTRAP-FILL", "BOOTSTRAP-KEEP"]
+      "matrix": "formal/t33-model-seam/spec-drift.json",
+      "criteria": [
+        "T33-FAKE-REPLAY",
+        "T33-REQUEST-ANONYMOUS",
+        "T33-ZERO-RETENTION",
+        "T33-REFUSALS",
+        "T33-ROOT-PURE",
+        "T33-GATE"
+      ]
     }
   },
   "category": {
@@ -68,167 +185,179 @@
     },
     "objects": [
       {
-        "name": "EnvText",
+        "name": "Source",
         "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "parseEnv"
+          "path": "tooling/model-ids.ts",
+          "symbol": "Source"
         }
       },
       {
-        "name": "StackBases",
+        "name": "ModelIdsReport",
         "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "laneEnv"
-        }
-      },
-      {
-        "name": "Rendered",
-        "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "Rendered"
-        }
-      },
-      {
-        "name": "BootstrapEntries",
-        "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "bootstrapEntries"
+          "path": "tooling/model-ids.ts",
+          "symbol": "ModelIdsReport"
         }
       }
     ],
     "arrows": [
       {
-        "name": "renderEnv",
-        "from": "StackBases",
-        "to": "Rendered",
+        "name": "checkModelIds",
+        "from": "Source",
+        "to": "ModelIdsReport",
         "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "renderEnv"
-        },
-        "effects": []
-      },
-      {
-        "name": "bootstrapEntries",
-        "from": "EnvText",
-        "to": "BootstrapEntries",
-        "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "bootstrapEntries"
+          "path": "tooling/model-ids.ts",
+          "symbol": "checkModelIds"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on the rendered text and on the ordered entries, for one given key generator.",
+    "equality": "Exact structural equality on the ordered problems and calls of ModelIdsReport, and on the Extraction that each provider gives.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure key functions declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure key functions declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure key functions declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure key functions declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure key functions declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure key functions declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure key functions declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure key functions declare no custom composition, functor, or monad."
+        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/stack/encryption-key.test.ts"
+    "typedWitness": "tooling/model-ids.test.ts"
   },
   "abstraction": {
-    "hides": "The name, the format and the source of the key, and the rule for when a local stack gets a new one.",
+    "hides": "The SDK call, its error classes and its key lookup behind ExtractionProvider, and the reading of imports, call sites and model ids behind checkModelIds.",
     "callersKnow": [
-      "renderEnv always gives a lane .env a new key.",
-      "bootstrapEntries adds a key only when .env holds no key or a blank key."
+      "extract gives a parsed answer, or one refusal of invalid_answer, no_golden and unavailable.",
+      "fakeProvider answers only a request that equals the request of a golden.",
+      "Each generate, stream or agent call writes providerOptions from gatewayOptions() in the call itself."
     ],
-    "deletionTest": "Without bootstrapEntries, dev-bootstrap either leaves Confirm tokens without a key or replaces the key that encrypted local data.",
+    "deletionTest": "Without gatewayProvider each caller maps the SDK errors and can read a key from the environment. Without checkModelIds a new call can send data with no zero data retention, and no gate turns red.",
     "alternatives": [
       {
-        "name": "One fixed development key in .env.example",
-        "rejectedBecause": "ADR 0005 D6 and DEPLOYMENT §5.5 give each worktree a random value, and a committed key is a shared secret in Git."
+        "name": "Add the eval leg with evalite",
+        "rejectedBecause": "The stable version does not run on Bun, and the licenses leg refuses both versions, because neither declares a licence (DS-290)."
       },
       {
-        "name": "Keep the key of the previous lane .env on --force",
-        "rejectedBecause": "A lane .env is rendered and never copied. The backup file still holds the old key."
+        "name": "Wait for the model-ids leg of B03/S2",
+        "rejectedBecause": "DZ-100 defers B03/S2, and B11/S2 needs the refusals of DS-179 before its first model call."
+      },
+      {
+        "name": "Follow variables to find the options of a call",
+        "rejectedBecause": "A reassigned or spread variable can drop the gateway key, so the gate accepts only options that the call itself writes."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "renderEnv"
+          "path": "tooling/model-ids.ts",
+          "symbol": "checkModelIds"
         },
-        "modelAction": "RenderLane"
+        "modelAction": "RefuseCallSite"
       },
       {
         "concrete": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "bootstrapEntries"
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayModel"
         },
-        "modelAction": "BootstrapFill"
+        "modelAction": "RefuseUnconfigured"
       },
       {
         "concrete": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "bootstrapEntries"
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayProvider"
         },
-        "modelAction": "BootstrapKeep"
+        "modelAction": "Send"
+      },
+      {
+        "concrete": {
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayProvider"
+        },
+        "modelAction": "GiveAnswer"
+      },
+      {
+        "concrete": {
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayProvider"
+        },
+        "modelAction": "RefuseAnswer"
+      },
+      {
+        "concrete": {
+          "path": "packages/llm/src/gateway.ts",
+          "symbol": "gatewayProvider"
+        },
+        "modelAction": "RefuseError"
       }
     ],
     "omitted": [
-      "The entropy of randomBytes, the .env parser and the file writes are outside the model. Tests examine them."
+      "The model holds no golden. fake.test.ts proves the replay and the no_golden refusal.",
+      "The model holds one request. The retries of the SDK repeat the same request with the same options.",
+      "The gate does not evaluate a model id that code joins from parts.",
+      "The gate reads one file at a time. It does not see agent options that come through a variable into a file with no agent import and no providerOptions."
     ]
   },
   "model": {
-    "module": "formal/stack-encryption-key/StackEncryptionKey.tla",
-    "config": "formal/stack-encryption-key/StackEncryptionKey.cfg",
+    "module": "formal/t33-model-seam/ModelSeam.tla",
+    "config": "formal/t33-model-seam/ModelSeam.cfg",
     "dependencies": [],
-    "bounds": ["Four numbered keys and one .env."],
+    "bounds": ["One call, two settings, two kinds of options and three kinds of reply."],
     "fairness": [],
-    "invariants": ["TypeOK", "ToolAlwaysLeavesKey", "RenderTakesFreshKey", "BootstrapKeepsHeldKey"],
+    "invariants": [
+      "TypeOK",
+      "SentWithZeroRetention",
+      "UnconfiguredSendsNothing",
+      "AnswerMeetsSchema"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/stack-encryption-key/StackEncryptionKey.tla",
-    "action": "BootstrapKeep",
-    "original": "  /\\ key' = key\n",
-    "replacement": "  /\\ key' = next\n",
-    "defect": "dev-bootstrap replaces a key that .env holds, so local data encrypted with that key cannot be decrypted.",
+    "file": "formal/t33-model-seam/ModelSeam.tla",
+    "action": "Send",
+    "original": "  /\\ seamOptions\n",
+    "replacement": "",
+    "defect": "A call without gatewayOptions() is sent, so the model provider can keep its content.",
     "expect": {
       "kind": "invariant",
-      "name": "BootstrapKeepsHeldKey"
+      "name": "SentWithZeroRetention"
     }
   },
   "limits": [
-    "The finite model examines when a key is written. It does not prove randomness or file writes."
+    "The finite model checks the order of the gate, the settings, the send and the refusals. It does not run TypeScript or the SDK.",
+    "gateway.test.ts reads the request that the SDK writes through an injected fetch. No test calls the Gateway.",
+    "The account-wide ZDR setting is T7's and stays outside this proof."
   ]
 }

@@ -95,6 +95,7 @@ export const REPO_INVARIANT_TESTS = [
   "tooling/lint/ui-sdk.test.ts",
   "tooling/market-defaults.test.ts",
   "tooling/mcp-boundaries.test.ts",
+  "tooling/model-ids.test.ts",
   "tooling/never-build.test.ts",
   "tooling/never-name.test.ts",
   "tooling/package-names.test.ts",
@@ -449,6 +450,11 @@ function addInvariantTests(
   if (changedFiles.some((file) => file.startsWith("packages/ui/src/"))) {
     if (allTestSet.has("packages/ui/src/styles/classes.test.ts")) {
       selected.add("packages/ui/src/styles/classes.test.ts");
+    }
+  }
+  if (changedFiles.some((file) => file.startsWith("packages/llm/src/"))) {
+    if (allTestSet.has("packages/llm/src/purity.test.ts")) {
+      selected.add("packages/llm/src/purity.test.ts");
     }
   }
   if (changedFiles.some((file) => file.startsWith("apps/jobs/src/tasks/"))) {
