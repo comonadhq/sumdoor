@@ -248,26 +248,30 @@ export async function runFxDaily(
   if (file.status === "rejected") failures.push({ failed: "the ECB history", error: file.reason });
 
   const writtenDates = new Set<string>();
-  const { backfill, load } = await ctx.withSessionLock("fx.daily", async (transact) => {
+  const results: {
+    backfill: Awaited<ReturnType<typeof backfillHistory>> | null;
+    load: Awaited<ReturnType<typeof loadPublications>> | null;
+  } = { backfill: null, load: null };
+  const writeRates = async (transact: LockedTransaction) => {
     const storeRates: RateWriter = async (days) => {
       const { counts, dates } = await transact((db) => insertRates(db, days));
       for (const date of dates) writtenDates.add(date);
       return counts;
     };
 
-    const backfill =
-      history === null
-        ? null
-        : await attempt("the backfill", () =>
-            backfillHistory(transact, storeRates, history, runDate),
-          );
-    failures.push(...(backfill?.failures ?? []));
-    const load = await attempt("the daily load", async () => {
+    if (history !== null) {
+      results.backfill = await attempt("the backfill", () =>
+        backfillHistory(transact, storeRates, history, runDate),
+      );
+      failures.push(...(results.backfill?.failures ?? []));
+    }
+    results.load = await attempt("the daily load", async () => {
       if (latest.status === "rejected") throw latest.reason;
       return loadPublications(transact, storeRates, client, latest.value, runDate);
     });
-    return { backfill, load };
-  });
+  };
+  await attempt("the session lock", () => ctx.withSessionLock("fx.daily", writeRates));
+
   const latestWritten = [...writtenDates].sort().at(-1);
   if (latestWritten !== undefined) {
     await attempt("the snapshot retry", () =>
@@ -279,6 +283,7 @@ export async function runFxDaily(
     );
   }
 
+  const { backfill, load } = results;
   const output: FxDailyOutput = {
     date: runDate,
     publishedDate: load?.publishedDate ?? null,

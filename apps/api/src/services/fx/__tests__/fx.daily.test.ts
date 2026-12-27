@@ -6,7 +6,11 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { DATABASE_URL, loginAs, withPinnedDay } from "../../../__tests__/harness";
 import { sqlstateOf } from "../../../api/sqlstate";
-import { createInlineExplicitContext } from "../../jobs/context";
+import {
+  createInlineExplicitContext,
+  type JobLogEntry,
+  JobSessionLockLostError,
+} from "../../jobs/context";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import {
   insertRow,
@@ -463,13 +467,11 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
   });
 });
 
-describe("[control:B12-S2-RETRY-TRIGGER] fx.daily: the retry of blocked snapshots (I10, DS-161)", () => {
-  const retryOf = (date: string) => [
-    "ledger.retry_snapshots",
-    { date },
-    `ledger.retry_snapshots:${date}:run_fx_daily`,
-  ];
+function retryOf(date: string) {
+  return ["ledger.retry_snapshots", { date }, `ledger.retry_snapshots:${date}:run_fx_daily`];
+}
 
+describe("[control:B12-S2-RETRY-TRIGGER] fx.daily: the retry of blocked snapshots (I10, DS-161)", () => {
   test("starts one retry after its load commits, for the latest date it wrote, and none after a run that wrote no row", async () => {
     await withEmptyStore("sumdoor_jobs", async (store) => {
       await runOn(store, "2026-10-31", AUTUMN);
@@ -487,6 +489,27 @@ describe("[control:B12-S2-RETRY-TRIGGER] fx.daily: the retry of blocked snapshot
       const error = await failureOf(runOn(store, "2026-11-02", AUTUMN, thursday));
       expect(String(error)).toBe("FxDailyError: fx.daily failed for the daily load");
       expect(store.triggered).toEqual([retryOf("2026-10-29"), retryOf("2026-10-30")]);
+    });
+  });
+
+  test("a session failure before any write starts no retry", async () => {
+    await withEmptyStore("sumdoor_jobs", async (store) => {
+      const reason = new Error("lock wait cancelled");
+      const ctx = {
+        ...store.ctx,
+        withSessionLock: async () => {
+          throw reason;
+        },
+      };
+      const source = fakeEcb({ history: AUTUMN, frankfurter: AUTUMN });
+      const error = await failureOf(runFxDaily({ date: "2026-10-30" }, ctx, source));
+      expect(await store.rows()).toEqual([]);
+      expect(store.triggered).toEqual([]);
+      expect(error).toMatchObject({
+        name: "FxDailyError",
+        failed: ["the session lock"],
+        cause: reason,
+      });
     });
   });
 
@@ -565,6 +588,61 @@ describe("fx.daily: its commits (ADR 0005 D1)", () => {
     await database.$client.end({ timeout: 1 });
     await owner.$client.end({ timeout: 1 });
   });
+
+  test.each(["succeeds", "fails"] as const)(
+    "a session failure after commit still starts the snapshot retry when dispatch %s",
+    async (dispatch) => {
+      const logs: JobLogEntry[] = [];
+      const retries: unknown[] = [];
+      const ctx = createInlineExplicitContext({
+        database,
+        correlationId: "run_fx_daily",
+        signal: new AbortController().signal,
+        log: { info: (entry) => logs.push(entry), error: (entry) => logs.push(entry) },
+        callApi: async () => null,
+        triggerChildrenAndWait: async () => ({ outcomes: [], failedEntityIds: [] }),
+        triggerTask: async (taskId, payload, options) => {
+          retries.push([taskId, payload, options?.idempotencyKey]);
+          if (dispatch === "fails") throw new Error("queue unavailable");
+          return { mode: "inline", runId: "retry", taskId };
+        },
+      });
+      const date = "1998-06-02";
+      const rates = and(eq(fxRates.date, date), inArray(fxRates.quote, ["KES", "UGX"]));
+      const stored = () => owner.select({ quote: fxRates.quote }).from(fxRates).where(rates);
+      const disconnectOnUnlock: typeof ctx.withSessionLock = (key, work) =>
+        ctx.withSessionLock(key, async (transact) => {
+          const result = await work(transact);
+          const [row] = await transact((db) => db.execute(sql`select pg_backend_pid() as pid`));
+          if (typeof row?.pid !== "number") throw new Error("Missing job PID");
+          await owner.execute(sql`select pg_terminate_backend(${row.pid}, 1000)`);
+          return result;
+        });
+      expect(await stored()).toEqual([]);
+      try {
+        const error = await failureOf(
+          runFxDaily(
+            { date: "1998-06-03" },
+            { ...ctx, withSessionLock: disconnectOnUnlock },
+            fakeEcb({ history: OLD, frankfurter: OLD }),
+          ),
+        );
+        expect(await stored()).toHaveLength(2);
+        expect(retries).toEqual([retryOf(date)]);
+        const failed =
+          dispatch === "fails" ? ["the session lock", "the snapshot retry"] : ["the session lock"];
+        expect(error).toBeInstanceOf(FxDailyError);
+        expect(error).toMatchObject({ failed, cause: expect.any(JobSessionLockLostError) });
+        expect(logs.slice(0, -1).map((log) => log.ids?.failed)).toEqual(failed);
+        expect(logs.at(-1)).toMatchObject({
+          event: "fx.daily.failed",
+          ids: { backfillWritten: 2, failed },
+        });
+      } finally {
+        await owner.delete(fxRates).where(rates);
+      }
+    },
+  );
 
   test("history and latest precede the lock, while range requests use the locked dates", async () => {
     await withEmptyStore("sumdoor_jobs", async (store) => {
