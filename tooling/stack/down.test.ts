@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type StackRepo, stackRepo } from "./fixture";
+import { RENDERED, STACK_ARGS, type StackRepo, stackRepo } from "./fixture";
 
 const NEW = join(import.meta.dir, "new.ts");
 const DOWN = join(import.meta.dir, "down.ts");
@@ -17,14 +17,11 @@ describe("bun run stack:down", () => {
   afterEach(() => repo.cleanup());
 
   const render = () =>
-    expect(
-      repo.bun(["--no-env-file", NEW, "c", "--base", "59920", "--app-base", "3590", "--no-start"])
-        .exitCode,
-    ).toBe(0);
+    expect(repo.bun(["--no-env-file", NEW, ...STACK_ARGS, "--no-start"])).toEqual(RENDERED);
   const down = (args: readonly string[], env?: Record<string, string>) =>
     repo.bun(["--no-env-file", DOWN, ...args], env);
 
-  test("stops the lane's containers on its own workdir and keeps its volumes and render", () => {
+  test("[control:DOWN-RENDER] stops the lane's containers on its own workdir and keeps its volumes and render", () => {
     render();
     expect(down(["c"])).toMatchObject({ exitCode: 0, stderr: "" });
     expect(repo.calls()).toEqual([`${repo.root}/packages/supabase|stop --workdir .stack/c`]);
