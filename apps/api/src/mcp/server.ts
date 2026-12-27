@@ -13,6 +13,7 @@ import { joinConfirmToken, splitConfirmToken } from "../api/confirm";
 import { confirmRequiredOf } from "../api/errors";
 import type { Door } from "../api/registry";
 import type { SpacePrincipal } from "../api/resolve-principal";
+import { type Today, today } from "../api/today";
 import { mcpDescriptors } from "../api/translate";
 import {
   type McpInstructionProfile,
@@ -30,19 +31,6 @@ export type McpInstructionsContext = {
   readonly baseCurrency: string | null;
 };
 
-export function formatDateInTimezone(date: Date, timezone: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(date);
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
-}
-
 // Source: ADR 0011 D5 (instructions embed today's date, locale, timezone, and base currency).
 export function buildMcpInstructions(context: McpInstructionsContext): string {
   const currency = context.baseCurrency ?? "unset (onboarding incomplete)";
@@ -56,28 +44,37 @@ export function buildMcpInstructions(context: McpInstructionsContext): string {
   ].join(" ");
 }
 
-export function resolveMcpInstructions(profile: McpInstructionProfile | null, date: Date): string {
+function dayInStoredZone(
+  timezone: string | null,
+  dayIn: Today,
+): Pick<McpInstructionsContext, "today" | "timezone"> {
+  try {
+    return { today: dayIn(timezone), timezone: timezone ?? "UTC" };
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return { today: dayIn(null), timezone: "UTC" };
+  }
+}
+
+export function resolveMcpInstructions(
+  profile: McpInstructionProfile | null,
+  dayIn: Today = today,
+): string {
   const locale = profile?.locale?.trim() || "en-GB";
-  const timezone = profile?.timezone?.trim() || "UTC";
+  const timezone = profile?.timezone?.trim() || null;
   return buildMcpInstructions({
-    today: formatDateInTimezone(date, timezone),
+    ...dayInStoredZone(timezone, dayIn),
     locale,
-    timezone,
     baseCurrency: profile?.baseCurrency ?? null,
   });
 }
 
-async function loadInstructions(
-  database: Database,
-  principal: SpacePrincipal,
-  now: () => Date,
-): Promise<string> {
-  const current = now();
+async function loadInstructions(database: Database, principal: SpacePrincipal): Promise<string> {
   try {
     const profile = await readMcpInstructionContext(database, principal);
-    return resolveMcpInstructions(profile, current);
+    return resolveMcpInstructions(profile);
   } catch {
-    return resolveMcpInstructions(null, current);
+    return resolveMcpInstructions(null);
   }
 }
 
@@ -117,7 +114,6 @@ export function createApiMcpRuntime(deps: {
   readonly onToolCalled?: (event: McpToolCallEvent) => void;
   readonly now?: () => Date;
 }): ApiMcpRuntime {
-  const now = deps.now ?? (() => new Date());
   const descriptors = mcpDescriptors(deps.doors);
   const descriptorsByName = new Map<string, McpDescriptor>(
     descriptors.map((descriptor) => [descriptor.name, descriptor]),
@@ -126,7 +122,7 @@ export function createApiMcpRuntime(deps: {
   const bindings = new Map<string, McpRequestBinding>();
 
   async function createServerFor(binding: McpRequestBinding, request?: Request) {
-    const instructions = await loadInstructions(deps.database, binding.principal, now);
+    const instructions = await loadInstructions(deps.database, binding.principal);
     return createSumdoorMcpServer({
       descriptors,
       principal: binding.principal,

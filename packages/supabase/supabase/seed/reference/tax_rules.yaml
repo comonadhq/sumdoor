@@ -66,6 +66,15 @@
   effective_to: "2027-01-01"
   source_url: https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html
 
+- code: ca.rrsp
+  country: CA
+  kind: allowance
+  group: ca.rrsp
+  limit_minor: 3539000
+  currency: CAD
+  effective_from: "2027-01-01"
+  source_url: https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html
+
 - code: ca.tfsa
   country: CA
   kind: allowance
@@ -74,6 +83,15 @@
   currency: CAD
   effective_from: "2026-01-01"
   effective_to: "2027-01-01"
+  source_url: https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html
+
+- code: ca.tfsa
+  country: CA
+  kind: allowance
+  group: ca.tfsa
+  limit_minor: 750000
+  currency: CAD
+  effective_from: "2027-01-01"
   source_url: https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html
 
 - code: ca.rrsp.window

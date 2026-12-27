@@ -114,6 +114,46 @@
       "control": "B07-S4-BOUNDARY-PURE",
       "kind": "shared",
       "reason": "The B07/S4 proof links this control. This change does not touch the pure package rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. It stays green with Enrichment mapped."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps the cross-context rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps the cross-context rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. It stays green with Enrichment mapped."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control. It stays green with Enrichment events registered."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control. This change keeps the emission hub rule."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control. This change keeps the emission hub rule."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control. This change keeps the emission hub rule."
     }
   ]
 }

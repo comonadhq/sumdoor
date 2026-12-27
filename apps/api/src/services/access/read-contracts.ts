@@ -1,6 +1,5 @@
-import type { Database } from "@sumdoor/db";
+import { type Database, spaces, users } from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
-import { spaces } from "@sumdoor/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -51,4 +50,13 @@ export async function homeCountry(db: Db, spaceId: string): Promise<string | nul
     .from(spaces)
     .where(eq(spaces.id, spaceId));
   return space?.homeCountry ?? null;
+}
+
+export async function timeZone(db: Db, spaceId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ timezone: users.timezone })
+    .from(users)
+    .innerJoin(spaces, eq(spaces.ownerId, users.id))
+    .where(eq(spaces.id, spaceId));
+  return row?.timezone ?? null;
 }

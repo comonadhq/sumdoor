@@ -18,6 +18,7 @@ const SCHEMA_DIR = join(REPO_ROOT, "packages/db/src/schema");
 const LEDGER_SRC_DIR = join(REPO_ROOT, "packages/ledger/src");
 const CONTEXT_MAP = join(REPO_ROOT, "docs/product/domain/context-map.md");
 const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
+const SERVICES_DIR = join(API_SRC_DIR, "services");
 
 type AstNode = { readonly type?: unknown; readonly [key: string]: unknown };
 
@@ -1497,6 +1498,148 @@ export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] 
   return violations.sort();
 }
 
+export type ServiceContext =
+  "Access" | "Enrichment" | "Ledger" | "Notifications & Audit" | "Platform";
+
+const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map([
+  ["access", "Access"],
+  ["enrichment", "Enrichment"],
+  ["fx", "Ledger"],
+  ["ledger", "Ledger"],
+  ["notifications", "Notifications & Audit"],
+  ["platform", "Platform"],
+]);
+
+// Source: ADR 0005 D1, the job dispatcher.
+const SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS: ReadonlySet<string> = new Set(["jobs"]);
+const SERVICE_CONTRACT_MODULES: ReadonlySet<string> = new Set(["read-contracts", "events"]);
+// Source: DS-284.
+const EMISSION_HUB = "emission";
+
+export type ServiceImport = {
+  readonly file: string;
+  readonly specifier: string | null;
+  readonly fromDirectory: string;
+  readonly target: { readonly directory: string; readonly module: string } | null;
+};
+
+export type ServiceImportVerdict =
+  | { readonly kind: "admitted"; readonly crossing: string | null }
+  | { readonly kind: "breach"; readonly message: string };
+
+function moduleSpecifierNode(node: AstNode): unknown {
+  switch (node.type) {
+    case "ImportDeclaration":
+    case "ExportNamedDeclaration":
+    case "ExportAllDeclaration":
+      return node.source ?? undefined;
+    case "TSImportType":
+    case "ImportExpression":
+      return node.source;
+    case "TSExternalModuleReference":
+      return node.expression;
+    case "CallExpression":
+      return identifierName(node.callee) === "require" && Array.isArray(node.arguments)
+        ? node.arguments[0]
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function serviceTarget(
+  servicesDir: string,
+  filePath: string,
+  specifier: string,
+): ServiceImport["target"] {
+  const path = specifier.startsWith(".")
+    ? relative(servicesDir, resolve(dirname(filePath), specifier))
+    : (/(?:^|\/)services\/(.+)$/.exec(specifier)?.[1] ?? "..");
+  if (path === "" || path.startsWith("..")) return null;
+  const [directory = "", ...rest] = path.replace(/\.(?:[mc]?[jt]s|[jt]sx)$/, "").split("/");
+  return { directory, module: rest.join("/") };
+}
+
+export function collectServiceImports(servicesDir: string): ServiceImport[] {
+  const imports: ServiceImport[] = [];
+  for (const filePath of collectSourceFiles(servicesDir, { includeTests: false })) {
+    const file = relative(servicesDir, filePath);
+    const [fromDirectory = ""] = file.split("/");
+    const parsed = parseModule(filePath, readFileSync(filePath, "utf8"));
+    if (parsed.errors.length > 0) throw new Error(`${file}: failed to parse service file`);
+    walkAst(parsed.program, (node) => {
+      const source = moduleSpecifierNode(node);
+      if (source === undefined) return;
+      const specifier = stringLiteralValue(source);
+      const target = specifier === null ? null : serviceTarget(servicesDir, filePath, specifier);
+      imports.push({ file, specifier, fromDirectory, target });
+    });
+  }
+  return imports;
+}
+
+export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
+  const { file, specifier, fromDirectory, target } = edge;
+  const admitted: ServiceImportVerdict = { kind: "admitted", crossing: null };
+  if (SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS.has(fromDirectory)) return admitted;
+  if (specifier === null) {
+    return { kind: "breach", message: `${file}: a computed import path hides its context` };
+  }
+  if (file === `${EMISSION_HUB}.ts`) {
+    return specifier.startsWith(".") &&
+      target?.module === "events" &&
+      SERVICE_DIRECTORY_CONTEXTS.has(target.directory)
+      ? { kind: "admitted", crossing: `${file} -> ${target.directory}/events` }
+      : {
+          kind: "breach",
+          message: `${file}: "${specifier}" is not the events.ts of a mapped context`,
+        };
+  }
+  if (target === null && specifier.startsWith("@sumdoor/api/")) {
+    return {
+      kind: "breach",
+      message: `${file}: "${specifier}" hides its context behind a package export`,
+    };
+  }
+  if (
+    target === null ||
+    target.directory === fromDirectory ||
+    SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS.has(target.directory)
+  ) {
+    return admitted;
+  }
+  const from = SERVICE_DIRECTORY_CONTEXTS.get(fromDirectory);
+  if (from !== undefined && target.directory === EMISSION_HUB && target.module === "") {
+    return { kind: "admitted", crossing: `${file} -> ${EMISSION_HUB}` };
+  }
+  const to = SERVICE_DIRECTORY_CONTEXTS.get(target.directory);
+  if (from === undefined || to === undefined) {
+    const unmapped = from === undefined ? fromDirectory : target.directory;
+    return { kind: "breach", message: `${file}: services/${unmapped} names no context` };
+  }
+  if (from === to) return admitted;
+  if (SERVICE_CONTRACT_MODULES.has(target.module)) {
+    return { kind: "admitted", crossing: `${file} -> ${target.directory}/${target.module}` };
+  }
+  return {
+    kind: "breach",
+    message: `${file}: ${from} imports "${specifier}" of ${to}, not its read-contracts.ts or events.ts`,
+  };
+}
+
+function crossContextReport(servicesDir: string): {
+  readonly crossings: readonly string[];
+  readonly breaches: readonly string[];
+} {
+  const verdicts = collectServiceImports(servicesDir).map(judgeServiceImport);
+  return {
+    crossings: verdicts.flatMap((v) =>
+      v.kind === "admitted" && v.crossing !== null ? [v.crossing] : [],
+    ),
+    breaches: verdicts.flatMap((v) => (v.kind === "breach" ? [v.message] : [])),
+  };
+}
+
 describe("boundary rules (docs/product/domain/context-map.md §5)", () => {
   test("[control:B07-S4-BOUNDARY-MONEY] money-through-minor-units is green on packages/db/src/schema and reds on planted breaches", () => {
     expect(checkMoneyThroughMinorUnits(SCHEMA_DIR)).toEqual([]);
@@ -2120,5 +2263,175 @@ export const refs = [leak, x, y];`,
 
     const resolved = Bun.resolveSync("@sumdoor/ledger/fingerprint", API_SRC_DIR);
     expect(resolved).toBe(join(LEDGER_SRC_DIR, "fingerprint.ts"));
+  });
+
+  test("[control:B07-S8-CROSS-CONTEXT-TREE] cross-context-via-contracts-only is green on apps/api/src/services, and sees Ledger import the events of Notifications & Audit", () => {
+    const report = crossContextReport(SERVICES_DIR);
+    expect(report.breaches).toEqual([]);
+    expect(report.crossings).toContain("ledger/events.ts -> notifications/events");
+  });
+
+  test("[control:T27-EMISSION-TREE] services/emission.ts imports the events.ts of Access, Ledger and Notifications & Audit, and Access and Platform import it", () => {
+    const { crossings } = crossContextReport(SERVICES_DIR);
+    expect(crossings).toEqual(
+      expect.arrayContaining([
+        "emission.ts -> access/events",
+        "emission.ts -> ledger/events",
+        "emission.ts -> notifications/events",
+        "access/profile.ts -> emission",
+        "platform/audit.ts -> emission",
+      ]),
+    );
+  });
+
+  test("[control:T27-EMISSION-ADMITTED] services/emission.ts imports the events.ts of each mapped context, and each mapped context imports services/emission.ts", () => {
+    const planted = plantFiles("sumdoor-boundary-emission-admitted-", {
+      "emission.ts": `import "./access/events";
+import "./ledger/events.ts";
+export { emit } from "./notifications/events";`,
+      "access/a.ts": `export { emit } from "../emission";`,
+      "platform/b.ts": `export type { DomainEvent } from "../emission.ts";`,
+      "jobs/c.ts": `export { emit } from "../emission";`,
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: [
+        "access/a.ts -> emission",
+        "emission.ts -> access/events",
+        "emission.ts -> ledger/events",
+        "emission.ts -> notifications/events",
+        "platform/b.ts -> emission",
+      ],
+      breaches: [],
+    });
+  });
+
+  test("[control:T27-EMISSION-REFUSED] cross-context-via-contracts-only reds when services/emission.ts imports read-contracts.ts, a service file, services/jobs, an unmapped directory, a file outside services or a computed path", () => {
+    const refused = [
+      "./access/read-contracts",
+      "./access/api-keys",
+      "./access",
+      "./access/internal/events",
+      "./jobs/context",
+      "./jobs/events",
+      "./trips/events",
+      "./events",
+      "../api/roles",
+      "../api/events",
+      "@sumdoor/db/client",
+      "@sumdoor/db/services/access/events",
+      "@sumdoor/api/jobs/fx-daily",
+    ];
+    const planted = plantFiles("sumdoor-boundary-emission-refused-", {
+      "emission.ts": [
+        ...refused.map((specifier) => `import "${specifier}";`),
+        "export const load = (name: string) => import(name);",
+      ].join("\n"),
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: [],
+      breaches: [
+        ...refused.map(
+          (specifier) => `emission.ts: "${specifier}" is not the events.ts of a mapped context`,
+        ),
+        "emission.ts: a computed import path hides its context",
+      ],
+    });
+  });
+
+  test("[control:T27-EMISSION-NARROW] the admission of services/emission.ts opens no other path: a context keeps its contracts rule, and a nested emission.ts, a file under services/emission and an unmapped directory stay red", () => {
+    const planted = plantFiles("sumdoor-boundary-emission-narrow-", {
+      "access/a.ts": `export { emit } from "../notifications/events";
+export { settings } from "../notifications/read-contracts";
+export { registry } from "../notifications/registry";`,
+      "access/emission.ts": `export { audit } from "../platform/audit";`,
+      "ledger/b.ts": `export { emit } from "../emission/registry";`,
+      "trips/c.ts": `export { emit } from "../emission";`,
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: [
+        "access/a.ts -> notifications/events",
+        "access/a.ts -> notifications/read-contracts",
+      ],
+      breaches: [
+        'access/a.ts: Access imports "../notifications/registry" of Notifications & Audit, not its read-contracts.ts or events.ts',
+        'access/emission.ts: Access imports "../platform/audit" of Platform, not its read-contracts.ts or events.ts',
+        "ledger/b.ts: services/emission names no context",
+        "trips/c.ts: services/trips names no context",
+      ],
+    });
+  });
+
+  test("[control:B07-S8-CROSS-CONTEXT-PLANTED] cross-context-via-contracts-only reds on a planted import of services/notifications/registry.ts from services/ledger", () => {
+    const planted = plantFiles("sumdoor-boundary-cross-context-", {
+      "ledger/registry.ts": `import { defaultActivityRegistry } from "../notifications/registry";
+export const registry = defaultActivityRegistry;`,
+      "ledger/ok.ts": `import { emit } from "../notifications/events";
+import { readProfile } from "../access/read-contracts.ts";
+import { runDaily } from "../fx/jobs/daily";
+import type { AmbientJobContext } from "../jobs/context";
+export { asService } from "../../api/roles";
+export const ok: AmbientJobContext | unknown = [emit, readProfile, runDaily];`,
+      "ledger/registry.test.ts": `import { defaultActivityRegistry } from "../notifications/registry";
+void defaultActivityRegistry;`,
+      "jobs/bodies.ts": `import { defaultActivityRegistry } from "../notifications/registry";
+void defaultActivityRegistry;`,
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: ["ledger/ok.ts -> notifications/events", "ledger/ok.ts -> access/read-contracts"],
+      breaches: [
+        'ledger/registry.ts: Ledger imports "../notifications/registry" of Notifications & Audit, not its read-contracts.ts or events.ts',
+      ],
+    });
+  });
+
+  test("[control:B07-S8-CROSS-CONTEXT-FORMS] cross-context-via-contracts-only reds on every import form, a directory import, a nested file with a contract's name, a package export, a computed path and an unmapped directory", () => {
+    const planted = plantFiles("sumdoor-boundary-cross-context-forms-", {
+      "access/a.ts": `export { audit } from "../platform/audit";`,
+      "access/b.ts": `export * from "../platform";`,
+      "access/c.ts": `export type Audit = import("../platform/audit.ts").Audit;`,
+      "access/d.ts": `export const audit = () => import("../platform/audit");`,
+      "access/e.ts": `export const audit = require("../platform/audit");`,
+      "access/f.ts": `import audit = require("../platform/audit");
+export { audit };`,
+      "access/g.ts": `import { runFxDaily } from "@sumdoor/api/jobs/fx-daily";
+import type { Audit } from "@sumdoor/api/services/platform/audit";
+export const run = (audit: Audit) => runFxDaily(audit);`,
+      "access/h.ts": `export { audit } from "../platform/internal/events";`,
+      "access/i.ts": `export const load = (name: string) => import(name);`,
+      "access/j.ts": `export { trip } from "../trips/events";`,
+      "trips/k.ts": `export { audit } from "../platform/events";`,
+    });
+    const breach = (file: string, specifier: string) =>
+      `access/${file}.ts: Access imports "${specifier}" of Platform, not its read-contracts.ts or events.ts`;
+    expect(crossContextReport(planted)).toEqual({
+      crossings: [],
+      breaches: [
+        breach("a", "../platform/audit"),
+        breach("b", "../platform"),
+        breach("c", "../platform/audit.ts"),
+        breach("d", "../platform/audit"),
+        breach("e", "../platform/audit"),
+        breach("f", "../platform/audit"),
+        'access/g.ts: "@sumdoor/api/jobs/fx-daily" hides its context behind a package export',
+        breach("g", "@sumdoor/api/services/platform/audit"),
+        breach("h", "../platform/internal/events"),
+        "access/i.ts: a computed import path hides its context",
+        "access/j.ts: services/trips names no context",
+        "trips/k.ts: services/trips names no context",
+      ],
+    });
+  });
+
+  test("[control:B07-S8-CROSS-CONTEXT-MAP] every mapped service directory exists and names a context of context-map.md §1, and §5 marks the rule active", () => {
+    const mapText = readFileSync(CONTEXT_MAP, "utf8");
+    const directories = readdirSync(SERVICES_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    const listed = [...SERVICE_DIRECTORY_CONTEXTS.keys(), ...SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS];
+    expect(directories).toEqual(expect.arrayContaining(listed));
+    for (const context of SERVICE_DIRECTORY_CONTEXTS.values()) {
+      expect(mapText).toContain(`\n| **${context}** `);
+    }
+    expect(mapText).toMatch(/\| `cross-context-via-contracts-only` \|[^\n]*\| active · B07 \|/);
   });
 });

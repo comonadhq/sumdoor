@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B10/S5 Category Doors, the Confirm token on four Doors, the read contracts, the coverage gate and the Flow type chip",
-  "base": "83bdeb96e8c69c850b343f9e432e589d91124ee6",
+  "base": "74ce266595f92d7ba2ee23ec1c75135ecebd9f85",
   "scope": [
     {
       "path": "formal/b10-category-doors/*",
@@ -40,11 +40,6 @@
       "modelRefs": ["TypeOK"]
     },
     {
-      "path": "apps/api/src/__tests__/activity-wiring.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "apps/api/src/__tests__/bearer.test.ts",
       "obligation": "B10-S5-CONFIRM-DOOR",
       "modelRefs": ["DeleteNeedsToken"]
@@ -60,21 +55,6 @@
       "modelRefs": ["EachCommitIsAudited"]
     },
     {
-      "path": "apps/api/src/__tests__/ladder.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/__tests__/profile.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/api/after-mutation.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "apps/api/src/api/confirm.test.ts",
       "obligation": "B10-S5-CONFIRM-DOOR",
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
@@ -83,11 +63,6 @@
       "path": "apps/api/src/api/confirm.ts",
       "obligation": "B10-S5-CONFIRM-DOOR",
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/api/emit-committed.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
     },
     {
       "path": "apps/api/src/api/errors.ts",
@@ -120,6 +95,11 @@
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
     },
     {
+      "path": "apps/api/src/mcp/guard.ts",
+      "obligation": "B10-S5-CONFIRM-DOOR",
+      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
+    },
+    {
       "path": "apps/api/src/mcp/server.ts",
       "obligation": "B10-S5-CONFIRM-DOOR",
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
@@ -135,39 +115,9 @@
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
     },
     {
-      "path": "apps/api/src/rest/routers/oauth.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
       "path": "apps/api/src/rest/v1.ts",
       "obligation": "B10-S5-CONFIRM-DOOR",
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/access/api-keys.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/access/events.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/access/events.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/access/profile.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
     },
     {
       "path": "apps/api/src/services/access/read-contracts.ts",
@@ -225,37 +175,7 @@
       "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
     },
     {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/context.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "apps/api/src/services/jobs/dispatch.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/platform/audit.ts",
       "obligation": "B10-S5-AUDIT",
       "modelRefs": ["EachCommitIsAudited"]
     },
@@ -276,16 +196,6 @@
     },
     {
       "path": "apps/api/src/trpc/routers/categories.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/developer.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/profile.ts",
       "obligation": "B10-S5-CONFIRM-DOOR",
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
     },
@@ -335,21 +245,6 @@
       "modelRefs": ["TypeOK"]
     },
     {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "bun.lock",
       "obligation": "B10-S5-READ-BACK",
       "modelRefs": ["TypeOK"]
@@ -363,11 +258,6 @@
       "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
       "obligation": "B10-S5-READ-BACK",
       "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
@@ -395,16 +285,6 @@
       "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
     },
     {
-      "path": "docs/product/pending/alex-s0-t27-wire-emit.md",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "docs/product/programme.md",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "formal/b05-mcp/contract.md",
       "obligation": "B10-S5-CONFIRM-DOOR",
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
@@ -416,6 +296,16 @@
     },
     {
       "path": "formal/b07-derived-fingerprint/spec-drift.json",
+      "obligation": "B10-S5-GLOBALS",
+      "modelRefs": ["GlobalsKeepTheirWriters"]
+    },
+    {
+      "path": "formal/b07-invariants-seed/spec-drift.json",
+      "obligation": "B10-S5-GLOBALS",
+      "modelRefs": ["GlobalsKeepTheirWriters"]
+    },
+    {
+      "path": "formal/t27-emission-boundary/spec-drift.json",
       "obligation": "B10-S5-GLOBALS",
       "modelRefs": ["GlobalsKeepTheirWriters"]
     },
@@ -490,31 +380,6 @@
       "modelRefs": ["TypeOK"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261224190000_space_created_activity.sql",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/92_space_created.sql",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/realtime.test.sql",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/spaces.test.sql",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
       "path": "tooling/boundaries.test.ts",
       "obligation": "B10-S5-GLOBALS",
       "modelRefs": ["GlobalsKeepTheirWriters"]
@@ -538,11 +403,6 @@
       "path": "tooling/parity/report.md",
       "obligation": "B10-S5-READ-BACK",
       "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/api/src/mcp/guard.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
     }
   ],
   "domain": {

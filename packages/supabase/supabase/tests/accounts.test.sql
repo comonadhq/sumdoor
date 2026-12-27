@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(57);
+select plan(61);
 
 select has_table('public', 'accounts', 'public.accounts exists');
 select columns_are(
@@ -386,6 +386,24 @@ select lives_ok(
      update public.accounts set name = 'Jobs Acc 2' where id = 'aaaaaaaa-2021-4000-8000-000000000021';
      delete from public.accounts where id = 'aaaaaaaa-2021-4000-8000-000000000021' $$,
   'sumdoor_jobs holds SELECT, INSERT, UPDATE and DELETE on accounts'
+);
+select lives_ok(
+  $$ insert into public.accounts (id, space_id, name, kind, classification, currency)
+     select 'aaaaaaaa-2022-4000-8000-000000000022', space_id, 'Jobs Healing', 'checking', 'asset', 'XXX' from acc_actor where who = 'owner';
+     update public.accounts set currency = 'GBP' where id = 'aaaaaaaa-2022-4000-8000-000000000022' $$,
+  'I12_account_identity_and_currency: sumdoor_jobs changes a currency once from XXX (positive control)'
+);
+select throws_ok(
+  $$ update public.accounts set currency = 'USD' where id = 'aaaaaaaa-2022-4000-8000-000000000022' $$,
+  '23514', null, 'I12_account_identity_and_currency: sumdoor_jobs cannot change a known currency (23514)'
+);
+select throws_ok(
+  $$ update public.accounts set currency = 'XXX' where id = 'aaaaaaaa-2022-4000-8000-000000000022' $$,
+  '23514', null, 'I12_account_identity_and_currency: sumdoor_jobs cannot change a known currency back to XXX (23514)'
+);
+select throws_ok(
+  $$ update public.accounts set id = 'aaaaaaaa-2023-4000-8000-000000000023' where id = 'aaaaaaaa-2011-4000-8000-000000000011' $$,
+  '23503', null, 'I12_account_identity_and_currency: sumdoor_jobs cannot change the id of an Account that has rows (23503)'
 );
 reset role;
 
