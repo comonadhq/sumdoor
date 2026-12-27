@@ -36,6 +36,11 @@ export const exportRouter = router({
       afterMutation(ctx, [
         { event: "export.requested", keyParts: [jobId], payload: { jobId, kind }, undo: null },
       ]);
+      ctx.triggerAfterCommit(
+        "ledger.export",
+        { exportId: jobId },
+        { idempotencyKey: `ledger.export:${jobId}:${kind}` },
+      );
       return { jobId };
     }),
 });
