@@ -138,6 +138,65 @@ const cellOf = (page: Page, text: string, column: string) =>
 const emptyOn = (page: Page, variant: string) =>
   page.locator(`[data-slot="empty-state"][data-variant="${variant}"]`);
 
+async function openFilterList(page: Page, user: { readonly id: string; readonly email: string }) {
+  const fixtures = addFilterFixtures(user.id);
+  await signInWithLink(stack, page, user.email);
+  await page.goto("/transactions");
+  await expect(rowsOn(page)).toHaveCount(3);
+  return fixtures;
+}
+
+type ChipCase = {
+  readonly key: string;
+  readonly url: RegExp;
+  readonly rows: number;
+  readonly apply: () => Promise<void>;
+  readonly verify: () => Promise<void>;
+};
+
+async function checkFilterChips(
+  page: Page,
+  chipCases: readonly [ChipCase, ChipCase, ChipCase],
+): Promise<void> {
+  for (const chipCase of chipCases) {
+    const chip = page.locator(`[data-filter-chip="${chipCase.key}"]`);
+    const expectFiltered = async () => {
+      await expect(page).toHaveURL(chipCase.url);
+      await expect(chip).toBeVisible();
+      await chipCase.verify();
+      await expect(rowsOn(page)).toHaveCount(chipCase.rows);
+    };
+    const expectUnfiltered = async () => {
+      await expect(page).toHaveURL(/\/transactions$/);
+      await expect(chip).toHaveCount(0);
+      await expect(rowsOn(page)).toHaveCount(3);
+    };
+
+    await chipCase.apply();
+    await expectFiltered();
+
+    await page.reload();
+    await expectFiltered();
+
+    await chip.getByRole("button").click();
+    await expectUnfiltered();
+
+    await page.goBack();
+    await expectFiltered();
+
+    if (chipCase.key === "period") {
+      await page.goBack();
+      await expect(page).toHaveURL(OCTOBER_START_ONLY);
+      await expect(chip.filter({ hasText: "From 1 Oct 2026" })).toBeVisible();
+      await expect(chip.filter({ hasText: "1 Oct 2026 to 31 Oct 2026" })).toHaveCount(0);
+      // The chip can change before the router finishes restoring the start date.
+      await page.waitForLoadState("networkidle");
+    }
+    await page.goBack();
+    await expectUnfiltered();
+  }
+}
+
 const shownIds = (page: Page) =>
   rowsOn(page).evaluateAll((rows) => rows.map((row) => row.getAttribute("data-row-id") ?? ""));
 
@@ -692,22 +751,12 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await captureNamed(page, "transactions--as-other");
   });
 
-  test("filter chips narrow the list, survive reload and back button, reuse FlowTypeChip, and show importBatch chip", async ({
+  test("filter chips for account, currency and import batch narrow the list and survive reload and Back", async ({
     page,
     mintedUser,
   }) => {
-    const { gbpAccountId, eurAccountId, tagId, importBatchId } = addFilterFixtures(mintedUser.id);
-    await signInWithLink(stack, page, mintedUser.email);
-    await page.goto("/transactions");
-    await expect(rowsOn(page)).toHaveCount(3);
-
-    const chipCases: readonly {
-      readonly key: string;
-      readonly url: RegExp;
-      readonly rows: number;
-      readonly apply: () => Promise<void>;
-      readonly verify: () => Promise<void>;
-    }[] = [
+    const { gbpAccountId, eurAccountId, importBatchId } = await openFilterList(page, mintedUser);
+    await checkFilterChips(page, [
       {
         key: "account",
         url: new RegExp(`account=${gbpAccountId}`),
@@ -735,18 +784,46 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         },
       },
       {
-        key: "status",
-        url: /status=pending/,
+        key: "import_batch",
+        url: new RegExp(`importBatch=${importBatchId}`),
         rows: 1,
         apply: async () => {
-          await page.locator('[data-filter-trigger="status"]').click();
-          await page.getByRole("checkbox", { name: "Pending" }).click();
-          await page.keyboard.press("Escape");
+          await page.goto(`/transactions?importBatch=${importBatchId}`);
         },
         verify: async () => {
-          await expect(page.locator('[data-filter-chip="status"]')).toContainText("Pending");
+          await expect(page.locator('[data-filter-chip="import_batch"]')).toContainText(
+            "From one import",
+          );
+          await expect(rowOf(page, "BATCHED GROCERY")).toBeVisible();
         },
       },
+    ]);
+
+    // Import batch chip combined with another filter carries importBatchId in transactions.list
+    let listRequestUrl = "";
+    page.on("request", (request) => {
+      if (LIST_DOOR.test(request.url())) listRequestUrl = request.url();
+    });
+    await page.goto(`/transactions?importBatch=${importBatchId}&account=${eurAccountId}`);
+    await expect(page.locator('[data-filter-chip="import_batch"]')).toContainText(
+      "From one import",
+    );
+    await expect(emptyOn(page, "no_match")).toBeVisible();
+    await page.locator('[data-filter-chip="account"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "BATCHED GROCERY")).toBeVisible();
+    expect(decodeURIComponent(listRequestUrl)).toContain(importBatchId);
+    await page.locator('[data-filter-chip="import_batch"]').getByRole("button").click();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(rowsOn(page)).toHaveCount(3);
+  });
+
+  test("filter chips for kind, Flow type and Tag narrow the list and survive reload and Back", async ({
+    page,
+    mintedUser,
+  }) => {
+    const { tagId } = await openFilterList(page, mintedUser);
+    await checkFilterChips(page, [
       {
         key: "kind",
         url: /kind=adjustment/,
@@ -788,6 +865,28 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
           await expect(page.locator('[data-filter-chip="tag"]')).toContainText("Autumn trip");
         },
       },
+    ]);
+  });
+
+  test("filter chips for status, synthetic and period narrow the list and survive reload and Back", async ({
+    page,
+    mintedUser,
+  }) => {
+    await openFilterList(page, mintedUser);
+    await checkFilterChips(page, [
+      {
+        key: "status",
+        url: /status=pending/,
+        rows: 1,
+        apply: async () => {
+          await page.locator('[data-filter-trigger="status"]').click();
+          await page.getByRole("checkbox", { name: "Pending" }).click();
+          await page.keyboard.press("Escape");
+        },
+        verify: async () => {
+          await expect(page.locator('[data-filter-chip="status"]')).toContainText("Pending");
+        },
+      },
       {
         key: "synthetic",
         url: /synthetic=true/,
@@ -802,20 +901,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
             "Added by Sumdoor",
           );
           await expect(rowOf(page, "SYNTHETIC FEE")).toBeVisible();
-        },
-      },
-      {
-        key: "import_batch",
-        url: new RegExp(`importBatch=${importBatchId}`),
-        rows: 1,
-        apply: async () => {
-          await page.goto(`/transactions?importBatch=${importBatchId}`);
-        },
-        verify: async () => {
-          await expect(page.locator('[data-filter-chip="import_batch"]')).toContainText(
-            "From one import",
-          );
-          await expect(rowOf(page, "BATCHED GROCERY")).toBeVisible();
         },
       },
       {
@@ -835,66 +920,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
           );
         },
       },
-    ];
-
-    expect(chipCases).toHaveLength(9);
-
-    for (const chipCase of chipCases) {
-      const chip = page.locator(`[data-filter-chip="${chipCase.key}"]`);
-      await chipCase.apply();
-      await expect(page).toHaveURL(chipCase.url);
-      await expect(chip).toBeVisible();
-      await chipCase.verify();
-      await expect(rowsOn(page)).toHaveCount(chipCase.rows);
-
-      await page.reload();
-      await expect(page).toHaveURL(chipCase.url);
-      await expect(chip).toBeVisible();
-      await chipCase.verify();
-      await expect(rowsOn(page)).toHaveCount(chipCase.rows);
-
-      await chip.getByRole("button").click();
-      await expect(page).toHaveURL(/\/transactions$/);
-      await expect(chip).toHaveCount(0);
-      await expect(rowsOn(page)).toHaveCount(3);
-
-      await page.goBack();
-      await expect(page).toHaveURL(chipCase.url);
-      await expect(chip).toBeVisible();
-      await chipCase.verify();
-      await expect(rowsOn(page)).toHaveCount(chipCase.rows);
-
-      if (chipCase.key === "period") {
-        await page.goBack();
-        await expect(page).toHaveURL(OCTOBER_START_ONLY);
-        await expect(chip.filter({ hasText: "From 1 Oct 2026" })).toBeVisible();
-        await expect(chip.filter({ hasText: "1 Oct 2026 to 31 Oct 2026" })).toHaveCount(0);
-        // The chip can change before the router finishes restoring the start date.
-        await page.waitForLoadState("networkidle");
-      }
-      await page.goBack();
-      await expect(page).toHaveURL(/\/transactions$/);
-      await expect(chip).toHaveCount(0);
-      await expect(rowsOn(page)).toHaveCount(3);
-    }
-
-    // Import batch chip combined with another filter carries importBatchId in transactions.list
-    let listRequestUrl = "";
-    page.on("request", (request) => {
-      if (LIST_DOOR.test(request.url())) listRequestUrl = request.url();
-    });
-    await page.goto(`/transactions?importBatch=${importBatchId}&account=${eurAccountId}`);
-    await expect(page.locator('[data-filter-chip="import_batch"]')).toContainText(
-      "From one import",
-    );
-    await expect(emptyOn(page, "no_match")).toBeVisible();
-    await page.locator('[data-filter-chip="account"]').getByRole("button").click();
-    await expect(rowsOn(page)).toHaveCount(1);
-    await expect(rowOf(page, "BATCHED GROCERY")).toBeVisible();
-    expect(decodeURIComponent(listRequestUrl)).toContain(importBatchId);
-    await page.locator('[data-filter-chip="import_batch"]').getByRole("button").click();
-    await expect(page).toHaveURL(/\/transactions$/);
-    await expect(rowsOn(page)).toHaveCount(3);
+    ]);
   });
 
   test("an Account without history_complete_from shows the undated partial banner", async ({
