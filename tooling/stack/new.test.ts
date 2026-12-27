@@ -12,7 +12,17 @@ import { join } from "node:path";
 
 import { parseDownArgs } from "./down";
 import { encryptionKeys, maskedEnv, type StackRepo, stackRepo } from "./fixture";
-import { type Lane, LANE_PORTS, type StackBases } from "./lanes";
+import {
+  appBlock,
+  blockPorts,
+  type Lane,
+  LANE_PORTS,
+  LANES,
+  overlaps,
+  reservedBlocks,
+  type StackBases,
+  supabaseBlock,
+} from "./lanes";
 import { parseArgs, refusals, resolveBases, type Situation } from "./new";
 
 const NEW = join(import.meta.dir, "new.ts");
@@ -268,7 +278,18 @@ describe("refusals", () => {
   }
 });
 
-const FREE = ["c", "--base", "59920", "--app-base", "3590"];
+const SUPABASE_BASE = 29920;
+const APP_BASE = 3590;
+const FREE = ["c", "--base", String(SUPABASE_BASE), "--app-base", String(APP_BASE)];
+
+test("stack:new test ports stay below the Linux ephemeral range and outside reserved blocks", () => {
+  const reserved = LANES.flatMap(reservedBlocks);
+  for (const block of [supabaseBlock(SUPABASE_BASE), appBlock(APP_BASE)]) {
+    for (const port of blockPorts(block)) expect(port).toBeLessThan(32768);
+    expect(reserved.filter((other) => overlaps(block, other.block))).toEqual([]);
+  }
+});
+
 const LINKS = ["migrations", "schemas", "seed", "seed.sql", "tests"];
 
 function copiedTemplates(stack: string): string[] | "a link" {
@@ -279,7 +300,7 @@ function copiedTemplates(stack: string): string[] | "a link" {
 const LANE_ENV = [
   "SUMDOOR_STACK_LANE=c",
   "PORT=3592",
-  "DATABASE_URL=postgresql://sumdoor_api:sumdoor_api@127.0.0.1:59922/postgres",
+  "DATABASE_URL=postgresql://sumdoor_api:sumdoor_api@127.0.0.1:29922/postgres",
   "SUMDOOR_CORS_ORIGINS=http://localhost:3591",
   "SUMDOOR_TODAY=2026-10-31",
   "SUMDOOR_WEBSITE_PORT=3590",
@@ -295,12 +316,14 @@ const PORT_MAP = [
   "  dashboard  http://localhost:3591",
   "  api        http://localhost:3592",
   "  docs       http://localhost:3593",
-  "  supabase   http://127.0.0.1:59921",
-  "  db         127.0.0.1:59922",
-  "  studio     http://127.0.0.1:59923",
-  "  mailpit    http://127.0.0.1:59924",
+  "  supabase   http://127.0.0.1:29921",
+  "  db         127.0.0.1:29922",
+  "  studio     http://127.0.0.1:29923",
+  "  mailpit    http://127.0.0.1:29924",
   "",
 ].join("\n");
+
+const RENDERED = { exitCode: 0, stdout: PORT_MAP, stderr: "" };
 
 describe("bun run stack:new", () => {
   let repo: StackRepo;
@@ -313,7 +336,7 @@ describe("bun run stack:new", () => {
 
   test("[control:LANE-RENDER] --no-start renders the lane config, its links and .env, and starts nothing", () => {
     const run = stackNew([...FREE, "--no-start"]);
-    expect(run).toEqual({ exitCode: 0, stdout: PORT_MAP, stderr: "" });
+    expect(run).toEqual(RENDERED);
     const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
     expect(readdirSync(stack).sort()).toEqual(["config.toml", ...LINKS, "templates"].sort());
     for (const name of LINKS) {
@@ -323,7 +346,7 @@ describe("bun run stack:new", () => {
     const config = Bun.TOML.parse(readFileSync(join(stack, "config.toml"), "utf8"));
     expect(config).toMatchObject({
       project_id: "sumdoor-c",
-      db: { port: 59922, shadow_port: 59920 },
+      db: { port: 29922, shadow_port: 29920 },
     });
     expect(maskedEnv(join(repo.root, ".env"))).toBe(LANE_ENV);
     for (const dir of ["apps/api", "apps/dashboard", "packages/db"]) {
@@ -334,7 +357,7 @@ describe("bun run stack:new", () => {
 
   test("starts, writes the minted keys, migrates and seeds, every call on the lane's workdir", () => {
     const run = stackNew(FREE);
-    expect(run.exitCode).toBe(0);
+    expect(run).toEqual({ exitCode: 0, stdout: PORT_MAP, stderr: expect.any(String) });
     const pkg = `${repo.root}/packages/supabase`;
     expect(repo.calls()).toEqual([
       `${pkg}|start --workdir .stack/c`,
@@ -350,19 +373,21 @@ describe("bun run stack:new", () => {
         "seed/screenshots.sql",
       ].map(
         (file) =>
-          `psql|postgresql://postgres:postgres@127.0.0.1:59922/postgres -X -q -v ON_ERROR_STOP=1 -f .stack/c/supabase/${file}`,
+          `psql|postgresql://postgres:postgres@127.0.0.1:29922/postgres -X -q -v ON_ERROR_STOP=1 -f .stack/c/supabase/${file}`,
       ),
     ]);
     expect(maskedEnv(join(repo.root, ".env"))).toBe(
-      `${LANE_ENV}SUPABASE_URL=http://127.0.0.1:59921\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:59921\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture\nSUPABASE_SECRET_KEY=sb_secret_fixture\n`,
+      `${LANE_ENV}SUPABASE_URL=http://127.0.0.1:29921\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:29921\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture\nSUPABASE_SECRET_KEY=sb_secret_fixture\n`,
     );
-    expect(run.stdout.endsWith(PORT_MAP)).toBe(true);
   });
 
   test("stops at the first failed step and names it", () => {
     const run = repo.bun(["--no-env-file", NEW, ...FREE], { FAKE_EXIT: "1" });
-    expect(run.exitCode).toBe(1);
-    expect(run.stderr).toBe("stack:new: supabase start --workdir .stack/c exited 1\n");
+    expect(run).toEqual({
+      exitCode: 1,
+      stdout: "",
+      stderr: "stack:new: supabase start --workdir .stack/c exited 1\n",
+    });
     expect(repo.calls()).toEqual([`${repo.root}/packages/supabase|start --workdir .stack/c`]);
   });
 
@@ -381,7 +406,7 @@ describe("bun run stack:new", () => {
 
   test("--force moves the existing .env aside and renders a new one", () => {
     writeFileSync(join(repo.root, ".env"), "OLD=1\n");
-    expect(stackNew([...FREE, "--no-start", "--force"]).exitCode).toBe(0);
+    expect(stackNew([...FREE, "--no-start", "--force"])).toEqual(RENDERED);
     const backups = readdirSync(repo.root).filter((name) => name.startsWith(".env.bak-"));
     expect(backups).toHaveLength(1);
     expect(backups[0]).toMatch(/^\.env\.bak-\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
@@ -390,12 +415,8 @@ describe("bun run stack:new", () => {
   });
 
   test("[control:LANE-RERENDER] --force renders a lane again with a new encryption key and keeps one link of each", () => {
-    expect(stackNew([...FREE, "--no-start"]).exitCode).toBe(0);
-    expect(stackNew([...FREE, "--no-start", "--force"])).toEqual({
-      exitCode: 0,
-      stdout: PORT_MAP,
-      stderr: "",
-    });
+    expect(stackNew([...FREE, "--no-start"])).toEqual(RENDERED);
+    expect(stackNew([...FREE, "--no-start", "--force"])).toEqual(RENDERED);
     expect(readdirSync(join(repo.root, "apps/api")).sort()).toEqual([".env", "package.json"]);
     expect(readlinkSync(join(repo.root, "apps/api/.env"))).toBe("../../.env");
     const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
@@ -425,7 +446,7 @@ describe("bun run stack:new", () => {
       ].join("\n"),
     });
     expect(repo.tree()).toEqual(before);
-    expect(stackNew([...FREE, "--no-start", "--force"]).exitCode).toBe(0);
+    expect(stackNew([...FREE, "--no-start", "--force"])).toEqual(RENDERED);
     const left = (dir: string) =>
       readdirSync(join(repo.root, dir))
         .filter((name) => name.startsWith(".env"))
@@ -451,8 +472,8 @@ describe("bun run stack:new", () => {
   });
 
   test.each([
-    ["IPv4", "127.0.0.1", 59925],
-    ["IPv6 only", "::1", 59926],
+    ["IPv4", "127.0.0.1", 29925],
+    ["IPv6 only", "::1", 29926],
   ])("refuses a port listening on %s loopback, with or without --force", (_, hostname, port) => {
     const listener = Bun.listen({ hostname, port, socket: { data() {} } });
     try {
@@ -510,8 +531,8 @@ describe("bun run seed and bun run reset", () => {
   });
 
   test("seed refuses a supabase status with no DB_URL, and runs no psql", () => {
-    expect(repo.bun(["--no-env-file", NEW, ...FREE, "--no-start"]).exitCode).toBe(0);
-    writeFileSync(join(repo.root, "status.env"), 'API_URL="http://127.0.0.1:59921"\n');
+    expect(repo.bun(["--no-env-file", NEW, ...FREE, "--no-start"])).toEqual(RENDERED);
+    writeFileSync(join(repo.root, "status.env"), 'API_URL="http://127.0.0.1:29921"\n');
     expect(repo.bun(["run", "seed"])).toMatchObject({
       exitCode: 1,
       stderr: expect.stringContaining("seed: supabase status printed no DB_URL\n"),
@@ -522,7 +543,7 @@ describe("bun run seed and bun run reset", () => {
   });
 
   test("seed refuses a lane config that names no seed files, and runs no psql", () => {
-    expect(repo.bun(["--no-env-file", NEW, ...FREE, "--no-start"]).exitCode).toBe(0);
+    expect(repo.bun(["--no-env-file", NEW, ...FREE, "--no-start"])).toEqual(RENDERED);
     const config = join(repo.root, "packages/supabase/.stack/c/supabase/config.toml");
     const text = readFileSync(config, "utf8");
     const seedPaths = /^sql_paths = .*\n/m;
@@ -540,7 +561,7 @@ describe("bun run seed and bun run reset", () => {
   });
 
   test("reset recreates the lane's database on its own workdir", () => {
-    expect(repo.bun(["--no-env-file", NEW, ...FREE, "--no-start"]).exitCode).toBe(0);
+    expect(repo.bun(["--no-env-file", NEW, ...FREE, "--no-start"])).toEqual(RENDERED);
     expect(repo.bun(["run", "reset"]).exitCode).toBe(0);
     expect(repo.calls()).toEqual([
       `${repo.root}/packages/supabase|db reset --local --workdir .stack/c`,

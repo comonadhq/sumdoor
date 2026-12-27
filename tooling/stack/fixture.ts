@@ -17,11 +17,11 @@ import { dirname, join, relative, resolve } from "node:path";
 const REPO = resolve(import.meta.dir, "../..");
 
 export const STATUS_ENV = [
-  'API_URL="http://127.0.0.1:59921"',
-  'DB_URL="postgresql://postgres:postgres@127.0.0.1:59922/postgres"',
+  'API_URL="http://127.0.0.1:29921"',
+  'DB_URL="postgresql://postgres:postgres@127.0.0.1:29922/postgres"',
   'PUBLISHABLE_KEY="sb_publishable_fixture"',
   'SECRET_KEY="sb_secret_fixture"',
-  'STUDIO_URL="http://127.0.0.1:59923"',
+  'STUDIO_URL="http://127.0.0.1:29923"',
   "",
 ].join("\n");
 
