@@ -13,7 +13,10 @@ import { useTranslations } from "next-intl";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
 
 import {
+  FIRST_LEDGER_DATE,
   isFiltered,
+  isLedgerDate,
+  LAST_LEDGER_DATE,
   NO_FILTERS,
   searchTextOf,
   TRANSACTION_FLOW_TYPE_VALUES,
@@ -245,6 +248,67 @@ function removeValue<T extends string>(current: readonly T[] | null, value: T): 
   return next.length === 0 ? null : next;
 }
 
+export type PeriodDraft = {
+  readonly from: string;
+  readonly to: string;
+};
+
+export type PeriodPatch = {
+  readonly from?: string | null;
+  readonly to?: string | null;
+};
+
+export function sanitizePeriod(
+  from: string | null,
+  to: string | null,
+): { readonly from: string | null; readonly to: string | null } {
+  const validFrom = from !== null && isLedgerDate(from) ? from : null;
+  const validTo = to !== null && isLedgerDate(to) ? to : null;
+  const inverted = validFrom !== null && validTo !== null && validFrom > validTo;
+  return {
+    from: inverted ? null : validFrom,
+    to: inverted ? null : validTo,
+  };
+}
+
+export function applyPeriodInputChange(
+  draft: PeriodDraft,
+  committed: { readonly from: string | null; readonly to: string | null },
+  field: "from" | "to",
+  rawValue: string,
+): { readonly draft: PeriodDraft; readonly patch: PeriodPatch | null } {
+  const nextDraft: PeriodDraft =
+    field === "from" ? { ...draft, from: rawValue } : { ...draft, to: rawValue };
+
+  if (rawValue === "") {
+    if (field === "from") {
+      return {
+        draft: nextDraft,
+        patch: committed.from === null ? null : { from: null, to: committed.to },
+      };
+    }
+    return {
+      draft: nextDraft,
+      patch: committed.to === null ? null : { from: committed.from, to: null },
+    };
+  }
+
+  if (!isLedgerDate(rawValue)) {
+    return { draft: nextDraft, patch: null };
+  }
+
+  if (field === "from") {
+    return {
+      draft: nextDraft,
+      patch: committed.from === rawValue ? null : { from: rawValue, to: committed.to },
+    };
+  }
+  return {
+    draft: nextDraft,
+    patch: committed.to === rawValue ? null : { from: committed.from, to: rawValue },
+  };
+}
+
 export function PeriodPopover({
   from,
   to,
@@ -259,10 +323,39 @@ export function PeriodPopover({
   const t = useTranslations("ledger.transactions.filter");
   const fromId = useId();
   const toId = useId();
-  const inverted = from !== null && to !== null && from > to;
-  const effectiveFrom = inverted ? null : from;
-  const effectiveTo = inverted ? null : to;
-  const activeCount = effectiveFrom !== null || effectiveTo !== null ? 1 : 0;
+  const committed = sanitizePeriod(from, to);
+  const activeCount = committed.from !== null || committed.to !== null ? 1 : 0;
+  const periodKey = `${committed.from ?? ""}..${committed.to ?? ""}`;
+  const [draftState, setDraftState] = useState<{
+    readonly key: string;
+    readonly draft: PeriodDraft;
+  }>(() => ({
+    key: periodKey,
+    draft: { from: committed.from ?? "", to: committed.to ?? "" },
+  }));
+  const draft: PeriodDraft =
+    draftState.key === periodKey
+      ? draftState.draft
+      : { from: committed.from ?? "", to: committed.to ?? "" };
+
+  const handleDateChange = (field: "from" | "to", rawValue: string) => {
+    const { draft: nextDraft, patch } = applyPeriodInputChange(draft, committed, field, rawValue);
+    setDraftState({ key: periodKey, draft: nextDraft });
+    if (patch !== null) onChange(patch);
+  };
+
+  const handleDateBlur = (field: "from" | "to") => {
+    const value = draft[field];
+    if (value !== "" && !isLedgerDate(value)) {
+      setDraftState({
+        key: periodKey,
+        draft: {
+          ...draft,
+          [field]: (field === "from" ? committed.from : committed.to) ?? "",
+        },
+      });
+    }
+  };
 
   return (
     <FilterMenu filterKey="period" title={t("period")} count={activeCount} open={open}>
@@ -274,8 +367,11 @@ export function PeriodPopover({
           <Input
             id={fromId}
             type="date"
-            value={effectiveFrom ?? ""}
-            onChange={(event) => onChange({ from: event.target.value || null, to: effectiveTo })}
+            min={FIRST_LEDGER_DATE}
+            max={LAST_LEDGER_DATE}
+            value={draft.from}
+            onChange={(event) => handleDateChange("from", event.target.value)}
+            onBlur={() => handleDateBlur("from")}
           />
         </div>
         <div className="space-y-1">
@@ -285,8 +381,11 @@ export function PeriodPopover({
           <Input
             id={toId}
             type="date"
-            value={effectiveTo ?? ""}
-            onChange={(event) => onChange({ from: effectiveFrom, to: event.target.value || null })}
+            min={FIRST_LEDGER_DATE}
+            max={LAST_LEDGER_DATE}
+            value={draft.to}
+            onChange={(event) => handleDateChange("to", event.target.value)}
+            onBlur={() => handleDateBlur("to")}
           />
         </div>
         {activeCount > 0 ? (
@@ -295,7 +394,10 @@ export function PeriodPopover({
             variant="ghost"
             size="sm"
             className="w-full justify-start"
-            onClick={() => onChange({ from: null, to: null })}
+            onClick={() => {
+              setDraftState({ key: periodKey, draft: { from: "", to: "" } });
+              onChange({ from: null, to: null });
+            }}
           >
             {t("clearPeriod")}
           </Button>

@@ -84,3 +84,18 @@ test("URL array filters deduplicate before capping at 200 values to match the sc
   const dedupedFirst = queryOf(`tag=${repeatedThenUnique.join(",")}`);
   expect(dedupedFirst.tagId).toEqual([makeId(1), makeId(2), makeId(3)]);
 });
+
+test("out-of-range URL dates before 1900-01-01 or after 9999-12-31 leave the query", () => {
+  for (const partial of ["0002-10-01", "0020-10-01", "0202-10-01", "1899-12-31", "10000-01-01"]) {
+    expect(JSON.stringify(queryOf(`from=${partial}`))).toBe("{}");
+    expect(JSON.stringify(queryOf(`to=${partial}`))).toBe("{}");
+  }
+  expect(queryOf("from=1900-01-01&to=9999-12-31")).toMatchObject({
+    dateFrom: "1900-01-01",
+    dateTo: "9999-12-31",
+  });
+  expect(queryOf("from=2026-10-01")).toMatchObject({
+    dateFrom: "2026-10-01",
+    dateTo: undefined,
+  });
+});

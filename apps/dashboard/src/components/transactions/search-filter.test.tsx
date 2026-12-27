@@ -12,7 +12,12 @@ import { TRPCProvider } from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
 import { TRANSACTION_PLACES } from "./registry";
-import { createSearchCommitter, PeriodPopover, SearchFilter } from "./search-filter";
+import {
+  applyPeriodInputChange,
+  createSearchCommitter,
+  PeriodPopover,
+  SearchFilter,
+} from "./search-filter";
 
 const load = createLoader(TRANSACTIONS_PARAMS);
 
@@ -88,6 +93,70 @@ describe("PeriodPopover inverted period", () => {
     expect(
       [...validHtml.matchAll(/<input[^>]*type="date"[^>]*value="([^"]*)"/g)].map((m) => m[1]),
     ).toEqual(["2026-10-01", "2026-10-31"]);
+  });
+
+  test("drops partial and out-of-range dates from PeriodPopover and SearchFilter", () => {
+    for (const partial of ["0002-10-01", "0020-10-01", "0202-10-01", "1899-12-31"]) {
+      const filterHtml = renderSearchFilter(`?from=${partial}`);
+      expect(filterHtml).not.toContain('data-filter-chip="period"');
+      const popoverHtml = renderOpenPeriodPopover(partial, null);
+      expect(popoverHtml).not.toContain(">1<");
+      expect(popoverHtml).not.toContain(partial);
+      expect(
+        [...popoverHtml.matchAll(/<input[^>]*type="date"[^>]*value="([^"]*)"/g)].map((m) => m[1]),
+      ).toEqual(["", ""]);
+    }
+  });
+
+  test("holds partial year keystrokes in local draft and commits only valid ledger dates or empty clear", () => {
+    const patches: { from?: string | null; to?: string | null }[] = [];
+    let draft = { from: "", to: "" };
+    let committed: { from: string | null; to: string | null } = { from: null, to: null };
+
+    const typeInto = (field: "from" | "to", value: string) => {
+      const next = applyPeriodInputChange(draft, committed, field, value);
+      draft = next.draft;
+      if (next.patch !== null) {
+        patches.push(next.patch);
+        committed = {
+          from: next.patch.from === undefined ? committed.from : next.patch.from,
+          to: next.patch.to === undefined ? committed.to : next.patch.to,
+        };
+      }
+    };
+
+    for (const partial of ["0002-10-01", "0020-10-01", "0202-10-01", "1899-12-31", "10000-01-01"]) {
+      typeInto("from", partial);
+      expect(draft.from).toBe(partial);
+      expect(patches).toEqual([]);
+    }
+
+    typeInto("from", "2026-10-01");
+    expect(draft.from).toBe("2026-10-01");
+    expect(patches).toEqual([{ from: "2026-10-01", to: null }]);
+
+    for (const partial of ["0002-10-31", "0020-10-31", "0202-10-31", "2026-02-30"]) {
+      typeInto("to", partial);
+      expect(draft.to).toBe(partial);
+      expect(patches).toHaveLength(1);
+    }
+
+    typeInto("to", "2026-10-31");
+    expect(patches).toEqual([
+      { from: "2026-10-01", to: null },
+      { from: "2026-10-01", to: "2026-10-31" },
+    ]);
+
+    typeInto("from", "");
+    expect(patches).toEqual([
+      { from: "2026-10-01", to: null },
+      { from: "2026-10-01", to: "2026-10-31" },
+      { from: null, to: "2026-10-31" },
+    ]);
+
+    typeInto("from", "1900-01-01");
+    typeInto("to", "9999-12-31");
+    expect(committed).toEqual({ from: "1900-01-01", to: "9999-12-31" });
   });
 });
 

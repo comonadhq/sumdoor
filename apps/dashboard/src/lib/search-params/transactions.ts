@@ -54,8 +54,19 @@ const parsedWith = (schema: z.ZodType<string>) =>
     serialize: (value: string) => value,
   });
 
+export const FIRST_LEDGER_DATE = "1900-01-01";
+export const LAST_LEDGER_DATE = "9999-12-31";
+
+const LEDGER_DATE = z.iso
+  .date()
+  .refine((date) => date >= FIRST_LEDGER_DATE && date <= LAST_LEDGER_DATE);
+
+export function isLedgerDate(value: string): boolean {
+  return LEDGER_DATE.safeParse(value).success;
+}
+
 const ID = parsedWith(z.guid());
-const DAY = parsedWith(z.iso.date());
+const DAY = parsedWith(LEDGER_DATE);
 const CURRENCY = parsedWith(z.string().regex(/^[A-Z]{3}$/));
 const STRICT_BOOLEAN = createParser({
   parse: (value) => (value === "true" ? true : value === "false" ? false : null),
