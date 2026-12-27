@@ -1,5 +1,5 @@
 import { deriveFlowType } from "@sumdoor/categories";
-import { type AccountRow, listAccounts } from "@sumdoor/db/queries/accounts";
+import { type AccountRow, getAccountById, listAccounts } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
 import {
@@ -7,10 +7,13 @@ import {
   findOrCreateTagByName,
   findTagsByNames,
   removeTransactionTags,
+  setTransactionTags,
   TAGS_LIST_MAX_LIMIT,
   uniqueTagNamesToAdd,
 } from "@sumdoor/db/queries/tags";
 import {
+  getTransactionById,
+  getTransactionSpaceId,
   listTransactions,
   lockVisibleTransactionsByIds,
   removeTransactions,
@@ -22,6 +25,7 @@ import {
   updateTransactions,
 } from "@sumdoor/db/queries/transactions";
 import {
+  ATTACHMENT_KINDS,
   CATEGORY_COLOURS,
   FLOW_TYPES,
   type FlowType,
@@ -56,6 +60,7 @@ const TRANSACTION = z.object({
   status: z.enum(TRANSACTION_STATUSES),
   kind: z.enum(TRANSACTION_KINDS),
   flowType: z.enum(FLOW_TYPES),
+  lockedFields: z.array(z.string()),
   category: z
     .object({
       id: z.guid(),
@@ -78,6 +83,42 @@ const TRANSACTION = z.object({
 });
 
 type Transaction = z.output<typeof TRANSACTION>;
+
+export const TRANSACTION_DETAIL = TRANSACTION.extend({
+  flowTypeOverride: z.enum(FLOW_TYPES).nullable(),
+  notes: z.string().nullable(),
+  splitsStale: z.boolean(),
+  splits: z.array(
+    MONEY.extend({
+      id: z.guid(),
+      categoryId: z.guid().nullable(),
+      flowType: z.enum(FLOW_TYPES).nullable(),
+      note: z.string().nullable(),
+    }),
+  ),
+  tags: z.array(z.object({ id: z.guid(), name: z.string() })),
+  attachments: z.array(
+    z.object({ id: z.guid(), name: z.string(), kind: z.enum(ATTACHMENT_KINDS) }),
+  ),
+});
+
+export const TRANSACTIONS_GET = z.strictObject({ id: z.guid() });
+const EDITS = z.strictObject({
+  categoryId: z.guid().nullable().optional(),
+  flowTypeOverride: z.enum(FLOW_TYPES).nullable().optional(),
+  tags: z.array(LEDGER_NAME).max(TAGS_LIST_MAX_LIMIT).optional(),
+  notes: z
+    .string()
+    .refine((text) => !text.includes("\u0000") && !/\p{Cs}/u.test(text), {
+      error: "notes must be valid text",
+    })
+    .nullable()
+    .optional(),
+});
+export const TRANSACTIONS_UPDATE = TRANSACTIONS_GET.extend(EDITS.shape).refine(
+  (input) => EDITS.keyof().options.some((field) => input[field] !== undefined),
+  { error: "name at least one of categoryId, flowTypeOverride, tags, notes" },
+);
 
 const PAGE = z.object({ items: z.array(TRANSACTION), nextCursor: z.string().nullable() });
 
@@ -239,6 +280,7 @@ function transactionOf(
     status: row.status,
     kind: row.kind,
     flowType: row.flowType,
+    lockedFields: row.lockedFields,
     category:
       category === undefined
         ? null
@@ -407,6 +449,141 @@ function uniqueNormalizedIds(ids: readonly string[]): readonly [string, ...strin
   return [first, ...rest];
 }
 
+export function spaceOfTransaction(db: Db, { id }: z.output<typeof TRANSACTIONS_GET>) {
+  return getTransactionSpaceId(db, id);
+}
+
+export async function getTransaction(
+  db: Db,
+  spaceId: string,
+  id: string,
+): Promise<z.output<typeof TRANSACTION_DETAIL> | null> {
+  const row = await getTransactionById(db, spaceId, id);
+  if (row === null) return null;
+  const account = await getAccountById(db, spaceId, row.accountId);
+  if (account === null) throw new Error(`transaction ${row.id}: no Account`);
+  const [category] =
+    row.categoryId === null ? [] : await categoriesByIds(db, spaceId, [row.categoryId]);
+  return {
+    ...transactionOf(row, account.name, category),
+    flowTypeOverride: row.flowTypeOverride,
+    notes: row.notes,
+    splitsStale: row.splitsStale,
+    splits: row.splits.map(({ id, amountMinor, currency, categoryId, flowType, note }) => ({
+      id,
+      amountMinor,
+      currency,
+      categoryId,
+      flowType,
+      note,
+    })),
+    tags: row.tags.map(({ id, name }) => ({ id, name })),
+    attachments: row.attachments.map(({ id, path, kind }) => ({
+      id,
+      name: path.slice(path.lastIndexOf("/") + 1),
+      kind,
+    })),
+  };
+}
+
+function derivedFlow(
+  row: TransactionRow,
+  categoryFlowTypeDefault: ResolvedCategory["flowTypeDefault"],
+) {
+  return deriveFlowType({
+    flowTypeOverride: row.flowTypeOverride,
+    kind: row.kind,
+    providerCategory: row.providerCategory,
+    providerMode: row.providerMode,
+    series: null,
+    categoryFlowTypeDefault,
+    amountMinor: row.amountMinor ?? 0,
+  });
+}
+
+async function ensureTags(
+  db: Db,
+  spaceId: string,
+  names: readonly string[],
+  events: DomainEvent[],
+) {
+  const ids: string[] = [];
+  for (const name of names) {
+    const result = await findOrCreateTagByName(db, spaceId, name);
+    events.push(...result.events);
+    ids.push(result.tag.id);
+  }
+  return ids;
+}
+
+function unchangedEvent({ id, lockedFields }: TransactionRow): DomainEvent {
+  return {
+    event: "transaction.updated",
+    keyParts: [id],
+    payload: { transactionId: id, diff: [], lockedFields },
+    undo: null,
+  };
+}
+
+export async function updateTransaction(
+  db: Db,
+  spaceId: string,
+  { id, tags, ...patch }: z.output<typeof TRANSACTIONS_UPDATE>,
+): Promise<
+  | { ok: true; result: z.output<typeof TRANSACTION_DETAIL>; events: readonly DomainEvent[] }
+  | Refused
+> {
+  const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
+  if (!locked.ok) return refused({ code: "FORBIDDEN" });
+  const [before] = locked.rows;
+  const recalculate = patch.categoryId !== undefined || patch.flowTypeOverride !== undefined;
+  const categoryId = patch.categoryId === undefined ? before.categoryId : patch.categoryId;
+  const [category] =
+    recalculate && categoryId !== null ? await categoriesByIds(db, spaceId, [categoryId]) : [];
+  if (patch.categoryId != null && category === undefined) {
+    return refused({
+      code: "BAD_REQUEST",
+      reason: "categoryId: no Category of this Space has this id",
+    });
+  }
+
+  const events: DomainEvent[] = [];
+  const ids = [before.id] as const;
+  if (Object.keys(patch).length > 0) {
+    const edited = await updateTransactions(db, spaceId, { ids, patch, actor: "user" });
+    if (!edited.ok) return refused({ code: "FORBIDDEN" });
+    events.push(...edited.events);
+    const row = edited.items[0]?.transaction ?? before;
+    if (recalculate && !row.lockedFields.includes("flow_type")) {
+      const flowType = derivedFlow(row, category?.flowTypeDefault ?? null);
+      if (flowType !== row.flowType) {
+        const derived = await updateTransactions(db, spaceId, {
+          ids,
+          patch: { flowType },
+          actor: "system",
+        });
+        if (!derived.ok) return refused({ code: "FORBIDDEN" });
+        events.push(...derived.events);
+      }
+    }
+  }
+  if (tags !== undefined) {
+    const names = await uniqueTagNamesToAdd(db, tags);
+    if (names === null) throw new Error("unexpected Tag removal in replacement");
+    const tagIds = await ensureTags(db, spaceId, names, events);
+    const replaced = await setTransactionTags(db, spaceId, before.id, tagIds);
+    if (replaced === null) return refused({ code: "FORBIDDEN" });
+    events.push(...replaced.events);
+  }
+  const result = await getTransaction(db, spaceId, before.id);
+  if (result === null) return refused({ code: "FORBIDDEN" });
+  return {
+    ok: true,
+    result,
+    events: events.length === 0 ? [unchangedEvent(before)] : joinTransactionUpdatedEvents(events),
+  };
+}
+
 export async function updateTransactionsBulk(
   db: Db,
   spaceId: string,
@@ -460,15 +637,7 @@ export async function updateTransactionsBulk(
     const byDerivedFlowType = new Map<FlowType, [string, ...string[]]>();
     for (const { transaction: row } of categoryUpdated.items) {
       if (row.flowTypeOverride !== null || row.lockedFields.includes("flow_type")) continue;
-      const derived = deriveFlowType({
-        flowTypeOverride: row.flowTypeOverride,
-        kind: row.kind,
-        providerCategory: row.providerCategory,
-        providerMode: row.providerMode,
-        series: null,
-        categoryFlowTypeDefault,
-        amountMinor: row.amountMinor ?? 0,
-      });
+      const derived = derivedFlow(row, categoryFlowTypeDefault);
       if (derived === row.flowType) continue;
       const group = byDerivedFlowType.get(derived);
       if (group === undefined) {
@@ -493,12 +662,7 @@ export async function updateTransactionsBulk(
   }
 
   if (namesToAdd.length > 0) {
-    const tagIdsToAdd: string[] = [];
-    for (const name of namesToAdd) {
-      const foundOrCreated = await findOrCreateTagByName(db, spaceId, name);
-      rawEvents.push(...foundOrCreated.events);
-      tagIdsToAdd.push(foundOrCreated.tag.id);
-    }
+    const tagIdsToAdd = await ensureTags(db, spaceId, namesToAdd, rawEvents);
     const added = await addTransactionTags(db, spaceId, uniqueIds, tagIdsToAdd);
     if (!added.ok) return refused({ code: "FORBIDDEN" });
     rawEvents.push(...added.events);
@@ -522,14 +686,8 @@ export async function updateTransactionsBulk(
 
   const events = [...joinTransactionUpdatedEvents(rawEvents)];
   // B09 requires one audit row per selection. Only real diffs participate in the reversible join.
-  for (const { id, lockedFields } of locked.rows) {
-    if (changedIds.has(id)) continue;
-    events.push({
-      event: "transaction.updated",
-      keyParts: [id],
-      payload: { transactionId: id, diff: [], lockedFields },
-      undo: null,
-    });
+  for (const row of locked.rows) {
+    if (!changedIds.has(row.id)) events.push(unchangedEvent(row));
   }
   const updatedIds = uniqueIds.filter((id) => changedIds.has(id));
   return { ok: true, result: { updatedIds, count: updatedIds.length }, events };

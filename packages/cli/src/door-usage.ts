@@ -238,6 +238,23 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     },
   ],
   [
+    "transactions.get",
+    { description: "Read one Transaction", flags: [text("id", "id", "Transaction id")] },
+  ],
+  [
+    "transactions.update",
+    {
+      description: "Change the given fields of a Transaction",
+      flags: flagsOf({
+        id: textFlag("Transaction id"),
+        categoryId: textOrNullFlag("Category id to assign or --no-category-id to clear"),
+        flowTypeOverride: textOrNullFlag("Flow type or --no-flow-type-override to derive it"),
+        tags: anyOf("Replace all Tags by name. Pass an empty array on --stdin to clear", "tag"),
+        notes: textOrNullFlag("Notes or --no-notes to clear"),
+      }),
+    },
+  ],
+  [
     "transactions.updateBulk",
     {
       description: "Update Category and Tags on one or more Transactions",

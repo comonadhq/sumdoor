@@ -9,7 +9,9 @@ Rates == {"known", "missing"}
 ReadStates == {"none", "empty", "partial", "ready"}
 AmountStates == {"none", "ready", "needs_review"}
 BaseStates == {"none", "ready", "needs_review", "missing_rate"}
-Surfaces == {"none", "table", "partial_table", "partial_no_match", "no_data", "no_match"}
+Editable == {"category_id", "flow_type_override", "notes", "tags"}
+Lockable == Editable \ {"tags"}
+Surfaces == {"sheet", "none", "table", "partial_table", "partial_no_match", "no_data", "no_match"}
 
 NoAnswer == [
   state |-> "none",
@@ -25,9 +27,11 @@ VARIABLES
   rowAmount,
   rowRate,
   answer,
-  surface
+  surface,
+  edits,
+  locks
 
-vars == <<starts, filter, hasRows, rowAmount, rowRate, answer, surface>>
+vars == <<starts, filter, hasRows, rowAmount, rowRate, answer, surface, edits, locks>>
 
 AnyUndated == \E a \in Accounts : starts[a] = "none"
 AllEarly == \A a \in Accounts : starts[a] = "early"
@@ -66,6 +70,8 @@ SurfaceOf ==
   ELSE "table"
 
 Init ==
+  /\ edits = {}
+  /\ locks = {}
   /\ starts = [a \in Accounts |-> "late"]
   /\ filter = "none"
   /\ hasRows = TRUE
@@ -78,15 +84,17 @@ SetStart(a, start) ==
   /\ starts' = [starts EXCEPT ![a] = start]
   /\ answer' = NoAnswer
   /\ surface' = "none"
-  /\ UNCHANGED <<filter, hasRows, rowAmount, rowRate>>
+  /\ UNCHANGED <<filter, hasRows, rowAmount, rowRate, edits, locks>>
 
 SetFilter(next) ==
   /\ filter' = next
   /\ answer' = NoAnswer
   /\ surface' = "none"
-  /\ UNCHANGED <<starts, hasRows, rowAmount, rowRate>>
+  /\ UNCHANGED <<starts, hasRows, rowAmount, rowRate, edits, locks>>
 
 SetRow(rows, amount, rate) ==
+  /\ edits' = {}
+  /\ locks' = {}
   /\ hasRows' = rows
   /\ rowAmount' = amount
   /\ rowRate' = rate
@@ -102,14 +110,28 @@ ReadList ==
        baseState |-> BaseStateOf
      ]
   /\ surface' = "none"
-  /\ UNCHANGED <<starts, filter, hasRows, rowAmount, rowRate>>
+  /\ UNCHANGED <<starts, filter, hasRows, rowAmount, rowRate, edits, locks>>
 
 RenderSurface ==
   /\ answer.state # "none"
   /\ surface' = SurfaceOf
-  /\ UNCHANGED <<starts, filter, hasRows, rowAmount, rowRate, answer>>
+  /\ UNCHANGED <<starts, filter, hasRows, rowAmount, rowRate, answer, edits, locks>>
+
+ReadDetail ==
+  /\ hasRows
+  /\ answer.state # "none"
+  /\ surface' = "sheet"
+  /\ UNCHANGED <<starts, filter, hasRows, rowAmount, rowRate, answer, edits, locks>>
+
+Edit(field) ==
+  /\ surface = "sheet"
+  /\ edits' = edits \cup {field}
+  /\ locks' = IF field = "tags" THEN locks ELSE locks \cup {field}
+  /\ UNCHANGED <<starts, filter, hasRows, rowAmount, rowRate, answer, surface>>
 
 Next ==
+  \/ ReadDetail
+  \/ \E field \in Editable : Edit(field)
   \/ \E a \in Accounts, start \in Starts : SetStart(a, start)
   \/ \E next \in Filters : SetFilter(next)
   \/ \E rows \in BOOLEAN, amount \in Amounts, rate \in Rates : SetRow(rows, amount, rate)
@@ -119,6 +141,8 @@ Next ==
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
+  /\ edits \subseteq Editable
+  /\ locks \subseteq (Editable \cup {"flow_type"})
   /\ starts \in [Accounts -> Starts]
   /\ filter \in Filters
   /\ hasRows \in BOOLEAN
@@ -144,5 +168,11 @@ UnknownAmountHidesBaseRate ==
 MissingRateNeverReady ==
   (answer.state \in {"ready", "partial"} /\ hasRows /\ rowAmount = "known" /\ rowRate = "missing")
     => answer.baseState = "missing_rate"
+
+OnlyEditedFieldsLock ==
+  locks = (edits \cap Lockable)
+
+SheetHasVisibleRow ==
+  surface = "sheet" => hasRows /\ answer.state \in {"ready", "partial"}
 
 ====

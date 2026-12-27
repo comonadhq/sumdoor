@@ -246,7 +246,7 @@ describe("TableShortcutsFooter", () => {
         <TableShortcutsFooter />
       </NextIntlClientProvider>,
     );
-    expect(TRANSACTIONS_SHORTCUTS.map(({ key }) => key)).toEqual(["[", "]"]);
+    expect(TRANSACTIONS_SHORTCUTS.map(({ key }) => key)).toEqual(["↑", "↓", "Enter", "[", "]"]);
     expect(html).toContain('data-slot="transactions-shortcuts"');
     expect(html).toContain(">[</kbd>");
     expect(html).toContain(">]</kbd>");

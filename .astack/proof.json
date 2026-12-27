@@ -1,132 +1,102 @@
 {
   "version": 1,
-  "change": "B09/S3 bulk bar, bulk_action place, confirm dialog, ceiling guard, and transactions_update_bulk / exclude / delete on four Doors",
-  "base": "20551e23b631233f0b76fc56af386fa69a7209cc",
+  "change": "B09/S4 Transaction detail sheet, field locks and transactions_get and transactions_update on four Doors",
+  "base": "fec98fe7ffee74cb152c4c303eb1982ceb9b440e",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
       "path": "formal/b09-transactions-table/*",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
       "path": "docs/product/blocks/B09.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
+      "path": "docs/product/pending/alex-b09-s4-detail-sheet-doors.md",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/product/pending/alex-b09-s3-bulk-bar-doors.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions*",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/db/src/queries/tags*",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
       "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
       "path": "apps/api/src/trpc/routers/transactions.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/api/src/__tests__/*",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
       "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
       "path": "apps/api/src/mcp/*",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
       "path": "packages/cli/src/**",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "tooling/parity/**",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
+      "path": "tooling/parity/report.md",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
       "path": "apps/dashboard/src/components/transactions/*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/sheets/registry.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/app/**/transactions/page.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
       "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": [
-        "PartialNeverNoData",
-        "NoFilterNeverPartial",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet*",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/i18n/**",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     }
   ],
   "domain": {
@@ -134,7 +104,7 @@
     "glossary": "docs/product/glossary.md",
     "aggregate": {
       "path": "apps/api/src/services/ledger/transactions.ts",
-      "symbol": "readTransactions"
+      "symbol": "updateTransaction"
     },
     "terms": [
       "Space",
@@ -165,6 +135,14 @@
       {
         "name": "MissingRateNeverReady",
         "modelRef": "MissingRateNeverReady"
+      },
+      {
+        "name": "OnlyEditedFieldsLock",
+        "modelRef": "OnlyEditedFieldsLock"
+      },
+      {
+        "name": "SheetHasVisibleRow",
+        "modelRef": "SheetHasVisibleRow"
       }
     ],
     "adrs": [
@@ -180,7 +158,10 @@
         "B09-S1-MONEY-STATES",
         "B09-S1-DOORS",
         "B09-S1-SEED",
-        "B09-S1-SURFACE"
+        "B09-S1-SURFACE",
+        "B09-S4-DETAIL",
+        "B09-S4-EDIT",
+        "B09-S4-SHEET"
       ]
     }
   },
@@ -263,14 +244,15 @@
     "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "Period coverage derivation, absent-money figure wrapping, Category resolution and bulk Transaction mutation/exclusion/soft-removal orchestration behind readTransactions, readTransactionsSearch, updateTransactionsBulk, excludeTransactions and deleteTransactions, and filter chips, shortcuts, table column settings, bulk bar controls, places and preview rendering behind TransactionsView.",
+    "hides": "getTransaction and updateTransaction hide row visibility, missing amounts, lock union, Tag replacement and audit assembly.",
     "callersKnow": [
       "A query with no date filter never answers partial.",
       "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
       "A partial answer with zero rows renders no_match under the banner and never no_data.",
-      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, SearchFilter reflects URL filters as removable chips, and bulk actions honour the 200-row ceiling and Confirm token protocol."
+      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, SearchFilter reflects URL filters as removable chips, and bulk actions honour the 200-row ceiling and Confirm token protocol.",
+      "The sheet reads a visible Transaction. An edit locks the named Category, override and notes. Tags and the derived Flow type add no lock."
     ],
-    "deletionTest": "Without readTransactions, readTransactionsSearch, updateTransactionsBulk, excludeTransactions, deleteTransactions and TransactionsView, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding, bulk lock/audit/confirm rules, filter chip state and virtual card rendering.",
+    "deletionTest": "Without getTransaction and updateTransaction each caller would repeat the visibility check, field rules, derivation and audit join.",
     "alternatives": [
       {
         "name": "Return JSON null or 0 for missing base or held amounts",
@@ -302,12 +284,27 @@
           "symbol": "TransactionsView"
         },
         "modelAction": "RenderSurface"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "getTransaction"
+        },
+        "modelAction": "ReadDetail"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "updateTransaction"
+        },
+        "modelAction": "Edit"
       }
     ],
     "omitted": [
       "Bulk Category/Tag updates, Flow type derivation, I5 locked_fields, concurrent-edit lock union, I13 audit Activities, exclude/restore balance read-back, G20 soft removal and Confirm token refusal-before-mint order are verified by transaction-doors.test.ts, packages/db/src/queries/transactions.test.ts and packages/db/src/queries/tags.test.ts.",
       "Category seed derivation is verified by seeded-flow-types.test.ts.",
-      "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts."
+      "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts.",
+      "ReadDetail uses the list visibility and money states. Edit models a combined patch as separate field edits. The four Door tests cover atomicity, refusal bytes, real values, Tag creation, scopes and undo. Browser tests cover the URL, focus, both pickers and lazy loading."
     ]
   },
   "model": {
@@ -315,7 +312,8 @@
     "config": "formal/b09-transactions-table/TransactionsList.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate."
+      "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate.",
+      "One visible or absent Transaction. Four editable fields. Any ordering of edits on the same row."
     ],
     "fairness": [],
     "invariants": [
@@ -323,23 +321,25 @@
       "NoFilterNeverPartial",
       "PartialNeverNoData",
       "UnknownAmountHidesBaseRate",
-      "MissingRateNeverReady"
+      "MissingRateNeverReady",
+      "OnlyEditedFieldsLock",
+      "SheetHasVisibleRow"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/b09-transactions-table/TransactionsList.tla",
-    "action": "RenderSurface",
-    "original": "  /\\ surface' = SurfaceOf",
-    "replacement": "  /\\ surface' = IF answer.state = \"partial\" /\\ ~hasRows THEN \"no_data\" ELSE SurfaceOf",
-    "defect": "A partial answer with zero rows falls through to the no_data empty state instead of no_match under the banner.",
+    "action": "Edit",
+    "original": "  /\\ locks' = IF field = \"tags\" THEN locks ELSE locks \\cup {field}",
+    "replacement": "  /\\ locks' = IF field = \"tags\" THEN locks ELSE locks \\cup {field, \"flow_type\"}",
+    "defect": "A User edit incorrectly locks the derived Flow type.",
     "expect": {
       "kind": "invariant",
-      "name": "PartialNeverNoData"
+      "name": "OnlyEditedFieldsLock"
     }
   },
   "limits": [
-    "The finite model checks coverage states, absent-money states and empty-state selection over two Accounts and one representative row.",
-    "API Door, DB query, seed, unit and Playwright tests provide the runtime, isolation, bulk mutation, Confirm token, concurrent lock, balance read-back and visual evidence."
+    "The model checks visibility, money states and lock union on a representative row with no initial locks.",
+    "Integration tests exercise SQL, known and unknown Category ids, concurrent writes, audit payloads, isolation and the four Door transports."
   ]
 }

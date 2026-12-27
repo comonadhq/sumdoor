@@ -543,6 +543,20 @@ export async function listTransactions(
   return { items, nextCursor };
 }
 
+export async function getTransactionSpaceId(db: Db, id: string): Promise<string | undefined> {
+  const [row] = await db
+    .select({ spaceId: transactions.spaceId })
+    .from(transactions)
+    .where(
+      combineAnd([
+        eq(transactions.id, assertUuid(id, "invalid_transaction_id", "id")),
+        visibleTransactionsWhere(),
+      ]),
+    )
+    .limit(1);
+  return row?.spaceId;
+}
+
 /** Reads one visible Transaction of a Space together with its Splits, Tags, and Attachments via core selects. */
 export async function getTransactionById(
   db: Db,
