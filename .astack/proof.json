@@ -19,6 +19,11 @@
       "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
+      "path": "apps/api/src/services/fx/__tests__/inline-overlap.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
       "path": "apps/api/src/services/fx/jobs/daily.ts",
       "obligation": "FX-570-SERIALIZE",
       "modelRefs": ["WholeHistoryHasNoGap"]
@@ -35,6 +40,11 @@
     },
     {
       "path": "apps/api/src/services/jobs/session-lock.test.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/jobs/src/fx-overlap.test.ts",
       "obligation": "FX-570-SERIALIZE",
       "modelRefs": ["WholeHistoryHasNoGap"]
     },
