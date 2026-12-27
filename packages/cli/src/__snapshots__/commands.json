@@ -106,6 +106,13 @@
     "scope": "reports.read"
   },
   {
+    "operationId": "onboarding.get",
+    "command": "onboarding get",
+    "method": "GET",
+    "path": "/onboarding",
+    "scope": "profile.read"
+  },
+  {
     "operationId": "profile.get",
     "command": "profile get",
     "method": "GET",

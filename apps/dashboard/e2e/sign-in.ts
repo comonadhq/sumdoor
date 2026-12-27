@@ -70,7 +70,12 @@ export async function signInWithLink(
 const MintedUser = z.object({ id: z.uuid(), email: z.email() });
 type MintedUser = z.infer<typeof MintedUser>;
 
-export const test = base.extend<{ mintedUser: MintedUser; freshUser: MintedUser }>({
+export const test = base.extend<{
+  mintedUser: MintedUser;
+  freshUser: MintedUser;
+  freshUserEmail: string | undefined;
+}>({
+  freshUserEmail: [undefined, { option: true }],
   mintedUser: async ({ request }, use) => {
     const stack = lane();
     const email = `e2e-${randomUUID()}@sumdoor.localhost`;
@@ -84,9 +89,9 @@ export const test = base.extend<{ mintedUser: MintedUser; freshUser: MintedUser 
     );
     expect(deleted.status()).toBe(200);
   },
-  freshUser: async ({ request }, use) => {
+  freshUser: async ({ request, freshUserEmail }, use) => {
     const stack = lane();
-    const email = `e2e-fresh-${randomUUID()}@sumdoor.localhost`;
+    const email = freshUserEmail ?? `e2e-fresh-${randomUUID()}@sumdoor.localhost`;
     const raw: unknown = JSON.parse(bun(["tooling/auth/mint-user.ts", "--email", email]));
     const user = MintedUser.parse(raw);
     await use(user);

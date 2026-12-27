@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B09/S3 bulk bar, bulk_action place, confirm dialog, ceiling guard, and transactions_update_bulk / exclude / delete on four Doors",
-  "base": "016f441f89bcf043849d4371bb20b5d0c7822458",
+  "base": "ead24d8486d78042c2608232df7570dc9f2b1648",
   "scope": [
     {
       "path": ".astack/proof.json",

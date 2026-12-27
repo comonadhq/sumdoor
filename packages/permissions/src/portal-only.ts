@@ -33,4 +33,10 @@ export const PORTAL_ONLY = [
   /* ═══ Lane B — connections & budgets (ADR 0006 D4) ════════════════════════════════════════════ */
 
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D4) ═══════════════════════════════════ */
+  {
+    procedure: "onboarding.dismissChecklist",
+    kind: "portal_only",
+    reason: "a UI preference: it hides Home's Get started checklist (DZ-77)",
+    lands: "B09",
+  },
 ] as const satisfies readonly PortalOnlyRow[];

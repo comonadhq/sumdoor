@@ -8,6 +8,7 @@ import type { DispatchHooks, TriggerAfterCommit } from "../../trpc/init";
 import type { DomainEvent } from "../emission";
 import { baseCurrencyRun, baseCurrencySwitchCounts } from "../fx/read-contracts";
 import { accountCount } from "../ledger/read-contracts";
+import { countryDefaults } from "../platform/read-contracts";
 
 // Source: B05 Contracts › `profile.get` / `profile.update` and › `profile.options`; DZ-77.
 const NO_CURRENCY = "XXX";
@@ -311,6 +312,7 @@ export async function updateProfile(
 }
 
 export async function readProfileOptions(db: Transaction): Promise<ProfileOptions> {
+  const defaults = new Map((await countryDefaults(db)).map((row) => [row.code, row]));
   const countryRows = await db
     .select({ code: countries.code })
     .from(countries)
@@ -321,12 +323,15 @@ export async function readProfileOptions(db: Transaction): Promise<ProfileOption
     .where(ne(currencies.code, NO_CURRENCY))
     .orderBy(asc(currencies.code));
   return {
-    countries: countryRows.map(({ code }) => ({
-      code,
-      currencyDefault: null,
-      localeDefault: null,
-      timezoneDefault: null,
-    })),
+    countries: countryRows.map(
+      ({ code }) =>
+        defaults.get(code) ?? {
+          code,
+          currencyDefault: null,
+          localeDefault: null,
+          timezoneDefault: null,
+        },
+    ),
     currencies: currencyRows,
   };
 }

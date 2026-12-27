@@ -2,6 +2,8 @@ import type { MessageKey } from "@sumdoor/i18n";
 import type { ComponentType } from "react";
 
 import type { TransactionsQuery } from "../../lib/search-params/transactions";
+/* lane: C */
+import { TransactionsEmptyView } from "../empty/empty-view";
 import type { Transaction } from "./door-types";
 
 export const EMPTY_KEYS = {
@@ -82,6 +84,13 @@ export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
   /* lane: A */
   /* lane: B */
   /* lane: C */
+  {
+    id: "transactions_empty",
+    block: "B09",
+    place: "empty",
+    after: "no_data",
+    component: TransactionsEmptyView,
+  },
 ];
 
 export const rowsAt = <P extends TransactionPlace>(
