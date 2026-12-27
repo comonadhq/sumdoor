@@ -2,6 +2,7 @@ import { currencies, type FxRateProvider, fxRates, fxRateToDriver } from "@sumdo
 import { isValidIsoCalendarDate, type TaskPayload } from "@sumdoor/jobs";
 import { z } from "zod";
 
+import { today } from "../../../api/today";
 import type { AmbientJobContext } from "../../jobs/context";
 
 // Source: ADR 0003 D3, ADR 0012 D4, docs/DEPLOYMENT.md §1 (Frankfurter v2 ECB reference rates).
@@ -78,10 +79,6 @@ function nextIsoDate(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   const next = new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, (d ?? 1) + 1));
   return next.toISOString().slice(0, 10);
-}
-
-function utcToday(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 /** Builds published ECB and weekend/holiday carry-forward fx_rates rows from one ECB publication (ADR 0012 D4). */
@@ -183,9 +180,9 @@ async function fetchFrankfurterRates(
 export async function runFxDaily(
   payload: TaskPayload<"fx.daily">,
   ctx: AmbientJobContext,
-  deps?: { readonly fetch?: FetchLike; readonly todayUtc?: () => string },
+  deps?: { readonly fetch?: FetchLike },
 ): Promise<FxDailyOutput> {
-  const runDate = payload.date ?? (deps?.todayUtc ?? utcToday)();
+  const runDate = payload.date ?? today("Etc/UTC");
   const knownRows = await ctx.db.select({ code: currencies.code }).from(currencies);
   const knownCurrencies = new Set(knownRows.map((row) => row.code.trim().toUpperCase()));
   const { publishedDate, rates } = await fetchFrankfurterRates(

@@ -441,6 +441,74 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-bun-upgrade/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B07/S8 — Invariant suite, ledger seed, and `cross-context-via-contracts-only`.**
+> Source: B07/S8, #286 and `formal/b07-invariants-seed/contract.md`.
+> `judgeServiceImport` maps one `ServiceImport` to its `ServiceImportVerdict` without I/O effects.
+> `tooling/boundaries.test.ts` is its compiled typed witness.
+> The selected model is `formal/b07-invariants-seed/InvariantsSeed.tla` with `formal/b07-invariants-seed/InvariantsSeed.cfg`, checking `CrossingsAreContracts`, `BreachesAreReported`, and `ReplayKeepsStoredRows`.
+> `formal/b07-invariants-seed/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `verifyPinnedDay` maps `PinnedDaySources` to `PinnedDayVerdict` without I/O effects.
+> `tooling/ci/pinned-day.test.ts` is its compiled typed witness.
+> The selected model is `formal/t31-today-clock/PinnedDay.tla` with `formal/t31-today-clock/PinnedDay.cfg`, checking `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `formal/t31-today-clock/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-25, S0 — Lane A status catalogue exemption for `excluded`.**
+> Source: #612 and `formal/s0-612-excluded-status/contract.md`.
+> `parseRules` maps glossary text to `Rule[]` without effects.
+> `checkForbiddenWords` maps `Docs` to ordered findings without effects.
+> `tooling/docs-check.test.ts` is their compiled typed witness.
+> The selected model is `formal/s0-612-excluded-status/ExcludedStatus.tla` with `formal/s0-612-excluded-status/ExcludedStatus.cfg`, checking `StatusAExcludedPasses`, `OtherCatalogueExcludedFails`, `DocsExcludedFails`, and `StatusAInternalFails`.
+> `formal/s0-612-excluded-status/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-25, S0 — CI setup action omits cross-branch `.next/cache`.**
+> Source: #615 and `formal/s0-615-ci-build-cache/contract.md`.
+> `verifyBuildCache` maps setup action YAML to `BuildCacheVerdict` without I/O effects.
+> `tooling/ci/setup-action.test.ts` is its compiled typed witness.
+> The selected model is `formal/s0-615-ci-build-cache/BuildCache.tla` with `formal/s0-615-ci-build-cache/BuildCache.cfg`, checking `AdmittedBuildCacheIsSafe`, `NextCacheNeverAdmitted`, `OldKeyNeverAdmitted`, and `RestoreKeysNeverAdmitted`.
+> `formal/s0-615-ci-build-cache/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
+> Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
+> `renderEnv` maps the example text, the lane, its ports and a key generator to `Rendered`.
+> `bootstrapEntries` maps the `.env` text, the minted entries and a key generator to the entries to write.
+> Neither function has I/O effects for a pure generator.
+> `tooling/stack/encryption-key.test.ts` is their compiled typed witness.
+> The selected model is `formal/stack-encryption-key/StackEncryptionKey.tla` with `formal/stack-encryption-key/StackEncryptionKey.cfg`.
+> It examines `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
+> `formal/stack-encryption-key/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-12-24, S0 (T33) — Model seam and the `model-ids` gate.**
+> Source: `formal/t33-model-seam/contract.md` and `tooling/model-ids.ts`.
+> `checkModelIds` maps `readonly Source[]` to `ModelIdsReport` without I/O effects.
+> `tooling/model-ids.test.ts` is its compiled typed witness.
+> The selected model is `formal/t33-model-seam/ModelSeam.tla` with `formal/t33-model-seam/ModelSeam.cfg`, checking `SentWithZeroRetention`, `UnconfiguredSendsNothing`, and `AnswerMeetsSchema`.
+> `formal/t33-model-seam/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, S0 (T27) — `services/emission.ts` in `cross-context-via-contracts-only`.**
+> Source: DS-284, #277 and `formal/t27-emission-boundary/contract.md`.
+> `judgeServiceImport` maps one `ServiceImport` to its `ServiceImportVerdict` without I/O effects.
+> `tooling/boundaries.test.ts` is its compiled typed witness.
+> The selected model is `formal/t27-emission-boundary/EmissionBoundary.tla` with `formal/t27-emission-boundary/EmissionBoundary.cfg`, checking `HubImportsOnlyEvents`, `CrossingsAreContracts`, and `BreachesAreReported`.
+> `formal/t27-emission-boundary/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, S0 — The Storage API in the gate jobs (T39).**
+> Source: T39, #356, DS-295 and `formal/t39-storage-ci/contract.md`.
+> `verifyStorageApi` maps `StorageApiSources` to `StorageApiVerdict` without I/O effects.
+> `tooling/ci/storage-api.test.ts` is its compiled typed witness.
+> The selected model is `formal/t39-storage-ci/StorageCi.tla` with `formal/t39-storage-ci/StorageCi.cfg`, checking `GreenJobHadStorage` and `FailedSetupNeverGreen`.
+> `formal/t39-storage-ci/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -683,6 +751,51 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: `formal/ci-oxlint-hooks/contract.md`, `tooling/ci/lint-parity.ts`, and `tooling/ci/hooks-config.ts`.
 > `checkLintConfig` and `verifyHooksConfig` correspond to `AdmitOxlintToolchain` and `RejectIncompleteToolchain`, preserving `AdmittedSingleLinterAndFormatter` and `AdmittedNestedAndHooksParity` across `package.json`, `bunfig.toml`, `.oxlintrc.json`, `apps/jobs/.oxlintrc.json`, `lefthook.yml`, and `tooling/ci/pre-push.sh`.
 > `formal/ci-oxlint-hooks/OxlintHooks.tla`, `formal/ci-oxlint-hooks/OxlintHooks.cfg`, and `formal/ci-oxlint-hooks/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B07/S8 — Invariant suite, ledger seed, and `cross-context-via-contracts-only`.**
+> Source: B07/S8, #286 and `formal/b07-invariants-seed/contract.md`.
+> `judgeServiceImport` corresponds to `AdmitImport` and `ReportBreach`, and preserves `CrossingsAreContracts` and `BreachesAreReported`.
+> The replay of `seed/lanes/a.sql` corresponds to `RunSeed`, and preserves `ReplayKeepsStoredRows`.
+> `formal/b07-invariants-seed/InvariantsSeed.tla`, `formal/b07-invariants-seed/InvariantsSeed.cfg`, and `formal/b07-invariants-seed/spec-drift.json` record the finite correspondence and controls.
+> `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
+> Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
+> `createToday` corresponds to `AnswerPinned`, `RefuseMalformedPin`, `IgnorePin`, and `AnswerFromClock`, and preserves `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
+> `verifyPinnedDay` holds the pins of `.env.example`, `.github/workflows/check.yml`, and `.github/workflows/production.yml` equal to `SEEDED_TODAY`.
+> `formal/t31-today-clock/PinnedDay.tla`, `formal/t31-today-clock/PinnedDay.cfg`, and `formal/t31-today-clock/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, S0 — Lane A status catalogue exemption for `excluded`.**
+> Source: #612 and `formal/s0-612-excluded-status/contract.md`.
+> `checkForbiddenWords` corresponds to `Check`, and preserves `StatusAExcludedPasses`, `OtherCatalogueExcludedFails`, `DocsExcludedFails`, and `StatusAInternalFails`.
+> `formal/s0-612-excluded-status/ExcludedStatus.tla`, `formal/s0-612-excluded-status/ExcludedStatus.cfg`, and `formal/s0-612-excluded-status/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, S0 — CI setup action omits cross-branch `.next/cache`.**
+> Source: #615 and `formal/s0-615-ci-build-cache/contract.md`.
+> `verifyBuildCache` corresponds to `AdmitSafeBuildCache`, `RejectNextCache`, `RejectOldKey`, `RejectBadRestoreKeys`, and `RejectDroppedCache`, and preserves `AdmittedBuildCacheIsSafe`, `NextCacheNeverAdmitted`, `OldKeyNeverAdmitted`, and `RestoreKeysNeverAdmitted`.
+> `formal/s0-615-ci-build-cache/BuildCache.tla`, `formal/s0-615-ci-build-cache/BuildCache.cfg`, and `formal/s0-615-ci-build-cache/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
+> Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
+> `renderEnv` corresponds to `RenderLane`, and `bootstrapEntries` corresponds to `BootstrapFill` and `BootstrapKeep`.
+> They preserve `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
+> `formal/stack-encryption-key/StackEncryptionKey.tla`, `formal/stack-encryption-key/StackEncryptionKey.cfg`, and `formal/stack-encryption-key/spec-drift.json` record the finite correspondence and controls.
+> ADR 0005 D6 governs the per-worktree value and stays Proposed. ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 (T27) — `services/emission.ts` in `cross-context-via-contracts-only`.**
+> Source: DS-284, #277 and `formal/t27-emission-boundary/contract.md`.
+> `judgeServiceImport` corresponds to `AdmitImport` and `ReportBreach`, and preserves `HubImportsOnlyEvents`, `CrossingsAreContracts`, and `BreachesAreReported`.
+> `formal/t27-emission-boundary/EmissionBoundary.tla`, `formal/t27-emission-boundary/EmissionBoundary.cfg`, and `formal/t27-emission-boundary/spec-drift.json` record the finite correspondence and controls.
+> `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 — The Storage API in the gate jobs (T39).**
+> Source: T39, #356, DS-295 and `formal/t39-storage-ci/contract.md`.
+> `verifyStorageApi` corresponds to `StartStack`, `ResetDatabase`, `ConfirmStorage`, `RefuseStorage`, `RunTests`, and `FinishJob`, and preserves `GreenJobHadStorage` and `FailedSetupNeverGreen` across `.github/actions/setup-supabase/action.yml`, `.github/workflows/check.yml`, and `.github/workflows/production.yml`.
+> `formal/t39-storage-ci/StorageCi.tla`, `formal/t39-storage-ci/StorageCi.cfg`, and `formal/t39-storage-ci/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.

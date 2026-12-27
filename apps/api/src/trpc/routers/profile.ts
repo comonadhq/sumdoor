@@ -1,5 +1,6 @@
 import type { TRPCError } from "@trpc/server";
 
+import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
 import {
   type LedgerReads,
@@ -66,6 +67,7 @@ export function profileRouter(ledger: LedgerReads) {
       .mutation(async ({ ctx, input }) => {
         const updated = await updateProfile(ctx.db, ctx.principal, input, ledger);
         if (!updated.ok) throw refusalOf(updated.refusal);
+        afterMutation(ctx, updated.events);
         return updated.profile;
       }),
     options: spaceProcedure

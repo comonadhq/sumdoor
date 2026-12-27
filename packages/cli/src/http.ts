@@ -78,6 +78,7 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
       authorization: `Bearer ${options.token}`,
       accept: "application/json",
       "x-request-id": requestId,
+      "sumdoor-door": "cli",
       ...(options.body !== undefined ? { "content-type": "application/json" } : {}),
       ...(confirmToken !== undefined ? { "sumdoor-confirm-token": confirmToken } : {}),
     };

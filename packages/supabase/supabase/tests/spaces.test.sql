@@ -9,7 +9,7 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 
-select plan(59);
+select plan(64);
 
 -- Shape.
 select columns_are('public', 'users', array['id', 'email', 'full_name', 'locale', 'timezone', 'date_format',
@@ -85,6 +85,16 @@ select is_empty(
   $$ select r from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
      where has_function_privilege(r, 'private.handle_new_user()', 'EXECUTE') $$,
   'handle_new_user is executable by no runtime role'
+);
+select ok(
+  (select prosecdef and proconfig = array['search_path=""'] from pg_proc
+   where oid = 'private.spaces_created_activity()'::regprocedure),
+  'spaces_created_activity is SECURITY DEFINER with an empty search_path'
+);
+select is_empty(
+  $$ select r from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
+     where has_function_privilege(r, 'private.spaces_created_activity()', 'EXECUTE') $$,
+  'spaces_created_activity is executable by no runtime role'
 );
 select has_trigger('auth', 'users', 'sync_user_email', 'auth.users carries the email-change trigger');
 select ok(
@@ -199,6 +209,29 @@ select isnt(
   (select inbox_slug from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111'),
   (select inbox_slug from public.spaces where owner_id = '22222222-2222-4222-8222-222222222222'),
   'two sign-ups get two different slugs'
+);
+
+select results_eq(
+  $$ select a.type, a.band, a.priority::int, a.actor_kind, a.actor_id, a.door, a.payload, a.undo,
+            a.dedup_key, a.correlation_id
+     from public.activities a join public.spaces s on s.id = a.space_id
+     where s.owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  $$ select 'space_created', 'audit', 4, 'system', null::uuid, null::text,
+            jsonb_build_object('inboxSlug', s.inbox_slug), null::jsonb, s.id::text, s.id::text
+     from public.spaces s where s.owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  'sign-up writes exactly one Activity, the space_created audit-band row of events.md §2.1'
+);
+select set_config('request.jwt.claims',
+  '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
+set local role authenticated;
+select is(
+  (select count(*)::int from public.activities where type = 'space_created'),
+  1, 'the owner reads the space_created row of their own Space and no other'
+);
+reset role;
+select throws_ok(
+  $$ insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'again@test.sumdoor.localhost') $$,
+  '23505', null, 'a sign-up that fails leaves no second Space and no second Activity'
 );
 
 -- The schema holds one Space per User and only well-formed slugs.

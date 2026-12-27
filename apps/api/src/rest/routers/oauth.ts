@@ -211,7 +211,7 @@ export function oauthRouter(deps: {
       if (!parsed.ok || !parsed.params.token) {
         return c.json({ error: "invalid_request", error_description: "token is required" }, 400);
       }
-      await revokeOAuthToken(deps.database, deps.evict, parsed.params);
+      await revokeOAuthToken(deps.database, deps.evict, parsed.params, c.get("requestId"));
       return c.body(null, 200);
     });
 }

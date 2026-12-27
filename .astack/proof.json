@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B10/S3 deriveFlowType, the refund hook, the Category colour and the purity test of packages/categories",
-  "base": "b33b8fe468a12291d3ac27f62984a84f53e0ec23",
+  "base": "8e8af4375adc28dd9cab960637b6238e1d261e00",
   "scope": [
     {
       "path": ".astack/proof.json",

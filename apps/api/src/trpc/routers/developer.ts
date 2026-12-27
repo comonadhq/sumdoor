@@ -46,10 +46,6 @@ export function developerRouter(getTools: () => readonly DeveloperToolDescriptor
           if (!revoked.ok) {
             throw doorError({ code: "FORBIDDEN" });
           }
-          if (revoked.revokedHash !== null) {
-            const hashToEvict = revoked.revokedHash;
-            ctx.onAfterCommit(() => ctx.evictCredential(hashToEvict));
-          }
           return revoked.result;
         }),
     }),
@@ -60,18 +56,7 @@ export function developerRouter(getTools: () => readonly DeveloperToolDescriptor
       revoke: privilegedProcedure
         .input(OAUTH_CLIENT_REVOKE_INPUT)
         .output(OAUTH_CLIENT_REVOKE_RESULT)
-        .mutation(async ({ ctx, input }) => {
-          const revoked = await revokeOAuthClient(ctx, input.clientId);
-          if (revoked.revokedTokenHashes.length > 0) {
-            const hashesToEvict = [...revoked.revokedTokenHashes];
-            ctx.onAfterCommit(() => {
-              for (const hash of hashesToEvict) {
-                ctx.evictCredential(hash);
-              }
-            });
-          }
-          return revoked.result;
-        }),
+        .mutation(({ ctx, input }) => revokeOAuthClient(ctx, input.clientId)),
     }),
     tools: router({
       list: privilegedProcedure
