@@ -815,6 +815,8 @@ export const TRANSACTIONS_SPLIT = TRANSACTIONS_GET.extend({
         note: EDITS.shape.notes,
       }),
     )
+    // Source: DS-231.
+    .max(TRANSACTIONS_LIST_MAX_LIMIT)
     .refine((rows) => rows.length !== 1, { error: "provide at least two Splits or an empty list" }),
 });
 

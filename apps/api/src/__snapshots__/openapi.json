@@ -7715,6 +7715,7 @@
                 "type": "object",
                 "properties": {
                   "splits": {
+                    "maxItems": 200,
                     "type": "array",
                     "items": {
                       "type": "object",

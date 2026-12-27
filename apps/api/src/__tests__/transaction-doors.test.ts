@@ -6,6 +6,7 @@ import {
   getTransactionById,
   insertTransactions,
   searchTransactions,
+  TRANSACTIONS_LIST_MAX_LIMIT,
   updateTransactionSnapshot,
 } from "@sumdoor/db/queries/transactions";
 import {
@@ -2773,6 +2774,45 @@ describe("B09/S5", () => {
       }
       expect(bodies.size).toBe(1);
       expect(await spaceActivities(person.spaceId, ["transaction_updated"])).toEqual([]);
+    } finally {
+      await person.user.drop();
+    }
+  });
+
+  test("[control:B09-S5-BOUND] a balanced Split set must fit in one Transaction page", async () => {
+    const person = await doors.mintPerson("tx-split-bound", HOME);
+    try {
+      const bearer = await write(person);
+      const accountId = await insertAccount(person, null);
+      const id = crypto.randomUUID();
+      await inService((db) =>
+        insertTransactions(db, person.spaceId, [
+          posted(accountId, id, -TRANSACTIONS_LIST_MAX_LIMIT),
+        ]),
+      );
+      const splits = Array.from({ length: TRANSACTIONS_LIST_MAX_LIMIT }, () => ({
+        amountMinor: -1,
+        categoryId: null,
+      }));
+      const replace = (lines: typeof splits) =>
+        doors.call("rest", {
+          bearer,
+          procedure: "transactions.split",
+          input: { id, splits: lines },
+        });
+      const tooMany = [
+        ...splits.slice(1),
+        { amountMinor: 1, categoryId: null },
+        { amountMinor: -2, categoryId: null },
+      ];
+      expect(await replace(tooMany)).toMatchObject({
+        status: 400,
+        refusal: { code: "BAD_REQUEST" },
+      });
+      expect(await spaceActivities(person.spaceId, ["transaction_updated"])).toEqual([]);
+      expect(TRANSACTION_DETAIL.parse(dataOf(await replace(splits))).splits).toHaveLength(
+        TRANSACTIONS_LIST_MAX_LIMIT,
+      );
     } finally {
       await person.user.drop();
     }
