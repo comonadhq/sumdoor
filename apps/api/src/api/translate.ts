@@ -7,23 +7,30 @@ import type { Door } from "./registry";
 
 type JsonSchema = { readonly [keyword: string]: unknown };
 
-function withoutWrappers(schema: unknown, seen?: Set<unknown>): unknown {
+function withoutWrappers(
+  schema: unknown,
+  seen?: ReadonlySet<unknown>,
+  integerOutput?: z.ZodNumber,
+): unknown {
   if (schema instanceof z.ZodLazy) {
     if (seen?.has(schema)) return schema;
-    return withoutWrappers(schema.unwrap(), new Set(seen).add(schema));
+    return withoutWrappers(schema.unwrap(), new Set(seen).add(schema), integerOutput);
   }
   if (schema instanceof z.ZodPipe) {
     if (schema.in instanceof z.ZodTransform) return withoutWrappers(schema.out, seen);
-    const input = withoutWrappers(schema.in, seen);
-    if (!(input instanceof z.ZodNumber) || input.isInt) return input;
-    const output = withoutWrappers(schema.out, seen);
-    return output instanceof z.ZodNumber && output.isInt ? output : input;
+    if (schema.out instanceof z.ZodTransform) return withoutWrappers(schema.in, seen);
+    const output = withoutWrappers(schema.out, seen, integerOutput);
+    return withoutWrappers(
+      schema.in,
+      seen,
+      output instanceof z.ZodNumber && output.isInt ? output : undefined,
+    );
   }
   if (schema instanceof z.ZodUnion) {
-    const branches = schema.options.filter(
-      (branch) => !(branch instanceof z.ZodNull || branch instanceof z.ZodUndefined),
-    );
-    return branches.length === 1 ? withoutWrappers(branches[0], seen) : schema;
+    const branches = schema.options
+      .map((branch) => withoutWrappers(branch, seen, integerOutput))
+      .filter((branch) => !(branch instanceof z.ZodNull || branch instanceof z.ZodUndefined));
+    return branches.length === 1 ? branches[0] : schema;
   }
   if (
     schema instanceof z.ZodOptional ||
@@ -35,8 +42,9 @@ function withoutWrappers(schema: unknown, seen?: Set<unknown>): unknown {
     schema instanceof z.ZodNonOptional ||
     schema instanceof z.ZodExactOptional
   ) {
-    return withoutWrappers(schema.unwrap(), seen);
+    return withoutWrappers(schema.unwrap(), seen, integerOutput);
   }
+  if (schema instanceof z.ZodNumber && !schema.isInt && integerOutput) return integerOutput;
   return schema;
 }
 

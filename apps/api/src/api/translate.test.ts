@@ -132,6 +132,39 @@ describe("wrapped REST inputs", () => {
     ]);
   });
 
+  const scaled = z.number().transform((n) => Math.round(n * 100));
+  test.each(
+    Object.entries({
+      plain: scaled.pipe(z.int()),
+      wrapped: scaled.readonly().pipe(z.int()),
+    }),
+  )("%s transform accepts decimal input before an integer pipe", (_, amount) => {
+    const input = z.object({ amount });
+    const door = { ...doorAt("things.list"), input };
+    const result = restInput(door, { ...NO_PARTS, query: { amount: ["1.25"] } });
+    expect(result).toEqual({ ok: true, input: { amount: 1.25 } });
+    if (result.ok) expect(input.parse(result.input)).toEqual({ amount: 125 });
+  });
+
+  test.each(
+    Object.entries({
+      optional: z.null().optional(),
+      readonly: z.null().readonly(),
+      undefined: z.undefined().readonly(),
+    }),
+  )("a wrapped %s union branch keeps integer checks before coercion", (_, nullish) => {
+    const value = z.union([nullish, z.coerce.number().int()]);
+    const door = { ...doorAt("things.list"), input: z.object({ value }) };
+    expect(restInput(door, { ...NO_PARTS, query: { value: ["0x10"] } })).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("value:"),
+    });
+    expect(restInput(door, { ...NO_PARTS, query: { value: ["16"] } })).toEqual({
+      ok: true,
+      input: { value: 16 },
+    });
+  });
+
   test("a union with two possible types keeps the original text", () => {
     const value = z.union([z.int(), z.string()]);
     const door = { ...doorAt("things.list"), input: z.object({ value }) };
