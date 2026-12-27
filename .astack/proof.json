@@ -1,214 +1,304 @@
 {
   "version": 1,
-  "change": "B08/S1 Account and Wallet Doors, their audit rows and the emission module",
-  "base": "df6aa3952f9e091514e5b55b575a9362df6e2527",
+  "change": "B12/S2 FX snapshots at the Effective date, I10, the new snapshot when a row posts and the retry after the B12/S1 load",
+  "base": "40efb85d8e9eefc9c16026896ce4c15688976850",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/package.json",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/__tests__/account-doors.test.ts",
-      "obligation": "B08-S1-AUDIT",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/access/read-contracts.test.ts",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/__tests__/account-personas.test.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/fx/__tests__/fx-store.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/fx/__tests__/fx.daily.test.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/mcp/resolvers.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/fx/jobs/daily.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/fx/rate-read.ts",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/jobs/context.ts",
+      "obligation": "B12-S2-JOB-EVENTS",
+      "modelRefs": ["SnapshotMatchesRow"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/contracts.test.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/jobs/dispatch.test.ts",
+      "obligation": "B12-S2-SPACE-ISOLATION",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/services/ledger/accounts.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B12-S2-SPACE-ISOLATION",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/ledger/__tests__/fx.test.ts",
+      "obligation": "B12-S2-LOCKED-SNAPSHOT",
+      "modelRefs": ["LockKeepsSnapshot", "NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/services/ledger/wallets.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
+      "obligation": "B12-S2-STALE-READ",
+      "modelRefs": ["SnapshotMatchesRow", "LockKeepsSnapshot", "NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/ledger/__tests__/snapshot-fixture.ts",
+      "obligation": "B12-S2-STALE-READ",
+      "modelRefs": ["SnapshotMatchesRow", "LockKeepsSnapshot", "NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/trpc/routers/accounts.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/ledger/fx.ts",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["NoSnapshotWithoutRate"]
     },
     {
-      "path": "apps/api/src/trpc/routers/wallets.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "apps/api/src/services/ledger/jobs/retry-snapshots-space.ts",
+      "obligation": "B12-S2-STALE-READ",
+      "modelRefs": ["SnapshotMatchesRow", "LockKeepsSnapshot", "NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/retry-snapshots.ts",
+      "obligation": "B12-S2-SPACE-ISOLATION",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "apps/jobs/package.json",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "apps/jobs/src/run-error.ts",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/ledger/retry-snapshots-space.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/ledger/retry-snapshots.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.ts",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
     },
     {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B08-S1-EMISSION-MODULE",
-      "modelRefs": ["EmissionReadsEventsOnly"]
+      "path": "docs/product/blocks/B12.md",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
     },
     {
-      "path": "docs/product/pending/alex-b08-s1-accounts-wallets.md",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/db/src/queries/wallets.test.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/db/src/queries/wallets.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/ledger/package.json",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/ledger/src/accounts.test.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/ledger/src/accounts.ts",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B08-S1-EMISSION-MODULE",
-      "modelRefs": ["EmissionReadsEventsOnly"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+      "path": "docs/product/pending/alex-b12-s2-fx-snapshot-service.md",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
     },
     {
       "path": "formal/b07-derived-fingerprint/spec-drift.json",
-      "obligation": "B08-S1-EMISSION-MODULE",
-      "modelRefs": ["EmissionReadsEventsOnly"]
+      "obligation": "B12-S2-EMISSION-ENTRY",
+      "modelRefs": ["SnapshotMatchesRow"]
     },
     {
       "path": "formal/b07-invariants-seed/spec-drift.json",
-      "obligation": "B08-S1-EMISSION-MODULE",
-      "modelRefs": ["EmissionReadsEventsOnly"]
+      "obligation": "B12-S2-EMISSION-ENTRY",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "formal/b08-account-doors/spec-drift.json",
+      "obligation": "B12-S2-EMISSION-ENTRY",
+      "modelRefs": ["SnapshotMatchesRow"]
     },
     {
       "path": "formal/b10-category-doors/spec-drift.json",
-      "obligation": "B08-S1-EMISSION-MODULE",
-      "modelRefs": ["EmissionReadsEventsOnly"]
+      "obligation": "B12-S2-EMISSION-ENTRY",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "formal/b12-fx-rates-history/spec-drift.json",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "formal/b12-fx-snapshot/FxSnapshot.cfg",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
+    },
+    {
+      "path": "formal/b12-fx-snapshot/FxSnapshot.tla",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
+    },
+    {
+      "path": "formal/b12-fx-snapshot/contract.md",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
+    },
+    {
+      "path": "formal/b12-fx-snapshot/spec-drift.json",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"]
     },
     {
       "path": "formal/t27-emission-boundary/spec-drift.json",
-      "obligation": "B08-S1-EMISSION-MODULE",
-      "modelRefs": ["EmissionReadsEventsOnly"]
+      "obligation": "B12-S2-EMISSION-ENTRY",
+      "modelRefs": ["SnapshotMatchesRow"]
     },
     {
-      "path": "formal/b08-account-doors/*",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited", "EmissionReadsEventsOnly"]
+      "path": "formal/t31-today-clock/spec-drift.json",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "B12-S2-RUN-DATA",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "packages/db/src/queries/fx_snapshots.test.ts",
+      "obligation": "B12-S2-STALE-READ",
+      "modelRefs": ["SnapshotMatchesRow", "LockKeepsSnapshot", "NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "packages/db/src/queries/fx_snapshots.ts",
+      "obligation": "B12-S2-STALE-READ",
+      "modelRefs": ["SnapshotMatchesRow", "LockKeepsSnapshot", "NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.test.ts",
+      "obligation": "B12-S2-HIDDEN-ROWS",
+      "modelRefs": ["LockKeepsSnapshot"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B12-S2-HIDDEN-ROWS",
+      "modelRefs": ["LockKeepsSnapshot"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B12-S2-STALE-READ",
+      "modelRefs": ["SnapshotMatchesRow", "LockKeepsSnapshot", "NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B12-S2-RETRY-TRIGGER",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "packages/ledger/src/fx/index.ts",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "packages/ledger/src/fx/snapshot.test.ts",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "packages/ledger/src/fx/snapshot.ts",
+      "obligation": "B12-S2-RATE-OR-NONE",
+      "modelRefs": ["NoSnapshotWithoutRate"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B12-S2-EMISSION-ENTRY",
+      "modelRefs": ["SnapshotMatchesRow"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/accounts.ts",
-      "symbol": "judgeAccountChange"
+      "path": "packages/ledger/src/fx/snapshot.ts",
+      "symbol": "snapshotAtEffectiveDate"
     },
-    "terms": ["Space", "Account", "Wallet", "Transaction", "Door", "Activity"],
+    "terms": ["FX snapshot", "FX rate", "Effective date", "Base currency", "Locked fields"],
     "invariants": [
       {
-        "name": "RowsFixClassification",
-        "modelRef": "RowsFixClassification"
+        "name": "SnapshotMatchesRow",
+        "modelRef": "SnapshotMatchesRow"
       },
       {
-        "name": "EachCommitIsAudited",
-        "modelRef": "EachCommitIsAudited"
+        "name": "NoSnapshotWithoutRate",
+        "modelRef": "NoSnapshotWithoutRate"
       },
       {
-        "name": "EmissionReadsEventsOnly",
-        "modelRef": "EmissionReadsEventsOnly"
+        "name": "LockKeepsSnapshot",
+        "modelRef": "LockKeepsSnapshot"
       }
     ],
     "adrs": [
@@ -218,8 +308,19 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b08-account-doors/spec-drift.json",
-      "criteria": ["B08-S1-ACCOUNT-DOORS", "B08-S1-AUDIT", "B08-S1-EMISSION-MODULE"]
+      "matrix": "formal/b12-fx-snapshot/spec-drift.json",
+      "criteria": [
+        "B12-S2-RATE-OR-NONE",
+        "B12-S2-STALE-READ",
+        "B12-S2-LOCKED-SNAPSHOT",
+        "B12-S2-HIDDEN-ROWS",
+        "B12-S2-SPACE-ISOLATION",
+        "B12-S2-UNCONVERTIBLE-ROW",
+        "B12-S2-RETRY-TRIGGER",
+        "B12-S2-JOB-EVENTS",
+        "B12-S2-RUN-DATA",
+        "B12-S2-EMISSION-ENTRY"
+      ]
     }
   },
   "category": {
@@ -228,168 +329,160 @@
     },
     "objects": [
       {
-        "name": "AccountChange",
+        "name": "DatedRate",
         "link": {
-          "path": "packages/ledger/src/accounts.ts",
-          "symbol": "AccountChange"
+          "path": "packages/ledger/src/fx/snapshot.ts",
+          "symbol": "DatedRate"
         }
       },
       {
-        "name": "AccountChangeVerdict",
+        "name": "FxSnapshot",
         "link": {
-          "path": "packages/ledger/src/accounts.ts",
-          "symbol": "AccountChangeVerdict"
+          "path": "packages/ledger/src/fx/snapshot.ts",
+          "symbol": "FxSnapshot"
         }
       }
     ],
     "arrows": [
       {
-        "name": "judgeAccountChange",
-        "from": "AccountChange",
-        "to": "AccountChangeVerdict",
+        "name": "snapshotAtEffectiveDate",
+        "from": "DatedRate",
+        "to": "FxSnapshot",
         "link": {
-          "path": "packages/ledger/src/accounts.ts",
-          "symbol": "judgeAccountChange"
+          "path": "packages/ledger/src/fx/snapshot.ts",
+          "symbol": "snapshotAtEffectiveDate"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on AccountChangeVerdict values, Door answers, stored rows and ordered breach messages.",
+    "equality": "Exact structural equality on the four snapshot values, with the rate as a ten-decimal string.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
+        "reason": "snapshotAtEffectiveDate declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
+        "reason": "snapshotAtEffectiveDate declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
+        "reason": "snapshotAtEffectiveDate declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
+        "reason": "snapshotAtEffectiveDate declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
+        "reason": "snapshotAtEffectiveDate declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
+        "reason": "snapshotAtEffectiveDate declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
+        "reason": "snapshotAtEffectiveDate declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "judgeAccountChange, the Account services and the import rule declare no custom composition, functor, or monad."
+        "reason": "snapshotAtEffectiveDate declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/accounts.test.ts"
+    "typedWitness": "packages/ledger/src/fx/snapshot.test.ts"
   },
   "abstraction": {
-    "hides": "The row lock, the test for rows, the order of the refusals and the mapping of a stored row to a Door answer, behind changeAccount.",
+    "hides": "The rate read for each currency and date, the exponents, the row lock and the second read of the inputs behind one snapshot.",
     "callersKnow": [
-      "A change that is refused writes nothing and gives no event.",
-      "The router gives the events of a change to afterMutation, which emits them after commit.",
-      "The currency and the manual flag of an Account never change on a Door.",
-      "Each context imports services/emission.ts, and that module imports only the events.ts of a mapped context."
+      "snapshotBaseOfRows gives one snapshot for each row, in the order given, and writes nothing.",
+      "A snapshot is whole or holds four nulls, and four nulls mean that a rate, the Base currency or the amount is missing.",
+      "resnapshotTransactions runs in the transaction that changed the row, and its caller emits the events that it returns."
     ],
-    "deletionTest": "Without judgeAccountChange, the Door, the inverse operation and the link write of B13 each state the refusal order again.",
+    "deletionTest": "Without the service each insert path, the post of a pending row and the retry repeat the rule for a missing rate, and one of them can store an amount at 1:1.",
     "alternatives": [
       {
-        "name": "Read the rows of the Account without a lock",
-        "rejectedBecause": "A Transaction can then land between the test and the write, and the new classification changes what its balance means."
+        "name": "Compute the snapshot at the read of the blocked ids",
+        "rejectedBecause": "Another writer can change the row before the write, and the retry then stores an amount of the old row."
       },
       {
-        "name": "List emission.ts beside services/jobs as outside every context",
-        "rejectedBecause": "The rule would then let emission.ts import any service of any context."
+        "name": "Write all rows of a Space in one transaction",
+        "rejectedBecause": "One failed row rolls back each filled row, and the locks stay for the full run."
+      },
+      {
+        "name": "Convert at the last known rate",
+        "rejectedBecause": "I10 and ADR 0012 D4 give a snapshot only the rate of its own Effective date."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/queries/accounts.ts",
-          "symbol": "lockAccount"
+          "path": "packages/db/src/queries/fx_snapshots.ts",
+          "symbol": "absentSnapshotIds"
         },
-        "modelAction": "LockAccount"
+        "modelAction": "ListAbsentRow"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/accounts.ts",
-          "symbol": "changeAccount"
+          "path": "packages/db/src/queries/fx_snapshots.ts",
+          "symbol": "lockSnapshotInputs"
         },
-        "modelAction": "CommitChange"
+        "modelAction": "LockRowAndRead"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/accounts.ts",
-          "symbol": "changeAccount"
+          "path": "apps/api/src/services/ledger/fx.ts",
+          "symbol": "fillAbsentSnapshots"
         },
-        "modelAction": "RollBack"
+        "modelAction": "FillRow"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/after-mutation.ts",
-          "symbol": "afterMutation"
+          "path": "apps/api/src/services/ledger/fx.ts",
+          "symbol": "resnapshotTransactions"
         },
-        "modelAction": "EmitActivity"
-      },
-      {
-        "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
-        },
-        "modelAction": "AdmitImport"
+        "modelAction": "ChangeAndResnapshot"
       }
     ],
     "omitted": [
-      "The Doors, their Scopes and their error bodies run against Postgres in apps/api/src/__tests__. The model does not restate them.",
-      "A process that stops after a commit loses the Activity of that commit. The model does not include a crash (DS-281)."
+      "The model holds one row and one retry. retry-snapshots.test.ts proves the Spaces and the chunks.",
+      "T27 governs the event imports under DS-284. The B12/S2 test applies that rule to the Ledger caller (DS-46)."
     ]
   },
   "model": {
-    "module": "formal/b08-account-doors/AccountDoors.tla",
-    "config": "formal/b08-account-doors/AccountDoors.cfg",
+    "module": "formal/b12-fx-snapshot/FxSnapshot.tla",
+    "config": "formal/b12-fx-snapshot/FxSnapshot.cfg",
     "dependencies": [],
     "bounds": [
-      "One Account, one lock holder, two classifications, at most three commits and eight import edges."
+      "One Transaction with three versions of its amount and date, one rate for each version, one retry at a time and one lock of the User."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "RowsFixClassification",
-      "EachCommitIsAudited",
-      "EmissionReadsEventsOnly"
-    ],
+    "invariants": ["TypeOK", "SnapshotMatchesRow", "NoSnapshotWithoutRate", "LockKeepsSnapshot"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b08-account-doors/AccountDoors.tla",
-    "action": "InsertRow",
-    "original": "  /\\ holder = \"none\"",
-    "replacement": "  /\\ TRUE",
-    "defect": "A row that lands while a change holds no lock on the Account makes the classification change after rows exist.",
+    "file": "formal/b12-fx-snapshot/FxSnapshot.tla",
+    "action": "LockRowAndRead",
+    "original": "seen' = version",
+    "replacement": "seen' = seen",
+    "defect": "A retry that keeps the inputs of its first read stores the snapshot of an old amount or date.",
     "expect": {
       "kind": "invariant",
-      "name": "RowsFixClassification"
+      "name": "SnapshotMatchesRow"
     }
   },
   "limits": [
-    "The finite model holds the lock, commit, audit and import rules. It does not run SQL and does not parse TypeScript.",
-    "The Door tests, the service tests and boundaries.test.ts give the implementation evidence."
+    "The finite model checks the order of a retry, a writer and a lock on one row. It does not run TypeScript, SQL or Trigger.dev.",
+    "snapshot.test.ts, fx.test.ts, retry-snapshots.test.ts, fx.daily.test.ts and trigger-context.test.ts give the implementation evidence.",
+    "The B12/S1 proof at df6aa3952f9e091514e5b55b575a9362df6e2527 covers the rate history. Its model and controls remain in formal/b12-fx-rates-history."
   ]
 }

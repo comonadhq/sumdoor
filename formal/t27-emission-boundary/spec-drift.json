@@ -68,6 +68,11 @@
       "control": "B10-S5-GLOBALS",
       "kind": "shared",
       "reason": "The B10/S5 proof in formal/b10-category-doors links this control. It examines the writers of the global tables."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "The B12/S2 proof in formal/b12-fx-snapshot links this control. It covers the entry services/emission.ts."
     }
   ]
 }

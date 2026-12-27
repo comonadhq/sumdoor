@@ -1,6 +1,8 @@
 import { TASK_PAYLOADS, type TaskId, type TaskTransactionMode } from "@sumdoor/jobs";
 
 import { runFxDaily } from "../fx/jobs/daily";
+import { run as runRetrySnapshots } from "../ledger/jobs/retry-snapshots";
+import { run as runRetrySnapshotsSpace } from "../ledger/jobs/retry-snapshots-space";
 import type { AmbientJobContext, ExplicitJobContext } from "./context";
 
 export type AmbientInlineBody<Output = unknown> = {
@@ -35,7 +37,18 @@ const LANE_A_INLINE_BODIES = {} as const;
 const LANE_B_INLINE_BODIES = {} as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
-const LANE_C_INLINE_BODIES = {} as const;
+const LANE_C_INLINE_BODIES = {
+  "ledger.retry_snapshots": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runRetrySnapshots(TASK_PAYLOADS["ledger.retry_snapshots"].parse(payload), ctx),
+  },
+  "ledger.retry_snapshots_space": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runRetrySnapshotsSpace(TASK_PAYLOADS["ledger.retry_snapshots_space"].parse(payload), ctx),
+  },
+} as const;
 
 export const INLINE_BODIES = {
   ...SPINE_INLINE_BODIES,

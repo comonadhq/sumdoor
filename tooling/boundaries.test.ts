@@ -2396,6 +2396,36 @@ void defaultActivityRegistry;`,
     });
   });
 
+  test("[control:B12-S2-EMISSION-ENTRY] services/emission.ts is open to each context, and loads only the events.ts of a context", () => {
+    const planted = plantFiles("sumdoor-boundary-emission-", {
+      "emission.ts": `import "./access/events";
+export { emit } from "./notifications/events";
+export { audit } from "./platform/audit";
+export { baseCurrency } from "./access/read-contracts";
+export { INLINE_BODIES } from "./jobs/inline-bodies";
+export { profileRouter } from "../trpc/routers/profile";
+import "./investments/events";`,
+      "ledger/a.ts": `import { emit } from "../emission";
+export const send = emit;`,
+      "ledger/b.ts": `export { emit } from "../emission/internal";`,
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: [
+        "emission.ts -> access/events",
+        "emission.ts -> notifications/events",
+        "ledger/a.ts -> emission",
+      ],
+      breaches: [
+        'emission.ts: "./platform/audit" is not the events.ts of a mapped context',
+        'emission.ts: "./access/read-contracts" is not the events.ts of a mapped context',
+        'emission.ts: "./jobs/inline-bodies" is not the events.ts of a mapped context',
+        'emission.ts: "../trpc/routers/profile" is not the events.ts of a mapped context',
+        'emission.ts: "./investments/events" is not the events.ts of a mapped context',
+        "ledger/b.ts: services/emission names no context",
+      ],
+    });
+  });
+
   test("[control:B07-S8-CROSS-CONTEXT-FORMS] cross-context-via-contracts-only reds on every import form, a directory import, a nested file with a contract's name, a package export, a computed path and an unmapped directory", () => {
     const planted = plantFiles("sumdoor-boundary-cross-context-forms-", {
       "access/a.ts": `export { audit } from "../platform/audit";`,
