@@ -307,7 +307,12 @@
     {
       "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
       "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
@@ -649,7 +654,7 @@
       "The sheet reads a visible Transaction. An edit locks the named Category, override and notes. Tags and the derived Flow type add no lock.",
       "A Split save replaces all lines. An override applies to each line until cleared.",
       "A manual Account takes a posted Transaction in its own currency.",
-      "The browser signs uploads and reads files. The attach and detach Doors return ids."
+      "The browser signs uploads and reads files. When the tab regains focus, the browser refreshes signed links that are at least 30 minutes old. The attach and detach Doors return ids."
     ],
     "deletionTest": "Without these services each transport would repeat the Split sum, Account, FX and Storage rules.",
     "alternatives": [
@@ -735,6 +740,7 @@
       }
     ],
     "omitted": [
+      "The model omits time and tab focus. B09-S5-FOCUS in transactions-table.test.tsx verifies the signed link before and after expiry.",
       "Bulk Category/Tag updates, Flow type derivation, I5 locked_fields, concurrent-edit lock union, I13 audit Activities, exclude/restore balance read-back, G20 soft removal and Confirm token refusal-before-mint order are verified by transaction-doors.test.ts, packages/db/src/queries/transactions.test.ts and packages/db/src/queries/tags.test.ts.",
       "Category seed derivation is verified by seeded-flow-types.test.ts.",
       "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts.",

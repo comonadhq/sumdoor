@@ -104,7 +104,8 @@
 				"B09-S5-IMAGE",
 				"B09-S5-CLEANUP",
 				"B09-S5-REFUSE",
-				"B09-S5-COPY"
+				"B09-S5-COPY",
+				"B09-S5-FOCUS"
 			]
 		}
 	],
