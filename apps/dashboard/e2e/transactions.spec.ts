@@ -886,6 +886,117 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "AUGUST GROCER")).toBeVisible();
   });
 
+  test("editing a Period date past the opposite bound preserves the draft across blur until the other bound catches up or the menu closes", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [
+      { raw: "SEPTEMBER GROCER", amount: -1400, date: "2026-09-10" },
+      { raw: "OCTOBER RENT", amount: -95000, date: "2026-10-12" },
+      { raw: "NOVEMBER RENT", amount: -96000, date: "2026-11-15" },
+    ]);
+
+    const consoleIssues: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" || message.type() === "warning") {
+        consoleIssues.push(`${message.type()}: ${message.text()}`);
+      }
+    });
+    page.on("pageerror", (error) => {
+      consoleIssues.push(`pageerror: ${error.message}`);
+    });
+
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions?from=2026-10-01&to=2026-10-31");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      const record = () => {
+        seen.push(window.location.search);
+        document.documentElement.dataset.seenPeriodSearches = JSON.stringify(seen);
+      };
+      const origPush = history.pushState.bind(history);
+      const origReplace = history.replaceState.bind(history);
+      history.pushState = (...args: Parameters<History["pushState"]>) => {
+        origPush(...args);
+        record();
+      };
+      history.replaceState = (...args: Parameters<History["replaceState"]>) => {
+        origReplace(...args);
+        record();
+      };
+    });
+
+    await page.locator('[data-filter-trigger="period"]').click();
+    const fromInput = page.getByLabel("From date");
+    const toInput = page.getByLabel("To date");
+    await expect(fromInput).toHaveValue("2026-10-01");
+    await expect(toInput).toHaveValue("2026-10-31");
+
+    await fromInput.fill("2026-11-01");
+    await expect(fromInput).toHaveValue("2026-11-01");
+    await expect(toInput).toHaveValue("2026-10-31");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await expect(page.locator('[data-filter-chip="period"]')).toBeVisible();
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    await toInput.click();
+    await expect(toInput).toBeFocused();
+    await expect(fromInput).toHaveValue("2026-11-01");
+    await expect(toInput).toHaveValue("2026-10-31");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+
+    await toInput.fill("2026-11-30");
+    await expect(page).toHaveURL(/from=2026-11-01&to=2026-11-30/);
+    await expect(fromInput).toHaveValue("2026-11-01");
+    await expect(toInput).toHaveValue("2026-11-30");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "NOVEMBER RENT")).toBeVisible();
+
+    await toInput.fill("2026-10-15");
+    await fromInput.click();
+    await expect(fromInput).toBeFocused();
+    await expect(toInput).toHaveValue("2026-10-15");
+    await expect(page).toHaveURL(/from=2026-11-01&to=2026-11-30/);
+    await expect(rowOf(page, "NOVEMBER RENT")).toBeVisible();
+
+    await fromInput.fill("2026-10-01");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-15/);
+    await expect(fromInput).toHaveValue("2026-10-01");
+    await expect(toInput).toHaveValue("2026-10-15");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    await fromInput.fill("2026-11-01");
+    await expect(fromInput).toHaveValue("2026-11-01");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-15/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-15/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    await page.locator('[data-filter-trigger="period"]').click();
+    await expect(fromInput).toHaveValue("2026-10-01");
+    await expect(toInput).toHaveValue("2026-10-15");
+
+    const seenRaw = await page.evaluate(
+      () => document.documentElement.dataset.seenPeriodSearches ?? "[]",
+    );
+    const seen = z.array(z.string()).parse(JSON.parse(seenRaw));
+    expect(seen.length).toBeGreaterThan(0);
+    for (const search of seen) {
+      const urlParams = new URLSearchParams(search);
+      expect(urlParams.get("from")).not.toBeNull();
+      expect(urlParams.get("to")).not.toBeNull();
+    }
+
+    expect(consoleIssues).toEqual([]);
+  });
+
   test("clicking empty-state Clear filters while typing a search draft clears filters without submitting the draft", async ({
     page,
     mintedUser,

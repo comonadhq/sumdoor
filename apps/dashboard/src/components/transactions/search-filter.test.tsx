@@ -13,6 +13,7 @@ import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
 import { TRANSACTION_PLACES } from "./registry";
 import {
+  applyPeriodInputBlur,
   applyPeriodInputChange,
   createSearchCommitter,
   EMPTY_PERIOD_DRAFT,
@@ -211,6 +212,151 @@ describe("PeriodPopover inverted period", () => {
     const clearedPartial = applyPeriodInputChange(partialChange.draft, initial, "to", "");
     expect(clearedPartial.patch).toBeNull();
     expect(clearedPartial.draft).toEqual(EMPTY_PERIOD_DRAFT);
+  });
+
+  test("holds an inverted From edit in draft across blur until To moves past it and commits both bounds together", () => {
+    const committed: PeriodCommitted = { from: "2026-10-01", to: "2026-10-31" };
+    const key = periodKeyOf(committed);
+
+    const afterFrom = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, committed, "from", "2026-11-01");
+    expect(afterFrom.patch).toBeNull();
+    expect(afterFrom.draft).toEqual({ from: "2026-11-01", to: null });
+
+    const afterBlur = applyPeriodInputBlur(afterFrom.draft, "from");
+    expect(afterBlur).toEqual({ from: "2026-11-01", to: null });
+
+    const heldState = toPeriodDraftState(key, afterBlur);
+    expect(resolvePeriodDraft(heldState, committed)).toEqual({
+      from: "2026-11-01",
+      to: "2026-10-31",
+    });
+
+    const afterTo = applyPeriodInputChange(afterBlur, committed, "to", "2026-11-30");
+    expect(afterTo.patch).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(afterTo.draft).toEqual(EMPTY_PERIOD_DRAFT);
+    expect(toPeriodDraftState(key, afterTo.draft)).toBeNull();
+  });
+
+  test("holds an inverted To edit in draft across blur until From moves before it and commits both bounds together", () => {
+    const committed: PeriodCommitted = { from: "2026-11-01", to: "2026-11-30" };
+    const key = periodKeyOf(committed);
+
+    const afterTo = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, committed, "to", "2026-10-15");
+    expect(afterTo.patch).toBeNull();
+    expect(afterTo.draft).toEqual({ from: null, to: "2026-10-15" });
+
+    const afterBlur = applyPeriodInputBlur(afterTo.draft, "to");
+    expect(afterBlur).toEqual({ from: null, to: "2026-10-15" });
+
+    const heldState = toPeriodDraftState(key, afterBlur);
+    expect(resolvePeriodDraft(heldState, committed)).toEqual({
+      from: "2026-11-01",
+      to: "2026-10-15",
+    });
+
+    const afterFrom = applyPeriodInputChange(afterBlur, committed, "from", "2026-10-01");
+    expect(afterFrom.patch).toEqual({ from: "2026-10-01", to: "2026-10-15" });
+    expect(afterFrom.draft).toEqual(EMPTY_PERIOD_DRAFT);
+    expect(toPeriodDraftState(key, afterFrom.draft)).toBeNull();
+  });
+
+  test("commits the held From bound when To is cleared", () => {
+    const committed: PeriodCommitted = { from: "2026-10-01", to: "2026-10-31" };
+
+    const afterFrom = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, committed, "from", "2026-11-01");
+    expect(afterFrom.patch).toBeNull();
+    expect(afterFrom.draft).toEqual({ from: "2026-11-01", to: null });
+
+    const afterBlur = applyPeriodInputBlur(afterFrom.draft, "from");
+    expect(afterBlur).toEqual({ from: "2026-11-01", to: null });
+
+    const afterClearTo = applyPeriodInputChange(afterBlur, committed, "to", "");
+    expect(afterClearTo.patch).toEqual({ from: "2026-11-01", to: null });
+    expect(afterClearTo.draft).toEqual(EMPTY_PERIOD_DRAFT);
+  });
+
+  test("clears an inverted From draft with no patch when From returns to the committed date", () => {
+    const committed: PeriodCommitted = { from: "2026-10-01", to: "2026-10-31" };
+
+    const afterFrom = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, committed, "from", "2026-11-01");
+    expect(afterFrom.patch).toBeNull();
+    expect(afterFrom.draft).toEqual({ from: "2026-11-01", to: null });
+
+    const restored = applyPeriodInputChange(afterFrom.draft, committed, "from", "2026-10-01");
+    expect(restored.patch).toBeNull();
+    expect(restored.draft).toEqual(EMPTY_PERIOD_DRAFT);
+  });
+
+  test("clears invalid partial drafts on blur while keeping a valid held opposite bound", () => {
+    const committed: PeriodCommitted = { from: "2026-10-01", to: "2026-10-31" };
+
+    const afterPartialFrom = applyPeriodInputChange(
+      EMPTY_PERIOD_DRAFT,
+      committed,
+      "from",
+      "0020-11-01",
+    );
+    expect(afterPartialFrom.patch).toBeNull();
+    expect(applyPeriodInputBlur(afterPartialFrom.draft, "from")).toEqual(EMPTY_PERIOD_DRAFT);
+
+    const afterOutOfRange = applyPeriodInputChange(
+      EMPTY_PERIOD_DRAFT,
+      committed,
+      "from",
+      "1899-12-31",
+    );
+    expect(afterOutOfRange.patch).toBeNull();
+    expect(applyPeriodInputBlur(afterOutOfRange.draft, "from")).toEqual(EMPTY_PERIOD_DRAFT);
+
+    const afterValidFrom = applyPeriodInputChange(
+      EMPTY_PERIOD_DRAFT,
+      committed,
+      "from",
+      "2026-11-01",
+    );
+    const afterPartialTo = applyPeriodInputChange(
+      afterValidFrom.draft,
+      committed,
+      "to",
+      "0020-11-30",
+    );
+    expect(afterPartialTo.patch).toBeNull();
+    expect(afterPartialTo.draft).toEqual({ from: "2026-11-01", to: "0020-11-30" });
+
+    const afterToBlur = applyPeriodInputBlur(afterPartialTo.draft, "to");
+    expect(afterToBlur).toEqual({ from: "2026-11-01", to: null });
+
+    const afterValidTo = applyPeriodInputChange(afterToBlur, committed, "to", "2026-11-01");
+    expect(afterValidTo.patch).toEqual({ from: "2026-11-01", to: "2026-11-01" });
+    expect(afterValidTo.draft).toEqual(EMPTY_PERIOD_DRAFT);
+  });
+
+  test("holds a valid edit while the opposite draft is invalid and discards uncommitted inverted drafts on close", () => {
+    const committed: PeriodCommitted = { from: "2026-10-01", to: "2026-10-31" };
+    const key = periodKeyOf(committed);
+
+    const withInvalidOther = applyPeriodInputChange(
+      { from: null, to: "0020-10-31" },
+      committed,
+      "from",
+      "2026-10-05",
+    );
+    expect(withInvalidOther.patch).toBeNull();
+    expect(withInvalidOther.draft).toEqual({ from: "2026-10-05", to: "0020-10-31" });
+
+    const afterFrom = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, committed, "from", "2026-11-01");
+    expect(afterFrom.patch).toBeNull();
+    const heldState = toPeriodDraftState(key, afterFrom.draft);
+    expect(resolvePeriodDraft(heldState, committed)).toEqual({
+      from: "2026-11-01",
+      to: "2026-10-31",
+    });
+
+    const closedState: PeriodDraftState = null;
+    expect(resolvePeriodDraft(closedState, committed)).toEqual({
+      from: "2026-10-01",
+      to: "2026-10-31",
+    });
   });
 });
 

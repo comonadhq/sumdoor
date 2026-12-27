@@ -400,42 +400,46 @@ export function applyPeriodInputChange(
   field: "from" | "to",
   rawValue: string,
 ): { readonly draft: PeriodDraft; readonly patch: PeriodPatch | null } {
-  const clearedField: PeriodDraft =
-    field === "from" ? { ...draft, from: null } : { ...draft, to: null };
+  const held: PeriodDraft =
+    field === "from" ? { ...draft, from: rawValue } : { ...draft, to: rawValue };
 
-  if (rawValue === "") {
-    if (field === "from") {
-      const patch = committed.from === null ? null : { from: null, to: committed.to };
-      return {
-        draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
-        patch,
-      };
-    }
-    const patch = committed.to === null ? null : { from: committed.from, to: null };
-    return {
-      draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
-      patch,
-    };
-  }
-
-  if (!isLedgerDate(rawValue)) {
-    const held: PeriodDraft =
-      field === "from" ? { ...draft, from: rawValue } : { ...draft, to: rawValue };
+  if (rawValue !== "" && !isLedgerDate(rawValue)) {
     return { draft: held, patch: null };
   }
 
-  if (field === "from") {
-    const patch = committed.from === rawValue ? null : { from: rawValue, to: committed.to };
-    return {
-      draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
-      patch,
-    };
+  const otherField = field === "from" ? "to" : "from";
+  const otherDraft = draft[otherField];
+  if (otherDraft !== null && otherDraft !== "" && !isLedgerDate(otherDraft)) {
+    return { draft: held, patch: null };
   }
-  const patch = committed.to === rawValue ? null : { from: committed.from, to: rawValue };
+
+  const fieldValue = rawValue === "" ? null : rawValue;
+  const otherValue =
+    otherDraft !== null ? (otherDraft === "" ? null : otherDraft) : committed[otherField];
+
+  const candidateFrom = field === "from" ? fieldValue : otherValue;
+  const candidateTo = field === "to" ? fieldValue : otherValue;
+
+  if (candidateFrom !== null && candidateTo !== null && candidateFrom > candidateTo) {
+    return { draft: held, patch: null };
+  }
+
+  if (candidateFrom === committed.from && candidateTo === committed.to) {
+    return { draft: EMPTY_PERIOD_DRAFT, patch: null };
+  }
+
   return {
-    draft: patch === null ? clearedField : EMPTY_PERIOD_DRAFT,
-    patch,
+    draft: EMPTY_PERIOD_DRAFT,
+    patch: { from: candidateFrom, to: candidateTo },
   };
+}
+
+export function applyPeriodInputBlur(draft: PeriodDraft, field: "from" | "to"): PeriodDraft {
+  const value = draft[field];
+  if (value === null || isLedgerDate(value)) {
+    return draft;
+  }
+  return field === "from" ? { ...draft, from: null } : { ...draft, to: null };
 }
 
 export function PeriodPopover({
@@ -487,9 +491,8 @@ export function PeriodPopover({
   };
 
   const handleDateBlur = (field: "from" | "to") => {
-    if (activeDraft[field] !== null) {
-      const nextDraft: PeriodDraft =
-        field === "from" ? { ...activeDraft, from: null } : { ...activeDraft, to: null };
+    const nextDraft = applyPeriodInputBlur(activeDraft, field);
+    if (nextDraft !== activeDraft) {
       setDraftState(toPeriodDraftState(periodKey, nextDraft));
     }
   };
