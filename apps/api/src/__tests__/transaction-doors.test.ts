@@ -583,6 +583,71 @@ describe("transactions.search", () => {
       }
     }
   });
+
+  test("[control:B09-S2-MCP-PAGE] an MCP search page at the default limit truncates, clears nextCursor, and a smaller limit walks all 37 rows on all four Doors", async () => {
+    const query = { query: "GREENFIELD" };
+    const truncated = z
+      .object({
+        state: z.enum(["ready", "partial"]),
+        data: z.object({
+          items: z.array(z.unknown()),
+          nextCursor: z.null(),
+        }),
+        meta: z.object({
+          truncated: z.literal(true),
+          hasNextPage: z.literal(true),
+          hint: z.string(),
+        }),
+      })
+      .parse(
+        dataOf(
+          await doors.call("mcp", {
+            bearer: SEED_PAT_READ,
+            procedure: "transactions.search",
+            input: query,
+          }),
+        ),
+      );
+    expect(truncated.data.items).toHaveLength(30);
+    expect(truncated.meta.hint).toContain("smaller limit");
+
+    const walk = async (door: (typeof DOORS)[number]) => {
+      const walked: string[] = [];
+      let cursor: string | null | undefined;
+      do {
+        const read = await readOn(
+          door,
+          SEED_PAT_READ,
+          {
+            ...query,
+            limit: 20,
+            ...(cursor === undefined ? {} : { cursor }),
+          },
+          "transactions.search",
+        );
+        walked.push(...itemsOf(read).map(({ id }) => id));
+        cursor = read.state === "empty" ? null : read.data.nextCursor;
+      } while (cursor !== null);
+      return walked;
+    };
+
+    const [trpc, rest, mcp, cli] = await Promise.all([
+      walk("trpc"),
+      walk("rest"),
+      walk("mcp"),
+      walk("cli"),
+    ]);
+    expect(mcp).toHaveLength(37);
+    expect(mcp).toEqual(trpc);
+    expect(mcp).toEqual(rest);
+    expect(mcp).toEqual(cli);
+
+    const door = buildRegistry(appRouter).find(({ path }) => path === "transactions.search");
+    expect(door?.mcp?.description).toContain(ECB_SOURCE);
+    expect(door?.mcp?.description).not.toContain("50 to a page");
+    expect(door?.mcp?.description).toContain("MCP response-size cap");
+    expect(door?.mcp?.description).not.toContain("limit of 20");
+  });
 });
 
 describe("tags.list", () => {
