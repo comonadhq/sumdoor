@@ -22,19 +22,26 @@ const TONES = {
   },
 } as const satisfies Record<FlowType, { readonly chip: string; readonly dot: string }>;
 
-export function FlowTypeChip({ flowType }: { readonly flowType: FlowType }) {
+export function FlowTypeWord({ flowType }: { readonly flowType: FlowType }) {
   const t = useTranslations();
-  const { chip, dot } = TONES[flowType];
+  return (
+    <>
+      <span aria-hidden="true" className={cn("size-2 rounded-full", TONES[flowType].dot)} />
+      {t(FLOW_TYPE_MESSAGE_KEYS[flowType])}
+    </>
+  );
+}
+
+export function FlowTypeChip({ flowType }: { readonly flowType: FlowType }) {
   return (
     <span
       data-slot="flow-type-chip"
       className={cn(
         "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-medium",
-        chip,
+        TONES[flowType].chip,
       )}
     >
-      <span aria-hidden="true" className={cn("size-2 rounded-full", dot)} />
-      {t(FLOW_TYPE_MESSAGE_KEYS[flowType])}
+      <FlowTypeWord flowType={flowType} />
     </span>
   );
 }

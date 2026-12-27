@@ -754,6 +754,7 @@ const BUILT_IN_COMMAND_LABELS = [
   "Calendar",
   "Recurring",
   "Budgets",
+  "Categories",
   "Debts",
   "Investments",
   "Trips",
