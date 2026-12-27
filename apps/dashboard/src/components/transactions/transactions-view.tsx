@@ -7,10 +7,12 @@ import type { RowSelectionState } from "@tanstack/react-table";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
 import {
+  type Dispatch,
   type ReactNode,
   type RefObject,
   type SetStateAction,
   useCallback,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -32,8 +34,9 @@ import { LoadFailed } from "../accounts/load-failed";
 import { useMoneyFormat } from "../accounts/use-money-format";
 import {
   BulkErrorBanner,
+  type BulkRequestOrigin,
+  type BulkRequests,
   type DetachedBulkAlert,
-  newestBulkAlert,
   reconcileDetachedBulkAlert,
 } from "./bulk-bar";
 import type { TransactionsRead } from "./door-types";
@@ -41,6 +44,7 @@ import { EMPTY_KEYS, rowsAt, TRANSACTION_PLACES, type TransactionPlaceRow } from
 import { SearchFilter, type SetTransactionsParams } from "./search-filter";
 import { type PeriodBounds, TableShortcutsFooter, useTransactionsShortcuts } from "./shortcuts";
 import {
+  clearedSelection,
   reconcileSelectionState,
   type ScopedSelectionState,
   TransactionsTable,
@@ -139,24 +143,26 @@ function withDetachedBanner(banner: ReactNode, content: ReactNode) {
 function TransactionsList({
   params,
   query,
-  selectionScope,
   initialSettings,
   places,
-  initialSelection,
+  selectionState,
+  onSelectionStateChange,
   detachedAlert,
-  onDetachedAlert,
+  onDismissAlert,
+  bulkRequests,
   fallbackFocusRef,
   onUpdate,
   onClearFilters,
 }: {
   readonly params: TransactionsParams;
   readonly query: TransactionsQuery;
-  readonly selectionScope: string;
   readonly initialSettings: TableColumnSettings;
   readonly places: readonly TransactionPlaceRow[];
-  readonly initialSelection?: RowSelectionState;
+  readonly selectionState: ScopedSelectionState;
+  readonly onSelectionStateChange: Dispatch<SetStateAction<ScopedSelectionState>>;
   readonly detachedAlert: DetachedBulkAlert | null;
-  readonly onDetachedAlert: (alert: DetachedBulkAlert | null) => void;
+  readonly onDismissAlert: () => void;
+  readonly bulkRequests: BulkRequests;
   readonly fallbackFocusRef: RefObject<HTMLElement | null>;
   readonly onUpdate: SetTransactionsParams;
   readonly onClearFilters: () => void;
@@ -169,40 +175,13 @@ function TransactionsList({
   const { format, queries: formatQueries } = useMoneyFormat();
   const queries = [list, ...formatQueries];
 
-  const [selectionState, setSelectionState] = useState<ScopedSelectionState>(() => ({
-    scope: selectionScope,
-    selection: initialSelection ?? {},
-    userSelectionGeneration: 0,
-  }));
-
-  const syncedSelection = reconcileSelectionState(selectionState, selectionScope);
-  if (syncedSelection !== selectionState) {
-    setSelectionState(syncedSelection);
-  }
-
-  const handleSelectionStateChange = useCallback(
-    (next: SetStateAction<ScopedSelectionState>) => {
-      setSelectionState(next);
-      onDetachedAlert(null);
-    },
-    [onDetachedAlert],
-  );
-
   const pages = list.data?.pages ?? [];
   const rows = pages.flatMap((page) => (page.state === "empty" ? [] : page.data.items));
   const newestRowDate = rows[0]?.effectiveDate ?? null;
 
-  const activeDetachedAlert = reconcileDetachedBulkAlert(
-    detachedAlert,
-    selectionScope,
-    syncedSelection.userSelectionGeneration,
-  );
   const detachedBanner =
-    activeDetachedAlert === null ? null : (
-      <BulkErrorBanner
-        message={activeDetachedAlert.message}
-        onDismiss={() => onDetachedAlert(null)}
-      />
+    detachedAlert === null ? null : (
+      <BulkErrorBanner message={detachedAlert.message} onDismiss={onDismissAlert} />
     );
 
   const onStepPeriod = useCallback(
@@ -271,12 +250,10 @@ function TransactionsList({
           loading={isLoading}
           initialSettings={initialSettings}
           places={places}
-          selectionScope={selectionScope}
           selectionDisabled={list.isPlaceholderData}
-          initialSelection={initialSelection}
-          selectionState={syncedSelection}
-          onSelectionStateChange={handleSelectionStateChange}
-          onDetachedAlert={onDetachedAlert}
+          selectionState={selectionState}
+          onSelectionStateChange={onSelectionStateChange}
+          bulkRequests={bulkRequests}
           fallbackFocusRef={fallbackFocusRef}
           onNearEnd={() => {
             if (
@@ -305,6 +282,66 @@ function TransactionsList({
   );
 }
 
+export function useBulkRequests(
+  setSelectionState: Dispatch<SetStateAction<ScopedSelectionState>>,
+  setDetachedAlert: Dispatch<SetStateAction<DetachedBulkAlert | null>>,
+): {
+  readonly bulkRequests: BulkRequests;
+  readonly dismissBulkAlert: () => void;
+  readonly changeSelection: Dispatch<SetStateAction<ScopedSelectionState>>;
+} {
+  const latestBulkRequestIdRef = useRef(0);
+
+  const beginBulkRequest = useCallback((): number => {
+    latestBulkRequestIdRef.current += 1;
+    setDetachedAlert(null);
+    return latestBulkRequestIdRef.current;
+  }, [setDetachedAlert]);
+
+  const isLatestBulkRequest = useCallback(
+    (requestId: number): boolean => requestId === latestBulkRequestIdRef.current,
+    [],
+  );
+
+  const settleBulkSuccess = useCallback(
+    (requestId: number, { scopeKey, userSelectionGeneration }: BulkRequestOrigin) => {
+      if (!isLatestBulkRequest(requestId)) return;
+      setSelectionState((current) =>
+        current.scope === scopeKey && current.userSelectionGeneration === userSelectionGeneration
+          ? clearedSelection(current)
+          : current,
+      );
+    },
+    [isLatestBulkRequest, setSelectionState],
+  );
+
+  const settleBulkWarning = useCallback(
+    (requestId: number, alert: DetachedBulkAlert) => {
+      if (isLatestBulkRequest(requestId)) setDetachedAlert(alert);
+    },
+    [isLatestBulkRequest, setDetachedAlert],
+  );
+
+  const dismissBulkAlert = useCallback(() => {
+    latestBulkRequestIdRef.current += 1;
+    setDetachedAlert(null);
+  }, [setDetachedAlert]);
+
+  const changeSelection = useCallback(
+    (next: SetStateAction<ScopedSelectionState>) => {
+      dismissBulkAlert();
+      setSelectionState(next);
+    },
+    [dismissBulkAlert, setSelectionState],
+  );
+
+  const bulkRequests = useMemo<BulkRequests>(
+    () => ({ beginBulkRequest, isLatestBulkRequest, settleBulkSuccess, settleBulkWarning }),
+    [beginBulkRequest, isLatestBulkRequest, settleBulkSuccess, settleBulkWarning],
+  );
+  return { bulkRequests, dismissBulkAlert, changeSelection };
+}
+
 export function TransactionsView({
   initialSettings,
   places = TRANSACTION_PLACES,
@@ -324,20 +361,35 @@ export function TransactionsView({
   const views = rowsAt("view", places);
   const chosen = views.find(({ id }) => id === params.view);
   const View = chosen?.component;
-  const alertScopeKey = JSON.stringify([query, searchText, chosen?.id ?? LIST_VIEW]);
+  const scopeKey = JSON.stringify([query, searchText, chosen?.id ?? LIST_VIEW]);
+
+  const [selectionState, setSelectionState] = useState<ScopedSelectionState>(() => ({
+    scope: scopeKey,
+    selection: initialSelection ?? {},
+    userSelectionGeneration: 0,
+  }));
+  const activeSelection = reconcileSelectionState(selectionState, scopeKey);
+  if (activeSelection !== selectionState) {
+    setSelectionState(activeSelection);
+  }
 
   const [detachedAlert, setDetachedAlert] = useState<DetachedBulkAlert | null>(() =>
     initialBulkAlert === undefined
       ? null
-      : { scopeKey: alertScopeKey, userSelectionGeneration: 0, message: initialBulkAlert },
+      : { scopeKey, userSelectionGeneration: 0, message: initialBulkAlert },
   );
-  const activeDetachedAlert = reconcileDetachedBulkAlert(detachedAlert, alertScopeKey);
+  const activeDetachedAlert = reconcileDetachedBulkAlert(
+    detachedAlert,
+    scopeKey,
+    activeSelection.userSelectionGeneration,
+  );
   if (activeDetachedAlert !== detachedAlert) {
     setDetachedAlert(activeDetachedAlert);
   }
-  const onDetachedAlert = useCallback((next: DetachedBulkAlert | null) => {
-    setDetachedAlert((current) => newestBulkAlert(current, next));
-  }, []);
+  const { bulkRequests, dismissBulkAlert, changeSelection } = useBulkRequests(
+    setSelectionState,
+    setDetachedAlert,
+  );
 
   const onUpdate = useCallback<SetTransactionsParams>(
     (patch, options) => {
@@ -381,12 +433,13 @@ export function TransactionsView({
         <TransactionsList
           params={params}
           query={query}
-          selectionScope={alertScopeKey}
           initialSettings={initialSettings}
           places={places}
-          initialSelection={initialSelection}
+          selectionState={activeSelection}
+          onSelectionStateChange={changeSelection}
           detachedAlert={activeDetachedAlert}
-          onDetachedAlert={onDetachedAlert}
+          onDismissAlert={dismissBulkAlert}
+          bulkRequests={bulkRequests}
           fallbackFocusRef={headingRef}
           onUpdate={onUpdate}
           onClearFilters={onClearFilters}

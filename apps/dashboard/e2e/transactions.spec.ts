@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, type Route } from "@playwright/test";
+import { type APIResponse, expect, type Page, type Route } from "@playwright/test";
 import { enGB, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 import { z } from "zod";
 
@@ -193,6 +193,7 @@ function addBulkCeilingRows(userId: string): void {
 
 function addTaggedRows(userId: string): {
   readonly url: string;
+  readonly tagAUrl: string;
   readonly attachTagA: () => void;
 } {
   const owner = z.uuid().parse(userId);
@@ -233,6 +234,7 @@ function addTaggedRows(userId: string): {
   ]);
   return {
     url: `/transactions?tag=${tagA},${tagB}`,
+    tagAUrl: `/transactions?tag=${tagA}`,
     attachTagA: () =>
       void attach([
         [onlyA, tagA],
@@ -268,10 +270,12 @@ const LOST_ANSWERS: readonly {
   },
 ];
 
+type AnswerAfterCommit = (route: Route, upstream: APIResponse) => Promise<void>;
+
 async function loseAnswerAfterCommit(
   page: Page,
   door: RegExp,
-  answer: (route: Route) => Promise<void>,
+  answer: AnswerAfterCommit,
 ): Promise<void> {
   await page.route(door, async (route) => {
     if (route.request().method() === "OPTIONS") {
@@ -280,21 +284,21 @@ async function loseAnswerAfterCommit(
     }
     const upstream = await route.fetch();
     expect(upstream.status()).toBe(200);
-    await answer(route);
+    await answer(route, upstream);
   });
 }
 
 async function holdAnswerAfterCommit(
   page: Page,
   door: RegExp,
-  answer: (route: Route) => Promise<void> = (route) => route.abort("failed"),
+  answer: AnswerAfterCommit = (route) => route.abort("failed"),
 ): Promise<{ readonly committed: Promise<void>; readonly release: () => void }> {
   const committed = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
-  await loseAnswerAfterCommit(page, door, async (route) => {
+  await loseAnswerAfterCommit(page, door, async (route, upstream) => {
     committed.resolve();
     await released.promise;
-    await answer(route);
+    await answer(route, upstream);
   });
   return { committed: committed.promise, release: () => released.resolve() };
 }
@@ -302,6 +306,23 @@ async function holdAnswerAfterCommit(
 async function returnToTheTab(page: Page): Promise<void> {
   await page.clock.fastForward(31_000);
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+}
+
+async function releaseAndRefresh(page: Page, release: () => void): Promise<void> {
+  const refreshed = page.waitForResponse(
+    (response) => LIST_DOOR.test(response.url()) && response.request().method() !== "OPTIONS",
+  );
+  release();
+  await refreshed;
+}
+
+async function releaseSuccess(page: Page, release: () => void): Promise<void> {
+  const routerRefreshed = page.waitForResponse((response) => {
+    const { pathname, searchParams } = new URL(response.url());
+    return pathname === "/transactions" && searchParams.has("_rsc");
+  });
+  release();
+  await routerRefreshed;
 }
 
 const UPDATE_BULK_DOOR = /\/trpc\/transactions\.updateBulk/;
@@ -2017,18 +2038,11 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     page,
     mintedUser,
   }) => {
-    const { url, attachTagA } = addTaggedRows(mintedUser.id);
+    const { url, tagAUrl, attachTagA } = addTaggedRows(mintedUser.id);
     await signInWithLink(stack, page, mintedUser.email);
     await page.clock.install();
     const warning = page.locator('[data-slot="bulk-error"]');
     const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
-    const releaseAndRefresh = async (release: () => void) => {
-      const refreshed = page.waitForResponse(
-        (response) => LIST_DOOR.test(response.url()) && response.request().method() !== "OPTIONS",
-      );
-      release();
-      await refreshed;
-    };
 
     await test.step("the User selects one more row before the answer", async () => {
       attachTagA();
@@ -2040,7 +2054,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await earlier.committed;
       await page.keyboard.press("Escape");
       await rowOf(page, "ONLY TAG B").getByRole("checkbox").click();
-      await releaseAndRefresh(earlier.release);
+      await releaseAndRefresh(page, earlier.release);
       await expect(rowOf(page, "ONLY TAG A")).toHaveCount(0);
       await expect(warning).toHaveCount(0);
       await page.unroute(UPDATE_BULK_DOOR);
@@ -2048,7 +2062,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
 
     await test.step("a newer action failed while the earlier answer was open", async () => {
       attachTagA();
-      await page.goto(url.replace(/,.*$/, ""));
+      await page.goto(tagAUrl);
       await expect(rowsOn(page)).toHaveCount(2);
       await tableOn(page).getByRole("checkbox", { name: "Select all visible rows" }).click();
       const earlier = await holdAnswerAfterCommit(page, UPDATE_BULK_DOOR);
@@ -2065,9 +2079,130 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await bulkBar.getByTestId("bulk-action-exclude").click();
       await expect(warning).toContainText("balance refresh is delayed");
       await expect(cellOf(page, "ONLY TAG B", "status")).toHaveText(LEFT_OUT_WORD);
-      await releaseAndRefresh(earlier.release);
+      await releaseAndRefresh(page, earlier.release);
       await expect(warning).toHaveCount(1);
       await expect(warning).toContainText("balance refresh is delayed");
+    });
+  });
+
+  test.describe("an older bulk answer that lands after the list was empty", () => {
+    const BALANCE_DELAYED = "balance refresh is delayed";
+    const warningOn = (page: Page) => page.locator('[data-slot="bulk-error"]');
+    const selectedOn = (page: Page) => page.locator('[data-slot="table-bulk-count"]');
+
+    async function holdTagRemovalUntilTheListIsEmpty(
+      page: Page,
+      user: { readonly id: string; readonly email: string },
+      answer?: AnswerAfterCommit,
+    ): Promise<{ readonly release: () => void; readonly returnBothRows: () => Promise<void> }> {
+      const { tagAUrl, attachTagA } = addTaggedRows(user.id);
+      attachTagA();
+      await signInWithLink(stack, page, user.email);
+      await page.clock.install();
+      await page.goto(tagAUrl);
+      await expect(rowsOn(page)).toHaveCount(2);
+      await tableOn(page).getByRole("checkbox", { name: "Select all visible rows" }).click();
+      const { committed, release } = await holdAnswerAfterCommit(page, UPDATE_BULK_DOOR, answer);
+      await removeTagA(page, '[data-slot="table-bulk-bar"]');
+      await committed;
+      await returnToTheTab(page);
+      await expect(emptyOn(page, "no_match")).toBeVisible();
+      return {
+        release,
+        returnBothRows: async () => {
+          attachTagA();
+          await returnToTheTab(page);
+          await expect(rowsOn(page)).toHaveCount(2);
+          await expect(selectedOn(page)).toHaveText("2 rows selected");
+        },
+      };
+    }
+
+    async function excludeWithBalanceWarning(page: Page, row: string): Promise<void> {
+      await loseAnswerAfterCommit(page, EXCLUDE_DOOR, (route) =>
+        route.fulfill(doorError(503, "SERVICE_UNAVAILABLE", "jobs_unavailable")),
+      );
+      await page.locator('[data-slot="table-bulk-bar"]').getByTestId("bulk-action-exclude").click();
+      await expect(warningOn(page)).toContainText(BALANCE_DELAYED);
+      await expect(cellOf(page, row, "status")).toHaveText(LEFT_OUT_WORD);
+    }
+
+    test("a dropped older answer does not replace the warning of a newer action on the same rows", async ({
+      page,
+      mintedUser,
+    }) => {
+      const older = await holdTagRemovalUntilTheListIsEmpty(page, mintedUser);
+      await older.returnBothRows();
+      await excludeWithBalanceWarning(page, "ONLY TAG A");
+
+      await releaseAndRefresh(page, older.release);
+      await expect(warningOn(page)).toHaveCount(1);
+      await expect(warningOn(page)).toContainText(BALANCE_DELAYED);
+      await expect(selectedOn(page)).toHaveText("2 rows selected");
+    });
+
+    test("a dropped older answer shows no warning after the User dismisses the newer one", async ({
+      page,
+      mintedUser,
+    }) => {
+      const older = await holdTagRemovalUntilTheListIsEmpty(page, mintedUser);
+      await older.returnBothRows();
+      await excludeWithBalanceWarning(page, "ONLY TAG A");
+      await warningOn(page).getByRole("button", { name: "Dismiss message" }).click();
+      await expect(warningOn(page)).toHaveCount(0);
+
+      await releaseAndRefresh(page, older.release);
+      await expect(selectedOn(page)).toHaveText("2 rows selected");
+      await expect(warningOn(page)).toHaveCount(0);
+    });
+
+    test("a late HTTP 200 keeps the newer selection and its warning after Clear filters", async ({
+      page,
+      mintedUser,
+    }) => {
+      const older = await holdTagRemovalUntilTheListIsEmpty(page, mintedUser, (route, upstream) =>
+        route.fulfill({ response: upstream }),
+      );
+      await emptyOn(page, "no_match").getByRole("button", { name: "Clear filters" }).click();
+      await expect(rowsOn(page)).toHaveCount(3);
+      await rowOf(page, "ONLY TAG B").getByRole("checkbox").click();
+      await excludeWithBalanceWarning(page, "ONLY TAG B");
+
+      await releaseSuccess(page, older.release);
+      await expect(selectedOn(page)).toHaveText("1 row selected");
+      await expect(rowOf(page, "ONLY TAG B").getByRole("checkbox")).toBeChecked();
+      await expect(warningOn(page)).toHaveCount(1);
+      await expect(warningOn(page)).toContainText(BALANCE_DELAYED);
+    });
+
+    test("a dropped answer of the latest action still shows its warning above the empty list", async ({
+      page,
+      mintedUser,
+    }) => {
+      const latest = await holdTagRemovalUntilTheListIsEmpty(page, mintedUser);
+      await expect(warningOn(page)).toHaveCount(0);
+
+      await releaseAndRefresh(page, latest.release);
+      await expect(warningOn(page)).toHaveCount(1);
+      await expect(warningOn(page)).toContainText(NO_RESULT);
+      const warningBox = await warningOn(page).boundingBox();
+      const emptyBox = await emptyOn(page, "no_match").boundingBox();
+      expect(warningBox?.y).toBeLessThan(emptyBox?.y ?? 0);
+    });
+
+    test("a late HTTP 200 of the latest action clears the selection when the same rows return", async ({
+      page,
+      mintedUser,
+    }) => {
+      const latest = await holdTagRemovalUntilTheListIsEmpty(page, mintedUser, (route, upstream) =>
+        route.fulfill({ response: upstream }),
+      );
+      await latest.returnBothRows();
+
+      await releaseSuccess(page, latest.release);
+      await expect(rowsOn(page)).toHaveCount(2);
+      await expect(selectedOn(page)).toHaveCount(0);
+      await expect(warningOn(page)).toHaveCount(0);
     });
   });
 

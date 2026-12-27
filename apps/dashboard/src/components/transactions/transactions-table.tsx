@@ -13,7 +13,6 @@ import {
   type UIEvent,
   useCallback,
   useMemo,
-  useState,
 } from "react";
 
 import {
@@ -23,7 +22,7 @@ import {
 } from "../../lib/table-settings";
 import type { MoneyFormat } from "../accounts/use-money-format";
 import { DATA_TABLE_ROW_HEIGHT_PX, DataTable, type DataTableBulkAction } from "../tables/core";
-import { type DetachedBulkAlert, MobileBulkBar, useTransactionsBulkBar } from "./bulk-bar";
+import { type BulkRequests, MobileBulkBar, useTransactionsBulkBar } from "./bulk-bar";
 import { CardList } from "./card-list";
 import {
   AbsentWord,
@@ -70,12 +69,10 @@ type ListProps = {
   readonly initialSettings: TableColumnSettings;
   readonly places: readonly TransactionPlaceRow[];
   readonly onNearEnd: () => void;
-  readonly selectionScope?: string;
   readonly selectionDisabled?: boolean;
-  readonly initialSelection?: RowSelectionState;
-  readonly selectionState?: ScopedSelectionState;
-  readonly onSelectionStateChange?: Dispatch<SetStateAction<ScopedSelectionState>>;
-  readonly onDetachedAlert: (alert: DetachedBulkAlert | null) => void;
+  readonly selectionState: ScopedSelectionState;
+  readonly onSelectionStateChange: Dispatch<SetStateAction<ScopedSelectionState>>;
+  readonly bulkRequests: BulkRequests;
   readonly fallbackFocusRef?: RefObject<HTMLElement | null>;
 };
 
@@ -89,9 +86,12 @@ export function reconcileSelectionState(
   state: ScopedSelectionState,
   nextScope: string,
 ): ScopedSelectionState {
-  if (state.scope === nextScope) return state;
+  return state.scope === nextScope ? state : clearedSelection({ ...state, scope: nextScope });
+}
+
+export function clearedSelection(state: ScopedSelectionState): ScopedSelectionState {
   return {
-    scope: nextScope,
+    scope: state.scope,
     selection: {},
     userSelectionGeneration: state.userSelectionGeneration + 1,
   };
@@ -237,46 +237,31 @@ function ListTable({
   initialSettings,
   places,
   onNearEnd,
-  selectionScope = "",
   selectionDisabled = false,
-  initialSelection = {},
-  selectionState: controlledSelectionState,
+  selectionState,
   onSelectionStateChange,
-  onDetachedAlert,
+  bulkRequests,
   fallbackFocusRef,
 }: Omit<ListProps, "mode">) {
   const t = useTranslations("ledger.transactions");
   const tUi = useTranslations("ui");
 
-  const [localSelectionState, setLocalSelectionState] = useState<ScopedSelectionState>(() => ({
-    scope: selectionScope,
-    selection: initialSelection,
-    userSelectionGeneration: 0,
-  }));
-
-  const currentSelectionState = controlledSelectionState ?? localSelectionState;
-  const updateSelectionState = onSelectionStateChange ?? setLocalSelectionState;
-
-  const syncedSelection = reconcileSelectionState(currentSelectionState, selectionScope);
-  if (controlledSelectionState === undefined && syncedSelection !== localSelectionState) {
-    setLocalSelectionState(syncedSelection);
-  }
-  const { userSelectionGeneration } = syncedSelection;
+  const { scope: selectionScope, selection, userSelectionGeneration } = selectionState;
 
   const rowSelection = useMemo<RowSelectionState>(() => {
     if (selectionDisabled) return {};
     const loadedIds = new Set(rows.map((row) => row.id));
     const pruned: RowSelectionState = {};
-    for (const [id, selected] of Object.entries(syncedSelection.selection)) {
+    for (const [id, selected] of Object.entries(selection)) {
       if (selected && loadedIds.has(id)) pruned[id] = true;
     }
     return pruned;
-  }, [rows, selectionDisabled, syncedSelection.selection]);
+  }, [rows, selection, selectionDisabled]);
 
   const handleRowSelectionChange = useCallback<OnChangeFn<RowSelectionState>>(
     (updater) => {
       if (selectionDisabled) return;
-      updateSelectionState((prev) => {
+      onSelectionStateChange((prev) => {
         const reconciled = reconcileSelectionState(prev, selectionScope);
         const next = typeof updater === "function" ? updater(reconciled.selection) : updater;
         return {
@@ -286,16 +271,13 @@ function ListTable({
         };
       });
     },
-    [selectionDisabled, selectionScope, updateSelectionState],
+    [onSelectionStateChange, selectionDisabled, selectionScope],
   );
 
-  const clearSelection = useCallback(() => {
-    updateSelectionState((prev) => ({
-      scope: selectionScope,
-      selection: {},
-      userSelectionGeneration: prev.userSelectionGeneration + 1,
-    }));
-  }, [selectionScope, updateSelectionState]);
+  const clearSelection = useCallback(
+    () => onSelectionStateChange(clearedSelection),
+    [onSelectionStateChange],
+  );
 
   const selectedRows = useMemo(
     () => rows.filter((row) => rowSelection[row.id] === true),
@@ -303,21 +285,16 @@ function ListTable({
   );
   const selectedIds = useMemo(() => selectedRows.map((row) => row.id), [selectedRows]);
 
-  const { bulkActions, deleteDialog, clearError } = useTransactionsBulkBar({
+  const { bulkActions, deleteDialog } = useTransactionsBulkBar({
     places,
     userSelectionGeneration,
     scopeKey: selectionScope,
     selectedIds,
     actionsDisabled: selectionDisabled,
     onClearSelection: clearSelection,
-    onDetachedAlert,
+    bulkRequests,
     fallbackFocusRef,
   });
-
-  const handleClearSelection = useCallback(() => {
-    clearError();
-    clearSelection();
-  }, [clearError, clearSelection]);
 
   const toggleCardSelection = useCallback(
     (id: string, checked: boolean) => {
@@ -452,7 +429,7 @@ function ListTable({
       <MobileBulkBar
         selectedRows={selectedRows}
         bulkActions={bulkActions}
-        onClearSelection={handleClearSelection}
+        onClearSelection={clearSelection}
       />
       {deleteDialog}
     </>

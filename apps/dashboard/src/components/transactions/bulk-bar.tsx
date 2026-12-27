@@ -83,28 +83,24 @@ export type DetachedBulkAlert = {
   readonly message: string;
 };
 
+export type BulkRequestOrigin = Pick<BulkSelectionBinding, "scopeKey" | "userSelectionGeneration">;
+
+export type BulkRequests = {
+  readonly beginBulkRequest: () => number;
+  readonly isLatestBulkRequest: (requestId: number) => boolean;
+  readonly settleBulkSuccess: (requestId: number, origin: BulkRequestOrigin) => void;
+  readonly settleBulkWarning: (requestId: number, alert: DetachedBulkAlert) => void;
+};
+
 export function reconcileDetachedBulkAlert(
   alert: DetachedBulkAlert | null,
   scopeKey: string,
-  userSelectionGeneration?: number,
+  userSelectionGeneration: number,
 ): DetachedBulkAlert | null {
   if (alert === null) return null;
-  if (alert.scopeKey !== scopeKey) return null;
-  if (
-    userSelectionGeneration !== undefined &&
-    alert.userSelectionGeneration !== userSelectionGeneration
-  ) {
-    return null;
-  }
-  return alert;
-}
-
-export function newestBulkAlert(
-  current: DetachedBulkAlert | null,
-  next: DetachedBulkAlert | null,
-): DetachedBulkAlert | null {
-  if (current === null || next === null) return next;
-  return next.userSelectionGeneration < current.userSelectionGeneration ? current : next;
+  return alert.scopeKey === scopeKey && alert.userSelectionGeneration === userSelectionGeneration
+    ? alert
+    : null;
 }
 
 export function BulkErrorBanner({
@@ -305,18 +301,6 @@ export function reconcileBulkErrorState(
     return null;
   }
   return error.idsKey === current.sortedIds.join(",") ? error : null;
-}
-
-export function shouldAcceptDeleteResponse(params: {
-  readonly activeRequestToken: number;
-  readonly requestToken: number;
-  readonly requestBinding: BulkSelectionBinding;
-  readonly currentBinding: BulkSelectionBinding;
-}): boolean {
-  return (
-    params.activeRequestToken === params.requestToken &&
-    sameSelectionBinding(params.requestBinding, params.currentBinding)
-  );
 }
 
 type BulkActionSlot = Extract<TransactionPlaceRow, { readonly place: "bulk_action" }>["after"];
@@ -593,7 +577,7 @@ export function useTransactionsBulkBar({
   selectedIds,
   actionsDisabled = false,
   onClearSelection,
-  onDetachedAlert,
+  bulkRequests,
   fallbackFocusRef,
 }: {
   readonly places: readonly TransactionPlaceRow[];
@@ -602,13 +586,15 @@ export function useTransactionsBulkBar({
   readonly selectedIds: readonly string[];
   readonly actionsDisabled?: boolean;
   readonly onClearSelection: () => void;
-  readonly onDetachedAlert: (alert: DetachedBulkAlert | null) => void;
+  readonly bulkRequests: BulkRequests;
   readonly fallbackFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations("ledger.transactions.bulk");
   const tStatus = useTranslations("status");
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const { beginBulkRequest, isLatestBulkRequest, settleBulkSuccess, settleBulkWarning } =
+    bulkRequests;
 
   const currentSortedIds = useMemo(() => sortedSelectionIds(selectedIds), [selectedIds]);
   const currentBinding = useMemo<BulkSelectionBinding>(
@@ -619,7 +605,6 @@ export function useTransactionsBulkBar({
   useLayoutEffect(() => {
     liveBindingRef.current = currentBinding;
   }, [currentBinding]);
-  const deleteRequestTokenRef = useRef(0);
   const deleteButtonsRef = useRef<Set<HTMLElement>>(new Set());
   const deleteTriggerRef = useRef<HTMLElement | null>(null);
 
@@ -658,10 +643,18 @@ export function useTransactionsBulkBar({
     setPendingDelete(activePendingDelete);
   }
 
-  const clearError = useCallback(() => {
-    setErrorState(null);
-    onDetachedAlert(null);
-  }, [onDetachedAlert]);
+  const clearError = useCallback(() => setErrorState(null), []);
+
+  const beginRequest = useCallback((): number => {
+    clearError();
+    return beginBulkRequest();
+  }, [beginBulkRequest, clearError]);
+
+  const isCurrentRequest = useCallback(
+    (requestId: number, binding: BulkSelectionBinding): boolean =>
+      isLatestBulkRequest(requestId) && sameSelectionBinding(binding, liveBindingRef.current),
+    [isLatestBulkRequest],
+  );
 
   const updateBulkMutation = useMutation(trpc.transactions.updateBulk.mutationOptions());
   const excludeMutation = useMutation(trpc.transactions.exclude.mutationOptions());
@@ -710,7 +703,7 @@ export function useTransactionsBulkBar({
   );
 
   const recordMutationError = useCallback(
-    async (binding: BulkSelectionBinding, error: unknown) => {
+    async (requestId: number, binding: BulkSelectionBinding, error: unknown) => {
       const classified = classifyBulkError(error);
       const alert: DetachedBulkAlert = {
         scopeKey: binding.scopeKey,
@@ -718,15 +711,15 @@ export function useTransactionsBulkBar({
         message: messageForErrorKey(classified.messageKey),
       };
       if (classified.persistAfterRefresh) {
-        onDetachedAlert(alert);
-      } else if (sameSelectionBinding(binding, liveBindingRef.current)) {
+        settleBulkWarning(requestId, alert);
+      } else if (isCurrentRequest(requestId, binding)) {
         setErrorState({ ...alert, idsKey: binding.sortedIds.join(",") });
       }
       if (classified.refreshReads) {
         await invalidateAfterUncertainOutcome();
       }
     },
-    [invalidateAfterUncertainOutcome, messageForErrorKey, onDetachedAlert],
+    [invalidateAfterUncertainOutcome, isCurrentRequest, messageForErrorKey, settleBulkWarning],
   );
 
   const applyCategory = useCallback(
@@ -738,23 +731,21 @@ export function useTransactionsBulkBar({
         sortedIds: sortedSelectionIds(ids),
       };
       if (!sameSelectionBinding(requestBinding, liveBindingRef.current)) return;
-      clearError();
+      const requestId = beginRequest();
       try {
         await updateBulkMutation.mutateAsync({ ids: [...ids], categoryId });
-        if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
-          onClearSelection();
-        }
+        settleBulkSuccess(requestId, requestBinding);
       } catch (error) {
-        await recordMutationError(requestBinding, error);
+        await recordMutationError(requestId, requestBinding, error);
       }
     },
     [
       actionsDisabled,
+      beginRequest,
       busy,
-      clearError,
-      onClearSelection,
       recordMutationError,
       scopeKey,
+      settleBulkSuccess,
       userSelectionGeneration,
       updateBulkMutation,
     ],
@@ -774,25 +765,23 @@ export function useTransactionsBulkBar({
         sortedIds: sortedSelectionIds(ids),
       };
       if (!sameSelectionBinding(requestBinding, liveBindingRef.current)) return false;
-      clearError();
+      const requestId = beginRequest();
       try {
         await updateBulkMutation.mutateAsync({ ids: [...ids], ...patch });
-        if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
-          onClearSelection();
-        }
+        settleBulkSuccess(requestId, requestBinding);
         return true;
       } catch (error) {
-        await recordMutationError(requestBinding, error);
+        await recordMutationError(requestId, requestBinding, error);
         return false;
       }
     },
     [
       actionsDisabled,
+      beginRequest,
       busy,
-      clearError,
-      onClearSelection,
       recordMutationError,
       scopeKey,
+      settleBulkSuccess,
       userSelectionGeneration,
       updateBulkMutation,
     ],
@@ -807,24 +796,22 @@ export function useTransactionsBulkBar({
         sortedIds: sortedSelectionIds(ids),
       };
       if (!sameSelectionBinding(requestBinding, liveBindingRef.current)) return;
-      clearError();
+      const requestId = beginRequest();
       try {
         await excludeMutation.mutateAsync({ ids: [...ids], excluded });
-        if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
-          onClearSelection();
-        }
+        settleBulkSuccess(requestId, requestBinding);
       } catch (error) {
-        await recordMutationError(requestBinding, error);
+        await recordMutationError(requestId, requestBinding, error);
       }
     },
     [
       actionsDisabled,
+      beginRequest,
       busy,
-      clearError,
       excludeMutation,
-      onClearSelection,
       recordMutationError,
       scopeKey,
+      settleBulkSuccess,
       userSelectionGeneration,
     ],
   );
@@ -838,32 +825,12 @@ export function useTransactionsBulkBar({
         sortedIds: sortedSelectionIds(ids),
       };
       if (!sameSelectionBinding(requestBinding, liveBindingRef.current)) return;
-      const requestToken = deleteRequestTokenRef.current + 1;
-      deleteRequestTokenRef.current = requestToken;
-      clearError();
+      const requestId = beginRequest();
       try {
         await deleteMutation.mutateAsync({ ids: [...ids] });
-        if (
-          shouldAcceptDeleteResponse({
-            activeRequestToken: deleteRequestTokenRef.current,
-            requestToken,
-            requestBinding,
-            currentBinding: liveBindingRef.current,
-          })
-        ) {
-          onClearSelection();
-        }
+        settleBulkSuccess(requestId, requestBinding);
       } catch (error) {
-        if (
-          !shouldAcceptDeleteResponse({
-            activeRequestToken: deleteRequestTokenRef.current,
-            requestToken,
-            requestBinding,
-            currentBinding: liveBindingRef.current,
-          })
-        ) {
-          return;
-        }
+        if (!isCurrentRequest(requestId, requestBinding)) return;
         const data = readDoorErrorData(error);
         if (
           data?.code === "CONFIRM_REQUIRED" &&
@@ -878,17 +845,18 @@ export function useTransactionsBulkBar({
           });
           return;
         }
-        await recordMutationError(requestBinding, error);
+        await recordMutationError(requestId, requestBinding, error);
       }
     },
     [
       actionsDisabled,
+      beginRequest,
       busy,
-      clearError,
       deleteMutation,
-      onClearSelection,
+      isCurrentRequest,
       recordMutationError,
       scopeKey,
+      settleBulkSuccess,
       userSelectionGeneration,
     ],
   );
@@ -900,9 +868,7 @@ export function useTransactionsBulkBar({
       return;
     }
     const confirmBinding = active.binding;
-    const requestToken = deleteRequestTokenRef.current + 1;
-    deleteRequestTokenRef.current = requestToken;
-    clearError();
+    const requestId = beginRequest();
     const confirmedPayload: { readonly ids: string[]; readonly confirmToken: string } = {
       ids: [...active.ids],
       confirmToken: active.confirmToken,
@@ -910,28 +876,19 @@ export function useTransactionsBulkBar({
     try {
       await deleteMutation.mutateAsync(confirmedPayload);
       setPendingDelete(null);
-      if (
-        shouldAcceptDeleteResponse({
-          activeRequestToken: deleteRequestTokenRef.current,
-          requestToken,
-          requestBinding: confirmBinding,
-          currentBinding: liveBindingRef.current,
-        })
-      ) {
-        onClearSelection();
-      }
+      settleBulkSuccess(requestId, confirmBinding);
     } catch (error) {
       setPendingDelete(null);
-      await recordMutationError(confirmBinding, error);
+      await recordMutationError(requestId, confirmBinding, error);
     }
   }, [
     actionsDisabled,
+    beginRequest,
     busy,
-    clearError,
     deleteMutation,
-    onClearSelection,
     pendingDelete,
     recordMutationError,
+    settleBulkSuccess,
   ]);
 
   const bulkActions = useMemo<readonly DataTableBulkAction<Transaction>[]>(
@@ -1072,10 +1029,7 @@ export function useTransactionsBulkBar({
     ],
   );
 
-  const dismissPendingDelete = useCallback(() => {
-    deleteRequestTokenRef.current += 1;
-    setPendingDelete(null);
-  }, []);
+  const dismissPendingDelete = useCallback(() => setPendingDelete(null), []);
 
   const deleteDialog: ReactNode = (
     <Dialog
@@ -1115,7 +1069,7 @@ export function useTransactionsBulkBar({
     </Dialog>
   );
 
-  return { bulkActions, deleteDialog, clearError };
+  return { bulkActions, deleteDialog };
 }
 
 export function MobileBulkBar({

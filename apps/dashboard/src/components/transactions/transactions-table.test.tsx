@@ -10,7 +10,7 @@ import { createTRPCClient } from "@trpc/client";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createLoader } from "nuqs/server";
-import type { ReactNode } from "react";
+import type { ReactNode, SetStateAction } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -24,17 +24,17 @@ import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
 import {
   type BulkErrorState,
+  type BulkRequestOrigin,
+  type BulkRequests,
   type BulkSelectionBinding,
   classifyBulkError,
   type DetachedBulkAlert,
   isStorableTagName,
-  newestBulkAlert,
   type PendingDelete,
   reconcileBulkErrorState,
   reconcileDetachedBulkAlert,
   reconcilePendingDelete,
   sameSelectionBinding,
-  shouldAcceptDeleteResponse,
   sortedSelectionIds,
 } from "./bulk-bar";
 import type { Transaction, TransactionFigure } from "./door-types";
@@ -46,7 +46,7 @@ import {
   TransactionsTable,
 } from "./transactions-table";
 import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
-import { TransactionsView } from "./transactions-view";
+import { TransactionsView, useBulkRequests } from "./transactions-view";
 
 const FORMAT = {
   locale: "en-GB",
@@ -512,31 +512,6 @@ describe("bulk delete confirmation binding", () => {
     expect(sameSelectionBinding(bindingA, bindingOtherScope)).toBe(false);
     expect(sameSelectionBinding(bindingA, bindingSameIdsNewGen)).toBe(false);
 
-    expect(
-      shouldAcceptDeleteResponse({
-        activeRequestToken: 1,
-        requestToken: 1,
-        requestBinding: bindingA,
-        currentBinding: sameOrderIndependent,
-      }),
-    ).toBe(true);
-    expect(
-      shouldAcceptDeleteResponse({
-        activeRequestToken: 1,
-        requestToken: 1,
-        requestBinding: bindingA,
-        currentBinding: bindingB,
-      }),
-    ).toBe(false);
-    expect(
-      shouldAcceptDeleteResponse({
-        activeRequestToken: 2,
-        requestToken: 1,
-        requestBinding: bindingA,
-        currentBinding: bindingA,
-      }),
-    ).toBe(false);
-
     const pending: PendingDelete = {
       ids: ["b", "a"],
       effect: "Removes 2 transactions from Everyday; they leave every list, search and report.",
@@ -549,6 +524,13 @@ describe("bulk delete confirmation binding", () => {
     expect(reconcilePendingDelete(pending, bindingSameIdsNewGen)).toBeNull();
   });
 });
+
+const NO_BULK_REQUESTS: BulkRequests = {
+  beginBulkRequest: () => 0,
+  isLatestBulkRequest: () => false,
+  settleBulkSuccess: () => {},
+  settleBulkWarning: () => {},
+};
 
 describe("scoped selection and placeholder disabling", () => {
   test("reconciles selection and error state across filter round trips without restoring stale entries", () => {
@@ -613,10 +595,14 @@ describe("scoped selection and placeholder disabling", () => {
               initialSettings={SETTINGS}
               places={TRANSACTION_PLACES}
               onNearEnd={() => {}}
-              selectionScope="september"
               selectionDisabled
-              initialSelection={{ t1: true }}
-              onDetachedAlert={() => {}}
+              selectionState={{
+                scope: "september",
+                selection: { t1: true },
+                userSelectionGeneration: 0,
+              }}
+              onSelectionStateChange={() => {}}
+              bulkRequests={NO_BULK_REQUESTS}
             />
           </TRPCProvider>
         </QueryClientProvider>,
@@ -721,22 +707,10 @@ describe("post-commit jobs_unavailable classification", () => {
       userSelectionGeneration: 1,
       message: enGB.ledger.transactions.bulk.errorJobsUnavailable,
     };
-    expect(reconcileDetachedBulkAlert(detachedAlert, "posted")).toBe(detachedAlert);
     expect(reconcileDetachedBulkAlert(detachedAlert, "posted", 1)).toBe(detachedAlert);
     expect(reconcileDetachedBulkAlert(detachedAlert, "posted", 2)).toBeNull();
-    expect(reconcileDetachedBulkAlert(detachedAlert, "all")).toBeNull();
+    expect(reconcileDetachedBulkAlert(detachedAlert, "all", 1)).toBeNull();
     expect(reconcileDetachedBulkAlert(null, "posted", 1)).toBeNull();
-
-    const newer: DetachedBulkAlert = {
-      ...detachedAlert,
-      scopeKey: "all",
-      userSelectionGeneration: 3,
-    };
-    expect(newestBulkAlert(null, detachedAlert)).toBe(detachedAlert);
-    expect(newestBulkAlert(detachedAlert, newer)).toBe(newer);
-    expect(newestBulkAlert(newer, detachedAlert)).toBe(newer);
-    expect(newestBulkAlert(newer, { ...newer })).not.toBe(newer);
-    expect(newestBulkAlert(newer, null)).toBeNull();
   });
 });
 
@@ -764,6 +738,130 @@ describe("the post-commit warning while a refresh changes the selected rows", ()
       const [, shownCount = null] = html.match(/data-slot="table-bulk-count"[^>]*>([^<]*)</) ?? [];
       expect(shownCount).toBe(count);
     }
+  });
+});
+
+describe("the order of bulk requests that overlap", () => {
+  const { errorJobsUnavailable, errorUncertain } = enGB.ledger.transactions.bulk;
+  type OpenRequest = BulkRequestOrigin & { readonly id: number };
+
+  function openBulkView(scope: string, selection: RowSelectionState) {
+    let selectionState: ScopedSelectionState = { scope, selection, userSelectionGeneration: 1 };
+    let alert: DetachedBulkAlert | null = null;
+    const mounted: ReturnType<typeof useBulkRequests>[] = [];
+    const render = (nextScope = selectionState.scope) => {
+      selectionState = reconcileSelectionState(selectionState, nextScope);
+      alert = reconcileDetachedBulkAlert(alert, nextScope, selectionState.userSelectionGeneration);
+    };
+    const setSelectionState = (next: SetStateAction<ScopedSelectionState>) => {
+      selectionState = typeof next === "function" ? next(selectionState) : next;
+      render();
+    };
+    const setDetachedAlert = (next: SetStateAction<DetachedBulkAlert | null>) => {
+      alert = typeof next === "function" ? next(alert) : next;
+      render();
+    };
+    function Probe() {
+      mounted.push(useBulkRequests(setSelectionState, setDetachedAlert));
+      return null;
+    }
+    renderToStaticMarkup(<Probe />);
+    const [handlers] = mounted;
+    if (handlers === undefined) throw new Error("useBulkRequests returned no handlers");
+    const { bulkRequests, changeSelection, dismissBulkAlert } = handlers;
+    return {
+      navigate: render,
+      dismiss: dismissBulkAlert,
+      select: (next: RowSelectionState) =>
+        changeSelection((state) => ({
+          ...state,
+          selection: next,
+          userSelectionGeneration: state.userSelectionGeneration + 1,
+        })),
+      begin: (): OpenRequest => ({
+        id: bulkRequests.beginBulkRequest(),
+        scopeKey: selectionState.scope,
+        userSelectionGeneration: selectionState.userSelectionGeneration,
+      }),
+      isLatest: ({ id }: OpenRequest) => bulkRequests.isLatestBulkRequest(id),
+      succeed: ({ id, ...origin }: OpenRequest) => bulkRequests.settleBulkSuccess(id, origin),
+      warn: ({ id, ...origin }: OpenRequest, message: string) =>
+        bulkRequests.settleBulkWarning(id, { ...origin, message }),
+      shown: () => ({ selection: selectionState.selection, warning: alert?.message ?? null }),
+    };
+  }
+
+  const BOTH = { t1: true, t2: true };
+
+  test("a dropped older answer does not replace the warning of a newer request on the same selection", () => {
+    const view = openBulkView("tag-a", BOTH);
+    const older = view.begin();
+    const newer = view.begin();
+    view.warn(newer, errorJobsUnavailable);
+    view.warn(older, errorUncertain);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: errorJobsUnavailable });
+  });
+
+  test("a dropped older answer shows no warning after Dismiss", () => {
+    const view = openBulkView("tag-a", BOTH);
+    const older = view.begin();
+    const newer = view.begin();
+    view.warn(newer, errorJobsUnavailable);
+    view.dismiss();
+    view.warn(older, errorUncertain);
+    view.warn(newer, errorJobsUnavailable);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: null });
+  });
+
+  test("a late HTTP 200 keeps the newer selection and its warning, on a new filter and on the same one", () => {
+    for (const scope of ["all", "tag-a"]) {
+      const view = openBulkView("tag-a", BOTH);
+      const older = view.begin();
+      view.navigate(scope);
+      view.select({ t3: true });
+      const newer = view.begin();
+      view.warn(newer, errorJobsUnavailable);
+      view.succeed(older);
+      expect(view.shown()).toEqual({ selection: { t3: true }, warning: errorJobsUnavailable });
+    }
+    const view = openBulkView("tag-a", BOTH);
+    const older = view.begin();
+    view.warn(view.begin(), errorJobsUnavailable);
+    view.succeed(older);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: errorJobsUnavailable });
+  });
+
+  test("the latest request still shows its warning, clears it when a new request starts, and clears the selection on success", () => {
+    const view = openBulkView("tag-a", BOTH);
+    view.warn(view.begin(), errorUncertain);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: errorUncertain });
+    const retry = view.begin();
+    expect(view.isLatest(retry)).toBe(true);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: null });
+    view.succeed(retry);
+    expect(view.shown()).toEqual({ selection: {}, warning: null });
+  });
+
+  test("an answer has no effect after the User changes the selection or leaves the filter and returns", () => {
+    const edited = openBulkView("tag-a", BOTH);
+    const beforeEdit = edited.begin();
+    edited.select({ t2: true });
+    expect(edited.isLatest(beforeEdit)).toBe(false);
+    edited.warn(beforeEdit, errorUncertain);
+    edited.succeed(beforeEdit);
+    expect(edited.shown()).toEqual({ selection: { t2: true }, warning: null });
+
+    const returned = openBulkView("tag-a", BOTH);
+    const beforeLeave = returned.begin();
+    returned.navigate("all");
+    returned.warn(beforeLeave, errorUncertain);
+    expect(returned.shown()).toEqual({ selection: {}, warning: null });
+    returned.navigate("tag-a");
+    returned.warn(beforeLeave, errorUncertain);
+    const left = returned.shown();
+    returned.succeed(beforeLeave);
+    expect(returned.shown()).toEqual({ selection: {}, warning: null });
+    expect(returned.shown().selection).toBe(left.selection);
   });
 });
 
