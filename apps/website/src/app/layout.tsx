@@ -1,4 +1,5 @@
 import "@sumdoor/ui/globals.css";
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
@@ -49,7 +50,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
   const plausible = websitePlausibleScript({ VERCEL_ENV: process.env.VERCEL_ENV });
   return (
     <html
-      lang="en-GB"
+      lang={SOURCE_LOCALE}
       className={`${GeistSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >

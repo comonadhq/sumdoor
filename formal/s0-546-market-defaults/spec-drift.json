@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-546-market-defaults/contract.md"],
+  "tests": ["tooling/market-defaults.test.ts"],
+  "links": [
+    { "criterion": "S546-SCAN", "controls": ["B10-S2-MARKET-LITERALS", "S546-NEW"] },
+    { "criterion": "S546-DATE", "controls": ["S546-DATE"] },
+    { "criterion": "S546-BASELINE", "controls": ["S546-BASELINE"] }
+  ],
+  "exemptions": []
+}
