@@ -440,6 +440,68 @@ async function measureSampled(
   return { medianMs: medianOf(samples), maxMs: Math.max(...samples), items };
 }
 
+test("a row lock in an unseen Space uses the Transaction id after ANALYZE on 22 Spaces", async () => {
+  await helper.withRolledBackTransaction(async (tx) => {
+    // Start with fresh index pages even after the 50k fixture. Rollback restores the seed and its indexes.
+    await tx.execute(
+      sql`truncate public.transactions, public.transaction_tags, public.transaction_splits, public.attachments`,
+    );
+    const prefix = crypto.randomUUID();
+    await tx.execute(sql`
+      insert into auth.users (id, email)
+      select gen_random_uuid(), ${prefix} || n || '@example.test' from generate_series(1, 22) n
+    `);
+    // Interleave Spaces with one Transaction per Account so only the nullable keys have many repeats.
+    await tx.execute(sql`
+      with seeded as (
+        insert into public.accounts (space_id, name, kind, classification, currency)
+        select s.id, n::text, 'checking', 'asset', 'GBP'
+        from public.spaces s join public.users u on u.id = s.owner_id
+        cross join generate_series(1, 10) n
+        where u.email like ${prefix + "%"}
+        returning space_id, id, name
+      )
+      insert into public.transactions (space_id, account_id, booked_date, currency, amount_minor, status)
+      select space_id, id, current_date, 'GBP', 1, 'posted' from seeded order by name, space_id
+    `);
+    expect(
+      await countTableRows(
+        tx,
+        sql`select count(distinct space_id)::int as cnt from public.transactions`,
+      ),
+    ).toBe(22);
+    await tx.execute(sql`analyze public.transactions`);
+
+    const { spaceId } = personas.owner;
+    const { accountId } = await seedAccount(tx, spaceId, "Unseen", "GBP");
+    await tx.execute(sql`
+      insert into public.transactions (space_id, account_id, booked_date, currency, amount_minor, status)
+      select ${spaceId}, ${accountId}, current_date, 'GBP', n, 'posted' from generate_series(1, 32) n
+    `);
+    const id = await readSampleTransactionId(tx, accountId);
+    async function scanIndex(condition: SQL) {
+      const rows = await tx.execute(sql`
+        explain (format json) select id from public.transactions
+        where space_id = ${spaceId} and ${condition}
+      `);
+      return collectNodes(parsePlanRoot(rows)).find((node) => node["Index Name"])?.["Index Name"];
+    }
+
+    expect(await scanIndex(sql`id = ${id} for update`)).toMatch(
+      /^transactions_(space_id_id_key|pkey)$/,
+    );
+    expect(await scanIndex(sql`import_batch_id = ${id}`)).toBe(
+      "transactions_space_import_batch_idx",
+    );
+    expect(await scanIndex(sql`merged_into_id = ${id}`)).toBe(
+      "transactions_space_id_merged_into_id_idx",
+    );
+    expect(await scanIndex(sql`superseded_by_id = ${id}`)).toBe(
+      "transactions_space_id_superseded_by_id_idx",
+    );
+  });
+});
+
 describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixture", () => {
   test("[control:B07-S5-TIMING-50K] meets plan, statement-count, and <50ms median clauses across 9 pinned shapes and rolls back with zero residue", async () => {
     const fixtureIds = await helper.withRolledBackTransaction(async (tx) => {
