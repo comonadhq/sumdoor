@@ -973,10 +973,27 @@
   {
     "name": "tags_list",
     "title": "List the Tags",
-    "description": "Lists every Tag of the Space in case-insensitive name order, returning ready with each Tag's id and name, or empty when the Space has no Tags. Prefer it to look up tagId values before filtering transactions_list or transactions_search.",
+    "description": "Lists the Tags of the Space in case-insensitive name order, returning ready with each Tag's id and name, or empty when no Tag matches. Prefer it to look up tagId values before filtering transactions_list or transactions_search. Pass search to match a case-insensitive substring of the Tag name, limit (1 to 500) to cap the batch size, and afterId set to the last returned Tag id to resume after it when a large list truncates at the MCP response-size cap.",
     "inputSchema": {
       "type": "object",
-      "properties": {}
+      "properties": {
+        "search": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "afterId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      },
+      "additionalProperties": false
     },
     "annotations": {
       "readOnlyHint": true,

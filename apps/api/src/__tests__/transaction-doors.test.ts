@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Db } from "@sumdoor/db/queries/db";
 import { findOrCreateTagByName } from "@sumdoor/db/queries/tags";
 import { insertTransactions, searchTransactions } from "@sumdoor/db/queries/transactions";
-import { accounts, categories, transactions } from "@sumdoor/db/schema";
+import { accounts, categories, tags, transactions } from "@sumdoor/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
@@ -94,12 +94,12 @@ async function readOnEachDoor(
   return first;
 }
 
-async function readTagsOn(door: (typeof DOORS)[number], bearer: string) {
-  return TAGS_READ.parse(dataOf(await doors.call(door, { bearer, procedure: "tags.list" })));
+async function readTagsOn(door: (typeof DOORS)[number], bearer: string, input?: Input) {
+  return TAGS_READ.parse(dataOf(await doors.call(door, { bearer, procedure: "tags.list", input })));
 }
 
-async function readTagsOnEachDoor(bearer: string) {
-  const [first, ...rest] = await Promise.all(DOORS.map((door) => readTagsOn(door, bearer)));
+async function readTagsOnEachDoor(bearer: string, input?: Input) {
+  const [first, ...rest] = await Promise.all(DOORS.map((door) => readTagsOn(door, bearer, input)));
   if (first === undefined) throw new Error("no Door answered");
   expect(rest).toEqual(rest.map(() => first));
   return first;
@@ -692,6 +692,152 @@ describe("tags.list", () => {
         code: "SCOPE_REQUIRED",
         requiredScope: "transactions.read",
       });
+    }
+  });
+
+  test("[control:B09-S2-TAGS-PAGINATION] bare MCP tags_list truncates 400 Tags while search and afterId with limit reach every Tag on all four Doors and refuse missing or cross-Space afterId identically", async () => {
+    const bulkOwner = await doors.mintPerson("tx-tags-bulk", HOME);
+    const bulkOther = await doors.mintPerson("tx-tags-bulk-other", HOME);
+    try {
+      const bulkKey = await doors.mintKey(bulkOwner, ["transactions.read"]);
+      const tagCount = 400;
+      const inserted = await inService(async (db) => {
+        const rows = await db
+          .insert(tags)
+          .values(
+            Array.from({ length: tagCount }, (_, index) => ({
+              spaceId: bulkOwner.spaceId,
+              name: `Tag-${String(index + 1).padStart(3, "0")}`,
+            })),
+          )
+          .returning({ id: tags.id, name: tags.name });
+        const [otherRow] = await db
+          .insert(tags)
+          .values({ spaceId: bulkOther.spaceId, name: "Tag-400" })
+          .returning({ id: tags.id, name: tags.name });
+        return { rows, otherId: otherRow?.id ?? "" };
+      });
+      expect(inserted.rows).toHaveLength(tagCount);
+      expect(inserted.otherId).not.toBe("");
+
+      const expectedAll = [...inserted.rows]
+        .sort(
+          (a, b) =>
+            a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id),
+        )
+        .map(({ id, name }) => ({ id, name }));
+
+      const bareMcp = z
+        .object({
+          state: z.literal("ready"),
+          data: z.array(z.object({ id: z.guid(), name: z.string() })),
+          meta: z.object({
+            truncated: z.literal(true),
+            hasNextPage: z.literal(true),
+            returnedItems: z.int(),
+            hint: z.string(),
+          }),
+        })
+        .parse(
+          dataOf(
+            await doors.call("mcp", {
+              bearer: bulkKey,
+              procedure: "tags.list",
+              input: {},
+            }),
+          ),
+        );
+      expect(bareMcp.data.length).toBeLessThan(tagCount);
+      expect(bareMcp.meta.returnedItems).toBe(bareMcp.data.length);
+
+      const trailingTarget = expectedAll.at(-1);
+      if (trailingTarget === undefined) throw new Error("expected trailing Tag");
+      const foundBySearch = await readTagsOnEachDoor(bulkKey, { search: "tag-400" });
+      expect(foundBySearch).toEqual({ state: "ready", data: [trailingTarget] });
+
+      const cliSearch = await doors.cli(bulkKey, ["--json", "tags", "list", "--search", "tag-400"]);
+      expect(TAGS_READ.parse(JSON.parse(cliSearch.stdout))).toEqual(foundBySearch);
+
+      const walkDoor = async (door: (typeof DOORS)[number]) => {
+        const collected: { readonly id: string; readonly name: string }[] = [];
+        let afterId: string | undefined;
+        while (true) {
+          const page = await readTagsOn(door, bulkKey, {
+            limit: 200,
+            ...(afterId === undefined ? {} : { afterId }),
+          });
+          if (page.state === "empty") break;
+          expect(page.data.length).toBeLessThanOrEqual(200);
+          collected.push(...page.data);
+          afterId = page.data.at(-1)?.id;
+        }
+        return collected;
+      };
+
+      const [trpcAll, restAll, mcpAll, cliAll] = await Promise.all([
+        walkDoor("trpc"),
+        walkDoor("rest"),
+        walkDoor("mcp"),
+        walkDoor("cli"),
+      ]);
+      expect(trpcAll).toEqual(expectedAll);
+      expect(restAll).toEqual(expectedAll);
+      expect(mcpAll).toEqual(expectedAll);
+      expect(cliAll).toEqual(expectedAll);
+
+      const firstBatch = await doors.cli(bulkKey, ["--json", "tags", "list", "--limit", "200"]);
+      const firstParsed = TAGS_READ.parse(JSON.parse(firstBatch.stdout));
+      expect(firstParsed.state).toBe("ready");
+      if (firstParsed.state === "ready") {
+        const lastOfFirst = firstParsed.data.at(-1);
+        if (lastOfFirst === undefined) throw new Error("expected last Tag of first batch");
+        const secondBatch = await doors.cli(bulkKey, [
+          "--json",
+          "tags",
+          "list",
+          "--limit",
+          "200",
+          "--after-id",
+          lastOfFirst.id,
+        ]);
+        const secondParsed = TAGS_READ.parse(JSON.parse(secondBatch.stdout));
+        expect(secondParsed).toEqual({ state: "ready", data: expectedAll.slice(200) });
+      }
+
+      const missingId = crypto.randomUUID();
+      for (const door of DOORS) {
+        const missingRefusal = refusalOf(
+          await doors.call(door, {
+            bearer: bulkKey,
+            procedure: "tags.list",
+            input: { afterId: missingId },
+          }),
+        );
+        const crossSpaceRefusal = refusalOf(
+          await doors.call(door, {
+            bearer: bulkKey,
+            procedure: "tags.list",
+            input: { afterId: inserted.otherId },
+          }),
+        );
+        expect(missingRefusal).toMatchObject({ code: "BAD_REQUEST" });
+        expect(crossSpaceRefusal).toEqual(missingRefusal);
+
+        for (const badInput of [{ search: "   " }, { limit: 0 }, { limit: 501 }]) {
+          expect(
+            refusalOf(
+              await doors.call(door, {
+                bearer: bulkKey,
+                procedure: "tags.list",
+                input: badInput,
+              }),
+            ),
+          ).toMatchObject({ code: "BAD_REQUEST" });
+        }
+      }
+    } finally {
+      await bulkOwner.user.drop();
+      await bulkOther.user.drop();
     }
   });
 });

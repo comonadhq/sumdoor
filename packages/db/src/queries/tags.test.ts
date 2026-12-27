@@ -560,6 +560,92 @@ describe("packages/db/src/queries/tags.ts", () => {
     });
   });
 
+  test("filters by escaped case-insensitive search, paginates deterministically with afterId and limit, and isolates Spaces under BYPASSRLS", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const prefix = `r22-${crypto.randomUUID().slice(0, 6)}`;
+      const ownerNames = [
+        `${prefix}-100% wool`,
+        `${prefix}-1000 cotton`,
+        `${prefix}-a_b line`,
+        `${prefix}-axb line`,
+        `${prefix}-path\\slash`,
+        `${prefix}-pathslash`,
+        `${prefix}-Zulu`,
+      ];
+      const ownerCreated = [];
+      for (const name of ownerNames) {
+        ownerCreated.push((await findOrCreateTagByName(tx, personas.owner.spaceId, name)).tag);
+      }
+      const { tag: otherMatch } = await findOrCreateTagByName(
+        tx,
+        personas.other.spaceId,
+        `${prefix}-100% wool`,
+      );
+      const { tag: otherTrailing } = await findOrCreateTagByName(
+        tx,
+        personas.other.spaceId,
+        `${prefix}-Zulu`,
+      );
+
+      const percentHits = await listTags(tx, personas.owner.spaceId, {
+        search: `  ${prefix.toUpperCase()}-100%  `,
+      });
+      expect(percentHits.map((row) => row.name)).toEqual([`${prefix}-100% wool`]);
+      expect(percentHits.every((row) => row.spaceId === personas.owner.spaceId)).toBe(true);
+
+      const underscoreHits = await listTags(tx, personas.owner.spaceId, {
+        search: `${prefix}-a_b`,
+      });
+      expect(underscoreHits.map((row) => row.name)).toEqual([`${prefix}-a_b line`]);
+
+      const backslashHits = await listTags(tx, personas.owner.spaceId, {
+        search: `${prefix}-path\\slash`,
+      });
+      expect(backslashHits.map((row) => row.name)).toEqual([`${prefix}-path\\slash`]);
+
+      const expectedPrefixOrder = await listTags(tx, personas.owner.spaceId, {
+        search: prefix,
+      });
+      expect(expectedPrefixOrder).toHaveLength(ownerNames.length);
+      expect(expectedPrefixOrder.some((row) => row.id === otherMatch.id)).toBe(false);
+      expect(expectedPrefixOrder.some((row) => row.id === otherTrailing.id)).toBe(false);
+
+      const walkedIds: string[] = [];
+      let afterId: string | undefined;
+      while (true) {
+        const page = await listTags(tx, personas.owner.spaceId, {
+          search: prefix,
+          limit: 2,
+          ...(afterId === undefined ? {} : { afterId }),
+        });
+        if (page.length === 0) break;
+        expect(page.length).toBeLessThanOrEqual(2);
+        walkedIds.push(...page.map((row) => row.id));
+        afterId = page.at(-1)?.id;
+      }
+      expect(walkedIds).toEqual(expectedPrefixOrder.map((row) => row.id));
+
+      await expect(
+        listTags(tx, personas.owner.spaceId, { afterId: otherMatch.id }),
+      ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_after_id" });
+      await expect(
+        listTags(tx, personas.owner.spaceId, { afterId: crypto.randomUUID() }),
+      ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_after_id" });
+      await expect(listTags(tx, personas.owner.spaceId, { limit: 0 })).rejects.toMatchObject({
+        name: "TagsQueryError",
+        code: "invalid_limit",
+      });
+      await expect(listTags(tx, personas.owner.spaceId, { limit: 501 })).rejects.toMatchObject({
+        name: "TagsQueryError",
+        code: "invalid_limit",
+      });
+      await expect(listTags(tx, personas.owner.spaceId, { search: "   " })).rejects.toMatchObject({
+        name: "TagsQueryError",
+        code: "invalid_input",
+      });
+    });
+  });
+
   test("resolves via @sumdoor/db/queries/tags from apps/api with no root export, client import, or relations()", () => {
     const resolved = Bun.resolveSync("@sumdoor/db/queries/tags", API_SRC_DIR);
     expect(resolved).toBe(TAGS_QUERY_FILE);

@@ -49,6 +49,11 @@
       "modelRefs": ["NoFilterNeverPartial"]
     },
     {
+      "path": "packages/db/src/queries/tags*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
       "path": "apps/api/src/services/ledger/transactions.ts",
       "obligation": "B09-S1-COVERAGE",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]

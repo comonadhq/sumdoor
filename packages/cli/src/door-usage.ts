@@ -234,7 +234,11 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     "tags.list",
     {
       description: "List every Tag of the Space",
-      flags: [],
+      flags: flagsOf({
+        search: textFlag("Case-insensitive text to match in the Tag name"),
+        afterId: textFlag("Resume after the Tag with this id"),
+        limit: wholeNumber("Tags to return, from 1 to 500; all matching Tags when left out"),
+      }),
     },
   ],
   [
