@@ -11,5 +11,21 @@ export const OPTIONAL_ONBOARDING_STEPS: readonly OptionalOnboardingStep[] = [
   /* lane: A */
   /* lane: B */
   /* lane: C */
+  {
+    id: "first_data",
+    block: "B09",
+    render: () =>
+      import("../get-started/render").then(({ renderOptionalStep }) =>
+        renderOptionalStep("first_data"),
+      ),
+  },
+  {
+    id: "ai_client",
+    block: "B09",
+    render: () =>
+      import("../get-started/render").then(({ renderOptionalStep }) =>
+        renderOptionalStep("ai_client"),
+      ),
+  },
   /* lane: spine */
 ];

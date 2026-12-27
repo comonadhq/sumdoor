@@ -159,6 +159,7 @@ const LANE_B_TASK_PAYLOADS = {} as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1, D2) ══════════════════════════════ */
 const LANE_C_TASK_PAYLOADS = {
+  "ledger.export": z.strictObject({ exportId: jobUuid() }),
   "ledger.retry_snapshots": z.object({
     date: jobIsoDate(),
   }),

@@ -35,6 +35,15 @@ describe("[control:B04-JOBS-PAYLOADS] packages/jobs payload schema gate (ADR 000
     }
   });
 
+  test("ledger.export accepts only an export id", () => {
+    const schema = TASK_PAYLOADS["ledger.export"];
+    const exportId = crypto.randomUUID();
+    expect(schema.parse({ exportId })).toEqual({ exportId });
+    expect(schema.safeParse({ exportId: "bad" }).success).toBe(false);
+    expect(schema.safeParse({ exportId, query: "test" }).success).toBe(false);
+    expect(ROUTED_TASKS.has("ledger.export")).toBe(true);
+  });
+
   test("the two snapshot retries take one date and one Space, and refuse another shape", () => {
     const date = TASK_PAYLOADS["ledger.retry_snapshots"];
     const space = TASK_PAYLOADS["ledger.retry_snapshots_space"];

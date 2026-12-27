@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b09-s7-export-doors/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/export-doors.test.ts",
+    "apps/api/src/services/ledger/export-contract.test.ts",
+    "packages/db/src/queries/exports.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B09-S7-ACCESS",
+      "controls": [
+        "B09-S7-SPACE",
+        "B09-S7-PERSONA",
+        "B09-S7-ARTIFACT"
+      ]
+    },
+    {
+      "criterion": "B09-S7-TIME",
+      "controls": [
+        "B09-S7-LINK",
+        "B09-S7-CLOCK"
+      ]
+    },
+    {
+      "criterion": "B09-S7-STATE",
+      "controls": [
+        "B09-S7-RUN",
+        "B09-S7-FAIL"
+      ]
+    },
+    {
+      "criterion": "B09-S7-NOTICE",
+      "controls": [
+        "B09-S7-NOTICE"
+      ]
+    }
+  ],
+  "exemptions": []
+}

@@ -255,9 +255,22 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
         .sort();
     };
 
-    expect(await listFor(readOnlyKey)).toEqual(["profile_get", "profile_options"]);
-    expect(await listFor(allKey)).toEqual(["profile_get", "profile_options", "profile_update"]);
-    expect(await listFor(disabledUpdateKey)).toEqual(["profile_get", "profile_options"]);
+    expect(await listFor(readOnlyKey)).toEqual([
+      "onboarding_get",
+      "profile_get",
+      "profile_options",
+    ]);
+    expect(await listFor(allKey)).toEqual([
+      "onboarding_get",
+      "profile_get",
+      "profile_options",
+      "profile_update",
+    ]);
+    expect(await listFor(disabledUpdateKey)).toEqual([
+      "onboarding_get",
+      "profile_get",
+      "profile_options",
+    ]);
     expect(await listFor(ownerJwt)).toEqual([
       "accounts_balances",
       "accounts_create_manual",
@@ -272,8 +285,11 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "categories_delete",
       "categories_list",
       "categories_update",
+      "export_transactions",
       "fx_rates_convert",
       "fx_rates_get",
+      "job_status",
+      "onboarding_get",
       "profile_get",
       "profile_options",
       "profile_update",

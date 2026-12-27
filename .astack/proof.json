@@ -1,80 +1,328 @@
 {
   "version": 1,
-  "change": "S0 require an audit call on each path that can commit a Space mutation",
-  "base": "eef20b677997b8b483c4f4b864d5cf3057d69a25",
+  "change": "B09/S7 Export Transactions and read job status on four Doors (#331)",
+  "base": "ead24d8486d78042c2608232df7570dc9f2b1648",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/__tests__/export-doors.test.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/api/meta.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/index.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export-contract.test.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export-contract.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export-storage.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/job-status.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/export.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/export.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/job.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/ledger/export.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/ci-affected/spec-drift.json",
-      "obligation": "S553-CI",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/s0-553-after-mutation-gate/MutationAudit.cfg",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "docs/product/pending/alex-b09-s7-export-task-doors.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/s0-553-after-mutation-gate/contract.md",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "formal/b09-s7-export-doors/ExportDoors.cfg",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/s0-553-after-mutation-gate/spec-drift.json",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "formal/b09-s7-export-doors/ExportDoors.tla",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "tooling/after-mutation-gate.test.ts",
-      "obligation": "S553-CALL",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "formal/b09-s7-export-doors/contract.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "tooling/after-mutation-gate.ts",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "formal/b09-s7-export-doors/spec-drift.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "S553-CI",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "S553-CI",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/queries/exports.test.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/queries/exports.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/queries/job-status.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/schema/exports.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261227163000_exports.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/14_exports.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/exports.test.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "tooling/parity/opt-outs.snapshot.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Ledger \u2014 accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/after-mutation-gate.ts",
-      "symbol": "inspectMutations"
+      "path": "apps/api/src/services/ledger/export-contract.ts",
+      "symbol": "exportAvailability"
     },
-    "terms": ["Gate run", "Space", "Door", "Activity"],
+    "terms": ["Transaction", "Space"],
     "invariants": [
       {
-        "name": "EveryCommitAudited",
-        "modelRef": "EveryCommitAudited"
+        "name": "PrivateLink",
+        "modelRef": "PrivateLink"
       },
       {
-        "name": "RejectionHasWitness",
-        "modelRef": "RejectionHasWitness"
+        "name": "BoundedLink",
+        "modelRef": "BoundedLink"
+      },
+      {
+        "name": "OneNotice",
+        "modelRef": "OneNotice"
+      },
+      {
+        "name": "TerminalState",
+        "modelRef": "TerminalState"
       }
     ],
     "adrs": [
@@ -84,8 +332,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-553-after-mutation-gate/spec-drift.json",
-      "criteria": ["S553-SCAN", "S553-PATHS", "S553-CALL", "S553-CI"]
+      "matrix": "formal/b09-s7-export-doors/spec-drift.json",
+      "criteria": ["B09-S7-ACCESS", "B09-S7-TIME", "B09-S7-STATE", "B09-S7-NOTICE"]
     }
   },
   "category": {
@@ -94,137 +342,181 @@
     },
     "objects": [
       {
-        "name": "WorkspaceSourceFile",
+        "name": "ExportClock",
         "link": {
-          "path": "tooling/runtime-deps.ts",
-          "symbol": "WorkspaceSourceFile"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "ExportClock"
         }
       },
       {
-        "name": "MutationInspection",
+        "name": "Availability",
         "link": {
-          "path": "tooling/after-mutation-gate.ts",
-          "symbol": "MutationInspection"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "exportAvailability"
         }
       }
     ],
     "arrows": [
       {
-        "name": "inspectMutations",
-        "from": "WorkspaceSourceFile",
-        "to": "MutationInspection",
+        "name": "exportAvailability",
+        "from": "ExportClock",
+        "to": "Availability",
         "link": {
-          "path": "tooling/after-mutation-gate.ts",
-          "symbol": "inspectMutations"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "exportAvailability"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same relative path and source text give the same ordered lists of checked Doors and violations.",
+    "equality": "Two reads agree when both are absent or have the same status, expiry and duration in seconds.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/after-mutation-gate.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/export-contract.test.ts"
   },
   "abstraction": {
-    "hides": "The gate follows local Space builders through aliases and static keys. A call to an audit helper counts only if its binding stays constant. The gate separates throws from normal returns under DS-281.",
+    "hides": "The job owns its state transitions and the API owns the Vault paths, bytes and expiry calculation.",
     "callersKnow": [
-      "Pass the path relative to apps/api/src and the source text as separate arguments.",
-      "Each result names the file and procedure. Violations name Space mutations with an uncovered path.",
-      "A parse error stops the gate. The unit pool runs the gate even for a router without importers."
+      "The caller gives the kind and id to job.status.",
+      "Only a completed export can return a link."
     ],
-    "deletionTest": "Without the gate a Space mutation can return after a write without a call to afterMutation.",
+    "deletionTest": "Without the deadline in the read, a delayed sweep would let a caller renew an expired link.",
     "alternatives": [
       {
-        "name": "Search the source for the function name",
-        "rejectedBecause": "A string or a conditional call can contain the name without a call on every normal path."
+        "name": "Store a link in the Activity",
+        "rejectedBecause": "The link would outlive its useful time and reach the notification system."
       },
       {
-        "name": "Inspect only mounted routers",
-        "rejectedBecause": "An unmounted router can introduce an unaudited mutation before the application imports it."
+        "name": "Use object existence for status",
+        "rejectedBecause": "An interrupted job can leave a file behind before the final commit."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/after-mutation-gate.ts",
-          "symbol": "inspectMutations"
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "requestExport"
         },
-        "modelAction": "Decide"
+        "modelAction": "Request"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "startExport"
+        },
+        "modelAction": "Start"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/export.ts",
+          "symbol": "buildExport"
+        },
+        "modelAction": "Upload"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "completeExport"
+        },
+        "modelAction": "Complete"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "failExport"
+        },
+        "modelAction": "Fail"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/jobs/export.ts",
+          "symbol": "run"
+        },
+        "modelAction": "Notify"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/job-status.ts",
+          "symbol": "readJob"
+        },
+        "modelAction": "Read"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "exportAvailability"
+        },
+        "modelAction": "Read"
       }
     ],
     "omitted": [
-      "The gate separates a read-only dry run at the start of a Door from the mutation paths in the model. Tests reject a write before or within the preview.",
-      "The tests cover parser errors, wrapped keys, local factories, getters, defaults, choices and assignments to names and properties.",
-      "The tests cover function scope, loop targets, local declarations and the paths of ES module and CommonJS imports.",
-      "The tests distinguish returned and awaited promises from detached calls in branches and sequences. They also cover generators and caught errors.",
-      "The file scan and unit selection tests cover unmounted routers across the JavaScript and TypeScript runtime extensions."
+      "Tests cover the SQL grants, file contents and exact times in seconds. The model represents visibility with two readers and an uploaded flag."
     ]
   },
   "model": {
-    "module": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
-    "config": "formal/s0-553-after-mutation-gate/MutationAudit.cfg",
+    "module": "formal/b09-s7-export-doors/ExportDoors.tla",
+    "config": "formal/b09-s7-export-doors/ExportDoors.cfg",
     "dependencies": [],
     "bounds": [
-      "Two paths, three exits and four call forms per path, and an optional audit call after the branch."
+      "One job, two readers and ages of 0, 1, 144, 145, 167 and 168 hours. A link lasts at most 24 hours."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "EveryCommitAudited", "RejectionHasWitness"],
+    "invariants": ["TypeOK", "PrivateLink", "BoundedLink", "OneNotice", "TerminalState"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
-    "action": "Decide",
-    "original": "result \\in {\"throw\", \"recorded\"}",
-    "replacement": "result \\in {\"throw\", \"recorded\", \"missing\"}",
-    "defect": "A normal return before the call passes as if it rolled back the transaction.",
+    "file": "formal/b09-s7-export-doors/ExportDoors.tla",
+    "action": "Read",
+    "original": "  /\\ ttl' = IF reader' = \"owner\" /\\ status = \"completed\" /\\ age < 168",
+    "replacement": "  /\\ ttl' = IF status = \"completed\" /\\ age < 168",
+    "defect": "A reader from another Space can receive a link.",
     "expect": {
       "kind": "invariant",
-      "name": "EveryCommitAudited"
+      "name": "PrivateLink"
     }
   },
   "limits": [
-    "The model checks a two-path decision. It abstracts parsing and the origin of each call.",
-    "The gate follows local helpers and builders with static keys. It does not infer dynamic keys, trace helpers across modules or prove the contents or delivery of events."
+    "The model assumes a committed request. It does not predict queue delays, delivery or the availability of Storage.",
+    "The model covers one export. The tests exercise multiple Spaces, the other job kinds and all four Doors."
   ]
 }
