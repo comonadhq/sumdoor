@@ -1673,20 +1673,26 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
     }
   }
 
-  function bind(scope: AstNode | undefined, pattern: unknown) {
+  const exported = new Map<AstNode, Set<string>>();
+  function bind(scope: AstNode | undefined, pattern: unknown, isExport = false) {
     if (!scope || !isNode(pattern)) return;
     if (pattern.type === "ObjectPattern" && Array.isArray(pattern.properties)) {
       for (const prop of pattern.properties) {
-        if (isNode(prop)) bind(scope, prop.type === "Property" ? prop.value : prop.argument);
+        if (isNode(prop))
+          bind(scope, prop.type === "Property" ? prop.value : prop.argument, isExport);
       }
     } else if (pattern.type === "ArrayPattern" && Array.isArray(pattern.elements)) {
-      for (const element of pattern.elements) bind(scope, element);
-    } else if (pattern.type === "AssignmentPattern") bind(scope, pattern.left);
-    else if (pattern.type === "RestElement") bind(scope, pattern.argument);
-    else if (pattern.type === "TSParameterProperty") bind(scope, pattern.parameter);
+      for (const element of pattern.elements) bind(scope, element, isExport);
+    } else if (pattern.type === "AssignmentPattern") bind(scope, pattern.left, isExport);
+    else if (pattern.type === "RestElement") bind(scope, pattern.argument, isExport);
+    else if (pattern.type === "TSParameterProperty") bind(scope, pattern.parameter, isExport);
     else if (typeof pattern.name === "string") {
       const names = bindings.get(scope) ?? new Set<string>();
       bindings.set(scope, names.add(pattern.name));
+      if (isExport) {
+        const exposed = exported.get(scope) ?? new Set<string>();
+        exported.set(scope, exposed.add(pattern.name));
+      }
     }
   }
 
@@ -1695,7 +1701,11 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
     if (!parent) return;
     parents.set(node, parent);
     if (node.type === "VariableDeclarator")
-      bind(declarationScope(node, parent.kind === "var"), node.id);
+      bind(
+        declarationScope(node, parent.kind === "var"),
+        node.id,
+        parents.get(parent)?.type === "ExportNamedDeclaration",
+      );
     if (node.type === "CatchClause") bind(node, node.param);
     if (Array.isArray(node.params)) for (const param of node.params) bind(node, param);
     if (node.type === "ClassExpression" || node.type === "FunctionExpression") bind(node, node.id);
@@ -1742,16 +1752,20 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
     const name = identifierName(binding);
     if (name === null) return [null];
     const scope = scopeOf(binding, name);
+    if (scope && exported.get(scope)?.has(name)) return [null];
     return (references.get(name) ?? []).flatMap((use) =>
       scopeOf(use, name) === scope ? inspect(use) : [],
     );
   }
 
-  function inspect(node: AstNode): (string | null)[] {
+  function inspect(node: AstNode, assignment = false): (string | null)[] {
     const parent = parents.get(node);
     if (!parent) return [null];
     if (parent.type === "AwaitExpression" || unwrapExpression(parent) !== parent)
-      return inspect(parent);
+      return inspect(parent, assignment);
+    if (assignment && parent.type === "ExpressionStatement") return [];
+    if (parent.type === "SequenceExpression" && Array.isArray(parent.expressions))
+      return parent.expressions.at(-1) === node ? inspect(parent, assignment) : [];
     if (parent.type === "MemberExpression" && parent.object === node) {
       const key = propertyName(parent.property, parent.computed === true);
       if (key === "then" && node.type === "ImportExpression") {
@@ -1769,18 +1783,10 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
     if (parent.type === "TSQualifiedName" && parent.left === node)
       return [identifierName(parent.right)];
     if (parent.type === "TSImportEqualsDeclaration" && isNode(parent.id)) return follow(parent.id);
-    if (parent.type === "VariableDeclarator" && parent.init === node && isNode(parent.id)) {
-      const declaration = parents.get(parent);
-      if (
-        declaration &&
-        parents.get(declaration)?.type === "ExportNamedDeclaration" &&
-        identifierName(parent.id)
-      )
-        return [null];
+    if (parent.type === "VariableDeclarator" && parent.init === node && isNode(parent.id))
       return follow(parent.id);
-    }
     if (parent.type === "AssignmentExpression" && parent.right === node && isNode(parent.left))
-      return follow(parent.left);
+      return [...follow(parent.left), ...inspect(parent, true)];
     return [null];
   }
 
@@ -2758,6 +2764,33 @@ export const refs = [leak, x, y];`,
     expect(crossContextReport(planted).breaches).toEqual(
       [..."abcdefghij"].map((file) => `ledger/${file}.ts: Ledger imports spaces of Access`),
     );
+  });
+
+  test("database assignments expose both their value and exported bindings", () => {
+    const db = 'import * as db from "@sumdoor/db";';
+    const planted = plantFiles("sumdoor-boundary-assignments-", {
+      "ledger/a.ts": `${db} let x; (x = db).spaces;`,
+      "ledger/b.ts": `${db} let x; const { spaces } = (x = db);`,
+      "ledger/c.ts": 'let x; (x = require("@sumdoor/db")).spaces;',
+      "ledger/d.ts": 'let x; (x = await import("@sumdoor/db")).spaces;',
+      "ledger/e.ts": `${db} let x; (0, x = db).spaces;`,
+      "ledger/f.ts": `${db} let x; (x = db).spaces; x.users;`,
+      "ledger/g.ts": `${db} export let leak; leak = db;`,
+      "ledger/h.ts": 'export var leak; leak = require("@sumdoor/db");',
+      "ledger/i.ts": 'export let leak; leak = await import("@sumdoor/db");',
+      "ledger/j.ts": `${db} let leak; export { leak }; leak = db;`,
+      "ledger/k.ts": `${db} export let leak; ({ a: leak } = { a: db });`,
+      "ledger/l.ts": `${db} let leak; export { leak as alias }; leak = db;`,
+      "ledger/m.ts": `${db} export let { a: leak } = other; leak = db;`,
+      "ledger/local.ts": `${db} export let x;
+        function f() { let x; (x = db); (x = db, 0); (0, x = db); x.accounts; }`,
+    });
+    expect(crossContextReport(planted).breaches).toEqual([
+      ...[..."abcde"].map((file) => `ledger/${file}.ts: Ledger imports spaces of Access`),
+      "ledger/f.ts: Ledger imports users of Access",
+      "ledger/f.ts: Ledger imports spaces of Access",
+      ...[..."ghijklm"].map((file) => `ledger/${file}.ts: @sumdoor/db hides a database export`),
+    ]);
   });
 
   test("[control:S551-ADMIT] the owner, shared currency reads, the query handle and published contracts pass", () => {
