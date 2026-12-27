@@ -5,7 +5,9 @@ import type { SQL } from "drizzle-orm";
 
 import { captureUnhandledException } from "../instrument";
 import {
+  ActivityConsumerFailureError,
   type ActivityEnvelope,
+  type ConsumerFailure,
   dispatchConsumers,
   type DomainEvent,
   emit,
@@ -66,10 +68,20 @@ export async function emitCommitted(
     committed = [emission];
   }
   for (const { envelope, events } of committed) {
-    await dispatchConsumers(envelope, events, {
-      log: defaultConsoleJobLogger(),
-      triggerChildrenAndWait: (children) =>
-        jobDispatcherOf(database).triggerChildrenAndWait(children),
-    });
+    const requestId = envelope.correlationId;
+    let failures: readonly ConsumerFailure[];
+    try {
+      failures = await dispatchConsumers(envelope, events, {
+        log: defaultConsoleJobLogger(),
+        triggerChildrenAndWait: (children) =>
+          jobDispatcherOf(database).triggerChildrenAndWait(children),
+      });
+    } catch (error) {
+      captureUnhandledException(error, { requestId });
+      continue;
+    }
+    if (failures.length > 0) {
+      captureUnhandledException(new ActivityConsumerFailureError(failures), { requestId });
+    }
   }
 }

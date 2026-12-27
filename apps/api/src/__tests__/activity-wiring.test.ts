@@ -316,6 +316,49 @@ const callAs = (principal: SpacePrincipal, requestId: string) =>
   fixture({ ...contextFor(database, principal), requestId } satisfies Context);
 
 describe("a mutation Door's events reach emit() after commit with the envelope (T27)", () => {
+  test("a failed consumer reaches Sentry with only IDs and the committed Door returns 200", async () => {
+    const requestId = crypto.randomUUID();
+    const capture = spyOn(Sentry, "captureException").mockImplementation(() => "event-id");
+    const unregister = registerActivityConsumer({
+      event: "profile.updated",
+      id: "test.profile",
+      kind: "inline",
+      run: async () => {
+        throw new Error(
+          "Failed query: update transactions set amount_minor = -6382173 for user@example.com",
+        );
+      },
+    });
+    try {
+      errorLog.mockClear();
+      const response = await trpc(other.jwt, "profile.update", { fullName: "Kept" }, requestId);
+      expect(response.status).toBe(200);
+      expect(await fullNameOf(database, other.user.id)).toBe("Kept");
+      expect(await activitiesOf(other.spaceId, requestId)).toEqual([
+        profileUpdated(other, ["fullName"], requestId),
+      ]);
+      expect(loggedEvents()).toMatchObject([
+        {
+          event: "activity_consumer_failed",
+          ids: { consumerId: "test.profile", correlationId: requestId },
+        },
+      ]);
+      expect(capture.mock.calls).toEqual([
+        [
+          expect.objectContaining({ name: "ActivityConsumerFailureError" }),
+          { tags: { requestId } },
+        ],
+      ]);
+      expect(capture.mock.calls[0]?.[0]).not.toHaveProperty("cause");
+      expect(Bun.inspect([capture.mock.calls, loggedEvents()])).not.toMatch(
+        /6382173|Failed query|update transactions|amount_minor|user@example.com|Kept/i,
+      );
+    } finally {
+      unregister();
+      capture.mockRestore();
+    }
+  });
+
   test("only a committed Door calls its consumer, with the recorded correlation id", async () => {
     const requestId = crypto.randomUUID();
     const caller = callAs(owner.principal, requestId);
