@@ -1011,6 +1011,24 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(page).toHaveURL(/\/\?sheet=add-data$/);
   });
 
+  test("on mobile the keyboard scrolls the net worth table within the Widget", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInWithLink(stack, page, mintedUser.email);
+    const widget = widgetOn(page);
+    await widget.getByText("Data table (1)").click();
+    await page.keyboard.press("Tab");
+    const region = widget.getByRole("region", { name: /^Data table:/ });
+    await expect(region).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    const content = widget.locator('[data-slot="net-worth-widget"]');
+    expect(await content.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  });
+
   test("an Account with no start of its history gives the undated banner, and the hatch stops at the earliest start that is set", async ({
     page,
     mintedUser,

@@ -185,6 +185,32 @@ describe("the net_worth Widget", () => {
     expect(html).not.toContain(BANNER);
   });
 
+  test.each([
+    [82_550, "£825.50", "£825.50"],
+    [-25, "-£0.25", "minus £0.25"],
+    [0, "£0.00", "£0.00"],
+  ] as const)(
+    "the table shows and announces %i minor units as a balance",
+    (amountMinor, visible, spoken) => {
+      const data = { ...DATA, total: { ...DATA.total, amountMinor } };
+      const table = widget({ state: "ready", data }).match(/<tbody[^>]*>.*?<\/tbody>/)?.[0];
+      expect(table?.match(/aria-hidden="true">([^<]+)/)?.[1]).toBe(visible);
+      expect(table).toContain(`class="sr-only select-none">${spoken}</span>`);
+      expect(table).not.toContain("text-inflow");
+    },
+  );
+
+  test("the table keeps horizontal scrolling in its focusable region", () => {
+    const html = widget({ state: "ready", data: DATA });
+    const container = html.match(/<div data-slot="table-container"[^>]*>/)?.[0];
+    expect(container).toMatch(/tabindex="0"/i);
+    expect(container).toContain('role="region"');
+    expect(container).toContain("overflow-x-auto");
+    const axis = html.match(/<figure[^>]*>/)?.[0];
+    expect(axis).not.toContain("overflow-visible");
+    expect(axis).not.toContain("min-w-max");
+  });
+
   test("the server draws a skeleton in the fixed height of the axis, and no line", () => {
     const html = widget({ state: "ready", data: DATA });
     expect(html).toMatch(/style="height:40px"><div data-slot="skeleton"/);
