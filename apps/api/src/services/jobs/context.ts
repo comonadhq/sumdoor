@@ -13,6 +13,8 @@ import {
   assertEmittable,
   type DomainEvent,
   emit,
+  emitNotice,
+  type EmitNoticeInput,
   type EnvelopedEvents,
 } from "../emission";
 import { inSessionQueue, waitForSessionLock } from "./session-lock-queue";
@@ -268,15 +270,15 @@ export function defaultConsoleJobLogger(): JobLogger {
   };
 }
 
-/** Commits a job body's transaction, then emits the events it recorded in a second one (ADR 0006 D6). */
+/** Commits audit rows with the job's changes so a retry that finds no work cannot lose them (T27). */
 export function createRecordedTransaction<Tx extends Db>(run: {
   readonly correlationId: string;
   readonly transact: <R>(work: (db: Tx) => Promise<R>) => Promise<R>;
 }): RecordedTransaction<Tx> {
   return async (work) => {
-    const recorded: EnvelopedEvents[] = [];
-    const output = await run.transact((db) =>
-      work(db, (spaceId, events) => {
+    const { output, notices } = await run.transact(async (db) => {
+      const recorded: EnvelopedEvents[] = [];
+      const output = await work(db, (spaceId, events) => {
         const envelope: ActivityEnvelope = {
           actorKind: "system",
           spaceId,
@@ -286,11 +288,16 @@ export function createRecordedTransaction<Tx extends Db>(run: {
         const earlier = recorded.filter((emission) => emission.envelope.spaceId === spaceId);
         assertEmittable(envelope, [...earlier.flatMap((emission) => emission.events), ...events]);
         recorded.push({ envelope, events });
-      }),
-    );
-    if (recorded.length > 0) {
+      });
+      const notices: EmitNoticeInput[] = [];
+      for (const { envelope, events } of recorded) {
+        await emit(db, envelope, events, (notice) => notices.push(notice));
+      }
+      return { output, notices };
+    });
+    if (notices.length > 0) {
       await run.transact(async (db) => {
-        for (const { envelope, events } of recorded) await emit(db, envelope, events);
+        for (const notice of notices) await emitNotice(db, notice);
       });
     }
     return output;

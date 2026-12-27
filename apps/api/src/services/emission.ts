@@ -10,6 +10,8 @@ export {
   assertEmittable,
   type DomainEvent,
   emit,
+  emitNotice,
+  type EmitNoticeInput,
   type EmittedActivity,
 } from "./notifications/events";
 
