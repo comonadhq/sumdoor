@@ -1,279 +1,90 @@
 {
   "version": 1,
-  "change": "S0 (T27) Event wiring to emit() and the emission hub of the cross-context boundary gate",
-  "base": "a1214cc99fad7a0528af88d5ad95bf0374d5cf4a",
+  "change": "S0 T39 Storage API in the CI jobs that run database tests",
+  "base": "62602b5e9e002b1ea801478a81a5bfd809cc33ad",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T27-EMISSION-HUB",
-      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "formal/t27-emission-boundary/*",
-      "obligation": "T27-EMISSION-HUB",
-      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+      "path": "formal/t39-storage-ci/*",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "docs/product/blocks/B07.md",
-      "obligation": "T27-EMISSION-HUB",
-      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+      "path": ".github/actions/setup-supabase/action.yml",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "T27-EMISSION-HUB",
-      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+    },
+    {
+      "path": "tooling/ci/storage-api.ts",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+    },
+    {
+      "path": "tooling/ci/storage-api.test.ts",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+    },
+    {
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+    },
+    {
+      "path": "tooling/scripts/production-migrate.test.ts",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+    },
+    {
+      "path": "apps/api/turbo.json",
+      "obligation": "T39-STORAGE-SERVES",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+    },
+    {
+      "path": "apps/api/src/__tests__/storage-api.test.ts",
+      "obligation": "T39-STORAGE-SERVES",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "T39-STORAGE-SERVES",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T27-EMISSION-HUB",
-      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "T27-EMISSION-HUB",
-      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-t27-wire-emit.md",
-      "obligation": "T27-EMISSION-HUB",
-      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "T27-EMISSION-HUB",
-      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
-    },
-    {
-      "path": "apps/api/src/__tests__/activity-wiring.test.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/__tests__/ladder.test.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/__tests__/profile.test.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/api/after-mutation.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/api/emit-committed.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/app.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/rest/routers/oauth.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/rest/v1.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/access/api-keys.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/access/events.test.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/access/events.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/access/profile.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/context.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.test.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/services/platform/audit.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/trpc/context.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/developer.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/profile.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "docs/product/domain/events.md",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "docs/product/programme.md",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "packages/cli/src/http.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261224190000_space_created_activity.sql",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/92_space_created.sql",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/realtime.test.sql",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/spaces.test.sql",
-      "obligation": "T27-EVENT-WIRING",
-      "modelRefs": ["HubImportsOnlyEvents"]
+      "path": "docs/product/pending/alex-s0-t39-storage-api-ci.md",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     }
   ],
   "domain": {
-    "context": "Notifications and audit",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/boundaries.test.ts",
-      "symbol": "judgeServiceImport"
+      "path": "tooling/ci/storage-api.ts",
+      "symbol": "verifyStorageApi"
     },
-    "terms": ["Space", "Door", "Activity"],
+    "terms": ["Gate run", "Space"],
     "invariants": [
       {
-        "name": "HubImportsOnlyEvents",
-        "modelRef": "HubImportsOnlyEvents"
+        "name": "GreenJobHadStorage",
+        "modelRef": "GreenJobHadStorage"
       },
       {
-        "name": "CrossingsAreContracts",
-        "modelRef": "CrossingsAreContracts"
-      },
-      {
-        "name": "BreachesAreReported",
-        "modelRef": "BreachesAreReported"
+        "name": "FailedSetupNeverGreen",
+        "modelRef": "FailedSetupNeverGreen"
       }
     ],
     "adrs": [
@@ -283,8 +94,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/t27-emission-boundary/spec-drift.json",
-      "criteria": ["T27-EMISSION-HUB", "T27-EVENT-WIRING"]
+      "matrix": "formal/t39-storage-ci/spec-drift.json",
+      "criteria": ["T39-STORAGE-STARTS", "T39-STORAGE-SERVES"]
     }
   },
   "category": {
@@ -293,148 +104,170 @@
     },
     "objects": [
       {
-        "name": "ServiceImport",
+        "name": "StorageApiSources",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "ServiceImport"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "StorageApiSources"
         }
       },
       {
-        "name": "ServiceImportVerdict",
+        "name": "StorageApiVerdict",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "ServiceImportVerdict"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "StorageApiVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "judgeServiceImport",
-        "from": "ServiceImport",
-        "to": "ServiceImportVerdict",
+        "name": "verifyStorageApi",
+        "from": "StorageApiSources",
+        "to": "StorageApiVerdict",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on ServiceImportVerdict values, ordered crossings and ordered breach messages.",
+    "equality": "Exact structural equality on StorageApiVerdict and on its ordered job and violation arrays.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/boundaries.test.ts"
+    "typedWitness": "tooling/ci/storage-api.test.ts"
   },
   "abstraction": {
-    "hides": "Import-form parsing, path resolution, the map from a service directory to its context and the admission of the emission hub, behind judgeServiceImport.",
+    "hides": "The YAML of the setup action and of two workflows, the exclusion names of the Supabase CLI and the commands that count as database tests.",
     "callersKnow": [
-      "services/emission.ts imports only the events.ts of a mapped context, by a relative path.",
-      "A mapped context can import services/emission.ts. It reaches another context only through read-contracts.ts, events.ts or that hub.",
-      "A context that adds an events.ts in a new directory adds the directory to SERVICE_DIRECTORY_CONTEXTS and the import to services/emission.ts."
+      "The verdict names each job that runs database tests on a stack that serves Storage.",
+      "A violation names the action or the job that breaks the rule."
     ],
-    "deletionTest": "Without the hub branch of judgeServiceImport, the rule is red on services/emission.ts and on each context that emits through it.",
+    "deletionTest": "Without verifyStorageApi an exclusion of storage-api, or a new e2e job with no stack, stays unseen until a Session calls the Storage API.",
     "alternatives": [
       {
-        "name": "Put emission.ts outside the contexts, as services/jobs is",
-        "rejectedBecause": "The hub could then import a service file or the read-contracts.ts of each context with no report."
+        "name": "Start Storage only in db-test",
+        "rejectedBecause": "The gates job of production.yml resets a stack that serves Storage. db-integrity is the only job of check.yml that proves this order before a merge."
       },
       {
-        "name": "Test the hub after the branches that admit services/jobs and files outside services",
-        "rejectedBecause": "Those branches return first, so the hub could import services/jobs or a router with no report."
+        "name": "Keep the start steps inline in production.yml",
+        "rejectedBecause": "Two copies of the service list and of the probe can differ, which is the trap that AGENTS.md §9 records."
+      },
+      {
+        "name": "Exclude gotrue also",
+        "rejectedBecause": "supabase status prints SECRET_KEY only while Auth runs."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
         },
-        "modelAction": "AdmitImport"
+        "modelAction": "StartStack"
       },
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
         },
-        "modelAction": "ReportBreach"
+        "modelAction": "ResetDatabase"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
+        },
+        "modelAction": "ConfirmStorage"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
+        },
+        "modelAction": "RefuseStorage"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
+        },
+        "modelAction": "RunTests"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
+        },
+        "modelAction": "FinishJob"
       }
     ],
     "omitted": [
-      "The model does not hold the emission order of DS-281 and DS-282. The tests of T27-EVENT-WIRING hold it.",
-      "An import that reaches another context through a module outside apps/api/src/services is not followed.",
-      "The rule judges the imports of services/emission.ts and not the code that the file defines."
+      "The model holds no HTTP call. storage-api.test.ts of apps/api proves the object operations against the live Storage API in CI.",
+      "The model holds no Playwright job, because no workflow has one. storage-api.test.ts of tooling refuses one with no stack."
     ]
   },
   "model": {
-    "module": "formal/t27-emission-boundary/EmissionBoundary.tla",
-    "config": "formal/t27-emission-boundary/EmissionBoundary.cfg",
+    "module": "formal/t39-storage-ci/StorageCi.tla",
+    "config": "formal/t39-storage-ci/StorageCi.cfg",
     "dependencies": [],
-    "bounds": [
-      "Two mapped contexts, the hub, services/jobs, one unmapped directory, one external target, three target modules and at most two judged imports."
-    ],
+    "bounds": ["One job, with or without a reset, one start, one probe and one test step."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "HubImportsOnlyEvents",
-      "CrossingsAreContracts",
-      "BreachesAreReported"
-    ],
+    "invariants": ["TypeOK", "GreenJobHadStorage", "FailedSetupNeverGreen"],
     "properties": []
   },
   "negative": {
-    "file": "formal/t27-emission-boundary/EmissionBoundary.tla",
-    "action": "AdmitImport",
-    "original": "  /\\ Admissible(e)",
-    "replacement": "  /\\ (Admissible(e) \\/ e.to \\in {\"jobs\", \"external\"})",
-    "defect": "An early return for services/jobs and for files outside services admits those imports before the hub check runs.",
+    "file": "formal/t39-storage-ci/StorageCi.tla",
+    "action": "ConfirmStorage",
+    "original": "  /\\ resetDone = resets\n",
+    "replacement": "",
+    "defect": "A probe before the reset passes, and then the reset restarts Storage.",
     "expect": {
       "kind": "invariant",
-      "name": "HubImportsOnlyEvents"
+      "name": "GreenJobHadStorage"
     }
   },
   "limits": [
-    "The finite model checks the admission rule. It does not parse TypeScript and does not run SQL.",
-    "tooling/boundaries.test.ts gives the implementation evidence of the rule. The API and job tests give the evidence of the event wiring, and those that use Postgres run in CI.",
-    "docs/product/blocks/B07.md changes only the merge date of the B07/S8 row, which the ledger leg needs once #545 is in the history."
+    "The finite model checks the order of start, reset, probe and tests. It does not run GitHub Actions, Docker or the Supabase CLI.",
+    "The two storage-api.test.ts files give the implementation evidence. The one in apps/api runs against the live Storage API in CI only."
   ]
 }

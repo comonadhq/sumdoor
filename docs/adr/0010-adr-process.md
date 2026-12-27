@@ -492,6 +492,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/t27-emission-boundary/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, S0 — The Storage API in the gate jobs (T39).**
+> Source: T39, #356, DS-295 and `formal/t39-storage-ci/contract.md`.
+> `verifyStorageApi` maps `StorageApiSources` to `StorageApiVerdict` without I/O effects.
+> `tooling/ci/storage-api.test.ts` is its compiled typed witness.
+> The selected model is `formal/t39-storage-ci/StorageCi.tla` with `formal/t39-storage-ci/StorageCi.cfg`, checking `GreenJobHadStorage` and `FailedSetupNeverGreen`.
+> `formal/t39-storage-ci/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -768,6 +776,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `judgeServiceImport` corresponds to `AdmitImport` and `ReportBreach`, and preserves `HubImportsOnlyEvents`, `CrossingsAreContracts`, and `BreachesAreReported`.
 > `formal/t27-emission-boundary/EmissionBoundary.tla`, `formal/t27-emission-boundary/EmissionBoundary.cfg`, and `formal/t27-emission-boundary/spec-drift.json` record the finite correspondence and controls.
 > `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 — The Storage API in the gate jobs (T39).**
+> Source: T39, #356, DS-295 and `formal/t39-storage-ci/contract.md`.
+> `verifyStorageApi` corresponds to `StartStack`, `ResetDatabase`, `ConfirmStorage`, `RefuseStorage`, `RunTests`, and `FinishJob`, and preserves `GreenJobHadStorage` and `FailedSetupNeverGreen` across `.github/actions/setup-supabase/action.yml`, `.github/workflows/check.yml`, and `.github/workflows/production.yml`.
+> `formal/t39-storage-ci/StorageCi.tla`, `formal/t39-storage-ci/StorageCi.cfg`, and `formal/t39-storage-ci/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
