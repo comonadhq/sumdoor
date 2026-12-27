@@ -2316,7 +2316,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.unroute(/\/trpc\/transactions\.delete/);
   });
 
-  test("last visible row leaving after 503 jobs_unavailable keeps the balance warning above no_match and no_data empty states", async ({
+  test("last visible row leaving after 503 jobs_unavailable keeps the balance warning above no_match and none_yet empty states", async ({
     page,
     mintedUser,
   }) => {
@@ -2343,7 +2343,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
 
     const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
 
-    // 1. Filtered last-row Exclude -> no_match replaces table, balance warning stays visible above no_match
     await page.goto("/transactions?status=posted");
     await expect(rowsOn(page)).toHaveCount(1);
     await expect(rowOf(page, "ONLY POSTED ROW")).toBeVisible();
@@ -2384,7 +2383,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "ONLY POSTED ROW")).toBeVisible();
     await expect(cellOf(page, "ONLY POSTED ROW", "status")).toHaveText(LEFT_OUT_WORD);
 
-    // 2. Unfiltered last-row Delete -> no_data replaces table, balance warning stays visible above no_data
     let deleteCallNumber = 0;
     await page.route(/\/trpc\/transactions\.delete/, async (route) => {
       if (route.request().method() === "OPTIONS") {
@@ -2412,16 +2410,17 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.getByTestId("bulk-delete-confirm").click();
     await expect(confirmDialog).toHaveCount(0);
 
-    const noData = emptyOn(page, "no_data");
-    await expect(noData).toBeVisible();
+    const noneYet = emptyOn(page, "none_yet");
+    await expect(noneYet).toBeVisible();
+    await expect(emptyOn(page, "no_data")).toHaveCount(0);
     const unfilteredAlert = page.locator('[data-slot="bulk-error"]');
     await expect(unfilteredAlert).toBeVisible();
     await expect(unfilteredAlert).toContainText("balance refresh is delayed");
     const unfilteredAlertBox = await unfilteredAlert.boundingBox();
-    const noDataBox = await noData.boundingBox();
+    const noneYetBox = await noneYet.boundingBox();
     expect(unfilteredAlertBox).not.toBeNull();
-    expect(noDataBox).not.toBeNull();
-    expect((unfilteredAlertBox?.y ?? 0) < (noDataBox?.y ?? 0)).toBe(true);
+    expect(noneYetBox).not.toBeNull();
+    expect((unfilteredAlertBox?.y ?? 0) < (noneYetBox?.y ?? 0)).toBe(true);
 
     await unfilteredAlert.getByRole("button", { name: "Dismiss message" }).click();
     await expect(unfilteredAlert).toHaveCount(0);
