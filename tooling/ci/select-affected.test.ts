@@ -215,21 +215,24 @@ describe("affected test selection", () => {
     }
   });
 
-  test("[control:S553-UNIT] checks an unmounted router in the unit pool", () => {
-    const verdict = selectAffectedTests({
-      event: "pull_request",
-      changedFiles: ["apps/api/src/trpc/routers/new.ts"],
-      allTestFiles: ALL_TESTS,
-      fullRunGlobs: FULL_GLOBS,
-      reverseGraph: GRAPH,
-      workspacePackages: WORKSPACES,
-    });
-    expect(verdict).toMatchObject({
-      mode: "affected",
-      unitFiles: [...FIXTURE_INVARIANTS].sort(),
-      dbFiles: [],
-    });
-  });
+  test.each(["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"])(
+    "[control:S553-UNIT] checks an unmounted router in the unit pool for .%s",
+    (extension) => {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [`apps/api/src/trpc/routers/new.${extension}`],
+        allTestFiles: ALL_TESTS,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph: GRAPH,
+        workspacePackages: WORKSPACES,
+      });
+      expect(verdict).toMatchObject({
+        mode: "affected",
+        unitFiles: [...FIXTURE_INVARIANTS].sort(),
+        dbFiles: [],
+      });
+    },
+  );
 
   test("[control:CI-AFFECTED-GUARD] fails closed when a changed source file selects zero tests (deliberate-miss proof)", () => {
     const missed = selectAffectedTests({

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { AppRouter } from "@sumdoor/api/trpc";
@@ -236,6 +237,55 @@ test.each([
   expect(inspectMutations(file, source)).toEqual({ checked: [door], violations: [door] });
 });
 
+test.each([
+  ["", "(spaceProcedure.mutation)"],
+  ["", "spaceProcedure.mutation!"],
+  ["", "(spaceProcedure.mutation as typeof spaceProcedure.mutation)"],
+  ["", 'spaceProcedure["mutation"]'],
+  ["", "spaceProcedure[`mutation`]"],
+  ["const m = spaceProcedure.mutation;", "m"],
+  ["const { mutation } = spaceProcedure;", "mutation"],
+  ["const { spaceProcedure: sp } = init;", "sp.mutation"],
+  ["const p = { sp: spaceProcedure };", "p.sp.mutation"],
+  ["const p = fallback ?? spaceProcedure;", "p.mutation"],
+  ["const { spaceProcedure: sp } = { spaceProcedure };", "sp.mutation"],
+  ["const { mutation: write } = rowScoped(schema, spaceOf);", "write"],
+  ["const p = { [`sp`]: init['spaceProcedure'] };", 'p["sp"].mutation'],
+  ["const p = init[`spaceProcedure`] || fallback;", "p.input(schema).mutation"],
+])("[control:S553-CALLEE] follows the mutation in %s %s", (setup, callee) => {
+  const source = `${imports}
+    import * as init from "../init";
+    ${setup}
+    router({ change: ${callee}(({ ctx }) => save(ctx)) });
+  `;
+  const door = `${file}:change`;
+  expect(inspectMutations(file, source)).toEqual({ checked: [door], violations: [door] });
+});
+
+test("checks static audit keys against the import and skips other builders", () => {
+  const source = `${imports}
+    import * as audit from "../../api/after-mutation";
+    import * as other from "./other";
+    const { afterMutation: record } = audit;
+    const { mutation: publish } = publicProcedure;
+    const p = { read: publicProcedure, write: spaceProcedure };
+    router({
+      literal: spaceProcedure.mutation(({ ctx }) => audit["afterMutation"](ctx, [])),
+      template: spaceProcedure.mutation(({ ctx }) => audit[\`afterMutation\`](ctx, [])),
+      alias: spaceProcedure.mutation(({ ctx }) => record(ctx, [])),
+      wrong: spaceProcedure.mutation(({ ctx }) => other["afterMutation"](ctx, [])),
+      dynamic: spaceProcedure.mutation(({ ctx }) => audit[key](ctx, [])),
+      open: p.read.mutation(handler),
+      publish: publish(handler),
+      read: spaceProcedure["query"](handler),
+    });
+  `;
+  expect(inspectMutations(file, source)).toEqual({
+    checked: ["literal", "template", "alias", "wrong", "dynamic"].map((name) => `${file}:${name}`),
+    violations: [`${file}:wrong`, `${file}:dynamic`],
+  });
+});
+
 test("accepts a refusal before the call and follows a local helper to the renamed import", () => {
   const source = `
     import { router, spaceProcedure as space, rowScoped } from "../init";
@@ -317,16 +367,36 @@ test("follows namespace imports for the builder and the audit call", () => {
   });
 });
 
-test("[control:S553-REAL] every Space mutation Door calls afterMutation", () => {
-  const root = join(REPO_ROOT, "apps/api/src");
+function inspectRuntimeSources(root: string) {
   const checked: string[] = [];
   const violations: string[] = [];
-  for (const file of new Bun.Glob("**/*.ts").scanSync(root)) {
+  for (const file of new Bun.Glob("**/*").scanSync(root)) {
     if (!isRuntimeSourceFile(`apps/api/src/${file}`)) continue;
     const result = inspectMutations(file, readFileSync(join(root, file), "utf8"));
     checked.push(...result.checked);
     violations.push(...result.violations);
   }
+  return { checked, violations };
+}
+
+test("[control:S553-FILES] scans runtime extensions and skips test and declaration files", () => {
+  const root = mkdtempSync(join(tmpdir(), "sumdoor-audit-"));
+  try {
+    const extensions = ["ts", "mts", "cts", "tsx", "js", "jsx", "mjs", "cjs"];
+    for (const ext of [...extensions, "test.ts", "d.ts", "txt"]) {
+      writeFileSync(join(root, `router.${ext}`), "const write = spaceProcedure.mutation(handler);");
+    }
+    const { checked, violations } = inspectRuntimeSources(root);
+    const doors = extensions.map((ext) => `router.${ext}:write`).sort();
+    expect(checked.sort()).toEqual(doors);
+    expect(violations.sort()).toEqual(doors);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("[control:S553-REAL] every Space mutation Door calls afterMutation", () => {
+  const { checked, violations } = inspectRuntimeSources(join(REPO_ROOT, "apps/api/src"));
   const controls = {
     accounts: ["createManual", "update", "setValuation"],
     categories: ["create", "update", "delete"],

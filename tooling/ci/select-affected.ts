@@ -351,7 +351,7 @@ function addNonImportAffectedTests(
   }
   if (
     changedFile.startsWith("apps/api/src/trpc/routers/") &&
-    changedFile.endsWith(".ts") &&
+    isSourceFile(changedFile) &&
     allTestSet.has(MUTATION_GATE)
   ) {
     selected.add(MUTATION_GATE);
