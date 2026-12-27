@@ -12,10 +12,12 @@ import type { Db } from "./db";
 import {
   addTransactionTags,
   findOrCreateTagByName,
+  findTagsByNames,
   listTags,
   listTagsForTransaction,
   removeTransactionTags,
   setTransactionTags,
+  uniqueTagNamesToAdd,
 } from "./tags";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../../..");
@@ -663,4 +665,115 @@ describe("packages/db/src/queries/tags.ts", () => {
     );
     expect(assertTagsBody).toContain(".orderBy(asc(tags.id))");
   });
+
+  test("[control:B09-S3-FIND-TAGS-BY-NAMES] findTagsByNames resolves existing Tags case-insensitively without creating missing Tags or crossing Spaces", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const ownerTag = await findOrCreateTagByName(tx, personas.owner.spaceId, "Work Travel");
+      await findOrCreateTagByName(tx, personas.other.spaceId, "Other Secret Tag");
+
+      const found = await findTagsByNames(tx, personas.owner.spaceId, [
+        "  work travel  ",
+        "Does Not Exist",
+        "Other Secret Tag",
+      ]);
+      expect(found.map((tag) => tag.id)).toEqual([ownerTag.tag.id]);
+
+      const listed = await listTags(tx, personas.owner.spaceId, { search: "Does Not Exist" });
+      expect(listed).toEqual([]);
+      expect(await findTagsByNames(tx, personas.owner.spaceId, [])).toEqual([]);
+    });
+  });
+
+  test("orders Tag inserts by database key and keeps the first spelling of each Tag", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const names = ["  Zebra ", "alpha", "ALPHA", "Beta", "  beta  "];
+      expect(await uniqueTagNamesToAdd(tx, names)).toEqual(["alpha", "Beta", "Zebra"]);
+      expect(await uniqueTagNamesToAdd(tx, ["Tag-10", "Tag-02", "tag-01", "TAG-02"])).toEqual([
+        "tag-01",
+        "Tag-02",
+        "Tag-10",
+      ]);
+      expect(await uniqueTagNamesToAdd(tx, names, ["  zEBRA"])).toBeNull();
+    });
+  });
+
+  test("findTagsByNames uses the Tag index spelling rules for İstanbul", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      const { tag } = await findOrCreateTagByName(tx, spaceId, "İstanbul");
+      expect(await findTagsByNames(tx, spaceId, ["İstanbul"])).toEqual([tag]);
+      expect(await findTagsByNames(tx, spaceId, ["  İstanbul  "])).toEqual([tag]);
+
+      const names = ["İstanbul", "istanbul", "i\u0307stanbul", "  İstanbul  "];
+      const expected = new Set<string>();
+      for (const name of names) {
+        const match = await findOrCreateTagByName(tx, spaceId, name);
+        expected.add(match.tag.id);
+        expect(await uniqueTagNamesToAdd(tx, ["İstanbul"], [name])).toEqual(
+          match.tag.id === tag.id ? null : ["İstanbul"],
+        );
+      }
+      const found = await findTagsByNames(tx, spaceId, names);
+      expect(found.map(({ id }) => id).sort()).toEqual([...expected].sort());
+      expect(await findTagsByNames(tx, spaceId, [...names].reverse())).toEqual(found);
+    });
+  });
+
+  test("validates lookup names and returns each Tag once across a large set of names", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      for (const name of ["  ", "bad\u0000tag", "bad\uD800tag"]) {
+        await expect(findTagsByNames(tx, spaceId, [name])).rejects.toMatchObject({
+          name: "TagsQueryError",
+          code: "invalid_input",
+        });
+      }
+      const { tag } = await findOrCreateTagByName(tx, spaceId, "Travel");
+      const missing = Array.from({ length: 65_534 }, (_, i) => `absent-${i}`);
+      expect(await findTagsByNames(tx, spaceId, ["Travel", ...missing, "travel"])).toEqual([tag]);
+    });
+  });
+
+  test("batches addTransactionTags and removeTransactionTags across 200 Transactions and 115 Tags without MAX_PARAMETERS_EXCEEDED", async () => {
+    await helper.withRolledBackRole(
+      { role: "authenticated", userId: personas.owner.userId },
+      async (tx) => {
+        const txnIds = await seedTransactions(tx, personas.owner.spaceId, 200);
+        const [firstTxn, ...restTxns] = txnIds;
+        if (firstTxn === undefined) throw new Error("expected 200 seeded transactions");
+        const bulkTxnIds: readonly [string, ...string[]] = [firstTxn, ...restTxns];
+
+        const suffix = crypto.randomUUID().slice(0, 8);
+        const tagIds: string[] = [];
+        for (let i = 0; i < 115; i += 1) {
+          const { tag } = await findOrCreateTagByName(
+            tx,
+            personas.owner.spaceId,
+            `BatchTag-${suffix}-${String(i).padStart(3, "0")}`,
+          );
+          tagIds.push(tag.id);
+        }
+
+        const added = await addTransactionTags(tx, personas.owner.spaceId, bulkTxnIds, tagIds);
+        expect(added.ok).toBe(true);
+        if (!added.ok) throw new Error("expected bulk add to succeed");
+        expect(added.updatedTransactionIds).toHaveLength(200);
+        expect(added.addedCount).toBe(200 * 115);
+        expect(added.events).toHaveLength(200);
+
+        const firstAttached = await listTagsForTransaction(tx, personas.owner.spaceId, firstTxn);
+        expect(firstAttached).toHaveLength(115);
+
+        const removed = await removeTransactionTags(tx, personas.owner.spaceId, bulkTxnIds, tagIds);
+        expect(removed.ok).toBe(true);
+        if (!removed.ok) throw new Error("expected bulk remove to succeed");
+        expect(removed.updatedTransactionIds).toHaveLength(200);
+        expect(removed.removedCount).toBe(200 * 115);
+        expect(removed.events).toHaveLength(200);
+
+        const afterRemove = await listTagsForTransaction(tx, personas.owner.spaceId, firstTxn);
+        expect(afterRemove).toEqual([]);
+      },
+    );
+  }, 30_000);
 });

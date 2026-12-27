@@ -3,8 +3,9 @@ import { AMOUNT_COLUMN_MIN_WIDTH_PX, type TableColumnDefaults } from "../../lib/
 export const TRANSACTIONS_TABLE_ID = "transactions";
 
 export const TRANSACTIONS_TABLE_DEFAULTS: TableColumnDefaults = {
-  order: ["date", "name", "amount", "base_amount", "account", "category", "status"],
+  order: ["select", "date", "name", "amount", "base_amount", "account", "category", "status"],
   minWidths: {
+    select: 44,
     date: 108,
     name: 180,
     amount: AMOUNT_COLUMN_MIN_WIDTH_PX,
@@ -14,6 +15,7 @@ export const TRANSACTIONS_TABLE_DEFAULTS: TableColumnDefaults = {
     status: 104,
   },
   defaultWidths: {
+    select: 44,
     date: 116,
     name: 220,
     amount: AMOUNT_COLUMN_MIN_WIDTH_PX,
@@ -22,8 +24,8 @@ export const TRANSACTIONS_TABLE_DEFAULTS: TableColumnDefaults = {
     category: 176,
     status: 112,
   },
-  nonHideableIds: new Set(["date", "name", "amount"]),
-  stickyIds: new Set(["date", "name"]),
+  nonHideableIds: new Set(["select", "date", "name", "amount"]),
+  stickyIds: new Set(["select", "date", "name"]),
 };
 
 export const PREVIEW_TABLE_ID = "transactions-preview";

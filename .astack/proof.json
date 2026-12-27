@@ -1,328 +1,170 @@
 {
   "version": 1,
-  "change": "B09/S7 Export Transactions and read job status on four Doors (#331)",
-  "base": "ead24d8486d78042c2608232df7570dc9f2b1648",
+  "change": "B09/S3 bulk bar, bulk_action place, confirm dialog, ceiling guard, and transactions_update_bulk / exclude / delete on four Doors",
+  "base": "20551e23b631233f0b76fc56af386fa69a7209cc",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": [
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/__tests__/export-doors.test.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/api/meta.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/index.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B09-S7-NOTICE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/export-contract.test.ts",
-      "obligation": "B09-S7-TIME",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/export-contract.ts",
-      "obligation": "B09-S7-TIME",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/export-storage.ts",
-      "obligation": "B09-S7-TIME",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/export.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/job-status.ts",
-      "obligation": "B09-S7-TIME",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/export.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/export.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/job.ts",
-      "obligation": "B09-S7-TIME",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/export.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B09-S7-TIME",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "formal/b09-transactions-table/*",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": [
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": [
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
     },
     {
       "path": "docs/product/blocks/B09.md",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B09-S7-NOTICE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "docs/product/pending/alex-b09-s7-export-task-doors.md",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "docs/product/pending/alex-b09-s3-bulk-bar-doors.md",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "formal/b09-s7-export-doors/ExportDoors.cfg",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "packages/db/src/queries/transactions*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "formal/b09-s7-export-doors/ExportDoors.tla",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "packages/db/src/queries/tags*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "formal/b09-s7-export-doors/contract.md",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "formal/b09-s7-export-doors/spec-drift.json",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/api/src/trpc/routers/transactions.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/api/src/__tests__/*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/db/src/queries/exports.test.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/db/src/queries/exports.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/api/src/mcp/*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/db/src/queries/job-status.ts",
-      "obligation": "B09-S7-TIME",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "packages/cli/src/**",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/db/src/schema/exports.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "tooling/parity/**",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/dashboard/src/components/transactions/*",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/dashboard/e2e/transactions.spec.ts",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": [
+        "PartialNeverNoData",
+        "NoFilterNeverPartial",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B09-S7-NOTICE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "apps/dashboard/e2e/screens/*",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B09-S7-NOTICE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/permissions/src/portal-only.ts",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261227163000_exports.sql",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/14_exports.sql",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/exports.test.sql",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B09-S7-STATE",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "tooling/parity/opt-outs.snapshot.json",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B09-S7-ACCESS",
-      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+      "path": "packages/i18n/**",
+      "obligation": "B09-S1-SURFACE",
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     }
   ],
   "domain": {
-    "context": "Ledger \u2014 accounts, transactions, transfers, FX",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/export-contract.ts",
-      "symbol": "exportAvailability"
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "symbol": "readTransactions"
     },
-    "terms": ["Transaction", "Space"],
+    "terms": [
+      "Space",
+      "Account",
+      "Transaction",
+      "Tag",
+      "History complete from",
+      "Needs review",
+      "Nice name",
+      "Category",
+      "Empty state",
+      "Locked fields",
+      "Confirm token"
+    ],
     "invariants": [
       {
-        "name": "PrivateLink",
-        "modelRef": "PrivateLink"
+        "name": "NoFilterNeverPartial",
+        "modelRef": "NoFilterNeverPartial"
       },
       {
-        "name": "BoundedLink",
-        "modelRef": "BoundedLink"
+        "name": "PartialNeverNoData",
+        "modelRef": "PartialNeverNoData"
       },
       {
-        "name": "OneNotice",
-        "modelRef": "OneNotice"
+        "name": "UnknownAmountHidesBaseRate",
+        "modelRef": "UnknownAmountHidesBaseRate"
       },
       {
-        "name": "TerminalState",
-        "modelRef": "TerminalState"
+        "name": "MissingRateNeverReady",
+        "modelRef": "MissingRateNeverReady"
       }
     ],
     "adrs": [
@@ -332,8 +174,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b09-s7-export-doors/spec-drift.json",
-      "criteria": ["B09-S7-ACCESS", "B09-S7-TIME", "B09-S7-STATE", "B09-S7-NOTICE"]
+      "matrix": "formal/b09-transactions-table/spec-drift.json",
+      "criteria": [
+        "B09-S1-COVERAGE",
+        "B09-S1-MONEY-STATES",
+        "B09-S1-DOORS",
+        "B09-S1-SEED",
+        "B09-S1-SURFACE"
+      ]
     }
   },
   "category": {
@@ -342,181 +190,156 @@
     },
     "objects": [
       {
-        "name": "ExportClock",
+        "name": "TransactionsParams",
         "link": {
-          "path": "apps/api/src/services/ledger/export-contract.ts",
-          "symbol": "ExportClock"
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "TransactionsParams"
         }
       },
       {
-        "name": "Availability",
+        "name": "TransactionsQuery",
         "link": {
-          "path": "apps/api/src/services/ledger/export-contract.ts",
-          "symbol": "exportAvailability"
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "TransactionsQuery"
         }
       }
     ],
     "arrows": [
       {
-        "name": "exportAvailability",
-        "from": "ExportClock",
-        "to": "Availability",
+        "name": "transactionsQuery",
+        "from": "TransactionsParams",
+        "to": "TransactionsQuery",
         "link": {
-          "path": "apps/api/src/services/ledger/export-contract.ts",
-          "symbol": "exportAvailability"
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "transactionsQuery"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two reads agree when both are absent or have the same status, expiry and duration in seconds.",
+    "equality": "Exact structural equality on the query, coverage state, absent-money figures and rendered surface state.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The time calculation defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The time calculation defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The time calculation defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The time calculation defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The time calculation defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The time calculation defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The time calculation defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The time calculation defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/ledger/export-contract.test.ts"
+    "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "The job owns its state transitions and the API owns the Vault paths, bytes and expiry calculation.",
+    "hides": "Period coverage derivation, absent-money figure wrapping, Category resolution and bulk Transaction mutation/exclusion/soft-removal orchestration behind readTransactions, readTransactionsSearch, updateTransactionsBulk, excludeTransactions and deleteTransactions, and filter chips, shortcuts, table column settings, bulk bar controls, places and preview rendering behind TransactionsView.",
     "callersKnow": [
-      "The caller gives the kind and id to job.status.",
-      "Only a completed export can return a link."
+      "A query with no date filter never answers partial.",
+      "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
+      "A partial answer with zero rows renders no_match under the banner and never no_data.",
+      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, SearchFilter reflects URL filters as removable chips, and bulk actions honour the 200-row ceiling and Confirm token protocol."
     ],
-    "deletionTest": "Without the deadline in the read, a delayed sweep would let a caller renew an expired link.",
+    "deletionTest": "Without readTransactions, readTransactionsSearch, updateTransactionsBulk, excludeTransactions, deleteTransactions and TransactionsView, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding, bulk lock/audit/confirm rules, filter chip state and virtual card rendering.",
     "alternatives": [
       {
-        "name": "Store a link in the Activity",
-        "rejectedBecause": "The link would outlive its useful time and reach the notification system."
+        "name": "Return JSON null or 0 for missing base or held amounts",
+        "rejectedBecause": "A reader cannot tell a missing FX rate or held row from a real zero or distinguish the reason."
       },
       {
-        "name": "Use object existence for status",
-        "rejectedBecause": "An interrupted job can leave a file behind before the final commit."
+        "name": "Hard-delete Transaction rows in transactions_delete or mint Confirm tokens before refusal checks",
+        "rejectedBecause": "G20 interim soft removal preserves every row via removed_at with undo, and refusing 403/409 before minting prevents an effect sentence from promising a removal its replay refuses."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/queries/exports.ts",
-          "symbol": "requestExport"
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "readTransactions"
         },
-        "modelAction": "Request"
+        "modelAction": "ReadList"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/exports.ts",
-          "symbol": "startExport"
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "readTransactionsSearch"
         },
-        "modelAction": "Start"
+        "modelAction": "ReadList"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/export.ts",
-          "symbol": "buildExport"
+          "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
+          "symbol": "TransactionsView"
         },
-        "modelAction": "Upload"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/exports.ts",
-          "symbol": "completeExport"
-        },
-        "modelAction": "Complete"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/exports.ts",
-          "symbol": "failExport"
-        },
-        "modelAction": "Fail"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/export.ts",
-          "symbol": "run"
-        },
-        "modelAction": "Notify"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/job-status.ts",
-          "symbol": "readJob"
-        },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/export-contract.ts",
-          "symbol": "exportAvailability"
-        },
-        "modelAction": "Read"
+        "modelAction": "RenderSurface"
       }
     ],
     "omitted": [
-      "Tests cover the SQL grants, file contents and exact times in seconds. The model represents visibility with two readers and an uploaded flag."
+      "Bulk Category/Tag updates, Flow type derivation, I5 locked_fields, concurrent-edit lock union, I13 audit Activities, exclude/restore balance read-back, G20 soft removal and Confirm token refusal-before-mint order are verified by transaction-doors.test.ts, packages/db/src/queries/transactions.test.ts and packages/db/src/queries/tags.test.ts.",
+      "Category seed derivation is verified by seeded-flow-types.test.ts.",
+      "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts."
     ]
   },
   "model": {
-    "module": "formal/b09-s7-export-doors/ExportDoors.tla",
-    "config": "formal/b09-s7-export-doors/ExportDoors.cfg",
+    "module": "formal/b09-transactions-table/TransactionsList.tla",
+    "config": "formal/b09-transactions-table/TransactionsList.cfg",
     "dependencies": [],
     "bounds": [
-      "One job, two readers and ages of 0, 1, 144, 145, 167 and 168 hours. A link lasts at most 24 hours."
+      "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "PrivateLink", "BoundedLink", "OneNotice", "TerminalState"],
+    "invariants": [
+      "TypeOK",
+      "NoFilterNeverPartial",
+      "PartialNeverNoData",
+      "UnknownAmountHidesBaseRate",
+      "MissingRateNeverReady"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b09-s7-export-doors/ExportDoors.tla",
-    "action": "Read",
-    "original": "  /\\ ttl' = IF reader' = \"owner\" /\\ status = \"completed\" /\\ age < 168",
-    "replacement": "  /\\ ttl' = IF status = \"completed\" /\\ age < 168",
-    "defect": "A reader from another Space can receive a link.",
+    "file": "formal/b09-transactions-table/TransactionsList.tla",
+    "action": "RenderSurface",
+    "original": "  /\\ surface' = SurfaceOf",
+    "replacement": "  /\\ surface' = IF answer.state = \"partial\" /\\ ~hasRows THEN \"no_data\" ELSE SurfaceOf",
+    "defect": "A partial answer with zero rows falls through to the no_data empty state instead of no_match under the banner.",
     "expect": {
       "kind": "invariant",
-      "name": "PrivateLink"
+      "name": "PartialNeverNoData"
     }
   },
   "limits": [
-    "The model assumes a committed request. It does not predict queue delays, delivery or the availability of Storage.",
-    "The model covers one export. The tests exercise multiple Spaces, the other job kinds and all four Doors."
+    "The finite model checks coverage states, absent-money states and empty-state selection over two Accounts and one representative row.",
+    "API Door, DB query, seed, unit and Playwright tests provide the runtime, isolation, bulk mutation, Confirm token, concurrent lock, balance read-back and visual evidence."
   ]
 }

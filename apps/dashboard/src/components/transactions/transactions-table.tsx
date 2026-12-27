@@ -1,9 +1,19 @@
 "use client";
 
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
 import { cn } from "@sumdoor/ui/lib/utils";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { useTranslations } from "next-intl";
-import { type ReactElement, type ReactNode, type UIEvent, useMemo } from "react";
+import {
+  type Dispatch,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  type SetStateAction,
+  type UIEvent,
+  useCallback,
+  useMemo,
+} from "react";
 
 import {
   sanitizeTableSettings,
@@ -11,7 +21,8 @@ import {
   type TableColumnSettings,
 } from "../../lib/table-settings";
 import type { MoneyFormat } from "../accounts/use-money-format";
-import { DATA_TABLE_ROW_HEIGHT_PX, DataTable } from "../tables/core";
+import { DATA_TABLE_ROW_HEIGHT_PX, DataTable, type DataTableBulkAction } from "../tables/core";
+import { type BulkRequests, MobileBulkBar, useTransactionsBulkBar } from "./bulk-bar";
 import { CardList } from "./card-list";
 import {
   AbsentWord,
@@ -58,7 +69,33 @@ type ListProps = {
   readonly initialSettings: TableColumnSettings;
   readonly places: readonly TransactionPlaceRow[];
   readonly onNearEnd: () => void;
+  readonly selectionDisabled?: boolean;
+  readonly selectionState: ScopedSelectionState;
+  readonly onSelectionStateChange: Dispatch<SetStateAction<ScopedSelectionState>>;
+  readonly bulkRequests: BulkRequests;
+  readonly fallbackFocusRef?: RefObject<HTMLElement | null>;
 };
+
+export type ScopedSelectionState = {
+  readonly scope: string;
+  readonly selection: RowSelectionState;
+  readonly userSelectionGeneration: number;
+};
+
+export function reconcileSelectionState(
+  state: ScopedSelectionState,
+  nextScope: string,
+): ScopedSelectionState {
+  return state.scope === nextScope ? state : clearedSelection({ ...state, scope: nextScope });
+}
+
+export function clearedSelection(state: ScopedSelectionState): ScopedSelectionState {
+  return {
+    scope: state.scope,
+    selection: {},
+    userSelectionGeneration: state.userSelectionGeneration + 1,
+  };
+}
 
 type PreviewProps = {
   readonly mode: "preview";
@@ -81,6 +118,12 @@ function TableAndCards<TRow>({
   renderCard,
   digits,
   onNearEnd,
+  enableRowSelection = false,
+  selectionDisabled = false,
+  rowSelection,
+  onRowSelectionChange,
+  bulkActions,
+  isSelected,
 }: {
   readonly tableId: string;
   readonly rows: readonly TRow[];
@@ -92,6 +135,12 @@ function TableAndCards<TRow>({
   readonly renderCard: (row: TRow) => ReactNode;
   readonly digits?: ColumnDigits;
   readonly onNearEnd?: () => void;
+  readonly enableRowSelection?: boolean;
+  readonly selectionDisabled?: boolean;
+  readonly rowSelection?: RowSelectionState;
+  readonly onRowSelectionChange?: OnChangeFn<RowSelectionState>;
+  readonly bulkActions?: readonly DataTableBulkAction<TRow>[];
+  readonly isSelected?: (row: TRow) => boolean;
 }) {
   const t = useTranslations("ledger.transactions");
   const onScroll = ({ target }: UIEvent) => {
@@ -112,7 +161,11 @@ function TableAndCards<TRow>({
       loading={loading}
       emptyNoneYet={noRow}
       emptyNoMatch={noRow}
-      enableRowSelection={false}
+      enableRowSelection={enableRowSelection}
+      selectionDisabled={selectionDisabled}
+      rowSelection={rowSelection}
+      onRowSelectionChange={onRowSelectionChange}
+      bulkActions={bulkActions}
       viewportHeightPx={VIEWPORT_HEIGHT_PX}
     />
   );
@@ -132,6 +185,7 @@ function TableAndCards<TRow>({
         loading={loading}
         getRowId={getRowId}
         renderCard={renderCard}
+        isSelected={isSelected}
       />
     </div>
   );
@@ -140,11 +194,13 @@ function TableAndCards<TRow>({
 const NO_ACTION: ReactElement = <></>;
 
 const Card = ({
+  leading,
   name,
   amount,
   details,
   children,
 }: {
+  readonly leading?: ReactNode;
   readonly name: ReactNode;
   readonly amount: ReactNode;
   readonly details: ReactNode;
@@ -152,7 +208,10 @@ const Card = ({
 }) => (
   <div className="space-y-2">
     <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0 flex-1">{name}</div>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        {leading}
+        <div className="min-w-0 flex-1">{name}</div>
+      </div>
       <div className="shrink-0">{amount}</div>
     </div>
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
@@ -178,8 +237,80 @@ function ListTable({
   initialSettings,
   places,
   onNearEnd,
+  selectionDisabled = false,
+  selectionState,
+  onSelectionStateChange,
+  bulkRequests,
+  fallbackFocusRef,
 }: Omit<ListProps, "mode">) {
   const t = useTranslations("ledger.transactions");
+  const tUi = useTranslations("ui");
+
+  const { scope: selectionScope, selection, userSelectionGeneration } = selectionState;
+
+  const rowSelection = useMemo<RowSelectionState>(() => {
+    if (selectionDisabled) return {};
+    const loadedIds = new Set(rows.map((row) => row.id));
+    const pruned: RowSelectionState = {};
+    for (const [id, selected] of Object.entries(selection)) {
+      if (selected && loadedIds.has(id)) pruned[id] = true;
+    }
+    return pruned;
+  }, [rows, selection, selectionDisabled]);
+
+  const handleRowSelectionChange = useCallback<OnChangeFn<RowSelectionState>>(
+    (updater) => {
+      if (selectionDisabled) return;
+      onSelectionStateChange((prev) => {
+        const reconciled = reconcileSelectionState(prev, selectionScope);
+        const next = typeof updater === "function" ? updater(reconciled.selection) : updater;
+        return {
+          scope: selectionScope,
+          selection: next,
+          userSelectionGeneration: reconciled.userSelectionGeneration + 1,
+        };
+      });
+    },
+    [onSelectionStateChange, selectionDisabled, selectionScope],
+  );
+
+  const clearSelection = useCallback(
+    () => onSelectionStateChange(clearedSelection),
+    [onSelectionStateChange],
+  );
+
+  const selectedRows = useMemo(
+    () => rows.filter((row) => rowSelection[row.id] === true),
+    [rowSelection, rows],
+  );
+  const selectedIds = useMemo(() => selectedRows.map((row) => row.id), [selectedRows]);
+
+  const { bulkActions, deleteDialog } = useTransactionsBulkBar({
+    places,
+    userSelectionGeneration,
+    scopeKey: selectionScope,
+    selectedIds,
+    actionsDisabled: selectionDisabled,
+    onClearSelection: clearSelection,
+    bulkRequests,
+    fallbackFocusRef,
+  });
+
+  const toggleCardSelection = useCallback(
+    (id: string, checked: boolean) => {
+      if (selectionDisabled) return;
+      handleRowSelectionChange((prev) => {
+        const next = { ...prev };
+        if (checked) {
+          next[id] = true;
+        } else {
+          delete next[id];
+        }
+        return next;
+      });
+    },
+    [handleRowSelectionChange, selectionDisabled],
+  );
 
   const digits = useMemo<ColumnDigits>(
     () =>
@@ -247,37 +378,61 @@ function ListTable({
   }, [format, places, t]);
 
   return (
-    <TableAndCards
-      tableId={TRANSACTIONS_TABLE_ID}
-      rows={rows}
-      columns={columns}
-      defaults={TRANSACTIONS_TABLE_DEFAULTS}
-      initialSettings={initialSettings}
-      loading={loading || format === null}
-      getRowId={({ id }) => id}
-      digits={digits}
-      onNearEnd={onNearEnd}
-      renderCard={(transaction) =>
-        format === null ? null : (
-          <Card
-            name={<NameCell transaction={transaction} places={places} />}
-            amount={<RowMoney transaction={transaction} amount="amountMinor" format={format} />}
-            details={
-              <>
-                <DateText date={transaction.effectiveDate} locale={format.locale} />
-                <span className="min-w-0 truncate">{transaction.accountName}</span>
-                <SignalsCell transaction={transaction} places={places} />
-              </>
-            }
-          >
-            <Labelled label={t("column.baseAmount")}>
-              <RowMoney transaction={transaction} amount="baseAmountMinor" format={format} />
-            </Labelled>
-            <CategoryCell transaction={transaction} />
-          </Card>
-        )
-      }
-    />
+    <>
+      <TableAndCards
+        tableId={TRANSACTIONS_TABLE_ID}
+        rows={rows}
+        columns={columns}
+        defaults={TRANSACTIONS_TABLE_DEFAULTS}
+        initialSettings={initialSettings}
+        loading={loading || format === null}
+        getRowId={({ id }) => id}
+        digits={digits}
+        onNearEnd={onNearEnd}
+        enableRowSelection
+        selectionDisabled={selectionDisabled}
+        rowSelection={rowSelection}
+        onRowSelectionChange={handleRowSelectionChange}
+        bulkActions={bulkActions}
+        isSelected={({ id }) => rowSelection[id] === true}
+        renderCard={(transaction) =>
+          format === null ? null : (
+            <Card
+              leading={
+                <Checkbox
+                  disabled={selectionDisabled}
+                  checked={rowSelection[transaction.id] === true}
+                  onCheckedChange={(checked) =>
+                    toggleCardSelection(transaction.id, checked === true)
+                  }
+                  aria-label={tUi("table.selectRowAria", { row: transaction.id })}
+                />
+              }
+              name={<NameCell transaction={transaction} places={places} />}
+              amount={<RowMoney transaction={transaction} amount="amountMinor" format={format} />}
+              details={
+                <>
+                  <DateText date={transaction.effectiveDate} locale={format.locale} />
+                  <span className="min-w-0 truncate">{transaction.accountName}</span>
+                  <SignalsCell transaction={transaction} places={places} />
+                </>
+              }
+            >
+              <Labelled label={t("column.baseAmount")}>
+                <RowMoney transaction={transaction} amount="baseAmountMinor" format={format} />
+              </Labelled>
+              <CategoryCell transaction={transaction} />
+            </Card>
+          )
+        }
+      />
+      <MobileBulkBar
+        selectedRows={selectedRows}
+        bulkActions={bulkActions}
+        onClearSelection={clearSelection}
+      />
+      {deleteDialog}
+    </>
   );
 }
 

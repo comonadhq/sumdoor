@@ -1,10 +1,19 @@
+import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
 import {
+  deleteTransactions,
+  excludeTransactions,
   readTransactions,
   readTransactionsSearch,
+  TRANSACTIONS_BULK_RESULT,
+  TRANSACTIONS_DELETE,
+  TRANSACTIONS_DELETE_RESULT,
+  TRANSACTIONS_EXCLUDE,
   TRANSACTIONS_QUERY,
   TRANSACTIONS_READ,
   TRANSACTIONS_SEARCH_QUERY,
+  TRANSACTIONS_UPDATE_BULK,
+  updateTransactionsBulk,
 } from "../../services/ledger/transactions";
 import { router, spaceProcedure } from "../init";
 
@@ -50,5 +59,90 @@ export const transactionsRouter = router({
       const answered = await readTransactionsSearch(ctx.db, ctx.principal.spaceId, input);
       if (!answered.ok) throw doorError(answered.refusal);
       return answered.read;
+    }),
+  updateBulk: spaceProcedure
+    .meta({
+      rest: {
+        method: "PATCH",
+        path: "/transactions/bulk",
+        summary: "Update Transactions in bulk",
+      },
+      mcp: {
+        tool: "transactions_update_bulk",
+        title: "Update Transactions in bulk",
+        description:
+          "Updates Category and Tags on 1 to 200 Transactions of the Space in one transaction. Prefer it when applying the same Category or Tag change to several rows at once. Pass categoryId (or null to clear) and/or addTags and removeTags by Tag name; missing Tag names in addTags are created in the same transaction. Only the fields given change, category_id joins locked_fields, and each row's flow_type is re-derived unless flow_type_override is set or flow_type is locked. On a split row, its Splits and their Flow types stay unchanged. Fails all-or-nothing if any id is missing or hidden, or if categoryId is unknown.",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "transactions.write",
+    })
+    .input(TRANSACTIONS_UPDATE_BULK)
+    .output(TRANSACTIONS_BULK_RESULT)
+    .mutation(async ({ ctx, input }) => {
+      const updated = await updateTransactionsBulk(ctx.db, ctx.principal.spaceId, input);
+      if (!updated.ok) throw doorError(updated.refusal);
+      afterMutation(ctx, updated.events);
+      return updated.result;
+    }),
+  exclude: spaceProcedure
+    .meta({
+      rest: {
+        method: "POST",
+        path: "/transactions/exclude",
+        summary: "Exclude or restore Transactions",
+      },
+      mcp: {
+        tool: "transactions_exclude",
+        title: "Exclude or restore Transactions",
+        description:
+          "Marks 1 to 200 posted Transactions as excluded (excluded: true) or restores excluded Transactions to posted (excluded: false) in one transaction. Prefer it over transactions_delete when leaving out rows fed by a bank connection or keeping a row visible under its status. Fails all-or-nothing with not_posted if any row is not posted when excluded is true, or with not_excluded if any row is not excluded when excluded is false. Locks status, leaves removed_at null, and triggers a balance snapshot after commit.",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+      scope: "transactions.write",
+    })
+    .input(TRANSACTIONS_EXCLUDE)
+    .output(TRANSACTIONS_BULK_RESULT)
+    .mutation(async ({ ctx, input }) => {
+      const updated = await excludeTransactions(ctx.db, ctx.principal.spaceId, input, ctx);
+      if (!updated.ok) throw doorError(updated.refusal);
+      afterMutation(ctx, updated.events);
+      return updated.result;
+    }),
+  delete: spaceProcedure
+    .meta({
+      rest: {
+        method: "POST",
+        path: "/transactions/delete",
+        summary: "Remove Transactions",
+      },
+      mcp: {
+        tool: "transactions_delete",
+        title: "Remove Transactions",
+        description:
+          "Soft-removes 1 to 200 manual or imported Transactions by setting removed_at and locking removed_at. The first call removes nothing and returns the effect sentence with a confirmToken; call again with the confirmToken to apply. Refuses any row fed by a Provider (provider_txn_id) or marked synthetic with 409 not_removable before minting a token, all-or-nothing; use transactions_exclude for those rows. Removed rows leave every list, search and report and trigger a balance snapshot after commit.",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        confirm: true,
+      },
+      scope: "transactions.write",
+    })
+    .input(TRANSACTIONS_DELETE)
+    .output(TRANSACTIONS_DELETE_RESULT)
+    .mutation(async ({ ctx, input }) => {
+      const deleted = await deleteTransactions(
+        ctx.db,
+        ctx.principal.spaceId,
+        input,
+        ctx.confirmation.confirm,
+        ctx,
+      );
+      if (!deleted.ok) throw doorError(deleted.refusal);
+      afterMutation(ctx, deleted.events);
+      return deleted.result;
     }),
 });

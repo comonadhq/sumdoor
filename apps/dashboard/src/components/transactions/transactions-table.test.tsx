@@ -5,11 +5,12 @@ import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n"
 const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
 import { QueryClientProvider } from "@tanstack/react-query";
+import type { RowSelectionState } from "@tanstack/react-table";
 import { createTRPCClient } from "@trpc/client";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createLoader } from "nuqs/server";
-import type { ReactNode } from "react";
+import type { ReactNode, SetStateAction } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -22,11 +23,31 @@ import * as trpc from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
 import { createRefreshQueue } from "../../trpc/refresh-queue";
+import {
+  type BulkErrorState,
+  type BulkRequestOrigin,
+  type BulkRequests,
+  type BulkSelectionBinding,
+  classifyBulkError,
+  type DetachedBulkAlert,
+  isStorableTagName,
+  type PendingDelete,
+  reconcileBulkErrorState,
+  reconcileDetachedBulkAlert,
+  reconcilePendingDelete,
+  sameSelectionBinding,
+  sortedSelectionIds,
+} from "./bulk-bar";
 import type { Transaction, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
-import { type PreviewRow, TransactionsTable } from "./transactions-table";
+import {
+  type PreviewRow,
+  reconcileSelectionState,
+  type ScopedSelectionState,
+  TransactionsTable,
+} from "./transactions-table";
 import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
-import { TransactionsView } from "./transactions-view";
+import { TransactionsView, useBulkRequests } from "./transactions-view";
 
 const FORMAT = {
   locale: "en-GB",
@@ -83,6 +104,8 @@ function pageOf(
     }[];
     readonly tags?: readonly { readonly id: string; readonly name: string }[];
     readonly partial?: { readonly completeFrom?: string };
+    readonly initialSelection?: RowSelectionState;
+    readonly initialBulkAlert?: string;
   } = {},
 ): string {
   const client = makeQueryClient();
@@ -131,7 +154,12 @@ function pageOf(
         <NuqsTestingAdapter searchParams={search}>
           <QueryClientProvider client={client}>
             <trpc.TRPCProvider trpcClient={trpcClient} queryClient={client}>
-              <TransactionsView initialSettings={SETTINGS} places={places} />
+              <TransactionsView
+                initialSettings={SETTINGS}
+                places={places}
+                initialSelection={extra.initialSelection}
+                initialBulkAlert={extra.initialBulkAlert}
+              />
             </trpc.TRPCProvider>
           </QueryClientProvider>
         </NuqsTestingAdapter>,
@@ -190,6 +218,15 @@ const PLANTED = {
     after: "filters",
     component: ({ query, searchText }) => (
       <i data-planted="list_action">{`${JSON.stringify(query)}|${searchText}`}</i>
+    ),
+  },
+  bulk_action: {
+    id: "export-selection",
+    block: "B09",
+    place: "bulk_action",
+    after: "delete",
+    component: ({ ids, disabled, overCeiling }) => (
+      <i data-planted="bulk_action">{`${ids.join(",")}|${String(disabled)}|${String(overCeiling)}`}</i>
     ),
   },
 } as const satisfies { [P in TransactionPlace]: Extract<TransactionPlaceRow, { place: P }> };
@@ -276,6 +313,92 @@ describe("the places of /transactions", () => {
     expect(undated).toContain('data-variant="no_match"');
     expect(undated).not.toContain('data-variant="no_data"');
   });
+
+  test("[control:B09-S3-BULK-PLACES] planted bulk_action renders after each after-slot, bar hides without selection, Restore shows when all selected rows are left out, and 201 rows show the ceiling sentence", () => {
+    const unselected = pageOf(rows, [PLANTED.bulk_action]);
+    expect(unselected).not.toContain('data-slot="table-bulk-bar"');
+    expect(plantedIn(unselected)).toEqual([]);
+
+    const plantedSlots: readonly TransactionPlaceRow[] = [
+      {
+        id: "after-category",
+        block: "B14",
+        place: "bulk_action",
+        after: "category",
+        component: ({ ids }) => <i data-planted-slot="after-category">{ids.join(",")}</i>,
+      },
+      {
+        id: "after-tags",
+        block: "B14",
+        place: "bulk_action",
+        after: "tags",
+        component: ({ ids }) => <i data-planted-slot="after-tags">{ids.join(",")}</i>,
+      },
+      {
+        id: "after-exclude",
+        block: "B21",
+        place: "bulk_action",
+        after: "exclude",
+        component: ({ ids }) => <i data-planted-slot="after-exclude">{ids.join(",")}</i>,
+      },
+      PLANTED.bulk_action,
+    ];
+    const selected = pageOf(rows, plantedSlots, "", { initialSelection: { t1: true } });
+    const bar = selected.split('data-slot="table-bulk-bar"')[1]?.split("</section>")[0] ?? "";
+    expect(bar).toContain('data-placement="bulk"');
+    expect(bar).toContain('data-testid="bulk-action-exclude"');
+    expect(bar).toContain(enGB.ledger.transactions.bulk.exclude);
+    expect(bar).not.toContain('data-slot="bulk-ceiling"');
+
+    const posCategory = bar.indexOf('data-slot="bulk-action-category"');
+    const posAfterCategory = bar.indexOf('data-planted-slot="after-category"');
+    const posTags = bar.indexOf('data-slot="bulk-action-tags"');
+    const posAfterTags = bar.indexOf('data-planted-slot="after-tags"');
+    const posExclude = bar.indexOf('data-testid="bulk-action-exclude"');
+    const posAfterExclude = bar.indexOf('data-planted-slot="after-exclude"');
+    const posDelete = bar.indexOf('data-testid="bulk-action-delete"');
+    const posAfterDelete = bar.indexOf('data-planted="bulk_action"');
+    expect(posCategory).toBeGreaterThan(-1);
+    expect(posAfterCategory).toBeGreaterThan(posCategory);
+    expect(posTags).toBeGreaterThan(posAfterCategory);
+    expect(posAfterTags).toBeGreaterThan(posTags);
+    expect(posExclude).toBeGreaterThan(posAfterTags);
+    expect(posAfterExclude).toBeGreaterThan(posExclude);
+    expect(posDelete).toBeGreaterThan(posAfterExclude);
+    expect(posAfterDelete).toBeGreaterThan(posDelete);
+    expect(bar).toContain('<i data-planted="bulk_action">t1|false|false</i>');
+
+    const withoutPlanted = pageOf(rows, TRANSACTION_PLACES, "", { initialSelection: { t1: true } });
+    expect(withoutPlanted).toContain('data-slot="table-bulk-bar"');
+    expect(withoutPlanted).not.toContain("data-planted-slot");
+    expect(plantedIn(withoutPlanted)).toEqual([]);
+
+    const leftOutRows = [
+      transaction("e1", { status: leftOutStatus }),
+      transaction("e2", { status: leftOutStatus }),
+    ];
+    const restoreHtml = pageOf(leftOutRows, TRANSACTION_PLACES, "", {
+      initialSelection: { e1: true, e2: true },
+    });
+    const restoreBar =
+      restoreHtml.split('data-slot="table-bulk-bar"')[1]?.split("</section>")[0] ?? "";
+    expect(restoreBar).toContain('data-restore="true"');
+    expect(restoreBar).toContain(enGB.ledger.transactions.bulk.restore);
+
+    const manyRows = Array.from({ length: 201 }, (_, index) => transaction(`row-${index + 1}`));
+    const manySelection: RowSelectionState = Object.fromEntries(
+      manyRows.map((row) => [row.id, true]),
+    );
+    const overCeilingHtml = pageOf(manyRows, [PLANTED.bulk_action], "", {
+      initialSelection: manySelection,
+    });
+    const overBar =
+      overCeilingHtml.split('data-slot="table-bulk-bar"')[1]?.split("</section>")[0] ?? "";
+    expect(overBar).toContain('data-slot="bulk-ceiling"');
+    expect(overBar).toContain("Select at most 200 transactions for one action.");
+    expect(overBar).toContain('data-testid="bulk-category-disabled"');
+    expect(overBar).toContain("|true|true</i>");
+  });
 });
 
 const tableOf = (html: string) => html.split('data-slot="transaction-cards"')[0] ?? "";
@@ -360,5 +483,411 @@ describe("the preview mode", () => {
     ]);
     expect(headersOf(html)).toEqual(["date", "name", "amount", "original_amount"]);
     expect(tableOf(html)).toContain("-US$7.00");
+  });
+});
+
+describe("bulk delete confirmation binding", () => {
+  test("discards delayed responses and pending confirmation whenever selection generation, scope, or sorted ids change", () => {
+    const bindingA: BulkSelectionBinding = {
+      userSelectionGeneration: 1,
+      scopeKey: "october",
+      sortedIds: sortedSelectionIds(["b", "a"]),
+    };
+    const sameOrderIndependent: BulkSelectionBinding = {
+      userSelectionGeneration: 1,
+      scopeKey: "october",
+      sortedIds: sortedSelectionIds(["a", "b"]),
+    };
+    const bindingB: BulkSelectionBinding = {
+      userSelectionGeneration: 3,
+      scopeKey: "october",
+      sortedIds: sortedSelectionIds(["c"]),
+    };
+    const bindingOtherScope: BulkSelectionBinding = {
+      userSelectionGeneration: 1,
+      scopeKey: "september",
+      sortedIds: sortedSelectionIds(["a", "b"]),
+    };
+    const bindingSameIdsNewGen: BulkSelectionBinding = {
+      userSelectionGeneration: 2,
+      scopeKey: "october",
+      sortedIds: sortedSelectionIds(["a", "b"]),
+    };
+
+    expect(sameSelectionBinding(bindingA, sameOrderIndependent)).toBe(true);
+    expect(sameSelectionBinding(bindingA, bindingB)).toBe(false);
+    expect(sameSelectionBinding(bindingA, bindingOtherScope)).toBe(false);
+    expect(sameSelectionBinding(bindingA, bindingSameIdsNewGen)).toBe(false);
+
+    const pending: PendingDelete = {
+      ids: ["b", "a"],
+      effect: "Removes 2 transactions from Everyday; they leave every list, search and report.",
+      confirmToken: "sumdoor_cfm_test",
+      binding: bindingA,
+    };
+    expect(reconcilePendingDelete(pending, sameOrderIndependent)).toBe(pending);
+    expect(reconcilePendingDelete(pending, bindingB)).toBeNull();
+    expect(reconcilePendingDelete(pending, bindingOtherScope)).toBeNull();
+    expect(reconcilePendingDelete(pending, bindingSameIdsNewGen)).toBeNull();
+  });
+});
+
+const NO_BULK_REQUESTS: BulkRequests = {
+  beginBulkRequest: () => 0,
+  isLatestBulkRequest: () => false,
+  settleBulkSuccess: () => {},
+  settleBulkWarning: () => {},
+};
+
+describe("scoped selection and placeholder disabling", () => {
+  test("reconciles selection and error state across filter round trips without restoring stale entries", () => {
+    const octoberSelected: ScopedSelectionState = {
+      scope: "october",
+      selection: { t1: true },
+      userSelectionGeneration: 1,
+    };
+    const octoberError: BulkErrorState = {
+      scopeKey: "october",
+      userSelectionGeneration: 1,
+      idsKey: "t1",
+      message: "Cannot remove",
+    };
+
+    // Same scope keeps selection and error
+    expect(reconcileSelectionState(octoberSelected, "october")).toBe(octoberSelected);
+    expect(
+      reconcileBulkErrorState(octoberError, {
+        userSelectionGeneration: 1,
+        scopeKey: "october",
+        sortedIds: ["t1"],
+      }),
+    ).toBe(octoberError);
+
+    // Switching to September clears selection and advances generation
+    const september = reconcileSelectionState(octoberSelected, "september");
+    expect(september).toEqual({ scope: "september", selection: {}, userSelectionGeneration: 2 });
+    const clearedError = reconcileBulkErrorState(octoberError, {
+      userSelectionGeneration: september.userSelectionGeneration,
+      scopeKey: september.scope,
+      sortedIds: [],
+    });
+    expect(clearedError).toBeNull();
+
+    // Returning to October never restores old selection or old generation
+    const backToOctober = reconcileSelectionState(september, "october");
+    expect(backToOctober).toEqual({ scope: "october", selection: {}, userSelectionGeneration: 3 });
+    expect(
+      reconcileBulkErrorState(octoberError, {
+        userSelectionGeneration: backToOctober.userSelectionGeneration,
+        scopeKey: backToOctober.scope,
+        sortedIds: ["t1"],
+      }),
+    ).toBeNull();
+  });
+
+  test("disables table and card checkboxes and hides bulk bars while selectionDisabled is true", () => {
+    const client = makeQueryClient();
+    const trpcClient = createTRPCClient({
+      links: apiLinks({ headers: () => Promise.resolve({}), postQueries: new Set() }),
+    });
+    const html = renderToStaticMarkup(
+      inCatalogue(
+        <QueryClientProvider client={client}>
+          <trpc.TRPCProvider trpcClient={trpcClient} queryClient={client}>
+            <TransactionsTable
+              mode="list"
+              rows={[transaction("t1")]}
+              format={FORMAT}
+              loading={false}
+              initialSettings={SETTINGS}
+              places={TRANSACTION_PLACES}
+              onNearEnd={() => {}}
+              selectionDisabled
+              selectionState={{
+                scope: "september",
+                selection: { t1: true },
+                userSelectionGeneration: 0,
+              }}
+              onSelectionStateChange={() => {}}
+              bulkRequests={NO_BULK_REQUESTS}
+            />
+          </trpc.TRPCProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    expect(html).not.toContain('data-slot="table-bulk-bar"');
+    expect(html).not.toContain('data-slot="mobile-table-bulk-bar"');
+    const checkboxes = [...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)].map((m) => m[0]);
+    expect(checkboxes.length).toBeGreaterThanOrEqual(3);
+    for (const checkbox of checkboxes) {
+      expect(checkbox).toContain("disabled");
+    }
+  });
+});
+
+describe("post-commit jobs_unavailable classification", () => {
+  test("distinguishes jobs_unavailable from confirm_unavailable and preserves detached notice until scope or selection changes", () => {
+    expect(
+      classifyBulkError({ data: { code: "SERVICE_UNAVAILABLE", reason: "jobs_unavailable" } }),
+    ).toEqual({
+      messageKey: "errorJobsUnavailable",
+      refreshReads: true,
+      persistAfterRefresh: true,
+    });
+    expect(
+      classifyBulkError({ data: { code: "SERVICE_UNAVAILABLE", reason: "confirm_unavailable" } }),
+    ).toEqual({
+      messageKey: "errorUnavailable",
+      refreshReads: false,
+      persistAfterRefresh: false,
+    });
+    expect(classifyBulkError(new Error("network drop"))).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistAfterRefresh: true,
+    });
+    expect(classifyBulkError({ data: { httpStatus: 500 } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistAfterRefresh: true,
+    });
+    expect(classifyBulkError({ data: { httpStatus: 502 } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistAfterRefresh: true,
+    });
+    expect(classifyBulkError({ data: { code: "SERVICE_UNAVAILABLE" } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistAfterRefresh: true,
+    });
+    expect(classifyBulkError({ data: { httpStatus: 504 } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistAfterRefresh: true,
+    });
+    expect(classifyBulkError({ meta: { response: { status: 502 } } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistAfterRefresh: true,
+    });
+    expect(classifyBulkError({ data: { code: "BAD_REQUEST", httpStatus: 400 } })).toEqual({
+      messageKey: "errorGeneric",
+      refreshReads: false,
+      persistAfterRefresh: false,
+    });
+    expect(classifyBulkError({ data: { code: "TOO_MANY_REQUESTS", httpStatus: 429 } })).toEqual({
+      messageKey: "errorGeneric",
+      refreshReads: false,
+      persistAfterRefresh: false,
+    });
+    expect(classifyBulkError({ meta: { response: { status: 400 } } })).toEqual({
+      messageKey: "errorGeneric",
+      refreshReads: false,
+      persistAfterRefresh: false,
+    });
+    expect(classifyBulkError({ data: { code: "CONFLICT", reason: "not_removable" } })).toEqual({
+      messageKey: "errorNotRemovable",
+      refreshReads: false,
+      persistAfterRefresh: false,
+    });
+
+    const refusal: BulkErrorState = {
+      scopeKey: "all",
+      userSelectionGeneration: 1,
+      idsKey: "t1,t2",
+      message: enGB.ledger.transactions.bulk.errorNotRemovable,
+    };
+    const selected = { userSelectionGeneration: 1, scopeKey: "all", sortedIds: ["t1", "t2"] };
+    expect(reconcileBulkErrorState(refusal, selected)).toBe(refusal);
+    for (const changed of [
+      { ...selected, sortedIds: ["t2"] },
+      { ...selected, sortedIds: [] },
+      { ...selected, userSelectionGeneration: 2 },
+      { ...selected, scopeKey: "september" },
+    ]) {
+      expect(reconcileBulkErrorState(refusal, changed)).toBeNull();
+    }
+
+    const detachedAlert: DetachedBulkAlert = {
+      scopeKey: "posted",
+      userSelectionGeneration: 1,
+      message: enGB.ledger.transactions.bulk.errorJobsUnavailable,
+    };
+    expect(reconcileDetachedBulkAlert(detachedAlert, "posted", 1)).toBe(detachedAlert);
+    expect(reconcileDetachedBulkAlert(detachedAlert, "posted", 2)).toBeNull();
+    expect(reconcileDetachedBulkAlert(detachedAlert, "all", 1)).toBeNull();
+    expect(reconcileDetachedBulkAlert(null, "posted", 1)).toBeNull();
+  });
+});
+
+describe("the post-commit warning while a refresh changes the selected rows", () => {
+  const { errorJobsUnavailable, errorUncertain } = enGB.ledger.transactions.bulk;
+  const countOf = (html: string, text: string) => html.split(text).length - 1;
+  const TABLE = 'data-table-id="transactions"';
+
+  test.each([
+    { left: "all", rows: ["t1", "t2", "t3"], count: "2 rows selected", list: TABLE },
+    { left: "some", rows: ["t2", "t3"], count: "1 row selected", list: TABLE },
+    { left: "none", rows: ["t3"], count: null, list: TABLE },
+    { left: "none (and no other row)", rows: [], count: null, list: 'data-variant="no_match"' },
+  ])("shows once above the list when $left of the selected rows stay", ({ rows, count, list }) => {
+    for (const warning of [errorUncertain, errorJobsUnavailable]) {
+      const html = pageOf(
+        rows.map((id) => transaction(id)),
+        TRANSACTION_PLACES,
+        "?status=posted",
+        { initialSelection: { t1: true, t2: true }, initialBulkAlert: warning },
+      );
+      expect(countOf(html, 'data-slot="bulk-error"')).toBe(1);
+      expect(countOf(html, warning)).toBe(1);
+      expect(html.indexOf(warning)).toBeLessThan(html.indexOf(list));
+      const [, shownCount = null] = html.match(/data-slot="table-bulk-count"[^>]*>([^<]*)</) ?? [];
+      expect(shownCount).toBe(count);
+    }
+  });
+});
+
+describe("the order of bulk requests that overlap", () => {
+  const { errorJobsUnavailable, errorUncertain } = enGB.ledger.transactions.bulk;
+  type OpenRequest = BulkRequestOrigin & { readonly id: number };
+
+  function openBulkView(scope: string, selection: RowSelectionState) {
+    let selectionState: ScopedSelectionState = { scope, selection, userSelectionGeneration: 1 };
+    let alert: DetachedBulkAlert | null = null;
+    const mounted: ReturnType<typeof useBulkRequests>[] = [];
+    const render = (nextScope = selectionState.scope) => {
+      selectionState = reconcileSelectionState(selectionState, nextScope);
+      alert = reconcileDetachedBulkAlert(alert, nextScope, selectionState.userSelectionGeneration);
+    };
+    const setSelectionState = (next: SetStateAction<ScopedSelectionState>) => {
+      selectionState = typeof next === "function" ? next(selectionState) : next;
+      render();
+    };
+    const setDetachedAlert = (next: SetStateAction<DetachedBulkAlert | null>) => {
+      alert = typeof next === "function" ? next(alert) : next;
+      render();
+    };
+    function Probe() {
+      mounted.push(useBulkRequests(setSelectionState, setDetachedAlert));
+      return null;
+    }
+    renderToStaticMarkup(<Probe />);
+    const [handlers] = mounted;
+    if (handlers === undefined) throw new Error("useBulkRequests returned no handlers");
+    const { bulkRequests, changeSelection, dismissBulkAlert } = handlers;
+    return {
+      navigate: render,
+      dismiss: dismissBulkAlert,
+      select: (next: RowSelectionState) =>
+        changeSelection((state) => ({
+          ...state,
+          selection: next,
+          userSelectionGeneration: state.userSelectionGeneration + 1,
+        })),
+      begin: (): OpenRequest => ({
+        id: bulkRequests.beginBulkRequest(),
+        scopeKey: selectionState.scope,
+        userSelectionGeneration: selectionState.userSelectionGeneration,
+      }),
+      isLatest: ({ id }: OpenRequest) => bulkRequests.isLatestBulkRequest(id),
+      succeed: ({ id, ...origin }: OpenRequest) => bulkRequests.settleBulkSuccess(id, origin),
+      warn: ({ id, ...origin }: OpenRequest, message: string) =>
+        bulkRequests.settleBulkWarning(id, { ...origin, message }),
+      shown: () => ({ selection: selectionState.selection, warning: alert?.message ?? null }),
+    };
+  }
+
+  const BOTH = { t1: true, t2: true };
+
+  test("a dropped older answer does not replace the warning of a newer request on the same selection", () => {
+    const view = openBulkView("tag-a", BOTH);
+    const older = view.begin();
+    const newer = view.begin();
+    view.warn(newer, errorJobsUnavailable);
+    view.warn(older, errorUncertain);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: errorJobsUnavailable });
+  });
+
+  test("a dropped older answer shows no warning after Dismiss", () => {
+    const view = openBulkView("tag-a", BOTH);
+    const older = view.begin();
+    const newer = view.begin();
+    view.warn(newer, errorJobsUnavailable);
+    view.dismiss();
+    view.warn(older, errorUncertain);
+    view.warn(newer, errorJobsUnavailable);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: null });
+  });
+
+  test("a late HTTP 200 keeps the newer selection and its warning, on a new filter and on the same one", () => {
+    for (const scope of ["all", "tag-a"]) {
+      const view = openBulkView("tag-a", BOTH);
+      const older = view.begin();
+      view.navigate(scope);
+      view.select({ t3: true });
+      const newer = view.begin();
+      view.warn(newer, errorJobsUnavailable);
+      view.succeed(older);
+      expect(view.shown()).toEqual({ selection: { t3: true }, warning: errorJobsUnavailable });
+    }
+    const view = openBulkView("tag-a", BOTH);
+    const older = view.begin();
+    view.warn(view.begin(), errorJobsUnavailable);
+    view.succeed(older);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: errorJobsUnavailable });
+  });
+
+  test("the latest request still shows its warning, clears it when a new request starts, and clears the selection on success", () => {
+    const view = openBulkView("tag-a", BOTH);
+    view.warn(view.begin(), errorUncertain);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: errorUncertain });
+    const retry = view.begin();
+    expect(view.isLatest(retry)).toBe(true);
+    expect(view.shown()).toEqual({ selection: BOTH, warning: null });
+    view.succeed(retry);
+    expect(view.shown()).toEqual({ selection: {}, warning: null });
+  });
+
+  test("an answer has no effect after the User changes the selection or leaves the filter and returns", () => {
+    const edited = openBulkView("tag-a", BOTH);
+    const beforeEdit = edited.begin();
+    edited.select({ t2: true });
+    expect(edited.isLatest(beforeEdit)).toBe(false);
+    edited.warn(beforeEdit, errorUncertain);
+    edited.succeed(beforeEdit);
+    expect(edited.shown()).toEqual({ selection: { t2: true }, warning: null });
+
+    const returned = openBulkView("tag-a", BOTH);
+    const beforeLeave = returned.begin();
+    returned.navigate("all");
+    returned.warn(beforeLeave, errorUncertain);
+    expect(returned.shown()).toEqual({ selection: {}, warning: null });
+    returned.navigate("tag-a");
+    returned.warn(beforeLeave, errorUncertain);
+    const left = returned.shown();
+    returned.succeed(beforeLeave);
+    expect(returned.shown()).toEqual({ selection: {}, warning: null });
+    expect(returned.shown().selection).toBe(left.selection);
+  });
+});
+
+describe("client-side Tag name validation", () => {
+  test("accepts visible storable Tag names including 101-character names and rejects blank, format, NUL, and lone surrogate input", () => {
+    expect(isStorableTagName("a".repeat(101))).toBe(true);
+    expect(isStorableTagName("  Café trip  ")).toBe(true);
+    expect(isStorableTagName("")).toBe(false);
+    expect(isStorableTagName("   ")).toBe(false);
+    expect(isStorableTagName("\u200B")).toBe(false);
+    expect(isStorableTagName("\u0007")).toBe(false);
+    expect(isStorableTagName("bad\u0000tag")).toBe(false);
+    expect(isStorableTagName("bad\uD800tag")).toBe(false);
+    expect(
+      classifyBulkError({ data: { code: "BAD_REQUEST", reason: "addTags.0: invalid" } }),
+    ).toEqual({
+      messageKey: "tagsInvalidName",
+      refreshReads: false,
+      persistAfterRefresh: false,
+    });
   });
 });
