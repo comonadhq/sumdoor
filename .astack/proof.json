@@ -14,12 +14,27 @@
       "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "formal/s0-553-after-mutation-gate/*",
+      "path": "formal/ci-affected/spec-drift.json",
+      "obligation": "S553-CI",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+    },
+    {
+      "path": "formal/s0-553-after-mutation-gate/MutationAudit.cfg",
       "obligation": "S553-PATHS",
       "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "tooling/after-mutation-gate.ts",
+      "path": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+    },
+    {
+      "path": "formal/s0-553-after-mutation-gate/contract.md",
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+    },
+    {
+      "path": "formal/s0-553-after-mutation-gate/spec-drift.json",
       "obligation": "S553-PATHS",
       "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
@@ -29,8 +44,8 @@
       "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "S553-CI",
+      "path": "tooling/after-mutation-gate.ts",
+      "obligation": "S553-PATHS",
       "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
@@ -39,7 +54,7 @@
       "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "formal/ci-affected/spec-drift.json",
+      "path": "tooling/ci/select-affected.ts",
       "obligation": "S553-CI",
       "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     }
@@ -152,7 +167,7 @@
     "typedWitness": "tooling/after-mutation-gate.test.ts"
   },
   "abstraction": {
-    "hides": "inspectMutations follows static builder keys and local aliases in each API source file. It examines each handler path and separates throws from normal returns under DS-281.",
+    "hides": "The gate follows local Space builders through aliases and static keys. A call to an audit helper counts only if its binding stays constant. The gate separates throws from normal returns under DS-281.",
     "callersKnow": [
       "Pass the path relative to apps/api/src and the source text as separate arguments.",
       "Each result names the file and procedure. Violations name Space mutations with an uncovered path.",
@@ -179,8 +194,9 @@
       }
     ],
     "omitted": [
-      "The tests cover parser errors, static keys, local factories, writes to aliases, function scope and imports.",
-      "The tests distinguish awaited and returned promises from detached calls. They also cover generators and caught errors.",
+      "The tests cover parser errors, wrapped keys, local factories, getters, defaults, choices and assignments to names and properties.",
+      "The tests cover function scope, loop targets, local declarations and the paths of ES module and CommonJS imports.",
+      "The tests distinguish returned and awaited promises from detached calls in branches and sequences. They also cover generators and caught errors.",
       "The file scan and unit selection tests cover unmounted routers across the JavaScript and TypeScript runtime extensions."
     ]
   },
