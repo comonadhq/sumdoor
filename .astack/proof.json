@@ -152,7 +152,7 @@
     "typedWitness": "tooling/after-mutation-gate.test.ts"
   },
   "abstraction": {
-    "hides": "inspectMutations parses a file, resolves local bindings and examines each path through the handler. It separates throws from normal returns under DS-281.",
+    "hides": "inspectMutations follows static builder keys and local aliases in each API source file. It examines each handler path and separates throws from normal returns under DS-281.",
     "callersKnow": [
       "Pass the path relative to apps/api/src and the source text as separate arguments.",
       "Each result names the file and procedure. Violations name Space mutations with an uncovered path.",
@@ -179,8 +179,9 @@
       }
     ],
     "omitted": [
-      "The tests exercise parser errors, import paths, shadowing, local factories and the real API files.",
-      "The selection tests exercise the unit pool and an unmounted router."
+      "The tests cover parser errors, static keys, local factories, writes to aliases, function scope and imports.",
+      "The tests distinguish awaited and returned promises from detached calls. They also cover generators and caught errors.",
+      "The file scan and unit selection tests cover unmounted routers across the JavaScript and TypeScript runtime extensions."
     ]
   },
   "model": {
@@ -207,6 +208,6 @@
   },
   "limits": [
     "The model checks a two-path decision. It abstracts parsing and the origin of each call.",
-    "The gate follows local helpers and builders. It does not prove the contents or delivery of events, or resolve helpers across modules."
+    "The gate follows local helpers and builders with static keys. It does not infer dynamic keys, trace helpers across modules or prove the contents or delivery of events."
   ]
 }
