@@ -6,7 +6,7 @@ import { z } from "zod";
 import { fixtureRouter } from "../__tests__/fixtures/router";
 import { privateProcedure, router } from "../trpc/init";
 import { buildRegistry, type Door } from "./registry";
-import { mcpDescriptors, openApiDocument, restInput } from "./translate";
+import { mcpDescriptors, objectShapeOf, openApiDocument, restInput } from "./translate";
 
 const doors = buildRegistry(fixtureRouter);
 
@@ -89,6 +89,124 @@ describe("restInput", () => {
     expect(restInput(page, { ...NO_PARTS, query })).toEqual({
       ok: true,
       input: { limit: 5, count: 7, where: { a: 1 } },
+    });
+  });
+});
+
+describe("wrapped REST inputs", () => {
+  const tags = z.array(z.string());
+  const arrays = {
+    readonly: tags.readonly(),
+    prefault: tags.prefault([]),
+    catch: tags.catch([]),
+  };
+  for (const [name, array] of Object.entries(arrays)) {
+    for (const tag of [array, array.transform((values) => values)]) {
+      const door = { ...doorAt("things.list"), input: z.object({ tag }) };
+      const kind = tag instanceof z.ZodPipe ? "transformed" : "plain";
+      test(`${name} keeps one or more values of a ${kind} array and documents them`, () => {
+        for (const values of [["a"], ["a", "b"]]) {
+          const result = restInput(door, { ...NO_PARTS, query: { tag: values } });
+          expect(result).toEqual({ ok: true, input: { tag: values } });
+        }
+        const document = openApiDocument([door], "https://api.example.test");
+        expect(document.paths["/v1/things"]?.get?.parameters).toMatchObject([
+          { name: "tag", style: "form", explode: true },
+        ]);
+      });
+    }
+  }
+
+  test("an undefined union branch matches no JSON values", () => {
+    const tag = z.union([z.undefined(), tags, z.null()]);
+    const door = { ...doorAt("things.list"), input: z.object({ tag }) };
+    const document = openApiDocument([door], "https://api.example.test");
+    expect(document.paths["/v1/things"]?.get?.parameters).toMatchObject([
+      {
+        name: "tag",
+        required: true,
+        style: "form",
+        explode: true,
+        schema: { anyOf: [{ not: {} }, { type: "array" }, { type: "null" }] },
+      },
+    ]);
+  });
+
+  const scaled = z.number().transform((n) => Math.round(n * 100));
+  test.each(
+    Object.entries({
+      plain: scaled.pipe(z.int()),
+      wrapped: scaled.readonly().pipe(z.int()),
+    }),
+  )("%s transform accepts decimal input before an integer pipe", (_, amount) => {
+    const input = z.object({ amount });
+    const door = { ...doorAt("things.list"), input };
+    const result = restInput(door, { ...NO_PARTS, query: { amount: ["1.25"] } });
+    expect(result).toEqual({ ok: true, input: { amount: 1.25 } });
+    if (result.ok) expect(input.parse(result.input)).toEqual({ amount: 125 });
+  });
+
+  test.each(
+    Object.entries({
+      optional: z.null().optional(),
+      readonly: z.null().readonly(),
+      undefined: z.undefined().readonly(),
+    }),
+  )("a wrapped %s union branch keeps integer checks before coercion", (_, nullish) => {
+    const value = z.union([nullish, z.coerce.number().int()]);
+    const door = { ...doorAt("things.list"), input: z.object({ value }) };
+    expect(restInput(door, { ...NO_PARTS, query: { value: ["0x10"] } })).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("value:"),
+    });
+    expect(restInput(door, { ...NO_PARTS, query: { value: ["16"] } })).toEqual({
+      ok: true,
+      input: { value: 16 },
+    });
+  });
+
+  test("a union with two possible types keeps the original text", () => {
+    const value = z.union([z.int(), z.string()]);
+    const door = { ...doorAt("things.list"), input: z.object({ value }) };
+    expect(restInput(door, { ...NO_PARTS, query: { value: ["0x10"] } })).toEqual({
+      ok: true,
+      input: { value: "0x10" },
+    });
+  });
+
+  const filter = z.object({ a: z.number() });
+  test.each(
+    Object.entries({
+      readonly: filter.readonly(),
+      prefault: filter.prefault({ a: 0 }),
+      catch: filter.catch({ a: 0 }),
+    }),
+  )("%s preserves the input object and JSON query documents", (_, wrapped) => {
+    expect(objectShapeOf([wrapped])).toBe(filter);
+    const door = { ...doorAt("things.list"), input: z.object({ filter: wrapped }) };
+    expect(restInput(door, { ...NO_PARTS, query: { filter: ['{"a":1}'] } })).toEqual({
+      ok: true,
+      input: { filter: { a: 1 } },
+    });
+    const document = openApiDocument([door], "https://api.example.test");
+    expect(document.paths["/v1/things"]?.get?.parameters).toMatchObject([
+      { name: "filter", content: { "application/json": { schema: { type: "object" } } } },
+    ]);
+  });
+
+  test("a lazy cycle without an object stops at the registry error", () => {
+    const cycle: z.ZodType = z.lazy(() => cycle);
+    expect(() => objectShapeOf([cycle])).toThrow("its input is not a zod object");
+  });
+
+  test("a transform on the input object keeps the original field schemas", () => {
+    const amount = z.number().pipe(z.int());
+    const input = z.object({ amounts: z.array(amount).transform((values) => values) });
+    const shape = objectShapeOf([input.transform((value) => value)]);
+    expect(shape === input).toBe(true);
+    const door = { ...doorAt("things.list"), input: shape };
+    expect(restInput(door, { ...NO_PARTS, query: { amounts: ["1", "10.0"] } })).toMatchObject({
+      ok: false,
     });
   });
 });

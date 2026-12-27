@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B09/S1 transactions_list on four Doors and /transactions table on B06 kit",
-  "base": "896753daa99df3cf0b4f8a2706fc4b9a148ff808",
+  "base": "4a96eb0d21a04604ed834432eb9d01ba67f743e9",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -189,7 +189,12 @@
       ]
     },
     {
-      "path": "packages/db/src/queries/transactions*",
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.test.ts",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial"]
     }
