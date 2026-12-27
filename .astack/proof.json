@@ -1,93 +1,50 @@
 {
   "version": 1,
-  "change": "S0 stop caching cross-branch .next/cache in CI setup action",
-  "base": "544f037768aeaf836b6801fb1d9a5f3371df1b3b",
+  "change": "S0 Match bare side-effect imports in the affected-test selector (#552)",
+  "base": "368521aefb4e1be85b66b081d308e88d3edaa340",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S615-BUILD-CACHE",
-      "modelRefs": [
-        "AdmittedBuildCacheIsSafe",
-        "NextCacheNeverAdmitted",
-        "OldKeyNeverAdmitted",
-        "RestoreKeysNeverAdmitted"
-      ]
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
-      "path": ".github/actions/setup/action.yml",
-      "obligation": "S615-BUILD-CACHE",
-      "modelRefs": [
-        "AdmittedBuildCacheIsSafe",
-        "NextCacheNeverAdmitted",
-        "OldKeyNeverAdmitted",
-        "RestoreKeysNeverAdmitted"
-      ]
+      "path": "formal/ci-affected/contract.md",
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
-      "path": "tooling/ci/setup-action.ts",
-      "obligation": "S615-BUILD-CACHE",
-      "modelRefs": [
-        "AdmittedBuildCacheIsSafe",
-        "NextCacheNeverAdmitted",
-        "OldKeyNeverAdmitted",
-        "RestoreKeysNeverAdmitted"
-      ]
+      "path": "formal/ci-affected/spec-drift.json",
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
-      "path": "tooling/ci/setup-action.test.ts",
-      "obligation": "S615-BUILD-CACHE",
-      "modelRefs": [
-        "AdmittedBuildCacheIsSafe",
-        "NextCacheNeverAdmitted",
-        "OldKeyNeverAdmitted",
-        "RestoreKeysNeverAdmitted"
-      ]
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
-      "path": "formal/s0-615-ci-build-cache/*",
-      "obligation": "S615-BUILD-CACHE",
-      "modelRefs": [
-        "AdmittedBuildCacheIsSafe",
-        "NextCacheNeverAdmitted",
-        "OldKeyNeverAdmitted",
-        "RestoreKeysNeverAdmitted"
-      ]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S615-BUILD-CACHE",
-      "modelRefs": [
-        "AdmittedBuildCacheIsSafe",
-        "NextCacheNeverAdmitted",
-        "OldKeyNeverAdmitted",
-        "RestoreKeysNeverAdmitted"
-      ]
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "CI-AFFECTED-SIDE-EFFECT",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/setup-action.ts",
-      "symbol": "verifyBuildCache"
+      "path": "tooling/ci/select-affected.ts",
+      "symbol": "selectAffectedTests"
     },
     "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "AdmittedBuildCacheIsSafe",
-        "modelRef": "AdmittedBuildCacheIsSafe"
+        "name": "ProtectedEventsRunFull",
+        "modelRef": "ProtectedEventsRunFull"
       },
       {
-        "name": "NextCacheNeverAdmitted",
-        "modelRef": "NextCacheNeverAdmitted"
-      },
-      {
-        "name": "OldKeyNeverAdmitted",
-        "modelRef": "OldKeyNeverAdmitted"
-      },
-      {
-        "name": "RestoreKeysNeverAdmitted",
-        "modelRef": "RestoreKeysNeverAdmitted"
+        "name": "UncoveredSourceNeverPasses",
+        "modelRef": "UncoveredSourceNeverPasses"
       }
     ],
     "adrs": [
@@ -97,13 +54,12 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-615-ci-build-cache/spec-drift.json",
+      "matrix": "formal/ci-affected/spec-drift.json",
       "criteria": [
-        "S615-OMIT-NEXT",
-        "S615-KEEP-TURBO-STORYBOOK",
-        "S615-KEY-V2",
-        "S615-RESTORE-KEYS",
-        "S615-BUILD-CACHE"
+        "CI-AFFECTED-FULL",
+        "CI-AFFECTED-GRAPH",
+        "CI-AFFECTED-GUARD",
+        "CI-AFFECTED-SIDE-EFFECT"
       ]
     }
   },
@@ -113,173 +69,155 @@
     },
     "objects": [
       {
-        "name": "string",
+        "name": "SelectionInput",
         "link": {
-          "path": "tooling/ci/setup-action.ts",
-          "symbol": "string"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "SelectionInput"
         }
       },
       {
-        "name": "BuildCacheVerdict",
+        "name": "SelectionVerdict",
         "link": {
-          "path": "tooling/ci/setup-action.ts",
-          "symbol": "BuildCacheVerdict"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "SelectionVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyBuildCache",
-        "from": "string",
-        "to": "BuildCacheVerdict",
+        "name": "selectAffectedTests",
+        "from": "SelectionInput",
+        "to": "SelectionVerdict",
         "link": {
-          "path": "tooling/ci/setup-action.ts",
-          "symbol": "verifyBuildCache"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on BuildCacheVerdict, on ordered path lists, and on the build-v2- key prefixes.",
+    "equality": "Exact structural equality on SelectionVerdict and sorted selected or uncovered file paths.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/setup-action.test.ts"
+    "typedWitness": "tooling/ci/select-affected.test.ts"
   },
   "abstraction": {
-    "hides": "The YAML parse of the setup action, the scan of cache steps for a .next path segment, and the read of build-cache path, key, and restore-keys behind verifyBuildCache.",
+    "hides": "Import extraction, import graph traversal, full-run input matching, and fail-closed zero-test detection behind selectAffectedTests.",
     "callersKnow": [
-      "verifyBuildCache admits the setup action only when no cache step lists a .next path segment.",
-      "The admitted cache still holds .turbo/cache and packages/ui/node_modules/.cache/storybook.",
-      "The admitted key uses the build-v2- prefix.",
-      "Every admitted restore-keys line uses the build-v2- prefix and is a prefix of key."
+      "selectAffectedTests always returns full mode for merge_group, push, and full-run-inputs changes, and returns error mode whenever a changed source file selects zero tests.",
+      "A changed file that an importer names only in a bare side-effect import selects the tests that reach that importer."
     ],
-    "deletionTest": "Without verifyBuildCache a later edit can restore a cross-branch .next/cache and CI can panic in Turbopack again.",
+    "deletionTest": "Deleting selectAffectedTests or its uncovered-source guard lets an untested source change pass pull request checks with zero tests executed.",
     "alternatives": [
       {
-        "name": "Keep .next/cache and key the cache on the UI package hash",
-        "rejectedBecause": "A restore-keys prefix match can still restore a cache from another branch."
+        "name": "Package-level turbo --affected only without zero-test source guard",
+        "rejectedBecause": "Package-level selection misses fine-grained import paths and silently passes when a new source file is added without any test."
       },
       {
-        "name": "Drop the whole build-cache step",
-        "rejectedBecause": "CI would then lose the turbo and Storybook caches that do not panic Turbopack."
+        "name": "Add only a second pattern for the bare form and keep the old from pattern",
+        "rejectedBecause": "The old pattern crosses quotes, comments and semicolons, so it still joins an export to text of a later statement and adds an edge that no import declares."
       },
       {
-        "name": "Keep build-v1- after removing .next/cache",
-        "rejectedBecause": "CI would restore a previously saved build-v1- archive that still holds .next/cache."
+        "name": "Parse each file with the TypeScript compiler",
+        "rejectedBecause": "Ticket 552 puts a rewrite of the selector on the TypeScript compiler out of scope."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/setup-action.ts",
-          "symbol": "verifyBuildCache"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "AdmitSafeBuildCache"
+        "modelAction": "RunProtectedEvent"
       },
       {
         "concrete": {
-          "path": "tooling/ci/setup-action.ts",
-          "symbol": "verifyBuildCache"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "RejectNextCache"
+        "modelAction": "RunFullInputPr"
       },
       {
         "concrete": {
-          "path": "tooling/ci/setup-action.ts",
-          "symbol": "verifyBuildCache"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "RejectOldKey"
+        "modelAction": "RunAffectedPr"
       },
       {
         "concrete": {
-          "path": "tooling/ci/setup-action.ts",
-          "symbol": "verifyBuildCache"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "RejectBadRestoreKeys"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/setup-action.ts",
-          "symbol": "verifyBuildCache"
-        },
-        "modelAction": "RejectDroppedCache"
+        "modelAction": "RejectUncoveredSourcePr"
       }
     ],
     "omitted": [
-      "The model holds Boolean flags for the cache paths, the key prefix, and restore-keys validity. setup-action.test.ts proves the real setup action YAML.",
-      "The model does not run next build or GitHub Actions."
+      "The model holds coverage as one boolean. It does not hold the source text or the import patterns that decide coverage. The extraction and side-effect tests in select-affected.test.ts prove them."
     ]
   },
   "model": {
-    "module": "formal/s0-615-ci-build-cache/BuildCache.tla",
-    "config": "formal/s0-615-ci-build-cache/BuildCache.cfg",
+    "module": "formal/ci-affected/AffectedSelection.tla",
+    "config": "formal/ci-affected/AffectedSelection.cfg",
     "dependencies": [],
-    "bounds": [
-      "One build-cache verdict over next-cache, key prefix, restore-keys validity, turbo cache and Storybook cache flags."
-    ],
+    "bounds": ["Three workflow events, two input/coverage booleans, and three selection modes."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "AdmittedBuildCacheIsSafe",
-      "NextCacheNeverAdmitted",
-      "OldKeyNeverAdmitted",
-      "RestoreKeysNeverAdmitted"
-    ],
+    "invariants": ["TypeOK", "ProtectedEventsRunFull", "UncoveredSourceNeverPasses"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-615-ci-build-cache/BuildCache.tla",
-    "action": "AdmitSafeBuildCache",
-    "original": "  /\\ cachesNext' = FALSE\n",
-    "replacement": "  /\\ cachesNext' = TRUE\n",
-    "defect": "An admitted build-cache that still restores .next/cache can panic Turbopack on a cross-branch restore.",
+    "file": "formal/ci-affected/AffectedSelection.tla",
+    "action": "RejectUncoveredSourcePr",
+    "original": "  /\\ mode' = \"error\"",
+    "replacement": "  /\\ mode' = \"affected\"",
+    "defect": "Allowing an uncovered source change to succeed in affected mode violates UncoveredSourceNeverPasses.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedBuildCacheIsSafe"
+      "name": "UncoveredSourceNeverPasses"
     }
   },
   "limits": [
-    "The finite model checks the cache flags, the key prefix, and restore-keys validity. It does not run TypeScript, next build or GitHub Actions.",
-    "setup-action.test.ts gives the implementation evidence for the real setup action YAML."
+    "The finite model checks the event and guard decisions of the selector. It does not run TypeScript or GitHub Actions.",
+    "select-affected.test.ts gives the implementation evidence for import extraction. The matcher is lexical, so an import in a comment or a string can still select more tests than necessary."
   ]
 }
