@@ -82,7 +82,7 @@ describe("ledger.snapshot_balances on Trigger (ADR 0005 D1, D4)", () => {
     }
     expect(configOf("ledger.snapshot_balances_daily").cron).toEqual({
       pattern: "15 0 * * *",
-      timezone: "Etc/UTC",
+      timezone: "UTC",
     });
   });
 

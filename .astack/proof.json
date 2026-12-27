@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "Part of #570. Serialize the FX history and daily writes across inline and Trigger runs.",
-  "base": "6a3652852b3dd5f494a68cd49180b2e6dcc57b1b",
+  "base": "58c89903867becfa5cbd4b5dc13061552958040e",
   "scope": [
     {
       "path": ".astack/proof.json",
