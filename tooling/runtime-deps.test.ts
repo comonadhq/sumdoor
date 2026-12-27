@@ -893,6 +893,7 @@ describe("runtime dependencies, planted negative controls", () => {
         { "./*": "./broad/*", "./*.json": "./specific/*.json" },
         { "./*.json": "./specific/*.json", "./*": "./broad/*" },
         { "./*": "./broad/*", "./*.json": "./specific/*.json", "./*on": "./broad/*on" },
+        { "./*base.json": "./specific/*base.json", "./*.json": "./broad/*.json" },
       ].map((exports) => ({
         name: `export patterns with equal prefixes: ${Object.keys(exports).join(", ")}`,
         extended: "cfg/base.json",
@@ -911,6 +912,28 @@ describe("runtime dependencies, planted negative controls", () => {
           }),
           "node_modules/cfg/specific/base.json": pathsFile("ok"),
           "node_modules/cfg/broad/strict.json": pathsFile("wrong"),
+        },
+      },
+      {
+        name: "an empty capture with no suffix",
+        extended: "cfg/base",
+        files: {
+          "node_modules/cfg/package.json": JSON.stringify({
+            exports: { "./base*": "./specific/base*.json", "./*": "./broad/*.json" },
+          }),
+          "node_modules/cfg/specific/base.json": pathsFile("ok"),
+          "node_modules/cfg/broad/base.json": pathsFile("wrong"),
+        },
+      },
+      {
+        name: "a prefix and suffix cannot overlap",
+        extended: "cfg/a",
+        files: {
+          "node_modules/cfg/package.json": JSON.stringify({
+            exports: { "./a*a": "./broad/*a.json", "./*": "./specific/*.json" },
+          }),
+          "node_modules/cfg/specific/a.json": pathsFile("ok"),
+          "node_modules/cfg/broad/a.json": pathsFile("wrong"),
         },
       },
       {
@@ -964,27 +987,38 @@ describe("runtime dependencies, planted negative controls", () => {
       });
       expect(rejected, name).toEqual(["@wrong/b"]);
     }
+  });
 
-    const verdict = checkRepositoryRuntimeDeps(
-      plantRepo({
-        "packages/app/package.json": JSON.stringify({
-          name: "@sumdoor/app",
-          devDependencies: { "dev-only-pkg": "1.0.0" },
+  test("a less specific config export cannot hide a devDependency behind a paths alias", () => {
+    for (const exports of [
+      { "./*": "./broad/*", "./*.json": "./specific/*.json" },
+      {
+        "./*": "./specific/*",
+        "./*.json": "./broad/*.json",
+        "./*base.json": "./specific/*base.json",
+      },
+    ]) {
+      const verdict = checkRepositoryRuntimeDeps(
+        plantRepo({
+          "packages/app/package.json": JSON.stringify({
+            name: "@sumdoor/app",
+            devDependencies: { "dev-only-pkg": "1.0.0" },
+          }),
+          "packages/app/tsconfig.json": tsconfigText({ extends: "cfg/base.json" }),
+          "packages/app/src/index.ts": 'import "dev-only-pkg";\n',
+          "node_modules/cfg/package.json": JSON.stringify({ name: "cfg", exports }),
+          "node_modules/cfg/broad/base.json": tsconfigText({
+            paths: { "dev-only-pkg": ["./local.ts"] },
+          }),
+          "node_modules/cfg/broad/local.ts": "export {};",
+          "node_modules/cfg/specific/base.json": tsconfigText({}),
         }),
-        "packages/app/tsconfig.json": tsconfigText({ extends: "cfg/base.json" }),
-        "packages/app/src/index.ts": 'export * from "dev-only-pkg";\n',
-        "node_modules/cfg/package.json": JSON.stringify({
-          exports: { "./*": "./broad/*", "./*.json": "./specific/*.json" },
-        }),
-        "node_modules/cfg/broad/base.json": tsconfigText({
-          paths: { "dev-only-pkg": ["./src/local"] },
-        }),
-        "node_modules/cfg/specific/base.json": tsconfigText({ paths: {} }),
-      }),
-    );
-    expect(verdict.ok ? [] : verdict.violations.map((v) => [v.kind, v.packageName])).toEqual(
-      DEV_ONLY,
-    );
+      );
+      expect(
+        verdict.ok ? [] : verdict.violations.map((v) => [v.kind, v.packageName]),
+        JSON.stringify(exports),
+      ).toEqual(DEV_ONLY);
+    }
   });
 
   test("[control:S621-TSCONFIG-ROOT-UNRELATED] rejects root tsconfig aliases that the workspace extends chain does not reach", () => {

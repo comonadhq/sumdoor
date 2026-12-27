@@ -1455,7 +1455,7 @@ function resolveExportTargets(packageExports: unknown, subpath: string): readonl
     if (!prefix || suffix === undefined || extra !== undefined) continue;
     if (prefix.length < bestPrefixLength) continue;
     if (prefix.length === bestPrefixLength && suffix.length <= bestSuffixLength) continue;
-    if (subpath.length <= prefix.length + suffix.length) continue;
+    if (subpath.length < prefix.length + suffix.length) continue;
     if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
     const matched = subpath.slice(prefix.length, subpath.length - suffix.length);
     bestPrefixLength = prefix.length;
