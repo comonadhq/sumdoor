@@ -19,7 +19,11 @@ import { DataTable, type DataTableProps } from "./data-table";
 type Row = { readonly id: string };
 type SelectionProps = Pick<
   DataTableProps<Row>,
-  "rowSelection" | "onRowSelectionChange" | "selectionDisabled" | "bulkActions"
+  | "rowSelection"
+  | "onRowSelectionChange"
+  | "enableRowSelection"
+  | "selectionDisabled"
+  | "bulkActions"
 > & { data?: readonly Row[] };
 
 const defaults: TableColumnDefaults = {
@@ -180,6 +184,34 @@ describe("DataTable row selection", () => {
     table.toggleAllRowsSelected(false);
     expect(updates).toEqual([{ a: true, b: true }, {}]);
     expect(table.getState().rowSelection).toEqual({ a: true });
+  });
+
+  test("ignores the supplied selection and reset when row selection is off", () => {
+    const onRowSelectionChange = mock();
+    const { table, checkboxes, html, bar } = renderTable({
+      enableRowSelection: false,
+      rowSelection: { a: true },
+      onRowSelectionChange,
+    });
+    expect(checkboxes).toHaveLength(0);
+    expect(table.getRow("a").getCanSelect()).toBe(false);
+    table.resetRowSelection();
+    expect({
+      selection: table.getState().rowSelection,
+      allSelected: table.getIsAllRowsSelected(),
+      selectedRow: html.includes('data-state="selected"'),
+      bulkBar: bar !== undefined,
+      changes: onRowSelectionChange.mock.calls,
+    }).toEqual({
+      selection: {},
+      allSelected: false,
+      selectedRow: false,
+      bulkBar: false,
+      changes: [],
+    });
+    table.getRow("b").toggleSelected(true);
+    table.toggleAllRowsSelected(true);
+    expect(onRowSelectionChange).not.toHaveBeenCalled();
   });
 
   test("disables all checkboxes and blocks selection changes while hiding a supplied selection", () => {

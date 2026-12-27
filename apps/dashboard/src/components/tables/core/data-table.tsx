@@ -196,6 +196,7 @@ export function DataTable<TData>({
   ]);
 
   const tableData = useMemo(() => [...data], [data]);
+  const selectionActive = enableRowSelection && !selectionDisabled;
   const visibleRowIds = useMemo(() => new Set(tableData.map(getRowId)), [tableData, getRowId]);
   const rawSelection = rowSelection ?? internalRowSelection;
   const effectiveRowSelection = useMemo(() => {
@@ -213,17 +214,17 @@ export function DataTable<TData>({
       columnVisibility,
       columnSizing,
       columnOrder,
-      rowSelection: selectionDisabled ? EMPTY_ROW_SELECTION : effectiveRowSelection,
+      rowSelection: selectionActive ? effectiveRowSelection : EMPTY_ROW_SELECTION,
     },
     onColumnVisibilityChange: setColumnVisibility,
     onColumnSizingChange: setColumnSizing,
     onColumnOrderChange: setColumnOrder,
     onRowSelectionChange: (update) => {
-      if (selectionDisabled) return;
+      if (!selectionActive) return;
       if (rowSelection === undefined) setInternalRowSelection(update);
       onRowSelectionChange?.(update);
     },
-    enableRowSelection: enableRowSelection && !selectionDisabled,
+    enableRowSelection: selectionActive,
     getCoreRowModel: getCoreRowModel(),
   });
 
