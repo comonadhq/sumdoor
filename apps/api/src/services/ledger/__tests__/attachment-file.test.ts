@@ -89,3 +89,18 @@ test("strips private PNG chunks with valid checksums", () => {
   const tagged = Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]);
   expect(checkAttachment(tagged)?.bytes.equals(png)).toBe(true);
 });
+
+test("a JPEG scan can contain a restart marker padded with FF", () => {
+  const frame = Buffer.from(jpeg);
+  frame.writeUInt16BE(32, frame.indexOf(Buffer.from([0xff, 0xc0])) + 7);
+  const scan = frame.indexOf(Buffer.from([0xff, 0xda]));
+  const interval = Buffer.from([0xff, 0xdd, 0, 4, 0, 1]);
+  const image = Buffer.concat([
+    frame.subarray(0, scan),
+    interval,
+    frame.subarray(scan, -2),
+    Buffer.from([0xff, 0xff, 0xd0]),
+    frame.subarray(scan + 14),
+  ]);
+  expect(checkAttachment(image)?.bytes.equals(image)).toBe(true);
+});

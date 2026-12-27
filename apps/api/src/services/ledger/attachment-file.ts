@@ -124,9 +124,15 @@ function jpeg(bytes: Buffer) {
           at++;
           continue;
         }
-        const next = bytes[at + 1];
-        if (next === 0 || (next !== undefined && next >= 0xd0 && next <= 0xd7)) at += 2;
-        else break;
+        if (bytes[at + 1] === 0) {
+          at += 2;
+          continue;
+        }
+        let next = at + 1;
+        while (bytes[next] === 0xff) next++;
+        const restart = bytes[next];
+        if (restart === undefined || restart < 0xd0 || restart > 0xd7) break;
+        at = next + 1;
       }
       if (at === data) return null;
     }
