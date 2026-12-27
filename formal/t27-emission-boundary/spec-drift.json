@@ -58,6 +58,11 @@
       "control": "B07-S8-CROSS-CONTEXT-MAP",
       "kind": "shared",
       "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. It stays green on the changed rule."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "The B10/S5 proof in formal/b10-category-doors links this control. It examines the writers of the global tables."
     }
   ]
 }

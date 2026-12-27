@@ -2,6 +2,7 @@ import { buildRegistry } from "../../api/registry";
 import { mcpDescriptors } from "../../api/translate";
 import type { DeveloperToolDescriptor } from "../../services/access/api-keys";
 import { router } from "../init";
+import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
 import { profileRouter } from "./profile";
 
@@ -24,6 +25,7 @@ function listRegisteredTools(): readonly DeveloperToolDescriptor[] {
 export const appRouter = router({
   profile: profileRouter(NO_ACCOUNT_YET),
   developer: developerRouter(listRegisteredTools),
+  categories: categoriesRouter,
 });
 
 export type AppRouter = typeof appRouter;

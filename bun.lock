@@ -17,8 +17,10 @@
       "dependencies": {
         "@sentry/bun": "catalog:",
         "@sumdoor/cache": "workspace:*",
+        "@sumdoor/categories": "workspace:*",
         "@sumdoor/db": "workspace:*",
         "@sumdoor/health": "workspace:*",
+        "@sumdoor/i18n": "workspace:*",
         "@sumdoor/jobs": "workspace:*",
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/mcp": "workspace:*",
@@ -33,6 +35,7 @@
       },
       "devDependencies": {
         "@scalar/openapi-parser": "0.29.19",
+        "@sumdoor/cli": "workspace:*",
         "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
       },
@@ -42,6 +45,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@sumdoor/api": "workspace:*",
+        "@sumdoor/categories": "workspace:*",
         "@sumdoor/i18n": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
         "@sumdoor/supabase": "workspace:*",

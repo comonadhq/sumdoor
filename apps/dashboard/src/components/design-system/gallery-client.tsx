@@ -17,6 +17,9 @@ import type { Read, Reason } from "@sumdoor/ui/read";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { FlowTypeChip } from "../categories/flow-type-chip";
+import { FLOW_TYPES } from "../categories/messages";
+
 const signedAmount = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
   sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
 
@@ -163,6 +166,17 @@ export function GalleryInteractiveSections() {
                 )}
               />
             </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="gallery-flow-types-heading" className="space-y-4">
+        <h2 id="gallery-flow-types-heading" className="text-base font-medium">
+          Flow type chips
+        </h2>
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-4">
+          {FLOW_TYPES.map((flowType) => (
+            <FlowTypeChip key={flowType} flowType={flowType} />
           ))}
         </div>
       </section>

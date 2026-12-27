@@ -177,6 +177,39 @@ describe("[control:B05-PARITY-DOORS] strict four-door parity gate (ADR 0006 D7, 
     expect(result.problems.some((p) => p.includes("disagrees with door scope"))).toBe(true);
   });
 
+  test("rejects a CLI command whose confirm differs from the Door, in both directions", () => {
+    const remove: CliCommandEntry = {
+      operationId: "items.delete",
+      command: "items delete",
+      method: "DELETE",
+      path: "/items/{id}",
+      scope: "profile.write",
+    };
+    const problemsOf = (cliConfirm: boolean | undefined, confirm: boolean) =>
+      evaluateDoorParity({
+        portalOnly: [],
+        cliCommands: [cliConfirm === undefined ? remove : { ...remove, confirm: cliConfirm }],
+        procedures: [
+          makeProc({
+            path: "items.delete",
+            type: "mutation",
+            restMethod: "DELETE",
+            restPath: "/items/{id}",
+            scope: "profile.write",
+            destructiveHint: confirm,
+            confirm,
+          }),
+        ],
+      }).problems;
+    const differs = "items.delete: CLI command items delete and the Door disagree on confirm";
+    expect([
+      problemsOf(true, true),
+      problemsOf(undefined, false),
+      problemsOf(undefined, true),
+      problemsOf(true, false),
+    ]).toEqual([[], [], [differs], [differs]]);
+  });
+
   test("checkCurrentTree flags 0-byte report/opt-outs snapshots and reports missing commands.json without throwing", () => {
     const dir = mkdtempSync(join(tmpdir(), "sumdoor-parity-empty-"));
     try {

@@ -1,4 +1,5 @@
 export { categoryColour } from "./colour";
+export type { FlowType } from "@sumdoor/db/vocabularies";
 export {
   deriveFlowType,
   type FlowTypeInput,

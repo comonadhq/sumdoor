@@ -1,0 +1,19 @@
+{
+  "activity": {
+    "created": "Category created",
+    "deleted": "Category deleted",
+    "updated": "Category updated"
+  },
+  "deleteEffect": "Deletes the Category “{name}”. No other Category, Transaction or Split uses it.",
+  "flowType": {
+    "discretionaryIrregular": "Discretionary irregular",
+    "essentialRegular": "Essential regular",
+    "feesInterest": "Fees & interest",
+    "income": "Income",
+    "loanPrincipal": "Debt principal",
+    "refund": "Refund",
+    "savingsInvestment": "Savings & investing",
+    "transfer": "Transfer",
+    "uncategorised": "Uncategorised"
+  }
+}
