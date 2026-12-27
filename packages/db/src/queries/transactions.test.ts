@@ -26,11 +26,13 @@ import {
   LOCKABLE_TRANSACTION_COLUMNS,
   planTransactionUpdateColumns,
   searchTransactions,
+  TRANSACTION_FX_SNAPSHOT_COLUMNS,
   type TransactionFilters,
   TRANSACTIONS_LIST_DEFAULT_LIMIT,
   TRANSACTIONS_LIST_MAX_LIMIT,
   TransactionsQueryError,
   updateTransactions,
+  updateTransactionSnapshot,
   visibleTransactionsWhere,
 } from "./transactions";
 
@@ -1220,6 +1222,82 @@ describe("packages/db/src/queries/transactions.ts", () => {
       expect(ownerSearch.items.map((r) => r.id)).toEqual([ownerTxn.id]);
       const crossSearch = await searchTransactions(tx, personas.other.spaceId, { query: token });
       expect(crossSearch.items).toEqual([]);
+
+      const misspelt = `${token.slice(0, 11)}${token.slice(12)}`;
+      const ownerFuzzy = await searchTransactions(tx, personas.owner.spaceId, { query: misspelt });
+      expect(ownerFuzzy.matchMode).toBe("trgm");
+      expect(ownerFuzzy.items.map((r) => r.id)).toEqual([ownerTxn.id]);
+      const crossFuzzy = await searchTransactions(tx, personas.other.spaceId, { query: misspelt });
+      expect(crossFuzzy).toEqual({ items: [], nextCursor: null, matchMode: null });
+    });
+  });
+
+  test("[control:B07-S5-SEARCH-ISOLATION] gives a User no search row, mode or cursor of another User's Space, beside each User's own hit", async () => {
+    await helper.withRolledBackTransaction(async (tx) => {
+      const seedDescribed = async (
+        serviceTx: Db,
+        spaceId: string,
+        name: string,
+      ): Promise<string[]> => {
+        const { accountId } = await seedWalletAndAccount(serviceTx, spaceId, name, "GBP");
+        const rows = await serviceTx
+          .insert(transactions)
+          .values(
+            ["2026-06-01", "2026-06-02"].map((bookedDate) => ({
+              spaceId,
+              accountId,
+              bookedDate,
+              amountMinor: -2100,
+              currency: "GBP",
+              status: "posted" as const,
+              kind: "standard" as const,
+              flowType: "uncategorised" as const,
+              rawDescription: "QUILLFEATHER SUPERMARKET",
+              manual: true,
+            })),
+          )
+          .returning({ id: transactions.id });
+        return rows.map((row) => row.id).reverse();
+      };
+      const seeded = await inRole(tx, { role: "sumdoor_service" }, async (serviceTx) => ({
+        owner: await seedDescribed(serviceTx, personas.owner.spaceId, "Owner Search"),
+        other: await seedDescribed(serviceTx, personas.other.spaceId, "Other Search"),
+      }));
+
+      for (const [reader, target] of [
+        ["owner", "other"],
+        ["other", "owner"],
+      ] as const) {
+        await inRole(
+          tx,
+          { role: "authenticated", userId: personas[reader].userId },
+          async (authTx) => {
+            for (const [query, matchMode] of [
+              ["quillfeather", "fts"],
+              ["quillfether", "trgm"],
+            ] as const) {
+              const own = await searchTransactions(authTx, personas[reader].spaceId, {
+                query,
+                limit: 1,
+              });
+              expect(own.matchMode).toBe(matchMode);
+              expect(own.items.map((row) => row.id)).toEqual(seeded[reader].slice(0, 1));
+              const cursor = own.nextCursor ?? undefined;
+              expect(cursor).toBeDefined();
+
+              const foreign = await searchTransactions(authTx, personas[target].spaceId, { query });
+              expect(foreign).toEqual({ items: [], nextCursor: null, matchMode: null });
+              const foreignPage = await searchTransactions(authTx, personas[target].spaceId, {
+                query,
+                cursor,
+              });
+              expect(foreignPage).toEqual({ items: [], nextCursor: null, matchMode });
+              const unknown = await searchTransactions(authTx, crypto.randomUUID(), { query });
+              expect(unknown).toEqual(foreign);
+            }
+          },
+        );
+      }
     });
   });
 
@@ -2655,6 +2733,92 @@ describe("I5_locked_fields_survive", () => {
           expect(updated.items[0]?.transaction.categoryId).toBe(globalCat.id);
         },
       );
+    });
+  });
+
+  test("updateTransactionSnapshot writes the four snapshot columns of a hidden row under its locks, and no other column", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      const { accountId } = await seedWalletAndAccount(tx, spaceId, "Hidden snapshot", "EUR");
+      const row = {
+        spaceId,
+        accountId,
+        bookedDate: "2026-04-01",
+        amountMinor: -500,
+        currency: "EUR",
+        status: "posted",
+      } as const;
+      const rowId = async (extra: Partial<typeof transactions.$inferInsert>) => {
+        const [inserted] = await tx
+          .insert(transactions)
+          .values({ ...row, ...extra })
+          .returning({ id: transactions.id });
+        if (inserted === undefined) throw new Error("expected inserted transaction");
+        return inserted.id;
+      };
+      const stored = async (id: string) => {
+        const [found] = await tx.select().from(transactions).where(eq(transactions.id, id));
+        if (found === undefined) throw new Error("expected stored transaction");
+        return found;
+      };
+      const kept = await rowId({});
+      const older = {
+        baseAmountMinor: -420,
+        baseCurrency: "GBP",
+        fxRate: "0.8400000000",
+        fxRateDate: "2026-04-01",
+      };
+      const newer = { ...older, baseAmountMinor: -425, fxRate: "0.8500000000" };
+
+      for (const hiddenBy of [
+        { removedAt: "2026-04-02T00:00:00Z" },
+        { mergedIntoId: kept },
+        { supersededById: kept },
+      ]) {
+        const id = await rowId({ ...older, ...hiddenBy });
+        const before = await stored(id);
+        const written = await updateTransactionSnapshot(tx, spaceId, id, newer);
+        expect(written.events.map(({ event, payload }) => [event, payload.diff])).toEqual([
+          [
+            "transaction.updated",
+            [
+              { field: "base_amount_minor", old: -420, new: -425 },
+              { field: "fx_rate", old: "0.8400000000", new: "0.8500000000" },
+            ],
+          ],
+        ]);
+        expect(await stored(id)).toEqual({ ...before, ...newer });
+        expect((await updateTransactionSnapshot(tx, spaceId, id, newer)).events).toEqual([]);
+        const visibleOnly = await updateTransactions(tx, spaceId, {
+          ids: [id],
+          actor: "system",
+          patch: older,
+        });
+        expect(visibleOnly.missingIds).toEqual([id]);
+      }
+
+      for (const column of TRANSACTION_FX_SNAPSHOT_COLUMNS) {
+        const id = await rowId({
+          ...older,
+          removedAt: "2026-04-02T00:00:00Z",
+          lockedFields: [column],
+        });
+        const before = await stored(id);
+        const refused = await updateTransactionSnapshot(tx, spaceId, id, newer);
+        expect(refused.items[0]?.skippedLockedFields).toEqual([...TRANSACTION_FX_SNAPSHOT_COLUMNS]);
+        expect(refused.events).toEqual([]);
+        expect(await stored(id)).toEqual(before);
+      }
+
+      const wider = { ...newer, notes: "not a snapshot column" };
+      await updateTransactionSnapshot(tx, spaceId, kept, wider);
+      expect(await stored(kept)).toMatchObject({ ...newer, notes: null });
+      expect(await updateTransactionSnapshot(tx, personas.other.spaceId, kept, older)).toEqual({
+        ok: false,
+        items: [],
+        missingIds: [kept],
+        events: [],
+      });
     });
   });
 

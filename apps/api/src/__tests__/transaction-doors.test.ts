@@ -220,10 +220,9 @@ describe("transactions.list", () => {
   });
 
   test("[control:B09-S1-CLI] sumdoor tx list takes --from and a repeated --status, and --table prints the state word", async () => {
-    const asked = ["tx", "list", "--from", "2026-06-01"];
-    const twoValues = [...asked, "--status", "pending", "--status", "needs_review"];
-    const json = await doors.cli(ownerKey, ["--json", ...twoValues]);
-    const table = await doors.cli(ownerKey, ["--table", ...twoValues]);
+    const filters = ["--from", "2026-06-01", "--status", "pending", "--status", "needs_review"];
+    const json = await doors.cli(ownerKey, ["--json", "tx", "list", ...filters]);
+    const table = await doors.cli(ownerKey, ["--table", "transactions", "list", ...filters]);
     expect(itemsOf(TRANSACTIONS_READ.parse(JSON.parse(json.stdout))).map(({ id }) => id)).toEqual([
       ids.held,
       ids.pending,

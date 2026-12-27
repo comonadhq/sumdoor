@@ -674,7 +674,11 @@ describe("the array note", () => {
         { fileFor: probeFile },
       ).get("probe.ts") ?? "";
     expect(without).not.toContain("Arrays:");
-    expect(without.split("\n")[3]).toBe("// Source: a test model");
+    expect(without.split("\n").slice(0, 3)).toEqual([
+      "// Derived by `bun run schema:derive` (ADR 0003 D5): change the SQL, never this file.",
+      "// Source: a test model",
+      "",
+    ]);
     expect(withArray.split("\n")[3 + ARRAY_NOTE.length]).toBe("// Source: a test model");
   });
 

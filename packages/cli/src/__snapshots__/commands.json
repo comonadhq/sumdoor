@@ -92,6 +92,20 @@
     "scope": "categories.write"
   },
   {
+    "operationId": "fx.ratesConvert",
+    "command": "fx rates-convert",
+    "method": "GET",
+    "path": "/fx/convert",
+    "scope": "reports.read"
+  },
+  {
+    "operationId": "fx.ratesGet",
+    "command": "fx rates-get",
+    "method": "GET",
+    "path": "/fx/rates",
+    "scope": "reports.read"
+  },
+  {
     "operationId": "profile.get",
     "command": "profile get",
     "method": "GET",

@@ -35,6 +35,7 @@ The licence is confirmed from the installed package by the block named in the la
 | `@swc/helpers` | Apache-2.0 (confirmed from the installed package) | runtime helpers compiled into both Next apps by `next` | the licence text and any NOTICE file the package ships | B01/S2 |
 | `baseline-browser-mapping` | Apache-2.0 (confirmed from the installed package) | browser baseline data used by `next` at build time and shipped with it | the licence text and any NOTICE file the package ships | B01/S2 |
 | `drizzle-orm` 0.45.x | Apache-2.0 (confirmed from the installed package's `package.json`; the package ships no LICENSE or NOTICE file) | the derived schema and column types in `packages/db`, shipped by the API and jobs from B04 | the Apache-2.0 licence text, kept with the shipped third-party licences | B02/S4 |
+| `ai` 7.1.x, `@ai-sdk/gateway` 4.0.x and the packages that they bring under Apache-2.0 (`@ai-sdk/provider`, `@ai-sdk/provider-utils`, `@vercel/cli-config`, `@vercel/cli-exec`, `@vercel/oidc`, `@workflow/serde`, `human-signals`) | Apache-2.0 (confirmed from the installed `ai` 7.1.20 and `@ai-sdk/gateway` 4.0.180: each `package.json` declares `Apache-2.0`, the `LICENSE` of `ai` holds the Apache-2.0 notice under `Copyright 2023 Vercel, Inc.`, and no package ships a NOTICE file) | the model seam in `packages/llm` (DS-179), which the API ships from B11/S2 | the Apache-2.0 licence text, kept with the shipped third-party licences | T33 |
 
 ### 2.2 Dependency licences (generated)
 
@@ -114,7 +115,7 @@ Not counted: 92 platform-specific binary packages (`os`/`cpu`-restricted in `bun
 
 | Source | Terms | Used for | Obligation | Check at |
 |---|---|---|---|---|
-| ECB reference rates, through the Frankfurter service | ECB terms for the data; the service's own terms | `fx_rates` via `fx.daily` (D19; B04, extended in B12) | ECB attribution where rates are shown | B12 |
+| ECB reference rates, through the Frankfurter service | [ECB terms](https://www.ecb.europa.eu/services/disclaimer/html/index.en.html), read 2026-12-25: free use with an accurate copy, the ECB cited as the source and a statement when a figure is changed; a seller of documents that hold the data tells each buyer, before payment and at each access, that the ECB gives it free of charge. [Frankfurter terms](https://frankfurter.dev/license/), read 2026-12-25: software under MIT, no rights of its own over the rates, no warranty, and the terms of the ECB apply | `fx_rates` via `fx.daily` (D19; B04, extended in B12) | ECB attribution where rates are shown | B12/S4 (the two Doors) and each Block whose Door or screen gives a rate |
 | OSM Name Suggestion Index | BSD-3-Clause | Merchant directory seed (W5) | attribution | B32 |
 | Wikidata | CC0 | Merchant domains seed (W5) | — | B32 |
 | Natural Earth | public domain | 50m country boundaries for the trips map's Data-layer fallback, if the B28/S5 spike does not pick Google's `COUNTRY` boundaries layer | — | B28 |

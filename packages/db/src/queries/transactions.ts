@@ -30,8 +30,6 @@ export const TRANSACTIONS_LIST_DEFAULT_LIMIT = 50;
 export const TRANSACTIONS_LIST_MAX_LIMIT = 200;
 // Source: postgres 3.4.9 refuses 65,534 bind parameters, and a row binds at most 47.
 export const TRANSACTIONS_INSERT_ROWS_PER_STATEMENT = 1_000;
-// Source: ADR 0014 D3, D4; docs/product/blocks/B07.md Open question 20.
-export const TRANSACTIONS_SEARCH_TRGM_THRESHOLD = 0.6;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -609,48 +607,8 @@ export async function getTransactionById(
   };
 }
 
-function ftsSearchPredicate(query: string): SQL {
-  return sql`util.generate_transactions_fts(${transactions.rawDescription}, ${transactions.displayName}, ${transactions.counterpartyName}) @@ plainto_tsquery('pg_catalog.simple'::regconfig, util.immutable_unaccent(${query}))`;
-}
-
-function trigramFallbackPredicate(query: string): SQL {
-  return sql`(${transactions.rawDescription} operator(extensions.%>) ${query} and extensions.word_similarity(${query}, ${transactions.rawDescription}) >= ${TRANSACTIONS_SEARCH_TRGM_THRESHOLD}::real)`;
-}
-
-function selectSearchRows(handle: Db, whereClause: SQL, limit: number): Promise<TransactionRow[]> {
-  return handle
-    .select()
-    .from(transactions)
-    .where(whereClause)
-    .orderBy(desc(transactions.effectiveDate), desc(transactions.id))
-    .limit(limit + 1);
-}
-
-async function selectTrgmRows(
-  db: Db,
-  whereClause: SQL,
-  limit: number,
-): Promise<readonly TransactionRow[]> {
-  return db.transaction(async (tx) => {
-    const prevRows = await tx.execute(
-      sql`select current_setting('pg_trgm.word_similarity_threshold', true) as prev`,
-    );
-    const prev = prevRows[0]?.prev;
-    const prevText = typeof prev === "string" && prev !== "" ? prev : null;
-    const target = String(TRANSACTIONS_SEARCH_TRGM_THRESHOLD);
-    if (prevText !== target) {
-      await tx.execute(
-        sql`select set_config('pg_trgm.word_similarity_threshold', ${target}, true)`,
-      );
-    }
-    const rows = await selectSearchRows(tx, whereClause, limit);
-    if (prevText !== null && prevText !== target) {
-      await tx.execute(
-        sql`select set_config('pg_trgm.word_similarity_threshold', ${prevText}, true)`,
-      );
-    }
-    return rows;
-  });
+function searchPredicate(spaceId: string, mode: SearchMatchMode, query: string): SQL {
+  return sql`${transactions.id} = any (array(select matched.id from private.search_transaction_ids(${spaceId}::uuid, ${mode}, ${query}) as matched(id)))`;
 }
 
 async function runSearchPage(
@@ -662,33 +620,18 @@ async function runSearchPage(
   mode: SearchMatchMode,
   trimmedQuery: string,
 ): Promise<{ readonly items: readonly TransactionRow[]; readonly nextCursor: string | null }> {
-  let rows: readonly TransactionRow[];
-  switch (mode) {
-    case "fts": {
-      const whereClause = assembleWhereClause(
-        validSpaceId,
-        filterConditions,
-        cursor,
-        ftsSearchPredicate(trimmedQuery),
-      );
-      rows = await selectSearchRows(db, whereClause, limit);
-      break;
-    }
-    case "trgm": {
-      const whereClause = assembleWhereClause(
-        validSpaceId,
-        filterConditions,
-        cursor,
-        trigramFallbackPredicate(trimmedQuery),
-      );
-      rows = await selectTrgmRows(db, whereClause, limit);
-      break;
-    }
-    default: {
-      const exhaustive: never = mode;
-      throw new Error(`unexpected search mode: ${String(exhaustive)}`);
-    }
-  }
+  const whereClause = assembleWhereClause(
+    validSpaceId,
+    filterConditions,
+    cursor,
+    searchPredicate(validSpaceId, mode, trimmedQuery),
+  );
+  const rows = await db
+    .select()
+    .from(transactions)
+    .where(whereClause)
+    .orderBy(desc(transactions.effectiveDate), desc(transactions.id))
+    .limit(limit + 1);
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];
@@ -699,7 +642,7 @@ async function runSearchPage(
   return { items, nextCursor };
 }
 
-/** Searches visible Transactions of one Space via FTS on `util.generate_transactions_fts()` with a pg_trgm word-similarity fallback on `raw_description`. */
+/** Searches visible Transactions of one Space: `private.search_transaction_ids()` matches by full text, then by trigram on `raw_description`, and the caller's own role reads the rows (ADR 0009 D4). */
 export async function searchTransactions(
   db: Db,
   spaceId: string,
@@ -1760,11 +1703,11 @@ function buildRowUpdateEvent(
   });
 }
 
-/** Updates named columns on visible Transactions of a Space, appending User-edited columns to `locked_fields`, honouring existing locks and fingerprint coupling, and returning reversible `transaction.updated` events only for rows that change (ADR 0014 D3, D7; I5). */
-export async function updateTransactions(
+async function updateTransactionsWhere(
   db: Db,
   spaceId: string,
   input: UpdateTransactionsInput,
+  rowScope: readonly SQL[],
 ): Promise<UpdateTransactionsResult> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (!isRecord(input)) {
@@ -1786,7 +1729,7 @@ export async function updateTransactions(
         combineAnd([
           eq(transactions.spaceId, validSpaceId),
           inArray(transactions.id, [...uniqueIds]),
-          visibleTransactionsWhere(),
+          ...rowScope,
         ]),
       )
       .orderBy(asc(transactions.id))
@@ -1940,4 +1883,32 @@ export async function updateTransactions(
     }
     return { ok: true, items: [firstItem, ...restItems], missingIds: [], events };
   });
+}
+
+/** Updates named columns on visible Transactions of a Space, appending User-edited columns to `locked_fields`, honouring existing locks and fingerprint coupling, and returning reversible `transaction.updated` events only for rows that change (ADR 0014 D3, D7; I5). */
+export async function updateTransactions(
+  db: Db,
+  spaceId: string,
+  input: UpdateTransactionsInput,
+): Promise<UpdateTransactionsResult> {
+  return updateTransactionsWhere(db, spaceId, input, [visibleTransactionsWhere()]);
+}
+
+/** Writes, as `system`, the four FX snapshot columns of one Transaction, hidden or not, under the locks and with the events of `updateTransactions` (ADR 0003 D4; I5, I10). */
+export async function updateTransactionSnapshot(
+  db: Db,
+  spaceId: string,
+  id: string,
+  snapshot: TransactionFxSnapshotValues,
+): Promise<UpdateTransactionsResult> {
+  const patch: TransactionFxSnapshotValues =
+    snapshot.baseAmountMinor === null
+      ? { baseAmountMinor: null, baseCurrency: null, fxRate: null, fxRateDate: null }
+      : {
+          baseAmountMinor: snapshot.baseAmountMinor,
+          baseCurrency: snapshot.baseCurrency,
+          fxRate: snapshot.fxRate,
+          fxRateDate: snapshot.fxRateDate,
+        };
+  return updateTransactionsWhere(db, spaceId, { ids: [id], actor: "system", patch }, []);
 }

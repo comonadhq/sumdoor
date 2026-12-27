@@ -60,6 +60,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `push_devices` | delete once `revoked_at` is set (unsubscribe or expiry) · no export | B29/S7 |
 | `insights` | P24M from `created_at`, delete · export | B29/S6 |
 | `provider_webhooks` | processed: P30D from `processed_at`; unprocessed: P90D from `received_at`; delete · no export (B13/S4 lands P90D from `received_at`; B17/S1 refines) | B13/S4, B17/S1 |
+| `base_currency_runs` | finished: P90D from `finished_at`, `keep_latest_per` `space_id`, delete · export | B12/S3 |
 | `sync_runs` | P90D from `finished_at`, `keep_latest_per` `connection_id`, delete · export | B13, B17 |
 | `inbox_items` | `type = other`: P30D; `no_match` or `archived`: P12M with `objects` = `file_path`; otherwise `space_life` · export | B19/S1 |
 | `match_suggestions` | declined or expired: P90D, delete · export | B19/S1 |

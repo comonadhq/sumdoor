@@ -84,6 +84,7 @@ Key fields only; types follow R1 (`*_minor` = `bigint` minor units in the row's 
 | `duplicate_candidates` | `space_id`, `a_id`, `b_id`, `tier`, `score`, `evidence jsonb`, `status` (`open\|merged\|dismissed`) | dismissed follows the row across supersession |
 | `reconciliations` | `account_id`, `statement_date`, `statement_minor`, `ledger_minor`, `difference_minor`, `status`, `inbox_item_id` | statement-vs-ledger per Account/date; marks `transactions.reconciled_at` |
 | `fx_rates` (global) | `date`, `base`, `quote`, `rate numeric(20,10)`, `provider` · unique `(date, base, quote)` | dated history, never latest-only (§8) |
+| `base_currency_runs` | `id` (minted by the Door), `space_id`, `from_currency`, `to_currency`, `status` (`running\|completed\|failed`), `rows_total`, `rows_recomputed`, `started_at`, `finished_at`, `progressed_at` | one `running` row per Space; written only by `ledger.recompute_base`; a `running` row with no progress for 30 minutes reads as `failed` and cannot go on; read through Ledger's read contract `baseCurrencyRun`, `profile.get` and `job_status`; kept 90 d, the latest per Space kept |
 
 ### Enrichment
 

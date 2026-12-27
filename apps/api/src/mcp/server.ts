@@ -45,6 +45,18 @@ export function buildMcpInstructions(context: McpInstructionsContext): string {
   ].join(" ");
 }
 
+function dayInStoredZone(
+  timezone: string | null,
+  dayIn: Today,
+): Pick<McpInstructionsContext, "today" | "timezone"> {
+  try {
+    return { today: dayIn(timezone), timezone: timezone ?? "UTC" };
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return { today: dayIn(null), timezone: "UTC" };
+  }
+}
+
 export function resolveMcpInstructions(
   profile: McpInstructionProfile | null,
   dayIn: Today = today,
@@ -52,9 +64,8 @@ export function resolveMcpInstructions(
   const locale = profile?.locale?.trim() || "en-GB";
   const timezone = profile?.timezone?.trim() || null;
   return buildMcpInstructions({
-    today: dayIn(timezone),
+    ...dayInStoredZone(timezone, dayIn),
     locale,
-    timezone: timezone ?? "UTC",
     baseCurrency: profile?.baseCurrency ?? null,
   });
 }
@@ -102,6 +113,7 @@ export function createApiMcpRuntime(deps: {
   readonly doors: readonly Door[];
   readonly encryptionKey?: string | undefined;
   readonly onToolCalled?: (event: McpToolCallEvent) => void;
+  readonly now?: () => Date;
 }): ApiMcpRuntime {
   const descriptors = mcpDescriptors(deps.doors);
   const descriptorsByName = new Map<string, McpDescriptor>(
@@ -130,7 +142,7 @@ export function createApiMcpRuntime(deps: {
         if (door === undefined) {
           throw new Error(`missing door ${descriptor.operationId}`);
         }
-        const input = await withResolvedAccount(
+        const resolved = await withResolvedAccount(
           { database: deps.database, principal: binding.principal, tool: descriptor.name },
           args,
         );
@@ -147,7 +159,7 @@ export function createApiMcpRuntime(deps: {
             internalApiKey: undefined,
             encryptionKey: deps.encryptionKey,
           }),
-          getRawInput: async () => rawInputOf(door, input),
+          getRawInput: async () => rawInputOf(door, resolved),
           signal: request?.signal,
           batchIndex: 0,
         });

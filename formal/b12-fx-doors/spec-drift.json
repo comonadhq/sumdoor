@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b12-fx-doors/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/fx/__tests__/read-contracts.test.ts",
+    "apps/api/src/services/fx/__tests__/door-reads.test.ts",
+    "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
+    "packages/ledger/src/fx/rounding-spec.test.ts",
+    "packages/ledger/src/fx/easter-weekend.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B12-S4-RATE",
+      "controls": [
+        "B12-S4-RATE"
+      ]
+    },
+    {
+      "criterion": "B12-S4-CONVERT",
+      "controls": [
+        "B12-S4-CONVERT"
+      ]
+    },
+    {
+      "criterion": "B12-S4-DAY",
+      "controls": [
+        "B12-S4-DAY"
+      ]
+    },
+    {
+      "criterion": "B12-S4-READ-BACK",
+      "controls": [
+        "B12-S4-READ-BACK"
+      ]
+    },
+    {
+      "criterion": "B12-S4-MISSING",
+      "controls": [
+        "B12-S4-MISSING"
+      ]
+    },
+    {
+      "criterion": "B12-S4-REFUSED-INPUT",
+      "controls": [
+        "B12-S4-REFUSED-INPUT"
+      ]
+    },
+    {
+      "criterion": "B12-S4-PERSONAS",
+      "controls": [
+        "B12-S4-PERSONAS"
+      ]
+    },
+    {
+      "criterion": "B12-S4-ATTRIBUTION",
+      "controls": [
+        "B12-S4-ATTRIBUTION"
+      ]
+    },
+    {
+      "criterion": "B12-S4-ROUNDING",
+      "controls": [
+        "B12-S4-ROUNDING"
+      ]
+    },
+    {
+      "criterion": "B12-S4-EASTER",
+      "controls": [
+        "B12-S4-EASTER"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B12-S3-RUN-READ",
+      "kind": "regression",
+      "reason": "B12/S3 owns this control of the same test file, and formal/b12-base-recompute/spec-drift.json links it."
+    },
+    {
+      "control": "B12-S3-AGGREGATE",
+      "kind": "regression",
+      "reason": "B12/S3 owns this control of the same test file, and formal/b12-base-recompute/spec-drift.json links it."
+    }
+  ]
+}

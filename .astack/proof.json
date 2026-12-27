@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B09/S1 transactions_list on four Doors and /transactions table on B06 kit",
-  "base": "3bc6d9a012cc0d611239f2105c22956e30dc2d01",
+  "base": "896753daa99df3cf0b4f8a2706fc4b9a148ff808",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -34,21 +34,6 @@
       "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "docs/product/glossary.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
       "path": "apps/api/src/services/ledger/transactions.ts",
       "obligation": "B09-S1-COVERAGE",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
@@ -74,7 +59,12 @@
       "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "apps/api/src/__tests__/*",
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
+      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
@@ -84,17 +74,37 @@
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/api/src/mcp/*",
+      "path": "apps/api/src/mcp/filter.test.ts",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/cli/src/**",
+      "path": "apps/api/src/mcp/tools.snapshot.json",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "tooling/parity/**",
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/cli.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "tooling/parity/report.md",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial"]
     },
@@ -129,207 +139,57 @@
       ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/*",
+      "path": "apps/dashboard/e2e/screens/transactions*.png",
       "obligation": "B09-S1-SURFACE",
       "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "packages/i18n/**",
+      "path": "packages/i18n/messages/en-GB/common/a.json",
       "obligation": "B09-S1-SURFACE",
       "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": ".claude/skills/add-capability-all-doors/SKILL.md",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "apps/api/src/api/*",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/app.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/logger.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/rest/**",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/**",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "apps/api/src/trpc/context.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/categories.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/dashboard/package.json",
+      "path": "packages/i18n/messages/en-GB/ledger.json",
       "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/e2e/categories.spec.ts",
+      "path": "packages/i18n/messages/en-GB/status/a.json",
       "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/e2e/shell.spec.ts",
+      "path": "packages/i18n/src/catalogue.test.ts",
       "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/settings/categories/page.tsx",
+      "path": "packages/i18n/src/index.ts",
       "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
+      "path": "packages/i18n/src/locales.ts",
       "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/src/components/categories/*",
+      "path": "packages/i18n/src/namespaces.ts",
       "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
+      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/src/components/design-system/*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/components/main-menu.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/components/tables/core/*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/nav*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/categories.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/adr/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/product/domain/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/product/pending/alex-b10-*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "formal/b05-mcp/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "formal/b07-derived-fingerprint/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "formal/b10-category-doors/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "formal/b10-flow-type/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "packages/categories/**",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": [
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
     },
     {
       "path": "packages/db/src/queries/transactions*",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/ui/src/components/icons.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "tooling/ci/select-affected*",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial"]
     }

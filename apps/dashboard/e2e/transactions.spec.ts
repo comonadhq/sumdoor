@@ -204,6 +204,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await signInWithLink(stack, page, OWNER);
       await page.goto(`/transactions?${THREE_MONTHS}`);
       await expect(rowsOn(page).first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
       await page.route(LIST_DOOR, (route) => route.abort());
       const box = tableOn(page).locator('[data-slot="data-table-scroll"]');
       const toEnd = () =>
@@ -291,10 +292,11 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.goto(`/transactions?${MONTH}`);
     await expect(rowsOn(page)).toHaveCount(6);
 
-    await expect(page.getByText("RAW SHOP 0412")).toBeHidden();
+    await expect(page.getByText("RAW SHOP 0412").filter({ visible: true })).toHaveCount(0);
     await cellOf(page, "Corner shop", "name").getByText("Corner shop").hover();
-    await expect(page.locator('[data-slot="tooltip-content"]')).toBeVisible();
-    await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText("RAW SHOP 0412");
+    const tooltip = page.getByRole("tooltip");
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText("RAW SHOP 0412");
     for (const [name, word] of [
       ["Corner shop", "Posted"],
       ["RAW WAITING", "Pending"],

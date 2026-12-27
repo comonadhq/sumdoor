@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 
@@ -14,9 +14,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { TRANSACTIONS_PARAMS, transactionsQuery } from "../../lib/search-params/transactions";
 import { sanitizeTableSettings } from "../../lib/table-settings";
-import { TRPCProvider } from "../../trpc/client";
+import * as trpc from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
+import { createRefreshQueue } from "../../trpc/refresh-queue";
 import type { Transaction, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
 import { type PreviewRow, TransactionsTable } from "./transactions-table";
@@ -87,17 +88,23 @@ function pageOf(
   client.setQueryData(key("transactions.list", query), read);
   client.setQueryData(key("profile.get"), { locale: "en-GB" });
   client.setQueryData(key("profile.options"), { currencies: [{ code: "GBP", exponent: 2 }] });
-  return renderToStaticMarkup(
-    inCatalogue(
-      <NuqsTestingAdapter searchParams={search}>
-        <QueryClientProvider client={client}>
-          <TRPCProvider trpcClient={trpcClient} queryClient={client}>
-            <TransactionsView initialSettings={SETTINGS} places={places} />
-          </TRPCProvider>
-        </QueryClientProvider>
-      </NuqsTestingAdapter>,
-    ),
-  );
+  const queue = createRefreshQueue(() => {});
+  const refresh = spyOn(trpc, "useRouterRefresh").mockImplementation(() => queue);
+  try {
+    return renderToStaticMarkup(
+      inCatalogue(
+        <NuqsTestingAdapter searchParams={search}>
+          <QueryClientProvider client={client}>
+            <trpc.TRPCProvider trpcClient={trpcClient} queryClient={client}>
+              <TransactionsView initialSettings={SETTINGS} places={places} />
+            </trpc.TRPCProvider>
+          </QueryClientProvider>
+        </NuqsTestingAdapter>,
+      ),
+    );
+  } finally {
+    refresh.mockRestore();
+  }
 }
 
 const PLANTED = {

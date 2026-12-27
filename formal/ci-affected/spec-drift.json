@@ -14,6 +14,10 @@
     {
       "criterion": "CI-AFFECTED-GUARD",
       "controls": ["CI-AFFECTED-GUARD"]
+    },
+    {
+      "criterion": "CI-AFFECTED-SIDE-EFFECT",
+      "controls": ["CI-AFFECTED-SIDE-EFFECT"]
     }
   ],
   "exemptions": []

@@ -22,6 +22,11 @@
       "control": "B07-VOCABULARIES",
       "kind": "shared",
       "reason": "The B07/S1 proof in formal/b07-accounts-schema links this control. This change adds only B07/S2 vocabularies."
+    },
+    {
+      "control": "B07-S3-VOCABULARIES",
+      "kind": "shared",
+      "reason": "The proof in formal/b07-details-activities links this control."
     }
   ]
 }

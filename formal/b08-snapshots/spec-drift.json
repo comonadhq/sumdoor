@@ -134,6 +134,26 @@
       "control": "B05-CLI-LOOPBACK",
       "kind": "shared",
       "reason": "The B05/S5 proof in formal/b05-cli links this control. This change keeps its result."
+    },
+    {
+      "control": "B08-S5-I7-FORWARD",
+      "kind": "shared",
+      "reason": "The proof in formal/b08-needs-review links this control."
+    },
+    {
+      "control": "B08-S5-I7-REVERSE",
+      "kind": "shared",
+      "reason": "The proof in formal/b08-needs-review links this control."
+    },
+    {
+      "control": "B08-S5-I7-RUN",
+      "kind": "shared",
+      "reason": "The proof in formal/b08-needs-review links this control."
+    },
+    {
+      "control": "B08-S5-I7-QUERIES",
+      "kind": "shared",
+      "reason": "The proof in formal/b08-needs-review links this control."
     }
   ]
 }

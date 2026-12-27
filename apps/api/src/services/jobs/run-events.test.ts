@@ -162,7 +162,7 @@ describe("a job run's events reach emit() after the body's transaction commits (
     }
   });
 
-  test("an explicit run emits each committed transaction, drops the rolled-back one, and a retry under its key writes no second row", async () => {
+  test("[control:T27-JOB-COMMIT] an explicit run emits each committed transaction, drops the rolled-back one, and a retry under its key writes no second row", async () => {
     let attempts = 0;
     const dispatcher = dispatcherFor({
       transactionMode: "explicit",

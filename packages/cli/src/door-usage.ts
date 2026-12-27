@@ -36,6 +36,10 @@ const text = (field: string, flag: string, description: string): DoorFlag => ({
 
 const orNull = (flag: DoorFlag): DoorFlag => ({ ...flag, takes: "text_or_null" });
 
+const ACCOUNT_ID = text("id", "id", "Account id");
+const KIND = text("kind", "kind", "Account kind, for example checking, savings or cash");
+const CLASSIFICATION = text("classification", "classification", "asset or liability");
+
 const CATEGORY_ID = text("id", "id", "Category id");
 const CATEGORY_NAME = text("name", "name", "Category name");
 const CATEGORY_DETAILS = [
@@ -48,15 +52,12 @@ const CATEGORY_DETAILS = [
     "Flow type of its outflows: essential_regular, discretionary_irregular, fees_interest or loan_principal",
   ),
 ];
-const ACCOUNT_ID = text("id", "id", "Account id");
-const KIND = text("kind", "kind", "Account kind, for example checking, savings or cash");
-const CLASSIFICATION = text("classification", "classification", "asset or liability");
 
 export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
-  ["categories", "List the Category tree and change your own Categories"],
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
+  ["categories", "List the Category tree and change your own Categories"],
   ["tx", "Read your Transactions"],
 ]);
 
@@ -106,12 +107,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       flags: [
         ACCOUNT_ID,
         text("name", "name", "Account name"),
-        {
-          field: "walletId",
-          flag: "wallet-id",
-          description: "Wallet that groups the Account",
-          takes: "text_or_null",
-        },
+        orNull(text("walletId", "wallet-id", "Wallet that groups the Account")),
         KIND,
         CLASSIFICATION,
         {

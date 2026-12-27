@@ -5,13 +5,11 @@ import { router } from "../init";
 import { accountsRouter } from "./accounts";
 import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
+import { fxRouter } from "./fx";
 import { profileRouter } from "./profile";
 import { reportsRouter } from "./reports";
 import { transactionsRouter } from "./transactions";
 import { walletsRouter } from "./wallets";
-
-// TODO(B08/S1): Access reads Ledger's accountCount read contract (B07 Open question 44).
-const NO_ACCOUNT_YET = { accountCount: () => Promise.resolve(0) };
 
 let cachedTools: readonly DeveloperToolDescriptor[] | null = null;
 
@@ -27,12 +25,13 @@ function listRegisteredTools(): readonly DeveloperToolDescriptor[] {
 }
 
 export const appRouter = router({
-  profile: profileRouter(NO_ACCOUNT_YET),
+  profile: profileRouter,
   developer: developerRouter(listRegisteredTools),
   accounts: accountsRouter,
   wallets: walletsRouter,
   reports: reportsRouter,
   categories: categoriesRouter,
+  fx: fxRouter,
   transactions: transactionsRouter,
 });
 

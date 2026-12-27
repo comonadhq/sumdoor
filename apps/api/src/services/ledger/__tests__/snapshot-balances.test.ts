@@ -17,7 +17,11 @@ import {
   withPinnedDay,
 } from "../../../__tests__/harness";
 import { asService } from "../../../api/roles";
-import type { ExplicitJobContext, JobLogEntry } from "../../jobs/context";
+import {
+  createGuardedExplicitContext,
+  type ExplicitJobContext,
+  type JobLogEntry,
+} from "../../jobs/context";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { INLINE_BODIES } from "../../jobs/inline-bodies";
 import { run, SnapshotBalancesError, snapshotSpace } from "../jobs/snapshot-balances";
@@ -762,8 +766,9 @@ describe("ledger.snapshot_balances_daily", () => {
       if (read.output === undefined) throw new Error("the work gave no output");
       return read.output;
     };
-    const ctx: ExplicitJobContext = {
-      withTransaction: withManySpaces,
+    const ctx = createGuardedExplicitContext({
+      correlationId: "run_snapshot_balances_daily",
+      runTransaction: withManySpaces,
       callApi: async () => null,
       log: { info: () => {}, error: ({ ids }) => void listed.push(String(ids?.spaceId)) },
       signal: new AbortController().signal,
@@ -781,7 +786,7 @@ describe("ledger.snapshot_balances_daily", () => {
           ),
         };
       },
-    };
+    });
     try {
       const error = await failureOf(withPinnedDay(TODAY, () => runDaily({}, ctx)));
       const sizes = batches.map(({ length }) => length);
