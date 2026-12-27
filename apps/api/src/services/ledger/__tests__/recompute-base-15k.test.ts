@@ -22,7 +22,7 @@ afterAll(async () => {
 
 test("[control:B12-S3-15K-ROWS] one parent run converts a Space of 15,000 Transactions whole from GBP to EUR (Goal, Open question 37)", async () => {
   const { owner, jobContext, withCommittedSpace } = stores;
-  await withCommittedSpace(async ({ spaceId, accountId }) => {
+  await withCommittedSpace("GBP", "GBP", async ({ spaceId, accountId }) => {
     const accountIds = [accountId];
     while (accountIds.length < ACCOUNTS) {
       accountIds.push(await mintAccount(owner, spaceId, "GBP"));
