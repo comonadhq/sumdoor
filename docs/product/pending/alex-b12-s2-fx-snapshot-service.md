@@ -1,4 +1,4 @@
-# Pending register rows — `alex/b12-s2-fx-snapshot-service`
+# Pending register rows for `alex/b12-s2-fx-snapshot-service`
 
 Stack lane: `c`
 

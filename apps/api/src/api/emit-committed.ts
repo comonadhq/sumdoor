@@ -12,7 +12,7 @@ import {
   type EnvelopedEvents,
 } from "../services/emission";
 import type { Transaction } from "../trpc/context";
-import { sqlstateOf } from "./sqlstate";
+import { sqlstateOf } from "./errors";
 
 export type EmitAfterCommit = (envelope: ActivityEnvelope, events: readonly DomainEvent[]) => void;
 

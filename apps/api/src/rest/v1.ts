@@ -2,6 +2,7 @@ import type { Database } from "@sumdoor/db";
 import { callTRPCProcedure } from "@trpc/server";
 import { Hono } from "hono";
 
+import { CONFIRM_TOKEN_HEADER, joinConfirmToken } from "../api/confirm";
 import { refusal } from "../api/errors";
 import { PATH_PARAM } from "../api/meta";
 import type { Door } from "../api/registry";
@@ -46,6 +47,7 @@ export function v1Routes(deps: {
   readonly database: Database;
   readonly router: LadderRouter;
   readonly doors: readonly Door[];
+  readonly encryptionKey?: string | undefined;
   readonly serverUrl?: string;
 }) {
   const v1 = new Hono<{ Variables: AuthVariables }>();
@@ -67,6 +69,10 @@ export function v1Routes(deps: {
           );
           return c.json(body, status);
         }
+        const input =
+          door.mcp?.confirm === true
+            ? joinConfirmToken(parsed.input, c.req.header(CONFIRM_TOKEN_HEADER))
+            : parsed.input;
         const output = await callTRPCProcedure({
           router: deps.router,
           path: door.path,
@@ -78,8 +84,9 @@ export function v1Routes(deps: {
             principal: c.get("principal"),
             request: c.req.raw,
             internalApiKey: undefined,
+            encryptionKey: deps.encryptionKey,
           }),
-          getRawInput: async () => parsed.input,
+          getRawInput: async () => input,
           signal: c.req.raw.signal,
           batchIndex: 0,
         });

@@ -11,6 +11,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { canAccessDesignSystem } from "../../../../components/design-system/access";
+import { CategoryPickerDemo } from "../../../../components/design-system/category-picker-demo";
 import { GalleryInteractiveSections } from "../../../../components/design-system/gallery-client";
 import { TableDemo } from "../../../../components/design-system/table-demo";
 import {
@@ -20,6 +21,7 @@ import {
 import { ThemeToggle } from "../../../../components/design-system/theme-toggle";
 import { TokenTable } from "../../../../components/design-system/token-table";
 import { readTableSettings, TABLE_SETTINGS_COOKIE } from "../../../../lib/table-settings";
+import { HydrateClient, prefetch, trpc } from "../../../../trpc/server";
 
 const signedAmount = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
   sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
@@ -75,6 +77,7 @@ export default async function DesignSystemPage() {
     notFound();
   }
 
+  await prefetch(trpc.categories.list.queryOptions());
   const tokenRows = TOKEN_GALLERY_ROWS;
   const cookieStore = await cookies();
   const initialTableSettings = readTableSettings(
@@ -210,6 +213,10 @@ export default async function DesignSystemPage() {
       </section>
 
       <GalleryInteractiveSections />
+
+      <HydrateClient>
+        <CategoryPickerDemo />
+      </HydrateClient>
 
       <TableDemo initialSettings={initialTableSettings} />
 

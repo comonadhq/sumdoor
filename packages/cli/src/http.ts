@@ -18,6 +18,7 @@ export type RestRequestOptions = Readonly<{
   readonly body?: unknown;
   readonly yes?: boolean | undefined;
   readonly dryRun?: boolean | undefined;
+  readonly confirm?: boolean | undefined;
   readonly agent?: boolean | undefined;
   readonly confirmPrompt?: ((effect: string) => Promise<boolean>) | undefined;
   readonly fetch?: FetchLike | undefined;
@@ -63,14 +64,16 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
   }
   const url = `${base}/v1${options.path}`;
 
-  if (options.dryRun === true && options.method !== "GET") {
+  const isPreview = options.dryRun === true && options.method !== "GET";
+  const preview = {
+    dryRun: true,
+    method: options.method,
+    path: `/v1${options.path}`,
+    ...(options.body !== undefined ? { body: options.body } : {}),
+  };
+  if (isPreview && options.confirm !== true) {
     emit(EXIT_CODES.OK);
-    return {
-      dryRun: true,
-      method: options.method,
-      path: `/v1${options.path}`,
-      ...(options.body !== undefined ? { body: options.body } : {}),
-    };
+    return preview;
   }
 
   const send = async (confirmToken?: string): Promise<Response> => {
@@ -91,6 +94,13 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
 
   try {
     let res = await send();
+    if (isPreview && res.ok) {
+      throw new CliError(
+        EXIT_CODES.ERROR,
+        "The API made this change and asked for no confirmation",
+        { requestId },
+      );
+    }
     if (res.status === 412) {
       const payload = await parseJsonSafe(res);
       const token = res.headers.get("sumdoor-confirm-token");
@@ -100,6 +110,10 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
           : "This action requires confirmation.";
       if (token === null || token.trim() === "") {
         throw cliErrorFromApiFailure(res.status, payload);
+      }
+      if (isPreview) {
+        emit(EXIT_CODES.OK);
+        return { ...preview, effect };
       }
       let approved = options.yes === true;
       if (!approved) {
