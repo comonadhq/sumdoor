@@ -15,7 +15,7 @@ import {
 } from "../api/confirm";
 import { type EmitAfterCommit, emitCommitted } from "../api/emit-committed";
 import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "../api/errors";
-import type { DoorMeta } from "../api/meta";
+import { canConfirm, type DoorMeta } from "../api/meta";
 import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { requireScope } from "../api/scope";
@@ -68,6 +68,7 @@ export type TriggerAfterCommit = <Id extends TaskId>(
   id: Id,
   payload: TaskPayload<Id>,
   options?: TriggerOptions,
+  order?: "beforeEvents" | "afterEvents",
 ) => void;
 
 type CommitHooks = {
@@ -85,19 +86,24 @@ async function inTransaction<R extends { readonly ok: boolean }>(
 ): Promise<R> {
   const failed: { result?: R } = {};
   const afterCommitCallbacks: AfterCommitCallback[] = [];
+  const requiredDispatches: AfterCommitCallback[] = [];
   const jobTriggers: AfterCommitCallback[] = [];
   const onAfterCommit: OnAfterCommit = (callback) => {
     afterCommitCallbacks.push(callback);
-  };
-  const onJobTrigger: OnAfterCommit = (callback) => {
-    jobTriggers.push(callback);
   };
   const emitAfterCommit: EmitAfterCommit = (envelope, events) => {
     assertEmittable(envelope, events);
     onAfterCommit(() => emitCommitted(database, setup, { envelope, events }));
   };
-  const triggerAfterCommit: TriggerAfterCommit = (id, payload, options) =>
-    jobDispatcherOf(database).triggerAfterCommit(onJobTrigger, id, payload, options);
+  const triggerAfterCommit: TriggerAfterCommit = (id, payload, options, order) => {
+    const queue = order === "beforeEvents" ? requiredDispatches : jobTriggers;
+    jobDispatcherOf(database).triggerAfterCommit(
+      (callback) => queue.push(callback),
+      id,
+      payload,
+      options,
+    );
+  };
   let committed: R;
   try {
     committed = await database.transaction(async (db) => {
@@ -114,6 +120,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
     throw error;
   }
   if (committed.ok) {
+    for (const dispatch of requiredDispatches) await dispatch();
     let firstError: unknown;
     let hasError = false;
     for (const callback of [...afterCommitCallbacks, ...jobTriggers]) {
@@ -133,7 +140,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
 
 export const publicProcedure = t.procedure.use(redactUnhandled);
 
-const asksToConfirm = (meta: DoorMeta | undefined) => meta?.mcp?.confirm === true;
+const asksToConfirm = (meta: DoorMeta | undefined) => canConfirm(meta?.mcp);
 
 // Source: ADR 0006 D6. The token travels beside the input, and no input schema of a Door sees it.
 export const privateProcedure = publicProcedure
@@ -144,6 +151,7 @@ export const privateProcedure = publicProcedure
     const confirmation = asksToConfirm(meta)
       ? openConfirmation({
           procedure: path,
+          conditional: meta?.mcp?.confirm === "conditional",
           principal,
           encryptionKey,
           ...splitConfirmToken(await getRawInput()),

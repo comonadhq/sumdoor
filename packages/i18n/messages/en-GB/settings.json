@@ -110,11 +110,15 @@
     "heading": "General",
     "homeCountryLabel": "Home country",
     "localeLabel": "Formatting locale",
+    "lockedEffect": "{count, plural, one {# locked Transaction keeps its amount.} other {# locked Transactions keep their amounts.}}",
+    "repairEffect": "Recalculate {count, plural, one {# Transaction} other {# Transactions}} in your current Base currency ({to}).",
     "save": "Save changes",
     "saveError": "Could not update profile. Check your values and try again.",
     "saved": "Profile updated.",
     "saving": "Saving...",
-    "timezoneLabel": "Time zone"
+    "switchEffect": "Change your Base currency from {from} to {to} and recalculate {count, plural, one {# Transaction} other {# Transactions}}.",
+    "timezoneLabel": "Time zone",
+    "updatingEffect": "Reports show “Updating…” until the calculation finishes."
   },
   "heading": "Settings",
   "navAria": "Settings sections",

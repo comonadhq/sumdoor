@@ -1,9 +1,12 @@
 import { countries, currencies, spaces, users } from "@sumdoor/db";
+import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import { asc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Transaction } from "../../trpc/context";
+import type { TriggerAfterCommit } from "../../trpc/init";
 import type { DomainEvent } from "../emission";
+import { baseCurrencyRun, baseCurrencySwitchCounts } from "../fx/read-contracts";
 import { accountCount } from "../ledger/read-contracts";
 
 // Source: B05 Contracts › `profile.get` / `profile.update` and › `profile.options`; DZ-77.
@@ -50,9 +53,19 @@ export const PROFILE = z.object({
   space: z.object({
     id: z.guid(),
     baseCurrency: z.string().nullable(),
+    baseCurrencyRun: z
+      .object({
+        id: z.guid(),
+        to: CURRENCY_CODE,
+        status: z.enum(["running", "failed"]),
+        startedAt: z.string(),
+      })
+      .nullable(),
     homeCountry: z.string().nullable(),
   }),
 });
+
+export const SAVED_PROFILE = PROFILE.extend({ baseCurrencyRunId: z.uuid().nullable() });
 
 export type Profile = z.output<typeof PROFILE>;
 
@@ -64,6 +77,10 @@ export const PROFILE_UPDATE = z.strictObject({
   numberFormat: TEXT.optional(),
   homeCountry: COUNTRY_CODE.optional(),
   baseCurrency: CURRENCY_CODE.optional(),
+});
+
+export const PROFILE_REQUEST = PROFILE_UPDATE.extend({
+  dryRun: z.boolean().optional().describe("Preview the effect without saving any field."),
 });
 
 export type ProfileUpdate = z.output<typeof PROFILE_UPDATE>;
@@ -85,11 +102,14 @@ export const PROFILE_OPTIONS = z.object({
 
 export type ProfileOptions = z.output<typeof PROFILE_OPTIONS>;
 
-export type ProfileRefusal = "unknown_country" | "unknown_currency" | "base_currency_locked";
+export type ProfileRefusal = "unknown_country" | "unknown_currency" | "recompute_open";
 
-export type ProfileUpdated =
-  | { readonly ok: true; readonly profile: Profile; readonly events: readonly DomainEvent[] }
-  | { readonly ok: false; readonly refusal: ProfileRefusal };
+type CurrencySwitch = { readonly from: string; readonly to: string };
+type ProfileSave = {
+  readonly before: Profile;
+  readonly changes: ProfileUpdate;
+  readonly recompute: CurrencySwitch | null;
+};
 
 type Owner = { readonly userId: string; readonly spaceId: string };
 
@@ -114,20 +134,21 @@ const profileRows = (db: Transaction, userId: string) =>
 
 type ProfileRow = Awaited<ReturnType<typeof profileRows>>[number];
 
-function profileOf(row: ProfileRow | undefined): Profile {
+async function profileOf(db: Transaction, row: ProfileRow | undefined): Promise<Profile> {
   if (row === undefined) throw new Error("profile: the principal's User has no row it can read");
   const { spaceId, baseCurrency, homeCountry, ...user } = row;
-  return { ...user, space: { id: spaceId, baseCurrency, homeCountry } };
+  const run = await baseCurrencyRun(db, spaceId);
+  return { ...user, space: { id: spaceId, baseCurrency, homeCountry, baseCurrencyRun: run } };
 }
 
 export async function readProfile(db: Transaction, userId: string): Promise<Profile> {
   const [row] = await profileRows(db, userId);
-  return profileOf(row);
+  return profileOf(db, row);
 }
 
 async function lockProfile(db: Transaction, userId: string): Promise<Profile> {
   const [row] = await profileRows(db, userId).for("no key update");
-  return profileOf(row);
+  return profileOf(db, row);
 }
 
 async function isCountry(db: Transaction, code: string): Promise<boolean> {
@@ -146,17 +167,51 @@ async function isCurrency(db: Transaction, code: string): Promise<boolean> {
   return found.length === 1;
 }
 
-async function baseCurrencyRefusal(
+// Source: B12 Contracts › Base currency switch — the Door (DS-171).
+export async function prepareProfileSave(
   db: Transaction,
-  space: Profile["space"],
-  baseCurrency: string,
-): Promise<ProfileRefusal | null> {
-  if (space.baseCurrency === baseCurrency) return null;
-  if (!(await isCurrency(db, baseCurrency))) return "unknown_currency";
-  // A first Account insert holds FOR KEY SHARE on this Space until its transaction ends.
-  await db.select({ id: spaces.id }).from(spaces).where(eq(spaces.id, space.id)).for("update");
-  if ((await accountCount(db, space.id)) > 0) return "base_currency_locked";
-  return null;
+  owner: Owner,
+  input: ProfileUpdate,
+): Promise<{ ok: true; save: ProfileSave } | { ok: false; refusal: ProfileRefusal }> {
+  const { baseCurrency: to, ...other } = input;
+  if (input.homeCountry !== undefined && !(await isCountry(db, input.homeCountry))) {
+    return { ok: false, refusal: "unknown_country" };
+  }
+  if (to !== undefined && !(await isCurrency(db, to))) {
+    return { ok: false, refusal: "unknown_currency" };
+  }
+  const before = await lockProfile(db, owner.userId);
+  const { id, baseCurrency: from, baseCurrencyRun: run } = before.space;
+  const direct = { ok: true, save: { before, changes: input, recompute: null } } as const;
+  if (to === undefined || (from === to && run === null)) return direct;
+  if (from !== to || run?.status === "failed") {
+    // A first Account insert holds FOR KEY SHARE on this Space until its transaction ends.
+    await db.select({ id: spaces.id }).from(spaces).where(eq(spaces.id, id)).for("update");
+  }
+  if ((await accountCount(db, id)) === 0) return direct;
+  if (run?.status === "running") return { ok: false, refusal: "recompute_open" };
+  if (from === null) throw new Error("A Space with an Account needs a Base currency");
+  return { ok: true, save: { before, changes: other, recompute: { from, to } } };
+}
+
+export async function switchEffect(db: Transaction, spaceId: string, { from, to }: CurrencySwitch) {
+  const counts = await baseCurrencySwitchCounts(db, spaceId);
+  const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "settings" });
+  const names = new Intl.DisplayNames(SOURCE_LOCALE, { type: "currency" });
+  const target = names.of(to) ?? to;
+  const effect =
+    from === to
+      ? t("general.repairEffect", { to: target, count: counts.rowsToSnapshot })
+      : t("general.switchEffect", {
+          from: names.of(from) ?? from,
+          to: target,
+          count: counts.rowsToSnapshot,
+        });
+  return [
+    effect,
+    t("general.lockedEffect", { count: counts.rowsLocked }),
+    t("general.updatingEffect"),
+  ].join(" ");
 }
 
 async function stampOnboarded(db: Transaction, owner: Owner): Promise<boolean> {
@@ -200,23 +255,22 @@ function changedFields({ space, ...user }: Profile, input: ProfileUpdate): Profi
 export async function updateProfile(
   db: Transaction,
   owner: Owner,
-  input: ProfileUpdate,
-): Promise<ProfileUpdated> {
-  const { homeCountry, baseCurrency, ...userFields } = input;
-  if (homeCountry !== undefined && !(await isCountry(db, homeCountry))) {
-    return { ok: false, refusal: "unknown_country" };
-  }
-  const before = await lockProfile(db, owner.userId);
-  if (baseCurrency !== undefined) {
-    const refusal = await baseCurrencyRefusal(db, before.space, baseCurrency);
-    if (refusal !== null) return { ok: false, refusal };
-  }
-  const changed = changedFields(before, input);
+  { before, changes, recompute }: ProfileSave,
+  triggerAfterCommit: TriggerAfterCommit,
+) {
+  const { homeCountry, baseCurrency, ...userFields } = changes;
+  const changed = changedFields(before, changes);
   if (!changed.every(isSpaceField)) {
     await db.update(users).set(userFields).where(eq(users.id, owner.userId));
   }
   if (changed.some(isSpaceField)) {
-    await db.update(spaces).set({ homeCountry, baseCurrency }).where(eq(spaces.id, owner.spaceId));
+    await db
+      .update(spaces)
+      .set({
+        homeCountry,
+        baseCurrency: changed.includes("baseCurrency") ? baseCurrency : undefined,
+      })
+      .where(eq(spaces.id, owner.spaceId));
   }
   const onboardedNow = await stampOnboarded(db, owner);
   const profile = await readProfile(db, owner.userId);
@@ -225,14 +279,28 @@ export async function updateProfile(
   const isNamed = (field: ProfileField) =>
     onboardedNow ? isSpaceField(field) : movedTo !== undefined && field === "homeCountry";
   const unnamed = changed.filter((field) => !isNamed(field));
-  const events = [
+  const events: DomainEvent[] = [
     ...(onboardedNow ? [spaceOnboarded(profile)] : []),
     ...(movedTo === undefined
       ? []
       : [homeCountryChanged(owner.spaceId, before.space.homeCountry, movedTo)]),
     ...(unnamed.length > 0 ? [profileUpdated(owner.spaceId, unnamed)] : []),
   ];
-  return { ok: true, profile, events };
+  if (recompute === null) return { profile: { ...profile, baseCurrencyRunId: null }, events };
+
+  const runId = crypto.randomUUID();
+  triggerAfterCommit(
+    "ledger.recompute_base",
+    { runId, spaceId: owner.spaceId, ...recompute },
+    { idempotencyKey: `ledger.recompute_base:${runId}:${recompute.to}` },
+    "beforeEvents",
+  );
+  events.push({
+    event: "profile.base_currency_changed",
+    keyParts: [owner.spaceId, recompute.to],
+    payload: recompute,
+  });
+  return { profile: { ...profile, baseCurrencyRunId: runId }, events };
 }
 
 export async function readProfileOptions(db: Transaction): Promise<ProfileOptions> {
