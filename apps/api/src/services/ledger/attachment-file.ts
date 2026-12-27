@@ -16,7 +16,24 @@ function dimensions(width: number, height: number) {
 }
 
 const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-const PNG_METADATA = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME"]);
+const PNG_CHUNKS = new Set([
+  "IHDR",
+  "PLTE",
+  "IDAT",
+  "IEND",
+  "tRNS",
+  "cHRM",
+  "gAMA",
+  "iCCP",
+  "sBIT",
+  "sRGB",
+  "bKGD",
+  "pHYs",
+  "acTL",
+  "fcTL",
+  "fdAT",
+]);
+const WEBP_CHUNKS = new Set(["VP8X", "ICCP", "ANIM", "ANMF", "ALPH", "VP8 ", "VP8L"]);
 
 function png(bytes: Buffer) {
   const output = Buffer.allocUnsafe(bytes.length);
@@ -43,7 +60,7 @@ function png(bytes: Buffer) {
     )
       return null;
     if (kind === "IDAT" && length > 0) image = true;
-    if (!PNG_METADATA.has(kind)) size += bytes.copy(output, size, at, end);
+    if (PNG_CHUNKS.has(kind)) size += bytes.copy(output, size, at, end);
     if (kind === "IEND")
       return image && !length && end === bytes.length ? output.subarray(0, size) : null;
     at = end;
@@ -87,7 +104,12 @@ function jpeg(bytes: Buffer) {
         return null;
       frame = true;
     }
-    if ((code >= 0xe1 && code <= 0xef) || code === 0xfe) {
+    const plainJfif =
+      code === 0xe0 &&
+      length === 16 &&
+      bytes.toString("latin1", at + 2, at + 7) === "JFIF\0" &&
+      bytes.readUInt16BE(end - 2) === 0;
+    if ((code >= 0xe0 && code <= 0xef && !plainJfif) || code === 0xfe) {
       size += bytes.copy(output, size, start, marker);
       start = end;
     }
@@ -162,7 +184,7 @@ function webpChunks(bytes: Buffer, nested: boolean): Buffer | null {
       output.writeUInt32LE(frame.length + 16, size - 20);
       size += frame.copy(output, size);
       image = true;
-    } else if (kind !== "EXIF" && kind !== "XMP ") {
+    } else if (WEBP_CHUNKS.has(kind)) {
       if (kind === "VP8 " || kind === "VP8L") {
         if (!webpImage(kind, data)) return null;
         image = true;

@@ -65,3 +65,27 @@ test("reject forged headers and oversized dimensions before decoding, including 
   pdf.write("%%EOF", pdf.length - 5);
   expect(checkAttachment(pdf)?.bytes).toBe(pdf);
 });
+
+test.each([
+  ["EXIF", Buffer.from("Exif\0\0GPS_SECRET")],
+  ["JFIF thumbnail", Buffer.concat([jpeg.subarray(6, 18), Buffer.from([1, 1, 1, 2, 3])])],
+  ["JFXX extension", Buffer.from("JFXX\0\x13\x01\x01RGB")],
+] as const)("strips APP0 %s and preserves the original JPEG", (_, payload) => {
+  const marker = Buffer.from([0xff, 0xe0, 0, 0]);
+  marker.writeUInt16BE(payload.length + 2, 2);
+  const tagged = Buffer.concat([jpeg.subarray(0, 20), marker, payload, jpeg.subarray(20)]);
+  expect(checkAttachment(tagged)?.bytes.equals(jpeg)).toBe(true);
+});
+
+test("strips private WebP chunks and restores the original RIFF length", () => {
+  const tagged = Buffer.concat([lossless, Buffer.from("GPS \x04\0\0\0test")]);
+  tagged.writeUInt32LE(tagged.length - 8, 4);
+  expect(checkAttachment(tagged)?.bytes.equals(lossless)).toBe(true);
+});
+
+test("strips private PNG chunks with valid checksums", () => {
+  const chunk = Buffer.from("\0\0\0\x04pRvttest\0\0\0\0");
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
+  const tagged = Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]);
+  expect(checkAttachment(tagged)?.bytes.equals(png)).toBe(true);
+});
