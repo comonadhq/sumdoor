@@ -1,358 +1,124 @@
 {
   "version": 1,
-  "change": "B08/S3 the snapshot of the Daily balances and its two Doors",
-  "base": "4bb77d664f81e2f18777934080415fc69f534dfc",
+  "change": "Part of #570. Serialize the FX history and daily writes across inline and Trigger runs.",
+  "base": "58c89903867becfa5cbd4b5dc13061552958040e",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
+      "path": "apps/api/src/services/fx/__tests__/fx-store.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "apps/api/src/services/fx/__tests__/fx.daily.test.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
+      "path": "apps/api/src/services/fx/__tests__/inline-overlap.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/__tests__/account-doors.test.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
+      "path": "apps/api/src/services/fx/jobs/daily.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/__tests__/balance-doors.test.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
+      "path": "apps/api/src/services/jobs/context.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
+      "path": "apps/api/src/services/jobs/session-lock-queue.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/mcp/resolvers.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/contracts.test.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/seed-daily-balances.test.ts",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
+      "path": "apps/api/src/services/jobs/session-lock.test.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
       "path": "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/valuations.test.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
+      "path": "apps/jobs/src/fx-overlap.test.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "apps/api/src/services/ledger/accounts.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/balances.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.test.ts",
-      "obligation": "B08-S3-EVENT",
-      "modelRefs": ["EachWritingRunIsRecorded"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B08-S3-EVENT",
-      "modelRefs": ["EachWritingRunIsRecorded"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/snapshot-balances-daily.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/seed-daily-balances.ts",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/snapshot-trigger.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/valuations.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B08-S3-TRIGGERS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/accounts.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/snapshot-balances-daily.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/snapshot-balances.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/snapshot-balances.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "apps/jobs/src/tasks/fx/daily.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
       "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
+      "path": "apps/jobs/src/trigger-context.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "formal/b12-fx-rates-history/contract.md",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "formal/b12-fx-rates-history/spec-drift.json",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B08-S3-EVENT",
-      "modelRefs": ["EachWritingRunIsRecorded"]
+      "path": "formal/b12-fx-snapshot/spec-drift.json",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "docs/product/pending/alex-b08-s3-snapshot-balances-doors.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+      "path": "formal/t31-today-clock/spec-drift.json",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "formal/b05-cli/spec-drift.json",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "formal/b07-invariants-seed/spec-drift.json",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "formal/b08-snapshots/Snapshots.cfg",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "formal/b08-snapshots/Snapshots.tla",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "formal/b08-snapshots/contract.md",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "formal/b08-snapshots/spec-drift.json",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/cli/src/cli.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/cli/src/output.ts",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/src/queries/balances.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/src/queries/balances.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B08-S3-EVENT",
-      "modelRefs": ["EachWritingRunIsRecorded"]
-    },
-    {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B08-S3-RUNS",
-      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/ledger/package.json",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/ledger/src/balances.test.ts",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/ledger/src/balances.ts",
-      "obligation": "B08-S3-ROLL",
-      "modelRefs": ["LastWriteIsRolled"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/ledger_seed.test.sql",
-      "obligation": "B08-S3-SEED",
-      "modelRefs": ["LatestDayStays"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B08-S3-DOORS",
-      "modelRefs": ["LastWriteIsRolled"]
+      "path": "packages/db/src/client.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
-      "symbol": "snapshotSpace"
+      "path": "apps/api/src/services/fx/jobs/daily.ts",
+      "symbol": "runFxDaily"
     },
-    "terms": ["Space", "Account", "Daily balance", "Valuation", "Transaction", "Door", "Activity"],
+    "terms": ["FX rate", "Effective date", "Base currency"],
     "invariants": [
       {
-        "name": "OneRunRollsASpace",
-        "modelRef": "OneRunRollsASpace"
+        "name": "LoadReachesEachCurrency",
+        "modelRef": "LoadReachesEachCurrency"
       },
       {
-        "name": "LatestDayStays",
-        "modelRef": "LatestDayStays"
+        "name": "WholeHistoryHasNoGap",
+        "modelRef": "WholeHistoryHasNoGap"
       },
       {
-        "name": "LastWriteIsRolled",
-        "modelRef": "LastWriteIsRolled"
-      },
-      {
-        "name": "EachWritingRunIsRecorded",
-        "modelRef": "EachWritingRunIsRecorded"
+        "name": "NoRateAfterItsDay",
+        "modelRef": "NoRateAfterItsDay"
       }
     ],
     "adrs": [
@@ -362,14 +128,17 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b08-snapshots/spec-drift.json",
+      "matrix": "formal/b12-fx-rates-history/spec-drift.json",
       "criteria": [
-        "B08-S3-ROLL",
-        "B08-S3-RUNS",
-        "B08-S3-EVENT",
-        "B08-S3-TRIGGERS",
-        "B08-S3-DOORS",
-        "B08-S3-SEED"
+        "FX-570-SERIALIZE",
+        "B12-S1-CURRENCY-FRONTIER",
+        "B12-S1-CURRENCY-ISOLATION",
+        "B12-S1-SHORT-HISTORY",
+        "B12-S1-DAY-COMMITS",
+        "B12-S1-CARRY",
+        "B12-S1-RATE-READ",
+        "B12-S1-SEED-RATES",
+        "B12-S1-RUN-DAY"
       ]
     }
   },
@@ -379,179 +148,172 @@
     },
     "objects": [
       {
-        "name": "AccountToRoll",
+        "name": "Publication",
         "link": {
-          "path": "packages/ledger/src/balances.ts",
-          "symbol": "AccountToRoll"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "Publication"
         }
       },
       {
-        "name": "RolledAccount",
+        "name": "RateDay",
         "link": {
-          "path": "packages/ledger/src/balances.ts",
-          "symbol": "RolledAccount"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "RateDay"
         }
       }
     ],
     "arrows": [
       {
-        "name": "rollAccount",
-        "from": "AccountToRoll",
-        "to": "RolledAccount",
+        "name": "rateDaysToWrite",
+        "from": "Publication",
+        "to": "RateDay",
         "link": {
-          "path": "packages/ledger/src/balances.ts",
-          "symbol": "rollAccount"
+          "path": "packages/ledger/src/fx/rate-days.ts",
+          "symbol": "rateDaysToWrite"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on rolled days, Door answers, stored rows and ordered events.",
+    "equality": "Exact structural equality on ordered RateDay arrays and on ten-decimal rate strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "rollAccount, snapshotSpace and the Doors declare no custom composition, functor, or monad."
+        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/balances.test.ts"
+    "typedWitness": "packages/ledger/src/fx/fx.test.ts"
   },
   "abstraction": {
-    "hides": "The lock, the order of the anchors, the end day of a run and the choice of the rows to write, behind snapshotSpace.",
+    "hides": "runFxDaily holds a PostgreSQL session lock from the first backfill read through the last daily write. Each currency and each later date keeps its own commit.",
     "callersKnow": [
-      "A run writes only the rows that change, and it keeps each provider and adjustment row.",
-      "A second run of the Space waits, and then sees the writes of the first.",
-      "A run with an earlier date rolls to the latest day that the Space holds.",
-      "A run that fails stores nothing and names ids and a code only.",
-      "An Account whose amounts leave the safe integers keeps its rows, and the run rolls the others."
+      "Trigger counts each fx.daily run against its own slot and the shared db limit.",
+      "A second writer waits for the first writer to finish before it reads the stored dates.",
+      "The snapshot retry starts after the writer releases the session, including when only some writes succeed."
     ],
-    "deletionTest": "Without snapshotSpace, the task, the seed script and each later Block that rolls a Space state the lock, the end day and the comparison of the rows again.",
+    "deletionTest": "Without the lock, a load can see an empty currency before a short history commits. The load then writes only the latest day. Later runs skip the missing dates between those rows.",
     "alternatives": [
       {
-        "name": "Give the task a concurrencyKey for each Space",
-        "rejectedBecause": "The brief keeps the task unkeyed in the shared db limit, and an inline run has no such key."
+        "name": "Only the Trigger task limit",
+        "rejectedBecause": "An inline run bypasses Trigger and can race another writer."
       },
       {
-        "name": "Delete the days after the date of a late run",
-        "rejectedBecause": "A run that waited behind a later one would remove days that a User already read, until the next run."
+        "name": "One transaction for the run",
+        "rejectedBecause": "A failed currency would roll back the others. The job would hold a transaction during source requests."
+      },
+      {
+        "name": "A lock per write",
+        "rejectedBecause": "A second run could still read an old frontier between the first read and the write."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/snapshot-trigger.ts",
-          "symbol": "triggerSnapshot"
-        },
-        "modelAction": "CommitWrite"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/balances.ts",
-          "symbol": "lockSpaceRoll"
-        },
-        "modelAction": "TakeLock"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
-          "symbol": "snapshotSpace"
-        },
-        "modelAction": "CommitRoll"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
-          "symbol": "SnapshotBalancesError"
-        },
-        "modelAction": "FailRoll"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/snapshot-balances-daily.ts",
-          "symbol": "run"
-        },
-        "modelAction": "StartAgain"
-      },
-      {
-        "concrete": {
           "path": "apps/api/src/services/jobs/context.ts",
-          "symbol": "createRecordedTransaction"
+          "symbol": "jobSessionLock"
         },
-        "modelAction": "EmitEvent"
+        "modelAction": "Acquire"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "backfillHistory"
+        },
+        "modelAction": "BackfillCurrency"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "readStoredSpans"
+        },
+        "modelAction": "ReadFrontiers"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "loadPublications"
+        },
+        "modelAction": "WriteLaterDay"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/fx/jobs/daily.ts",
+          "symbol": "runFxDaily"
+        },
+        "modelAction": "FailRun"
       }
     ],
     "omitted": [
-      "The model holds no amount. The named cases of I7_balance_roll_forward and a pgTAP case hold the figures.",
-      "The model has one Space. The cron test and the query tests hold two.",
-      "The model has no write that rolls back. The control B08-S3-ROLLED-BACK holds it.",
-      "The model has no dispatch that fails after the commit of a write, because CommitWrite always adds a run. The Door then answers 503 with the write stored (DS-215), and the next write or the daily cron rolls the Space.",
-      "The model has no second delivery of one run. The controls B08-S3-IDEMPOTENT and B08-S3-TRIGGER-RUN hold it.",
-      "The Doors, the CLI and the seed run in their own tests. The model does not restate them."
+      "Each model day has a publication for every currency. The ledger tests cover skipped days and the FX tests cover stopped series.",
+      "The model treats a missing file as day 0 and a failed currency as a skipped backfill. A failed load keeps all earlier commits.",
+      "The model checks the shared lock. The task registration test checks both Trigger limits."
     ]
   },
   "model": {
-    "module": "formal/b08-snapshots/Snapshots.tla",
-    "config": "formal/b08-snapshots/Snapshots.cfg",
+    "module": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+    "config": "formal/b12-fx-rates-history/FxRatesHistory.cfg",
     "dependencies": [],
-    "bounds": ["One Space, two run dates, at most three writes and one failed run."],
+    "bounds": [
+      "Two callers can each request any number of runs over three publication days and three currencies. Each request can name a past day. The history may be missing or end on any day up to the requested date."
+    ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "OneRunRollsASpace",
-      "LatestDayStays",
-      "LastWriteIsRolled",
-      "EachWritingRunIsRecorded"
+      "LoadReachesEachCurrency",
+      "WholeHistoryHasNoGap",
+      "NoRateAfterItsDay"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b08-snapshots/Snapshots.tla",
-    "action": "CommitRoll",
-    "original": "  /\\ held' = Later(held, d)",
-    "replacement": "  /\\ held' = d",
-    "defect": "A run with an earlier date moves the latest day that the Space holds back.",
+    "file": "formal/b12-fx-rates-history/FxRatesHistory.tla",
+    "action": "Acquire",
+    "original": "  /\\ \\A other \\in Runs : ~Active(other)\n",
+    "replacement": "",
+    "defect": "Without mutual exclusion, a run with no history reads an empty currency. Another run commits day 1 before the first run writes day 3. Neither run writes day 2.",
     "expect": {
       "kind": "invariant",
-      "name": "LatestDayStays"
+      "name": "WholeHistoryHasNoGap"
     }
   },
   "limits": [
-    "The finite model holds the order of the runs, the latest day and the events. It does not run SQL.",
-    "The pure, query, service, Door, wrapper and pgTAP tests give the implementation evidence."
+    "TLC checks safety for the bounded model. It makes no guarantee about wait times or recovery of gaps that already exist.",
+    "The tests exercise PostgreSQL on the lane stack and the local Trigger SDK. They use synthetic publications and do not run a hosted schedule."
   ]
 }
