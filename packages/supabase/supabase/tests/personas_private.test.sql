@@ -314,6 +314,7 @@ select results_eq(
             ('private.search_transaction_ids(uuid,text,text)', 'authenticated,sumdoor_service'),
             ('private.space_has_active_client(uuid)', 'authenticated'),
             ('private.space_ids_for_user()', 'authenticated'),
+            ('private.spaces_created_activity()', ''),
             ('private.storage_no_truncate()', ''),
             ('private.sync_user_email()', ''),
             ('private.transaction_splits_category_lineage()', ''),

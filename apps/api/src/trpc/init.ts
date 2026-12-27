@@ -6,11 +6,13 @@ import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";
 import type { z } from "zod";
 
+import { type EmitAfterCommit, emitCommitted } from "../api/emit-committed";
 import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "../api/errors";
 import type { DoorMeta } from "../api/meta";
 import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { requireScope } from "../api/scope";
+import { assertEmittable } from "../services/emission";
 import { hasUnauditedWrite, openAuditCount } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
 
@@ -54,11 +56,16 @@ const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) =>
 export type AfterCommitCallback = () => unknown;
 export type OnAfterCommit = (callback: AfterCommitCallback) => void;
 
+type CommitHooks = {
+  readonly onAfterCommit: OnAfterCommit;
+  readonly emitAfterCommit: EmitAfterCommit;
+};
+
 // ADR 0009 D2: tRPC's next() answers { ok: false } instead of throwing, so the rung rolls back.
 async function inTransaction<R extends { readonly ok: boolean }>(
   database: Context["database"],
   setup: SQL,
-  run: (db: Transaction, onAfterCommit: OnAfterCommit) => Promise<R>,
+  run: (db: Transaction, hooks: CommitHooks) => Promise<R>,
   config?: Parameters<Context["database"]["transaction"]>[1],
 ): Promise<R> {
   const failed: { result?: R } = {};
@@ -66,11 +73,15 @@ async function inTransaction<R extends { readonly ok: boolean }>(
   const onAfterCommit: OnAfterCommit = (callback) => {
     afterCommitCallbacks.push(callback);
   };
+  const emitAfterCommit: EmitAfterCommit = (envelope, events) => {
+    assertEmittable(envelope, events);
+    onAfterCommit(() => emitCommitted(database, setup, { envelope, events }));
+  };
   let committed: R;
   try {
     committed = await database.transaction(async (db) => {
       await db.execute(setup);
-      const result = await run(db, onAfterCommit);
+      const result = await run(db, { onAfterCommit, emitAfterCommit });
       if (!result.ok) {
         failed.result = result;
         db.rollback();
@@ -125,13 +136,10 @@ async function requireOnboarded(db: Transaction, principal: SpacePrincipal): Pro
 
 type Rung = { readonly principal: SpacePrincipal; readonly type: string; readonly meta?: DoorMeta };
 
-function onboardedFirst<R>(
-  rung: Rung,
-  run: (db: Transaction, onAfterCommit: OnAfterCommit) => Promise<R>,
-) {
-  return async (db: Transaction, onAfterCommit: OnAfterCommit): Promise<R> => {
+function onboardedFirst<R>(rung: Rung, run: (db: Transaction, hooks: CommitHooks) => Promise<R>) {
+  return async (db: Transaction, hooks: CommitHooks): Promise<R> => {
     if (gatesOnboarding(rung.type, rung.meta)) await requireOnboarded(db, rung.principal);
-    return run(db, onAfterCommit);
+    return run(db, hooks);
   };
 }
 
@@ -146,12 +154,12 @@ function markTransactional<
 }
 
 export const spaceProcedure = markTransactional(
-  privateProcedure.use(({ ctx, meta, type, next }) =>
+  privateProcedure.use(({ ctx, meta, path, type, next }) =>
     inTransaction(
       ctx.database,
       rlsContextStatement(ctx.principal),
-      onboardedFirst({ principal: ctx.principal, type, meta }, (db, onAfterCommit) =>
-        next({ ctx: { db, onAfterCommit, ...NO_POOL } }),
+      onboardedFirst({ principal: ctx.principal, type, meta }, (db, hooks) =>
+        next({ ctx: { db, door: path, ...hooks, ...NO_POOL } }),
       ),
     ),
   ),
@@ -162,7 +170,7 @@ export function rowScoped<Row extends object, WireRow extends object>(
   spaceOf: (service: Transaction, row: Row) => Promise<string | undefined>,
 ) {
   return markTransactional(
-    privateProcedure.input(rowInput).use(async ({ ctx, input, meta, type, next }) => {
+    privateProcedure.input(rowInput).use(async ({ ctx, input, meta, path, type, next }) => {
       const rowSpace = await asService(ctx.database, "read only", (service) =>
         spaceOf(service, input),
       );
@@ -170,8 +178,8 @@ export function rowScoped<Row extends object, WireRow extends object>(
       return inTransaction(
         ctx.database,
         rlsContextStatement(ctx.principal),
-        onboardedFirst({ principal: ctx.principal, type, meta }, (db, onAfterCommit) =>
-          next({ ctx: { db, onAfterCommit, ...NO_POOL } }),
+        onboardedFirst({ principal: ctx.principal, type, meta }, (db, hooks) =>
+          next({ ctx: { db, door: path, ...hooks, ...NO_POOL } }),
         ),
       );
     }),
@@ -189,11 +197,11 @@ export const privilegedProcedure = markTransactional(
       throw doorError({ code: "CAPABILITY_REQUIRED" });
     }
     const accessMode = accessModeOf(type);
-    const runAndVerifyAudit = async (db: Transaction, onAfterCommit: OnAfterCommit) => {
+    const runAndVerifyAudit = async (db: Transaction, hooks: CommitHooks) => {
       if (accessMode === "read write") {
         await openAuditCount(db);
       }
-      const result = await next({ ctx: { db, door: path, onAfterCommit, ...NO_POOL } });
+      const result = await next({ ctx: { db, door: path, ...hooks, ...NO_POOL } });
       if (result.ok && accessMode === "read write" && (await hasUnauditedWrite(db))) {
         throw new Error(`privilegedProcedure ${path}: a write left no audit row`);
       }
@@ -224,7 +232,8 @@ export const internalProcedure = markTransactional(
     const result = await inTransaction(
       ctx.database,
       serviceContextStatement(null),
-      (db, onAfterCommit) => next({ ctx: { db, onAfterCommit, principal: INTERNAL, ...NO_POOL } }),
+      (db, { onAfterCommit }) =>
+        next({ ctx: { db, onAfterCommit, principal: INTERNAL, ...NO_POOL } }),
     );
     return redactFailed(result, {
       requestId: ctx.requestId,
@@ -247,13 +256,13 @@ const capabilityOfGate = new WeakMap<object, PlatformCapability>();
 export function superAdminProcedure(capability: PlatformCapability) {
   const procedure = privateProcedure.use(({ ctx, path, type, next }) => {
     const accessMode = accessModeOf(type);
-    const admitThenAudit = async (db: Transaction, onAfterCommit: OnAfterCommit) => {
+    const admitThenAudit = async (db: Transaction, hooks: CommitHooks) => {
       if (!(await holdsCapability(db, capability))) {
         throw doorError({ code: "CAPABILITY_REQUIRED" });
       }
       await openAuditCount(db);
       const result = await next({
-        ctx: { db, onAfterCommit, capability, door: path, ...NO_POOL },
+        ctx: { db, ...hooks, capability, door: path, ...NO_POOL },
       });
       const mayHaveWritten = result.ok && accessMode === "read write";
       if (mayHaveWritten && (await hasUnauditedWrite(db))) {

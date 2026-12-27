@@ -484,6 +484,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/t33-model-seam/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, S0 (T27) — `services/emission.ts` in `cross-context-via-contracts-only`.**
+> Source: DS-284, #277 and `formal/t27-emission-boundary/contract.md`.
+> `judgeServiceImport` maps one `ServiceImport` to its `ServiceImportVerdict` without I/O effects.
+> `tooling/boundaries.test.ts` is its compiled typed witness.
+> The selected model is `formal/t27-emission-boundary/EmissionBoundary.tla` with `formal/t27-emission-boundary/EmissionBoundary.cfg`, checking `HubImportsOnlyEvents`, `CrossingsAreContracts`, and `BreachesAreReported`.
+> `formal/t27-emission-boundary/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -754,6 +762,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > They preserve `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
 > `formal/stack-encryption-key/StackEncryptionKey.tla`, `formal/stack-encryption-key/StackEncryptionKey.cfg`, and `formal/stack-encryption-key/spec-drift.json` record the finite correspondence and controls.
 > ADR 0005 D6 governs the per-worktree value and stays Proposed. ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 (T27) — `services/emission.ts` in `cross-context-via-contracts-only`.**
+> Source: DS-284, #277 and `formal/t27-emission-boundary/contract.md`.
+> `judgeServiceImport` corresponds to `AdmitImport` and `ReportBreach`, and preserves `HubImportsOnlyEvents`, `CrossingsAreContracts`, and `BreachesAreReported`.
+> `formal/t27-emission-boundary/EmissionBoundary.tla`, `formal/t27-emission-boundary/EmissionBoundary.cfg`, and `formal/t27-emission-boundary/spec-drift.json` record the finite correspondence and controls.
+> `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

@@ -3,6 +3,7 @@ import { asc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Transaction } from "../../trpc/context";
+import type { DomainEvent } from "../emission";
 
 // Source: B05 Contracts › `profile.get` / `profile.update` and › `profile.options`; DZ-77.
 const NO_CURRENCY = "XXX";
@@ -66,6 +67,9 @@ export const PROFILE_UPDATE = z.strictObject({
 
 export type ProfileUpdate = z.output<typeof PROFILE_UPDATE>;
 
+const PROFILE_FIELD = PROFILE_UPDATE.keyof();
+type ProfileField = z.output<typeof PROFILE_FIELD>;
+
 export const PROFILE_OPTIONS = z.object({
   countries: z.array(
     z.object({
@@ -83,7 +87,7 @@ export type ProfileOptions = z.output<typeof PROFILE_OPTIONS>;
 export type ProfileRefusal = "unknown_country" | "unknown_currency" | "base_currency_locked";
 
 export type ProfileUpdated =
-  | { readonly ok: true; readonly profile: Profile }
+  | { readonly ok: true; readonly profile: Profile; readonly events: readonly DomainEvent[] }
   | { readonly ok: false; readonly refusal: ProfileRefusal };
 
 export type LedgerReads = {
@@ -92,8 +96,8 @@ export type LedgerReads = {
 
 type Owner = { readonly userId: string; readonly spaceId: string };
 
-export async function readProfile(db: Transaction, userId: string): Promise<Profile> {
-  const [row] = await db
+const profileRows = (db: Transaction, userId: string) =>
+  db
     .select({
       id: users.id,
       email: users.email,
@@ -110,9 +114,23 @@ export async function readProfile(db: Transaction, userId: string): Promise<Prof
     .from(users)
     .innerJoin(spaces, eq(spaces.ownerId, users.id))
     .where(eq(users.id, userId));
+
+type ProfileRow = Awaited<ReturnType<typeof profileRows>>[number];
+
+function profileOf(row: ProfileRow | undefined): Profile {
   if (row === undefined) throw new Error("profile: the principal's User has no row it can read");
   const { spaceId, baseCurrency, homeCountry, ...user } = row;
   return { ...user, space: { id: spaceId, baseCurrency, homeCountry } };
+}
+
+export async function readProfile(db: Transaction, userId: string): Promise<Profile> {
+  const [row] = await profileRows(db, userId);
+  return profileOf(row);
+}
+
+async function lockProfile(db: Transaction, userId: string): Promise<Profile> {
+  const [row] = await profileRows(db, userId).for("update");
+  return profileOf(row);
 }
 
 async function isCountry(db: Transaction, code: string): Promise<boolean> {
@@ -151,11 +169,42 @@ async function baseCurrencyRefusal(
   return null;
 }
 
-function stampOnboarded(db: Transaction, owner: Owner) {
-  return db.execute(sql`update public.users u set onboarded_at = now()
+async function stampOnboarded(db: Transaction, owner: Owner): Promise<boolean> {
+  const stamped = await db.execute(sql`update public.users u set onboarded_at = now()
     where u.id = ${owner.userId} and u.onboarded_at is null
       and exists (select 1 from public.spaces s where s.id = ${owner.spaceId}
-        and s.home_country is not null and s.base_currency is not null)`);
+        and s.home_country is not null and s.base_currency is not null)
+    returning u.id`);
+  return stamped.length > 0;
+}
+
+function spaceOnboarded({ space }: Profile): DomainEvent {
+  return {
+    event: "space.onboarded",
+    keyParts: [space.id],
+    payload: { homeCountry: space.homeCountry, baseCurrency: space.baseCurrency },
+  };
+}
+
+function homeCountryChanged(spaceId: string, from: string | null, to: string): DomainEvent {
+  return {
+    event: "profile.home_country_changed",
+    keyParts: [spaceId, to],
+    payload: { from, to },
+  };
+}
+
+function profileUpdated(spaceId: string, fields: readonly ProfileField[]): DomainEvent {
+  return { event: "profile.updated", keyParts: [spaceId], payload: { fields } };
+}
+
+const isSpaceField = (field: ProfileField) => field === "homeCountry" || field === "baseCurrency";
+
+function changedFields({ space, ...user }: Profile, input: ProfileUpdate): ProfileField[] {
+  const current = { ...user, homeCountry: space.homeCountry, baseCurrency: space.baseCurrency };
+  return PROFILE_FIELD.options.filter(
+    (field) => input[field] !== undefined && input[field] !== current[field],
+  );
 }
 
 export async function updateProfile(
@@ -172,14 +221,29 @@ export async function updateProfile(
     const refusal = await baseCurrencyRefusal(db, owner, baseCurrency, ledger);
     if (refusal !== null) return { ok: false, refusal };
   }
-  if (Object.values(userFields).some((value) => value !== undefined)) {
+  const before = await lockProfile(db, owner.userId);
+  const changed = changedFields(before, input);
+  if (!changed.every(isSpaceField)) {
     await db.update(users).set(userFields).where(eq(users.id, owner.userId));
   }
-  if (homeCountry !== undefined || baseCurrency !== undefined) {
+  if (changed.some(isSpaceField)) {
     await db.update(spaces).set({ homeCountry, baseCurrency }).where(eq(spaces.id, owner.spaceId));
   }
-  await stampOnboarded(db, owner);
-  return { ok: true, profile: await readProfile(db, owner.userId) };
+  const onboardedNow = await stampOnboarded(db, owner);
+  const profile = await readProfile(db, owner.userId);
+  const movedTo =
+    before.onboardedAt !== null && changed.includes("homeCountry") ? homeCountry : undefined;
+  const isNamed = (field: ProfileField) =>
+    onboardedNow ? isSpaceField(field) : movedTo !== undefined && field === "homeCountry";
+  const unnamed = changed.filter((field) => !isNamed(field));
+  const events = [
+    ...(onboardedNow ? [spaceOnboarded(profile)] : []),
+    ...(movedTo === undefined
+      ? []
+      : [homeCountryChanged(owner.spaceId, before.space.homeCountry, movedTo)]),
+    ...(unnamed.length > 0 ? [profileUpdated(owner.spaceId, unnamed)] : []),
+  ];
+  return { ok: true, profile, events };
 }
 
 export async function readProfileOptions(db: Transaction): Promise<ProfileOptions> {

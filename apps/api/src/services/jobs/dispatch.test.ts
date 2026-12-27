@@ -21,6 +21,7 @@ import {
 import {
   type AmbientJobContext,
   createGuardedExplicitContext,
+  createRecordedTransaction,
   type ExplicitJobContext,
   ExplicitTransactionCallApiError,
   ExplicitTransactionChildWaitError,
@@ -305,6 +306,7 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
     const caller = createCallerFactory(probeRouter)({
       database,
       requestId: "req-after-commit-isolation",
+      entryDoor: "trpc",
       principal: null,
       internalKeyPresented: "secret-internal-key",
       internalApiKey: "secret-internal-key",
@@ -894,7 +896,10 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
       });
 
       const ctx = createGuardedExplicitContext<Transaction>({
-        runTransaction: (work) => jobsPool.transaction(work),
+        runTransaction: createRecordedTransaction({
+          correlationId: "t30-trigger-lock-control",
+          transact: (work) => jobsPool.transaction(work),
+        }),
         callApi: async () => {
           if (inPhase2) callApiCountDuringPhase2 += 1;
           events.push("callApi:readFile");

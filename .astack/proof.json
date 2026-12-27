@@ -1,164 +1,279 @@
 {
   "version": 1,
-  "change": "S0 T33 model seam package, model-ids gate and AI SDK pin",
-  "base": "edecb7a669363b080ebc6851dc9d99d13b030c6f",
+  "change": "S0 (T27) Event wiring to emit() and the emission hub of the cross-context boundary gate",
+  "base": "a1214cc99fad7a0528af88d5ad95bf0374d5cf4a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
-      "path": "formal/t33-model-seam/*",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+      "path": "formal/t27-emission-boundary/*",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
-      "path": "packages/llm/package.json",
-      "obligation": "T33-ROOT-PURE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+      "path": "docs/product/blocks/B07.md",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
-      "path": "packages/llm/tsconfig.json",
-      "obligation": "T33-ROOT-PURE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/index.ts",
-      "obligation": "T33-ROOT-PURE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/purity.test.ts",
-      "obligation": "T33-ROOT-PURE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/request.ts",
-      "obligation": "T33-REQUEST-ANONYMOUS",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/fake.ts",
-      "obligation": "T33-FAKE-REPLAY",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/fake.test.ts",
-      "obligation": "T33-FAKE-REPLAY",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/provider.ts",
-      "obligation": "T33-REFUSALS",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/gateway.ts",
-      "obligation": "T33-REFUSALS",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/gateway.test.ts",
-      "obligation": "T33-REFUSALS",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/gateway-options.ts",
-      "obligation": "T33-ZERO-RETENTION",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "packages/llm/src/gateway-options.test.ts",
-      "obligation": "T33-ZERO-RETENTION",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "tooling/model-ids.ts",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "tooling/model-ids.test.ts",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "tooling/gates.test.ts",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "T33-ROOT-PURE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
-    },
-    {
-      "path": "NOTICE.md",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+      "path": "apps/api/src/services/emission.ts",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
       "path": "docs/product/domain/context-map.md",
-      "obligation": "T33-ROOT-PURE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
-      "path": "docs/product/pending/alex-s0-t33-model-seam-evals.md",
-      "obligation": "T33-GATE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+      "path": "docs/product/pending/alex-s0-t27-wire-emit.md",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "T33-ROOT-PURE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "T27-EMISSION-HUB",
+      "modelRefs": ["HubImportsOnlyEvents", "CrossingsAreContracts", "BreachesAreReported"]
     },
     {
-      "path": "tooling/ci/lint-parity.test.ts",
-      "obligation": "T33-ROOT-PURE",
-      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+      "path": "apps/api/src/__tests__/activity-wiring.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/__tests__/harness.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/__tests__/ladder.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/__tests__/profile.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/api/after-mutation.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/api/emit-committed.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/mcp/server.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/rest/routers/oauth.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/rest/v1.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/api-keys.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/events.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/events.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/oauth.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/profile.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/context.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatch.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatch.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/run-events.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/services/platform/audit.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/context.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/developer.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/profile.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/fx/daily.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "docs/product/domain/events.md",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "docs/product/programme.md",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/cli/src/http.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261224190000_space_created_activity.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/92_space_created.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/realtime.test.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/spaces.test.sql",
+      "obligation": "T27-EVENT-WIRING",
+      "modelRefs": ["HubImportsOnlyEvents"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Notifications and audit",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/model-ids.ts",
-      "symbol": "checkModelIds"
+      "path": "tooling/boundaries.test.ts",
+      "symbol": "judgeServiceImport"
     },
-    "terms": ["Gate run", "Zero data retention", "Extraction"],
+    "terms": ["Space", "Door", "Activity"],
     "invariants": [
       {
-        "name": "SentWithZeroRetention",
-        "modelRef": "SentWithZeroRetention"
+        "name": "HubImportsOnlyEvents",
+        "modelRef": "HubImportsOnlyEvents"
       },
       {
-        "name": "UnconfiguredSendsNothing",
-        "modelRef": "UnconfiguredSendsNothing"
+        "name": "CrossingsAreContracts",
+        "modelRef": "CrossingsAreContracts"
       },
       {
-        "name": "AnswerMeetsSchema",
-        "modelRef": "AnswerMeetsSchema"
+        "name": "BreachesAreReported",
+        "modelRef": "BreachesAreReported"
       }
     ],
     "adrs": [
@@ -168,15 +283,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/t33-model-seam/spec-drift.json",
-      "criteria": [
-        "T33-FAKE-REPLAY",
-        "T33-REQUEST-ANONYMOUS",
-        "T33-ZERO-RETENTION",
-        "T33-REFUSALS",
-        "T33-ROOT-PURE",
-        "T33-GATE"
-      ]
+      "matrix": "formal/t27-emission-boundary/spec-drift.json",
+      "criteria": ["T27-EMISSION-HUB", "T27-EVENT-WIRING"]
     }
   },
   "category": {
@@ -185,179 +293,148 @@
     },
     "objects": [
       {
-        "name": "Source",
+        "name": "ServiceImport",
         "link": {
-          "path": "tooling/model-ids.ts",
-          "symbol": "Source"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "ServiceImport"
         }
       },
       {
-        "name": "ModelIdsReport",
+        "name": "ServiceImportVerdict",
         "link": {
-          "path": "tooling/model-ids.ts",
-          "symbol": "ModelIdsReport"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "ServiceImportVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkModelIds",
-        "from": "Source",
-        "to": "ModelIdsReport",
+        "name": "judgeServiceImport",
+        "from": "ServiceImport",
+        "to": "ServiceImportVerdict",
         "link": {
-          "path": "tooling/model-ids.ts",
-          "symbol": "checkModelIds"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on the ordered problems and calls of ModelIdsReport, and on the Extraction that each provider gives.",
+    "equality": "Exact structural equality on ServiceImportVerdict values, ordered crossings and ordered breach messages.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "checkModelIds is one pure function. It declares no composition, functor or monad."
+        "reason": "judgeServiceImport declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/model-ids.test.ts"
+    "typedWitness": "tooling/boundaries.test.ts"
   },
   "abstraction": {
-    "hides": "The SDK call, its error classes and its key lookup behind ExtractionProvider, and the reading of imports, call sites and model ids behind checkModelIds.",
+    "hides": "Import-form parsing, path resolution, the map from a service directory to its context and the admission of the emission hub, behind judgeServiceImport.",
     "callersKnow": [
-      "extract gives a parsed answer, or one refusal of invalid_answer, no_golden and unavailable.",
-      "fakeProvider answers only a request that equals the request of a golden.",
-      "Each generate, stream or agent call writes providerOptions from gatewayOptions() in the call itself."
+      "services/emission.ts imports only the events.ts of a mapped context, by a relative path.",
+      "A mapped context can import services/emission.ts. It reaches another context only through read-contracts.ts, events.ts or that hub.",
+      "A context that adds an events.ts in a new directory adds the directory to SERVICE_DIRECTORY_CONTEXTS and the import to services/emission.ts."
     ],
-    "deletionTest": "Without gatewayProvider each caller maps the SDK errors and can read a key from the environment. Without checkModelIds a new call can send data with no zero data retention, and no gate turns red.",
+    "deletionTest": "Without the hub branch of judgeServiceImport, the rule is red on services/emission.ts and on each context that emits through it.",
     "alternatives": [
       {
-        "name": "Add the eval leg with evalite",
-        "rejectedBecause": "The stable version does not run on Bun, and the licenses leg refuses both versions, because neither declares a licence (DS-290)."
+        "name": "Put emission.ts outside the contexts, as services/jobs is",
+        "rejectedBecause": "The hub could then import a service file or the read-contracts.ts of each context with no report."
       },
       {
-        "name": "Wait for the model-ids leg of B03/S2",
-        "rejectedBecause": "DZ-100 defers B03/S2, and B11/S2 needs the refusals of DS-179 before its first model call."
-      },
-      {
-        "name": "Follow variables to find the options of a call",
-        "rejectedBecause": "A reassigned or spread variable can drop the gateway key, so the gate accepts only options that the call itself writes."
+        "name": "Test the hub after the branches that admit services/jobs and files outside services",
+        "rejectedBecause": "Those branches return first, so the hub could import services/jobs or a router with no report."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/model-ids.ts",
-          "symbol": "checkModelIds"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
         },
-        "modelAction": "RefuseCallSite"
+        "modelAction": "AdmitImport"
       },
       {
         "concrete": {
-          "path": "packages/llm/src/gateway.ts",
-          "symbol": "gatewayModel"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
         },
-        "modelAction": "RefuseUnconfigured"
-      },
-      {
-        "concrete": {
-          "path": "packages/llm/src/gateway.ts",
-          "symbol": "gatewayProvider"
-        },
-        "modelAction": "Send"
-      },
-      {
-        "concrete": {
-          "path": "packages/llm/src/gateway.ts",
-          "symbol": "gatewayProvider"
-        },
-        "modelAction": "GiveAnswer"
-      },
-      {
-        "concrete": {
-          "path": "packages/llm/src/gateway.ts",
-          "symbol": "gatewayProvider"
-        },
-        "modelAction": "RefuseAnswer"
-      },
-      {
-        "concrete": {
-          "path": "packages/llm/src/gateway.ts",
-          "symbol": "gatewayProvider"
-        },
-        "modelAction": "RefuseError"
+        "modelAction": "ReportBreach"
       }
     ],
     "omitted": [
-      "The model holds no golden. fake.test.ts proves the replay and the no_golden refusal.",
-      "The model holds one request. The retries of the SDK repeat the same request with the same options.",
-      "The gate does not evaluate a model id that code joins from parts.",
-      "The gate reads one file at a time. It does not see agent options that come through a variable into a file with no agent import and no providerOptions."
+      "The model does not hold the emission order of DS-281 and DS-282. The tests of T27-EVENT-WIRING hold it.",
+      "An import that reaches another context through a module outside apps/api/src/services is not followed.",
+      "The rule judges the imports of services/emission.ts and not the code that the file defines."
     ]
   },
   "model": {
-    "module": "formal/t33-model-seam/ModelSeam.tla",
-    "config": "formal/t33-model-seam/ModelSeam.cfg",
+    "module": "formal/t27-emission-boundary/EmissionBoundary.tla",
+    "config": "formal/t27-emission-boundary/EmissionBoundary.cfg",
     "dependencies": [],
-    "bounds": ["One call, two settings, two kinds of options and three kinds of reply."],
+    "bounds": [
+      "Two mapped contexts, the hub, services/jobs, one unmapped directory, one external target, three target modules and at most two judged imports."
+    ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "SentWithZeroRetention",
-      "UnconfiguredSendsNothing",
-      "AnswerMeetsSchema"
+      "HubImportsOnlyEvents",
+      "CrossingsAreContracts",
+      "BreachesAreReported"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/t33-model-seam/ModelSeam.tla",
-    "action": "Send",
-    "original": "  /\\ seamOptions\n",
-    "replacement": "",
-    "defect": "A call without gatewayOptions() is sent, so the model provider can keep its content.",
+    "file": "formal/t27-emission-boundary/EmissionBoundary.tla",
+    "action": "AdmitImport",
+    "original": "  /\\ Admissible(e)",
+    "replacement": "  /\\ (Admissible(e) \\/ e.to \\in {\"jobs\", \"external\"})",
+    "defect": "An early return for services/jobs and for files outside services admits those imports before the hub check runs.",
     "expect": {
       "kind": "invariant",
-      "name": "SentWithZeroRetention"
+      "name": "HubImportsOnlyEvents"
     }
   },
   "limits": [
-    "The finite model checks the order of the gate, the settings, the send and the refusals. It does not run TypeScript or the SDK.",
-    "gateway.test.ts reads the request that the SDK writes through an injected fetch. No test calls the Gateway.",
-    "The account-wide ZDR setting is T7's and stays outside this proof."
+    "The finite model checks the admission rule. It does not parse TypeScript and does not run SQL.",
+    "tooling/boundaries.test.ts gives the implementation evidence of the rule. The API and job tests give the evidence of the event wiring, and those that use Postgres run in CI.",
+    "docs/product/blocks/B07.md changes only the merge date of the B07/S8 row, which the ledger leg needs once #545 is in the history."
   ]
 }
