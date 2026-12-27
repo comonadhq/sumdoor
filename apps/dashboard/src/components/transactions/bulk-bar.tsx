@@ -53,6 +53,7 @@ type BulkDoorErrorData = {
   readonly code?: string;
   readonly reason?: string;
   readonly confirmToken?: string;
+  readonly httpStatus?: number;
 };
 
 export type BulkSelectionBinding = {
@@ -163,7 +164,7 @@ export function classifyBulkError(error: unknown): ClassifiedBulkError {
       persistWhenSelectionEmpty: true,
     };
   }
-  if (data.code === "INTERNAL") {
+  if (data.httpStatus !== undefined && data.httpStatus >= 500) {
     return {
       messageKey: "errorGeneric",
       refreshReads: true,
@@ -242,7 +243,9 @@ function readDoorErrorData(error: unknown): BulkDoorErrorData | null {
   const reason = "reason" in data && typeof data.reason === "string" ? data.reason : undefined;
   const confirmToken =
     "confirmToken" in data && typeof data.confirmToken === "string" ? data.confirmToken : undefined;
-  return { code, reason, confirmToken };
+  const httpStatus =
+    "httpStatus" in data && typeof data.httpStatus === "number" ? data.httpStatus : undefined;
+  return { code, reason, confirmToken, httpStatus };
 }
 
 function BulkPlaceSlot({
