@@ -21,6 +21,7 @@ async function ratesInto(
   codes: ReadonlySet<string>,
   date: string,
 ): Promise<ReadonlyMap<string, DatedRate | null>> {
+  if (baseCurrency === NO_CURRENCY) return new Map();
   const rates = new Map<string, DatedRate | null>([
     [baseCurrency, { rate: RATE_INTO_ITSELF, rateDate: date }],
     [NO_CURRENCY, null],
