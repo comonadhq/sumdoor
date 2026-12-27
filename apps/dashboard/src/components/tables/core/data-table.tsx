@@ -18,6 +18,7 @@ import {
   type ColumnDef,
   flexRender,
   getCoreRowModel,
+  type OnChangeFn,
   type RowSelectionState,
   useReactTable,
 } from "@tanstack/react-table";
@@ -41,6 +42,7 @@ import { type DataTableBulkAction, type DataTableEmptyConfig, extractColumnMeta 
 
 export const DATA_TABLE_ROW_HEIGHT_PX = 45;
 const DEFAULT_VIEWPORT_HEIGHT_PX = 540;
+const EMPTY_ROW_SELECTION: RowSelectionState = {};
 const SKELETON_ROW_KEYS = [
   "skeleton-1",
   "skeleton-2",
@@ -68,6 +70,9 @@ export interface DataTableProps<TData> {
   readonly bulkActions?: readonly DataTableBulkAction<TData>[];
   readonly viewportHeightPx?: number;
   readonly enableRowSelection?: boolean;
+  readonly selectionDisabled?: boolean;
+  readonly rowSelection?: RowSelectionState;
+  readonly onRowSelectionChange?: OnChangeFn<RowSelectionState>;
 }
 
 export function DataTable<TData>({
@@ -86,6 +91,9 @@ export function DataTable<TData>({
   bulkActions = [],
   viewportHeightPx = DEFAULT_VIEWPORT_HEIGHT_PX,
   enableRowSelection = true,
+  selectionDisabled = false,
+  rowSelection,
+  onRowSelectionChange,
 }: DataTableProps<TData>) {
   const t = useTranslations("ui");
   const tableRootRef = useRef<HTMLDivElement | null>(null);
@@ -98,7 +106,7 @@ export function DataTable<TData>({
   const resizingRef = useRef(false);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const resizeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [internalRowSelection, setInternalRowSelection] = useState<RowSelectionState>({});
   const [stickyActive, setStickyActive] = useState(true);
 
   useEffect(() => {
@@ -153,6 +161,7 @@ export function DataTable<TData>({
       header: ({ table }) => (
         <div className="flex items-center justify-center">
           <Checkbox
+            disabled={selectionDisabled}
             checked={
               table.getIsAllRowsSelected()
                 ? true
@@ -168,6 +177,7 @@ export function DataTable<TData>({
       cell: ({ row }) => (
         <div className="flex items-center justify-center">
           <Checkbox
+            disabled={selectionDisabled}
             checked={row.getIsSelected()}
             onCheckedChange={(checked) => row.toggleSelected(checked === true)}
             aria-label={t("table.selectRowAria", { row: row.id })}
@@ -176,9 +186,25 @@ export function DataTable<TData>({
       ),
     };
     return [selectColumn, ...columns];
-  }, [columns, defaults.defaultWidths.select, defaults.minWidths.select, enableRowSelection, t]);
+  }, [
+    columns,
+    defaults.defaultWidths.select,
+    defaults.minWidths.select,
+    enableRowSelection,
+    selectionDisabled,
+    t,
+  ]);
 
   const tableData = useMemo(() => [...data], [data]);
+  const selectionActive = enableRowSelection && !selectionDisabled;
+  const visibleRowIds = useMemo(() => new Set(tableData.map(getRowId)), [tableData, getRowId]);
+  const rawSelection = rowSelection ?? internalRowSelection;
+  const effectiveRowSelection = useMemo(() => {
+    const selected = Object.entries(rawSelection).filter(
+      ([id, checked]) => checked === true && visibleRowIds.has(id),
+    );
+    return selected.length === 0 ? EMPTY_ROW_SELECTION : Object.fromEntries(selected);
+  }, [rawSelection, visibleRowIds]);
 
   const table = useReactTable({
     data: tableData,
@@ -188,13 +214,17 @@ export function DataTable<TData>({
       columnVisibility,
       columnSizing,
       columnOrder,
-      rowSelection,
+      rowSelection: selectionActive ? effectiveRowSelection : EMPTY_ROW_SELECTION,
     },
     onColumnVisibilityChange: setColumnVisibility,
     onColumnSizingChange: setColumnSizing,
     onColumnOrderChange: setColumnOrder,
-    onRowSelectionChange: setRowSelection,
-    enableRowSelection,
+    onRowSelectionChange: (update) => {
+      if (!selectionActive) return;
+      if (rowSelection === undefined) setInternalRowSelection(update);
+      onRowSelectionChange?.(update);
+    },
+    enableRowSelection: selectionActive,
     getCoreRowModel: getCoreRowModel(),
   });
 
@@ -714,7 +744,7 @@ export function DataTable<TData>({
         <section
           aria-label={t("table.bulkBarAria")}
           data-slot="table-bulk-bar"
-          className="fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-md border border-border bg-card px-4 py-2 text-sm text-foreground"
+          className="fixed bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-md border border-border bg-card px-4 py-2 text-sm text-foreground"
         >
           <span data-slot="table-bulk-count" className="font-medium tabular-nums">
             {t("table.selectedCount", { count: selectedRows.length })}
