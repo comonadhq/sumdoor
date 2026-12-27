@@ -119,7 +119,21 @@ export async function attachTransaction(
       kind,
     });
     if (!created) throw new Error("missing locked Transaction");
-    onAfterCommit(() => storage.remove(uploadPath));
+    onAfterCommit(async () => {
+      try {
+        await storage.remove(uploadPath);
+      } catch {
+        console.error(
+          JSON.stringify({
+            level: "error",
+            event: "attachment_upload_cleanup_failed",
+            spaceId,
+            transactionId,
+            attachmentId,
+          }),
+        );
+      }
+    });
     return { ok: true as const, events: created.events, result: { transactionId, attachmentId } };
   } catch (error) {
     await storage.remove(path);

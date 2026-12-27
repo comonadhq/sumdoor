@@ -362,3 +362,56 @@ test("[control:B09-S5-FILES] each Door can attach and confirm removal", async ()
     expect(await readAll()).toEqual(initial);
   }
 }, 30000);
+
+test("[control:B09-S5-CLEANUP] upload cleanup failure preserves the committed Attachment and reports only ids", async () => {
+  const initial = await readAll();
+  const path = await upload(png);
+  const original = globalThis.fetch;
+  const errors = spyOn(console, "error").mockImplementation(() => {});
+  const cleanupFailure = async (...[input, init]: Parameters<typeof fetch>) => {
+    if (init?.method === "DELETE" && String(input).endsWith(`/vault/${path}`))
+      return new Response(null, { status: 503 });
+    return original(input, init);
+  };
+  const storage = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(cleanupFailure, { preconnect: original.preconnect }),
+  );
+  const attempt = async () => {
+    try {
+      return { reply: await attach(path), reports: [...errors.mock.calls] };
+    } finally {
+      storage.mockRestore();
+      errors.mockRestore();
+    }
+  };
+  const { reply, reports } = await attempt();
+  const files = await readAll();
+  const added = files.find((file) => !initial.some((before) => file.id === before.id));
+  if (!added) throw new Error("missing committed Attachment");
+  paths.add(added.path);
+  try {
+    expect(await exists(path)).toBe(true);
+    expect(await exists(added.path, owner)).toBe(true);
+    expect(reply).toMatchObject({ ok: true, data: { transactionId, attachmentId: added.id } });
+    expect(reports).toEqual([
+      [
+        JSON.stringify({
+          level: "error",
+          event: "attachment_upload_cleanup_failed",
+          spaceId,
+          transactionId,
+          attachmentId: added.id,
+        }),
+      ],
+    ]);
+  } finally {
+    dataOf(
+      await doors.confirmed("rest", {
+        procedure: "transactions.detach",
+        bearer,
+        input: { id: transactionId, attachmentId: added.id },
+        requestId: requestId(),
+      }),
+    );
+  }
+}, 30000);
