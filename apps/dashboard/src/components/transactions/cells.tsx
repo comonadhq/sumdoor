@@ -83,8 +83,10 @@ export function SignedMoney({
   trailingDigits,
   muted = false,
   prominent = false,
+  unicodeMinus = false,
 }: {
   readonly prominent?: boolean;
+  readonly unicodeMinus?: boolean;
   readonly figure: TransactionFigure;
   readonly format: MoneyFormat;
   readonly trailingDigits?: number;
@@ -109,6 +111,7 @@ export function SignedMoney({
       amountMinor={amountMinor}
       currency={format.currencyOf(currency)}
       locale={format.locale}
+      unicodeMinus={unicodeMinus}
       signedLabel={({ amount, sign }) =>
         t("ui.amount.signed", { amount, sign: sign === "minus" ? "minus" : "none" })
       }

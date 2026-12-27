@@ -3614,6 +3614,9 @@ test.describe("B09/S5", { tag: "@lane:a" }, () => {
     await amounts.last().fill("-12.00");
     await expect(save).toBeDisabled();
     await expect(editor).toContainText("Difference");
+    const figures = editor.locator('[data-slot="amount"]');
+    await expect(figures.locator('[aria-hidden="true"]')).toHaveText(["−£48.00", "−£4.00"]);
+    await expect(figures.locator(".sr-only")).toHaveText(["minus £48.00", "minus £4.00"]);
     await captureNamed(page, "transactions--state-split_unbalanced");
     await amounts.last().fill("0");
     await expect(save).toBeDisabled();
@@ -3657,7 +3660,7 @@ test.describe("B09/S5", { tag: "@lane:a" }, () => {
       mimeType: "application/pdf",
       buffer: Buffer.from("%PDF-1.7\nReceipt\n%%EOF\n"),
     });
-    const download = panel.getByRole("link", { name: "Open Receipt 1" });
+    const download = panel.getByRole("link", { name: "Open receipt 1" });
     await expect(download).toHaveAttribute(
       "href",
       /\/storage\/v1\/object\/sign\/vault\/.+\/attachments\/.+\.pdf\?token=/,

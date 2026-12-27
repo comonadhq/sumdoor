@@ -13,6 +13,7 @@ import { useTRPC } from "../../trpc/client";
 import { minorFromInput } from "../accounts/amount-input";
 import { Field } from "../accounts/field";
 import { type MoneyFormat, useMoneyFormat } from "../accounts/use-money-format";
+import { SignedMoney } from "./cells";
 import type { TransactionDetail } from "./door-types";
 import { DraftCategory } from "./draft-category";
 
@@ -26,6 +27,28 @@ type Line = {
 
 function draftLine(amount = "", categoryId: string | null = null, note = ""): Line {
   return { id: crypto.randomUUID(), amount, categoryId, note };
+}
+
+export function SplitAmount({
+  amountMinor,
+  currency,
+  format,
+  difference = false,
+}: {
+  readonly amountMinor: number;
+  readonly currency: string;
+  readonly format: MoneyFormat;
+  readonly difference?: boolean;
+}) {
+  const t = useTranslations("ledger.transactions.splits");
+  const amount = (
+    <SignedMoney
+      figure={{ state: "ready", data: { amountMinor, currency } }}
+      format={format}
+      unicodeMinus
+    />
+  );
+  return difference ? t.rich("difference", { amount: () => amount }) : amount;
 }
 
 function SplitForm({
@@ -89,9 +112,7 @@ function SplitForm({
       <legend className="sr-only">{t("title")}</legend>
       <div className="flex items-center justify-between gap-2">
         <span>{t("total")}</span>
-        <span className="font-mono tabular-nums">
-          {amountText(total)} {currency}
-        </span>
+        <SplitAmount amountMinor={total} currency={currency} format={format} />
       </div>
       {draft.map((line, index) => {
         const number = index + 1;
@@ -145,10 +166,12 @@ function SplitForm({
             <StatusChip word={t("balanced")} variant="positive" />
           ) : valid && Number.isSafeInteger(Number(difference)) ? (
             <span className="text-sm">
-              {t("difference")}{" "}
-              <span className="font-mono tabular-nums">
-                {amountText(Number(difference))} {currency}
-              </span>
+              <SplitAmount
+                amountMinor={Number(difference)}
+                currency={currency}
+                format={format}
+                difference
+              />
             </span>
           ) : (
             t("invalid")

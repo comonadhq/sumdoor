@@ -38,20 +38,19 @@ function AttachmentLink({ file, index }: { readonly file: Attachment; readonly i
     refetchInterval: SIGNED_SECONDS * 500,
     retry: false,
   });
-  const kind = { receipt: t("receipt"), invoice: t("invoice"), statement: t("statement") }[
-    file.kind
-  ];
+  const values = { kind: file.kind, index };
+  const name = t("name", values);
   if (link.isError) return <span>{t("unavailable")}</span>;
-  if (!link.data) return <span>{kind}</span>;
+  if (!link.data) return <span>{name}</span>;
   return (
     <a
       className={cn("underline underline-offset-4", focusRing)}
       href={link.data}
       target="_blank"
       rel="noreferrer"
-      aria-label={t("open", { kind, index })}
+      aria-label={t("open", values)}
     >
-      {kind} {index}
+      {name}
     </a>
   );
 }

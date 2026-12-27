@@ -4,6 +4,7 @@ export interface MoneyFormat {
   amountMinor: number;
   currency: { code: string; exponent: number };
   locale: string;
+  unicodeMinus?: boolean;
   sign?: "exceptZero" | "negative" | "never";
 }
 
@@ -18,7 +19,7 @@ function shownSign({
   return sign === "negative" ? "unsigned" : "plus";
 }
 
-export function formatAmount({ amountMinor, currency, locale, sign }: MoneyFormat) {
+export function formatAmount({ amountMinor, currency, locale, sign, unicodeMinus }: MoneyFormat) {
   if (!Number.isSafeInteger(amountMinor)) throw new RangeError("Amount must be a safe integer");
   if (!Number.isInteger(currency.exponent) || currency.exponent < 0 || currency.exponent > 18) {
     throw new RangeError("Currency exponent must be an integer from 0 to 18");
@@ -39,9 +40,11 @@ export function formatAmount({ amountMinor, currency, locale, sign }: MoneyForma
     useGrouping: false,
     minimumIntegerDigits: Math.max(1, currency.exponent),
   }).format(remainder);
-  const parts = formatter
-    .formatToParts(whole === 0n && minor < 0n ? -0 : whole)
-    .map((part) => (part.type === "fraction" ? { ...part, value: fraction } : part));
+  const parts = formatter.formatToParts(whole === 0n && minor < 0n ? -0 : whole).map((part) => {
+    if (part.type === "fraction") return { ...part, value: fraction };
+    if (unicodeMinus && part.type === "minusSign") return { ...part, value: "−" };
+    return part;
+  });
   return {
     text: parts.map((part) => part.value).join(""),
     unsigned: parts

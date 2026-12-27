@@ -7,7 +7,7 @@ if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no th
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { createTRPCClient } from "@trpc/client";
-import { NextIntlClientProvider } from "next-intl";
+import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createLoader } from "nuqs/server";
 import type { ReactNode, SetStateAction } from "react";
@@ -40,6 +40,7 @@ import {
 } from "./bulk-bar";
 import type { Transaction, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
+import { SplitAmount } from "./split-editor";
 import { SheetSection } from "./transaction-sheet";
 import {
   type PreviewRow,
@@ -938,4 +939,29 @@ describe("client-side Tag name validation", () => {
       persistAfterRefresh: false,
     });
   });
+});
+
+test("[control:B09-S5-MONEY] the Split difference has a signed, grouped amount and a spoken sign", () => {
+  const html = renderToStaticMarkup(
+    inCatalogue(<SplitAmount amountMinor={-123456} currency="GBP" format={FORMAT} difference />),
+  );
+  expect(html).toContain("Difference ");
+  expect(html).toContain('aria-hidden="true">−£1,234.56');
+  expect(html).toContain("minus £1,234.56");
+});
+
+test("[control:B09-S5-COPY] the file name and action use the kind identifier", () => {
+  function Files() {
+    const t = useTranslations("ledger.transactions.files");
+    return ["receipt", "invoice", "statement", "unknown"].map((kind, i) => (
+      <span key={kind} aria-label={t("open", { kind, index: i + 1 })}>
+        {t("name", { kind, index: i + 1 })}
+      </span>
+    ));
+  }
+  const html = renderToStaticMarkup(inCatalogue(<Files />));
+  expect(html).toContain('aria-label="Open receipt 1">Receipt 1');
+  expect(html).toContain('aria-label="Open invoice 2">Invoice 2');
+  expect(html).toContain('aria-label="Open statement 3">Statement 3');
+  expect(html).toContain('aria-label="Open file 4">File 4');
 });
