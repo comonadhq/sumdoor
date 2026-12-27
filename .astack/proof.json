@@ -94,6 +94,11 @@
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
     {
+      "path": "docs/product/blocks/B10.md",
+      "obligation": "B08-S1-ACCOUNT-DOORS",
+      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
+    },
+    {
       "path": "docs/product/domain/context-map.md",
       "obligation": "B08-S1-EMISSION-MODULE",
       "modelRefs": ["EmissionReadsEventsOnly"]
