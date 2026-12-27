@@ -337,8 +337,10 @@
       }
     ],
     "omitted": [
-      "Inventory tests cover table and query ownership. S551-LOADERS checks indirect loaders and reads of import.meta.",
-      "S551-ASSIGNMENTS checks compound reads and assignments to external bindings. S551-SCOPES checks names in signatures and function bodies.",
+      "Inventory tests cover table and query ownership.",
+      "S551-LOADERS checks CommonJS module.require calls, local bindings, indirect loaders and reads of import.meta across JavaScript and TypeScript services.",
+      "S551-ASSIGNMENTS checks compound reads and assignments to external bindings.",
+      "S551-SCOPES checks which names are visible in generic constraints, defaults, signatures and function bodies.",
       "S551-PATHS checks query strings, fragments, file URLs and symbolic links to source files and directories.",
       "Service tests exercise the transaction role and the visibility of the Space owner."
     ]
