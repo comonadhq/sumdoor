@@ -1,4 +1,9 @@
-import { LANE_A_ACTIVITY_TYPES, type LaneAActivityType } from "@sumdoor/db/vocabularies";
+import {
+  LANE_A_ACTIVITY_TYPES,
+  LANE_C_ACTIVITY_TYPES,
+  type LaneAActivityType,
+  type LaneCActivityType,
+} from "@sumdoor/db/vocabularies";
 
 import { type EventRegistration, registerActivityEvents } from "../notifications/events";
 
@@ -34,3 +39,14 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
 ] as const satisfies readonly EventRegistration<LaneAActivityType>[];
 
 registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS);
+
+/** Lane C Ledger domain events registered in the in-process activity handler registry (ADR 0019 D1). */
+export const LEDGER_LANE_C_EVENT_REGISTRATIONS = [
+  {
+    event: "base_currency.recomputed",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "base_currency_recomputed", band: "notify", priority: 2 }],
+  },
+] as const satisfies readonly EventRegistration<LaneCActivityType>[];
+
+registerActivityEvents(LANE_C_ACTIVITY_TYPES, LEDGER_LANE_C_EVENT_REGISTRATIONS);

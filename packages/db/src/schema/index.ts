@@ -2,6 +2,7 @@
 export * from "./accounts";
 export * from "./activities";
 export * from "./balances";
+export * from "./base_currency_recompute";
 export * from "./categories";
 export * from "./currencies";
 export * from "./fx_rates";
