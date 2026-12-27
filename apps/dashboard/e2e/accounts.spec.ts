@@ -408,8 +408,7 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await signInWithLink(stack, page, mintedUser.email);
     await page.goto("/accounts");
     const opener = rowOf(page, "Savings").getByTestId("account-open");
-    await opener.focus();
-    await page.keyboard.press("Enter");
+    await opener.press("Enter");
     const sheet = sheetOf(page);
     await expect(sheet.locator('[data-slot="valuation-form"]')).toBeVisible();
     await expect(opener).not.toBeFocused();
