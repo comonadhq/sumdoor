@@ -1,6 +1,6 @@
 {
   "addData": {
-    "body": "Accounts, CSV import, and provider connection flows register here from W1.",
+    "body": "Add an account to track its balance in Sumdoor.",
     "emptyTitle": "No data sources registered yet",
     "title": "Add data"
   },

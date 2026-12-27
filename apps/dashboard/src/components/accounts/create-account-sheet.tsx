@@ -81,21 +81,23 @@ export function CreateAccountSheet() {
     setIsSaving(true);
     let step: Failure["step"] = "wallet";
     try {
-      const walletId = await wallet.resolve();
-      step = "account";
-      const account = await createAccount.mutateAsync({
-        name: name.trim(),
-        kind,
-        currency,
-        manual,
-        walletId,
-        ...(manual && openedAt !== "" ? { openedAt } : {}),
+      await wallet.saveWithWallet((walletId) => {
+        step = "account";
+        return createAccount.mutateAsync(
+          {
+            name: name.trim(),
+            kind,
+            currency,
+            manual,
+            walletId,
+            ...(manual && openedAt !== "" ? { openedAt } : {}),
+          },
+          { onSuccess: ({ id }) => void closeWithCreated(id) },
+        );
       });
-      await closeWithCreated(account.id);
     } catch (error) {
-      setFailure({ step, reason: refusalOf(error)?.reason });
-    } finally {
       setIsSaving(false);
+      setFailure({ step, reason: refusalOf(error)?.reason });
     }
   };
 

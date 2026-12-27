@@ -1,5 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { parseEnv as loadEnv } from "node:util";
 
 import {
   appPorts,
@@ -25,6 +27,7 @@ export interface AuthOrigins {
 const PLACEHOLDER = /\{\{([a-z_]+)\}\}/g;
 const ENV_LINE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 const LANE_KEY = "SUMDOOR_STACK_LANE";
+const ENCRYPTION_KEY = "SUMDOOR_ENCRYPTION_KEY";
 const DASHBOARD_OFFSET = appPorts(0).dashboard;
 const RAW_LOCALHOST = /^http:\/\/localhost:(\d+)$/;
 const SHARED_STACK_ALIAS = /\/\/(?:[a-z]+\.)?sumdoor\.localhost\b/;
@@ -172,8 +175,17 @@ function foreignPorts(lane: Lane, key: string, value: string): string[] {
   });
 }
 
-export function renderEnv(example: string, lane: Lane, bases: StackBases): Rendered {
-  const entries = laneEnv(bases);
+export function generateEncryptionKey(): string {
+  return randomBytes(32).toString("hex");
+}
+
+export function renderEnv(
+  example: string,
+  lane: Lane,
+  bases: StackBases,
+  generateKey: () => string = generateEncryptionKey,
+): Rendered {
+  const entries = new Map([...laneEnv(bases), [ENCRYPTION_KEY, generateKey()]]);
   const problems = [...parseEnv(example)]
     .filter(([key]) => !entries.has(key))
     .flatMap(([key, value]) => [
@@ -209,6 +221,15 @@ export function mintedEnv(status: ReadonlyMap<string, string>): Minted {
       ["SUPABASE_SECRET_KEY", secret],
     ]),
   };
+}
+
+export function bootstrapEntries(
+  current: string,
+  minted: ReadonlyMap<string, string>,
+  generateKey: () => string,
+): ReadonlyMap<string, string> {
+  if ((loadEnv(current)[ENCRYPTION_KEY] ?? "").trim() !== "") return minted;
+  return new Map([...minted, [ENCRYPTION_KEY, generateKey()]]);
 }
 
 export function portMap(lane: Lane, bases: StackBases): string {
@@ -248,7 +269,10 @@ async function bootstrapEnv(): Promise<number> {
   if (hasEnv && [...minted.entries].some(([key, value]) => old.get(key) !== value)) {
     renameSync(".env", `.env.bak-${new Date().toISOString()}`);
   }
-  writeFileSync(".env", setEnv(current, minted.entries));
+  const appended = [...bootstrapEntries(current, minted.entries, generateEncryptionKey)]
+    .filter(([key]) => !minted.entries.has(key))
+    .map(([key, value]) => `${key}=${value}\n`);
+  writeFileSync(".env", [setEnv(current, minted.entries), ...appended].join(""));
   return 0;
 }
 

@@ -148,6 +148,7 @@ const headersOn = (page: Page) =>
 async function captureNamed(page: Page, prefix: string): Promise<void> {
   mkdirSync(SCREENS, { recursive: true });
   const before = page.viewportSize() ?? { width: 1440, height: 900 };
+  const [firstId] = await shownIds(page);
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((value) => {
       localStorage.setItem("theme", value);
@@ -157,6 +158,11 @@ async function captureNamed(page: Page, prefix: string): Promise<void> {
     }, theme);
     for (const width of [1440, 390] as const) {
       await page.setViewportSize({ width, height: 900 });
+      if (firstId !== undefined) {
+        const rows = width === 390 ? page.locator('[data-slot="transaction-card"]') : rowsOn(page);
+        await expect(rows.first()).toBeVisible();
+        await expect(rows.first()).toHaveAttribute("data-row-id", firstId);
+      }
       await page.screenshot({
         path: join(SCREENS, `${prefix}__${theme}__${width}.png`),
         animations: "disabled",
@@ -325,6 +331,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await signInWithLink(stack, page, OWNER);
       await page.goto(`/transactions?${THREE_MONTHS}`);
       await expect(rowsOn(page).first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
       await page.route(LIST_DOOR, (route) => route.abort());
       const box = tableOn(page).locator('[data-slot="data-table-scroll"]');
       const toEnd = () =>
@@ -412,10 +419,11 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.goto(`/transactions?${MONTH}`);
     await expect(rowsOn(page)).toHaveCount(6);
 
-    await expect(page.getByText("RAW SHOP 0412")).toBeHidden();
+    await expect(page.getByText("RAW SHOP 0412").filter({ visible: true })).toHaveCount(0);
     await cellOf(page, "Corner shop", "name").getByText("Corner shop").hover();
-    await expect(page.locator('[data-slot="tooltip-content"]')).toBeVisible();
-    await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText("RAW SHOP 0412");
+    const tooltip = page.getByRole("tooltip");
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText("RAW SHOP 0412");
     for (const [name, word] of [
       ["Corner shop", "Posted"],
       ["RAW WAITING", "Pending"],
@@ -1560,10 +1568,13 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "GREENFIELD BAKERY")).toHaveCount(0);
 
     // Back after debounced trailing-space commit restores empty query instead of stale draft
+    await page.clock.install();
     await page.goto("/transactions");
     await expect(rowsOn(page)).toHaveCount(3);
+    await page.clock.pauseAt(Date.now() + 1_000);
     await searchInput.fill("RIVERSIDE");
     await searchInput.press("Enter");
+    await page.clock.resume();
     await expect(page).toHaveURL(/q=RIVERSIDE$/);
     await searchInput.selectText();
     await page.keyboard.type("GREENFIELD ");

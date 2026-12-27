@@ -28,7 +28,6 @@ import {
 import { asServiceRole, contextFor, openDatabase, recordTriggers, userPrincipal } from "./harness";
 
 const database = openDatabase();
-const HOME = { homeCountry: "GB", baseCurrency: "GBP" };
 const NO_BALANCE = { state: "not_available", reason: "no_balance" };
 const UNSUPPORTED = { state: "not_available", reason: "provider_unsupported" };
 
@@ -36,7 +35,10 @@ let doors: FourDoors;
 const people: Person[] = [];
 
 async function person(label: string, onboarded = true): Promise<Person> {
-  const minted = await doors.mintPerson(label, onboarded ? HOME : null);
+  const minted = await doors.mintPerson(
+    label,
+    onboarded ? { homeCountry: "GB", baseCurrency: "GBP" } : null,
+  );
   people.push(minted);
   return minted;
 }

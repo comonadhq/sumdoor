@@ -4,7 +4,13 @@
   "tasks": {
     "test": {
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "CI", "SUMDOOR_TODAY"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "CI",
+        "SUMDOOR_TODAY",
+        "SUPABASE_URL",
+        "SUPABASE_SECRET_KEY"
+      ]
     }
   }
 }

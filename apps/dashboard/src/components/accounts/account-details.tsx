@@ -82,11 +82,13 @@ export function AccountDetails({
     setOutcome(null);
     setIsSaving(true);
     try {
-      await updateAccount.mutateAsync({
-        id: account.id,
-        ...changes,
-        ...(wallet.isChanged ? { walletId: await wallet.resolve() } : {}),
-      });
+      await wallet.saveWithWallet((walletId) =>
+        updateAccount.mutateAsync({
+          id: account.id,
+          ...changes,
+          ...(wallet.isChanged ? { walletId } : {}),
+        }),
+      );
       setOutcome({ kind: "saved" });
     } catch (error) {
       setOutcome({ kind: "refused", reason: refusalOf(error)?.reason });

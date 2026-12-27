@@ -63,7 +63,7 @@ function hatchOf(page: Page): Promise<number> {
     });
 }
 
-async function createAccount(
+async function submitAccount(
   page: Page,
   { name, kind, currency }: { name: string; kind: string; currency: RegExp },
   setWallet: (sheet: Locator) => Promise<void> = async () => {},
@@ -74,7 +74,44 @@ async function createAccount(
   await choose(page, sheet.getByRole("combobox", { name: "Currency" }), currency);
   await setWallet(sheet);
   await sheet.getByRole("button", { name: "Create account" }).click();
-  await expect(sheet).toHaveCount(0);
+}
+
+async function createAccount(...args: Parameters<typeof submitAccount>) {
+  await submitAccount(...args);
+  await expect(sheetOf(args[0])).toHaveCount(0);
+}
+
+async function holdSheetRefresh(page: Page) {
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const reloads: string[] = [];
+  const restores: string[] = [];
+  let requests = 0;
+  await page.route(
+    (url) => url.pathname === "/accounts",
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.isNavigationRequest()) reloads.push(url.pathname + url.search);
+      const headers = request.headers();
+      if (headers.rsc !== "1" || headers["next-router-prefetch"]) return route.continue();
+      if (!url.searchParams.has("sheet")) {
+        restores.push(url.search);
+        return route.abort("aborted");
+      }
+      requests++;
+      held.resolve();
+      await release.promise;
+      await route.continue();
+    },
+  );
+  return {
+    held: held.promise,
+    release: release.resolve,
+    requests: () => requests,
+    reloads,
+    restores,
+  };
 }
 
 test.describe("accounts", { tag: "@lane:a" }, () => {
@@ -371,8 +408,7 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await signInWithLink(stack, page, mintedUser.email);
     await page.goto("/accounts");
     const opener = rowOf(page, "Savings").getByTestId("account-open");
-    await opener.focus();
-    await page.keyboard.press("Enter");
+    await opener.press("Enter");
     const sheet = sheetOf(page);
     await expect(sheet.locator('[data-slot="valuation-form"]')).toBeVisible();
     await expect(opener).not.toBeFocused();
@@ -447,14 +483,193 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
         await page.getByRole("button", { name: "Add your data" }).click();
       }
       await sheetOf(page).getByRole("button", { name: "Add an account by hand" }).click();
+      const refresh = page.waitForResponse(
+        (response) =>
+          response.request().headers().rsc === "1" &&
+          new URL(response.url()).searchParams.get("sheet") === "account-create",
+      );
+      // Chromium can abort a pending restore when Back starts the request for Home.
+      const back = Promise.withResolvers<void>();
+      await page.route("/", async (route) => {
+        if (route.request().isNavigationRequest()) back.resolve();
+        await route.continue();
+      });
+      await page.route(/\/accounts\?createdAccount=.*_rsc=/, async (route) => {
+        await back.promise;
+        await route.abort("aborted");
+      });
       await createAccount(page, { name: "Side", kind: "Savings", currency: /\(GBP\)$/ });
       await expect(page).toHaveURL(/\/accounts\?createdAccount=[0-9a-f-]{36}$/);
       await expect(rowOf(page, "Side")).toBeVisible();
       await page.goBack();
       await expect(page).toHaveURL("/");
       await expect(sheetOf(page)).toHaveCount(0);
+      expect((await refresh).ok()).toBe(true);
     });
   }
+
+  test("a slow refresh after a new Wallet and Account keeps Back available", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    await page.getByRole("button", { name: "Add your data" }).click();
+    await sheetOf(page).getByRole("button", { name: "Add an account by hand" }).click();
+    await expect(page).toHaveURL(/\?sheet=account-create$/);
+    const refresh = await holdSheetRefresh(page);
+    await submitAccount(
+      page,
+      { name: "Side", kind: "Savings", currency: /\(GBP\)$/ },
+      async (sheet) => {
+        await choose(page, sheet.getByRole("combobox", { name: "Wallet" }), "New Wallet");
+        await sheet.getByLabel("Name of the new Wallet").fill("Trips");
+      },
+    );
+    await refresh.held;
+    await expect(rowOf(page, "Side")).toBeVisible();
+    await expect(
+      sheetOf(page).getByRole("button", { name: "Creating the account" }),
+    ).toBeDisabled();
+    refresh.release();
+    await expect
+      .poll(async () => refresh.reloads.length > 0 || !(await sheetOf(page).count()))
+      .toBe(true);
+    expect(refresh.reloads).toEqual([]);
+    await expect(sheetOf(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts\?createdAccount=[0-9a-f-]{36}$/);
+    await expect(rowOf(page, "Side")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL("/");
+    expect(refresh.restores).toEqual([]);
+  });
+
+  test("a slow refresh keeps the saved message after a new Wallet", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Everyday" });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    await page.getByTestId("account-open").click();
+    await expect(page).toHaveURL(/\?sheet=account&id=/);
+    const sheet = sheetOf(page);
+    await choose(page, sheet.getByRole("combobox", { name: "Wallet" }), "New Wallet");
+    await sheet.getByLabel("Name of the new Wallet").fill("Daily");
+    const refresh = await holdSheetRefresh(page);
+    await sheet.getByRole("button", { name: "Save changes" }).click();
+    await refresh.held;
+    await expect(sheet.getByText("Changes saved.")).toBeVisible();
+    // Only the held server render can see this row after the browser queries have finished.
+    addAccount(mintedUser.id, { name: "Later" });
+    refresh.release();
+    await expect(rowOf(page, "Later")).toBeVisible();
+    expect(refresh.reloads).toEqual([]);
+    await expect(sheet.getByText("Changes saved.")).toBeVisible();
+    await expect(sheet.getByRole("combobox", { name: "Wallet" })).toContainText("Daily");
+  });
+
+  for (const rename of [false, true]) {
+    const change = rename ? "an In use change and a rename" : "an In use change";
+    test(`Escape during a slow refresh after ${change} keeps Back available`, async ({
+      page,
+      mintedUser,
+    }) => {
+      addAccount(mintedUser.id, { name: "Everyday" });
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto("/accounts");
+      await page.getByTestId("account-open").click();
+      await expect(page).toHaveURL(/\?sheet=account&id=/);
+      const sheet = sheetOf(page);
+      const refresh = await holdSheetRefresh(page);
+      await sheet.getByRole("switch", { name: "In use" }).click();
+      await refresh.held;
+      if (rename) {
+        await sheet.getByLabel("Name", { exact: true }).fill("Renamed");
+        await sheet.getByRole("button", { name: "Save changes" }).click();
+        await expect(sheet.getByText("Changes saved.")).toBeVisible();
+      }
+      await page.keyboard.press("Escape");
+      expect(refresh.requests()).toBe(1);
+      refresh.release();
+      await expect(sheet).toHaveCount(0);
+      await expect(page).toHaveURL(/\/accounts$/);
+      expect(refresh.restores).toEqual([]);
+      expect(refresh.reloads).toEqual([]);
+      await expect(rowOf(page, rename ? "Renamed" : "Everyday")).toContainText("Not in use");
+      await page.goBack();
+      await expect(page).toHaveURL("/");
+    });
+  }
+
+  test("a refused Account leaves the new Wallet selected for the retry", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts?sheet=account-create");
+    const sheet = sheetOf(page);
+    const wallet = sheet.getByRole("combobox", { name: "Wallet" });
+    const refresh = await holdSheetRefresh(page);
+    await submitAccount(
+      page,
+      { name: "\u200b", kind: "Savings", currency: /\(GBP\)$/ },
+      async () => {
+        await choose(page, wallet, "New Wallet");
+        await sheet.getByLabel("Name of the new Wallet").fill("RetryWallet");
+      },
+    );
+    await expect(sheet.getByRole("alert")).toContainText("The account was not created.");
+    await refresh.held;
+    await expect(wallet).toHaveText("RetryWallet");
+    addAccount(mintedUser.id, { name: "Later" });
+    refresh.release();
+    await expect(rowOf(page, "Later")).toBeVisible();
+    await sheet.getByLabel("Name", { exact: true }).fill("Savings");
+    await sheet.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/accounts\?createdAccount=[0-9a-f-]{36}$/);
+    await expect(rowOf(page, "RetryWallet")).toHaveCount(1);
+    await expect(rowOf(page, "Savings")).toHaveCount(1);
+    expect(refresh.reloads).toEqual([]);
+  });
+
+  test("Escape during the create request leaves the sheet closed when the Account arrives", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    await page.getByRole("button", { name: "Add your data" }).click();
+    await sheetOf(page).getByRole("button", { name: "Add an account by hand" }).click();
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    await page.route(/\/trpc\/accounts\.createManual/, async (route) => {
+      held.resolve();
+      await release.promise;
+      await route.continue();
+    });
+    await submitAccount(page, { name: "Side", kind: "Savings", currency: /\(GBP\)$/ });
+    await held.promise;
+    await expect(
+      sheetOf(page).getByRole("button", { name: "Creating the account" }),
+    ).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(sheetOf(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts$/);
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.request().headers().rsc === "1" &&
+        !response.request().headers()["next-router-prefetch"] &&
+        new URL(response.url()).pathname === "/accounts",
+    );
+    release.resolve();
+    await refreshed;
+    await expect(rowOf(page, "Side")).toBeVisible();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(sheetOf(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL("/");
+  });
 
   test("a create that the User cancels gives no earlier id back to the page", async ({
     page,
@@ -776,6 +991,7 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await form.getByRole("button", { name: "Save Valuation" }).click();
     await expect(form.getByRole("status")).toHaveText("Valuation saved.");
     await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
     await expect(netWorthOn(page)).toContainText("£1,250.75");
     await expect(netWorthOn(page)).toContainText(
       "History before 1 May 2026 is incomplete — import a CSV to fill it",
@@ -795,27 +1011,48 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(page).toHaveURL(/\/\?sheet=add-data$/);
   });
 
+  test("on mobile the keyboard scrolls the net worth table within the Widget", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInWithLink(stack, page, mintedUser.email);
+    const widget = widgetOn(page);
+    await widget.getByText("Data table (1)").click();
+    await page.keyboard.press("Tab");
+    const region = widget.getByRole("region", { name: /^Data table:/ });
+    await expect(region).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    const content = widget.locator('[data-slot="net-worth-widget"]');
+    expect(await content.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  });
+
   test("a pounds Account and a euro Account made by hand, with a Valuation on the pounds one, give a partial net worth in the Base currency", async ({
     page,
     mintedUser,
   }) => {
     await signInWithLink(stack, page, mintedUser.email);
+    const sheet = sheetOf(page);
     for (const [name, currency] of [
       ["Everyday", /\(GBP\)$/],
       ["Holiday euros", /\(EUR\)$/],
     ] as const) {
       await page.goto("/accounts?sheet=account-create");
-      await sheetOf(page).getByRole("switch", { name: "Kept by hand" }).click();
-      await sheetOf(page).getByLabel("Opened on").fill("2025-10-01");
+      await sheet.getByRole("switch", { name: "Kept by hand" }).click();
+      await sheet.getByLabel("Opened on").fill("2025-10-01");
       await createAccount(page, { name, kind: "Current account", currency });
     }
     await expect(netWorthOn(page)).toContainText("Not available");
 
     await rowOf(page, "Everyday").getByTestId("account-open").click();
-    const form = sheetOf(page).locator('[data-slot="valuation-form"]');
+    const form = sheet.locator('[data-slot="valuation-form"]');
     await form.getByLabel("Balance at the end of the day (GBP)").fill("2,410.55");
     await form.getByRole("button", { name: "Save Valuation" }).click();
     await expect(form.getByRole("status")).toHaveText("Valuation saved.");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
 
     await page.goto("/accounts");
     const figure = netWorthOn(page);

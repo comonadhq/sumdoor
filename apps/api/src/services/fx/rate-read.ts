@@ -1,8 +1,6 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { fxRatesOn } from "@sumdoor/db/queries/fx_rates";
-import { pairRate } from "@sumdoor/ledger/fx";
-
-export type DatedRate = { readonly rate: string; readonly rateDate: string };
+import { type DatedRate, pairRate } from "@sumdoor/ledger/fx";
 
 /** Gives the units of `quote` that one unit of `base` buys, and the date of that rate. A missing rate gives null (I10). */
 export async function lookupRate(

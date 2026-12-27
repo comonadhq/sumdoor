@@ -2,7 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import type { Db } from "@sumdoor/db/queries/db";
 import { findOrCreateTagByName } from "@sumdoor/db/queries/tags";
-import { insertTransactions, searchTransactions } from "@sumdoor/db/queries/transactions";
+import {
+  insertTransactions,
+  searchTransactions,
+  updateTransactionSnapshot,
+} from "@sumdoor/db/queries/transactions";
 import { accounts, categories, tags, transactions } from "@sumdoor/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -146,6 +150,7 @@ beforeAll(async () => {
       posted(account, ids.unpriced, 2500),
       {
         id: ids.held,
+        rawDescription: "UNPRICED REVIEW",
         accountId: account,
         currency: "EUR",
         status: "needs_review",
@@ -224,37 +229,75 @@ describe("transactions.list", () => {
     expect(walked).toEqual(whole.map(({ id }) => id));
   });
 
-  test("[control:B09-S1-MONEY-STATES] gives each amount that is not known its reason on every Door", async () => {
-    const byId = new Map(
-      itemsOf(await readOnEachDoor(ownerKey, {})).map((item) => [
-        item.id,
-        [item.amountMinor, item.baseAmountMinor, item.originalAmountMinor],
-      ]),
-    );
-    const money = (amountMinor: number, currency: string) => ({
-      state: "ready" as const,
-      data: { amountMinor, currency },
-    });
-    const absent = (reason: "needs_review" | "missing_rate" | "no_original_amount") => ({
-      state: "not_available" as const,
-      reason,
+  describe("[control:B09-S1-MONEY-STATES]", () => {
+    test("gives each amount that is not known its reason on every Door", async () => {
+      const byId = new Map(
+        itemsOf(await readOnEachDoor(ownerKey, {})).map((item) => [
+          item.id,
+          [item.amountMinor, item.baseAmountMinor, item.originalAmountMinor],
+        ]),
+      );
+      const money = (amountMinor: number, currency: string) => ({
+        state: "ready" as const,
+        data: { amountMinor, currency },
+      });
+      const absent = (reason: "needs_review" | "missing_rate" | "no_original_amount") => ({
+        state: "not_available" as const,
+        reason,
+      });
+
+      expect(byId.get(ids.foreign)).toEqual([
+        money(-1000, "EUR"),
+        money(-850, "GBP"),
+        money(-1200, "USD"),
+      ]);
+      expect(byId.get(ids.unpriced)).toEqual([
+        money(2500, "EUR"),
+        absent("missing_rate"),
+        absent("no_original_amount"),
+      ]);
+      expect(byId.get(ids.held)).toEqual([
+        absent("needs_review"),
+        absent("needs_review"),
+        absent("no_original_amount"),
+      ]);
     });
 
-    expect(byId.get(ids.foreign)).toEqual([
-      money(-1000, "EUR"),
-      money(-850, "GBP"),
-      money(-1200, "USD"),
-    ]);
-    expect(byId.get(ids.unpriced)).toEqual([
-      money(2500, "EUR"),
-      absent("missing_rate"),
-      absent("no_original_amount"),
-    ]);
-    expect(byId.get(ids.held)).toEqual([
-      absent("needs_review"),
-      absent("needs_review"),
-      absent("no_original_amount"),
-    ]);
+    test("hides a stored FX snapshot on every Door when the amount is unknown", async () => {
+      const snapshot = {
+        baseAmountMinor: -850,
+        baseCurrency: "GBP",
+        fxRate: "0.8500000000",
+        fxRateDate: "2026-06-10",
+      };
+      const written = await inService((tx) =>
+        updateTransactionSnapshot(tx, owner.spaceId, ids.held, snapshot),
+      );
+      try {
+        expect(written).toMatchObject({ ok: true, items: [{ transaction: snapshot }] });
+        const filters = { status: ["needs_review"] };
+        const listed = await readOnEachDoor(ownerKey, filters);
+        const searched = await readOnEachDoor(
+          ownerKey,
+          { ...filters, query: "UNPRICED" },
+          "transactions.search",
+        );
+        expect(itemsOf(searched)).toEqual(itemsOf(listed));
+        expect(itemsOf(listed)).toMatchObject([
+          {
+            id: ids.held,
+            amountMinor: { state: "not_available", reason: "needs_review" },
+            baseAmountMinor: { state: "not_available", reason: "needs_review" },
+            fxRate: null,
+            fxRateDate: null,
+          },
+        ]);
+      } finally {
+        await inService((tx) =>
+          updateTransactionSnapshot(tx, owner.spaceId, ids.held, NO_SNAPSHOT),
+        );
+      }
+    });
   });
 
   test("[control:B09-S1-ARRAY-FILTER] a filter with two values keeps the rows of both on every Door", async () => {
@@ -265,10 +308,9 @@ describe("transactions.list", () => {
   });
 
   test("[control:B09-S1-CLI] sumdoor tx list takes --from and a repeated --status, and --table prints the state word", async () => {
-    const asked = ["tx", "list", "--from", "2026-06-01"];
-    const twoValues = [...asked, "--status", "pending", "--status", "needs_review"];
-    const json = await doors.cli(ownerKey, ["--json", ...twoValues]);
-    const table = await doors.cli(ownerKey, ["--table", ...twoValues]);
+    const filters = ["--from", "2026-06-01", "--status", "pending", "--status", "needs_review"];
+    const json = await doors.cli(ownerKey, ["--json", "tx", "list", ...filters]);
+    const table = await doors.cli(ownerKey, ["--table", "transactions", "list", ...filters]);
     expect(itemsOf(TRANSACTIONS_READ.parse(JSON.parse(json.stdout))).map(({ id }) => id)).toEqual([
       ids.held,
       ids.pending,
@@ -426,6 +468,22 @@ describe("transactions.list", () => {
     );
     expect(badRest).toMatchObject({ code: "BAD_REQUEST" });
   });
+});
+
+test("[control:B09-S2-CLI-INTEGERS] search and Tag flags accept only base-10 integers", async () => {
+  const search = ["tx", "search", "--query", "UNPRICED"];
+  for (const { command, flag } of [
+    { command: search, flag: "--amount-min-minor" },
+    { command: search, flag: "--amount-max-minor" },
+    { command: search, flag: "--limit" },
+    { command: ["tags", "list"], flag: "--limit" },
+  ]) {
+    for (const value of ["0x10", "1e2", "1.5", "9007199254740992"]) {
+      const result = await doors.cli(ownerKey, [...command, flag, value]);
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(`${flag} takes a whole number`);
+    }
+  }
 });
 
 describe("transactions.search", () => {

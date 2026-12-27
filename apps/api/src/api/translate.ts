@@ -7,14 +7,44 @@ import type { Door } from "./registry";
 
 type JsonSchema = { readonly [keyword: string]: unknown };
 
-function withoutWrappers(schema: unknown): unknown {
+function withoutWrappers(
+  schema: unknown,
+  seen?: ReadonlySet<unknown>,
+  integerOutput?: z.ZodNumber,
+): unknown {
+  if (schema instanceof z.ZodLazy) {
+    if (seen?.has(schema)) return schema;
+    return withoutWrappers(schema.unwrap(), new Set(seen).add(schema), integerOutput);
+  }
+  if (schema instanceof z.ZodPipe) {
+    if (schema.in instanceof z.ZodTransform) return withoutWrappers(schema.out, seen);
+    if (schema.out instanceof z.ZodTransform) return withoutWrappers(schema.in, seen);
+    const output = withoutWrappers(schema.out, seen, integerOutput);
+    return withoutWrappers(
+      schema.in,
+      seen,
+      output instanceof z.ZodNumber && output.isInt ? output : undefined,
+    );
+  }
+  if (schema instanceof z.ZodUnion) {
+    const branches = schema.options
+      .map((branch) => withoutWrappers(branch, seen, integerOutput))
+      .filter((branch) => !(branch instanceof z.ZodNull || branch instanceof z.ZodUndefined));
+    return branches.length === 1 ? branches[0] : schema;
+  }
   if (
     schema instanceof z.ZodOptional ||
     schema instanceof z.ZodDefault ||
-    schema instanceof z.ZodNullable
+    schema instanceof z.ZodNullable ||
+    schema instanceof z.ZodPrefault ||
+    schema instanceof z.ZodCatch ||
+    schema instanceof z.ZodReadonly ||
+    schema instanceof z.ZodNonOptional ||
+    schema instanceof z.ZodExactOptional
   ) {
-    return withoutWrappers(schema.unwrap());
+    return withoutWrappers(schema.unwrap(), seen, integerOutput);
   }
+  if (schema instanceof z.ZodNumber && !schema.isInt && integerOutput) return integerOutput;
   return schema;
 }
 
@@ -45,8 +75,26 @@ export type RestInput = { readonly ok: true; readonly input: unknown } | Refused
 
 type Decoded = { readonly ok: true; readonly value: unknown } | Refused;
 
-function decode(schema: unknown, key: string, raw: string): Decoded {
-  const field = withoutWrappers(schema);
+const BASE_10_INTEGER = /^-?\d+$/;
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+
+function decodeNumber(field: z.ZodNumber, key: string, raw: string): Decoded {
+  const parsed = Number(raw);
+  const value = parsed === 0 ? 0 : parsed;
+  if (field.isInt) {
+    return BASE_10_INTEGER.test(raw) && Number.isSafeInteger(value)
+      ? { ok: true, value }
+      : {
+          ok: false,
+          reason: `${key}: the value is not a base-10 integer from ${Number.MIN_SAFE_INTEGER} to ${Number.MAX_SAFE_INTEGER}`,
+        };
+  }
+  return DECIMAL.test(raw) && Number.isFinite(value)
+    ? { ok: true, value }
+    : { ok: false, reason: `${key}: the value is not a decimal number` };
+}
+
+function decode(field: unknown, key: string, raw: string): Decoded {
   if (isJsonDocument(field)) {
     try {
       return { ok: true, value: JSON.parse(raw) };
@@ -54,10 +102,7 @@ function decode(schema: unknown, key: string, raw: string): Decoded {
       return { ok: false, reason: `${key}: the value is not valid JSON` };
     }
   }
-  if (field instanceof z.ZodNumber) {
-    const number = Number(raw);
-    return { ok: true, value: raw.trim() !== "" && Number.isFinite(number) ? number : raw };
-  }
+  if (field instanceof z.ZodNumber) return decodeNumber(field, key, raw);
   if (field instanceof z.ZodBoolean) {
     return { ok: true, value: raw === "true" ? true : raw === "false" ? false : raw };
   }
@@ -66,10 +111,16 @@ function decode(schema: unknown, key: string, raw: string): Decoded {
 
 function decodeQuery(schema: unknown, key: string, values: readonly string[]): Decoded {
   const field = withoutWrappers(schema);
-  if (!(field instanceof z.ZodArray)) return decode(field, key, values[0] ?? "");
+  if (!(field instanceof z.ZodArray)) {
+    const [raw = "", ...repeats] = values;
+    return repeats.length === 0
+      ? decode(field, key, raw)
+      : { ok: false, reason: `${key}: the parameter is given more than once` };
+  }
+  const element = withoutWrappers(field.element);
   const items: unknown[] = [];
   for (const raw of values) {
-    const item = decode(field.element, key, raw);
+    const item = decode(element, key, raw);
     if (!item.ok) return item;
     items.push(item.value);
   }
@@ -93,7 +144,7 @@ export function restInput(door: Door, parts: RestParts): RestInput {
   }
   const params: Record<string, unknown> = {};
   for (const [key, raw] of Object.entries(parts.params)) {
-    const decoded = decode(shape[key], key, raw);
+    const decoded = decode(withoutWrappers(shape[key]), key, raw);
     if (!decoded.ok) return decoded;
     params[key] = decoded.value;
   }
@@ -103,7 +154,14 @@ export function restInput(door: Door, parts: RestParts): RestInput {
 const LOCAL_DEFS = "#/$defs/";
 
 function jsonSchemaOf(schema: z.ZodType, io: "input" | "output"): JsonSchema {
-  const { $schema: _dialect, ...body } = z.toJSONSchema(schema, { target: "draft-2020-12", io });
+  const { $schema: _dialect, ...body } = z.toJSONSchema(schema, {
+    target: "draft-2020-12",
+    io,
+    unrepresentable: ({ zodSchema, path }) =>
+      io === "input" && zodSchema instanceof z.ZodUndefined && path.at(-2) === "anyOf"
+        ? { not: {} }
+        : "throw",
+  });
   const { $ref, $defs, ...rest } = body;
   const root = $ref?.startsWith(LOCAL_DEFS) ? $defs?.[$ref.slice(LOCAL_DEFS.length)] : undefined;
   return isJsonObject(root) && Object.keys(rest).length === 0 ? { ...root, $defs } : body;

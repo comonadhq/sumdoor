@@ -2217,6 +2217,10 @@ describe("events-are-catalogued", () => {
 
   test("context-map.md §5 leaving events-are-catalogued pending or wrong block reds", () => {
     const contextMap = realInput.docs.get("docs/product/domain/context-map.md") ?? "";
+    const row = contextMap
+      .split("\n")
+      .findIndex((line) => line.startsWith("| `events-are-catalogued` |"));
+    const where = `docs/product/domain/context-map.md:${row + 1}`;
     const pendingProblems = checkEventsCatalogued(
       withPlanted({
         docs: {
@@ -2228,7 +2232,7 @@ describe("events-are-catalogued", () => {
       }),
     );
     expect(pendingProblems).toEqual([
-      'docs/product/domain/context-map.md:113: events-are-catalogued Status is "pending → B07"; expected "active · B07"',
+      `${where}: events-are-catalogued Status is "pending → B07"; expected "active · B07"`,
     ]);
 
     const wrongBlockProblems = checkEventsCatalogued(
@@ -2242,7 +2246,7 @@ describe("events-are-catalogued", () => {
       }),
     );
     expect(wrongBlockProblems).toEqual([
-      'docs/product/domain/context-map.md:113: events-are-catalogued Status is "active · B99"; expected "active · B07"',
+      `${where}: events-are-catalogued Status is "active · B99"; expected "active · B07"`,
     ]);
   });
 

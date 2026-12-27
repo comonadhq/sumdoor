@@ -6,7 +6,7 @@ import { z } from "zod";
 import { fixtureRouter } from "../__tests__/fixtures/router";
 import { privateProcedure, router } from "../trpc/init";
 import { buildRegistry, type Door } from "./registry";
-import { mcpDescriptors, openApiDocument, restInput } from "./translate";
+import { mcpDescriptors, objectShapeOf, openApiDocument, restInput } from "./translate";
 
 const doors = buildRegistry(fixtureRouter);
 
@@ -31,8 +31,8 @@ describe("restInput", () => {
       { status: ["posted"] },
     ],
     [
-      "a scalar takes its first value, coerced to its type",
-      { limit: ["5", "6"], archived: ["true"] },
+      "a scalar takes its one value, coerced to its type",
+      { limit: ["5"], archived: ["true"] },
       { limit: 5, archived: true },
     ],
     ["an object field is one JSON document", { filter: ['{"a":1}'] }, { filter: { a: 1 } }],
@@ -90,6 +90,250 @@ describe("restInput", () => {
       ok: true,
       input: { limit: 5, count: 7, where: { a: 1 } },
     });
+  });
+});
+
+describe("wrapped REST inputs", () => {
+  const tags = z.array(z.string());
+  const arrays = {
+    readonly: tags.readonly(),
+    prefault: tags.prefault([]),
+    catch: tags.catch([]),
+  };
+  for (const [name, array] of Object.entries(arrays)) {
+    for (const tag of [array, array.transform((values) => values)]) {
+      const door = { ...doorAt("things.list"), input: z.object({ tag }) };
+      const kind = tag instanceof z.ZodPipe ? "transformed" : "plain";
+      test(`${name} keeps one or more values of a ${kind} array and documents them`, () => {
+        for (const values of [["a"], ["a", "b"]]) {
+          const result = restInput(door, { ...NO_PARTS, query: { tag: values } });
+          expect(result).toEqual({ ok: true, input: { tag: values } });
+        }
+        const document = openApiDocument([door], "https://api.example.test");
+        expect(document.paths["/v1/things"]?.get?.parameters).toMatchObject([
+          { name: "tag", style: "form", explode: true },
+        ]);
+      });
+    }
+  }
+
+  test("an undefined union branch matches no JSON values", () => {
+    const tag = z.union([z.undefined(), tags, z.null()]);
+    const door = { ...doorAt("things.list"), input: z.object({ tag }) };
+    const document = openApiDocument([door], "https://api.example.test");
+    expect(document.paths["/v1/things"]?.get?.parameters).toMatchObject([
+      {
+        name: "tag",
+        required: true,
+        style: "form",
+        explode: true,
+        schema: { anyOf: [{ not: {} }, { type: "array" }, { type: "null" }] },
+      },
+    ]);
+  });
+
+  const scaled = z.number().transform((n) => Math.round(n * 100));
+  test.each(
+    Object.entries({
+      plain: scaled.pipe(z.int()),
+      wrapped: scaled.readonly().pipe(z.int()),
+    }),
+  )("%s transform accepts decimal input before an integer pipe", (_, amount) => {
+    const input = z.object({ amount });
+    const door = { ...doorAt("things.list"), input };
+    const result = restInput(door, { ...NO_PARTS, query: { amount: ["1.25"] } });
+    expect(result).toEqual({ ok: true, input: { amount: 1.25 } });
+    if (result.ok) expect(input.parse(result.input)).toEqual({ amount: 125 });
+  });
+
+  test.each(
+    Object.entries({
+      optional: z.null().optional(),
+      readonly: z.null().readonly(),
+      undefined: z.undefined().readonly(),
+    }),
+  )("a wrapped %s union branch keeps integer checks before coercion", (_, nullish) => {
+    const value = z.union([nullish, z.coerce.number().int()]);
+    const door = { ...doorAt("things.list"), input: z.object({ value }) };
+    expect(restInput(door, { ...NO_PARTS, query: { value: ["0x10"] } })).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("value:"),
+    });
+    expect(restInput(door, { ...NO_PARTS, query: { value: ["16"] } })).toEqual({
+      ok: true,
+      input: { value: 16 },
+    });
+  });
+
+  test("a union with two possible types keeps the original text", () => {
+    const value = z.union([z.int(), z.string()]);
+    const door = { ...doorAt("things.list"), input: z.object({ value }) };
+    expect(restInput(door, { ...NO_PARTS, query: { value: ["0x10"] } })).toEqual({
+      ok: true,
+      input: { value: "0x10" },
+    });
+  });
+
+  const filter = z.object({ a: z.number() });
+  test.each(
+    Object.entries({
+      readonly: filter.readonly(),
+      prefault: filter.prefault({ a: 0 }),
+      catch: filter.catch({ a: 0 }),
+    }),
+  )("%s preserves the input object and JSON query documents", (_, wrapped) => {
+    expect(objectShapeOf([wrapped])).toBe(filter);
+    const door = { ...doorAt("things.list"), input: z.object({ filter: wrapped }) };
+    expect(restInput(door, { ...NO_PARTS, query: { filter: ['{"a":1}'] } })).toEqual({
+      ok: true,
+      input: { filter: { a: 1 } },
+    });
+    const document = openApiDocument([door], "https://api.example.test");
+    expect(document.paths["/v1/things"]?.get?.parameters).toMatchObject([
+      { name: "filter", content: { "application/json": { schema: { type: "object" } } } },
+    ]);
+  });
+
+  test("a lazy cycle without an object stops at the registry error", () => {
+    const cycle: z.ZodType = z.lazy(() => cycle);
+    expect(() => objectShapeOf([cycle])).toThrow("its input is not a zod object");
+  });
+
+  test("a transform on the input object keeps the original field schemas", () => {
+    const amount = z.number().pipe(z.int());
+    const input = z.object({ amounts: z.array(amount).transform((values) => values) });
+    const shape = objectShapeOf([input.transform((value) => value)]);
+    expect(shape === input).toBe(true);
+    const door = { ...doorAt("things.list"), input: shape };
+    expect(restInput(door, { ...NO_PARTS, query: { amounts: ["1", "10.0"] } })).toMatchObject({
+      ok: false,
+    });
+  });
+});
+
+describe("restInput with numbers and repeated parameters", () => {
+  const [figures] = buildRegistry(
+    router({
+      figures: privateProcedure
+        .meta({
+          rest: { method: "GET", path: "/figures/{position}", summary: "Figures" },
+          scope: "profile.read",
+        })
+        .input(
+          z.object({
+            position: z.int().optional(),
+            amountMinor: z.number().int().optional(),
+            coerced: z.coerce.number().int().optional(),
+            ratio: z.number().optional(),
+            years: z.array(z.int()).optional(),
+            tag: z.array(z.string()).optional(),
+            name: z.string().optional(),
+            archived: z.boolean().optional(),
+            filter: z.record(z.string(), z.number()).optional(),
+          }),
+        )
+        .query(() => null),
+    }),
+  );
+  if (figures === undefined) throw new Error("the figures door is not in the registry");
+
+  const NOT_AN_INTEGER = [
+    "0x10",
+    "0b11",
+    "0o10",
+    "1e3",
+    "9007199254740990.6",
+    "1.5",
+    "1.0",
+    "",
+    " 10 ",
+    "+5",
+    "NaN",
+    "Infinity",
+    "9007199254740992",
+    "9007199254740993",
+    "-9007199254740992",
+  ];
+  const INTEGER_REASON =
+    "the value is not a base-10 integer from -9007199254740991 to 9007199254740991";
+
+  test.each(NOT_AN_INTEGER)("an integer field refuses %p, naming the parameter", (raw) => {
+    expect([
+      restInput(figures, { ...NO_PARTS, query: { amountMinor: [raw] } }),
+      restInput(figures, { ...NO_PARTS, query: { coerced: [raw] } }),
+      restInput(figures, { ...NO_PARTS, query: { years: ["2026", raw] } }),
+      restInput(figures, { ...NO_PARTS, params: { position: raw } }),
+    ]).toEqual(
+      ["amountMinor", "coerced", "years", "position"].map((name) => ({
+        ok: false,
+        reason: `${name}: ${INTEGER_REASON}`,
+      })),
+    );
+  });
+
+  test.each([
+    ["0", 0],
+    ["-1", -1],
+    ["42", 42],
+    ["9007199254740991", 9007199254740991],
+    ["-9007199254740991", -9007199254740991],
+  ])("an integer field reads %p as %p", (raw, value) => {
+    const parts = {
+      params: { position: raw },
+      query: { amountMinor: [raw], years: [raw, raw] },
+      body: undefined,
+    };
+    expect(restInput(figures, parts)).toEqual({
+      ok: true,
+      input: { position: value, amountMinor: value, years: [value, value] },
+    });
+  });
+
+  test.each([
+    ["1.5", 1.5],
+    ["-0.25", -0.25],
+    ["42", 42],
+  ])("a decimal field reads %p as %p", (raw, value) => {
+    expect(restInput(figures, { ...NO_PARTS, query: { ratio: [raw] } })).toEqual({
+      ok: true,
+      input: { ratio: value },
+    });
+  });
+
+  test.each([
+    ...["0x10", "0b11", "0o10", "1e3", "", " 1.5 ", ".5", "1.", "NaN"].map((raw) => [raw, raw]),
+    ["400 digits, which overflow a number", "9".repeat(400)],
+  ])("a decimal field refuses %p, naming the parameter", (_case, raw) => {
+    expect(restInput(figures, { ...NO_PARTS, query: { ratio: [raw] } })).toEqual({
+      ok: false,
+      reason: "ratio: the value is not a decimal number",
+    });
+  });
+
+  test.each([
+    ["amountMinor", ["100", "200"]],
+    ["amountMinor", ["100", "100"]],
+    ["name", ["a", "b"]],
+    ["archived", ["true", "false"]],
+    ["filter", ['{"a":1}', '{"a":2}']],
+  ])("a repeated %s, which is not an array, is refused by name", (name, values) => {
+    expect(restInput(figures, { ...NO_PARTS, query: { [name]: values } })).toEqual({
+      ok: false,
+      reason: `${name}: the parameter is given more than once`,
+    });
+  });
+
+  test("a repeated parameter that the schema does not declare is refused by name", () => {
+    expect(restInput(figures, { ...NO_PARTS, query: { zzz: ["1", "2"] } })).toEqual({
+      ok: false,
+      reason: "zzz: the parameter is given more than once",
+    });
+  });
+
+  test("a repeated array field keeps every value in order", () => {
+    expect(
+      restInput(figures, { ...NO_PARTS, query: { tag: ["a", "b"], years: ["2026", "2025"] } }),
+    ).toEqual({ ok: true, input: { tag: ["a", "b"], years: [2026, 2025] } });
   });
 });
 

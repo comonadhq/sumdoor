@@ -56,6 +56,25 @@ afterAll(async () => {
   await database.$client.end({ timeout: 1 });
 });
 
+async function waitUntilQueuedForAdvisoryLock(
+  holder: Transaction,
+  apiPid: () => number | null,
+): Promise<void> {
+  const timeoutMs = 3000;
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
+    const [waiter] = await holder.execute(sql`
+      select 1 from pg_locks
+      where pid = ${apiPid()} and locktype = 'advisory' and not granted
+        and pg_backend_pid() = any(pg_blocking_pids(pid))
+    `);
+    if (waiter) return;
+  }
+  const pid = apiPid();
+  if (pid === null) throw new Error(`API did not report its backend PID within ${timeoutMs} ms`);
+  throw new Error(`API backend ${pid} did not wait for the phase 2 lock within ${timeoutMs} ms`);
+}
+
 describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, idempotency, and child wait (ADR 0005 D1–D4, T30)", () => {
   test("publishes inline idempotency policy explicitly (B12 Open question 45)", () => {
     expect(INLINE_IDEMPOTENCY_POLICY).toBe("in_memory_per_dispatcher");
@@ -865,23 +884,17 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
 
   test("active Trigger-role explicit load completes while API callback awaits its load lock, with file buffered before lock", async () => {
     const jobsPool = createDatabase(JOBS_DATABASE_URL, { max: 1 });
-    const apiPool = createDatabase(DATABASE_URL, { max: 2 });
     const lockKey = "t30-trigger-lock-control";
     const events: string[] = [];
     let callApiCountDuringPhase2 = 0;
     let inPhase2 = false;
 
     try {
-      let releaseLockAcquired: (() => void) | undefined;
-      const phase2LockHeld = new Promise<void>((resolve) => {
-        releaseLockAcquired = resolve;
-      });
-      let allowPhase2Finish: (() => void) | undefined;
-      const canFinishPhase2 = new Promise<void>((resolve) => {
-        allowPhase2Finish = resolve;
-      });
+      const phase2LockHeld = Promise.withResolvers<void>();
+      let apiPid: number | null = null;
 
       const ctx = createGuardedExplicitContext<Transaction>({
+        correlationId: "t30-trigger-lock-control",
         runTransaction: createRecordedTransaction({
           correlationId: "t30-trigger-lock-control",
           transact: (work) => jobsPool.transaction(work),
@@ -927,23 +940,22 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
           inPhase2 = true;
           await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
           events.push("phase2:locked");
-          releaseLockAcquired?.();
-          await canFinishPhase2;
+          phase2LockHeld.resolve();
+          await waitUntilQueuedForAdvisoryLock(tx, () => apiPid);
           events.push("phase2:committed");
           inPhase2 = false;
         });
       })();
 
-      await phase2LockHeld;
-
-      const apiCallbackPromise = apiPool.transaction(async (tx) => {
-        events.push("api:waiting_for_lock");
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
-        events.push("api:acquired_after_commit");
-      });
-
-      await Bun.sleep(40);
-      allowPhase2Finish?.();
+      const apiCallbackPromise = phase2LockHeld.promise.then(() =>
+        database.transaction(async (tx) => {
+          const [backend] = await tx.execute(sql`select pg_backend_pid() as pid`);
+          events.push("api:waiting_for_lock");
+          apiPid = z.number().int().parse(backend?.pid);
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
+          events.push("api:acquired_after_commit");
+        }),
+      );
       await Promise.all([jobPromise, apiCallbackPromise]);
 
       expect(callApiCountDuringPhase2).toBe(0);
@@ -957,7 +969,6 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
       ]);
     } finally {
       await jobsPool.$client.end({ timeout: 1 });
-      await apiPool.$client.end({ timeout: 1 });
     }
   });
 });

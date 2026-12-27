@@ -72,6 +72,7 @@ select set_eq(
     'transaction_tags.transaction_tags_space_id_fkey → spaces:cascade',
     'attachments.attachments_space_id_fkey → spaces:cascade',
     'import_batches.import_batches_space_id_fkey → spaces:cascade',
+    'base_currency_runs.base_currency_runs_space_id_fkey → spaces:cascade',
     'activities.activities_space_id_fkey → spaces:cascade',
     'activities.activities_user_id_fkey → users:cascade'
   ],
