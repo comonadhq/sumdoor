@@ -1,6 +1,18 @@
 import { describe, expect, test } from "bun:test";
 
+import {
+  TRANSACTION_STATUSES as DB_TRANSACTION_STATUSES,
+  type TransactionStatus as DbTransactionStatus,
+} from "@sumdoor/db/vocabularies";
+import {
+  TRANSACTION_STATUSES as I18N_TRANSACTION_STATUSES,
+  type TransactionStatus as I18nTransactionStatus,
+} from "@sumdoor/i18n";
+
 import { coverageOf } from "../transactions";
+
+type AssertEqual<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : never;
 
 const MARCH = "2026-03-01";
 const MAY = "2026-05-01";
@@ -25,5 +37,16 @@ describe("the coverage of a period", () => {
     ["no listed Account", [], { dateFrom: MARCH }, { isShallow: false }],
   ])("[control:B09-S1-COVERAGE] %s", (_case, starts, period, coverage) => {
     expect(coverageOf(starts, period)).toEqual(coverage);
+  });
+});
+
+describe("TRANSACTION_STATUSES vocabulary parity", () => {
+  test("pins @sumdoor/i18n TRANSACTION_STATUSES to @sumdoor/db/vocabularies at compile time and runtime", () => {
+    const sameUnion: AssertEqual<I18nTransactionStatus, DbTransactionStatus> = true;
+    const sameTuple: AssertEqual<typeof I18N_TRANSACTION_STATUSES, typeof DB_TRANSACTION_STATUSES> =
+      true;
+    expect(sameUnion).toBe(true);
+    expect(sameTuple).toBe(true);
+    expect([...I18N_TRANSACTION_STATUSES]).toEqual([...DB_TRANSACTION_STATUSES]);
   });
 });

@@ -11,6 +11,11 @@ export const EMPTY_KEYS = {
 
 type TransactionProps = { readonly transaction: Transaction };
 
+export type FilterPlaceProps = {
+  readonly query: TransactionsQuery;
+  readonly searchText: string;
+};
+
 interface PlaceContracts {
   readonly view: {
     readonly after: "list";
@@ -27,6 +32,23 @@ interface PlaceContracts {
   readonly empty: {
     readonly after: "no_data";
     readonly props: typeof EMPTY_KEYS;
+  };
+  readonly filter_chip: {
+    readonly after:
+      | "account"
+      | "currency"
+      | "flow_type"
+      | "kind"
+      | "status"
+      | "tag"
+      | "synthetic"
+      | "import_batch"
+      | "period";
+    readonly props: FilterPlaceProps;
+  };
+  readonly list_action: {
+    readonly after: "filters";
+    readonly props: FilterPlaceProps;
   };
 }
 

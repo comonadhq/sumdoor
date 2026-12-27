@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 Stack test ports and render diagnostics (#579)",
-  "base": "88e28c4916adf2470cbcc7b0d30ea7bda359bd7f",
+  "base": "64567602c52e4849063e99f3d2d4da65b9014a4a",
   "scope": [
     {
       "path": ".astack/proof.json",

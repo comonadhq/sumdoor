@@ -139,8 +139,8 @@ select results_eq(
     ('transactions_space_account_effective_id_idx', 'CREATE INDEX transactions_space_account_effective_id_idx ON public.transactions USING btree (space_id, account_id, effective_date DESC, id DESC) WHERE ((merged_into_id IS NULL) AND (superseded_by_id IS NULL) AND (removed_at IS NULL))'),
     ('transactions_space_effective_id_idx', 'CREATE INDEX transactions_space_effective_id_idx ON public.transactions USING btree (space_id, effective_date DESC, id DESC) WHERE ((merged_into_id IS NULL) AND (superseded_by_id IS NULL) AND (removed_at IS NULL))'),
     ('transactions_space_id_account_id_idx', 'CREATE INDEX transactions_space_id_account_id_idx ON public.transactions USING btree (space_id, account_id)'),
-    ('transactions_space_id_merged_into_id_idx', 'CREATE INDEX transactions_space_id_merged_into_id_idx ON public.transactions USING btree (space_id, merged_into_id)'),
-    ('transactions_space_id_superseded_by_id_idx', 'CREATE INDEX transactions_space_id_superseded_by_id_idx ON public.transactions USING btree (space_id, superseded_by_id)')
+    ('transactions_space_id_merged_into_id_idx', 'CREATE INDEX transactions_space_id_merged_into_id_idx ON public.transactions USING btree (space_id, merged_into_id) WHERE (merged_into_id IS NOT NULL)'),
+    ('transactions_space_id_superseded_by_id_idx', 'CREATE INDEX transactions_space_id_superseded_by_id_idx ON public.transactions USING btree (space_id, superseded_by_id) WHERE (superseded_by_id IS NOT NULL)')
   $$,
   'transactions identity, keyset, FK-serving, FTS and trigram indexes are present with exact definitions'
 );
