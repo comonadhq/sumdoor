@@ -2584,14 +2584,17 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     const mobileBar = page.locator('[data-slot="mobile-table-bulk-bar"]');
     const warning = page.locator('[data-slot="bulk-error"]');
     await expect(cards).toHaveCount(3);
-    await cards.filter({ hasText: "ONLY TAG A" }).getByRole("checkbox").click();
-    await cards.filter({ hasText: "BOTH TAGS" }).getByRole("checkbox").click();
+    const selectedCount = mobileBar.locator('[data-slot="mobile-table-bulk-count"]');
+    for (const name of ["ONLY TAG A", "BOTH TAGS"]) {
+      const checkbox = cards.filter({ hasText: name }).getByRole("checkbox");
+      await checkbox.click();
+      await expect(checkbox).toBeChecked();
+    }
+    await expect(selectedCount).toHaveText("2 rows selected");
     await removeTagA(page, '[data-slot="mobile-table-bulk-bar"]');
 
     await expect(cards).toHaveCount(2);
-    await expect(mobileBar.locator('[data-slot="mobile-table-bulk-count"]')).toHaveText(
-      "1 row selected",
-    );
+    await expect(selectedCount).toHaveText("1 row selected");
     await page.waitForLoadState("networkidle");
     await expect(warning).toHaveCount(1);
     await expect(warning).toContainText(NO_RESULT);
