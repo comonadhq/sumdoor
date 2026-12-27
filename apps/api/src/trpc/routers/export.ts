@@ -52,7 +52,7 @@ export const internalRouter = router({
     build: internalProcedure
       .input(BUILD)
       .output(EXPORT_RESULT)
-      .mutation(({ ctx, input }) => buildExport(ctx.db, input.exportId)),
+      .mutation(({ ctx, input, signal }) => buildExport(ctx.db, input.exportId, signal)),
   }),
 });
 

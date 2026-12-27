@@ -19,6 +19,7 @@ import { z } from "zod";
 
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { refused } from "./accounts";
+import { exportDeadline } from "./export-contract";
 import { vault } from "./export-storage";
 import { TRANSACTIONS_QUERY, TRANSACTIONS_SEARCH_QUERY } from "./transactions";
 
@@ -188,11 +189,17 @@ function csvLine(row: ReturnType<typeof fileRow>, separator: string) {
   );
 }
 
-export async function buildExport(db: Db, exportId: string) {
+export async function buildExport(db: Db, exportId: string, caller?: AbortSignal) {
+  caller?.throwIfAborted();
   const job = await runningExport(db, exportId);
-  const storage = vault();
-  if (!storage || !job?.transactionIds || !job.path || job.kind !== "transactions")
+  if (!job?.transactionIds || !job.path || job.kind !== "transactions")
     throw new Error("Export unavailable");
+  const remaining = exportDeadline(job.createdAt) - Date.now();
+  if (remaining <= 0) throw new Error("Export unavailable");
+  const deadline = AbortSignal.timeout(remaining);
+  const signal = caller ? AbortSignal.any([caller, deadline]) : deadline;
+  const storage = vault(signal);
+  if (!storage) throw new Error("Export unavailable");
   const { spaceId } = job;
   const ids = await visibleExportIds(db, spaceId, job.transactionIds);
   const separator = separators[job.delimiter];
@@ -214,6 +221,7 @@ export async function buildExport(db: Db, exportId: string) {
   let rowCount = 0;
   let fileBytes = 0;
   for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    signal.throwIfAborted();
     const rows = await exportBatch(db, spaceId, ids.slice(i, i + BATCH_SIZE));
     const codes = new Set<string>();
     const categoryIds = new Set<string>();
@@ -262,6 +270,7 @@ export async function buildExport(db: Db, exportId: string) {
   csv.push(new Uint8Array(), true);
   json.push(encoder.encode("]"), true);
   zip.end();
+  signal.throwIfAborted();
   if (!(await canUploadExport(db, exportId))) throw new Error("Export unavailable");
   await storage.upload(job.path, new Blob(chunks, { type: "application/zip" }));
   return { rowCount };

@@ -60,7 +60,7 @@ export async function lockExport(db: Db, id: string) {
 }
 
 export async function runningExport(db: Db, id: string) {
-  const [row] = await db.select().from(jobs).where(liveRun(id)).for("update");
+  const [row] = await db.select().from(jobs).where(liveRun(id));
   return row;
 }
 

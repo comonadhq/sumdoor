@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
+import { failExport, runningExport } from "@sumdoor/db/queries/exports";
 import { sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
@@ -13,6 +14,7 @@ import { jobDispatcherOf } from "../services/jobs/dispatcher-of";
 import { openRecomputeStores } from "../services/ledger/__tests__/recompute-commits";
 import { insertRow, mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
 import { EXPORT_INPUT, selectExport } from "../services/ledger/export";
+import { vault } from "../services/ledger/export-storage";
 import { JOB_STATUS } from "../services/ledger/job-status";
 import { run } from "../services/ledger/jobs/export";
 import { appRouter } from "../trpc/routers/_app";
@@ -493,6 +495,85 @@ test("a stale running export cannot upload or complete at the deadline", async (
     uploaded: false,
     notified: false,
   });
+});
+
+test("a cancellation can fail the export while the build transaction stays open", async () => {
+  const id = await fixture("running");
+  await database.transaction(async (reader) => {
+    await reader.execute(sql`set local role sumdoor_service`);
+    expect(await runningExport(reader, id)).toMatchObject({ id });
+    await stores.jobs.transaction(async (writer) => {
+      await writer.execute(sql`set local lock_timeout = '200ms'`);
+      await failExport(writer, id);
+    });
+    expect(await runningExport(reader, id)).toBeUndefined();
+  });
+  expect(await exportOutcome(id)).toEqual({ status: "failed", uploaded: false, notified: false });
+});
+
+for (const method of ["GET", "POST"]) {
+  test(`an aborted export.build request stops the Storage ${method} before it responds`, async () => {
+    const exportId = await fixture("running");
+    const key = crypto.randomUUID();
+    const app = createApp({
+      database,
+      router: appRouter,
+      env: { INTERNAL_API_KEY: key, SUPABASE_URL: stack.SUPABASE_URL },
+    });
+    const controller = new AbortController();
+    const held = Promise.withResolvers<void>();
+    let responded = false;
+    const requests: string[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        requests.push(request.method);
+        if (request.method !== method) return new Response(receipt);
+        controller.abort();
+        return held.promise.then(() => {
+          responded = true;
+          return new Response(receipt);
+        });
+      },
+    });
+    process.env.SUPABASE_URL = server.url.href;
+    const timer = setTimeout(held.resolve, 1500);
+    try {
+      const result = await app.request("/trpc/export.build", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-internal-key": key },
+        body: JSON.stringify({ json: { exportId } }),
+        signal: controller.signal,
+      });
+      expect(responded).toBe(false);
+      expect(requests).toEqual(method === "GET" ? ["GET"] : ["GET", "GET", "POST"]);
+      expect(result.ok).toBe(false);
+    } finally {
+      clearTimeout(timer);
+      held.resolve();
+      process.env.SUPABASE_URL = stack.SUPABASE_URL;
+      await server.stop(true);
+    }
+  });
+}
+
+test("a refused Storage signature releases the error body", async () => {
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const storage = vault();
+  if (!storage) throw new Error("Missing test Storage");
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValue(new Response(body, { status: 503 }));
+  try {
+    await expect(storage.sign(zipPath(activeId), 60)).rejects.toThrow("Export signing failed");
+    expect(cancelled).toBe(true);
+  } finally {
+    fetch.mockRestore();
+  }
 });
 
 test("[control:B09-S7-FAIL] a throw, refused upload or cancellation ends the run without a notice or retry", async () => {
