@@ -77,6 +77,53 @@ export type BulkErrorState = {
   readonly persistWhenSelectionEmpty?: boolean;
 };
 
+export type DetachedBulkAlert = {
+  readonly scopeKey: string;
+  readonly generation: number;
+  readonly message: string;
+};
+
+export function reconcileDetachedBulkAlert(
+  alert: DetachedBulkAlert | null,
+  scopeKey: string,
+  selectionGeneration?: number,
+): DetachedBulkAlert | null {
+  if (alert === null) return null;
+  if (alert.scopeKey !== scopeKey) return null;
+  if (selectionGeneration !== undefined && alert.generation !== selectionGeneration) return null;
+  return alert;
+}
+
+export function BulkErrorBanner({
+  message,
+  onDismiss,
+}: {
+  readonly message: string;
+  readonly onDismiss: () => void;
+}) {
+  const t = useTranslations("ledger.transactions.bulk");
+  const tStatus = useTranslations("status");
+  return (
+    <div
+      role="alert"
+      data-slot="bulk-error"
+      className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground"
+    >
+      <StatusChip word={tStatus("error")} variant="danger" />
+      <span className="min-w-0 flex-1">{message}</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t("dismissError")}
+        onClick={onDismiss}
+      >
+        <XIcon aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
 export type BulkErrorMessageKey =
   | "errorForbidden"
   | "errorGeneric"
@@ -507,6 +554,7 @@ export function useTransactionsBulkBar({
   selectedIds,
   actionsDisabled = false,
   onClearSelection,
+  onDetachedAlert,
 }: {
   readonly places: readonly TransactionPlaceRow[];
   readonly selectionGeneration: number;
@@ -514,6 +562,7 @@ export function useTransactionsBulkBar({
   readonly selectedIds: readonly string[];
   readonly actionsDisabled?: boolean;
   readonly onClearSelection: () => void;
+  readonly onDetachedAlert?: (alert: DetachedBulkAlert | null) => void;
 }) {
   const t = useTranslations("ledger.transactions.bulk");
   const tStatus = useTranslations("status");
@@ -565,6 +614,11 @@ export function useTransactionsBulkBar({
     setPendingDelete(activePendingDelete);
   }
 
+  const clearError = useCallback(() => {
+    setErrorState(null);
+    onDetachedAlert?.(null);
+  }, [onDetachedAlert]);
+
   const updateBulkMutation = useMutation(trpc.transactions.updateBulk.mutationOptions());
   const excludeMutation = useMutation(trpc.transactions.exclude.mutationOptions());
   const deleteMutation = useMutation(trpc.transactions.delete.mutationOptions());
@@ -614,19 +668,27 @@ export function useTransactionsBulkBar({
       const classified = classifyBulkError(error);
       const bindingStillMatches = sameSelectionBinding(binding, liveBindingRef.current);
       if (bindingStillMatches) {
+        const message = messageForErrorKey(classified.messageKey);
         setErrorState({
           scopeKey: binding.scopeKey,
           generation: binding.selectionGeneration,
           idsKey: binding.sortedIds.join(","),
-          message: messageForErrorKey(classified.messageKey),
+          message,
           persistWhenSelectionEmpty: classified.persistWhenSelectionEmpty,
         });
+        if (classified.persistWhenSelectionEmpty) {
+          onDetachedAlert?.({
+            scopeKey: binding.scopeKey,
+            generation: binding.selectionGeneration,
+            message,
+          });
+        }
       }
       if (classified.refreshReads) {
         await invalidateAfterUncertainOutcome();
       }
     },
-    [invalidateAfterUncertainOutcome, messageForErrorKey],
+    [invalidateAfterUncertainOutcome, messageForErrorKey, onDetachedAlert],
   );
 
   const applyCategory = useCallback(
@@ -638,7 +700,7 @@ export function useTransactionsBulkBar({
         sortedIds: sortedSelectionIds(ids),
       };
       if (!sameSelectionBinding(requestBinding, liveBindingRef.current)) return;
-      setErrorState(null);
+      clearError();
       try {
         await updateBulkMutation.mutateAsync({ ids: [...ids], categoryId });
         if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
@@ -651,6 +713,7 @@ export function useTransactionsBulkBar({
     [
       actionsDisabled,
       busy,
+      clearError,
       onClearSelection,
       recordMutationError,
       scopeKey,
@@ -673,7 +736,7 @@ export function useTransactionsBulkBar({
         sortedIds: sortedSelectionIds(ids),
       };
       if (!sameSelectionBinding(requestBinding, liveBindingRef.current)) return false;
-      setErrorState(null);
+      clearError();
       try {
         await updateBulkMutation.mutateAsync({ ids: [...ids], ...patch });
         if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
@@ -688,6 +751,7 @@ export function useTransactionsBulkBar({
     [
       actionsDisabled,
       busy,
+      clearError,
       onClearSelection,
       recordMutationError,
       scopeKey,
@@ -705,7 +769,7 @@ export function useTransactionsBulkBar({
         sortedIds: sortedSelectionIds(ids),
       };
       if (!sameSelectionBinding(requestBinding, liveBindingRef.current)) return;
-      setErrorState(null);
+      clearError();
       try {
         await excludeMutation.mutateAsync({ ids: [...ids], excluded });
         if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
@@ -718,6 +782,7 @@ export function useTransactionsBulkBar({
     [
       actionsDisabled,
       busy,
+      clearError,
       excludeMutation,
       onClearSelection,
       recordMutationError,
@@ -737,7 +802,7 @@ export function useTransactionsBulkBar({
       if (!sameSelectionBinding(requestBinding, liveBindingRef.current)) return;
       const requestToken = deleteRequestTokenRef.current + 1;
       deleteRequestTokenRef.current = requestToken;
-      setErrorState(null);
+      clearError();
       try {
         await deleteMutation.mutateAsync({ ids: [...ids] });
         if (
@@ -781,6 +846,7 @@ export function useTransactionsBulkBar({
     [
       actionsDisabled,
       busy,
+      clearError,
       deleteMutation,
       onClearSelection,
       recordMutationError,
@@ -798,7 +864,7 @@ export function useTransactionsBulkBar({
     const confirmBinding = active.binding;
     const requestToken = deleteRequestTokenRef.current + 1;
     deleteRequestTokenRef.current = requestToken;
-    setErrorState(null);
+    clearError();
     const confirmedPayload: { readonly ids: string[]; readonly confirmToken: string } = {
       ids: [...active.ids],
       confirmToken: active.confirmToken,
@@ -834,14 +900,13 @@ export function useTransactionsBulkBar({
   }, [
     actionsDisabled,
     busy,
+    clearError,
     deleteMutation,
     invalidateAfterUncertainOutcome,
     onClearSelection,
     pendingDelete,
     recordMutationError,
   ]);
-
-  const clearError = useCallback(() => setErrorState(null), []);
 
   const bulkActions = useMemo<readonly DataTableBulkAction<Transaction>[]>(
     () => [
@@ -1025,26 +1090,11 @@ export function useTransactionsBulkBar({
   );
 
   const detachedErrorBanner: ReactNode =
+    onDetachedAlert === undefined &&
     selectedIds.length === 0 &&
     activeErrorState !== null &&
     activeErrorState.persistWhenSelectionEmpty === true ? (
-      <div
-        role="alert"
-        data-slot="bulk-error"
-        className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground"
-      >
-        <StatusChip word={tStatus("error")} variant="danger" />
-        <span className="min-w-0 flex-1">{activeErrorState.message}</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("dismissError")}
-          onClick={clearError}
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
-      </div>
+      <BulkErrorBanner message={activeErrorState.message} onDismiss={clearError} />
     ) : null;
 
   return { bulkActions, deleteDialog, detachedErrorBanner, clearError };

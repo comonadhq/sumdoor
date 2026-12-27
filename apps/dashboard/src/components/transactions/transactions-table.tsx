@@ -5,8 +5,10 @@ import { cn } from "@sumdoor/ui/lib/utils";
 import type { ColumnDef, OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { useTranslations } from "next-intl";
 import {
+  type Dispatch,
   type ReactElement,
   type ReactNode,
+  type SetStateAction,
   type UIEvent,
   useCallback,
   useMemo,
@@ -20,7 +22,7 @@ import {
 } from "../../lib/table-settings";
 import type { MoneyFormat } from "../accounts/use-money-format";
 import { DATA_TABLE_ROW_HEIGHT_PX, DataTable, type DataTableBulkAction } from "../tables/core";
-import { MobileBulkBar, useTransactionsBulkBar } from "./bulk-bar";
+import { type DetachedBulkAlert, MobileBulkBar, useTransactionsBulkBar } from "./bulk-bar";
 import { CardList } from "./card-list";
 import {
   AbsentWord,
@@ -70,6 +72,9 @@ type ListProps = {
   readonly selectionScope?: string;
   readonly selectionDisabled?: boolean;
   readonly initialSelection?: RowSelectionState;
+  readonly selectionState?: ScopedSelectionState;
+  readonly onSelectionStateChange?: Dispatch<SetStateAction<ScopedSelectionState>>;
+  readonly onDetachedAlert?: (alert: DetachedBulkAlert | null) => void;
 };
 
 export type ScopedSelectionState = {
@@ -229,19 +234,25 @@ function ListTable({
   selectionScope = "",
   selectionDisabled = false,
   initialSelection = {},
+  selectionState: controlledSelectionState,
+  onSelectionStateChange,
+  onDetachedAlert,
 }: Omit<ListProps, "mode">) {
   const t = useTranslations("ledger.transactions");
   const tUi = useTranslations("ui");
 
-  const [selectionState, setSelectionState] = useState<ScopedSelectionState>(() => ({
+  const [localSelectionState, setLocalSelectionState] = useState<ScopedSelectionState>(() => ({
     scope: selectionScope,
     selection: initialSelection,
     generation: 0,
   }));
 
-  const syncedSelection = reconcileSelectionState(selectionState, selectionScope);
-  if (syncedSelection !== selectionState) {
-    setSelectionState(syncedSelection);
+  const currentSelectionState = controlledSelectionState ?? localSelectionState;
+  const updateSelectionState = onSelectionStateChange ?? setLocalSelectionState;
+
+  const syncedSelection = reconcileSelectionState(currentSelectionState, selectionScope);
+  if (controlledSelectionState === undefined && syncedSelection !== localSelectionState) {
+    setLocalSelectionState(syncedSelection);
   }
   const selectionGeneration = syncedSelection.generation;
 
@@ -258,22 +269,22 @@ function ListTable({
   const handleRowSelectionChange = useCallback<OnChangeFn<RowSelectionState>>(
     (updater) => {
       if (selectionDisabled) return;
-      setSelectionState((prev) => {
+      updateSelectionState((prev) => {
         const reconciled = reconcileSelectionState(prev, selectionScope);
         const next = typeof updater === "function" ? updater(reconciled.selection) : updater;
         return { scope: selectionScope, selection: next, generation: reconciled.generation + 1 };
       });
     },
-    [selectionDisabled, selectionScope],
+    [selectionDisabled, selectionScope, updateSelectionState],
   );
 
   const clearSelection = useCallback(() => {
-    setSelectionState((prev) => ({
+    updateSelectionState((prev) => ({
       scope: selectionScope,
       selection: {},
       generation: prev.generation + 1,
     }));
-  }, [selectionScope]);
+  }, [selectionScope, updateSelectionState]);
 
   const selectedRows = useMemo(
     () => rows.filter((row) => rowSelection[row.id] === true),
@@ -288,6 +299,7 @@ function ListTable({
     selectedIds,
     actionsDisabled: selectionDisabled,
     onClearSelection: clearSelection,
+    onDetachedAlert,
   });
 
   const handleClearSelection = useCallback(() => {

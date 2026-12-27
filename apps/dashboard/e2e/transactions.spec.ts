@@ -1477,6 +1477,118 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.unroute(/\/trpc\/transactions\.delete/);
   });
 
+  test("last visible row leaving after 503 jobs_unavailable keeps the balance warning above no_match and no_data empty states", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [
+      { raw: "ONLY POSTED ROW", amount: -1500, status: "posted", manual: true },
+    ]);
+    await signInWithLink(stack, page, mintedUser.email);
+
+    const jobsUnavailableBody = JSON.stringify({
+      error: {
+        json: {
+          message: "Service unavailable",
+          code: -32003,
+          data: {
+            error: "Service unavailable",
+            code: "SERVICE_UNAVAILABLE",
+            reason: "jobs_unavailable",
+            requestId: "e2e-last-row-jobs-unavailable",
+            httpStatus: 503,
+          },
+        },
+      },
+    });
+
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+
+    // 1. Filtered last-row Exclude -> no_match replaces table, balance warning stays visible above no_match
+    await page.goto("/transactions?status=posted");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "ONLY POSTED ROW")).toBeVisible();
+
+    await page.route(/\/trpc\/transactions\.exclude/, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      const upstream = await route.fetch();
+      expect(upstream.status()).toBe(200);
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: jobsUnavailableBody,
+      });
+    });
+
+    await rowOf(page, "ONLY POSTED ROW").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-action-exclude").click();
+
+    const noMatch = emptyOn(page, "no_match");
+    await expect(noMatch).toBeVisible();
+    const filteredAlert = page.locator('[data-slot="bulk-error"]');
+    await expect(filteredAlert).toBeVisible();
+    await expect(filteredAlert).toContainText("balance refresh is delayed");
+    const filteredAlertBox = await filteredAlert.boundingBox();
+    const noMatchBox = await noMatch.boundingBox();
+    expect(filteredAlertBox).not.toBeNull();
+    expect(noMatchBox).not.toBeNull();
+    expect((filteredAlertBox?.y ?? 0) < (noMatchBox?.y ?? 0)).toBe(true);
+    await page.unroute(/\/trpc\/transactions\.exclude/);
+
+    // Clearing filters removes the alert cleanly and shows the now-excluded row
+    await noMatch.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(filteredAlert).toHaveCount(0);
+    await expect(rowOf(page, "ONLY POSTED ROW")).toBeVisible();
+    await expect(cellOf(page, "ONLY POSTED ROW", "status")).toHaveText(LEFT_OUT_WORD);
+
+    // 2. Unfiltered last-row Delete -> no_data replaces table, balance warning stays visible above no_data
+    let deleteCallNumber = 0;
+    await page.route(/\/trpc\/transactions\.delete/, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      deleteCallNumber += 1;
+      if (deleteCallNumber === 1) {
+        await route.continue();
+        return;
+      }
+      const upstream = await route.fetch();
+      expect(upstream.status()).toBe(200);
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: jobsUnavailableBody,
+      });
+    });
+
+    await rowOf(page, "ONLY POSTED ROW").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-action-delete").click();
+    const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
+    await expect(confirmDialog).toBeVisible();
+    await page.getByTestId("bulk-delete-confirm").click();
+    await expect(confirmDialog).toHaveCount(0);
+
+    const noData = emptyOn(page, "no_data");
+    await expect(noData).toBeVisible();
+    const unfilteredAlert = page.locator('[data-slot="bulk-error"]');
+    await expect(unfilteredAlert).toBeVisible();
+    await expect(unfilteredAlert).toContainText("balance refresh is delayed");
+    const unfilteredAlertBox = await unfilteredAlert.boundingBox();
+    const noDataBox = await noData.boundingBox();
+    expect(unfilteredAlertBox).not.toBeNull();
+    expect(noDataBox).not.toBeNull();
+    expect((unfilteredAlertBox?.y ?? 0) < (noDataBox?.y ?? 0)).toBe(true);
+
+    await unfilteredAlert.getByRole("button", { name: "Dismiss message" }).click();
+    await expect(unfilteredAlert).toHaveCount(0);
+    await page.unroute(/\/trpc\/transactions\.delete/);
+  });
+
   test("bulk Tags validates invalid Tag names client-side without calling the API and accepts a 101-character Tag", async ({
     page,
     mintedUser,

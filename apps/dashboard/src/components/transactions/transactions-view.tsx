@@ -6,7 +6,7 @@ import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
-import { useCallback, useRef } from "react";
+import { type SetStateAction, useCallback, useMemo, useRef, useState } from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
 import {
@@ -23,11 +23,16 @@ import type { TableColumnSettings } from "../../lib/table-settings";
 import { calendarDate } from "../accounts/history-start";
 import { LoadFailed } from "../accounts/load-failed";
 import { useMoneyFormat } from "../accounts/use-money-format";
+import { BulkErrorBanner, type DetachedBulkAlert, reconcileDetachedBulkAlert } from "./bulk-bar";
 import type { TransactionsRead } from "./door-types";
 import { EMPTY_KEYS, rowsAt, TRANSACTION_PLACES, type TransactionPlaceRow } from "./registry";
 import { SearchFilter, type SetTransactionsParams } from "./search-filter";
 import { type PeriodBounds, TableShortcutsFooter, useTransactionsShortcuts } from "./shortcuts";
-import { TransactionsTable } from "./transactions-table";
+import {
+  reconcileSelectionState,
+  type ScopedSelectionState,
+  TransactionsTable,
+} from "./transactions-table";
 import { useTransactions } from "./use-transactions";
 
 type Partial = Extract<TransactionsRead, { state: "partial" }>;
@@ -112,17 +117,23 @@ export function NoMatchTransactions({ onClearFilters }: { readonly onClearFilter
 function TransactionsList({
   params,
   query,
+  selectionScope,
   initialSettings,
   places,
   initialSelection,
+  detachedAlert,
+  onDetachedAlert,
   onUpdate,
   onClearFilters,
 }: {
   readonly params: TransactionsParams;
   readonly query: TransactionsQuery;
+  readonly selectionScope: string;
   readonly initialSettings: TableColumnSettings;
   readonly places: readonly TransactionPlaceRow[];
   readonly initialSelection?: RowSelectionState;
+  readonly detachedAlert: DetachedBulkAlert | null;
+  readonly onDetachedAlert: (alert: DetachedBulkAlert | null) => void;
   readonly onUpdate: SetTransactionsParams;
   readonly onClearFilters: () => void;
 }) {
@@ -130,14 +141,55 @@ function TransactionsList({
   const copyLocale = useLocale();
   const clearSearchRef = useRef<(() => void) | null>(null);
   const searchText = searchTextOf(params);
-  const selectionScope = JSON.stringify([query, searchText]);
   const list = useTransactions(query, searchText);
   const { format, queries: formatQueries } = useMoneyFormat();
   const queries = [list, ...formatQueries];
 
+  const [selectionState, setSelectionState] = useState<ScopedSelectionState>(() => ({
+    scope: selectionScope,
+    selection: initialSelection ?? {},
+    generation: 0,
+  }));
+
+  const syncedSelection = reconcileSelectionState(selectionState, selectionScope);
+  if (syncedSelection !== selectionState) {
+    setSelectionState(syncedSelection);
+  }
+
+  const handleSelectionStateChange = useCallback(
+    (next: SetStateAction<ScopedSelectionState>) => {
+      setSelectionState(next);
+      onDetachedAlert(null);
+    },
+    [onDetachedAlert],
+  );
+
   const pages = list.data?.pages ?? [];
   const rows = pages.flatMap((page) => (page.state === "empty" ? [] : page.data.items));
   const newestRowDate = rows[0]?.effectiveDate ?? null;
+
+  const selectedCount = useMemo(() => {
+    if (list.isPlaceholderData) return 0;
+    const loadedIds = new Set(rows.map((row) => row.id));
+    let count = 0;
+    for (const [id, selected] of Object.entries(syncedSelection.selection)) {
+      if (selected && loadedIds.has(id)) count += 1;
+    }
+    return count;
+  }, [list.isPlaceholderData, rows, syncedSelection.selection]);
+
+  const activeDetachedAlert = reconcileDetachedBulkAlert(
+    detachedAlert,
+    selectionScope,
+    syncedSelection.generation,
+  );
+  const detachedBanner =
+    selectedCount === 0 && activeDetachedAlert !== null ? (
+      <BulkErrorBanner
+        message={activeDetachedAlert.message}
+        onDismiss={() => onDetachedAlert(null)}
+      />
+    ) : null;
 
   const onStepPeriod = useCallback(
     (next: PeriodBounds) => {
@@ -159,12 +211,20 @@ function TransactionsList({
   });
 
   if (queries.some(({ isLoadingError }) => isLoadingError)) {
-    return (
+    const loadFailed = (
       <LoadFailed
         message={t("ledger.transactions.loadError")}
         queries={queries}
         onRetry={() => void Promise.all(queries.map(({ refetch }) => refetch()))}
       />
+    );
+    return detachedBanner === null ? (
+      loadFailed
+    ) : (
+      <div className="space-y-4">
+        {detachedBanner}
+        {loadFailed}
+      </div>
     );
   }
 
@@ -173,7 +233,14 @@ function TransactionsList({
   const isUpdating = list.isPlaceholderData && list.isFetching;
 
   if (!isLoading && rows.length === 0 && partial === undefined && !isFiltered(query, searchText)) {
-    return <NoTransactions places={places} />;
+    return detachedBanner === null ? (
+      <NoTransactions places={places} />
+    ) : (
+      <div className="space-y-4">
+        {detachedBanner}
+        <NoTransactions places={places} />
+      </div>
+    );
   }
   return (
     <div className="space-y-4">
@@ -193,6 +260,7 @@ function TransactionsList({
       {partial === undefined || format === null ? null : (
         <PartialBanner read={partial} locale={format.locale} />
       )}
+      {detachedBanner}
       {!isLoading && rows.length === 0 ? (
         <NoMatchTransactions onClearFilters={handleClearFilters} />
       ) : (
@@ -206,6 +274,9 @@ function TransactionsList({
           selectionScope={selectionScope}
           selectionDisabled={list.isPlaceholderData}
           initialSelection={initialSelection}
+          selectionState={syncedSelection}
+          onSelectionStateChange={handleSelectionStateChange}
+          onDetachedAlert={onDetachedAlert}
           onNearEnd={() => {
             if (
               !list.isPlaceholderData &&
@@ -245,9 +316,18 @@ export function TransactionsView({
   const t = useTranslations();
   const [params, setParams] = useQueryStates(TRANSACTIONS_PARAMS);
   const query = transactionsQuery(params);
+  const searchText = searchTextOf(params);
   const views = rowsAt("view", places);
   const chosen = views.find(({ id }) => id === params.view);
   const View = chosen?.component;
+  const alertScopeKey = JSON.stringify([query, searchText, chosen?.id ?? LIST_VIEW]);
+
+  const [detachedAlert, setDetachedAlert] = useState<DetachedBulkAlert | null>(null);
+  const activeDetachedAlert = reconcileDetachedBulkAlert(detachedAlert, alertScopeKey);
+  if (activeDetachedAlert !== detachedAlert) {
+    setDetachedAlert(activeDetachedAlert);
+  }
+
   const onUpdate = useCallback<SetTransactionsParams>(
     (patch, options) => {
       void setParams(patch, { history: options?.history ?? "push" });
@@ -283,9 +363,12 @@ export function TransactionsView({
         <TransactionsList
           params={params}
           query={query}
+          selectionScope={alertScopeKey}
           initialSettings={initialSettings}
           places={places}
           initialSelection={initialSelection}
+          detachedAlert={activeDetachedAlert}
+          onDetachedAlert={setDetachedAlert}
           onUpdate={onUpdate}
           onClearFilters={onClearFilters}
         />

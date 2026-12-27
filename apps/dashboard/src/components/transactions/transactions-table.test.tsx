@@ -26,9 +26,11 @@ import {
   type BulkErrorState,
   type BulkSelectionBinding,
   classifyBulkError,
+  type DetachedBulkAlert,
   isStorableTagName,
   type PendingDelete,
   reconcileBulkErrorState,
+  reconcileDetachedBulkAlert,
   reconcilePendingDelete,
   sameSelectionBinding,
   shouldAcceptDeleteResponse,
@@ -681,6 +683,17 @@ describe("post-commit jobs_unavailable classification", () => {
         sortedIds: [],
       }),
     ).toBeNull();
+
+    const detachedAlert: DetachedBulkAlert = {
+      scopeKey: "posted",
+      generation: 1,
+      message: enGB.ledger.transactions.bulk.errorJobsUnavailable,
+    };
+    expect(reconcileDetachedBulkAlert(detachedAlert, "posted")).toBe(detachedAlert);
+    expect(reconcileDetachedBulkAlert(detachedAlert, "posted", 1)).toBe(detachedAlert);
+    expect(reconcileDetachedBulkAlert(detachedAlert, "posted", 2)).toBeNull();
+    expect(reconcileDetachedBulkAlert(detachedAlert, "all")).toBeNull();
+    expect(reconcileDetachedBulkAlert(null, "posted", 1)).toBeNull();
   });
 });
 
