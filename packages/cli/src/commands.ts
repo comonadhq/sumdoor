@@ -133,6 +133,20 @@ export const CLI_COMMANDS = [
     scope: "transactions.read",
   },
   {
+    operationId: "transactions.get",
+    command: "tx get",
+    method: "GET",
+    path: "/transactions/{id}",
+    scope: "transactions.read",
+  },
+  {
+    operationId: "transactions.update",
+    command: "tx update",
+    method: "PATCH",
+    path: "/transactions/{id}",
+    scope: "transactions.write",
+  },
+  {
     operationId: "transactions.updateBulk",
     command: "tx update-bulk",
     method: "PATCH",

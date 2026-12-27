@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import type { TransactionsQuery } from "../../lib/search-params/transactions";
 /* lane: C */
 import { TransactionsEmptyView } from "../empty/empty-view";
-import type { Transaction } from "./door-types";
+import type { Transaction, TransactionDetail } from "./door-types";
 
 export const EMPTY_KEYS = {
   sentenceKey: "ledger.empty.transactions.sentence",
@@ -59,6 +59,10 @@ interface PlaceContracts {
   readonly list_action: {
     readonly after: "filters";
     readonly props: FilterPlaceProps;
+  };
+  readonly sheet_section: {
+    readonly after: "amount" | "category" | "flow_type" | "tags" | "notes";
+    readonly props: { readonly transaction: TransactionDetail };
   };
   readonly bulk_action: {
     readonly after: "category" | "tags" | "exclude" | "delete";

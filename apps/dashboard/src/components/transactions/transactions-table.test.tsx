@@ -40,6 +40,7 @@ import {
 } from "./bulk-bar";
 import type { Transaction, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
+import { SheetSection } from "./transaction-sheet";
 import {
   type PreviewRow,
   reconcileSelectionState,
@@ -71,6 +72,7 @@ const transaction = (id: string, change: Partial<Transaction> = {}): Transaction
   status: "posted",
   kind: "standard",
   flowType: "uncategorised",
+  lockedFields: [],
   category: null,
   displayName: null,
   rawDescription: `RAW ${id}`,
@@ -220,6 +222,13 @@ const PLANTED = {
       <i data-planted="list_action">{`${JSON.stringify(query)}|${searchText}`}</i>
     ),
   },
+  sheet_section: {
+    id: "transfer-link",
+    block: "B14",
+    place: "sheet_section",
+    after: "flow_type",
+    component: ({ transaction }) => <i data-planted="sheet_section">{transaction.notes}</i>,
+  },
   bulk_action: {
     id: "export-selection",
     block: "B09",
@@ -236,6 +245,44 @@ const plantedIn = (html: string) =>
 
 describe("the places of /transactions", () => {
   const rows = [transaction("t1", { synthetic: true })];
+
+  test("[control:B09-S4-SECTIONS] a sheet row follows only the named field and disappears on removal", () => {
+    const detail = {
+      ...transaction("t1"),
+      notes: "note",
+      tags: [],
+      attachments: [],
+      splits: [],
+      splitsStale: false,
+      flowTypeOverride: null,
+    };
+    const render = (places: readonly TransactionPlaceRow[]) =>
+      renderToStaticMarkup(
+        <>
+          <SheetSection transaction={detail} after="category" places={places}>
+            <b>category</b>
+          </SheetSection>
+          <SheetSection transaction={detail} after="flow_type" places={places}>
+            <b>flow</b>
+          </SheetSection>
+          <SheetSection transaction={detail} after="tags" places={places}>
+            <b>tags</b>
+          </SheetSection>
+        </>,
+      );
+    expect(render([PLANTED.sheet_section])).toBe(
+      '<b>category</b><b>flow</b><i data-planted="sheet_section">note</i><b>tags</b>',
+    );
+    expect(render([])).toBe("<b>category</b><b>flow</b><b>tags</b>");
+    const shown = pageOf(
+      [transaction("t1", { lockedFields: ["category_id", "flow_type", "notes", "status"] })],
+      [],
+    );
+    expect(shown).toContain("Locked: Category, Notes");
+    expect(
+      pageOf([transaction("t1", { lockedFields: ["flow_type", "status"] })], []),
+    ).not.toContain('data-slot="transaction-lock"');
+  });
 
   test("[control:B09-S1-PLACES] a planted row renders in its own place, after the element it names, and is gone when it is removed", () => {
     expect(plantedIn(pageOf(rows, [PLANTED.view], "?view=review"))).toEqual(["view"]);

@@ -8,13 +8,15 @@ import {
 import { TransactionsView } from "../../../../../components/transactions/transactions-view";
 import {
   searchTextOf,
+  TRANSACTION_SHEET,
+  TRANSACTION_SHEET_PARAMS,
   TRANSACTIONS_PARAMS,
   transactionsQuery,
 } from "../../../../../lib/search-params/transactions";
 import { readTableSettings, TABLE_SETTINGS_COOKIE } from "../../../../../lib/table-settings";
 import { HydrateClient, prefetch, trpc } from "../../../../../trpc/server";
 
-const loadParams = createLoader(TRANSACTIONS_PARAMS);
+const loadParams = createLoader({ ...TRANSACTIONS_PARAMS, ...TRANSACTION_SHEET_PARAMS });
 
 export default async function TransactionsPage({
   searchParams,
@@ -33,6 +35,9 @@ export default async function TransactionsPage({
         ? trpc.transactions.search.queryOptions({ ...query, query: searchText })
         : trpc.transactions.list.queryOptions(query),
     ),
+    params.sheet === TRANSACTION_SHEET && params.id !== null
+      ? prefetch(trpc.transactions.get.queryOptions({ id: params.id }))
+      : undefined,
     prefetch(trpc.accounts.list.queryOptions()),
     prefetch(trpc.tags.list.queryOptions()),
     prefetch(trpc.categories.list.queryOptions()),

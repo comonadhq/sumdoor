@@ -42,7 +42,12 @@ import {
 import type { TransactionsRead } from "./door-types";
 import { EMPTY_KEYS, rowsAt, TRANSACTION_PLACES, type TransactionPlaceRow } from "./registry";
 import { SearchFilter, type SetTransactionsParams } from "./search-filter";
-import { type PeriodBounds, TableShortcutsFooter, useTransactionsShortcuts } from "./shortcuts";
+import {
+  type PeriodBounds,
+  TableShortcutsFooter,
+  useTransactionNavigation,
+  useTransactionsShortcuts,
+} from "./shortcuts";
 import {
   clearedSelection,
   reconcileSelectionState,
@@ -140,6 +145,25 @@ function withDetachedBanner(banner: ReactNode, content: ReactNode) {
   );
 }
 
+async function firstOnNextPage(list: ReturnType<typeof useTransactions>) {
+  if (list.isPlaceholderData || !list.hasNextPage || !list.data) return;
+  const index = list.data.pages.length;
+  const next = await list.fetchNextPage({ cancelRefetch: false });
+  if (next.isError) return;
+  const page = next.data?.pages[index];
+  return page?.state === "empty" ? undefined : page?.data.items[0];
+}
+
+function useListNavigation(list: ReturnType<typeof useTransactions>) {
+  const pages = list.data?.pages ?? [];
+  const rows = pages.flatMap((page) => (page.state === "empty" ? [] : page.data.items));
+  const navigation = useTransactionNavigation(rows, () => firstOnNextPage(list));
+  const onNearEnd = () => {
+    if (!list.isFetching && !list.isFetchNextPageError) void firstOnNextPage(list);
+  };
+  return { rows, navigation, onNearEnd, partial: pages.find((page) => page.state === "partial") };
+}
+
 function TransactionsList({
   params,
   query,
@@ -175,8 +199,7 @@ function TransactionsList({
   const { format, queries: formatQueries } = useMoneyFormat();
   const queries = [list, ...formatQueries];
 
-  const pages = list.data?.pages ?? [];
-  const rows = pages.flatMap((page) => (page.state === "empty" ? [] : page.data.items));
+  const { rows, navigation, onNearEnd, partial } = useListNavigation(list);
   const newestRowDate = rows[0]?.effectiveDate ?? null;
 
   const detachedBanner =
@@ -214,7 +237,6 @@ function TransactionsList({
     );
   }
 
-  const partial = pages.find((page) => page.state === "partial");
   const isLoading = list.data === undefined || format === null;
   const isUpdating = list.isPlaceholderData && list.isFetching;
 
@@ -222,7 +244,7 @@ function TransactionsList({
     return withDetachedBanner(detachedBanner, <NoTransactions places={places} />);
   }
   return (
-    <div className="space-y-4">
+    <div ref={navigation.root} className="space-y-4">
       <SearchFilter
         params={params}
         query={query}
@@ -245,6 +267,7 @@ function TransactionsList({
       ) : (
         <TransactionsTable
           mode="list"
+          onOpen={navigation.open}
           rows={rows}
           format={format}
           loading={isLoading}
@@ -255,16 +278,7 @@ function TransactionsList({
           onSelectionStateChange={onSelectionStateChange}
           bulkRequests={bulkRequests}
           fallbackFocusRef={fallbackFocusRef}
-          onNearEnd={() => {
-            if (
-              !list.isPlaceholderData &&
-              list.hasNextPage &&
-              !list.isFetching &&
-              !list.isFetchNextPageError
-            ) {
-              void list.fetchNextPage();
-            }
-          }}
+          onNearEnd={onNearEnd}
         />
       )}
       {list.isFetchNextPageError ? (

@@ -3,19 +3,25 @@ import { doorError } from "../../api/errors";
 import {
   deleteTransactions,
   excludeTransactions,
+  getTransaction,
   readTransactions,
   readTransactionsSearch,
+  spaceOfTransaction,
+  TRANSACTION_DETAIL,
   TRANSACTIONS_BULK_RESULT,
   TRANSACTIONS_DELETE,
   TRANSACTIONS_DELETE_RESULT,
   TRANSACTIONS_EXCLUDE,
+  TRANSACTIONS_GET,
   TRANSACTIONS_QUERY,
   TRANSACTIONS_READ,
   TRANSACTIONS_SEARCH_QUERY,
+  TRANSACTIONS_UPDATE,
   TRANSACTIONS_UPDATE_BULK,
+  updateTransaction,
   updateTransactionsBulk,
 } from "../../services/ledger/transactions";
-import { router, spaceProcedure } from "../init";
+import { router, rowScoped, spaceProcedure } from "../init";
 
 export const transactionsRouter = router({
   list: spaceProcedure
@@ -144,5 +150,46 @@ export const transactionsRouter = router({
       if (!deleted.ok) throw doorError(deleted.refusal);
       afterMutation(ctx, deleted.events);
       return deleted.result;
+    }),
+  get: rowScoped(TRANSACTIONS_GET, spaceOfTransaction)
+    .meta({
+      rest: { method: "GET", path: "/transactions/{id}", summary: "Read a Transaction" },
+      mcp: {
+        tool: "transactions_get",
+        title: "Read a Transaction",
+        description:
+          "Read one Transaction by id with its Splits, Tags and Attachments. Use transactions_list to find an id. Amounts are integer minor units beside their currency. Missing amounts read not_available with a reason. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "transactions.read",
+    })
+    .output(TRANSACTION_DETAIL)
+    .query(async ({ ctx, input }) => {
+      const transaction = await getTransaction(ctx.db, ctx.principal.spaceId, input.id);
+      if (transaction === null) throw doorError({ code: "FORBIDDEN" });
+      return transaction;
+    }),
+  update: rowScoped(TRANSACTIONS_UPDATE, spaceOfTransaction)
+    .meta({
+      rest: { method: "PATCH", path: "/transactions/{id}", summary: "Update a Transaction" },
+      mcp: {
+        tool: "transactions_update",
+        title: "Update a Transaction",
+        description:
+          "Edit one Transaction by id. Pass null to clear categoryId, flowTypeOverride or notes. Tags replace the entire set by name and create missing Tags. Omitted fields stay unchanged. Use transactions_update_bulk to add or remove Tags across rows. Returns the Transaction with integer minor units beside their currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "transactions.write",
+    })
+    .output(TRANSACTION_DETAIL)
+    .mutation(async ({ ctx, input }) => {
+      const updated = await updateTransaction(ctx.db, ctx.principal.spaceId, input);
+      if (!updated.ok) throw doorError(updated.refusal);
+      afterMutation(ctx, updated.events);
+      return updated.result;
     }),
 });

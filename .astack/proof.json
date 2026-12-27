@@ -1,198 +1,318 @@
 {
   "version": 1,
-  "change": "S0 Local TOTP for Platform Admin sessions at AAL2 (#453)",
-  "base": "e8918cf7da6e571884cbd741d7ad4f15d4ef2e44",
+  "change": "B09/S4 Transaction detail sheet, field locks and transactions_get and transactions_update on four Doors",
+  "base": "8c8b171b5fcadd6b05b94464edff6618d0a8326f",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/api/src/__tests__/local-totp.test.ts",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/api/src/__tests__/local-totp.ts",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/e2e/developer.spec.ts",
-      "obligation": "T45-VERIFY",
-      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/product/blocks/B16.md",
-      "obligation": "T45-DOOR",
-      "modelRefs": ["RequiresAal2", "RequiresGovernance", "AdmitsAdmin"]
+      "path": "apps/api/src/trpc/routers/transactions.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/product/blocks/B18.md",
-      "obligation": "T45-DOOR",
-      "modelRefs": ["RequiresAal2", "RequiresGovernance", "AdmitsAdmin"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__dark__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/product/decision-log.md",
-      "obligation": "T45-VERIFY",
-      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__dark__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/product/pending/alex-s0-453-t45-local-totp-aal2.md",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__light__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/product/programme.md",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__light__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "formal/s0-453-t45-local-totp/LocalTotp.cfg",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__dark__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "formal/s0-453-t45-local-totp/LocalTotp.tla",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__dark__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "formal/s0-453-t45-local-totp/LocalTotpNegative.cfg",
-      "obligation": "T45-DOOR",
-      "modelRefs": ["RequiresAal2"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__light__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "formal/s0-453-t45-local-totp/contract.md",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__light__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "formal/s0-453-t45-local-totp/spec-drift.json",
-      "obligation": "T45-DOOR",
-      "modelRefs": [
-        "VerifiedOnly",
-        "EnabledReachesAal2",
-        "RequiresAal2",
-        "RequiresGovernance",
-        "AdmitsAdmin"
-      ]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__dark__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/supabase/package.json",
-      "obligation": "T45-VERIFY",
-      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__dark__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "packages/supabase/src/test/totp.ts",
-      "obligation": "T45-VERIFY",
-      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__light__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "tooling/supabase-config.test.ts",
-      "obligation": "T45-CONFIG",
-      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__light__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__dark__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__dark__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__light__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__light__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet__dark__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet__dark__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet__light__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet__light__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/transactions.spec.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/sheets/registry.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/card-list.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/cells.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/door-types.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/registry.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/shortcuts.test.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/shortcuts.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transaction-sheet.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "docs/product/pending/alex-b09-s4-detail-sheet-doors.md",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "formal/b09-transactions-table/TransactionsList.cfg",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "formal/b09-transactions-table/TransactionsList.tla",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "formal/b09-transactions-table/contract.md",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "formal/b09-transactions-table/spec-drift.json",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     }
   ],
   "domain": {
-    "context": "Access and tenancy",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/__tests__/local-totp.ts",
-      "symbol": "withLocalTotpUser"
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "symbol": "updateTransaction"
     },
-    "terms": ["User", "Platform Admin"],
+    "terms": [
+      "Space",
+      "Account",
+      "Transaction",
+      "Tag",
+      "History complete from",
+      "Needs review",
+      "Nice name",
+      "Category",
+      "Empty state",
+      "Locked fields",
+      "Confirm token"
+    ],
     "invariants": [
       {
-        "name": "VerifiedOnly",
-        "modelRef": "VerifiedOnly"
+        "name": "NoFilterNeverPartial",
+        "modelRef": "NoFilterNeverPartial"
       },
       {
-        "name": "EnabledReachesAal2",
-        "modelRef": "EnabledReachesAal2"
+        "name": "PartialNeverNoData",
+        "modelRef": "PartialNeverNoData"
       },
       {
-        "name": "RequiresAal2",
-        "modelRef": "RequiresAal2"
+        "name": "UnknownAmountHidesBaseRate",
+        "modelRef": "UnknownAmountHidesBaseRate"
       },
       {
-        "name": "RequiresGovernance",
-        "modelRef": "RequiresGovernance"
+        "name": "MissingRateNeverReady",
+        "modelRef": "MissingRateNeverReady"
       },
       {
-        "name": "AdmitsAdmin",
-        "modelRef": "AdmitsAdmin"
+        "name": "OnlyEditedFieldsLock",
+        "modelRef": "OnlyEditedFieldsLock"
+      },
+      {
+        "name": "SheetHasVisibleRow",
+        "modelRef": "SheetHasVisibleRow"
       }
     ],
     "adrs": [
@@ -202,8 +322,17 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-453-t45-local-totp/spec-drift.json",
-      "criteria": ["T45-CONFIG", "T45-VERIFY", "T45-DOOR"]
+      "matrix": "formal/b09-transactions-table/spec-drift.json",
+      "criteria": [
+        "B09-S1-COVERAGE",
+        "B09-S1-MONEY-STATES",
+        "B09-S1-DOORS",
+        "B09-S1-SEED",
+        "B09-S1-SURFACE",
+        "B09-S4-DETAIL",
+        "B09-S4-EDIT",
+        "B09-S4-SHEET"
+      ]
     }
   },
   "category": {
@@ -212,160 +341,175 @@
     },
     "objects": [
       {
-        "name": "SecretAndTime",
+        "name": "TransactionsParams",
         "link": {
-          "path": "packages/supabase/src/test/totp.ts",
-          "symbol": "generateTotpCode"
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "TransactionsParams"
         }
       },
       {
-        "name": "SixDigits",
+        "name": "TransactionsQuery",
         "link": {
-          "path": "packages/supabase/src/test/totp.ts",
-          "symbol": "generateTotpCode"
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "TransactionsQuery"
         }
       }
     ],
     "arrows": [
       {
-        "name": "generateTotpCode",
-        "from": "SecretAndTime",
-        "to": "SixDigits",
+        "name": "transactionsQuery",
+        "from": "TransactionsParams",
+        "to": "TransactionsQuery",
         "link": {
-          "path": "packages/supabase/src/test/totp.ts",
-          "symbol": "generateTotpCode"
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "transactionsQuery"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two codes agree when all six digits match in order.",
+    "equality": "Exact structural equality on the query, coverage state, absent-money figures and rendered surface state.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The code generator defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The code generator defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The code generator defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The code generator defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The code generator defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The code generator defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The code generator defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The code generator defines no custom composition, functor or monad."
+        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/local-totp.test.ts"
+    "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "The local fixture manages sign-in, the TOTP challenge and the lifetime of the User.",
+    "hides": "getTransaction and updateTransaction hide row visibility, missing amounts, lock union, Tag replacement and audit assembly.",
     "callersKnow": [
-      "The caller chooses a User with or without governance.",
-      "The original token stays at AAL1. The caller uses the token from enrolTotp for AAL2."
+      "A query with no date filter never answers partial.",
+      "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
+      "A partial answer with zero rows renders no_match under the banner and never no_data.",
+      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, SearchFilter reflects URL filters as removable chips, and bulk actions honour the 200-row ceiling and Confirm token protocol.",
+      "The sheet reads a visible Transaction. An edit locks the named Category, override and notes. Tags and the derived Flow type add no lock."
     ],
-    "deletionTest": "Without the fixture each test would mint a User, grant a capability, verify a factor and remove the User itself.",
+    "deletionTest": "Without getTransaction and updateTransaction each caller would repeat the visibility check, field rules, derivation and audit join.",
     "alternatives": [
       {
-        "name": "Seed a shared factor",
-        "rejectedBecause": "The seed would contain a shared secret and tests would change a common persona."
+        "name": "Return JSON null or 0 for missing base or held amounts",
+        "rejectedBecause": "A reader cannot tell a missing FX rate or held row from a real zero or distinguish the reason."
       },
       {
-        "name": "Sign a synthetic AAL2 token",
-        "rejectedBecause": "A fabricated claim cannot detect disabled TOTP enrolment or verification."
+        "name": "Hard-delete Transaction rows in transactions_delete or mint Confirm tokens before refusal checks",
+        "rejectedBecause": "G20 interim soft removal preserves every row via removed_at with undo, and refusing 403/409 before minting prevents an effect sentence from promising a removal its replay refuses."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/supabase/src/test/totp.ts",
-          "symbol": "signInLocalFixture"
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "readTransactions"
         },
-        "modelAction": "SignIn"
+        "modelAction": "ReadList"
       },
       {
         "concrete": {
-          "path": "packages/supabase/src/test/totp.ts",
-          "symbol": "enrolTotp"
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "readTransactionsSearch"
         },
-        "modelAction": "Enrol"
+        "modelAction": "ReadList"
       },
       {
         "concrete": {
-          "path": "packages/supabase/src/test/totp.ts",
-          "symbol": "generateTotpCode"
+          "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
+          "symbol": "TransactionsView"
         },
-        "modelAction": "Verify"
+        "modelAction": "RenderSurface"
       },
       {
         "concrete": {
-          "path": "apps/api/src/__tests__/local-totp.test.ts",
-          "symbol": "governance"
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "getTransaction"
         },
-        "modelAction": "CallDoor"
+        "modelAction": "ReadDetail"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "updateTransaction"
+        },
+        "modelAction": "Edit"
       }
     ],
     "omitted": [
-      "The model treats a valid code as an input. The tests use RFC 6238 examples and live local Auth."
+      "Bulk Category/Tag updates, Flow type derivation, I5 locked_fields, concurrent-edit lock union, I13 audit Activities, exclude/restore balance read-back, G20 soft removal and Confirm token refusal-before-mint order are verified by transaction-doors.test.ts, packages/db/src/queries/transactions.test.ts and packages/db/src/queries/tags.test.ts.",
+      "Category seed derivation is verified by seeded-flow-types.test.ts.",
+      "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts.",
+      "ReadDetail uses the list visibility and money states. Edit models a combined patch as separate field edits. The four Door tests cover atomicity, refusal bytes, real values, Tag creation, scopes and undo. Browser tests cover the URL, focus, both pickers and lazy loading."
     ]
   },
   "model": {
-    "module": "formal/s0-453-t45-local-totp/LocalTotp.tla",
-    "config": "formal/s0-453-t45-local-totp/LocalTotp.cfg",
+    "module": "formal/b09-transactions-table/TransactionsList.tla",
+    "config": "formal/b09-transactions-table/TransactionsList.cfg",
     "dependencies": [],
     "bounds": [
-      "One User, two capability states, two independent TOTP switches, one factor and the original or new token."
+      "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate.",
+      "One visible or absent Transaction. Four editable fields. Any ordering of edits on the same row."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "VerifiedOnly",
-      "EnabledReachesAal2",
-      "RequiresAal2",
-      "RequiresGovernance",
-      "AdmitsAdmin"
+      "NoFilterNeverPartial",
+      "PartialNeverNoData",
+      "UnknownAmountHidesBaseRate",
+      "MissingRateNeverReady",
+      "OnlyEditedFieldsLock",
+      "SheetHasVisibleRow"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-453-t45-local-totp/LocalTotp.tla",
-    "action": "CallDoor",
-    "original": "  /\\ LET allowed == governance /\\ (token' = \"aal2\" \\/ ~RequireAal2)",
-    "replacement": "  /\\ LET allowed == governance /\\ (token' = \"aal2\" \\/ TRUE)",
-    "defect": "The Door admits a Platform Admin who presents the AAL1 token.",
+    "file": "formal/b09-transactions-table/TransactionsList.tla",
+    "action": "Edit",
+    "original": "  /\\ locks' = IF field = \"tags\" THEN locks ELSE locks \\cup {field}",
+    "replacement": "  /\\ locks' = IF field = \"tags\" THEN locks ELSE locks \\cup {field, \"flow_type\"}",
+    "defect": "A User edit incorrectly locks the derived Flow type.",
     "expect": {
       "kind": "invariant",
-      "name": "RequiresAal2"
+      "name": "OnlyEditedFieldsLock"
     }
   },
   "limits": [
-    "The model covers the local governance query. It does not exercise hosted Auth, token expiry or a browser session.",
-    "The code generator and the JWT signature checks run in the tests, outside the model."
+    "The model checks visibility, money states and lock union on a representative row with no initial locks.",
+    "Integration tests exercise SQL, known and unknown Category ids, concurrent writes, audit payloads, isolation and the four Door transports."
   ]
 }

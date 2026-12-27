@@ -73,6 +73,9 @@ const STRICT_BOOLEAN = createParser({
   serialize: (value: boolean) => (value ? "true" : "false"),
 });
 
+export const TRANSACTION_SHEET_PARAMS = { sheet: parseAsString, id: ID };
+export const TRANSACTION_SHEET = "transaction";
+
 export const LIST_VIEW = "list";
 const MAX_SEARCH_LENGTH = 200;
 const MAX_FILTER_VALUES = 200;

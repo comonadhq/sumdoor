@@ -39,6 +39,14 @@ export const SHEETS: readonly SheetRegistration[] = [
       { ssr: false, loading: SheetLoading },
     ),
   },
+  {
+    id: "transaction",
+    block: "B09",
+    component: dynamic(() => import("../transactions/transaction-sheet"), {
+      ssr: false,
+      loading: SheetLoading,
+    }),
+  },
   /* lane: B */
   /* lane: C */
 ];
