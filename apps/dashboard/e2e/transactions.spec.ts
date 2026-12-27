@@ -2514,7 +2514,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     ) {
       const { url, attachTagA } = addTaggedRows(user.id);
       await signInWithLink(stack, page, user.email);
-      await loseAnswerAfterCommit(page, UPDATE_BULK_DOOR, answer);
 
       const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
       const warning = page.locator('[data-slot="bulk-error"]');
@@ -2522,6 +2521,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await page.goto(url);
       await expect(rowsOn(page)).toHaveCount(3);
       await selectNamedRows(page, "ONLY TAG A", "BOTH TAGS");
+      await loseAnswerAfterCommit(page, UPDATE_BULK_DOOR, answer);
       await removeTagA(page, '[data-slot="table-bulk-bar"]');
 
       await expect(rowOf(page, "ONLY TAG A")).toHaveCount(0);
@@ -2603,7 +2603,6 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     attachTagA();
     await page.setViewportSize({ width: 390, height: 844 });
     await signInWithLink(stack, page, mintedUser.email);
-    await loseAnswerAfterCommit(page, UPDATE_BULK_DOOR, (route) => route.abort("failed"));
     await page.goto(url);
     const cards = page.locator('[data-slot="transaction-card"]');
     const mobileBar = page.locator('[data-slot="mobile-table-bulk-bar"]');
@@ -2615,6 +2614,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       cards.filter({ hasText: "BOTH TAGS" }).getByRole("checkbox"),
     ]);
     await expect(selectedCount).toHaveText("2 rows selected");
+    await loseAnswerAfterCommit(page, UPDATE_BULK_DOOR, (route) => route.abort("failed"));
     await removeTagA(page, '[data-slot="mobile-table-bulk-bar"]');
 
     await expect(cards).toHaveCount(2);
