@@ -76,11 +76,33 @@ const defaultSchedule: ScheduleTimer = (callback, ms) => {
   return () => clearTimeout(handle);
 };
 
+export type SearchDraft = {
+  readonly base: string | null;
+  readonly pendingBase?: string | null;
+  readonly value: string;
+};
+
+export function reconcileSearchDraft(
+  draft: SearchDraft | null,
+  committed: string | null,
+): SearchDraft | null {
+  if (draft === null) return null;
+  if (draft.base === committed) return draft;
+  if (draft.pendingBase !== undefined && draft.pendingBase === committed) {
+    return { base: committed, value: draft.value };
+  }
+  return null;
+}
+
+export function resolveSearchDraft(draft: SearchDraft | null, committed: string | null): string {
+  return reconcileSearchDraft(draft, committed)?.value ?? committed ?? "";
+}
+
 export type SearchCommitterOptions = {
   readonly delayMs?: number;
   readonly schedule?: ScheduleTimer;
   readonly getCommitted?: () => string | null;
-  readonly onDraft?: (draft: string | null) => void;
+  readonly onDraft?: (draft: SearchDraft | null) => void;
   readonly onCommit?: (next: string | null, history: SearchHistoryMode) => void;
 };
 
@@ -109,9 +131,13 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
     clearPending();
     const trimmed = raw.trim();
     const next = trimmed.length === 0 ? null : trimmed;
+    const committed = currentCommitted();
+    if (history === "replace" && committed === next) {
+      return;
+    }
     draft = null;
     options.onDraft?.(null);
-    if (currentCommitted() !== next) {
+    if (committed !== next) {
       lastCommitted = next;
       syncedCommit?.(next, history);
     }
@@ -134,14 +160,17 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
         if (committed !== lastCommitted) {
           clearPending();
           draft = null;
-          options.onDraft?.(null);
           lastCommitted = committed;
         }
       }
     },
     change(raw: string) {
       draft = raw;
-      options.onDraft?.(raw);
+      const base = initialized ? lastUrlCommitted : currentCommitted();
+      const pendingBase = currentCommitted();
+      options.onDraft?.(
+        pendingBase !== base ? { base, pendingBase, value: raw } : { base, value: raw },
+      );
       clearPending();
       cancelTimer = schedule(() => {
         cancelTimer = null;
@@ -643,8 +672,14 @@ export function SearchFilter({
   }, [accounts, optionsRead.data?.currencies, query.currency]);
 
   const searchText = searchTextOf(params);
-  const [draft, setDraft] = useState<string | null>(null);
+  const committedQ = params.q ?? null;
+  const [draft, setDraft] = useState<SearchDraft | null>(null);
   const [committer] = useState(() => createSearchCommitter({ onDraft: setDraft }));
+
+  const reconciledDraft = reconcileSearchDraft(draft, committedQ);
+  if (reconciledDraft !== draft) {
+    setDraft(reconciledDraft);
+  }
 
   useImperativeHandle(
     clearSearchRef,
@@ -655,8 +690,8 @@ export function SearchFilter({
   );
 
   useEffect(() => {
-    committer.sync(params.q ?? null, (next, history) => onUpdate({ q: next }, { history }));
-  }, [committer, onUpdate, params.q]);
+    committer.sync(committedQ, (next, history) => onUpdate({ q: next }, { history }));
+  }, [committer, committedQ, onUpdate]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -669,7 +704,7 @@ export function SearchFilter({
     };
   }, [committer]);
 
-  const inputValue = draft ?? params.q ?? "";
+  const inputValue = resolveSearchDraft(reconciledDraft, committedQ);
 
   const commitSearch = (raw: string) => {
     committer.commit(raw);
