@@ -146,15 +146,33 @@ export function stepPeriod(
 }
 
 const TEXT_OR_OVERLAY_TARGET =
-  'input, textarea, select, [contenteditable="true"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"]';
+  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"]';
 
 const OPEN_OVERLAY =
   '[role="dialog"]:not([hidden]):not([aria-hidden="true"]), [role="alertdialog"]:not([hidden]):not([aria-hidden="true"]), [role="listbox"]:not([hidden]):not([aria-hidden="true"])';
 
-export function isShortcutBlocked(target: EventTarget | null, doc: Document): boolean {
-  if (target instanceof HTMLElement) {
-    if (target.isContentEditable) return true;
-    if (target.closest(TEXT_OR_OVERLAY_TARGET) !== null) return true;
+export type ShortcutTarget = {
+  readonly isContentEditable?: boolean;
+  readonly closest?: (selector: string) => unknown;
+};
+
+export type ShortcutDocument = {
+  readonly querySelector: (selector: string) => unknown;
+};
+
+function hasElementGuard(value: unknown): value is ShortcutTarget {
+  return typeof value === "object" && value !== null;
+}
+
+export function isShortcutBlocked(
+  target: EventTarget | ShortcutTarget | null,
+  doc: ShortcutDocument,
+): boolean {
+  if (hasElementGuard(target)) {
+    if (target.isContentEditable === true) return true;
+    if (typeof target.closest === "function" && target.closest(TEXT_OR_OVERLAY_TARGET) !== null) {
+      return true;
+    }
   }
   return doc.querySelector(OPEN_OVERLAY) !== null;
 }

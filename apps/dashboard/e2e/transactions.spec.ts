@@ -642,6 +642,23 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.keyboard.press("]");
     await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
 
+    // Open filter popover (role="dialog") blocks [ and ] without changing the period or URL
+    const accountTrigger = page.locator('[data-filter-trigger="account"]');
+    await accountTrigger.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("[");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await page.keyboard.press("]");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await accountTrigger.focus();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("[");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await page.keyboard.press("]");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
     // Focus inside search input blocks [ from stepping period and searches via transactions_search
     const searchCalls: string[] = [];
     page.on("request", (request) => {

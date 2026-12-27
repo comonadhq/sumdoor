@@ -4,7 +4,92 @@ import { enGB, selectClientMessages } from "@sumdoor/i18n";
 import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { stepPeriod, TableShortcutsFooter, TRANSACTIONS_SHORTCUTS } from "./shortcuts";
+import {
+  isShortcutBlocked,
+  stepPeriod,
+  TableShortcutsFooter,
+  TRANSACTIONS_SHORTCUTS,
+} from "./shortcuts";
+
+type FakeElementSpec = {
+  readonly tag: string;
+  readonly attrs?: Readonly<Record<string, string>>;
+  readonly isContentEditable?: boolean;
+  readonly parent?: FakeElement;
+};
+
+type FakeElement = {
+  readonly tag: string;
+  readonly attrs: Readonly<Record<string, string>>;
+  readonly isContentEditable: boolean;
+  readonly parent: FakeElement | null;
+  readonly closest: (selector: string) => FakeElement | null;
+};
+
+const ATTR_CLAUSE_RE = /^\[([a-z-]+)(?:="([^"]*)")?\]$/;
+
+function matchesAttr(element: FakeElement, clause: string): boolean {
+  const match = ATTR_CLAUSE_RE.exec(clause);
+  if (match === null) throw new Error(`Unsupported test selector clause: ${clause}`);
+  const [, name, expected] = match;
+  if (name === undefined) throw new Error(`Missing attribute name in ${clause}`);
+  if (!Object.hasOwn(element.attrs, name)) return false;
+  return expected === undefined ? true : element.attrs[name] === expected;
+}
+
+function matchesCompound(element: FakeElement, raw: string): boolean {
+  let rest = raw.trim();
+  const tagMatch = /^[a-z]+/.exec(rest);
+  if (tagMatch !== null) {
+    if (element.tag !== tagMatch[0]) return false;
+    rest = rest.slice(tagMatch[0].length);
+  }
+  while (rest.length > 0) {
+    if (rest.startsWith(":not(")) {
+      const end = rest.indexOf(")");
+      if (end === -1) throw new Error(`Unclosed :not() in ${raw}`);
+      if (matchesAttr(element, rest.slice(5, end))) return false;
+      rest = rest.slice(end + 1);
+    } else if (rest.startsWith("[")) {
+      const end = rest.indexOf("]");
+      if (end === -1) throw new Error(`Unclosed attribute selector in ${raw}`);
+      if (!matchesAttr(element, rest.slice(0, end + 1))) return false;
+      rest = rest.slice(end + 1);
+    } else {
+      throw new Error(`Unsupported test selector token: ${rest}`);
+    }
+  }
+  return true;
+}
+
+const matchesSelectorList = (element: FakeElement, selectorList: string) =>
+  selectorList.split(",").some((part) => matchesCompound(element, part));
+
+function makeElement(spec: FakeElementSpec): FakeElement {
+  const element: FakeElement = {
+    tag: spec.tag.toLowerCase(),
+    attrs: spec.attrs ?? {},
+    isContentEditable: spec.isContentEditable ?? false,
+    parent: spec.parent ?? null,
+    closest(selector: string) {
+      let current: FakeElement | null = element;
+      while (current !== null) {
+        if (matchesSelectorList(current, selector)) return current;
+        current = current.parent;
+      }
+      return null;
+    },
+  };
+  return element;
+}
+
+function makeDocument(elements: readonly FakeElement[] = []) {
+  return {
+    querySelector(selector: string): FakeElement | null {
+      return elements.find((element) => matchesSelectorList(element, selector)) ?? null;
+    },
+  };
+}
 
 describe("stepPeriod", () => {
   test("steps a single whole calendar month backward and forward across year and leap boundaries", () => {
@@ -66,6 +151,68 @@ describe("stepPeriod", () => {
       from: "2026-07-01",
       to: "2026-07-31",
     });
+  });
+});
+
+describe("isShortcutBlocked", () => {
+  test("blocks input, textarea, contenteditable and plaintext-only targets", () => {
+    const emptyDoc = makeDocument();
+    const body = makeElement({ tag: "body" });
+    const button = makeElement({ tag: "button", parent: body });
+
+    expect(isShortcutBlocked(null, emptyDoc)).toBe(false);
+    expect(isShortcutBlocked(button, emptyDoc)).toBe(false);
+    expect(isShortcutBlocked(makeElement({ tag: "input", parent: body }), emptyDoc)).toBe(true);
+    expect(isShortcutBlocked(makeElement({ tag: "textarea", parent: body }), emptyDoc)).toBe(true);
+
+    const editable = makeElement({
+      tag: "div",
+      attrs: { contenteditable: "true" },
+      isContentEditable: true,
+      parent: body,
+    });
+    const editableChild = makeElement({ tag: "span", parent: editable });
+    expect(isShortcutBlocked(editable, emptyDoc)).toBe(true);
+    expect(isShortcutBlocked(editableChild, emptyDoc)).toBe(true);
+
+    const bareEditable = makeElement({
+      tag: "div",
+      attrs: { contenteditable: "" },
+      parent: body,
+    });
+    expect(isShortcutBlocked(bareEditable, emptyDoc)).toBe(true);
+
+    const plaintextEditable = makeElement({
+      tag: "div",
+      attrs: { contenteditable: "plaintext-only" },
+      parent: body,
+    });
+    const plaintextChild = makeElement({ tag: "span", parent: plaintextEditable });
+    expect(isShortcutBlocked(plaintextEditable, emptyDoc)).toBe(true);
+    expect(isShortcutBlocked(plaintextChild, emptyDoc)).toBe(true);
+  });
+
+  test("blocks when an open dialog or listbox exists even if focus is outside the overlay", () => {
+    const button = makeElement({ tag: "button" });
+    const openDialog = makeElement({ tag: "div", attrs: { role: "dialog" } });
+    const hiddenDialog = makeElement({ tag: "div", attrs: { role: "dialog", hidden: "" } });
+    const ariaHiddenDialog = makeElement({
+      tag: "div",
+      attrs: { role: "dialog", "aria-hidden": "true" },
+    });
+    const openListbox = makeElement({ tag: "div", attrs: { role: "listbox" } });
+    const hiddenListbox = makeElement({
+      tag: "div",
+      attrs: { role: "listbox", "aria-hidden": "true" },
+    });
+
+    expect(isShortcutBlocked(button, makeDocument([openDialog]))).toBe(true);
+    expect(isShortcutBlocked(null, makeDocument([openDialog]))).toBe(true);
+    expect(isShortcutBlocked(button, makeDocument([hiddenDialog, ariaHiddenDialog]))).toBe(false);
+
+    expect(isShortcutBlocked(button, makeDocument([openListbox]))).toBe(true);
+    expect(isShortcutBlocked(null, makeDocument([openListbox]))).toBe(true);
+    expect(isShortcutBlocked(button, makeDocument([hiddenListbox]))).toBe(false);
   });
 });
 
