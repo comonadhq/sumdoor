@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B12/S2 FX snapshots at the Effective date, I10, the new snapshot when a row posts and the retry after the B12/S1 load",
-  "base": "df6aa3952f9e091514e5b55b575a9362df6e2527",
+  "base": "d929921be872b634831c20a0b483c591c5c46a3c",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -160,6 +160,11 @@
     },
     {
       "path": "formal/b07-invariants-seed/spec-drift.json",
+      "obligation": "B12-S2-EMISSION-ENTRY",
+      "modelRefs": ["SnapshotMatchesRow"]
+    },
+    {
+      "path": "formal/b08-account-doors/spec-drift.json",
       "obligation": "B12-S2-EMISSION-ENTRY",
       "modelRefs": ["SnapshotMatchesRow"]
     },

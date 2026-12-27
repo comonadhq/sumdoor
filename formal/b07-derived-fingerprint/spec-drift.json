@@ -14,6 +14,11 @@
   ],
   "exemptions": [
     {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "The B08/S1 proof in formal/b08-account-doors checks the Ledger imports of the emission module."
+    },
+    {
       "control": "B10-S5-GLOBALS",
       "kind": "shared",
       "reason": "The B10/S5 proof in formal/b10-category-doors links this control. It examines the writers of the global tables, not the fingerprint."

@@ -44,6 +44,11 @@
   ],
   "exemptions": [
     {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "The B08/S1 proof in formal/b08-account-doors checks the Ledger imports of the emission module."
+    },
+    {
       "control": "B07-S4-BOUNDARY-MONEY",
       "kind": "shared",
       "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."

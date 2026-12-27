@@ -75,6 +75,11 @@
   ],
   "exemptions": [
     {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "The B08/S1 proof in formal/b08-account-doors checks the Ledger imports of the emission module."
+    },
+    {
       "control": "B12-S1-CURRENCY-FRONTIER",
       "kind": "shared",
       "reason": "The B12/S1 proof in formal/b12-fx-rates-history links this control. This change adds only the start of the retry."
