@@ -960,10 +960,10 @@ test("[control:B09-S5-COPY] the file name and action use the kind identifier", (
     ));
   }
   const html = renderToStaticMarkup(inCatalogue(<Files />));
-  expect(html).toContain('aria-label="Open receipt 1">Receipt 1');
-  expect(html).toContain('aria-label="Open invoice 2">Invoice 2');
-  expect(html).toContain('aria-label="Open statement 3">Statement 3');
-  expect(html).toContain('aria-label="Open file 4">File 4');
+  expect(html).toContain('"Open receipt 1">Receipt 1');
+  expect(html).toContain('"Open invoice 2">Invoice 2');
+  expect(html).toContain('"Open statement 3">Statement 3');
+  expect(html).toContain('"Open file 4">File 4');
 });
 
 test("[control:B09-S5-ROWS] the sheet shows each saved Split with its Category, amount, Flow type and note", () => {

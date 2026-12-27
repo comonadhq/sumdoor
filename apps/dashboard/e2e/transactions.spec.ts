@@ -3585,11 +3585,15 @@ test.describe("B09/S5", { tag: "@lane:a" }, () => {
   test("I1 guard, stale banner, Split count and clearing Splits", async ({ page, mintedUser }) => {
     addRows(mintedUser.id, [{ raw: "Market basket", amount: -4800, manual: true }]);
     const row = z.guid().parse(storedIds(mintedUser.email, "2026-10-01", "2026-10-31")[0]);
+    const [first, second] = [crypto.randomUUID(), crypto.randomUUID()].sort();
     runPsql(
       stack.dbUrl,
       `UPDATE public.transactions SET splits_stale=true, base_amount_minor=amount_minor, base_currency=currency,fx_rate=1,fx_rate_date=effective_date WHERE id='${row}';
-    INSERT INTO public.transaction_splits(space_id,transaction_id,category_id,amount_minor,currency)
-    SELECT t.space_id,t.id,t.category_id,n,t.currency FROM public.transactions t CROSS JOIN (VALUES(-3200),(-1600)) part(n) WHERE t.id='${row}';`,
+    INSERT INTO public.transaction_splits(id,space_id,transaction_id,category_id,amount_minor,currency,flow_type,note)
+    SELECT part.id::uuid,t.space_id,t.id,t.category_id,part.amount,t.currency,c.flow_type_default,part.note
+    FROM public.transactions t JOIN public.categories c ON c.id=t.category_id
+    CROSS JOIN (VALUES ('${first}',-3200,'Fruit and vegetables'),('${second}',-1600,'Bread')) part(id,amount,note)
+    WHERE t.id='${row}';`,
     );
     const called = doorsCalled(page);
     await beforeSheet(page, mintedUser.email);
@@ -3601,6 +3605,8 @@ test.describe("B09/S5", { tag: "@lane:a" }, () => {
     await expect(saved).toContainText("Groceries");
     await expect(saved).toContainText("−£32.00");
     await expect(saved).toContainText("−£16.00");
+    await expect(saved).toContainText("Fruit and vegetables");
+    await expect(saved.locator('[data-slot="flow-type-chip"]')).toHaveCount(2);
     await captureNamed(page, "transactions--state-splits_stale");
     await detail.getByRole("button", { name: "Edit splits" }).click();
     const editor = detail.locator('[data-slot="split-editor"]');

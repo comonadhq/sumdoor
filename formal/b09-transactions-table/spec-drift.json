@@ -82,11 +82,16 @@
 		},
 		{
 			"criterion": "B09-S5-SPLIT",
-			"controls": ["B09-S5-SPLIT"]
+			"controls": [
+				"B09-S5-SPLIT",
+				"B09-S5-BOUND",
+				"B09-S5-MONEY",
+				"B09-S5-ROWS"
+			]
 		},
 		{
 			"criterion": "B09-S5-CREATE",
-			"controls": ["B09-S5-CREATE", "B09-S5-SCOPE"]
+			"controls": ["B09-S5-CREATE", "B09-S5-SCOPE", "B09-S5-LOCK"]
 		},
 		{
 			"criterion": "B09-S5-VAULT",
@@ -96,7 +101,10 @@
 				"B09-S5-DELETE",
 				"B09-S5-REJECT",
 				"B09-S5-COMPENSATE",
-				"B09-S5-IMAGE"
+				"B09-S5-IMAGE",
+				"B09-S5-CLEANUP",
+				"B09-S5-REFUSE",
+				"B09-S5-COPY"
 			]
 		}
 	],
