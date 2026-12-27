@@ -13,6 +13,12 @@ import type { ExportDelimiter } from "../vocabularies";
 import type { Db } from "./db";
 import { visibleTransactionsWhere } from "./transactions";
 
+// B09/S7, Open questions 7–9. One task deadline also bounds a lost dispatch.
+export const EXPORT_DURATION_SECONDS = 30 * 60;
+// A build can cross the deadline inside one transaction, where now() would stay fixed.
+const isLive = sql<boolean>`${jobs.createdAt} > clock_timestamp() - make_interval(secs => ${EXPORT_DURATION_SECONDS})`;
+const liveRun = (id: string) => and(eq(jobs.id, id), eq(jobs.status, "running"), isLive);
+
 export async function requestExport(
   db: Db,
   spaceId: string,
@@ -45,24 +51,31 @@ export async function exportStatus(db: Db, spaceId: string, id: string) {
 }
 
 export async function lockExport(db: Db, id: string) {
-  const [row] = await db.select(resultColumns).from(jobs).where(eq(jobs.id, id)).for("update");
-  return row;
-}
-
-export async function runningExport(db: Db, id: string) {
   const [row] = await db
-    .select()
+    .select({ ...resultColumns, isLive })
     .from(jobs)
-    .where(and(eq(jobs.id, id), eq(jobs.status, "running")))
+    .where(eq(jobs.id, id))
     .for("update");
   return row;
 }
 
+export async function runningExport(db: Db, id: string) {
+  const [row] = await db.select().from(jobs).where(liveRun(id)).for("update");
+  return row;
+}
+
+export async function canUploadExport(db: Db, id: string) {
+  const [row] = await db.select({ id: jobs.id }).from(jobs).where(liveRun(id));
+  return row !== undefined;
+}
+
 export async function startExport(db: Db, spaceId: string, id: string) {
-  await db
+  const [row] = await db
     .update(jobs)
     .set({ status: "running" })
-    .where(and(eq(jobs.spaceId, spaceId), eq(jobs.id, id), eq(jobs.status, "pending")));
+    .where(and(eq(jobs.spaceId, spaceId), eq(jobs.id, id), eq(jobs.status, "pending"), isLive))
+    .returning({ id: jobs.id });
+  return row !== undefined;
 }
 
 export async function failExport(db: Db, id: string) {
@@ -76,7 +89,7 @@ export async function completeExport(db: Db, spaceId: string, id: string, rowCou
   const [row] = await db
     .update(jobs)
     .set({ status: "completed", rowCount, completedAt: sql`clock_timestamp()` })
-    .where(and(eq(jobs.spaceId, spaceId), eq(jobs.id, id), eq(jobs.status, "running")))
+    .where(and(eq(jobs.spaceId, spaceId), liveRun(id)))
     .returning(resultColumns);
   return row;
 }

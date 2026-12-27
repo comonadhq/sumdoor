@@ -1,5 +1,6 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import {
+  canUploadExport,
   exportBatch,
   requestExport,
   runningExport,
@@ -261,6 +262,7 @@ export async function buildExport(db: Db, exportId: string) {
   csv.push(new Uint8Array(), true);
   json.push(encoder.encode("]"), true);
   zip.end();
+  if (!(await canUploadExport(db, exportId))) throw new Error("Export unavailable");
   await storage.upload(job.path, new Blob(chunks, { type: "application/zip" }));
   return { rowCount };
 }

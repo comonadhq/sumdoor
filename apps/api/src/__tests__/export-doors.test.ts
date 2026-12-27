@@ -439,6 +439,62 @@ test("[control:B09-S7-RUN] a running job replaces an incomplete zip, skips hidde
   expect(calls).toBe(1);
 });
 
+async function exportOutcome(id: string) {
+  const [row] = await db`select status,
+    exists(select from storage.objects where bucket_id='vault' and name=${zipPath(id)}) as uploaded,
+    exists(select from public.activities where space_id=${spaceId} and type='export_completed'
+      and payload->>'jobId'=${id}) as notified
+    from public.exports where id=${id}`;
+  return row;
+}
+
+test("a stale pending export stays failed without a zip or a completion notice", async () => {
+  const exportId = await fixture("pending");
+  files.add(zipPath(exportId));
+  await db`update public.exports set created_at=now()-interval '31 minutes' where id=${exportId}`;
+  const read = async () => dataOf(await status("rest", "export", exportId));
+  expect(await read()).toMatchObject({ status: "failed", signedUrl: null });
+  let calls = 0;
+  await run(
+    { exportId },
+    {
+      ...stores.jobContext("late_export"),
+      callApi: async (procedure, input) => {
+        calls++;
+        return callInline(database, procedure, input);
+      },
+    },
+  );
+  expect(await exportOutcome(exportId)).toEqual({
+    status: "failed",
+    uploaded: false,
+    notified: false,
+  });
+  expect(calls).toBe(0);
+  expect(await read()).toMatchObject({ status: "failed", signedUrl: null });
+});
+
+test("a stale running export cannot upload or complete at the deadline", async () => {
+  const exportId = await fixture("running");
+  files.add(zipPath(exportId));
+  await run(
+    { exportId },
+    {
+      ...stores.jobContext("expiring_export"),
+      callApi: async () => {
+        await db`update public.exports set created_at=now()-interval '30 minutes' where id=${exportId}`;
+        await expect(callInline(database, "export.build", { exportId })).rejects.toThrow();
+        return { rowCount: 1 };
+      },
+    },
+  );
+  expect(await exportOutcome(exportId)).toEqual({
+    status: "failed",
+    uploaded: false,
+    notified: false,
+  });
+});
+
 test("[control:B09-S7-FAIL] a throw, refused upload or cancellation ends the run without a notice or retry", async () => {
   for (const reason of ["throw", "upload", "cancel"]) {
     const exportId = await fixture("pending");

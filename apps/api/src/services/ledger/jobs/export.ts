@@ -23,16 +23,27 @@ export async function run(payload: Payload, ctx: ExplicitJobContext) {
     const job = await ctx.withTransaction(async (db) => {
       const row = await lockExport(db, exportId);
       if (!row || row.status === "failed") throw new Error("Export unavailable");
-      if (row.status === "pending") await startExport(db, row.spaceId, exportId);
+      if (row.status === "completed") return row;
+      if (
+        !row.isLive ||
+        (row.status === "pending" && !(await startExport(db, row.spaceId, exportId)))
+      ) {
+        await failExport(db, exportId);
+        return null;
+      }
       return row;
     });
+    if (!job) return;
     if (job.status === "completed") return EXPORT_RESULT.parse({ rowCount: job.rowCount });
     ctx.signal.throwIfAborted();
     const counts = EXPORT_RESULT.parse(await ctx.callApi(EXPORT_PROCEDURE, payload));
     ctx.signal.throwIfAborted();
-    await ctx.withTransaction(async (db, recordEvents) => {
+    const completed = await ctx.withTransaction(async (db, recordEvents) => {
       const row = await completeExport(db, job.spaceId, exportId, counts.rowCount);
-      if (!row) throw new Error("Export ended before completion");
+      if (!row) {
+        await failExport(db, exportId);
+        return false;
+      }
       recordEvents(row.spaceId, [
         {
           event: "export.completed",
@@ -44,7 +55,9 @@ export async function run(payload: Payload, ctx: ExplicitJobContext) {
           },
         },
       ]);
+      return true;
     });
+    if (!completed) return;
     ctx.log.info({ event: "ledger.export.completed", ids: { exportId, ...counts } });
     return counts;
   } catch (error) {
