@@ -228,6 +228,9 @@ test("[control:B09-S5-REJECT] invalid files are removed, foreign and unrelated p
   const before = await audit();
   const foreign = await upload(gps, `${otherSpace}/uploads/${crypto.randomUUID()}`, other);
   const good = await upload(png);
+  const named = await upload(png, `${spaceId}/uploads/not-a-uuid.png`);
+  expect(await attach(named)).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
+  expect(await exists(named)).toBe(true);
   const name = good.split("/").at(-1);
   for (const path of [
     foreign,
@@ -239,6 +242,7 @@ test("[control:B09-S5-REJECT] invalid files are removed, foreign and unrelated p
     good + "%2F",
     good + "?x",
     good + "-absent",
+    `${spaceId}/uploads/${crypto.randomUUID()}`,
   ]) {
     expect(await attach(path)).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
   }

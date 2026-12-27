@@ -91,7 +91,12 @@ export async function attachTransaction(
     code: "BAD_REQUEST",
     reason: "uploadPath: expected an upload of this Space",
   });
-  if (!childOf(uploadPath, `${spaceId}/uploads/`)) return invalidPath;
+  const prefix = `${spaceId}/uploads/`;
+  if (
+    !uploadPath.startsWith(prefix) ||
+    !z.uuid().safeParse(uploadPath.slice(prefix.length)).success
+  )
+    return invalidPath;
   const parent = await lockVisibleTransactionsByIds(db, spaceId, [transactionId]);
   if (!parent.ok) return refused({ code: "FORBIDDEN" });
   const storage = attachmentStorage();
