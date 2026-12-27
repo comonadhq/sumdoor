@@ -12,7 +12,10 @@ import {
   openDatabase,
   spaceIdOf,
 } from "../../__tests__/harness";
+import { asService } from "../../api/roles";
+import type { Transaction } from "../../trpc/context";
 import type { DomainEvent } from "../emission";
+import { createRecordedTransaction } from "./context";
 import { createJobDispatcher } from "./dispatch";
 import type { InlineBodyEntry } from "./inline-bodies";
 
@@ -36,6 +39,12 @@ const changed = (name: string): DomainEvent => ({
   event: "profile.home_country_changed",
   keyParts: [name],
   payload: { to: name },
+});
+
+const baseCurrencyChanged = (to: string): DomainEvent => ({
+  event: "profile.base_currency_changed",
+  keyParts: [spaceId, to],
+  payload: { from: "GBP", to },
 });
 
 const nameSpace = (name: string) =>
@@ -214,13 +223,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
       transactionMode: "ambient",
       run: async (_payload, ctx) => {
         await ctx.db.execute(nameSpace("both"));
-        ctx.recordEvents(spaceId, [
-          {
-            event: "profile.base_currency_changed",
-            keyParts: [spaceId, "EUR"],
-            payload: { from: "GBP", to: "EUR" },
-          },
-        ]);
+        ctx.recordEvents(spaceId, [baseCurrencyChanged("EUR")]);
       },
     }).dispatchNow("test.run_events", { spaceId });
 
@@ -233,6 +236,39 @@ describe("a job commits audit Activities with its changes and writes notices aft
     expect([...rows]).toEqual([
       { band: "audit", same_tx: true },
       { band: "notify", same_tx: false },
+    ]);
+  });
+
+  test("a failed notice leaves the change and audit row intact, and retry adds only the notice", async () => {
+    const correlationId = crypto.randomUUID();
+    let transaction = 0;
+    const run = createRecordedTransaction<Transaction>({
+      correlationId,
+      transact: (work) => {
+        transaction += 1;
+        return asService(database, transaction === 2 ? "read only" : "read write", work);
+      },
+    });
+    const attempt = () =>
+      run(async (db, recordEvents) => {
+        await db.execute(nameSpace("notice-retry"));
+        recordEvents(spaceId, [baseCurrencyChanged("USD")]);
+      });
+    const activities = sql`select id, band, correlation_id from public.activities
+      where space_id = ${spaceId} and type = 'base_currency_changed' and payload ->> 'to' = 'USD'
+      order by band`;
+
+    await expect(attempt()).rejects.toMatchObject({ cause: { code: "25006" } });
+    expect(await spaceName()).toBe("notice-retry");
+    const beforeRetry = await asServiceRole(database, activities);
+    expect([...beforeRetry]).toEqual([
+      { id: expect.any(String), band: "audit", correlation_id: correlationId },
+    ]);
+
+    await attempt();
+    expect([...(await asServiceRole(database, activities))]).toEqual([
+      ...beforeRetry,
+      { id: expect.any(String), band: "notify", correlation_id: correlationId },
     ]);
   });
 });

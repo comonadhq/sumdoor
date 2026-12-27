@@ -271,7 +271,7 @@ export function assertEmittable(envelope: ActivityEnvelope, events: readonly Dom
   planActivities(envelope, events);
 }
 
-/** Writes Activities in the caller's transaction. Jobs defer notices until their audit rows commit. */
+/** Writes Activities in the caller's transaction. The returned EmittedActivity[] excludes deferred notices. */
 export async function emit(
   db: Db,
   envelope: ActivityEnvelope,
