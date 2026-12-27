@@ -7,6 +7,8 @@ import {
 
 import { type EventRegistration, registerActivityEvents } from "../notifications/events";
 
+export type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
+
 /** Lane A Ledger domain events registered in the in-process activity handler registry (ADR 0019 D1). */
 export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
   {

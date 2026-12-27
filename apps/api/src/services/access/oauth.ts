@@ -18,6 +18,7 @@ import { asService, serviceContextStatement } from "../../api/roles";
 import { captureUnhandledException } from "../../instrument";
 import { isValidCodeChallenge, verifyPkceS256 } from "../../utils/pkce";
 import { assertEmittable, type DomainEvent, type EnvelopedEvents } from "../emission";
+import { hasClientAuthorisation } from "../platform/read-contracts";
 
 // Source: ADR 0011 D3–D4; DZ-78; DZ-81; B05 Contracts › OAuth AS.
 const NON_GRANTABLE_SCOPES: ReadonlySet<string> = new Set([
@@ -631,14 +632,7 @@ async function recordClientAuthorised(
   };
   const recorded = await asService(database, "read write", async (service) => {
     await lockClientGrant(service, input.clientId, input.userId, input.spaceId);
-    const existing = await service.execute(sql`select 1 as found
-      from private.platform_audit
-      where door = 'oauth.authorize'
-        and target_kind = 'oauth_client'
-        and target_id = ${input.clientId}
-        and space_id = ${input.spaceId}::uuid
-      limit 1`);
-    if (existing.length > 0) return false;
+    if (await hasClientAuthorisation(service, input.clientId, input.spaceId)) return false;
     const payload = JSON.stringify({ event: "oauth.client_authorised", ...grant });
     await service.execute(sql`select private.record_platform_operation(
       null,

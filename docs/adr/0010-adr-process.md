@@ -500,6 +500,13 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/s0-621-runtime-deps/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **S0 market defaults (#546, 2026-12-27)**
+> The function `literalsIn` reads a string and returns an ordered list of matches without I/O.
+> `tooling/market-defaults.test.ts` supplies the typed witness. Two lists agree when each match has the same value and position.
+> The scan defines no custom composition, functor or monad.
+> `formal/s0-546-market-defaults/MarketDefaults.tla` and `formal/s0-546-market-defaults/MarketDefaults.cfg` check `RefusesLiterals`, `RefusesPaddedDate`, `RequiresEmptyBaseline` and `AllowsClean`.
+> `formal/s0-546-market-defaults/spec-drift.json` links each criterion to its tests.
+
 > **Note 2026-12-27, S0: Stack test ports (#579).**
 > `blockPorts` maps a `PortBlock` to the ordered list of its ports, including both ends, without I/O.
 > `tooling/stack/new.test.ts` is its compiled typed witness.
@@ -651,6 +658,17 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The function takes the read time and uses structural equality.
 > `apps/api/src/services/ledger/export-contract.test.ts` tests the typed result at both deadlines.
 > The function defines no custom composition, functor or monad.
+
+> **Note 2026-12-27, S0, Database imports in API services (#551).**
+> `judgeServiceImport` maps a `ServiceImport` to a `ServiceImportVerdict` without I/O.
+> `tooling/boundaries.test.ts` is the compiled typed witness.
+> The function uses structural equality. It defines no custom composition, functor or monad.
+
+> **Note 2026-12-27, S0, local TOTP (#453).**
+> Source: `formal/s0-453-t45-local-totp/contract.md` and RFC 6238.
+> `generateTotpCode` maps a Base32 secret and a time in milliseconds to a six-digit string without I/O.
+> Two codes agree when all six digits match. The function defines no custom composition, functor or monad.
+> `apps/api/src/__tests__/local-totp.test.ts` supplies the typed witness.
 
 #### Implementation correspondence
 
@@ -941,6 +959,11 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/s0-621-runtime-deps/RuntimeDeps.tla`, `formal/s0-621-runtime-deps/RuntimeDeps.cfg`, and `formal/s0-621-runtime-deps/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
+> **S0 market defaults (#546, 2026-12-27)**
+> `Check` represents `scanned`, `literalsIn` and `violations` in `tooling/market-defaults.test.ts`.
+> `formal/s0-546-market-defaults/contract.md` gives the bounds of the model under DZ-95.
+> `formal/s0-546-market-defaults/MarketDefaultsNegative.cfg` restores the missed date and violates `RefusesPaddedDate`.
+
 > **Note 2026-12-27, S0: Stack test ports (#579).**
 > `Render` uses the blocks selected by `STACK_ARGS` in `tooling/stack/fixture.ts`.
 > `CheckRender` models the full result assertions in `tooling/stack/new.test.ts` and `tooling/stack/down.test.ts`.
@@ -1078,6 +1101,20 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `triggerSnapshot` corresponds to `CommitWrite`. `createRecordedTransaction` corresponds to `EmitEvent`, and preserves `EachWritingRunIsRecorded`.
 > `formal/b08-snapshots/Snapshots.tla`, `formal/b08-snapshots/Snapshots.cfg`, and `formal/b08-snapshots/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-27, S0, Database imports in API services (#551).**
+> The rule in `docs/product/domain/context-map.md` §5 has its criteria in `formal/s0-551-db-context-boundaries/contract.md`.
+> `judgeServiceImport` corresponds to `Decide` in `formal/s0-551-db-context-boundaries/DatabaseImports.tla`.
+> `formal/s0-551-db-context-boundaries/DatabaseImports.cfg` lists `MappedOnly`, `ForeignReadsRefused`, `ContractsAdmitted` and `OwnerAndSharedAdmitted`.
+> `formal/s0-551-db-context-boundaries/spec-drift.json` links the tests. ADR 0010 D4 governs the proof record.
+
+> **Note 2026-12-27, S0, local TOTP (#453).**
+> `signInLocalFixture` corresponds to `SignIn`, and `enrolTotp` corresponds to `Enrol` and `Verify` (DS-314).
+> In `CallDoor`, the User can present either token to `superAdminProcedure`.
+>
+> `formal/s0-453-t45-local-totp/LocalTotp.tla` and `formal/s0-453-t45-local-totp/LocalTotp.cfg` check `VerifiedOnly`, `EnabledReachesAal2`, `RequiresAal2`, `RequiresGovernance` and `AdmitsAdmin`.
+> `LocalTotpNegative.cfg` omits the AAL2 check and violates `RequiresAal2`.
+> `formal/s0-453-t45-local-totp/spec-drift.json` links the tests to the criteria.
 
 #### Verification
 

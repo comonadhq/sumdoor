@@ -1,0 +1,5 @@
+{
+  "homeCountry": "GB",
+  "currency": { "code": "GBP", "exponent": 2 },
+  "timezone": "Europe/London"
+}

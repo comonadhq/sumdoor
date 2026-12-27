@@ -176,7 +176,6 @@ export function BandBarChart({
           majorValue: row.amountMinor / 10 ** row.currency.exponent,
           fill: seriesColor(index),
         }));
-        const currency = rows[0]?.currency ?? { code: "GBP", exponent: 2 };
         const compactTick = new Intl.NumberFormat(locale, {
           notation: "compact",
           maximumFractionDigits: 1,
@@ -229,7 +228,7 @@ export function BandBarChart({
               radius={[4, 4, 0, 0]}
               isAnimationActive={isAnimationActive}
               maxBarSize={48}
-              unit={currency.code}
+              unit={rows[0]?.currency.code}
             >
               {chartRows.map((entry, index) => (
                 <Cell key={entry.id} fill={seriesColor(index)} />

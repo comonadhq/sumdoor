@@ -73,3 +73,23 @@ export async function baseCurrency(
     .where(eq(spaces.id, spaceId));
   return row ?? null;
 }
+
+export async function spaceOwnerId(db: Db, spaceId: string): Promise<string | null> {
+  const [space] = await db
+    .select({ ownerId: spaces.ownerId })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId))
+    .limit(1);
+  return space?.ownerId ?? null;
+}
+
+export async function storedBaseCurrencyCode(
+  db: Db,
+  spaceId: string,
+): Promise<string | null | undefined> {
+  const [row] = await db
+    .select({ baseCurrency: spaces.baseCurrency })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId));
+  return row?.baseCurrency;
+}

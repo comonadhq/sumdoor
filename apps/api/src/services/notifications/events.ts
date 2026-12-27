@@ -1,9 +1,10 @@
 import type { Db } from "@sumdoor/db/queries/db";
-import type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
-import { activities, spaces } from "@sumdoor/db/schema";
+import { activities } from "@sumdoor/db/schema";
 import type { ActivityBand, ActivityDoor } from "@sumdoor/db/vocabularies";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
+import { spaceOwnerId } from "../access/read-contracts";
+import type { DomainEvent, JsonObject } from "../ledger/events";
 import {
   type ActivitySpec,
   type AuditPriority,
@@ -168,12 +169,8 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
   }
   const groupId = normalizeOptionalGroupId(input.groupId);
 
-  const [space] = await db
-    .select({ ownerId: spaces.ownerId })
-    .from(spaces)
-    .where(eq(spaces.id, input.spaceId))
-    .limit(1);
-  if (space === undefined) {
+  const ownerId = await spaceOwnerId(db, input.spaceId);
+  if (ownerId === null) {
     throw new SpaceAccessError(input.spaceId);
   }
 
@@ -193,7 +190,7 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
       groupId,
       dedupKey: input.dedupKey,
       correlationId: input.correlationId,
-      userId: space.ownerId,
+      userId: ownerId,
     })
     .onConflictDoNothing({
       target: [activities.spaceId, activities.type, activities.dedupKey],
@@ -271,28 +268,29 @@ export function assertEmittable(envelope: ActivityEnvelope, events: readonly Dom
   planActivities(envelope, events);
 }
 
-/** Writes all registered Activity rows for committed domain events into the caller's post-commit transaction (ADR 0006 D6, ADR 0019 D1). */
+/** Writes Activities in the caller's transaction. The returned EmittedActivity[] excludes deferred notices. */
 export async function emit(
   db: Db,
   envelope: ActivityEnvelope,
   events: readonly DomainEvent[],
+  deferNotice?: (notice: EmitNoticeInput) => void,
 ): Promise<readonly EmittedActivity[]> {
   const { actorId, planned } = planActivities(envelope, events);
   const results: EmittedActivity[] = [];
   for (const item of planned) {
     switch (item.spec.band) {
       case "notify": {
-        results.push(
-          await emitNotice(db, {
-            ...envelope,
-            type: item.spec.type,
-            priority: item.spec.priority,
-            dedupKey: item.dedupKey,
-            payload: item.payload,
-            undo: item.undo,
-            groupId: item.groupId,
-          }),
-        );
+        const notice: EmitNoticeInput = {
+          ...envelope,
+          type: item.spec.type,
+          priority: item.spec.priority,
+          dedupKey: item.dedupKey,
+          payload: item.payload,
+          undo: item.undo,
+          groupId: item.groupId,
+        };
+        if (deferNotice) deferNotice(notice);
+        else results.push(await emitNotice(db, notice));
         break;
       }
       case "audit": {

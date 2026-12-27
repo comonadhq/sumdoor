@@ -1,4 +1,5 @@
 import type { Database } from "@sumdoor/db";
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
 import {
   createMcpHttpHandler,
   createSumdoorMcpServer,
@@ -61,7 +62,7 @@ export function resolveMcpInstructions(
   profile: McpInstructionProfile | null,
   dayIn: Today = today,
 ): string {
-  const locale = profile?.locale?.trim() || "en-GB";
+  const locale = profile?.locale?.trim() || SOURCE_LOCALE;
   const timezone = profile?.timezone?.trim() || null;
   return buildMcpInstructions({
     ...dayInStoredZone(timezone, dayIn),

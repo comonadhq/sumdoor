@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
+import owner from "@sumdoor/supabase/seed/owner-market.json" with { type: "json" };
 
 import { BandBarChart } from "../charts/chart-shell";
 import type { ChartDatum } from "../charts/data-table-twin";
@@ -12,7 +14,7 @@ const SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Income",
     amountMinor: 420000,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Gallery fixture",
   },
@@ -21,7 +23,7 @@ const SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Essential",
     amountMinor: 165000,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Gallery fixture",
   },
@@ -30,7 +32,7 @@ const SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Discretionary",
     amountMinor: 78000,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Gallery fixture",
   },
@@ -39,7 +41,7 @@ const SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Savings",
     amountMinor: 120000,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Gallery fixture",
   },
@@ -57,8 +59,8 @@ export const Default: Story = {
   render: () => (
     <BandBarChart
       series={SERIES}
-      summary="Monthly allocation by band in GBP"
-      locale="en-GB"
+      summary={`Monthly allocation by band in ${owner.currency.code}`}
+      locale={SOURCE_LOCALE}
       signedLabel={signedLabel}
     />
   ),

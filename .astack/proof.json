@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B09/S4 Transaction detail sheet, field locks and transactions_get and transactions_update on four Doors",
-  "base": "fec98fe7ffee74cb152c4c303eb1982ceb9b440e",
+  "base": "8c8b171b5fcadd6b05b94464edff6618d0a8326f",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -9,22 +9,22 @@
       "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "formal/b09-transactions-table/*",
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
       "obligation": "B09-S4-EDIT",
       "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/product/blocks/B09.md",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "docs/product/pending/alex-b09-s4-detail-sheet-doors.md",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.ts",
+      "path": "apps/api/src/mcp/tools.snapshot.json",
       "obligation": "B09-S4-DETAIL",
       "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
@@ -39,47 +39,102 @@
       "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
-      "obligation": "B09-S4-EDIT",
-      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/mcp/*",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/cli/src/**",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/*",
+      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__dark__1440.png",
       "obligation": "B09-S4-SHEET",
       "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/src/components/sheets/registry.ts",
+      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__dark__390.png",
       "obligation": "B09-S4-SHEET",
       "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__light__1440.png",
       "obligation": "B09-S4-SHEET",
       "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/src/app/**/transactions/page.tsx",
+      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__light__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__dark__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__dark__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__light__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__light__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__dark__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__dark__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__light__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__light__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__dark__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__dark__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__light__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__light__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet__dark__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet__dark__390.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet__light__1440.png",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--sheet__light__390.png",
       "obligation": "B09-S4-SHEET",
       "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
@@ -89,14 +144,129 @@
       "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet*",
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
       "obligation": "B09-S4-SHEET",
       "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/sheets/registry.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/card-list.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/cells.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/door-types.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/registry.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/shortcuts.test.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/shortcuts.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transaction-sheet.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "docs/product/pending/alex-b09-s4-detail-sheet-doors.md",
+      "obligation": "B09-S4-SHEET",
+      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "formal/b09-transactions-table/TransactionsList.cfg",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "formal/b09-transactions-table/TransactionsList.tla",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "formal/b09-transactions-table/contract.md",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "formal/b09-transactions-table/spec-drift.json",
+      "obligation": "B09-S4-EDIT",
+      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     },
     {
       "path": "packages/i18n/messages/en-GB/ledger.json",
       "obligation": "B09-S4-SHEET",
       "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B09-S4-DETAIL",
+      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
     }
   ],
   "domain": {

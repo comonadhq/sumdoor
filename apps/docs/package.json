@@ -12,6 +12,7 @@
     "test": "bun test ./src"
   },
   "dependencies": {
+    "@sumdoor/i18n": "workspace:*",
     "fumadocs-core": "catalog:",
     "fumadocs-mdx": "catalog:",
     "fumadocs-ui": "catalog:",

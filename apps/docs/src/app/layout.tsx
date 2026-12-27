@@ -1,4 +1,5 @@
 import "./globals.css";
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { readonly children: ReactNode }) {
   return (
     <html
-      lang="en-GB"
+      lang={SOURCE_LOCALE}
       className={`${GeistSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >

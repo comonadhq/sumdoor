@@ -98,7 +98,7 @@ On the **shared default stack, never** run `supabase db reset` or the `db:reset`
 |---|---|---|
 | `owner@sumdoor.localhost` | the owner's Space, onboarded GBP / GB / `en-GB` / `Europe/London` (D58). Its seven Accounts in GBP, EUR and USD, one Wallet and twelve months of synthetic Transactions (2025-11 to 2026-10) are in `seed/lanes/a.sql`, which every stack loads (DS-130) | ALLOW rows |
 | `other@sumdoor.localhost` | a second User with their own Space, onboarded EUR / DE / `de-DE` / `Europe/Berlin`, with three Accounts and one Transaction on each in `seed/lanes/a.sql` | DENY = absence |
-| `admin@sumdoor.localhost` | a User onboarded GBP / GB / `en-GB` / `Europe/London`, whose row is in `private.platform_admin` (`governance`). It has no TOTP factor, because the local `[auth.mfa.totp]` is off (DS-131) | FORBIDDEN below AAL2. The `(admin)` plane at AAL2 waits for a Session with `config.toml` in its Files to turn TOTP on and seed a verified factor (DS-131) |
+| `admin@sumdoor.localhost` | The seed gives this User `governance` in `private.platform_admin` and no TOTP factor (DS-131, DS-314). The User has GBP / GB / `en-GB` / `Europe/London`. | The governance Door requires AAL2. See **Local TOTP** below. |
 | `fresh@sumdoor.localhost` | signed up, not onboarded (`home_country`, `base_currency` and `onboarded_at` null; DZ-77); in `seed/screenshots.sql`; read-only, never written by a test | `/onboarding` screenshots |
 | `empty@sumdoor.localhost` | onboarded `US` / `USD` / `en-US` / `America/New_York`, no Accounts; in `seed/screenshots.sql`; read-only, never written by a test | empty-state screenshots on non-UK formats (`design-system.md` §4.1) |
 | `pat-read` | the synthetic API key `sumdoor_pat_seedPatReadLocalStacksOnlySyntheticKey00000` on the owner's Space and User, with the 18 `<context>.read` scopes of ADR 0011 D4. `private.api_keys` holds its sha256 in hex and the hint `0000`. The key is in `seed.sql`, and no file `.env.seed` exists (DS-132) | 403 with `requiredScope`; `disabled_tools` |
@@ -110,6 +110,14 @@ On the **shared default stack, never** run `supabase db reset` or the `db:reset`
 2. Mailpit gets `Your Sumdoor sign-in code`, rendered from the committed `templates/magic_link.html`. The six-digit code is its first text. Its one link opens `/verify?token_hash=…`, which signs in only when you press "Sign in", never on the GET.
 3. The code typed on `/verify` signs in and goes to the `next` of `/login`. `safeNext` keeps only a path on the dashboard's own origin, so an off-origin `next` lands on `/`. A sign-in from the link lands on `/`.
 4. `/login` shows a Google or Apple button only when `NEXT_PUBLIC_AUTH_GOOGLE` or `NEXT_PUBLIC_AUTH_APPLE` is `true` (DEPLOYMENT §5.2). Both are unset on every local stack, and the local Auth has no Google or Apple provider.
+
+**Local TOTP for a Platform Admin** (T45, DS-314). Both local configurations enable enrolment and verification under `[auth.mfa.totp]`. The seed stores no TOTP secret.
+
+1. Sign in as `admin@sumdoor.localhost` on your lane with the email code. The session starts at AAL1.
+2. Open `/settings/developer` and select **Set up or verify authenticator**. Add the setup key to your authenticator app.
+3. Enter the six-digit code and select **Verify**. Auth issues a new JWT with `aal: "aal2"`. At the next sign-in, use the same app when the dashboard requests a code.
+
+For a test, use `withLocalTotpUser("governance", ...)` in `apps/api/src/__tests__/local-totp.ts`. The fixture creates its own Platform Admin. Call `await enrolTotp()` in the callback to get the AAL2 token. The fixture deletes the User and factor when the callback ends. Run `(cd apps/api && bun test src/__tests__/local-totp.test.ts </dev/null)` on your lane. The governance Door must return `403` for the original token and for a User without the capability at AAL2.
 
 The local Auth has no `[auth.email.smtp]` and sends to Mailpit, so `[auth.rate_limit] email_sent = 2` does not stop its mail (measured on lane `ops`). The rendered config sets `[auth.rate_limit]` to 30 sign-in requests and 30 code or link verifications in 5 minutes. The local Auth applies neither limit, because its container has no `GOTRUE_RATE_LIMIT_HEADER`: 33 wrong codes in a row each got `403 otp_expired`, and none got `429` (measured on lane `ops`). On the hosted project (`nkloldnzhxtjtptpepnu`, measured 2026-11-29 via `/config/auth`), Supabase Auth enforces `rate_limit_email_sent = 2` per hour, `rate_limit_otp = 30` and `rate_limit_verify = 30` per 5 minutes, and `rate_limit_token_refresh = 150` per 5 minutes behind Supabase's edge proxy (`X-Forwarded-For` client IP).
 

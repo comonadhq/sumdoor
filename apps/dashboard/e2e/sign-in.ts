@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 import { expect, type Page, test as base } from "@playwright/test";
+import owner from "@sumdoor/supabase/seed/owner-market.json" with { type: "json" };
 import { z } from "zod";
 
 import { type Lane, lane, REPO_ROOT } from "./lane";
@@ -33,10 +34,26 @@ export function runPsql(dbUrl: string, sql: string): string {
 
 function markUserOnboarded(dbUrl: string, userId: string): void {
   const safeId = z.uuid().parse(userId);
-  runPsql(
+  const country = z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .parse(owner.homeCountry);
+  const onboarded = runPsql(
     dbUrl,
-    `UPDATE public.spaces SET home_country = 'GB', base_currency = 'GBP' WHERE owner_id = '${safeId}'::uuid; ` +
-      `UPDATE public.users SET locale = 'en-GB', timezone = 'Europe/London', onboarded_at = now() WHERE id = '${safeId}'::uuid;`,
+    `WITH market AS (
+       SELECT p.code, p.currency_default, p.locale_default, p.timezone_default, c.exponent
+       FROM public.country_profiles p JOIN public.currencies c ON c.code = p.currency_default
+       WHERE p.code = '${country}'
+     ), updated AS (
+       UPDATE public.spaces SET home_country = market.code, base_currency = market.currency_default
+       FROM market WHERE owner_id = '${safeId}'::uuid RETURNING owner_id
+     )
+     UPDATE public.users SET locale = market.locale_default, timezone = market.timezone_default, onboarded_at = now()
+     FROM market, updated WHERE id = updated.owner_id
+     RETURNING id, market.currency_default, market.exponent, market.timezone_default;`,
+  );
+  expect(onboarded).toBe(
+    [safeId, owner.currency.code, owner.currency.exponent, owner.timezone].join("|"),
   );
 }
 

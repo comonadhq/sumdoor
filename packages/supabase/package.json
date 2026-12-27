@@ -8,6 +8,8 @@
     "./clients/browser": "./src/clients/browser.ts",
     "./clients/server": "./src/clients/server.ts",
     "./clients/proxy": "./src/clients/proxy.ts",
+    "./seed/owner-market.json": "./supabase/seed/owner-market.json",
+    "./test/totp": "./src/test/totp.ts",
     "./realtime": "./src/realtime.ts"
   },
   "scripts": {

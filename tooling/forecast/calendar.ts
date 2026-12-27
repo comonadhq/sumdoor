@@ -3,6 +3,8 @@
 // written YYYY-MM-DD; instants are epoch milliseconds. Pure: nothing here reads the clock.
 //   bun test tooling/forecast/calendar.test.ts
 
+import owner from "@sumdoor/supabase/seed/owner-market.json" with { type: "json" };
+
 // Source: https://www.gov.uk/bank-holidays.json, division `england-and-wales`, every event from
 // 2026-01-01 to 2027-12-31, read on 2026-10-12.
 export const BANK_HOLIDAYS: readonly string[] = [
@@ -40,8 +42,10 @@ const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-const LONDON = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/London",
+const LONDON = new Intl.DateTimeFormat(undefined, {
+  calendar: "gregory",
+  numberingSystem: "latn",
+  timeZone: owner.timezone,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
@@ -67,7 +71,8 @@ function londonClock(instant: number): { date: string; time: string } {
   const parts = new Map(LONDON.formatToParts(instant).map((part) => [part.type, part.value]));
   const part = (type: Intl.DateTimeFormatPartTypes): string => {
     const value = parts.get(type);
-    if (value === undefined) throw new Error(`Europe/London clock has no ${type} for ${instant}`);
+    if (value === undefined)
+      throw new Error(`${owner.timezone} clock has no ${type} for ${instant}`);
     return value;
   };
   return {
@@ -87,7 +92,7 @@ export function londonMidnight(date: string): number {
     const clock = londonClock(candidate);
     if (clock.date === date && clock.time === "00:00:00") return candidate;
   }
-  throw new Error(`${date} has no midnight on the Europe/London clock`);
+  throw new Error(`${date} has no midnight on the ${owner.timezone} clock`);
 }
 
 export function addDays(date: string, days: number): string {
