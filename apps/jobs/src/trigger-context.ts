@@ -84,9 +84,13 @@ export function createTriggerInternalApiCaller(deps: {
 function jobTransaction(
   database: TriggerDatabase,
   correlationId: string,
+  waiter: TriggerBatchWaiter,
+  log: JobLogger,
 ): RecordedTransaction<TriggerTransaction> {
   return createRecordedTransaction({
     correlationId,
+    log,
+    triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children, waiter),
     transact: (work) => database.transaction(work),
   });
 }
@@ -119,6 +123,8 @@ export async function runTriggerAmbientBody<Output>(
     return await jobTransaction(
       database,
       deps.correlationId,
+      waiter,
+      log,
     )((db, recordEvents) =>
       body({
         db,
@@ -140,6 +146,7 @@ export async function runTriggerAmbientBody<Output>(
 /** Creates a Trigger transactionMode: 'explicit' context over a per-run sumdoor_jobs pool (ADR 0005 D1, T30). */
 export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
   readonly correlationId: string;
+  readonly log?: JobLogger;
   readonly runTransaction: RecordedTransaction<Tx>;
   readonly withSessionLock?: WithSessionLock;
   readonly apiInternalUrl: string;
@@ -162,7 +169,7 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
     runTransaction: deps.runTransaction,
     withSessionLock: deps.withSessionLock,
     callApi,
-    log: createTriggerJobLogger(),
+    log: deps.log ?? createTriggerJobLogger(),
     signal: deps.signal,
     triggerTask: (id, payload, options) => triggerRegisteredTask(id, payload, options, sender),
     triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children, waiter),
@@ -178,13 +185,18 @@ export async function runTriggerExplicitBody<Output>(
     readonly internalApiKey: string;
     readonly signal: AbortSignal;
     readonly fetch?: FetchLike;
+    readonly batchWaiter?: TriggerBatchWaiter;
   },
   body: (ctx: ExplicitJobContext<TriggerTransaction>) => Promise<Output>,
 ): Promise<Output> {
   const database = createTriggerJobDatabase(deps.databaseUrl);
+  const waiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
+  const log = createTriggerJobLogger();
   const ctx = createTriggerExplicitContext<TriggerTransaction>({
     correlationId: deps.correlationId,
-    runTransaction: jobTransaction(database, deps.correlationId),
+    log,
+    runTransaction: jobTransaction(database, deps.correlationId, waiter, log),
+    batchWaiter: waiter,
     withSessionLock: jobSessionLock(database, "sumdoor_jobs", deps.signal),
     apiInternalUrl: deps.apiInternalUrl,
     internalApiKey: deps.internalApiKey,

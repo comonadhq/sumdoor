@@ -1,21 +1,32 @@
+import { createHash } from "node:crypto";
+
 import type { Db } from "@sumdoor/db/queries/db";
 import { activities } from "@sumdoor/db/schema";
 import type { ActivityBand, ActivityDoor } from "@sumdoor/db/vocabularies";
 import { sql } from "drizzle-orm";
 
 import { spaceOwnerId } from "../access/read-contracts";
+import type { JobChildWaiter } from "../jobs/context";
 import type { DomainEvent, JsonObject } from "../ledger/events";
 import {
+  type ActivityConsumer,
   type ActivitySpec,
   type AuditPriority,
+  type ConsumerInlineRuntime,
+  type ConsumerInput,
   defaultActivityRegistry,
   type EventRegistration,
   type NotifyPriority,
+  POSTED_EVENT,
+  type RegisteredEvent,
 } from "./registry";
 
 export type {
+  ActivityConsumer,
   ActivitySpec,
   AuditPriority,
+  ConsumerInlineRuntime,
+  ConsumerInput,
   DomainEvent,
   EventRegistration,
   JsonObject,
@@ -153,6 +164,108 @@ export function registerActivityEvents<const T extends readonly [string, ...stri
   defaultActivityRegistry.register(activityTypes, registrations);
 }
 
+export const registerActivityConsumer = defaultActivityRegistry.registerConsumer;
+
+function eventKey(registration: RegisteredEvent, envelope: ActivityEnvelope, event: DomainEvent) {
+  return joinDedupKey(
+    registration.includeCorrelationIdInKey
+      ? [...event.keyParts, envelope.correlationId]
+      : event.keyParts,
+  );
+}
+
+export type ConsumerFailure = {
+  readonly eventName: string;
+  readonly consumerId: string;
+  readonly spaceId: string;
+  readonly correlationId: string;
+  readonly idempotencyKey: string;
+};
+
+export class ActivityConsumerFailureError extends Error {
+  override readonly name = "ActivityConsumerFailureError";
+  readonly failures: readonly (Omit<ConsumerFailure, "eventName"> & { readonly event: string })[];
+
+  constructor(failures: readonly ConsumerFailure[]) {
+    super("Activity consumer failed");
+    this.failures = failures.map(
+      ({ consumerId, eventName, spaceId, correlationId, idempotencyKey }) => ({
+        consumerId,
+        event: eventName,
+        spaceId,
+        correlationId,
+        idempotencyKey,
+      }),
+    );
+  }
+}
+
+type ConsumerRuntime = ConsumerInlineRuntime & { readonly triggerChildrenAndWait: JobChildWaiter };
+
+async function runConsumer(
+  consumer: ActivityConsumer,
+  input: ConsumerInput,
+  runtime: ConsumerRuntime,
+): Promise<void> {
+  switch (consumer.kind) {
+    case "inline":
+      return consumer.run(input, { transact: runtime.transact, log: runtime.log });
+    case "task": {
+      const summary = await runtime.triggerChildrenAndWait([
+        {
+          id: consumer.id,
+          entityId: input.envelope.spaceId,
+          idempotencyKey: input.idempotencyKey,
+          payload: consumer.payload(input),
+        },
+      ]);
+      if (!summary.outcomes[0]?.ok) throw new Error("Consumer task did not succeed");
+      return;
+    }
+    default: {
+      const exhaustive: never = consumer;
+      return exhaustive;
+    }
+  }
+}
+
+/** Runs registered consumers only after the producer commits (ADR 0005 D2, D4, DS-315). */
+export async function dispatchConsumers(
+  envelope: ActivityEnvelope,
+  events: readonly DomainEvent[],
+  runtime: ConsumerRuntime,
+): Promise<readonly ConsumerFailure[]> {
+  const failures: ConsumerFailure[] = [];
+  for (const event of events) {
+    const consumers = defaultActivityRegistry.consumersFor(event.event);
+    if (consumers.length === 0) continue;
+    const registration = defaultActivityRegistry.get(event.event);
+    if (!registration) throw new UnregisteredActivityEventError(event.event);
+    const key = eventKey(registration, envelope, event);
+    const digest = createHash("sha256")
+      .update(JSON.stringify([event.event, key]))
+      .digest("hex");
+    for (const consumer of consumers) {
+      const idempotencyKey = `${consumer.id}:${envelope.spaceId}:${digest}`;
+      try {
+        await runConsumer(consumer, { envelope, event, idempotencyKey }, runtime);
+      } catch {
+        const ids = {
+          eventName: event.event,
+          consumerId: consumer.id,
+          spaceId: envelope.spaceId,
+          correlationId: envelope.correlationId,
+          idempotencyKey,
+        };
+        failures.push(ids);
+        runtime.log.error({ event: "activity_consumer_failed", ids });
+        if (event.event === POSTED_EVENT) break;
+      }
+    }
+  }
+  return failures;
+}
+
 /** Writes one notify-band Activity into the caller's transaction, resolving the Space's owner (ADR 0019 D1, D5). */
 export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<EmittedActivity> {
   const actorId = validateEnvelope(input);
@@ -238,10 +351,7 @@ function planActivities(
     if (registration === undefined) {
       throw new UnregisteredActivityEventError(domainEvent.event);
     }
-    const keyParts: readonly [string, ...string[]] = registration.includeCorrelationIdInKey
-      ? [...domainEvent.keyParts, envelope.correlationId]
-      : domainEvent.keyParts;
-    const dedupKey = joinDedupKey(keyParts);
+    const dedupKey = eventKey(registration, envelope, domainEvent);
     const groupId = normalizeOptionalGroupId(domainEvent.groupId);
     const undo = domainEvent.undo ?? null;
 
