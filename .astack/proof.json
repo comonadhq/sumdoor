@@ -29,6 +29,11 @@
       "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
+      "path": "apps/api/src/services/jobs/session-lock-queue.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
       "path": "apps/api/src/services/jobs/session-lock.test.ts",
       "obligation": "FX-570-SERIALIZE",
       "modelRefs": ["WholeHistoryHasNoGap"]

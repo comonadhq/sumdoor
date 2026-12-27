@@ -15,6 +15,7 @@ import {
   emit,
   type EnvelopedEvents,
 } from "../emission";
+import { inSessionQueue, waitForSessionLock } from "./session-lock-queue";
 
 export type JobLogValue = string | number | boolean | readonly string[];
 
@@ -169,42 +170,61 @@ function lockedTransaction(
   };
 }
 
-export function jobSessionLock(database: Database, role: JobRole): WithSessionLock {
-  return async (key, work) => {
-    const lockKey = `job:${key}`;
-    let closed = false;
-    const session = database.openSession(discard);
-    function discard() {
-      if (closed) return;
-      closed = true;
-      void session.end({ timeout: 0 }).catch(() => {
-        defaultConsoleJobLogger().error({ event: "job.session_end_failed" });
-      });
-    }
-    const assertOpen = () => {
-      if (closed) throw new JobSessionLockLostError();
-    };
-    return withCleanup(
-      async () => {
-        const db = drizzle(session);
-        await session`select pg_advisory_lock(hashtextextended(${lockKey}, 0))`;
-        assertOpen();
-        return withCleanup(
-          () => work(lockedTransaction(db, role, lockKey, assertOpen, discard)),
-          async () => {
-            assertOpen();
-            const [row] =
-              await session`select pg_advisory_unlock(hashtextextended(${lockKey}, 0)) as released`;
-            if (row?.released !== true) throw new JobSessionLockLostError();
-          },
-        );
-      },
-      async () => {
+export function jobSessionLock(
+  database: Database,
+  role: JobRole,
+  signal: AbortSignal,
+): WithSessionLock {
+  return (key, work) =>
+    inSessionQueue(key, signal, async () => {
+      const lockKey = `job:${key}`;
+      let closed = false;
+      const session = database.openSession(discard);
+      function discard() {
+        if (closed) return;
         closed = true;
-        await session.end({ timeout: 0 });
-      },
-    );
-  };
+        void session.end({ timeout: 0 }).catch(() => {
+          defaultConsoleJobLogger().error({ event: "job.session_end_failed" });
+        });
+      }
+      const assertOpen = () => {
+        if (closed) throw new JobSessionLockLostError();
+      };
+      return withCleanup(
+        async () => {
+          const db = drizzle(session);
+          signal.addEventListener("abort", discard, { once: true });
+          try {
+            await waitForSessionLock(signal, async () => {
+              assertOpen();
+              const [row] =
+                await session`select pg_try_advisory_lock(hashtextextended(${lockKey}, 0)) as acquired`;
+              return row?.acquired === true;
+            });
+            signal.throwIfAborted();
+            assertOpen();
+          } catch (error) {
+            signal.throwIfAborted();
+            throw error;
+          } finally {
+            signal.removeEventListener("abort", discard);
+          }
+          return withCleanup(
+            () => work(lockedTransaction(db, role, lockKey, assertOpen, discard)),
+            async () => {
+              assertOpen();
+              const [row] =
+                await session`select pg_advisory_unlock(hashtextextended(${lockKey}, 0)) as released`;
+              if (row?.released !== true) throw new JobSessionLockLostError();
+            },
+          );
+        },
+        async () => {
+          closed = true;
+          await session.end({ timeout: 0 });
+        },
+      );
+    });
 }
 
 export function defaultConsoleJobLogger(): JobLogger {
@@ -346,7 +366,7 @@ export function createInlineExplicitContext(deps: {
   return createGuardedExplicitContext<Transaction>({
     correlationId: deps.correlationId,
     runTransaction: inlineTransaction(deps),
-    withSessionLock: jobSessionLock(deps.database, "sumdoor_service"),
+    withSessionLock: jobSessionLock(deps.database, "sumdoor_service", deps.signal),
     callApi: deps.callApi,
     log: deps.log,
     signal: deps.signal,

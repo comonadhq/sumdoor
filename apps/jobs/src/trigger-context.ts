@@ -185,7 +185,7 @@ export async function runTriggerExplicitBody<Output>(
   const ctx = createTriggerExplicitContext<TriggerTransaction>({
     correlationId: deps.correlationId,
     runTransaction: jobTransaction(database, deps.correlationId),
-    withSessionLock: jobSessionLock(database, "sumdoor_jobs"),
+    withSessionLock: jobSessionLock(database, "sumdoor_jobs", deps.signal),
     apiInternalUrl: deps.apiInternalUrl,
     internalApiKey: deps.internalApiKey,
     signal: deps.signal,

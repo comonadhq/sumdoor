@@ -187,13 +187,13 @@ async function loadPublications(
   transact: LockedTransaction,
   storeRates: RateWriter,
   client: FrankfurterClient,
+  latest: Publication,
   runDate: string,
 ): Promise<{
   readonly publishedDate: string;
   readonly currencies: readonly string[];
   readonly counts: WriteCounts;
 }> {
-  const latest = await client.latest(runDate);
   const stored = await transact(readStoredSpans);
   const publications = await publicationsToLoad(client, latest, stored, runDate);
   const days = rateDaysToWrite({
@@ -242,15 +242,19 @@ export async function runFxDaily(
     }
   };
 
+  const client = createFrankfurterClient(source);
+  const [file, latest] = await Promise.allSettled([readEcbHistory(source), client.latest(runDate)]);
+  const history = file.status === "fulfilled" ? file.value : null;
+  if (file.status === "rejected") failures.push({ failed: "the ECB history", error: file.reason });
+
   const writtenDates = new Set<string>();
-  const { history, backfill, load } = await ctx.withSessionLock("fx.daily", async (transact) => {
+  const { backfill, load } = await ctx.withSessionLock("fx.daily", async (transact) => {
     const storeRates: RateWriter = async (days) => {
       const { counts, dates } = await transact((db) => insertRates(db, days));
       for (const date of dates) writtenDates.add(date);
       return counts;
     };
 
-    const history = await attempt("the ECB history", () => readEcbHistory(source));
     const backfill =
       history === null
         ? null
@@ -258,10 +262,11 @@ export async function runFxDaily(
             backfillHistory(transact, storeRates, history, runDate),
           );
     failures.push(...(backfill?.failures ?? []));
-    const load = await attempt("the daily load", () =>
-      loadPublications(transact, storeRates, createFrankfurterClient(source), runDate),
-    );
-    return { history, backfill, load };
+    const load = await attempt("the daily load", async () => {
+      if (latest.status === "rejected") throw latest.reason;
+      return loadPublications(transact, storeRates, client, latest.value, runDate);
+    });
+    return { backfill, load };
   });
   const latestWritten = [...writtenDates].sort().at(-1);
   if (latestWritten !== undefined) {

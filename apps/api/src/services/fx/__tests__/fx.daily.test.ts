@@ -410,7 +410,8 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
         fetch: async (input, init) => {
           if (!isOverlapped && !String(input).endsWith(".zip")) {
             isOverlapped = true;
-            await runOn(store, "2026-10-30", THREE, thursday);
+            const concurrent = await runOn(store, "2026-10-30", THREE, upTo(AUTUMN, "2026-10-29"));
+            expect(concurrent.backfilled).toEqual([]);
           }
           return friday.fetch(input, init);
         },
@@ -565,6 +566,41 @@ describe("fx.daily: its commits (ADR 0005 D1)", () => {
     await owner.$client.end({ timeout: 1 });
   });
 
+  test("history and latest precede the lock, while range requests use the locked dates", async () => {
+    await withEmptyStore("sumdoor_jobs", async (store) => {
+      const thursday = upTo(AUTUMN, "2026-10-29");
+      const source = fakeEcb({ history: thursday, frankfurter: AUTUMN });
+      const events: string[] = [];
+      await runFxDaily(
+        { date: "2026-11-02" },
+        {
+          ...store.ctx,
+          withSessionLock: (key, work) =>
+            store.ctx.withSessionLock(key, async (transact) => {
+              events.push("locked");
+              const result = await work(transact);
+              events.push("released");
+              return result;
+            }),
+        },
+        {
+          fetch: (input, init) => {
+            const url = new URL(String(input));
+            events.push(
+              url.pathname.endsWith(".zip")
+                ? "history"
+                : url.searchParams.has("date")
+                  ? "latest"
+                  : "between",
+            );
+            return source.fetch(input, init);
+          },
+        },
+      );
+      expect(events).toEqual(["history", "latest", "locked", "between", "released"]);
+    });
+  });
+
   test("[control:FX-570-OVERLAP] overlapping runs on an empty currency leave no gap after a short history and a failed backfill", async () => {
     const monday = { "1998-06-01": { KES: "70" } };
     const week = { ...monday, "1998-06-02": { KES: "71" }, "1998-06-03": { KES: "72" } };
@@ -576,6 +612,7 @@ describe("fx.daily: its commits (ADR 0005 D1)", () => {
           .where(eq(fxRates.quote, "KES"))
           .orderBy(fxRates.date)
       ).map(({ date }) => date);
+    const queued = Promise.withResolvers<void>();
     const run = (date: string, history: PublishedRates | null) => {
       const source = fakeEcb({ history: history ?? {}, frankfurter: week });
       const ctx = createInlineExplicitContext({
@@ -591,33 +628,47 @@ describe("fx.daily: its commits (ADR 0005 D1)", () => {
           throw new Error("unexpected child task");
         },
       });
-      return runFxDaily({ date }, ctx, {
-        fetch: async (input, init) =>
-          history === null && String(input).endsWith(".zip")
-            ? new Response("gone", { status: 503 })
-            : source.fetch(input, init),
-      });
+      return runFxDaily(
+        { date },
+        {
+          ...ctx,
+          withSessionLock: (key, work) => {
+            const result = ctx.withSessionLock(key, work);
+            if (history === null) queued.resolve();
+            return result;
+          },
+        },
+        {
+          fetch: async (input, init) =>
+            history === null && String(input).endsWith(".zip")
+              ? new Response("gone", { status: 503 })
+              : source.fetch(input, init),
+        },
+      );
     };
     expect(await dates()).toEqual([]);
     const runs: Promise<unknown>[] = [];
     try {
       await owner.transaction(async (tx) => {
         await tx.execute(sql`lock table public.fx_rates in share mode`);
-        const waitForRun = async (firstPid: number | null = null) => {
+        const waitForRun = async () => {
           const deadline = Date.now() + 2000;
           do {
             const [row] = await tx.execute(sql`select pid from pg_locks
-              where not granted and pid is distinct from ${firstPid}::int
-                and pg_blocking_pids(pid) && array[pg_backend_pid(), ${firstPid}::int]`);
+              where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`);
             if (typeof row?.pid === "number") return row.pid;
             await Bun.sleep(10);
           } while (Date.now() < deadline);
           throw new Error("the FX run never waited for the table or the first writer");
         };
         runs.push(failureOf(run("1998-06-01", monday)));
-        const firstPid = await waitForRun();
+        await waitForRun();
         runs.push(failureOf(run("1998-06-03", null)));
-        await waitForRun(firstPid);
+        await Promise.race([queued.promise, ...runs]);
+        const [lock] = await tx.execute(
+          sql`select pg_try_advisory_xact_lock(hashtextextended('job:fx.daily', 0)) as available`,
+        );
+        expect(lock?.available).toBe(false);
       });
       const [first, second] = await Promise.all(runs);
       expect(first).toBeNull();

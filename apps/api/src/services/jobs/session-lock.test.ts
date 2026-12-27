@@ -4,7 +4,7 @@ import { createDatabase, type Database } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 
 import { DATABASE_URL, loginAs } from "../../__tests__/harness";
-import { jobSessionLock, type LockedDb } from "./context";
+import { createInlineExplicitContext, jobSessionLock, type LockedDb } from "./context";
 
 let owner: Database;
 let api: Database;
@@ -36,7 +36,7 @@ async function expectHealthyPool() {
 
 describe("job lock session", () => {
   test("a disconnect between commits rejects the next transaction and leaves the pool usable", async () => {
-    const run = jobSessionLock(api, "sumdoor_service")(crypto.randomUUID(), async (transact) => {
+    const run = inline(api).withSessionLock(crypto.randomUUID(), async (transact) => {
       await terminate(await transact(backend));
       await transact(backend);
     });
@@ -46,7 +46,7 @@ describe("job lock session", () => {
 
   test("a disconnect during a query preserves the step failure across rollback and release", async () => {
     const primary = new Error("step interrupted");
-    const run = jobSessionLock(api, "sumdoor_service")(crypto.randomUUID(), (transact) =>
+    const run = inline(api).withSessionLock(crypto.randomUUID(), (transact) =>
       transact(async (db) => {
         const pid = await backend(db);
         const query = db.execute(sql`select pg_sleep(3)`).then(
@@ -72,7 +72,7 @@ describe("job lock session", () => {
   });
 
   test("a lost lock cannot commit a sibling authenticated transaction on a one-slot pool", async () => {
-    const run = jobSessionLock(api, "sumdoor_service")(crypto.randomUUID(), async (transact) => {
+    const run = inline(api).withSessionLock(crypto.randomUUID(), async (transact) => {
       const pid = await transact(backend);
       const disconnected = Promise.withResolvers<void>();
       const sibling = api.transaction(async (tx) => {
@@ -95,7 +95,7 @@ describe("job lock session", () => {
 
   test("a step failure survives an unsuccessful unlock", async () => {
     const primary = new Error("work interrupted");
-    const run = jobSessionLock(api, "sumdoor_service")(crypto.randomUUID(), async (transact) => {
+    const run = inline(api).withSessionLock(crypto.randomUUID(), async (transact) => {
       await transact((db) => db.execute(sql`select pg_advisory_unlock_all()`));
       throw primary;
     });
@@ -105,7 +105,7 @@ describe("job lock session", () => {
 
   test("the job namespace is exclusive and an unexpected unlock is reported", async () => {
     const key = crypto.randomUUID();
-    const run = jobSessionLock(api, "sumdoor_service")(key, async (transact) => {
+    const run = inline(api).withSessionLock(key, async (transact) => {
       const [row] = await owner.execute(sql`select
         pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) as bare,
         pg_try_advisory_xact_lock(hashtextextended(${`job:${key}`}, 0)) as job`);
@@ -114,5 +114,100 @@ describe("job lock session", () => {
     });
     await expect(run).rejects.toMatchObject({ name: "JobSessionLockLostError" });
     await expectHealthyPool();
+  });
+});
+
+function inline(database: Database, signal = new AbortController().signal) {
+  return createInlineExplicitContext({
+    database,
+    correlationId: crypto.randomUUID(),
+    signal,
+    log: { info: () => {}, error: () => {} },
+    callApi: async () => null,
+    triggerTask: async (taskId) => ({ taskId, mode: "inline", runId: "unused" }),
+    triggerChildrenAndWait: async () => ({ outcomes: [], failedEntityIds: [] }),
+  });
+}
+
+describe("waiting for a job lock", () => {
+  test("an aborted Trigger waiter stops before the other database session releases its lock", async () => {
+    const jobs = createDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"), { max: 1 });
+    const controller = new AbortController();
+    const reason = new Error("Trigger run cancelled");
+    const key = crypto.randomUUID();
+    let result: Promise<unknown> | undefined;
+    try {
+      await owner.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`job:${key}`}, 0))`);
+        result = jobSessionLock(
+          jobs,
+          "sumdoor_jobs",
+          controller.signal,
+        )(key, async () => "entered").catch((error: unknown) => error);
+        await Bun.sleep(100);
+        controller.abort(reason);
+        expect(await Promise.race([result, Bun.sleep(500).then(() => "still waiting")])).toBe(
+          reason,
+        );
+      });
+    } finally {
+      await result;
+      await jobs.$client.end({ timeout: 0 });
+    }
+  });
+
+  test("ten inline callers share one waiter, respect cancellation and survive the statement timeout in FIFO order", async () => {
+    const url = new URL(DATABASE_URL);
+    const app = crypto.randomUUID();
+    url.searchParams.set("application_name", app);
+    url.searchParams.set("statement_timeout", "250");
+    const database = createDatabase(url.toString(), { max: 1 });
+    const key = crypto.randomUUID();
+    const controllers = Array.from({ length: 10 }, () => new AbortController());
+    const order: number[] = [];
+    const runs: Promise<unknown>[] = [];
+    const reason = new Error("queued run cancelled");
+    try {
+      const observation = await owner.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`job:${key}`}, 0))`);
+        for (const [index, controller] of controllers.entries()) {
+          const ctx = inline(database, controller.signal);
+          runs.push(
+            ctx
+              .withSessionLock(key, async () => {
+                order.push(index);
+              })
+              .catch((error: unknown) => error),
+          );
+        }
+        const normal = await Promise.race([
+          backend(database),
+          Bun.sleep(500).then(() => "starved"),
+        ]);
+        expect(normal).toBeNumber();
+        await Bun.sleep(120);
+        const [row] = await tx.execute(sql`select count(*)::int as connections from pg_stat_activity
+          where application_name = ${app} and pid <> ${normal}::int`);
+        controllers[3]?.abort(reason);
+        await Bun.sleep(300);
+        expect(order).toEqual([]);
+        return {
+          connections: row?.connections,
+          normal,
+          cancelled: await Promise.race([runs[3], Bun.sleep(100).then(() => "still queued")]),
+        };
+      });
+      const results = await Promise.all(runs);
+      expect({ ...observation, results, order }).toEqual({
+        connections: 1,
+        normal: expect.any(Number),
+        cancelled: reason,
+        results: controllers.map((_, index) => (index === 3 ? reason : undefined)),
+        order: [0, 1, 2, 4, 5, 6, 7, 8, 9],
+      });
+    } finally {
+      await Promise.all(runs);
+      await database.$client.end({ timeout: 0 });
+    }
   });
 });
