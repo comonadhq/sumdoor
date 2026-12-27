@@ -104,6 +104,26 @@ test.describe("onboarding flow (B06/S5)", { tag: "@lane:spine" }, () => {
     expect(documentLoads).toEqual([]);
   });
 
+  test("?sheet=add-data opens the add-data sheet over onboarding and closes back to the same step", async ({
+    page,
+    freshUser,
+  }) => {
+    await signInWithLink(lane(), page, freshUser.email, { expectOnboarding: true });
+    const sheet = page.getByRole("dialog", { name: "Add data" });
+    await expect(sheet).toHaveCount(0);
+
+    await page.goto("/onboarding?step=home_country&sheet=add-data");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-slot="add-data-sheet"]')).toBeVisible();
+
+    await sheet.getByRole("button", { name: "Close" }).click();
+
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL("/onboarding?step=home_country");
+    await chooseSelectOption(page, "home-country-select", "data-country-code", "GB");
+    await expect(page.getByTestId("onboarding-continue")).toBeEnabled();
+  });
+
   test("deep link to /transactions returns there after step 2", async ({ page, freshUser }) => {
     const stack = lane();
     await signInWithLink(stack, page, freshUser.email, { expectOnboarding: true });
