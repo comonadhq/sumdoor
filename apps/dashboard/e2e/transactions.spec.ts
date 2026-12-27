@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { enGB, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 import { z } from "zod";
 
@@ -199,6 +199,57 @@ function doorsCalled(page: Page): string[] {
   });
   return called;
 }
+
+async function dateSegmentOrder(page: Page): Promise<{
+  readonly monthIndex: number;
+  readonly dayIndex: number;
+}> {
+  await page.evaluate(() => {
+    const probe = document.createElement("input");
+    probe.id = "sumdoor-date-segment-probe";
+    probe.type = "date";
+    probe.value = "2026-10-15";
+    probe.style.position = "fixed";
+    probe.style.top = "0";
+    probe.style.left = "0";
+    document.body.append(probe);
+    probe.focus();
+  });
+  await page.keyboard.press("ArrowUp");
+  const nextValue = await page.evaluate(() => {
+    const probe = document.getElementById("sumdoor-date-segment-probe");
+    const value = probe instanceof HTMLInputElement ? probe.value : "";
+    probe?.remove();
+    return value;
+  });
+  if (nextValue === "2026-11-15") return { monthIndex: 0, dayIndex: 1 };
+  if (nextValue === "2026-10-16") return { monthIndex: 1, dayIndex: 0 };
+  if (nextValue === "2027-10-15") return { monthIndex: 1, dayIndex: 2 };
+  throw new Error(`Unexpected date input segment probe result: ${nextValue}`);
+}
+
+async function typeDateSegment(
+  page: Page,
+  input: Locator,
+  segmentIndex: number,
+  text: string,
+): Promise<void> {
+  await input.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  for (let step = 0; step < segmentIndex; step += 1) {
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.type(text);
+}
+
+const dateInputState = (input: Locator) =>
+  input.evaluate((element) => {
+    if (!(element instanceof HTMLInputElement)) {
+      throw new Error("Expected HTMLInputElement");
+    }
+    return { value: element.value, badInput: element.validity.badInput };
+  });
 
 async function scrollThrough(page: Page, scroller: string, row: string): Promise<string[]> {
   const seen: string[] = [];
@@ -993,6 +1044,137 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       expect(urlParams.get("from")).not.toBeNull();
       expect(urlParams.get("to")).not.toBeNull();
     }
+
+    expect(consoleIssues).toEqual([]);
+  });
+
+  test("typing an impossible calendar date in Period From or To never clears the bound or commits an opposite draft", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [
+      { raw: "FEBRUARY CAFE", amount: -850, date: "2026-02-14" },
+      { raw: "OCTOBER RENT", amount: -95000, date: "2026-10-12" },
+      { raw: "NOVEMBER RENT", amount: -96000, date: "2026-11-15" },
+    ]);
+
+    const consoleIssues: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" || message.type() === "warning") {
+        consoleIssues.push(`${message.type()}: ${message.text()}`);
+      }
+    });
+    page.on("pageerror", (error) => {
+      consoleIssues.push(`pageerror: ${error.message}`);
+    });
+
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions?from=2026-10-01&to=2026-10-31");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    const { monthIndex, dayIndex } = await dateSegmentOrder(page);
+
+    await page.locator('[data-filter-trigger="period"]').click();
+    const fromInput = page.getByLabel("From date");
+    const toInput = page.getByLabel("To date");
+    await expect(fromInput).toHaveValue("2026-10-01");
+    await expect(toInput).toHaveValue("2026-10-31");
+
+    await fromInput.fill("2026-11-01");
+    await expect(fromInput).toHaveValue("2026-11-01");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+
+    await typeDateSegment(page, toInput, monthIndex, "2");
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: true });
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    await page.getByRole("button", { name: enGB.ledger.transactions.filter.clearPeriod }).focus();
+    expect(await dateInputState(toInput)).toEqual({ value: "2026-10-31", badInput: false });
+    await expect(fromInput).toHaveValue("2026-11-01");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await page.locator('[data-filter-trigger="period"]').click();
+    expect(await dateInputState(fromInput)).toEqual({ value: "2026-10-01", badInput: false });
+    expect(await dateInputState(toInput)).toEqual({ value: "2026-10-31", badInput: false });
+
+    await typeDateSegment(page, toInput, monthIndex, "2");
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: true });
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await fromInput.click();
+    expect(await dateInputState(toInput)).toEqual({ value: "2026-10-31", badInput: false });
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await page.keyboard.press("Escape");
+
+    await page.goto("/transactions?from=2026-10-31&to=2026-11-30");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "NOVEMBER RENT")).toBeVisible();
+
+    await page.locator('[data-filter-trigger="period"]').click();
+    await expect(fromInput).toHaveValue("2026-10-31");
+    await expect(toInput).toHaveValue("2026-11-30");
+
+    await toInput.fill("2026-10-15");
+    await expect(toInput).toHaveValue("2026-10-15");
+    await expect(page).toHaveURL(/from=2026-10-31&to=2026-11-30/);
+
+    await typeDateSegment(page, fromInput, monthIndex, "2");
+    expect(await dateInputState(fromInput)).toEqual({ value: "", badInput: true });
+    await expect(page).toHaveURL(/from=2026-10-31&to=2026-11-30/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "NOVEMBER RENT")).toBeVisible();
+
+    await toInput.click();
+    expect(await dateInputState(fromInput)).toEqual({ value: "2026-10-31", badInput: false });
+    await expect(toInput).toHaveValue("2026-10-15");
+    await expect(page).toHaveURL(/from=2026-10-31&to=2026-11-30/);
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/from=2026-10-31&to=2026-11-30/);
+    await page.locator('[data-filter-trigger="period"]').click();
+    expect(await dateInputState(fromInput)).toEqual({ value: "2026-10-31", badInput: false });
+    expect(await dateInputState(toInput)).toEqual({ value: "2026-11-30", badInput: false });
+    await page.keyboard.press("Escape");
+
+    await page.goto("/transactions?from=2026-01-01&to=2026-10-31");
+    await expect(rowsOn(page)).toHaveCount(2);
+    await page.locator('[data-filter-trigger="period"]').click();
+    await typeDateSegment(page, toInput, monthIndex, "2");
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: true });
+    await expect(page).toHaveURL(/from=2026-01-01&to=2026-10-31/);
+
+    await typeDateSegment(page, toInput, dayIndex, "28");
+    expect(await dateInputState(toInput)).toEqual({ value: "2026-02-28", badInput: false });
+    await expect(page).toHaveURL(/from=2026-01-01&to=2026-02-28/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "FEBRUARY CAFE")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.goto("/transactions?from=2026-10-01&to=2026-10-31");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+    await page.locator('[data-filter-trigger="period"]').click();
+    await fromInput.fill("2026-11-01");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await toInput.focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Backspace");
+    await expect(page).toHaveURL(/from=2026-11-01$/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "NOVEMBER RENT")).toBeVisible();
 
     expect(consoleIssues).toEqual([]);
   });

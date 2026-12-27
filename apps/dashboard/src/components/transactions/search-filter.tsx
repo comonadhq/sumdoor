@@ -341,9 +341,15 @@ export type PeriodCommitted = {
   readonly to: string | null;
 };
 
+export const PERIOD_BAD_INPUT = { kind: "bad_input" } as const;
+
+export type PeriodBadInput = typeof PERIOD_BAD_INPUT;
+
+export type PeriodDraftValue = string | PeriodBadInput | null;
+
 export type PeriodDraft = {
-  readonly from: string | null;
-  readonly to: string | null;
+  readonly from: PeriodDraftValue;
+  readonly to: PeriodDraftValue;
 };
 
 export type PeriodDraftState = {
@@ -357,6 +363,10 @@ export type PeriodPatch = {
 };
 
 export const EMPTY_PERIOD_DRAFT: PeriodDraft = { from: null, to: null };
+
+export function isBadPeriodInput(value: PeriodDraftValue): value is PeriodBadInput {
+  return value !== null && typeof value === "object" && value.kind === "bad_input";
+}
 
 export function periodKeyOf(committed: PeriodCommitted): string {
   return `${committed.from ?? ""}..${committed.to ?? ""}`;
@@ -373,14 +383,20 @@ export function reconcilePeriodDraftState(
   return state !== null && state.key === periodKeyOf(committed) ? state : null;
 }
 
+function resolvePeriodField(draftValue: PeriodDraftValue, committedValue: string | null): string {
+  if (draftValue === null) return committedValue ?? "";
+  if (isBadPeriodInput(draftValue)) return "";
+  return draftValue;
+}
+
 export function resolvePeriodDraft(
   state: PeriodDraftState,
   committed: PeriodCommitted,
 ): { readonly from: string; readonly to: string } {
   const active = reconcilePeriodDraftState(state, committed)?.draft ?? null;
   return {
-    from: active?.from ?? committed.from ?? "",
-    to: active?.to ?? committed.to ?? "",
+    from: resolvePeriodField(active?.from ?? null, committed.from),
+    to: resolvePeriodField(active?.to ?? null, committed.to),
   };
 }
 
@@ -399,7 +415,14 @@ export function applyPeriodInputChange(
   committed: PeriodCommitted,
   field: "from" | "to",
   rawValue: string,
+  badInput = false,
 ): { readonly draft: PeriodDraft; readonly patch: PeriodPatch | null } {
+  if (badInput) {
+    const held: PeriodDraft =
+      field === "from" ? { ...draft, from: PERIOD_BAD_INPUT } : { ...draft, to: PERIOD_BAD_INPUT };
+    return { draft: held, patch: null };
+  }
+
   const held: PeriodDraft =
     field === "from" ? { ...draft, from: rawValue } : { ...draft, to: rawValue };
 
@@ -409,7 +432,10 @@ export function applyPeriodInputChange(
 
   const otherField = field === "from" ? "to" : "from";
   const otherDraft = draft[otherField];
-  if (otherDraft !== null && otherDraft !== "" && !isLedgerDate(otherDraft)) {
+  if (
+    isBadPeriodInput(otherDraft) ||
+    (otherDraft !== null && otherDraft !== "" && !isLedgerDate(otherDraft))
+  ) {
     return { draft: held, patch: null };
   }
 
@@ -436,7 +462,7 @@ export function applyPeriodInputChange(
 
 export function applyPeriodInputBlur(draft: PeriodDraft, field: "from" | "to"): PeriodDraft {
   const value = draft[field];
-  if (value === null || isLedgerDate(value)) {
+  if (value === null || (typeof value === "string" && isLedgerDate(value))) {
     return draft;
   }
   return field === "from" ? { ...draft, from: null } : { ...draft, to: null };
@@ -479,22 +505,34 @@ export function PeriodPopover({
   const activeDraft: PeriodDraft = syncedState?.draft ?? EMPTY_PERIOD_DRAFT;
   const values = resolvePeriodDraft(syncedState, committed);
 
-  const handleDateChange = (field: "from" | "to", rawValue: string) => {
+  const handleDateChange = (field: "from" | "to", rawValue: string, badInput = false) => {
     const { draft: nextDraft, patch } = applyPeriodInputChange(
       activeDraft,
       committed,
       field,
       rawValue,
+      badInput,
     );
     setDraftState(toPeriodDraftState(periodKey, nextDraft));
     if (patch !== null) onChange(patch);
   };
 
-  const handleDateBlur = (field: "from" | "to") => {
-    const nextDraft = applyPeriodInputBlur(activeDraft, field);
-    if (nextDraft !== activeDraft) {
-      setDraftState(toPeriodDraftState(periodKey, nextDraft));
+  const handleDateKeyUp = (field: "from" | "to", input: HTMLInputElement) => {
+    if (isBadPeriodInput(activeDraft[field]) && input.value === "" && !input.validity.badInput) {
+      handleDateChange(field, "", false);
     }
+  };
+
+  const handleDateBlur = (field: "from" | "to", input: HTMLInputElement) => {
+    if (input.validity.badInput) {
+      input.value = committed[field] ?? "";
+    }
+    setDraftState((current) => {
+      const synced = reconcilePeriodDraftState(current, committed);
+      if (synced === null) return null;
+      const nextDraft = applyPeriodInputBlur(synced.draft, field);
+      return nextDraft === synced.draft ? synced : toPeriodDraftState(periodKey, nextDraft);
+    });
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -522,8 +560,15 @@ export function PeriodPopover({
             min={FIRST_LEDGER_DATE}
             max={LAST_LEDGER_DATE}
             value={values.from}
-            onChange={(event) => handleDateChange("from", event.target.value)}
-            onBlur={() => handleDateBlur("from")}
+            onChange={(event) =>
+              handleDateChange(
+                "from",
+                event.currentTarget.value,
+                event.currentTarget.validity.badInput,
+              )
+            }
+            onKeyUp={(event) => handleDateKeyUp("from", event.currentTarget)}
+            onBlur={(event) => handleDateBlur("from", event.currentTarget)}
           />
         </div>
         <div className="space-y-1">
@@ -536,8 +581,15 @@ export function PeriodPopover({
             min={FIRST_LEDGER_DATE}
             max={LAST_LEDGER_DATE}
             value={values.to}
-            onChange={(event) => handleDateChange("to", event.target.value)}
-            onBlur={() => handleDateBlur("to")}
+            onChange={(event) =>
+              handleDateChange(
+                "to",
+                event.currentTarget.value,
+                event.currentTarget.validity.badInput,
+              )
+            }
+            onKeyUp={(event) => handleDateKeyUp("to", event.currentTarget)}
+            onBlur={(event) => handleDateBlur("to", event.currentTarget)}
           />
         </div>
         {activeCount > 0 ? (
