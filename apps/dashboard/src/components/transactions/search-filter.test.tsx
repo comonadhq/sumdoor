@@ -350,7 +350,7 @@ describe("createSearchCommitter", () => {
 
     // Clear controls carry data-search-clear="true" so clicking them does not blur-push a draft
     const html = renderSearchFilter("?q=GREENFIELD");
-    expect(html).toContain('aria-label="Clear search"');
+    expect(html).toContain(enGB.ledger.transactions.filter.clearSearch);
     const clearButtons = [...html.matchAll(/<button[^>]*data-search-clear="true"[^>]*>/g)];
     expect(clearButtons.length).toBeGreaterThanOrEqual(3);
     expect(
