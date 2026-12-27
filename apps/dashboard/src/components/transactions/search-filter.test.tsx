@@ -532,7 +532,12 @@ describe("createSearchCommitter", () => {
     expect(scheduled.size).toBe(1);
     flushTimers();
     expect(commits).toEqual([{ next: "RIVERSIDE", history: "replace" }]);
-    expect(drafts.at(-1)).toBeNull();
+    expect(drafts.at(-1)).toEqual({
+      base: "GREENFIELD",
+      pendingBase: "RIVERSIDE",
+      value: "RIVERSIDE",
+    });
+    expect(reconcileSearchDraft(drafts.at(-1) ?? null, "RIVERSIDE")).toBeNull();
 
     // Keyboard Tab onto Clear search followed by Enter/Space within 200 ms cancels debounce and clears search
     commits.length = 0;
@@ -636,7 +641,176 @@ describe("createSearchCommitter", () => {
       { next: "gre", history: "replace" },
       { next: "green", history: "replace" },
     ]);
+    expect(drafts.at(-1)).toEqual({
+      base: "gre",
+      pendingBase: "green",
+      value: "green",
+    });
+    expect(reconcileSearchDraft(drafts.at(-1) ?? null, "green")).toBeNull();
+  });
+
+  test("preserves trailing spaces when debounce commits a changed query from empty or existing q and clears draft on Back", () => {
+    const runScenario = (initialCommitted: string | null) => {
+      const commits: { readonly next: string | null; readonly history: "push" | "replace" }[] = [];
+      const drafts: (SearchDraft | null)[] = [];
+      const scheduled = new Map<number, () => void>();
+      let nextId = 1;
+
+      const committer = createSearchCommitter({
+        delayMs: 200,
+        schedule: (callback) => {
+          const id = nextId;
+          nextId += 1;
+          scheduled.set(id, callback);
+          return () => {
+            scheduled.delete(id);
+          };
+        },
+        onDraft: (next) => drafts.push(next),
+      });
+
+      const onCommit = (next: string | null, history: "push" | "replace") => {
+        commits.push({ next, history });
+      };
+
+      const flushTimers = () => {
+        for (const [id, fn] of scheduled.entries()) {
+          scheduled.delete(id);
+          fn();
+        }
+      };
+
+      committer.sync(initialCommitted, onCommit);
+      committer.change("GREENFIELD ");
+      expect(drafts.at(-1)).toEqual({ base: initialCommitted, value: "GREENFIELD " });
+
+      // Debounce commits the trimmed query via replace while keeping the trailing space in draft
+      flushTimers();
+      expect(commits).toEqual([{ next: "GREENFIELD", history: "replace" }]);
+      const inFlight = drafts.at(-1) ?? null;
+      expect(inFlight).toEqual({
+        base: initialCommitted,
+        pendingBase: "GREENFIELD",
+        value: "GREENFIELD ",
+      });
+      expect(resolveSearchDraft(inFlight, initialCommitted)).toBe("GREENFIELD ");
+
+      // When the debounced URL arrives, reconcile promotes base to GREENFIELD and drops pendingBase
+      const promoted = reconcileSearchDraft(inFlight, "GREENFIELD");
+      expect(promoted).toEqual({ base: "GREENFIELD", value: "GREENFIELD " });
+      expect(resolveSearchDraft(promoted, "GREENFIELD")).toBe("GREENFIELD ");
+
+      // Sync records the committed URL without invoking onDraft inside useEffect
+      const draftCallsBeforeSync = drafts.length;
+      committer.sync("GREENFIELD", onCommit);
+      expect(drafts).toHaveLength(draftCallsBeforeSync);
+
+      // Pressing Back after the debounced commit lands clears the promoted draft instead of restoring it
+      expect(reconcileSearchDraft(promoted, initialCommitted)).toBeNull();
+      expect(resolveSearchDraft(promoted, initialCommitted)).toBe(initialCommitted ?? "");
+      expect(reconcileSearchDraft(promoted, null)).toBeNull();
+      expect(resolveSearchDraft(promoted, null)).toBe("");
+
+      // Continuing to type after the debounce produces GREENFIELD GROCERS
+      committer.change("GREENFIELD GROCERS");
+      expect(drafts.at(-1)).toEqual({ base: "GREENFIELD", value: "GREENFIELD GROCERS" });
+      flushTimers();
+      expect(commits).toEqual([
+        { next: "GREENFIELD", history: "replace" },
+        { next: "GREENFIELD GROCERS", history: "replace" },
+      ]);
+      expect(reconcileSearchDraft(drafts.at(-1) ?? null, "GREENFIELD GROCERS")).toBeNull();
+
+      // Blur after a debounced trailing-space commit clears the draft without pushing a duplicate entry
+      committer.sync(initialCommitted, onCommit);
+      const commitsBeforeTrailingBlur = commits.length;
+      committer.change("GREENFIELD ");
+      flushTimers();
+      expect(commits).toHaveLength(commitsBeforeTrailingBlur + 1);
+      committer.sync("GREENFIELD", onCommit);
+      committer.blur();
+      expect(drafts.at(-1)).toBeNull();
+      expect(commits).toHaveLength(commitsBeforeTrailingBlur + 1);
+
+      // Enter after a debounced trailing-space commit clears the draft without pushing a duplicate entry
+      committer.sync(initialCommitted, onCommit);
+      const commitsBeforeTrailingEnter = commits.length;
+      committer.change("GREENFIELD ");
+      flushTimers();
+      expect(commits).toHaveLength(commitsBeforeTrailingEnter + 1);
+      committer.sync("GREENFIELD", onCommit);
+      committer.commit("GREENFIELD ");
+      expect(drafts.at(-1)).toBeNull();
+      expect(commits).toHaveLength(commitsBeforeTrailingEnter + 1);
+
+      // Typing more characters while the debounced trailing-space commit is still in flight preserves them
+      committer.sync(initialCommitted, onCommit);
+      committer.change("GREENFIELD ");
+      flushTimers();
+      committer.change("GREENFIELD G");
+      const inFlightTyped = drafts.at(-1) ?? null;
+      expect(inFlightTyped).toEqual({
+        base: initialCommitted,
+        pendingBase: "GREENFIELD",
+        value: "GREENFIELD G",
+      });
+      const promotedTyped = reconcileSearchDraft(inFlightTyped, "GREENFIELD");
+      expect(promotedTyped).toEqual({ base: "GREENFIELD", value: "GREENFIELD G" });
+      expect(resolveSearchDraft(promotedTyped, "GREENFIELD")).toBe("GREENFIELD G");
+      expect(reconcileSearchDraft(promotedTyped, initialCommitted)).toBeNull();
+    };
+
+    runScenario(null);
+    runScenario("RIVERSIDE");
+  });
+
+  test("preserves spaces-only draft when debounce clears an existing query and clears on Back", () => {
+    const commits: { readonly next: string | null; readonly history: "push" | "replace" }[] = [];
+    const drafts: (SearchDraft | null)[] = [];
+    const scheduled = new Map<number, () => void>();
+    let nextId = 1;
+
+    const committer = createSearchCommitter({
+      delayMs: 200,
+      schedule: (callback) => {
+        const id = nextId;
+        nextId += 1;
+        scheduled.set(id, callback);
+        return () => {
+          scheduled.delete(id);
+        };
+      },
+      onDraft: (next) => drafts.push(next),
+    });
+
+    const onCommit = (next: string | null, history: "push" | "replace") => {
+      commits.push({ next, history });
+    };
+
+    const flushTimers = () => {
+      for (const [id, fn] of scheduled.entries()) {
+        scheduled.delete(id);
+        fn();
+      }
+    };
+
+    committer.sync("RIVERSIDE", onCommit);
+    committer.change(" ");
+    flushTimers();
+    expect(commits).toEqual([{ next: null, history: "replace" }]);
+    const inFlight = drafts.at(-1) ?? null;
+    expect(inFlight).toEqual({ base: "RIVERSIDE", pendingBase: null, value: " " });
+
+    const promoted = reconcileSearchDraft(inFlight, null);
+    expect(promoted).toEqual({ base: null, value: " " });
+    expect(resolveSearchDraft(promoted, null)).toBe(" ");
+    expect(reconcileSearchDraft(promoted, "RIVERSIDE")).toBeNull();
+    expect(resolveSearchDraft(promoted, "RIVERSIDE")).toBe("RIVERSIDE");
+
+    committer.sync(null, onCommit);
+    committer.blur();
     expect(drafts.at(-1)).toBeNull();
+    expect(commits).toHaveLength(1);
   });
 });
 

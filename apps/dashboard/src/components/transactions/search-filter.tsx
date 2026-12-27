@@ -89,7 +89,7 @@ export function reconcileSearchDraft(
   if (draft === null) return null;
   if (draft.base === committed) return draft;
   if (draft.pendingBase !== undefined && draft.pendingBase === committed) {
-    return { base: committed, value: draft.value };
+    return draft.value === (committed ?? "") ? null : { base: committed, value: draft.value };
   }
   return null;
 }
@@ -132,7 +132,21 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
     const trimmed = raw.trim();
     const next = trimmed.length === 0 ? null : trimmed;
     const committed = currentCommitted();
-    if (history === "replace" && committed === next) {
+    if (history === "replace") {
+      const base = initialized ? lastUrlCommitted : committed;
+      const hasEdgeWhitespace = raw !== (next ?? "");
+      draft = hasEdgeWhitespace ? raw : null;
+      if (committed !== next) {
+        if (next !== base) {
+          options.onDraft?.({ base, pendingBase: next, value: raw });
+        } else {
+          options.onDraft?.(hasEdgeWhitespace ? { base, value: raw } : null);
+        }
+        lastCommitted = next;
+        syncedCommit?.(next, history);
+      } else if (!hasEdgeWhitespace && next === base) {
+        options.onDraft?.(null);
+      }
       return;
     }
     draft = null;

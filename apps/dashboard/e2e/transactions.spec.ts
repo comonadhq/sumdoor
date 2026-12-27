@@ -1001,6 +1001,104 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     }
   });
 
+  test("search preserves a trailing space across debounce from empty or existing query and restores URL on Back", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [
+      { raw: "GREENFIELD GROCERS", amount: -4200 },
+      { raw: "GREENFIELD BAKERY", amount: -1800 },
+      { raw: "RIVERSIDE LETTINGS RENT", amount: -145000 },
+    ]);
+
+    const consoleIssues: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" || message.type() === "warning") {
+        consoleIssues.push(`${message.type()}: ${message.text()}`);
+      }
+    });
+    page.on("pageerror", (error) => {
+      consoleIssues.push(`pageerror: ${error.message}`);
+    });
+
+    await signInWithLink(stack, page, mintedUser.email);
+    const searchInput = page.getByRole("searchbox", { name: "Search transactions" });
+
+    // Starting from an empty query: trailing space survives the 450 ms debounce pause
+    await page.goto("/transactions");
+    await expect(rowsOn(page)).toHaveCount(3);
+    await searchInput.click();
+    await page.keyboard.type("GREENFIELD ");
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    await expect(page).toHaveURL(/q=GREENFIELD$/);
+    await expect(searchInput).toHaveValue("GREENFIELD ");
+    await expect(rowOf(page, "GREENFIELD GROCERS")).toBeVisible();
+    await expect(rowOf(page, "GREENFIELD BAKERY")).toBeVisible();
+
+    await page.keyboard.type("GROCERS");
+    await expect(searchInput).toHaveValue("GREENFIELD GROCERS");
+    await expect(page).toHaveURL(/q=GREENFIELD(?:\+|%20)GROCERS/);
+    await expect(rowOf(page, "GREENFIELD GROCERS")).toBeVisible();
+    await expect(rowOf(page, "GREENFIELD BAKERY")).toHaveCount(0);
+
+    // Starting from q=RIVERSIDE: trailing space survives the 450 ms debounce pause
+    await page.goto("/transactions?q=RIVERSIDE");
+    await expect(rowOf(page, "RIVERSIDE LETTINGS RENT")).toBeVisible();
+    await expect(rowOf(page, "GREENFIELD GROCERS")).toHaveCount(0);
+    await searchInput.click();
+    await searchInput.selectText();
+    await page.keyboard.type("GREENFIELD ");
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    await expect(page).toHaveURL(/q=GREENFIELD$/);
+    await expect(searchInput).toHaveValue("GREENFIELD ");
+
+    await page.keyboard.type("GROCERS");
+    await expect(searchInput).toHaveValue("GREENFIELD GROCERS");
+    await expect(page).toHaveURL(/q=GREENFIELD(?:\+|%20)GROCERS/);
+    await expect(rowOf(page, "GREENFIELD GROCERS")).toBeVisible();
+    await expect(rowOf(page, "GREENFIELD BAKERY")).toHaveCount(0);
+
+    // Back after debounced trailing-space commit restores empty query instead of stale draft
+    await page.goto("/transactions");
+    await expect(rowsOn(page)).toHaveCount(3);
+    await searchInput.fill("RIVERSIDE");
+    await searchInput.press("Enter");
+    await expect(page).toHaveURL(/q=RIVERSIDE$/);
+    await searchInput.selectText();
+    await page.keyboard.type("GREENFIELD ");
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    await expect(page).toHaveURL(/q=GREENFIELD$/);
+    await expect(searchInput).toHaveValue("GREENFIELD ");
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(searchInput).toHaveValue("");
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Back after debounced trailing-space commit restores q=RIVERSIDE even when RIVERSIDE was the prior base
+    await page.goto("/transactions?q=RIVERSIDE");
+    await expect(rowOf(page, "RIVERSIDE LETTINGS RENT")).toBeVisible();
+    await page.locator('[data-filter-trigger="status"]').click();
+    await page.getByRole("checkbox", { name: "Posted" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/(?:q=RIVERSIDE&status=posted|status=posted&q=RIVERSIDE)/);
+
+    await searchInput.click();
+    await searchInput.selectText();
+    await page.keyboard.type("GREENFIELD ");
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    await expect(page).toHaveURL(/q=GREENFIELD/);
+    await expect(searchInput).toHaveValue("GREENFIELD ");
+
+    await page.goBack();
+    await expect(page).toHaveURL(/q=RIVERSIDE$/);
+    await expect(searchInput).toHaveValue("RIVERSIDE");
+    await expect(rowOf(page, "RIVERSIDE LETTINGS RENT")).toBeVisible();
+    await expect(rowOf(page, "GREENFIELD GROCERS")).toHaveCount(0);
+
+    expect(consoleIssues).toEqual([]);
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing in the rows, the cards, chips, search, partial and empty states in ${theme}`, async ({
       page,
