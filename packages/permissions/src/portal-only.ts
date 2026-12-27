@@ -33,4 +33,10 @@ export const PORTAL_ONLY = [
   /* ═══ Lane B — connections & budgets (ADR 0006 D4) ════════════════════════════════════════════ */
 
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D4) ═══════════════════════════════════ */
+  {
+    procedure: "export.build",
+    kind: "portal_only",
+    reason: "jobs → API only",
+    lands: "B09",
+  },
 ] as const satisfies readonly PortalOnlyRow[];

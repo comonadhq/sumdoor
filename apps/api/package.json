@@ -31,6 +31,7 @@
     "tools:snapshot": "bun src/mcp/tools-snapshot.ts"
   },
   "dependencies": {
+    "@sentry/bun": "catalog:",
     "@sumdoor/cache": "workspace:*",
     "@sumdoor/categories": "workspace:*",
     "@sumdoor/db": "workspace:*",
@@ -41,9 +42,9 @@
     "@sumdoor/mcp": "workspace:*",
     "@sumdoor/permissions": "workspace:*",
     "@sumdoor/supabase": "workspace:*",
-    "@sentry/bun": "catalog:",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
+    "fflate": "0.8.3",
     "hono": "catalog:",
     "jose": "catalog:",
     "pino": "catalog:",
