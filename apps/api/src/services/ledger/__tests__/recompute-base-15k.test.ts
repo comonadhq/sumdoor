@@ -34,6 +34,7 @@ test("[control:B12-S3-15K-ROWS] one parent run converts a Space of 15,000 Transa
         from generate_series(1, ${ROWS_PER_ACCOUNT}::int) n
         cross join lateral (select date '2025-10-31' + n % 366 as day) d`);
     }
+    await owner.execute(sql`analyze public.transactions`);
     const startedAt = performance.now();
     const payload = switchOf(spaceId, { from: "GBP", to: "EUR" });
     const output = await runRecompute(payload, jobContext("run_15k"));
