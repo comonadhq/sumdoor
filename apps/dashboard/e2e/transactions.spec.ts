@@ -518,94 +518,185 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.goto("/transactions");
     await expect(rowsOn(page)).toHaveCount(3);
 
-    // Account chip
-    await page.locator('[data-filter-trigger="account"]').click();
-    await page.getByRole("checkbox", { name: "Main GBP" }).click();
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(new RegExp(`account=${gbpAccountId}`));
-    await expect(page.locator('[data-filter-chip="account"]')).toContainText("Main GBP");
-    await expect(rowsOn(page)).toHaveCount(2);
-    await page.reload();
-    await expect(page.locator('[data-filter-chip="account"]')).toContainText("Main GBP");
-    await expect(rowsOn(page)).toHaveCount(2);
-    await page.goBack();
-    await expect(page).toHaveURL(/\/transactions$/);
-    await expect(rowsOn(page)).toHaveCount(3);
+    const chipCases: readonly {
+      readonly key: string;
+      readonly url: RegExp;
+      readonly rows: number;
+      readonly backSteps: number;
+      readonly apply: () => Promise<void>;
+      readonly verify: () => Promise<void>;
+    }[] = [
+      {
+        key: "account",
+        url: new RegExp(`account=${gbpAccountId}`),
+        rows: 2,
+        backSteps: 1,
+        apply: async () => {
+          await page.locator('[data-filter-trigger="account"]').click();
+          await page.getByRole("checkbox", { name: "Main GBP" }).click();
+          await page.keyboard.press("Escape");
+        },
+        verify: async () => {
+          await expect(page.locator('[data-filter-chip="account"]')).toContainText("Main GBP");
+        },
+      },
+      {
+        key: "currency",
+        url: /currency=EUR/,
+        rows: 1,
+        backSteps: 1,
+        apply: async () => {
+          await page.locator('[data-filter-trigger="currency"]').click();
+          await page.getByRole("checkbox", { name: "EUR" }).click();
+          await page.keyboard.press("Escape");
+        },
+        verify: async () => {
+          await expect(rowOf(page, "TAGGED REFUND")).toBeVisible();
+        },
+      },
+      {
+        key: "status",
+        url: /status=pending/,
+        rows: 1,
+        backSteps: 1,
+        apply: async () => {
+          await page.locator('[data-filter-trigger="status"]').click();
+          await page.getByRole("checkbox", { name: "Pending" }).click();
+          await page.keyboard.press("Escape");
+        },
+        verify: async () => {
+          await expect(page.locator('[data-filter-chip="status"]')).toContainText("Pending");
+        },
+      },
+      {
+        key: "kind",
+        url: /kind=adjustment/,
+        rows: 1,
+        backSteps: 1,
+        apply: async () => {
+          await page.locator('[data-filter-trigger="kind"]').click();
+          await page.getByRole("checkbox", { name: "Adjustment" }).click();
+          await page.keyboard.press("Escape");
+        },
+        verify: async () => {
+          await expect(rowOf(page, "SYNTHETIC FEE")).toBeVisible();
+        },
+      },
+      {
+        key: "flow_type",
+        url: /flowType=refund/,
+        rows: 1,
+        backSteps: 1,
+        apply: async () => {
+          await page.locator('[data-filter-trigger="flow_type"]').click();
+          await page.getByRole("checkbox", { name: "Refund" }).click();
+          await page.keyboard.press("Escape");
+        },
+        verify: async () => {
+          await expect(
+            page.locator('[data-filter-chip="flow_type"] [data-slot="flow-type-chip"]'),
+          ).toBeVisible();
+        },
+      },
+      {
+        key: "tag",
+        url: new RegExp(`tag=${tagId}`),
+        rows: 1,
+        backSteps: 1,
+        apply: async () => {
+          await page.locator('[data-filter-trigger="tag"]').click();
+          await page.getByRole("checkbox", { name: "Autumn trip" }).click();
+          await page.keyboard.press("Escape");
+        },
+        verify: async () => {
+          await expect(page.locator('[data-filter-chip="tag"]')).toContainText("Autumn trip");
+        },
+      },
+      {
+        key: "synthetic",
+        url: /synthetic=true/,
+        rows: 1,
+        backSteps: 1,
+        apply: async () => {
+          await page.locator('[data-filter-trigger="synthetic"]').click();
+          await page.getByRole("radio", { name: "Added by Sumdoor", exact: true }).click();
+          await page.keyboard.press("Escape");
+        },
+        verify: async () => {
+          await expect(page.locator('[data-filter-chip="synthetic"]')).toContainText(
+            "Added by Sumdoor",
+          );
+          await expect(rowOf(page, "SYNTHETIC FEE")).toBeVisible();
+        },
+      },
+      {
+        key: "import_batch",
+        url: new RegExp(`importBatch=${importBatchId}`),
+        rows: 1,
+        backSteps: 1,
+        apply: async () => {
+          await page.goto(`/transactions?importBatch=${importBatchId}`);
+        },
+        verify: async () => {
+          await expect(page.locator('[data-filter-chip="import_batch"]')).toContainText(
+            "From one import",
+          );
+          await expect(rowOf(page, "BATCHED GROCERY")).toBeVisible();
+        },
+      },
+      {
+        key: "period",
+        url: /from=2026-10-01&to=2026-10-31/,
+        rows: 2,
+        backSteps: 2,
+        apply: async () => {
+          await page.locator('[data-filter-trigger="period"]').click();
+          await page.getByLabel("From date").fill("2026-10-01");
+          await page.getByLabel("To date").fill("2026-10-31");
+          await page.keyboard.press("Escape");
+        },
+        verify: async () => {
+          await expect(page.locator('[data-filter-chip="period"]')).toBeVisible();
+        },
+      },
+    ];
 
-    // Currency chip
-    await page.locator('[data-filter-trigger="currency"]').click();
-    await page.getByRole("checkbox", { name: "EUR" }).click();
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/currency=EUR/);
-    await expect(rowsOn(page)).toHaveCount(1);
-    await expect(rowOf(page, "TAGGED REFUND")).toBeVisible();
-    await page.locator('[data-filter-chip="currency"]').getByRole("button").click();
-    await expect(rowsOn(page)).toHaveCount(3);
+    expect(chipCases).toHaveLength(9);
 
-    // Flow type chip (reusing B10 FlowTypeChip)
-    await page.locator('[data-filter-trigger="flow_type"]').click();
-    await page.getByRole("checkbox", { name: "Refund" }).click();
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/flowType=refund/);
-    await expect(
-      page.locator('[data-filter-chip="flow_type"] [data-slot="flow-type-chip"]'),
-    ).toBeVisible();
-    await expect(rowsOn(page)).toHaveCount(1);
-    await page.locator('[data-filter-chip="flow_type"]').getByRole("button").click();
-    await expect(rowsOn(page)).toHaveCount(3);
+    for (const chipCase of chipCases) {
+      const chip = page.locator(`[data-filter-chip="${chipCase.key}"]`);
+      await chipCase.apply();
+      await expect(page).toHaveURL(chipCase.url);
+      await expect(chip).toBeVisible();
+      await chipCase.verify();
+      await expect(rowsOn(page)).toHaveCount(chipCase.rows);
 
-    // Kind chip
-    await page.locator('[data-filter-trigger="kind"]').click();
-    await page.getByRole("checkbox", { name: "Adjustment" }).click();
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/kind=adjustment/);
-    await expect(rowsOn(page)).toHaveCount(1);
-    await expect(rowOf(page, "SYNTHETIC FEE")).toBeVisible();
-    await page.locator('[data-filter-chip="kind"]').getByRole("button").click();
-    await expect(rowsOn(page)).toHaveCount(3);
+      await page.reload();
+      await expect(page).toHaveURL(chipCase.url);
+      await expect(chip).toBeVisible();
+      await chipCase.verify();
+      await expect(rowsOn(page)).toHaveCount(chipCase.rows);
 
-    // Status chip
-    await page.locator('[data-filter-trigger="status"]').click();
-    await page.getByRole("checkbox", { name: "Pending" }).click();
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/status=pending/);
-    await expect(rowsOn(page)).toHaveCount(1);
-    await page.locator('[data-filter-chip="status"]').getByRole("button").click();
-    await expect(rowsOn(page)).toHaveCount(3);
+      await chip.getByRole("button").click();
+      await expect(page).toHaveURL(/\/transactions$/);
+      await expect(chip).toHaveCount(0);
+      await expect(rowsOn(page)).toHaveCount(3);
 
-    // Tag chip
-    await page.locator('[data-filter-trigger="tag"]').click();
-    await page.getByRole("checkbox", { name: "Autumn trip" }).click();
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(new RegExp(`tag=${tagId}`));
-    await expect(page.locator('[data-filter-chip="tag"]')).toContainText("Autumn trip");
-    await expect(rowsOn(page)).toHaveCount(1);
-    await page.locator('[data-filter-chip="tag"]').getByRole("button").click();
-    await expect(rowsOn(page)).toHaveCount(3);
+      await page.goBack();
+      await expect(page).toHaveURL(chipCase.url);
+      await expect(chip).toBeVisible();
+      await chipCase.verify();
+      await expect(rowsOn(page)).toHaveCount(chipCase.rows);
 
-    // Synthetic chip
-    await page.locator('[data-filter-trigger="synthetic"]').click();
-    await page.getByRole("radio", { name: "Added by Sumdoor", exact: true }).click();
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/synthetic=true/);
-    await expect(page.locator('[data-filter-chip="synthetic"]')).toContainText("Added by Sumdoor");
-    await expect(rowsOn(page)).toHaveCount(1);
-    await expect(rowOf(page, "SYNTHETIC FEE")).toBeVisible();
-    await page.locator('[data-filter-chip="synthetic"]').getByRole("button").click();
-    await expect(rowsOn(page)).toHaveCount(3);
+      for (let step = 0; step < chipCase.backSteps; step += 1) {
+        await page.goBack();
+      }
+      await expect(page).toHaveURL(/\/transactions$/);
+      await expect(chip).toHaveCount(0);
+      await expect(rowsOn(page)).toHaveCount(3);
+    }
 
-    // Period chip
-    await page.locator('[data-filter-trigger="period"]').click();
-    await page.getByLabel("From date").fill("2026-10-01");
-    await page.getByLabel("To date").fill("2026-10-31");
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
-    await expect(page.locator('[data-filter-chip="period"]')).toBeVisible();
-    await expect(rowsOn(page)).toHaveCount(2);
-    await page.locator('[data-filter-chip="period"]').getByRole("button").click();
-    await expect(rowsOn(page)).toHaveCount(3);
-
-    // Import batch chip (from URL, no picker)
+    // Import batch chip combined with another filter carries importBatchId in transactions.list
     let listRequestUrl = "";
     page.on("request", (request) => {
       if (LIST_DOOR.test(request.url())) listRequestUrl = request.url();
