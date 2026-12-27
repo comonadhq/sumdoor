@@ -24,7 +24,8 @@ export type DoorError =
         | "RATE_LIMITED"
         | "INTERNAL";
     }
-  | { readonly code: "BAD_REQUEST" | "CONFLICT"; readonly reason: string }
+  | { readonly code: "BAD_REQUEST"; readonly reason: string }
+  | { readonly code: "CONFLICT"; readonly reason: string; readonly error?: string }
   | { readonly code: "SERVICE_UNAVAILABLE"; readonly reason?: string }
   | { readonly code: "SCOPE_REQUIRED"; readonly requiredScope: string | null }
   | ConfirmRequired;
@@ -64,9 +65,17 @@ class DoorErrorCause extends Error {
   }
 }
 
+function messageOf(door: DoorError): string {
+  return "error" in door && door.error !== undefined ? door.error : DOOR_CODES[door.code].error;
+}
+
 export function doorError(error: DoorError): TRPCError {
   const row = DOOR_CODES[error.code];
-  return new TRPCError({ code: row.trpc, message: row.error, cause: new DoorErrorCause(error) });
+  return new TRPCError({
+    code: row.trpc,
+    message: messageOf(error),
+    cause: new DoorErrorCause(error),
+  });
 }
 
 function firstIssue(cause: unknown): string | undefined {
@@ -158,7 +167,7 @@ export function logAndRedactUnhandled(error: unknown, at: UnhandledAt): TRPCErro
 function bodyOf(door: DoorError, requestId: string): ErrorBody {
   const reason = "reason" in door ? door.reason : undefined;
   return {
-    error: DOOR_CODES[door.code].error,
+    error: messageOf(door),
     code: door.code,
     ...(reason !== undefined ? { reason } : {}),
     ...(door.code === "SCOPE_REQUIRED" && door.requiredScope !== null
@@ -193,7 +202,7 @@ export function errorShape(error: TRPCError, requestId: string) {
   const door = doorOf(error);
   const row = DOOR_CODES[door.code];
   return {
-    message: row.error,
+    message: messageOf(door),
     code: TRPC_ERROR_CODES_BY_KEY[row.trpc],
     data: {
       ...bodyOf(door, requestId),

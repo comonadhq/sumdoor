@@ -1,24 +1,39 @@
+import { deriveFlowType } from "@sumdoor/categories";
 import { type AccountRow, listAccounts } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
+import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
+import {
+  addTransactionTags,
+  findOrCreateTagByName,
+  findTagsByNames,
+  removeTransactionTags,
+} from "@sumdoor/db/queries/tags";
 import {
   listTransactions,
+  lockVisibleTransactionsByIds,
+  removeTransactions,
   searchTransactions,
   type TransactionFilters,
   type TransactionRow,
   TRANSACTIONS_LIST_MAX_LIMIT,
   TransactionsQueryError,
+  updateTransactions,
 } from "@sumdoor/db/queries/transactions";
 import {
   CATEGORY_COLOURS,
   FLOW_TYPES,
+  type FlowType,
   TRANSACTION_KINDS,
   TRANSACTION_STATUSES,
 } from "@sumdoor/db/vocabularies";
+import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import type { Read } from "@sumdoor/permissions/read";
 import { z } from "zod";
 
+import type { DomainEvent } from "../emission";
 import { categoriesByIds, type ResolvedCategory } from "../enrichment/read-contracts";
-import { LEDGER_DATE, MONEY, type Refused, refused } from "./accounts";
+import { LEDGER_DATE, LEDGER_NAME, MONEY, type Refused, refused } from "./accounts";
+import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
 const ABSENT_AMOUNT = z.enum(["needs_review", "missing_rate", "no_original_amount"]);
 
@@ -131,8 +146,83 @@ export const TRANSACTIONS_SEARCH_QUERY = z
   .refine(validDates, DATE_REFINEMENT)
   .refine(validAmounts, AMOUNT_REFINEMENT);
 
+const BULK_IDS = z.array(z.guid()).min(1).max(TRANSACTIONS_LIST_MAX_LIMIT);
+
+const TAG_NAME = LEDGER_NAME.refine((text) => text.trim().length <= 100, {
+  error: "a Tag name is at most 100 characters",
+});
+
+const TAG_NAMES = z.array(TAG_NAME).min(1).max(100);
+
+export const TRANSACTIONS_UPDATE_BULK = z
+  .strictObject({
+    ids: BULK_IDS,
+    categoryId: z.guid().nullable().optional(),
+    addTags: TAG_NAMES.optional(),
+    removeTags: TAG_NAMES.optional(),
+  })
+  .refine(
+    ({ categoryId, addTags, removeTags }) =>
+      categoryId !== undefined || addTags !== undefined || removeTags !== undefined,
+    { error: "name at least one of categoryId, addTags, removeTags" },
+  )
+  .refine(
+    ({ addTags, removeTags }) => {
+      if (addTags === undefined || removeTags === undefined) return true;
+      const added = new Set(addTags.map((name) => name.trim().toLowerCase()));
+      return removeTags.every((name) => !added.has(name.trim().toLowerCase()));
+    },
+    { path: ["removeTags"], error: "removeTags must not name a Tag also in addTags" },
+  );
+
+export const TRANSACTIONS_EXCLUDE = z.strictObject({
+  ids: BULK_IDS,
+  excluded: z.boolean(),
+});
+
+export const TRANSACTIONS_DELETE = z.strictObject({
+  ids: BULK_IDS,
+});
+
+export const TRANSACTIONS_BULK_RESULT = z.object({
+  updatedIds: z.array(z.guid()),
+  count: z.int().nonnegative(),
+});
+
+export const TRANSACTIONS_DELETE_RESULT = z.object({
+  removedIds: z.array(z.guid()),
+  count: z.int().nonnegative(),
+});
+
 type TransactionsQuery = z.output<typeof TRANSACTIONS_QUERY>;
 type TransactionsSearchQuery = z.output<typeof TRANSACTIONS_SEARCH_QUERY>;
+type TransactionsUpdateBulkInput = z.output<typeof TRANSACTIONS_UPDATE_BULK>;
+type TransactionsExcludeInput = z.output<typeof TRANSACTIONS_EXCLUDE>;
+type TransactionsDeleteInput = z.output<typeof TRANSACTIONS_DELETE>;
+type TransactionsBulkResult = z.output<typeof TRANSACTIONS_BULK_RESULT>;
+type TransactionsDeleteResult = z.output<typeof TRANSACTIONS_DELETE_RESULT>;
+
+export type TransactionsBulkWritten =
+  | {
+      readonly ok: true;
+      readonly result: TransactionsBulkResult;
+      readonly events: readonly DomainEvent[];
+    }
+  | Refused;
+
+export type TransactionsDeleted =
+  | {
+      readonly ok: true;
+      readonly result: TransactionsDeleteResult;
+      readonly effect: string;
+      readonly events: readonly DomainEvent[];
+    }
+  | Refused;
+
+const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ledger" });
+
+const NOT_REMOVABLE_ERROR =
+  "Only transactions added by hand or from an import can be removed; use transactions_exclude to leave others out.";
 
 type Stored = { readonly amountMinor: number | null; readonly currency: string | null };
 
@@ -311,4 +401,218 @@ export async function readTransactionsSearch(
     return refused({ code: "BAD_REQUEST", reason: "cursor: not a cursor of this search" });
   }
   return assembleTransactionsRead(db, spaceId, page, input);
+}
+
+function uniqueNormalizedIds(ids: readonly string[]): readonly [string, ...string[]] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of ids) {
+    const normalized = id.toLowerCase();
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      out.push(normalized);
+    }
+  }
+  const [first, ...rest] = out;
+  if (first === undefined) throw new Error("transactions bulk: expected at least one id");
+  return [first, ...rest];
+}
+
+function uniqueTagNames(names: readonly string[]): readonly string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const name of names) {
+    const trimmed = name.trim();
+    const key = trimmed.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(trimmed);
+    }
+  }
+  return out;
+}
+
+export async function updateTransactionsBulk(
+  db: Db,
+  spaceId: string,
+  input: TransactionsUpdateBulkInput,
+): Promise<TransactionsBulkWritten> {
+  let categoryFlowTypeDefault: ResolvedCategory["flowTypeDefault"] = null;
+  if (input.categoryId !== undefined && input.categoryId !== null) {
+    const resolved = await categoriesByIds(db, spaceId, [input.categoryId]);
+    const category = resolved[0];
+    if (category === undefined) {
+      return refused({
+        code: "BAD_REQUEST",
+        reason: "categoryId: no Category of this Space has this id",
+      });
+    }
+    categoryFlowTypeDefault = category.flowTypeDefault;
+  }
+
+  const uniqueIds = uniqueNormalizedIds(input.ids);
+  const locked = await lockVisibleTransactionsByIds(db, spaceId, uniqueIds);
+  if (!locked.ok) return refused({ code: "FORBIDDEN" });
+
+  const rawEvents: DomainEvent[] = [];
+  const changedIds = new Set<string>();
+
+  if (input.categoryId !== undefined) {
+    const categoryUpdated = await updateTransactions(db, spaceId, {
+      ids: uniqueIds,
+      patch: { categoryId: input.categoryId },
+      actor: "user",
+    });
+    if (!categoryUpdated.ok) return refused({ code: "FORBIDDEN" });
+    rawEvents.push(...categoryUpdated.events);
+    for (const item of categoryUpdated.items) {
+      if (item.updatedFields.length > 0 || item.addedLockedFields.length > 0) {
+        changedIds.add(item.transaction.id);
+      }
+    }
+
+    const byDerivedFlowType = new Map<FlowType, [string, ...string[]]>();
+    for (const { transaction: row } of categoryUpdated.items) {
+      if (row.flowTypeOverride !== null || row.lockedFields.includes("flow_type")) continue;
+      const derived = deriveFlowType({
+        flowTypeOverride: row.flowTypeOverride,
+        kind: row.kind,
+        providerCategory: row.providerCategory,
+        providerMode: row.providerMode,
+        series: null,
+        categoryFlowTypeDefault,
+        amountMinor: row.amountMinor ?? 0,
+      });
+      if (derived === row.flowType) continue;
+      const group = byDerivedFlowType.get(derived);
+      if (group === undefined) {
+        byDerivedFlowType.set(derived, [row.id]);
+      } else {
+        group.push(row.id);
+      }
+    }
+
+    for (const [flowType, groupIds] of byDerivedFlowType) {
+      const flowUpdated = await updateTransactions(db, spaceId, {
+        ids: groupIds,
+        patch: { flowType },
+        actor: "system",
+      });
+      if (!flowUpdated.ok) return refused({ code: "FORBIDDEN" });
+      rawEvents.push(...flowUpdated.events);
+      for (const item of flowUpdated.items) {
+        if (item.updatedFields.length > 0) changedIds.add(item.transaction.id);
+      }
+    }
+  }
+
+  if (input.addTags !== undefined) {
+    const namesToAdd = uniqueTagNames(input.addTags);
+    const tagIdsToAdd: string[] = [];
+    for (const name of namesToAdd) {
+      const foundOrCreated = await findOrCreateTagByName(db, spaceId, name);
+      rawEvents.push(...foundOrCreated.events);
+      tagIdsToAdd.push(foundOrCreated.tag.id);
+    }
+    const added = await addTransactionTags(db, spaceId, uniqueIds, tagIdsToAdd);
+    if (!added.ok) return refused({ code: "FORBIDDEN" });
+    rawEvents.push(...added.events);
+    for (const id of added.updatedTransactionIds) changedIds.add(id);
+  }
+
+  if (input.removeTags !== undefined) {
+    const namesToRemove = uniqueTagNames(input.removeTags);
+    const existingTags = await findTagsByNames(db, spaceId, namesToRemove);
+    if (existingTags.length > 0) {
+      const removed = await removeTransactionTags(
+        db,
+        spaceId,
+        uniqueIds,
+        existingTags.map((tag) => tag.id),
+      );
+      if (!removed.ok) return refused({ code: "FORBIDDEN" });
+      rawEvents.push(...removed.events);
+      for (const id of removed.updatedTransactionIds) changedIds.add(id);
+    }
+  }
+
+  const events = joinTransactionUpdatedEvents(rawEvents);
+  const updatedIds = uniqueIds.filter((id) => changedIds.has(id));
+  return { ok: true, result: { updatedIds, count: updatedIds.length }, events };
+}
+
+export async function excludeTransactions(
+  db: Db,
+  spaceId: string,
+  input: TransactionsExcludeInput,
+  hooks: WriteHooks,
+): Promise<TransactionsBulkWritten> {
+  const uniqueIds = uniqueNormalizedIds(input.ids);
+  const locked = await lockVisibleTransactionsByIds(db, spaceId, uniqueIds);
+  if (!locked.ok) return refused({ code: "FORBIDDEN" });
+
+  if (input.excluded) {
+    if (locked.rows.some((row) => row.status !== "posted")) {
+      return refused({ code: "CONFLICT", reason: "not_posted" });
+    }
+  } else if (locked.rows.some((row) => row.status !== "excluded")) {
+    return refused({ code: "CONFLICT", reason: "not_excluded" });
+  }
+
+  const updated = await updateTransactions(db, spaceId, {
+    ids: uniqueIds,
+    patch: { status: input.excluded ? "excluded" : "posted" },
+    actor: "user",
+  });
+  if (!updated.ok) return refused({ code: "FORBIDDEN" });
+
+  await triggerSnapshot(db, spaceId, hooks);
+  const updatedIds = updated.items.map((item) => item.transaction.id);
+  return { ok: true, result: { updatedIds, count: updatedIds.length }, events: updated.events };
+}
+
+export async function deleteTransactions(
+  db: Db,
+  spaceId: string,
+  input: TransactionsDeleteInput,
+): Promise<TransactionsDeleted> {
+  const uniqueIds = uniqueNormalizedIds(input.ids);
+  const removed = await removeTransactions(db, spaceId, { ids: uniqueIds });
+  if (!removed.ok) {
+    switch (removed.reason) {
+      case "missing":
+        return refused({ code: "FORBIDDEN" });
+      case "not_removable":
+        return refused({
+          code: "CONFLICT",
+          reason: "not_removable",
+          error: NOT_REMOVABLE_ERROR,
+        });
+      default: {
+        const unknown: never = removed;
+        return unknown;
+      }
+    }
+  }
+
+  const accountIds = [...new Set(removed.items.map((item) => item.transaction.accountId))];
+  const count = removed.items.length;
+  let effect: string;
+  if (accountIds.length === 1) {
+    const [singleAccountId] = accountIds;
+    const accounts = await listAccounts(db, spaceId);
+    const accountName = accounts.find(({ id }) => id === singleAccountId)?.name;
+    if (accountName === undefined) {
+      throw new Error(`transactions delete: no Account ${String(singleAccountId)}`);
+    }
+    effect = t("transactions.bulk.deleteEffectSingleAccount", { count, account: accountName });
+  } else {
+    effect = t("transactions.bulk.deleteEffectMultipleAccounts", {
+      count,
+      accountCount: accountIds.length,
+    });
+  }
+
+  const removedIds = removed.items.map((item) => item.transaction.id);
+  return { ok: true, result: { removedIds, count }, effect, events: removed.events };
 }

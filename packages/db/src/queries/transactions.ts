@@ -1951,3 +1951,181 @@ export async function updateTransactions(
     return { ok: true, items: [firstItem, ...restItems], missingIds: [], events };
   });
 }
+
+export type LockedVisibleTransactionsResult =
+  | {
+      readonly ok: true;
+      readonly rows: readonly [TransactionRow, ...TransactionRow[]];
+      readonly missingIds: readonly [];
+    }
+  | {
+      readonly ok: false;
+      readonly rows: readonly [];
+      readonly missingIds: readonly [string, ...string[]];
+    };
+
+/** Locks visible Transactions of a Space in ascending id order (`FOR UPDATE`) and returns them in the deduplicated input order. */
+export async function lockVisibleTransactionsByIds(
+  db: Db,
+  spaceId: string,
+  ids: readonly [string, ...string[]],
+): Promise<LockedVisibleTransactionsResult> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const uniqueIds = normalizeUniqueTransactionIds(ids);
+
+  const lockedRows = await db
+    .select()
+    .from(transactions)
+    .where(
+      combineAnd([
+        eq(transactions.spaceId, validSpaceId),
+        inArray(transactions.id, [...uniqueIds]),
+        visibleTransactionsWhere(),
+      ]),
+    )
+    .orderBy(asc(transactions.id))
+    .for("update");
+
+  const rowById = new Map(lockedRows.map((row) => [row.id, row]));
+  const [firstMissing, ...restMissing] = uniqueIds.filter((id) => !rowById.has(id));
+  if (firstMissing !== undefined) {
+    return { ok: false, rows: [], missingIds: [firstMissing, ...restMissing] };
+  }
+
+  const ordered: TransactionRow[] = [];
+  for (const id of uniqueIds) {
+    const row = rowById.get(id);
+    if (row === undefined) {
+      throw new Error("transactions query: expected locked transaction row");
+    }
+    ordered.push(row);
+  }
+  const [firstRow, ...restRows] = ordered;
+  if (firstRow === undefined) {
+    throw new Error("transactions query: expected at least one locked transaction row");
+  }
+  return { ok: true, rows: [firstRow, ...restRows], missingIds: [] };
+}
+
+/** Reports whether a Transaction may be soft-removed under G20's interim default: manual or imported, with no Provider id and not synthetic. */
+export function isRemovableTransaction(
+  row: Pick<TransactionRow, "manual" | "importBatchId" | "providerTxnId" | "synthetic">,
+): boolean {
+  return (row.manual || row.importBatchId !== null) && row.providerTxnId === null && !row.synthetic;
+}
+
+export type RemoveTransactionsInput = {
+  readonly ids: readonly [string, ...string[]];
+  readonly removedAt?: string;
+};
+
+export type RemoveTransactionsResult =
+  | {
+      readonly ok: true;
+      readonly items: readonly [UpdatedTransactionItem, ...UpdatedTransactionItem[]];
+      readonly missingIds: readonly [];
+      readonly notRemovableIds: readonly [];
+      readonly events: readonly DomainEvent[];
+    }
+  | {
+      readonly ok: false;
+      readonly reason: "missing";
+      readonly items: readonly [];
+      readonly missingIds: readonly [string, ...string[]];
+      readonly notRemovableIds: readonly [];
+      readonly events: readonly [];
+    }
+  | {
+      readonly ok: false;
+      readonly reason: "not_removable";
+      readonly items: readonly [];
+      readonly missingIds: readonly [];
+      readonly notRemovableIds: readonly [string, ...string[]];
+      readonly events: readonly [];
+    };
+
+/** Marks removable Transactions with `removed_at` through `updateTransactions` as a User edit, all or nothing (ADR 0014 D7; G20 interim default). */
+export async function removeTransactions(
+  db: Db,
+  spaceId: string,
+  input: RemoveTransactionsInput,
+): Promise<RemoveTransactionsResult> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  if (!isRecord(input)) {
+    throw new TransactionsQueryError(
+      "invalid_input",
+      "transactions query: remove input must be an object",
+    );
+  }
+  const uniqueIds = normalizeUniqueTransactionIds(input.ids);
+  const [firstId, ...restIds] = uniqueIds;
+  if (firstId === undefined) {
+    throw new TransactionsQueryError(
+      "invalid_ids",
+      "transactions query: ids must be a non-empty array of UUIDs",
+    );
+  }
+  const removedAt =
+    input.removedAt === undefined
+      ? new Date().toISOString()
+      : assertNullableTimestampForPatch(input.removedAt, "removedAt");
+  if (removedAt === null) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      "transactions query: removedAt must be a valid timestamp with timezone",
+    );
+  }
+
+  return db.transaction(async (tx) => {
+    const locked = await lockVisibleTransactionsByIds(tx, validSpaceId, [firstId, ...restIds]);
+    if (!locked.ok) {
+      return {
+        ok: false,
+        reason: "missing",
+        items: [],
+        missingIds: locked.missingIds,
+        notRemovableIds: [],
+        events: [],
+      };
+    }
+
+    const notRemovable = locked.rows
+      .filter((row) => !isRemovableTransaction(row))
+      .map((row) => row.id);
+    const [firstNotRemovable, ...restNotRemovable] = notRemovable;
+    if (firstNotRemovable !== undefined) {
+      return {
+        ok: false,
+        reason: "not_removable",
+        items: [],
+        missingIds: [],
+        notRemovableIds: [firstNotRemovable, ...restNotRemovable],
+        events: [],
+      };
+    }
+
+    const updated = await updateTransactions(tx, validSpaceId, {
+      ids: [firstId, ...restIds],
+      patch: { removedAt },
+      actor: "user",
+    });
+    if (!updated.ok) {
+      return {
+        ok: false,
+        reason: "missing",
+        items: [],
+        missingIds: updated.missingIds,
+        notRemovableIds: [],
+        events: [],
+      };
+    }
+
+    return {
+      ok: true,
+      items: updated.items,
+      missingIds: [],
+      notRemovableIds: [],
+      events: updated.events,
+    };
+  });
+}

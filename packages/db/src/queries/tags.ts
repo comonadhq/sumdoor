@@ -358,6 +358,47 @@ export async function findOrCreateTagByName(
   );
 }
 
+/** Finds existing Tags of a Space by trimmed case-insensitive names without creating any Tag. */
+export async function findTagsByNames(
+  db: Db,
+  spaceId: string,
+  names: readonly string[],
+): Promise<readonly TagRow[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  if (!Array.isArray(names)) {
+    throw new TagsQueryError("invalid_input", "tags query: names must be an array");
+  }
+  const normalizedSet = new Set<string>();
+  for (const name of names) {
+    if (typeof name !== "string") {
+      throw new TagsQueryError("invalid_input", "tags query: name must be a string");
+    }
+    if (name.includes("\u0000") || hasUnpairedSurrogate(name)) {
+      throw new TagsQueryError(
+        "invalid_input",
+        "tags query: name must not contain NUL characters or unpaired UTF-16 surrogates",
+      );
+    }
+    const trimmed = name.trim();
+    if (trimmed.length === 0) {
+      throw new TagsQueryError("invalid_input", "tags query: name must be a non-blank string");
+    }
+    normalizedSet.add(trimmed.toLowerCase());
+  }
+  const lowered = [...normalizedSet];
+  if (lowered.length === 0) return [];
+  return db
+    .select()
+    .from(tags)
+    .where(
+      combineAnd([
+        eq(tags.spaceId, validSpaceId),
+        inArray(sql`lower(btrim(${tags.name}))`, lowered),
+      ]),
+    )
+    .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
+}
+
 /** Lists the Tags attached to one visible Transaction within a Space ordered by name case-insensitively and then by id. */
 export async function listTagsForTransaction(
   db: Db,
