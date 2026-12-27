@@ -107,6 +107,7 @@ describe("packages/db/src/queries/attachments.ts", () => {
               op: "transaction.revert",
               transactionId: txnId,
               attachments: {
+                door: "transactions_detach",
                 remove: [
                   {
                     id: callerId,

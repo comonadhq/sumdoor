@@ -5,6 +5,9 @@ import type { TransactionsQuery } from "../../lib/search-params/transactions";
 /* lane: C */
 import { TransactionsEmptyView } from "../empty/empty-view";
 import type { Transaction, TransactionDetail } from "./door-types";
+/* lane: A */
+import { SplitEditor } from "./split-editor";
+import { TransactionFiles } from "./transaction-files";
 
 export const EMPTY_KEYS = {
   sentenceKey: "ledger.empty.transactions.sentence",
@@ -86,6 +89,14 @@ export type TransactionPlaceRow = { [P in TransactionPlace]: RowOf<P> }[Transact
 export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
   /* lane: spine */
   /* lane: A */
+  { id: "splits", block: "B09", place: "sheet_section", after: "category", component: SplitEditor },
+  {
+    id: "attachments",
+    block: "B09",
+    place: "sheet_section",
+    after: "notes",
+    component: TransactionFiles,
+  },
   /* lane: B */
   /* lane: C */
   {

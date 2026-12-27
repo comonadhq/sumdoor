@@ -962,6 +962,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     const sheet = (page: Page) => page.locator('[data-slot="transaction-sheet"]');
     const focusedDrawer = (page: Page) => page.locator('[data-slot="drawer-content"]:focus-within');
     const openDetail = async (page: Page, cell: Locator) => {
+      await page.waitForLoadState("networkidle");
       await expect(async () => {
         if (!new URL(page.url()).searchParams.has("sheet")) await cell.click({ timeout: 1000 });
         await expect(page).toHaveURL(/sheet=transaction/, { timeout: 700 });
@@ -3518,4 +3519,174 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       ]);
     });
   }
+});
+
+test.describe("B09/S5", { tag: "@lane:a" }, () => {
+  test.describe.configure({ timeout: 90000 });
+  const sheet = (page: Page) => page.locator('[data-slot="transaction-sheet"]');
+  const files = (page: Page) => page.locator('[data-slot="transaction-files"]');
+  const issues = new WeakMap<Page, string[]>();
+  test.beforeEach(({ page }) => {
+    const errors: string[] = [];
+    issues.set(page, errors);
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error" && !message.text().includes("412 (Precondition Failed)"))
+        errors.push(message.text());
+    });
+  });
+  test.afterEach(({ page }) => expect(issues.get(page)).toEqual([]));
+  const check = async (page: Page) => {
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  };
+  const beforeSheet = async (page: Page, email: string) => {
+    await signInWithLink(stack, page, email);
+    const id = z.guid().parse(storedIds(email, "2026-10-01", "2026-10-31")[0]);
+    await page.goto(`/transactions?${MONTH}&sheet=transaction&id=${id}`);
+    await expect(sheet(page)).toBeVisible();
+    return id;
+  };
+
+  test("manual form loads only on demand and saves a signed amount", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [{ raw: "City bakery", amount: -800 }]);
+    await signInWithLink(stack, page, mintedUser.email);
+    const scripts: Promise<string>[] = [];
+    page.on("response", (response) => {
+      if (response.request().resourceType() === "script") scripts.push(response.text());
+    });
+    const loaded = async () =>
+      (await Promise.all(scripts)).some((source) =>
+        source.includes('"data-slot":"create-transaction-sheet"'),
+      );
+    await page.goto(`/transactions?${MONTH}`);
+    await expect(rowOf(page, "City bakery")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await loaded()).toBe(false);
+    await page.getByRole("button", { name: "Add transaction" }).click();
+    await expect(page).toHaveURL(/sheet=transaction-create/);
+    const form = page.locator('[data-slot="create-transaction-sheet"]');
+    await expect(form).toBeVisible();
+    expect(await loaded()).toBe(true);
+    await form.getByLabel("Description").fill("Market flowers");
+    await form.getByLabel("Amount (GBP)").fill("-16.80");
+    await form.getByLabel("Booked date").fill("2026-10-23");
+    await form.getByLabel("Notes").fill("Autumn bouquet");
+    await check(page);
+    await captureNamed(page, "transactions--sheet-transaction-create");
+    await form.getByRole("button", { name: "Save transaction" }).click();
+    await expect(page).not.toHaveURL(/sheet=/);
+    await expect(rowOf(page, "Market flowers")).toContainText("16.80");
+  });
+
+  test("I1 guard, stale banner, Split count and clearing Splits", async ({ page, mintedUser }) => {
+    addRows(mintedUser.id, [{ raw: "Market basket", amount: -4800, manual: true }]);
+    const row = z.guid().parse(storedIds(mintedUser.email, "2026-10-01", "2026-10-31")[0]);
+    runPsql(
+      stack.dbUrl,
+      `UPDATE public.transactions SET splits_stale=true, base_amount_minor=amount_minor, base_currency=currency,fx_rate=1,fx_rate_date=effective_date WHERE id='${row}';
+    INSERT INTO public.transaction_splits(space_id,transaction_id,category_id,amount_minor,currency)
+    SELECT t.space_id,t.id,t.category_id,n,t.currency FROM public.transactions t CROSS JOIN (VALUES(-3200),(-1600)) part(n) WHERE t.id='${row}';`,
+    );
+    const called = doorsCalled(page);
+    await beforeSheet(page, mintedUser.email);
+    const detail = sheet(page);
+    await expect(detail).toContainText("Splits need review");
+    await expect(detail).toContainText("This override applies to every split.");
+    await captureNamed(page, "transactions--state-splits_stale");
+    await detail.getByRole("button", { name: "Edit splits" }).click();
+    const editor = detail.locator('[data-slot="split-editor"]');
+    const amounts = editor.getByLabel("Amount (GBP)");
+    const save = editor.getByRole("button", { name: "Save splits" });
+    await amounts.first().fill("-32.00");
+    await amounts.last().fill("-16.00");
+    await editor.locator('[data-placement="sheet"]').last().click();
+    await page
+      .getByRole("option", { name: /^Rent\b/ })
+      .first()
+      .click();
+    await expect(save).toBeEnabled();
+    await check(page);
+    await captureNamed(page, "transactions--state-split_balanced");
+    await amounts.last().fill("-12.00");
+    await expect(save).toBeDisabled();
+    await expect(editor).toContainText("Difference");
+    await captureNamed(page, "transactions--state-split_unbalanced");
+    await amounts.last().fill("0");
+    await expect(save).toBeDisabled();
+    await editor.getByRole("button", { name: "Remove split 2" }).click();
+    await amounts.first().fill("-48.00");
+    await expect(save).toBeDisabled();
+    expect(called.filter((path) => path.includes("transactions.split"))).toEqual([]);
+    await editor.getByRole("button", { name: "Add split" }).click();
+    await amounts.first().fill("-32.00");
+    await amounts.last().fill("-16.00");
+    await save.click();
+    await expect(editor).toHaveCount(0);
+    await expect(detail).not.toContainText("Splits need review");
+    await expect(detail).toContainText("2 splits");
+    await expect(cellOf(page, "Market basket", "category")).toContainText("2 splits");
+    await detail.getByRole("button", { name: "Edit splits" }).click();
+    await editor.getByRole("button", { name: "Clear splits" }).click();
+    await expect(detail.getByRole("button", { name: "Split transaction" })).toBeVisible();
+    await expect(cellOf(page, "Market basket", "category")).toContainText("Groceries");
+  });
+
+  test("the browser signs the upload and download, removal needs confirmation", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [{ raw: "Station café", amount: -940, manual: true }]);
+    const row = z.guid().parse(storedIds(mintedUser.email, "2026-10-01", "2026-10-31")[0]);
+    runPsql(
+      stack.dbUrl,
+      `UPDATE public.transactions SET base_amount_minor=amount_minor, base_currency=currency, fx_rate=1, fx_rate_date=effective_date WHERE id='${row}'`,
+    );
+    await beforeSheet(page, mintedUser.email);
+    const requests: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "OPTIONS")
+        requests.push(request.method() + " " + new URL(request.url()).pathname);
+    });
+    const panel = files(page);
+    await panel.locator('input[type="file"]').setInputFiles({
+      name: "receipt.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.7\nReceipt\n%%EOF\n"),
+    });
+    const download = panel.getByRole("link", { name: "Open Receipt 1" });
+    await expect(download).toHaveAttribute(
+      "href",
+      /\/storage\/v1\/object\/sign\/vault\/.+\/attachments\/.+\.pdf\?token=/,
+    );
+    expect(
+      requests.filter(
+        (path) => path.includes("/upload/sign/") || path.includes("transactions.attach"),
+      ),
+    ).toEqual([
+      expect.stringMatching(/^POST .*\/upload\/sign\/vault\/[\da-f-]+\/uploads\/[\da-f-]+$/),
+      expect.stringMatching(/^PUT .*\/upload\/sign\/vault\/[\da-f-]+\/uploads\/[\da-f-]+$/),
+      expect.stringContaining("transactions.attach"),
+    ]);
+    await panel.scrollIntoViewIfNeeded();
+    await check(page);
+    await captureNamed(page, "transactions--state-attachments");
+    await panel.getByRole("button", { name: "Remove" }).click();
+    const confirm = page.getByRole("dialog", { name: "Remove attachment?" });
+    await expect(confirm).toContainText("Station café");
+    await expect(download).toBeAttached();
+    await confirm.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(download).toHaveCount(0);
+  });
+
+  test("other@ sees only their own sheet and no owner attachment", async ({ page }) => {
+    await beforeSheet(page, OTHER);
+    await expect(sheet(page)).toContainText("BUCHHANDLUNG AM MARKT");
+    await expect(files(page).getByRole("link")).toHaveCount(0);
+    await files(page).scrollIntoViewIfNeeded();
+    await captureNamed(page, "transactions--state-attachments--as-other");
+  });
 });

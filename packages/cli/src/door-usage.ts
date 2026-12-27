@@ -242,6 +242,46 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     { description: "Read one Transaction", flags: [text("id", "id", "Transaction id")] },
   ],
   [
+    "transactions.split",
+    {
+      description: "Replace the Splits of a Transaction with the splits array in JSON via --stdin",
+      flags: flagsOf({ id: textFlag("Transaction id") }),
+    },
+  ],
+  [
+    "transactions.attach",
+    {
+      description: "Attach an uploaded file to a Transaction",
+      flags: flagsOf({
+        transactionId: textFlag("Transaction id"),
+        uploadPath: textFlag("Vault upload path"),
+        kind: textFlag("receipt, invoice or statement"),
+      }),
+    },
+  ],
+  [
+    "transactions.create",
+    {
+      description: "Add a Transaction by hand",
+      flags: flagsOf({
+        accountId: textFlag("Manual Account id"),
+        amountMinor: wholeNumber("Signed amount in minor units"),
+        currency: textFlag("Account currency"),
+        bookedDate: textFlag("Booked date, YYYY-MM-DD"),
+        description: textFlag("Description"),
+        categoryId: textFlag("Category id"),
+        notes: textFlag("Notes"),
+      }),
+    },
+  ],
+  [
+    "transactions.detach",
+    {
+      description: "Remove an Attachment from a Transaction",
+      flags: flagsOf({ id: textFlag("Transaction id"), attachmentId: textFlag("Attachment id") }),
+    },
+  ],
+  [
     "transactions.update",
     {
       description: "Change the given fields of a Transaction",

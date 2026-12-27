@@ -274,6 +274,13 @@ export function CategoryCell({
 }) {
   const t = useTranslations("ledger.transactions.detail");
   const update = useTransactionUpdate(transaction.id);
+  const tSplits = useTranslations("ledger.transactions.splits");
+  if (transaction.splitCount > 0)
+    return (
+      <span className="font-medium" data-slot="split-count">
+        {tSplits("count", { count: transaction.splitCount })}
+      </span>
+    );
   return (
     <div
       {...cellControl}

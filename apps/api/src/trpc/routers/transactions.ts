@@ -1,14 +1,24 @@
 import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
 import {
+  ATTACHMENT_RESULT,
+  attachTransaction,
+  detachTransaction,
+  TRANSACTIONS_ATTACH,
+  TRANSACTIONS_DETACH,
+} from "../../services/ledger/transaction-attachments";
+import {
+  createTransaction,
   deleteTransactions,
   excludeTransactions,
   getTransaction,
   readTransactions,
   readTransactionsSearch,
   spaceOfTransaction,
+  splitTransaction,
   TRANSACTION_DETAIL,
   TRANSACTIONS_BULK_RESULT,
+  TRANSACTIONS_CREATE,
   TRANSACTIONS_DELETE,
   TRANSACTIONS_DELETE_RESULT,
   TRANSACTIONS_EXCLUDE,
@@ -16,6 +26,7 @@ import {
   TRANSACTIONS_QUERY,
   TRANSACTIONS_READ,
   TRANSACTIONS_SEARCH_QUERY,
+  TRANSACTIONS_SPLIT,
   TRANSACTIONS_UPDATE,
   TRANSACTIONS_UPDATE_BULK,
   updateTransaction,
@@ -178,7 +189,7 @@ export const transactionsRouter = router({
         tool: "transactions_update",
         title: "Update a Transaction",
         description:
-          "Edit one Transaction by id. Pass null to clear categoryId, flowTypeOverride or notes. Tags replace the entire set by name and create missing Tags. Omitted fields stay unchanged. Use transactions_update_bulk to add or remove Tags across rows. Returns the Transaction with integer minor units beside their currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+          "Edit one Transaction by id. Setting or clearing flowTypeOverride updates every Split. Pass null to clear categoryId, flowTypeOverride or notes. Tags replace the entire set by name and create missing Tags. Omitted fields stay unchanged. Use transactions_update_bulk to add or remove Tags across rows. Returns the Transaction with integer minor units beside their currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: true,
@@ -191,5 +202,116 @@ export const transactionsRouter = router({
       if (!updated.ok) throw doorError(updated.refusal);
       afterMutation(ctx, updated.events);
       return updated.result;
+    }),
+  split: spaceProcedure
+    .meta({
+      rest: {
+        method: "POST",
+        path: "/transactions/{id}/split",
+        summary: "Replace the Splits of a Transaction",
+      },
+      mcp: {
+        tool: "transactions_split",
+        title: "Replace the Splits of a Transaction",
+        description:
+          "Replace the Splits of a Transaction. Supply at least two nonzero amounts in minor units that sum to the parent, or an empty list to clear all Splits. A Flow type override applies to every Split. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+      scope: "transactions.write",
+    })
+    .input(TRANSACTIONS_SPLIT)
+    .output(TRANSACTION_DETAIL)
+    .mutation(async ({ ctx, input }) => {
+      const written = await splitTransaction(ctx.db, ctx.principal.spaceId, input);
+      if (!written.ok) throw doorError(written.refusal);
+      afterMutation(ctx, written.events);
+      return written.result;
+    }),
+  attach: spaceProcedure
+    .meta({
+      rest: {
+        method: "POST",
+        path: "/transactions/{transactionId}/attach",
+        summary: "Attach an uploaded file to a Transaction",
+      },
+      mcp: {
+        tool: "transactions_attach",
+        title: "Attach an uploaded file to a Transaction",
+        description:
+          "Attach an uploaded file to a Transaction. Pass the path of a PDF, PNG, JPEG or WebP in your Space under uploads/. The default kind is receipt. Read the resulting path with transactions_get.",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+      scope: "transactions.write",
+    })
+    .input(TRANSACTIONS_ATTACH)
+    .output(ATTACHMENT_RESULT)
+    .mutation(async ({ ctx, input }) => {
+      const written = await attachTransaction(
+        ctx.db,
+        ctx.principal.spaceId,
+        input,
+        ctx.onAfterCommit,
+      );
+      if (!written.ok) throw doorError(written.refusal);
+      afterMutation(ctx, written.events);
+      return written.result;
+    }),
+  create: spaceProcedure
+    .meta({
+      rest: { method: "POST", path: "/transactions", summary: "Add a Transaction by hand" },
+      mcp: {
+        tool: "transactions_create",
+        title: "Add a Transaction by hand",
+        description:
+          "Add a Transaction by hand. Use a manual Account and its currency. Pass signed integer minor units, negative for an outflow, the booked date and a description. A missing rate leaves the base amount unavailable. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+      scope: "transactions.write",
+    })
+    .input(TRANSACTIONS_CREATE)
+    .output(TRANSACTION_DETAIL)
+    .mutation(async ({ ctx, input }) => {
+      const written = await createTransaction(ctx.db, ctx.principal.spaceId, input, ctx);
+      if (!written.ok) throw doorError(written.refusal);
+      afterMutation(ctx, written.events);
+      return written.result;
+    }),
+  detach: spaceProcedure
+    .meta({
+      rest: {
+        method: "POST",
+        path: "/transactions/{id}/detach",
+        summary: "Remove an Attachment from a Transaction",
+      },
+      mcp: {
+        tool: "transactions_detach",
+        title: "Remove an Attachment from a Transaction",
+        description:
+          "Remove an Attachment from a Transaction. Permanently delete the file and remove the Attachment. The first call gives the effect and a confirmToken. Repeat with that token to remove it.",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        confirm: true,
+      },
+      scope: "transactions.write",
+    })
+    .input(TRANSACTIONS_DETACH)
+    .output(ATTACHMENT_RESULT)
+    .mutation(async ({ ctx, input }) => {
+      const written = await detachTransaction(
+        ctx.db,
+        ctx.principal.spaceId,
+        input,
+        ctx.confirmation.confirm,
+      );
+      if (!written.ok) throw doorError(written.refusal);
+      afterMutation(ctx, written.events);
+      return written.result;
     }),
 });

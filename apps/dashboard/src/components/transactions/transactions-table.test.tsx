@@ -63,6 +63,7 @@ const money = (amountMinor: number, currency = "GBP"): TransactionFigure => ({
 });
 
 const transaction = (id: string, change: Partial<Transaction> = {}): Transaction => ({
+  splitCount: 0,
   id,
   accountId: "a",
   accountName: "Everyday",

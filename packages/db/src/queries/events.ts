@@ -58,7 +58,10 @@ export type TransactionUpdatedTagsUndo =
       readonly tagIds: readonly [string, ...string[]];
     };
 
+const ATTACHMENT_REMOVAL_DOOR = "transactions_detach";
+
 export type TransactionUpdatedAttachmentsUndo = {
+  readonly door?: typeof ATTACHMENT_REMOVAL_DOOR;
   readonly remove: readonly [TransactionAttachmentSnapshot, ...TransactionAttachmentSnapshot[]];
 };
 
@@ -173,6 +176,7 @@ const TAGS_DELTA_KEY_MAP = {
 const TAGS_DELTA_KEYS = new Set<string>(Object.keys(TAGS_DELTA_KEY_MAP));
 
 const ATTACHMENTS_UNDO_KEY_MAP = {
+  door: true,
   remove: true,
 } as const satisfies Record<keyof TransactionUpdatedAttachmentsUndo, true>;
 const ATTACHMENTS_UNDO_KEYS = new Set<string>(Object.keys(ATTACHMENTS_UNDO_KEY_MAP));
@@ -642,6 +646,12 @@ function parseAttachmentsUndo(raw: unknown): TransactionUpdatedAttachmentsUndo {
     );
   }
   assertAllowedKeys(raw, ATTACHMENTS_UNDO_KEYS, "undo.attachments");
+  if (raw.door !== undefined && raw.door !== ATTACHMENT_REMOVAL_DOOR) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: invalid Attachment removal Door",
+    );
+  }
   return { remove: parseAttachmentSnapshotNonEmptyArray(raw.remove) };
 }
 
@@ -851,6 +861,7 @@ function serializeTransactionUpdatedUndo(input: TransactionUpdatedUndoInput): Js
   }
   if (input.attachments !== undefined) {
     result.attachments = {
+      door: ATTACHMENT_REMOVAL_DOOR,
       remove: input.attachments.remove.map(cloneAttachmentSnapshot),
     };
   }

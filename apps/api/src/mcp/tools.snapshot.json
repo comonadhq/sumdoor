@@ -1209,7 +1209,7 @@
   {
     "name": "transactions_update",
     "title": "Update a Transaction",
-    "description": "Edit one Transaction by id. Pass null to clear categoryId, flowTypeOverride or notes. Tags replace the entire set by name and create missing Tags. Omitted fields stay unchanged. Use transactions_update_bulk to add or remove Tags across rows. Returns the Transaction with integer minor units beside their currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+    "description": "Edit one Transaction by id. Setting or clearing flowTypeOverride updates every Split. Pass null to clear categoryId, flowTypeOverride or notes. Tags replace the entire set by name and create missing Tags. Omitted fields stay unchanged. Use transactions_update_bulk to add or remove Tags across rows. Returns the Transaction with integer minor units beside their currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1273,6 +1273,178 @@
     "confirm": false,
     "scope": "transactions.write",
     "operationId": "transactions.update"
+  },
+  {
+    "name": "transactions_split",
+    "title": "Replace the Splits of a Transaction",
+    "description": "Replace the Splits of a Transaction. Supply at least two nonzero amounts in minor units that sum to the parent, or an empty list to clear all Splits. A Flow type override applies to every Split. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "splits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "categoryId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "note": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["amountMinor", "categoryId"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["id", "splits"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "transactions.split"
+  },
+  {
+    "name": "transactions_attach",
+    "title": "Attach an uploaded file to a Transaction",
+    "description": "Attach an uploaded file to a Transaction. Pass the path of a PDF, PNG, JPEG or WebP in your Space under uploads/. The default kind is receipt. Read the resulting path with transactions_get.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "transactionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "uploadPath": {
+          "type": "string"
+        },
+        "kind": {
+          "default": "receipt",
+          "type": "string",
+          "enum": ["receipt", "invoice", "statement"]
+        }
+      },
+      "required": ["transactionId", "uploadPath"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "transactions.attach"
+  },
+  {
+    "name": "transactions_create",
+    "title": "Add a Transaction by hand",
+    "description": "Add a Transaction by hand. Use a manual Account and its currency. Pass signed integer minor units, negative for an outflow, the booked date and a description. A missing rate leaves the base amount unavailable. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "amountMinor": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "bookedDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "categoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": ["accountId", "amountMinor", "currency", "bookedDate", "description"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "transactions.create"
+  },
+  {
+    "name": "transactions_detach",
+    "title": "Remove an Attachment from a Transaction",
+    "description": "Remove an Attachment from a Transaction. Permanently delete the file and remove the Attachment. The first call gives the effect and a confirmToken. Repeat with that token to remove it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "attachmentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "confirmToken": {
+          "type": "string",
+          "description": "Signed confirmation token returned by a prior call to this tool."
+        }
+      },
+      "required": ["id", "attachmentId"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    },
+    "confirm": true,
+    "scope": "transactions.write",
+    "operationId": "transactions.detach"
   },
   {
     "name": "tags_list",
