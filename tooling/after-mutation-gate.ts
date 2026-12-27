@@ -167,7 +167,8 @@ function localBindings(tree: Node, file: string) {
   const scopes = new Map<Node, Scope>();
   const imports = new Map<Node, string>();
   const writes: { target: Target; value?: Expression }[] = [];
-  const properties = new Map<Node, Map<string, Node[]>>();
+  const blockFunctions: { varScope: Scope; name: string }[] = [];
+  const properties = new Map<Node | "api/after-mutation", Map<string | undefined, Set<Node>>>();
   const calls: { call: CallExpression; owner: Node }[] = [];
 
   function write(target: Target, value?: Expression) {
@@ -175,7 +176,10 @@ function localBindings(tree: Node, file: string) {
   }
 
   function index(node: Node, scope: Scope, owner?: Node, varScope = scope, parent?: Node) {
-    if (node.type === "FunctionDeclaration" && node.id) bind(scope, node.id, node);
+    if (node.type === "FunctionDeclaration" && node.id) {
+      bind(scope, node.id, node);
+      if (scope !== varScope) blockFunctions.push({ varScope, name: node.id.name });
+    }
     if (
       node.type === "ClassDeclaration" ||
       node.type === "TSEnumDeclaration" ||
@@ -193,6 +197,9 @@ function localBindings(tree: Node, file: string) {
         if (param.type === "RestElement") bindDeclaration(scope, param.argument);
         else if (param.type !== "TSParameterProperty") bindDeclaration(scope, param);
       }
+    } else if (node.type === "ClassExpression" && node.id) {
+      scope = { parent: scope, bindings: new Map() };
+      bind(scope, node.id, node);
     } else if (node.type === "StaticBlock" || node.type === "TSModuleDeclaration") {
       scope = { parent: scope, bindings: new Map() };
       varScope = scope;
@@ -295,7 +302,7 @@ function localBindings(tree: Node, file: string) {
     if (name === undefined) return [node];
     const values: Node[] = [];
     for (const object of follow(node.object)) {
-      values.push(...(properties.get(object)?.get(name) ?? []));
+      values.push(...(properties.get(propertyOwner(object))?.get(name) ?? []));
       if (object.type !== "ObjectExpression") continue;
       for (const property of [...object.properties].reverse()) {
         if (property.type === "SpreadElement") break;
@@ -316,6 +323,15 @@ function localBindings(tree: Node, file: string) {
     return posix.join(posix.dirname(file), spec).replace(/\.(?:ts|js)$/, "") === path;
   }
 
+  function propertyOwner(object: Node) {
+    if (
+      (object.type === "CallExpression" || object.type === "TSImportEqualsDeclaration") &&
+      fromModule(object, "api/after-mutation")
+    )
+      return "api/after-mutation";
+    return object;
+  }
+
   function importedName(node: Node, path: "trpc/init" | "api/after-mutation") {
     if (node.type === "ImportSpecifier" && fromModule(node, path))
       return node.imported.type === "Identifier" ? node.imported.name : node.imported.value;
@@ -332,12 +348,19 @@ function localBindings(tree: Node, file: string) {
         object.type !== "CallExpression"
       )
         continue;
-      if (audit && properties.get(object)?.has(name)) continue;
+      if (audit) {
+        const members = properties.get(propertyOwner(object));
+        if (members?.has(name) || members?.has(undefined)) continue;
+      }
       if (fromModule(object, path)) return name;
     }
   }
 
   index(tree, { bindings: new Map() });
+  for (const { varScope, name } of blockFunctions) {
+    const binding = varScope.bindings.get(name);
+    if (binding) binding.constant = false;
+  }
   for (const { call } of calls) {
     const { callee, arguments: args } = call;
     if (
@@ -359,18 +382,25 @@ function localBindings(tree: Node, file: string) {
     binding.constant = false;
     if (value) binding.values.push(value);
   }
-  for (const { target, value } of writes) {
-    if (target.type !== "MemberExpression") continue;
-    const name = staticName(target.property, target.computed);
-    if (name === undefined) continue;
-    for (const object of resolveBuilders(target.object)) {
-      const members = properties.get(object) ?? new Map<string, Node[]>();
-      const values = members.get(name) ?? [];
-      if (value) values.push(value);
-      members.set(name, values);
-      properties.set(object, members);
+  let changed: boolean;
+  do {
+    changed = false;
+    for (const { target, value } of writes) {
+      if (target.type !== "MemberExpression") continue;
+      const name = staticName(target.property, target.computed);
+      for (const object of resolveBuilders(target.object)) {
+        const owner = propertyOwner(object);
+        const members = properties.get(owner) ?? new Map<string | undefined, Set<Node>>();
+        const values = members.get(name) ?? new Set<Node>();
+        if (value && !values.has(value)) {
+          values.add(value);
+          changed = true;
+        }
+        members.set(name, values);
+        properties.set(owner, members);
+      }
     }
-  }
+  } while (changed);
   return { resolveConstant, resolveBuilders, importedName, calls };
 }
 

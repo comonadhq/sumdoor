@@ -129,6 +129,35 @@ test("audit scope: a nested function and a block keep their own declarations", (
   expect(inspectHandler(body)).toEqual({ checked: [`${file}:change`], violations: [] });
 });
 
+test("audit scope: a named class expression hides the namespace only inside the class", () => {
+  const source = `${imports}
+    import * as audit from "../../api/after-mutation";
+    const Api = class audit {
+      static afterMutation() {}
+      static r = router({ inside: spaceProcedure.mutation(({ ctx }) => audit.afterMutation(ctx, [])) });
+    };
+    router({ outside: spaceProcedure.mutation(({ ctx }) => audit.afterMutation(ctx, [])) });
+  `;
+  expect(inspectMutations(file, source)).toEqual({
+    checked: [`${file}:inside`, `${file}:outside`],
+    violations: [`${file}:inside`],
+  });
+});
+
+test("audit scope: a block function can replace a helper in CommonJS", () => {
+  const path = "trpc/routers/example.cjs";
+  const source = `
+    const { spaceProcedure } = require("../init");
+    const { afterMutation } = require("../../api/after-mutation");
+    router({ change: spaceProcedure.mutation(({ ctx }) => {
+      ${helper}
+      if (true) { function record() { noop(); } }
+      record();
+    }) });
+  `;
+  expect(inspectMutations(path, source).violations).toEqual([`${path}:change`]);
+});
+
 function inspectAsyncHandler(handler: string) {
   const source = `${imports}
     async function finish(ctx) { await save(ctx); afterMutation(ctx, []); }
@@ -326,6 +355,20 @@ test("builder write: ignores other bindings and cycles without a Space builder",
   expect(inspectCallee(setup, "p.sp.mutation")).toEqual({ checked: [], violations: [] });
 });
 
+test("builder write: a helper writes through a property set later", () => {
+  const setup = `
+    const a = {};
+    function attach() { a.inner.sp = spaceProcedure; }
+    a.inner = {};
+    attach();
+  `;
+  const door = `${file}:change`;
+  expect(inspectCallee(setup, "a.inner.sp.mutation")).toEqual({
+    checked: [door],
+    violations: [door],
+  });
+});
+
 test.each([
   ["", "(spaceProcedure.mutation)"],
   ["", "spaceProcedure.mutation!"],
@@ -439,6 +482,56 @@ test("require: verify the audit module and binding", () => {
   `;
   const doors = ["fake", "wrong", "write", "shadow", "dynamic"].map((name) => `${file}:${name}`);
   expect(inspectMutations(file, source)).toEqual({ checked: doors, violations: doors });
+});
+
+const auditModule = 'require("../../api/after-mutation")';
+
+test.each([
+  [
+    "another call",
+    `const mod = ${auditModule}; ${auditModule}.afterMutation = noop;`,
+    "mod.afterMutation",
+  ],
+  [
+    "destructuring",
+    `${auditModule}.afterMutation = noop; const { afterMutation } = ${auditModule};`,
+    "afterMutation",
+  ],
+  ["dynamic key", `const mod = ${auditModule}; mod[key] = noop;`, "mod.afterMutation"],
+  [
+    "helper",
+    `const mod = ${auditModule};
+     const holder = {};
+     function corrupt() { holder.mod.afterMutation = noop; }
+     holder.mod = mod;
+     corrupt();`,
+    "mod.afterMutation",
+  ],
+  [
+    "dynamic alias",
+    `const holder = { nested: { mod: ${auditModule} } };
+     const alias = holder.nested;
+     alias.mod[key] = noop;
+     const { afterMutation } = require("../../api/after-mutation.js");`,
+    "afterMutation",
+  ],
+])("cached exports: reject a write via %s", (_, setup, call) => {
+  const source = `
+    const { spaceProcedure } = require("../init");
+    ${setup}
+    router({ change: spaceProcedure.mutation(({ ctx }) => ${call}(ctx, [])) });
+  `;
+  expect(inspectMutations(file, source).violations).toEqual([`${file}:change`]);
+});
+
+test("cached exports: ignore writes to other modules and names", () => {
+  const source = `${imports}
+    require("./other")[key] = noop;
+    ${auditModule}.other = noop;
+    const mod = ${auditModule};
+    router({ change: spaceProcedure.mutation(({ ctx }) => mod.afterMutation(ctx, [])) });
+  `;
+  expect(inspectMutations(file, source)).toEqual({ checked: [`${file}:change`], violations: [] });
 });
 
 test("require: skip unrelated builders", () => {
