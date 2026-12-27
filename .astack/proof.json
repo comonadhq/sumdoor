@@ -19,6 +19,11 @@
       "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
     },
     {
+      "path": "formal/stack-encryption-key/spec-drift.json",
+      "obligation": "TEST-PORT-RESERVATIONS",
+      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+    },
+    {
       "path": "tooling/stack/fixture.ts",
       "obligation": "TEST-PORT-RANGE",
       "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]

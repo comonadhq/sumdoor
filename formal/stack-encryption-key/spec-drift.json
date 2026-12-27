@@ -38,5 +38,21 @@
       ]
     }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "TEST-PORT-RANGE",
+      "kind": "shared",
+      "reason": "The proof in formal/s0-579-stack-test-ports links this control to the Linux ephemeral range."
+    },
+    {
+      "control": "TEST-PORT-RESERVATIONS",
+      "kind": "shared",
+      "reason": "The proof in formal/s0-579-stack-test-ports links this control to the reserved ports and the separation of the two test blocks."
+    },
+    {
+      "control": "LISTENER-REFUSAL",
+      "kind": "shared",
+      "reason": "The proof in formal/s0-579-stack-test-ports links this control to the refusal for a port with a listener."
+    }
+  ]
 }

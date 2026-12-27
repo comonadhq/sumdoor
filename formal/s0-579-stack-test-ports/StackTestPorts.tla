@@ -55,7 +55,9 @@ Next == Render \/ CheckRender
 Spec == Init /\ [][Next]_vars
 
 BelowEphemeralRange == \A port \in ports : port < 32768
-OutsideReservedBlocks == ports \cap ReservedPorts = {}
+OutsideReservedBlocks ==
+  /\ ports \cap ReservedPorts = {}
+  /\ SupabaseBlock(SupabaseBase) \cap AppBlock(AppBase) = {}
 FailureSurfacesDiagnostics ==
   checked /\ listener # 0 =>
     /\ DOMAIN observed = {"exitCode", "stdout", "stderr"}

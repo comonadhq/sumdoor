@@ -5,15 +5,15 @@
   "links": [
     {
       "criterion": "TEST-PORT-RANGE",
-      "controls": ["LANE-RENDER", "DOWN-RENDER"]
+      "controls": ["TEST-PORT-RANGE"]
     },
     {
       "criterion": "TEST-PORT-RESERVATIONS",
-      "controls": ["LANE-RENDER", "DOWN-RENDER"]
+      "controls": ["TEST-PORT-RESERVATIONS"]
     },
     {
       "criterion": "RENDER-DIAGNOSTICS",
-      "controls": ["LANE-RENDER", "LANE-RERENDER", "DOWN-RENDER"]
+      "controls": ["LANE-RENDER", "LANE-RERENDER", "DOWN-RENDER", "LISTENER-REFUSAL"]
     }
   ],
   "exemptions": []

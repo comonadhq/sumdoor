@@ -286,12 +286,23 @@ describe("refusals", () => {
   }
 });
 
-test("stack:new test ports stay below the Linux ephemeral range and outside reserved blocks", () => {
-  const reserved = LANES.flatMap(reservedBlocks);
-  for (const block of [supabaseBlock(TEST_BASES.supabase), appBlock(TEST_BASES.app)]) {
-    for (const port of blockPorts(block)) expect(port).toBeLessThan(32768);
-    expect(reserved.filter((other) => overlaps(block, other.block))).toEqual([]);
-  }
+describe("stack:new test ports", () => {
+  const supabase = supabaseBlock(TEST_BASES.supabase);
+  const app = appBlock(TEST_BASES.app);
+
+  test("[control:TEST-PORT-RANGE] both blocks stay below the Linux ephemeral range", () => {
+    for (const block of [supabase, app]) {
+      for (const port of blockPorts(block)) expect(port).toBeLessThan(32768);
+    }
+  });
+
+  test("[control:TEST-PORT-RESERVATIONS] the blocks avoid each other and all reserved ports", () => {
+    expect(overlaps(supabase, app)).toBe(false);
+    const reserved = LANES.flatMap(reservedBlocks);
+    for (const block of [supabase, app]) {
+      expect(reserved.filter((other) => overlaps(block, other.block))).toEqual([]);
+    }
+  });
 });
 
 const LINKS = ["migrations", "schemas", "seed", "seed.sql", "tests"];
@@ -464,22 +475,25 @@ describe("bun run stack:new", () => {
   test.each([
     ["IPv4", "127.0.0.1", 29925],
     ["IPv6 only", "::1", 29926],
-  ])("refuses a port listening on %s loopback, with or without --force", (_, hostname, port) => {
-    const listener = Bun.listen({ hostname, port, socket: { data() {} } });
-    try {
-      const before = repo.tree();
-      const run = stackNew([...STACK_ARGS, "--force"]);
-      expect(run).toEqual({
-        exitCode: 2,
-        stdout: "",
-        stderr: `stack:new refused, nothing written:\n  ports already listening: ${port}\n`,
-      });
-      expect(repo.tree()).toEqual(before);
-      expect(repo.calls()).toEqual([]);
-    } finally {
-      listener.stop(true);
-    }
-  });
+  ])(
+    "[control:LISTENER-REFUSAL] refuses a listener on %s loopback even with --force",
+    (_, hostname, port) => {
+      const listener = Bun.listen({ hostname, port, socket: { data() {} } });
+      try {
+        const before = repo.tree();
+        const run = stackNew([...STACK_ARGS, "--force"]);
+        expect(run).toEqual({
+          exitCode: 2,
+          stdout: "",
+          stderr: `stack:new refused, nothing written:\n  ports already listening: ${port}\n`,
+        });
+        expect(repo.tree()).toEqual(before);
+        expect(repo.calls()).toEqual([]);
+      } finally {
+        listener.stop(true);
+      }
+    },
+  );
 });
 
 describe("bun run seed and bun run reset", () => {
@@ -552,7 +566,7 @@ describe("bun run seed and bun run reset", () => {
 
   test("reset recreates the lane's database on its own workdir", () => {
     expect(repo.bun(["--no-env-file", NEW, ...STACK_ARGS, "--no-start"])).toEqual(RENDERED);
-    expect(repo.bun(["run", "reset"]).exitCode).toBe(0);
+    expect(repo.bun(["run", "--silent", "reset"])).toEqual({ exitCode: 0, stdout: "", stderr: "" });
     expect(repo.calls()).toEqual([
       `${repo.root}/packages/supabase|db reset --local --workdir .stack/c`,
     ]);
