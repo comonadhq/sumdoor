@@ -345,6 +345,36 @@ const cellOf = (page: Page, text: string, column: string) =>
 const emptyOn = (page: Page, variant: string) =>
   page.locator(`[data-slot="empty-state"][data-variant="${variant}"]`);
 
+async function selectRows(
+  page: Page,
+  checkboxes: readonly Locator[],
+  expectedCount = checkboxes.length,
+): Promise<void> {
+  const count = page.locator(
+    '[data-slot="table-bulk-count"]:visible, [data-slot="mobile-table-bulk-count"]:visible',
+  );
+  const text = expectedCount === 1 ? "1 row selected" : `${expectedCount} rows selected`;
+  await expect(async () => {
+    for (const checkbox of checkboxes) {
+      if (!(await checkbox.isChecked())) await checkbox.click();
+      await expect(checkbox).toBeChecked({ timeout: 500 });
+    }
+    await expect(count).toHaveText(text, { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+}
+
+function selectNamedRows(page: Page, ...names: string[]): Promise<void> {
+  return selectRows(
+    page,
+    names.map((name) => rowOf(page, name).getByRole("checkbox")),
+  );
+}
+
+function selectAllRows(page: Page, expectedCount: number): Promise<void> {
+  const checkbox = tableOn(page).getByRole("checkbox", { name: "Select all visible rows" });
+  return selectRows(page, [checkbox], expectedCount);
+}
+
 async function openFilterList(page: Page, user: { readonly id: string; readonly email: string }) {
   const fixtures = addFilterFixtures(user.id);
   await signInWithLink(stack, page, user.email);
@@ -781,8 +811,10 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
       await expect(bulkBar).toHaveCount(0);
 
-      await rowsOn(page).nth(0).getByRole("checkbox").click();
-      await rowsOn(page).nth(1).getByRole("checkbox").click();
+      await selectRows(page, [
+        rowsOn(page).nth(0).getByRole("checkbox"),
+        rowsOn(page).nth(1).getByRole("checkbox"),
+      ]);
       await expect(bulkBar).toBeVisible();
       await expect(bulkBar.locator('[data-slot="table-bulk-count"]')).toHaveText("2 rows selected");
       await expect(bulkBar.locator('[data-placement="bulk"]')).toBeVisible();
@@ -1931,8 +1963,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
 
     // 1. Bulk Category via B10 bulk-bar placement
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
-    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY", "IMPORTED COFFEE");
     await expect(bulkBar).toBeVisible();
     await bulkBar.locator('[data-placement="bulk"]').click();
     await page.getByRole("option", { name: "Rent", exact: false }).first().click();
@@ -1944,8 +1975,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(cellOf(page, "IMPORTED COFFEE", "category")).toContainText("Rent");
 
     // 2. Bulk Tags: add existing + create new Tag, verify via Tag filter
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
-    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY", "IMPORTED COFFEE");
     await bulkBar.getByTestId("bulk-tags-trigger").click();
     await page.getByTestId("bulk-tags-input").fill("Bulk New Tag");
     await page.getByRole("checkbox", { name: "Existing e2e tag" }).click();
@@ -1962,16 +1992,14 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowsOn(page)).toHaveCount(4);
 
     // 3. Bulk Exclude and Restore toggle
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
-    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY", "IMPORTED COFFEE");
     await expect(bulkBar.getByTestId("bulk-action-exclude")).toHaveText("Exclude");
     await bulkBar.getByTestId("bulk-action-exclude").click();
     await expect(bulkBar).toHaveCount(0);
     await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText(LEFT_OUT_WORD);
     await expect(cellOf(page, "IMPORTED COFFEE", "status")).toHaveText(LEFT_OUT_WORD);
 
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
-    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY", "IMPORTED COFFEE");
     await expect(bulkBar.getByTestId("bulk-action-exclude")).toHaveText("Restore");
     await bulkBar.getByTestId("bulk-action-exclude").click();
     await expect(bulkBar).toHaveCount(0);
@@ -1979,8 +2007,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(cellOf(page, "IMPORTED COFFEE", "status")).toHaveText("Posted");
 
     // 4. Provider row refusal shows inline alert without opening confirm dialog and changes neither row
-    await rowOf(page, "PROVIDER BILL").getByRole("checkbox").click();
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await selectNamedRows(page, "PROVIDER BILL", "MANUAL GROCERY");
     await bulkBar.getByTestId("bulk-action-delete").click();
     await expect(page.getByTestId("bulk-delete-confirm-dialog")).toHaveCount(0);
     await expect(bulkBar.locator('[data-slot="bulk-error"]')).toContainText(
@@ -1991,14 +2018,12 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowsOn(page)).toHaveCount(4);
 
     // Re-selecting the same rows after clear does not resurrect the old error alert
-    await rowOf(page, "PROVIDER BILL").getByRole("checkbox").click();
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await selectNamedRows(page, "PROVIDER BILL", "MANUAL GROCERY");
     await expect(bulkBar.locator('[data-slot="bulk-error"]')).toHaveCount(0);
     await bulkBar.getByTestId("table-bulk-clear").click();
 
     // 5. Delete confirm dialog removes manual + imported rows and keeps Provider + Pending rows
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
-    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY", "IMPORTED COFFEE");
     await bulkBar.getByTestId("bulk-action-delete").click();
     const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
     await expect(confirmDialog).toBeVisible();
@@ -2042,7 +2067,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await route.continue();
     });
 
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY");
     await expect(bulkBar).toBeVisible();
     const firstResponseDone = page.waitForResponse(
       (res) =>
@@ -2053,7 +2078,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
 
     await bulkBar.getByTestId("table-bulk-clear").click();
     await expect(bulkBar).toHaveCount(0);
-    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await selectNamedRows(page, "IMPORTED COFFEE");
     await expect(bulkBar).toBeVisible();
     await expect(bulkBar.locator('[data-slot="table-bulk-count"]')).toHaveText("1 row selected");
 
@@ -2123,7 +2148,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     // 2. Desktop: filter round trip clears selection and error and never restores them
     await page.goto(`/transactions?${MONTH}`);
     await expect(rowOf(page, "PROVIDER BILL")).toBeVisible();
-    await rowOf(page, "PROVIDER BILL").getByRole("checkbox").click();
+    await selectNamedRows(page, "PROVIDER BILL");
     await expect(bulkBar).toBeVisible();
     await bulkBar.getByTestId("bulk-action-delete").click();
     await expect(bulkBar.locator('[data-slot="bulk-error"]')).toBeVisible();
@@ -2151,7 +2176,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     const mobileBar = page.locator('[data-slot="mobile-table-bulk-bar"]');
     await expect(providerCard).toBeVisible();
 
-    await providerCard.getByRole("checkbox").click();
+    await selectRows(page, [providerCard.getByRole("checkbox")]);
     await expect(mobileBar).toBeVisible();
     await mobileBar.getByTestId("bulk-action-delete").click();
     await expect(mobileBar.locator('[data-slot="bulk-error"]')).toBeVisible();
@@ -2235,7 +2260,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       });
     });
 
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY");
     refreshedAfterExclude.length = 0;
     await bulkBar.getByTestId("bulk-action-exclude").click();
 
@@ -2272,7 +2297,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       });
     });
 
-    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await selectNamedRows(page, "IMPORTED COFFEE");
     await bulkBar.getByTestId("bulk-action-delete").click();
     const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
     await expect(confirmDialog).toBeVisible();
@@ -2335,7 +2360,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       });
     });
 
-    await rowOf(page, "ONLY POSTED ROW").getByRole("checkbox").click();
+    await selectNamedRows(page, "ONLY POSTED ROW");
     await bulkBar.getByTestId("bulk-action-exclude").click();
 
     const noMatch = emptyOn(page, "no_match");
@@ -2378,7 +2403,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       });
     });
 
-    await rowOf(page, "ONLY POSTED ROW").getByRole("checkbox").click();
+    await selectNamedRows(page, "ONLY POSTED ROW");
     await bulkBar.getByTestId("bulk-action-delete").click();
     const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
     await expect(confirmDialog).toBeVisible();
@@ -2438,7 +2463,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       });
     });
 
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY");
     await bulkBar.getByTestId("bulk-action-exclude").click();
 
     await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText(LEFT_OUT_WORD);
@@ -2465,7 +2490,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await route.abort("failed");
     });
 
-    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await selectNamedRows(page, "IMPORTED COFFEE");
     await bulkBar.getByTestId("bulk-action-exclude").click();
 
     const noMatch = emptyOn(page, "no_match");
@@ -2495,8 +2520,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       attachTagA();
       await page.goto(url);
       await expect(rowsOn(page)).toHaveCount(3);
-      await rowOf(page, "ONLY TAG A").getByRole("checkbox").click();
-      await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+      await selectNamedRows(page, "ONLY TAG A", "BOTH TAGS");
       await removeTagA(page, '[data-slot="table-bulk-bar"]');
 
       await expect(rowOf(page, "ONLY TAG A")).toHaveCount(0);
@@ -2585,11 +2609,10 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     const warning = page.locator('[data-slot="bulk-error"]');
     await expect(cards).toHaveCount(3);
     const selectedCount = mobileBar.locator('[data-slot="mobile-table-bulk-count"]');
-    for (const name of ["ONLY TAG A", "BOTH TAGS"]) {
-      const checkbox = cards.filter({ hasText: name }).getByRole("checkbox");
-      await checkbox.click();
-      await expect(checkbox).toBeChecked();
-    }
+    await selectRows(page, [
+      cards.filter({ hasText: "ONLY TAG A" }).getByRole("checkbox"),
+      cards.filter({ hasText: "BOTH TAGS" }).getByRole("checkbox"),
+    ]);
     await expect(selectedCount).toHaveText("2 rows selected");
     await removeTagA(page, '[data-slot="mobile-table-bulk-bar"]');
 
@@ -2630,8 +2653,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
     const warning = page.locator('[data-slot="bulk-error"]');
     const tagChange = await holdAnswerAfterCommit(page, UPDATE_BULK_DOOR);
-    await rowOf(page, "ONLY TAG A").getByRole("checkbox").click();
-    await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+    await selectNamedRows(page, "ONLY TAG A", "BOTH TAGS");
     await removeTagA(page, '[data-slot="table-bulk-bar"]');
     await tagChange.committed;
     await returnToTheTab(page);
@@ -2644,7 +2666,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await bulkBar.getByTestId("table-bulk-clear").click();
     await expect(warning).toHaveCount(0);
 
-    await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+    await selectNamedRows(page, "BOTH TAGS");
     await bulkBar.getByTestId("bulk-action-delete").click();
     await expect(page.getByTestId("bulk-delete-confirm-dialog")).toBeVisible();
     const removal = await holdAnswerAfterCommit(page, DELETE_DOOR);
@@ -2668,7 +2690,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.goto("/transactions");
     const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
     const warning = page.locator('[data-slot="bulk-error"]');
-    await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+    await selectNamedRows(page, "BOTH TAGS");
 
     const starts: readonly (readonly [string, RegExp, () => Promise<void>])[] = [
       [
@@ -2723,8 +2745,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await test.step("the User selects one more row before the answer", async () => {
       attachTagA();
       await page.goto(url);
-      await rowOf(page, "ONLY TAG A").getByRole("checkbox").click();
-      await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+      await selectNamedRows(page, "ONLY TAG A", "BOTH TAGS");
       const earlier = await holdAnswerAfterCommit(page, UPDATE_BULK_DOOR);
       await removeTagA(page, '[data-slot="table-bulk-bar"]');
       await earlier.committed;
@@ -2740,7 +2761,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       attachTagA();
       await page.goto(tagAUrl);
       await expect(rowsOn(page)).toHaveCount(2);
-      await tableOn(page).getByRole("checkbox", { name: "Select all visible rows" }).click();
+      await selectAllRows(page, 2);
       const earlier = await holdAnswerAfterCommit(page, UPDATE_BULK_DOOR);
       await removeTagA(page, '[data-slot="table-bulk-bar"]');
       await earlier.committed;
@@ -2777,7 +2798,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await page.clock.install();
       await page.goto(tagAUrl);
       await expect(rowsOn(page)).toHaveCount(2);
-      await tableOn(page).getByRole("checkbox", { name: "Select all visible rows" }).click();
+      await selectAllRows(page, 2);
       const { committed, release } = await holdAnswerAfterCommit(page, UPDATE_BULK_DOOR, answer);
       await removeTagA(page, '[data-slot="table-bulk-bar"]');
       await committed;
@@ -2902,7 +2923,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     });
 
     const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY");
     await bulkBar.getByTestId("bulk-tags-trigger").click();
 
     await page.getByTestId("bulk-tags-input").fill("\u200B");
@@ -2932,7 +2953,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/transactions");
     await expect(rowOf(page, "MANUAL GROCERY")).toBeVisible();
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY");
 
     const desktopBar = page.locator('[data-slot="table-bulk-bar"]');
     const desktopDelete = desktopBar.getByTestId("bulk-action-delete");
@@ -3043,7 +3064,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
 
     const called = doorsCalled(page);
     const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
-    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await selectNamedRows(page, "MANUAL GROCERY");
     await bulkBar.getByTestId("bulk-action-exclude").click();
     await expect(bulkBar).toHaveCount(0);
     await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText(LEFT_OUT_WORD);
@@ -3079,7 +3100,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       }
     });
 
-    await tableOn(page).getByRole("checkbox", { name: "Select all visible rows" }).click();
+    await selectAllRows(page, 201);
     const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
     await expect(bulkBar).toBeVisible();
     await expect(bulkBar.locator('[data-slot="table-bulk-count"]')).toHaveText("201 rows selected");
@@ -3103,7 +3124,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.goto("/transactions");
     const firstCard = page.locator('[data-slot="transaction-card"]').first();
     await expect(firstCard).toBeVisible();
-    await firstCard.getByRole("checkbox").click();
+    await selectRows(page, [firstCard.getByRole("checkbox")]);
     const mobileBar = page.locator('[data-slot="mobile-table-bulk-bar"]');
     await expect(mobileBar).toBeVisible();
     await expect(mobileBar.locator('[data-slot="mobile-table-bulk-count"]')).toHaveText(
@@ -3164,7 +3185,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await page.goto(`/transactions?${MONTH}`);
       await expect(rowOf(page, "Corner shop")).toBeVisible();
       await expect(page.locator("html")).toHaveClass(new RegExp(theme));
-      await rowOf(page, "Corner shop").getByRole("checkbox").click();
+      await selectNamedRows(page, "Corner shop");
       await expect(page.locator('[data-slot="table-bulk-bar"]')).toBeVisible();
       const bulkAxe = await new AxeBuilder({ page }).analyze();
       expect(["bulk-bar", theme, bulkAxe.violations]).toEqual(["bulk-bar", theme, []]);
