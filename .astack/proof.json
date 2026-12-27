@@ -1,83 +1,93 @@
 {
   "version": 1,
-  "change": "S0 exempt Lane A status catalogue from excluded forbidden-word rule",
-  "base": "107d5711b60390dc9a5536dbc6f56475c6f8ea4a",
+  "change": "S0 stop caching cross-branch .next/cache in CI setup action",
+  "base": "544f037768aeaf836b6801fb1d9a5f3371df1b3b",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S612-RULE-SPLIT",
+      "obligation": "S615-BUILD-CACHE",
       "modelRefs": [
-        "StatusAExcludedPasses",
-        "OtherCatalogueExcludedFails",
-        "DocsExcludedFails",
-        "StatusAInternalFails"
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
       ]
     },
     {
-      "path": "docs/product/glossary.md",
-      "obligation": "S612-RULE-SPLIT",
+      "path": ".github/actions/setup/action.yml",
+      "obligation": "S615-BUILD-CACHE",
       "modelRefs": [
-        "StatusAExcludedPasses",
-        "OtherCatalogueExcludedFails",
-        "DocsExcludedFails",
-        "StatusAInternalFails"
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
       ]
     },
     {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "S612-RULE-SPLIT",
+      "path": "tooling/ci/setup-action.ts",
+      "obligation": "S615-BUILD-CACHE",
       "modelRefs": [
-        "StatusAExcludedPasses",
-        "OtherCatalogueExcludedFails",
-        "DocsExcludedFails",
-        "StatusAInternalFails"
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
       ]
     },
     {
-      "path": "formal/s0-612-excluded-status/*",
-      "obligation": "S612-RULE-SPLIT",
+      "path": "tooling/ci/setup-action.test.ts",
+      "obligation": "S615-BUILD-CACHE",
       "modelRefs": [
-        "StatusAExcludedPasses",
-        "OtherCatalogueExcludedFails",
-        "DocsExcludedFails",
-        "StatusAInternalFails"
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
+      ]
+    },
+    {
+      "path": "formal/s0-615-ci-build-cache/*",
+      "obligation": "S615-BUILD-CACHE",
+      "modelRefs": [
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
       ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S612-RULE-SPLIT",
+      "obligation": "S615-BUILD-CACHE",
       "modelRefs": [
-        "StatusAExcludedPasses",
-        "OtherCatalogueExcludedFails",
-        "DocsExcludedFails",
-        "StatusAInternalFails"
+        "AdmittedBuildCacheIsSafe",
+        "NextCacheNeverAdmitted",
+        "OldKeyNeverAdmitted",
+        "RestoreKeysNeverAdmitted"
       ]
     }
   ],
   "domain": {
-    "context": "Forbidden words (`docs:check` grep)",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/docs-check/forbidden-words.ts",
-      "symbol": "checkForbiddenWords"
+      "path": "tooling/ci/setup-action.ts",
+      "symbol": "verifyBuildCache"
     },
-    "terms": ["Transaction", "Transfer", "Copy catalogue", "Gate run"],
+    "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "StatusAExcludedPasses",
-        "modelRef": "StatusAExcludedPasses"
+        "name": "AdmittedBuildCacheIsSafe",
+        "modelRef": "AdmittedBuildCacheIsSafe"
       },
       {
-        "name": "OtherCatalogueExcludedFails",
-        "modelRef": "OtherCatalogueExcludedFails"
+        "name": "NextCacheNeverAdmitted",
+        "modelRef": "NextCacheNeverAdmitted"
       },
       {
-        "name": "DocsExcludedFails",
-        "modelRef": "DocsExcludedFails"
+        "name": "OldKeyNeverAdmitted",
+        "modelRef": "OldKeyNeverAdmitted"
       },
       {
-        "name": "StatusAInternalFails",
-        "modelRef": "StatusAInternalFails"
+        "name": "RestoreKeysNeverAdmitted",
+        "modelRef": "RestoreKeysNeverAdmitted"
       }
     ],
     "adrs": [
@@ -87,13 +97,13 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-612-excluded-status/spec-drift.json",
+      "matrix": "formal/s0-615-ci-build-cache/spec-drift.json",
       "criteria": [
-        "S612-STATUS-A-EXCLUDED",
-        "S612-LEDGER-EXCLUDED",
-        "S612-DOCS-EXCLUDED",
-        "S612-STATUS-A-INTERNAL",
-        "S612-RULE-SPLIT"
+        "S615-OMIT-NEXT",
+        "S615-KEEP-TURBO-STORYBOOK",
+        "S615-KEY-V2",
+        "S615-RESTORE-KEYS",
+        "S615-BUILD-CACHE"
       ]
     }
   },
@@ -105,164 +115,171 @@
       {
         "name": "string",
         "link": {
-          "path": "tooling/docs-check/forbidden-words.ts",
+          "path": "tooling/ci/setup-action.ts",
           "symbol": "string"
         }
       },
       {
-        "name": "Rule[]",
+        "name": "BuildCacheVerdict",
         "link": {
-          "path": "tooling/docs-check/forbidden-words.ts",
-          "symbol": "Rule"
-        }
-      },
-      {
-        "name": "Docs",
-        "link": {
-          "path": "tooling/docs-check/read.ts",
-          "symbol": "Docs"
-        }
-      },
-      {
-        "name": "string[]",
-        "link": {
-          "path": "tooling/docs-check/forbidden-words.ts",
-          "symbol": "string"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "BuildCacheVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "parseRules",
+        "name": "verifyBuildCache",
         "from": "string",
-        "to": "Rule[]",
+        "to": "BuildCacheVerdict",
         "link": {
-          "path": "tooling/docs-check/forbidden-words.ts",
-          "symbol": "parseRules"
-        },
-        "effects": []
-      },
-      {
-        "name": "checkForbiddenWords",
-        "from": "Docs",
-        "to": "string[]",
-        "link": {
-          "path": "tooling/docs-check/forbidden-words.ts",
-          "symbol": "checkForbiddenWords"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on parsed Rule rows and on the ordered forbidden-word findings.",
+    "equality": "Exact structural equality on BuildCacheVerdict, on ordered path lists, and on the build-v2- key prefixes.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "parseRules and checkForbiddenWords declare no custom composition, functor, or monad."
+        "reason": "verifyBuildCache declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/docs-check.test.ts"
+    "typedWitness": "tooling/ci/setup-action.test.ts"
   },
   "abstraction": {
-    "hides": "The glossary table parse, the scope match and the per-file exemption behind checkForbiddenWords.",
+    "hides": "The YAML parse of the setup action, the scan of cache steps for a .next path segment, and the read of build-cache path, key, and restore-keys behind verifyBuildCache.",
     "callersKnow": [
-      "parseRules reads each forbidden-words row as words, a replacement, a scope and an exemption list.",
-      "checkForbiddenWords refuses excluded in docs and UI copy, except in packages/i18n/messages/en-GB/status/a.json.",
-      "internal stays forbidden in that same status catalogue."
+      "verifyBuildCache admits the setup action only when no cache step lists a .next path segment.",
+      "The admitted cache still holds .turbo/cache and packages/ui/node_modules/.cache/storybook.",
+      "The admitted key uses the build-v2- prefix.",
+      "Every admitted restore-keys line uses the build-v2- prefix and is a prefix of key."
     ],
-    "deletionTest": "Without the split row, Lane A cannot write the Transaction status word Excluded, and a Transfer can still be named excluded in other copy.",
+    "deletionTest": "Without verifyBuildCache a later edit can restore a cross-branch .next/cache and CI can panic in Turbopack again.",
     "alternatives": [
       {
-        "name": "Move excluded to docs scope only",
-        "rejectedBecause": "UI copy could then call a Transfer an excluded transaction."
+        "name": "Keep .next/cache and key the cache on the UI package hash",
+        "rejectedBecause": "A restore-keys prefix match can still restore a cache from another branch."
       },
       {
-        "name": "Exempt every status catalogue",
-        "rejectedBecause": "Lane B and lane C status files would then accept excluded as a Transfer alias."
+        "name": "Drop the whole build-cache step",
+        "rejectedBecause": "CI would then lose the turbo and Storybook caches that do not panic Turbopack."
       },
       {
-        "name": "Keep excluded on the internal row and exempt the status file from both words",
-        "rejectedBecause": "The status catalogue would then also accept internal."
+        "name": "Keep build-v1- after removing .next/cache",
+        "rejectedBecause": "CI would restore a previously saved build-v1- archive that still holds .next/cache."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/docs-check/forbidden-words.ts",
-          "symbol": "checkForbiddenWords"
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
         },
-        "modelAction": "Check"
+        "modelAction": "AdmitSafeBuildCache"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
+        },
+        "modelAction": "RejectNextCache"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
+        },
+        "modelAction": "RejectOldKey"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
+        },
+        "modelAction": "RejectBadRestoreKeys"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/setup-action.ts",
+          "symbol": "verifyBuildCache"
+        },
+        "modelAction": "RejectDroppedCache"
       }
     ],
     "omitted": [
-      "The model holds one file and one word for each Check step. docs-check.test.ts proves the planted catalogues and the docs file.",
-      "The scanner still skips code spans and the glossary forbidden-words section. This change does not alter that skip."
+      "The model holds Boolean flags for the cache paths, the key prefix, and restore-keys validity. setup-action.test.ts proves the real setup action YAML.",
+      "The model does not run next build or GitHub Actions."
     ]
   },
   "model": {
-    "module": "formal/s0-612-excluded-status/ExcludedStatus.tla",
-    "config": "formal/s0-612-excluded-status/ExcludedStatus.cfg",
+    "module": "formal/s0-615-ci-build-cache/BuildCache.tla",
+    "config": "formal/s0-615-ci-build-cache/BuildCache.cfg",
     "dependencies": [],
-    "bounds": ["One file, one word and one verdict for each Check of Exempt."],
+    "bounds": [
+      "One build-cache verdict over next-cache, key prefix, restore-keys validity, turbo cache and Storybook cache flags."
+    ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "StatusAExcludedPasses",
-      "OtherCatalogueExcludedFails",
-      "DocsExcludedFails",
-      "StatusAInternalFails"
+      "AdmittedBuildCacheIsSafe",
+      "NextCacheNeverAdmitted",
+      "OldKeyNeverAdmitted",
+      "RestoreKeysNeverAdmitted"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-612-excluded-status/ExcludedStatus.tla",
-    "action": "Check",
-    "original": "       /\\ verdict' = IF f \\in Exempt[w] THEN \"pass\" ELSE \"fail\"\n",
-    "replacement": "       /\\ verdict' = IF f \\in (Exempt[w] \\cup {\"statusB\"}) THEN \"pass\" ELSE \"fail\"\n",
-    "defect": "An exemption that also covers statusB lets another status catalogue hold Excluded.",
+    "file": "formal/s0-615-ci-build-cache/BuildCache.tla",
+    "action": "AdmitSafeBuildCache",
+    "original": "  /\\ cachesNext' = FALSE\n",
+    "replacement": "  /\\ cachesNext' = TRUE\n",
+    "defect": "An admitted build-cache that still restores .next/cache can panic Turbopack on a cross-branch restore.",
     "expect": {
       "kind": "invariant",
-      "name": "OtherCatalogueExcludedFails"
+      "name": "AdmittedBuildCacheIsSafe"
     }
   },
   "limits": [
-    "The finite model checks Exempt over statusA, statusB, ledger and docs. It does not run the TypeScript scanner.",
-    "docs-check.test.ts gives the implementation evidence for the glossary parse and the planted copy."
+    "The finite model checks the cache flags, the key prefix, and restore-keys validity. It does not run TypeScript, next build or GitHub Actions.",
+    "setup-action.test.ts gives the implementation evidence for the real setup action YAML."
   ]
 }
