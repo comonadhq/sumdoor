@@ -48,6 +48,66 @@ test.each([
   expect(inspectMutations("example.ts", source).violations).toEqual(["example.ts:change"]);
 });
 
+function inspectHandler(body: string) {
+  return inspectMutations(
+    "example.ts",
+    `${imports}
+    function saveAndAudit(ctx) {
+      const result = save(ctx);
+      afterMutation(ctx, result.events);
+      return result.value;
+    }
+    function partial(ctx) {
+      if (!ctx.valid) return;
+      afterMutation(ctx, []);
+    }
+    router({ change: spaceProcedure.mutation(({ ctx }) => { ${body} }) });
+  `,
+  );
+}
+
+test.each([
+  "if (ok) { save(ctx); return true; } afterMutation(ctx, []);",
+  "if (ok) return; else afterMutation(ctx, []);",
+  "if (ok) afterMutation(ctx, []); else return;",
+  "if (!false) return; afterMutation(ctx, []);",
+  "{ if (ok) return; } afterMutation(ctx, []);",
+  "for (let i = 0; i < n; i++) { if (ok) return; } afterMutation(ctx, []);",
+  "while (ok) return; afterMutation(ctx, []);",
+  "do { if (ok) return; } while (ok); afterMutation(ctx, []);",
+  "for (const key in ctx) return; afterMutation(ctx, []);",
+  "for (const row of rows) return; afterMutation(ctx, []);",
+  "try { return save(ctx); } catch { throw refusal(); } afterMutation(ctx, []);",
+  "try { saveAndAudit(ctx); } catch { return; } afterMutation(ctx, []);",
+  "try { save(ctx); } finally { if (ok) return; } afterMutation(ctx, []);",
+  "switch (kind) { case 1: return; default: break; } afterMutation(ctx, []);",
+  "switch (kind) { case 1: afterMutation(ctx, []); break; }",
+  "switch (kind) { case 1: break; default: afterMutation(ctx, []); }",
+  "return partial(ctx);",
+  "ok && saveAndAudit(ctx);",
+  "ok || saveAndAudit(ctx);",
+  "ok ?? saveAndAudit(ctx);",
+  "ok &&= saveAndAudit(ctx);",
+  "ok ||= saveAndAudit(ctx);",
+  "ok ??= saveAndAudit(ctx);",
+])("[control:S553-RETURN] rejects a normal path without a call in %s", (body) => {
+  expect(inspectHandler(body).violations).toEqual(["example.ts:change"]);
+});
+
+test.each([
+  "if (ok) throw refusal(); else afterMutation(ctx, []);",
+  "if (ok) save(ctx); else throw refusal(); afterMutation(ctx, []);",
+  "if (ok) afterMutation(ctx, []); else saveAndAudit(ctx);",
+  "try { return saveAndAudit(ctx); } catch (error) { throw error; }",
+  "try { saveAndAudit(ctx); } catch { afterMutation(ctx, []); }",
+  "try { return save(ctx); } finally { afterMutation(ctx, []); }",
+  "switch (kind) { case 1: saveAndAudit(ctx); break; default: throw refusal(); }",
+  "switch (kind) { case 1: case 2: return saveAndAudit(ctx); default: afterMutation(ctx, []); }",
+  "let res; res = saveAndAudit(ctx); return res;",
+])("[control:S553-RECORD] accepts a call on each normal path in %s", (body) => {
+  expect(inspectHandler(body)).toEqual({ checked: ["example.ts:change"], violations: [] });
+});
+
 test("accepts a refusal before the call and follows a local helper to the renamed import", () => {
   const source = `
     import { router, spaceProcedure as space, rowScoped } from "../init";
@@ -65,7 +125,7 @@ test("accepts a refusal before the call and follows a local helper to the rename
     router({
       add: confirmed().input(schema).mutation(({ ctx }) => finish(ctx, save(ctx))),
       edit: rowScoped(schema, spaceOf).mutation(({ ctx }) => {
-        if (!ctx.valid) return;
+        if (!ctx.valid) throw refusal();
         record(ctx, []);
       }),
       remove: space.mutation(remove),

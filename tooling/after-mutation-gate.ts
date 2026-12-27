@@ -129,6 +129,91 @@ function localBindings(tree: Node) {
   return { resolve, imports, mutations };
 }
 
+type Outcome = "recorded" | "throw" | "missing" | "next";
+
+function either(left: Outcome, right: Outcome): Outcome {
+  if (left === "missing" || right === "missing") return "missing";
+  if (left === "next" || right === "next") return "next";
+  return left === "throw" ? right : left;
+}
+
+interface Jumps {
+  readonly onBreak: Outcome;
+  readonly onContinue: Outcome;
+}
+
+function handlerOutcome(body: Node, records: (node: Node) => boolean): Outcome {
+  function sequence(statements: readonly Node[], next: Outcome, jumps: Jumps) {
+    return statements.reduceRight<Outcome>(
+      (rest, statement) => outcome(statement, rest, jumps),
+      next,
+    );
+  }
+
+  function outcome(node: Node, next: Outcome, jumps: Jumps): Outcome {
+    switch (node.type) {
+      case "BlockStatement":
+        return sequence(node.body, next, jumps);
+      case "ThrowStatement":
+        return "throw";
+      case "ReturnStatement":
+        return node.argument && records(node.argument) ? "recorded" : "missing";
+      case "BreakStatement":
+        return node.label ? "missing" : jumps.onBreak;
+      case "ContinueStatement":
+        return node.label ? "missing" : jumps.onContinue;
+      case "IfStatement": {
+        if (records(node.test)) return "recorded";
+        const yes = outcome(node.consequent, next, jumps);
+        const no = node.alternate ? outcome(node.alternate, next, jumps) : next;
+        if (node.test.type === "Literal" && typeof node.test.value === "boolean") {
+          return node.test.value ? yes : no;
+        }
+        return either(yes, no);
+      }
+      case "TryStatement": {
+        if (node.finalizer) {
+          const final = outcome(node.finalizer, "next", jumps);
+          if (final !== "next") return final;
+        }
+        const attempt = outcome(node.block, next, jumps);
+        return node.handler ? either(attempt, outcome(node.handler.body, next, jumps)) : attempt;
+      }
+      case "SwitchStatement": {
+        if (records(node.discriminant)) return "recorded";
+        let result: Outcome = node.cases.some((arm) => arm.test === null) ? "throw" : next;
+        let fallthrough = next;
+        for (const arm of [...node.cases].reverse()) {
+          fallthrough = sequence(arm.consequent, fallthrough, { ...jumps, onBreak: next });
+          result = either(result, fallthrough);
+        }
+        return result;
+      }
+      case "ForStatement":
+      case "WhileStatement":
+      case "DoWhileStatement":
+      case "ForOfStatement":
+      case "ForInStatement": {
+        const loop = outcome(node.body, next, { onBreak: next, onContinue: next });
+        if (node.type === "DoWhileStatement") return loop;
+        if ("test" in node && node.test?.type === "Literal" && node.test.value === false)
+          return next;
+        return either(loop, next);
+      }
+      case "LabeledStatement":
+        return outcome(node.body, next, jumps);
+      case "VariableDeclaration":
+      case "ExpressionStatement":
+        return records(node) ? "recorded" : next;
+      default:
+        return next;
+    }
+  }
+
+  if (body.type !== "BlockStatement") return records(body) ? "recorded" : "missing";
+  return outcome(body, "next", { onBreak: "missing", onContinue: "missing" });
+}
+
 export function inspectMutations(file: string, source: string): MutationInspection {
   const parsed = parseSync(file, source);
   if (parsed.errors.length)
@@ -187,45 +272,26 @@ export function inspectMutations(file: string, source: string): MutationInspecti
     if (isAfterMutation(node)) return true;
     const body = functionBody(node);
     if (!body || seen.has(node)) return false;
-    return outcome(body, new Set(seen).add(node)) === "recorded";
-  }
-
-  function outcome(node: Node, seen: Set<Node>): "next" | "exit" | "recorded" {
-    if (node.type === "BlockStatement") {
-      for (const statement of node.body) {
-        const result = outcome(statement, seen);
-        if (result !== "next") return result;
-      }
-      return "next";
-    }
-    if (node.type === "IfStatement") {
-      const yes = outcome(node.consequent, seen);
-      const no = node.alternate ? outcome(node.alternate, seen) : "next";
-      if (node.test.type === "Literal" && typeof node.test.value === "boolean")
-        return node.test.value ? yes : no;
-      if (yes === "next" || no === "next") return "next";
-      return yes === "exit" ? no : yes;
-    }
-    if (node.type === "ThrowStatement") return "exit";
-    if (node.type === "ReturnStatement")
-      return node.argument && records(node.argument, seen) ? "recorded" : "exit";
-    if (node.type.endsWith("Statement") && node.type !== "ExpressionStatement") return "next";
-    return records(node, seen) ? "recorded" : "next";
+    const active = new Set(seen).add(node);
+    const result = handlerOutcome(body, (child) => records(child, active));
+    return result === "recorded" || result === "throw";
   }
 
   function records(node: Node, seen: Set<Node>): boolean {
     if (node.type === "ConditionalExpression") {
-      return records(node.consequent, seen) && records(node.alternate, seen);
+      return (
+        records(node.test, seen) ||
+        (records(node.consequent, seen) && records(node.alternate, seen))
+      );
     }
     if (node.type === "CallExpression" && invokes(node.callee, seen)) return true;
     if (
-      functionBody(node) ||
-      node.type === "ClassExpression" ||
-      node.type === "ClassDeclaration" ||
-      node.type === "BinaryExpression" ||
       node.type === "LogicalExpression" ||
-      node.type === "AssignmentExpression"
-    )
+      (node.type === "AssignmentExpression" && ["&&=", "||=", "??="].includes(node.operator))
+    ) {
+      return records(node.left, seen);
+    }
+    if (functionBody(node) || node.type === "ClassExpression" || node.type === "ClassDeclaration")
       return false;
     return children(node).some((child) => records(child, seen));
   }
