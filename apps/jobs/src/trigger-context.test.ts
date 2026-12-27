@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import {
   ExplicitTransactionCallApiError,
@@ -13,6 +13,7 @@ import { createDatabase } from "@sumdoor/db";
 import { createAccount } from "@sumdoor/db/queries/accounts";
 import type { TriggerBatchWaiter } from "@sumdoor/jobs";
 import { parseError } from "@trigger.dev/core/v3/errors";
+import { logger } from "@trigger.dev/sdk";
 import { DrizzleQueryError, type SQL, sql } from "drizzle-orm";
 
 import { registerActivityConsumer } from "../../api/src/services/notifications/events";
@@ -107,6 +108,107 @@ async function retryWhileLocked(lock: () => SQL): Promise<BlockedRetry> {
 }
 
 describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no value of a row (ADR 0005 D2)", () => {
+  test.each(["ambient", "explicit"] as const)(
+    "an %s run reports only IDs for a failed child and a throwing inline consumer",
+    async (mode) => {
+      const maintenance = createDatabase(databaseUrlAs("postgres", "postgres").toString(), {
+        max: 1,
+      });
+      const userId = crypto.randomUUID();
+      const calls: string[] = [];
+      const privateText =
+        "Failed query: update transactions set amount_minor = -6382173 for user@example.com";
+      const batchWaiter: TriggerBatchWaiter = async (taskIdentifier) => {
+        calls.push(taskIdentifier);
+        return {
+          id: "batch",
+          runs: [{ ok: false, id: "child", taskIdentifier, error: privateText }],
+        };
+      };
+      const deps = {
+        ...RUN_DEPS,
+        databaseUrl: databaseUrlAs("sumdoor_jobs", "sumdoor_jobs").toString(),
+        batchWaiter,
+      };
+      const logged = spyOn(logger, "error").mockImplementation(() => {});
+      const task = registerActivityConsumer({
+        event: "profile.home_country_changed",
+        id: "ledger.snapshot_balances",
+        kind: "task",
+        payload: ({ envelope }) => ({ spaceId: envelope.spaceId, date: "2026-10-31" }),
+      });
+      const inline = registerActivityConsumer({
+        event: "transaction.posted",
+        id: "ledger.enrich",
+        kind: "inline",
+        run: async () => {
+          calls.push("ledger.enrich");
+          throw Object.assign(new Error(privateText), { name: "PostgresError", code: "22003" });
+        },
+      });
+      const broadcast = registerActivityConsumer({
+        event: "transaction.posted",
+        id: "broadcast",
+        kind: "inline",
+        run: async () => {
+          calls.push("broadcast");
+        },
+      });
+      try {
+        await maintenance.execute(sql`insert into auth.users (id, email)
+          values (${userId}, ${`${userId}@sumdoor.localhost`})`);
+        const [space] = await maintenance.execute(
+          sql`select id from public.spaces where owner_id = ${userId}`,
+        );
+        const spaceId = String(space?.id);
+        const work = async (_db: TriggerTransaction, recordEvents: RecordEvents) => {
+          recordEvents(spaceId, [
+            { event: "profile.home_country_changed", keyParts: ["first"], payload: {} },
+          ]);
+          recordEvents(spaceId, [
+            { event: "transaction.posted", keyParts: ["second"], payload: {} },
+          ]);
+        };
+        const reported = await thrownBy(() =>
+          mode === "ambient"
+            ? runTriggerAmbientBody(deps, (ctx) => work(ctx.db, ctx.recordEvents))
+            : runTriggerExplicitBody(deps, (ctx) => ctx.withTransaction(work)),
+        );
+        expect(calls).toEqual(["ledger.snapshot_balances", "ledger.enrich"]);
+        const failures = [
+          { event: "profile.home_country_changed", consumerId: "ledger.snapshot_balances" },
+          { event: "transaction.posted", consumerId: "ledger.enrich" },
+        ].map(({ event, consumerId }) => ({
+          event,
+          consumerId,
+          spaceId,
+          correlationId: deps.correlationId,
+          idempotencyKey: expect.stringMatching(
+            new RegExp(`^${consumerId}:${spaceId}:[a-f0-9]{64}$`),
+          ),
+        }));
+        expect(reported).toMatchObject({ name: "ActivityConsumerFailureError", failures });
+        expect(reported).not.toHaveProperty("cause");
+        expect(logged.mock.calls).toEqual(
+          failures.map(({ event, ...ids }) => [
+            "activity_consumer_failed",
+            { eventName: event, ...ids },
+          ]),
+        );
+        expect(JSON.stringify([reported, parseError(reported), logged.mock.calls])).not.toMatch(
+          /6382173|22003|Failed query|update transactions|amount_minor|user@example.com/i,
+        );
+      } finally {
+        broadcast();
+        inline();
+        task();
+        logged.mockRestore();
+        await maintenance.execute(sql`delete from auth.users where id = ${userId}`);
+        await maintenance.$client.end({ timeout: 1 });
+      }
+    },
+  );
+
   const lockTimeout = {
     type: "BUILT_IN_ERROR",
     name: "DatabaseError",

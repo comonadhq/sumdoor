@@ -172,13 +172,31 @@ function eventKey(registration: RegisteredEvent, envelope: ActivityEnvelope, eve
   );
 }
 
-type ConsumerFailure = {
+export type ConsumerFailure = {
   readonly eventName: string;
   readonly consumerId: string;
   readonly spaceId: string;
   readonly correlationId: string;
   readonly idempotencyKey: string;
 };
+
+export class ActivityConsumerFailureError extends Error {
+  override readonly name = "ActivityConsumerFailureError";
+  readonly failures: readonly (Omit<ConsumerFailure, "eventName"> & { readonly event: string })[];
+
+  constructor(failures: readonly ConsumerFailure[]) {
+    super("Activity consumer failed");
+    this.failures = failures.map(
+      ({ consumerId, eventName, spaceId, correlationId, idempotencyKey }) => ({
+        consumerId,
+        event: eventName,
+        spaceId,
+        correlationId,
+        idempotencyKey,
+      }),
+    );
+  }
+}
 
 async function runConsumer(
   consumer: ActivityConsumer,

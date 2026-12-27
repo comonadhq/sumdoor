@@ -14,13 +14,20 @@ import {
 } from "../../__tests__/harness";
 import { asService } from "../../api/roles";
 import type { Transaction } from "../../trpc/context";
-import type { DomainEvent } from "../emission";
+import { ActivityConsumerFailureError, type DomainEvent } from "../emission";
 import { registerActivityConsumer } from "../notifications/events";
 import { createRecordedTransaction } from "./context";
 import { createJobDispatcher } from "./dispatch";
 import type { InlineBodyEntry } from "./inline-bodies";
 
 const PAYLOAD = z.object({ spaceId: jobUuid() });
+
+const ambientTask = {
+  payload: PAYLOAD,
+  routed: true,
+  transactionMode: "ambient",
+  usesDb: true,
+} as const;
 
 let database: Database;
 let user: MintedUser;
@@ -124,7 +131,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
     try {
       await expect(attempt(true)).rejects.toThrow("rollback");
       expect(keys).toEqual([]);
-      expect(await attempt(false)).toBe("committed");
+      await expect(attempt(false)).rejects.toThrow(ActivityConsumerFailureError);
       expect(observed).toEqual([["consumer", ["audit", "notify"]]]);
       expect(errors).toEqual([
         {
@@ -209,6 +216,78 @@ describe("a job commits audit Activities with its changes and writes notices aft
     expect(await spaceName()).toBe(before);
   });
 
+  test("a failed consumer leaves the parent key free for retry and keeps completed step keys", async () => {
+    const options = { idempotencyKey: `test.load:${spaceId}:retry` };
+    const calls: string[] = [];
+    const dispatcher = createJobDispatcher({
+      database,
+      env: { NODE_ENV: "test" },
+      descriptors: {
+        "test.load": { ...ambientTask, id: "test.load" },
+        "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
+        "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
+      },
+      bodies: {
+        "test.load": {
+          transactionMode: "ambient",
+          run: async (_payload, ctx) => {
+            await ctx.db.execute(nameSpace("retry"));
+            ctx.recordEvents(spaceId, [baseCurrencyChanged("CHF")]);
+            ctx.recordEvents(spaceId, [
+              { event: "transaction.posted", keyParts: ["retry"], payload: {} },
+            ]);
+          },
+        },
+        "ledger.enrich": {
+          transactionMode: "ambient",
+          run: async () => {
+            calls.push("enrich");
+          },
+        },
+        "ledger.detect_transfers": {
+          transactionMode: "ambient",
+          run: async () => {
+            calls.push("detect");
+            if (calls.length === 2) throw new Error("private failure");
+          },
+        },
+      },
+    });
+    const attempt = () => dispatcher.dispatchNow("test.load", { spaceId }, options);
+    const unregister = ["ledger.enrich", "ledger.detect_transfers"].map((id) =>
+      registerActivityConsumer({
+        event: "transaction.posted",
+        id,
+        kind: "task",
+        payload: ({ envelope }) => ({ spaceId: envelope.spaceId }),
+      }),
+    );
+    try {
+      await expect(attempt()).rejects.toMatchObject({
+        name: "ActivityConsumerFailureError",
+        failures: [
+          {
+            consumerId: "ledger.detect_transfers",
+            event: "transaction.posted",
+            spaceId,
+            correlationId: `inline:${options.idempotencyKey}`,
+            idempotencyKey: expect.stringMatching(/^ledger\.detect_transfers:.*:[a-f0-9]{64}$/),
+          },
+        ],
+      });
+      expect(await spaceName()).toBe("retry");
+      const rows = await rowsOf("CHF");
+      expect(rows.map(({ band }) => band).sort()).toEqual(["audit", "notify"]);
+      expect(calls).toEqual(["enrich", "detect"]);
+      expect((await attempt()).deduplicated).toBe(false);
+      expect((await attempt()).deduplicated).toBe(true);
+      expect(calls).toEqual(["enrich", "detect", "detect"]);
+      expect(await rowsOf("CHF")).toEqual(rows);
+    } finally {
+      for (const remove of unregister) remove();
+    }
+  });
+
   test("the same posted key runs a child once per Space across job retries", async () => {
     const second = await mintUser(`run-events-second-${crypto.randomUUID()}@sumdoor.localhost`);
     const unregister = registerActivityConsumer({
@@ -220,18 +299,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
     try {
       const secondSpace = await spaceIdOf(database, second.id);
       const calls: string[] = [];
-      const descriptor = {
-        payload: PAYLOAD,
-        routed: true,
-        transactionMode: "ambient",
-        usesDb: true,
-      } as const;
       const dispatcher = createJobDispatcher({
         database,
         env: { NODE_ENV: "test" },
         descriptors: {
-          "test.load": { ...descriptor, id: "test.load" },
-          "ledger.enrich": { ...descriptor, id: "ledger.enrich" },
+          "test.load": { ...ambientTask, id: "test.load" },
+          "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
         },
         bodies: {
           "test.load": {
@@ -370,17 +443,32 @@ describe("a job commits audit Activities with its changes and writes notices aft
       where space_id = ${spaceId} and type = 'base_currency_changed' and payload ->> 'to' = 'USD'
       order by band`;
 
-    await expect(attempt()).rejects.toMatchObject({ cause: { code: "25006" } });
-    expect(await spaceName()).toBe("notice-retry");
-    const beforeRetry = await asServiceRole(database, activities);
-    expect([...beforeRetry]).toEqual([
-      { id: expect.any(String), band: "audit", correlation_id: correlationId },
-    ]);
+    const consumed: string[] = [];
+    const unregister = registerActivityConsumer({
+      event: "profile.base_currency_changed",
+      id: "test.notice",
+      kind: "inline",
+      run: async ({ envelope }) => {
+        consumed.push(envelope.correlationId);
+      },
+    });
+    try {
+      await expect(attempt()).rejects.toMatchObject({ cause: { code: "25006" } });
+      expect(consumed).toEqual([]);
+      expect(await spaceName()).toBe("notice-retry");
+      const beforeRetry = await asServiceRole(database, activities);
+      expect([...beforeRetry]).toEqual([
+        { id: expect.any(String), band: "audit", correlation_id: correlationId },
+      ]);
 
-    await attempt();
-    expect([...(await asServiceRole(database, activities))]).toEqual([
-      ...beforeRetry,
-      { id: expect.any(String), band: "notify", correlation_id: correlationId },
-    ]);
+      await attempt();
+      expect(consumed).toEqual([correlationId]);
+      expect([...(await asServiceRole(database, activities))]).toEqual([
+        ...beforeRetry,
+        { id: expect.any(String), band: "notify", correlation_id: correlationId },
+      ]);
+    } finally {
+      unregister();
+    }
   });
 });

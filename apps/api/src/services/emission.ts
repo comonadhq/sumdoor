@@ -6,8 +6,10 @@ import type { ActivityEnvelope, DomainEvent } from "./notifications/events";
 
 export {
   type ActivityActor,
+  ActivityConsumerFailureError,
   type ActivityEnvelope,
   assertEmittable,
+  type ConsumerFailure,
   dispatchConsumers,
   type DomainEvent,
   emit,

@@ -9,8 +9,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { asService, serviceContextStatement } from "../../api/roles";
 import type { Transaction } from "../../trpc/context";
 import {
+  ActivityConsumerFailureError,
   type ActivityEnvelope,
   assertEmittable,
+  type ConsumerFailure,
   dispatchConsumers,
   type DomainEvent,
   emit,
@@ -306,17 +308,16 @@ export function createRecordedTransaction<Tx extends Db>(run: {
       }
       return { output, notices, recorded };
     });
-    try {
-      if (notices.length > 0) {
-        await run.transact(async (db) => {
-          for (const notice of notices) await emitNotice(db, notice);
-        });
-      }
-    } finally {
-      for (const { envelope, events } of recorded) {
-        await dispatchConsumers(envelope, events, runtime);
-      }
+    if (notices.length > 0) {
+      await run.transact(async (db) => {
+        for (const notice of notices) await emitNotice(db, notice);
+      });
     }
+    const failures: ConsumerFailure[] = [];
+    for (const { envelope, events } of recorded) {
+      failures.push(...(await dispatchConsumers(envelope, events, runtime)));
+    }
+    if (failures.length > 0) throw new ActivityConsumerFailureError(failures);
     return output;
   };
 }
