@@ -81,6 +81,9 @@ function visitTargets(
   const inner = wrappedExpression(pattern);
   if (inner) return visitTargets(inner, visit, value);
   switch (pattern.type) {
+    case "VariableDeclaration":
+      for (const declaration of pattern.declarations) visitTargets(declaration.id, visit);
+      return;
     case "Identifier":
     case "MemberExpression":
       visit(pattern, value);
@@ -154,8 +157,17 @@ function localBindings(tree: Node) {
     writes.push({ target, value });
   }
 
-  function index(node: Node, scope: Scope, owner?: Node, varScope = scope) {
+  function index(node: Node, scope: Scope, owner?: Node, varScope = scope, parent?: Node) {
     if (node.type === "FunctionDeclaration" && node.id) bind(scope, node.id, node);
+    if (
+      node.type === "ClassDeclaration" ||
+      node.type === "TSEnumDeclaration" ||
+      node.type === "TSModuleDeclaration"
+    ) {
+      let id: Node | null = node.id;
+      while (id?.type === "TSQualifiedName") id = id.left;
+      if (id?.type === "Identifier") bind(scope, id, node);
+    }
     if (isFunction(node)) {
       scope = { parent: scope, bindings: new Map() };
       varScope = scope;
@@ -176,6 +188,7 @@ function localBindings(tree: Node) {
       node.type === "ForInStatement"
     ) {
       scope = { parent: scope, bindings: new Map() };
+      if (node.type === "BlockStatement" && parent && isFunction(parent)) varScope = scope;
       if (node.type === "CatchClause" && node.param) bindDeclaration(scope, node.param);
     }
     if (node.type === "Identifier") scopes.set(node, scope);
@@ -199,7 +212,7 @@ function localBindings(tree: Node) {
     if (node.type === "UpdateExpression") visitTargets(node.argument, write);
     if (node.type === "Property") owner = node.key;
     if (node.type === "CallExpression") calls.push({ call: node, owner: owner ?? node.callee });
-    for (const child of children(node)) index(child, scope, owner, varScope);
+    for (const child of children(node)) index(child, scope, owner, varScope, node);
   }
 
   function bindingOf(id: Identifier) {

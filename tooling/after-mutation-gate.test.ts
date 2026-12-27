@@ -54,6 +54,8 @@ function inspectHandler(body: string) {
   return inspectMutations(
     file,
     `${imports}
+    import * as audit from "../../api/after-mutation";
+    const noop = () => {};
     function saveAndAudit(ctx) {
       const result = save(ctx);
       afterMutation(ctx, result.events);
@@ -88,12 +90,7 @@ test.each([
   "switch (key) { default: var afterMutation = noop; } afterMutation(ctx, []);",
   "afterMutation(ctx, []); { var afterMutation = noop; }",
 ])("[control:S553-BINDING] rejects a changed or shadowed binding in %s", (body) => {
-  const source = `${imports}
-    import * as audit from "../../api/after-mutation";
-    const noop = () => {};
-    router({ change: spaceProcedure.mutation(({ ctx }) => { ${body} }) });
-  `;
-  expect(inspectMutations(file, source).violations).toEqual([`${file}:change`]);
+  expect(inspectHandler(body).violations).toEqual([`${file}:change`]);
 });
 
 test.each([
@@ -103,6 +100,32 @@ test.each([
   "for (let afterMutation of [noop]) {} afterMutation(ctx, []);",
   "let record = afterMutation; const change = () => { record = noop; let record; }; record(ctx, []);",
 ])("keeps the outer audit binding in %s", (body) => {
+  expect(inspectHandler(body)).toEqual({ checked: [`${file}:change`], violations: [] });
+});
+
+const helper = "function record() { afterMutation(ctx, []); }";
+
+test.each([
+  ["after", `${helper} var record = noop; record();`],
+  ["before", `var record = noop; ${helper} record();`],
+  ["block", `${helper} { var record = noop; } record();`],
+  ["if", `${helper} if (true) { var record = noop; } record();`],
+  ["of", `${helper} for (var record of [noop]) {} record();`],
+  ["in", `${helper} for (var record in { a: 1 }) {} record();`],
+  ["finally", `${helper} try {} finally { var record = noop; } record();`],
+  ["class", "class audit { static afterMutation() {} } audit.afterMutation(ctx, []);"],
+  ["enum", "enum audit { afterMutation } audit.afterMutation(ctx, []);"],
+  [
+    "namespace",
+    "namespace audit { export function afterMutation() {} } audit.afterMutation(ctx, []);",
+  ],
+  ["named", "class afterMutation {} afterMutation(ctx, []);"],
+])("audit scope: %s", (_, body) => {
+  expect(inspectHandler(body).violations).toEqual([`${file}:change`]);
+});
+
+test("audit scope: a nested function and a block keep their own declarations", () => {
+  const body = `${helper} function other() { var record = noop; } { const record = noop; } record();`;
   expect(inspectHandler(body)).toEqual({ checked: [`${file}:change`], violations: [] });
 });
 
