@@ -351,3 +351,12 @@ export type BaseCurrencyRunStatus = (typeof BASE_CURRENCY_RUN_STATUSES)[number];
 /** Activity types emitted by Lane C blocks (ADR 0019 D1, DS-86). */
 export const LANE_C_ACTIVITY_TYPES = ["base_currency_recomputed"] as const;
 export type LaneCActivityType = (typeof LANE_C_ACTIVITY_TYPES)[number];
+
+export const EXPORT_KINDS = vocabulary(["transactions", "space"], "public.exports.kind");
+export type ExportKind = (typeof EXPORT_KINDS)[number];
+export const EXPORT_DELIMITERS = vocabulary(
+  ["comma", "semicolon", "tab"],
+  "public.exports.delimiter",
+);
+export type ExportDelimiter = (typeof EXPORT_DELIMITERS)[number];
+vocabulary(IMPORT_BATCH_STATUSES, "public.exports.status");

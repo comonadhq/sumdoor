@@ -5,6 +5,7 @@ export * from "./balances";
 export * from "./base_currency_recompute";
 export * from "./categories";
 export * from "./currencies";
+export * from "./exports";
 export * from "./fx_rates";
 export * from "./import_batches";
 export * from "./markets";
