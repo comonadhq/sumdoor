@@ -146,9 +146,9 @@ select set_has(
 
 select set_config('request.jwt.claims', (select claims from persona where who = 'owner'), true);
 set local role authenticated;
-select set_eq(
-  $$ select tbl, total from pg_temp.rows_read() where who = 'owner' $$,
-  $$ select tbl, total from stored where who = 'owner' $$,
+select results_eq(
+  $$ select tbl, total from pg_temp.rows_read() where who = 'owner' order by tbl $$,
+  $$ select tbl, total from stored where who = 'owner' order by tbl $$,
   'space_isolation_ledger_seed: the owner reads every row of their own Space'
 );
 select is_empty(
@@ -159,9 +159,9 @@ reset role;
 
 select set_config('request.jwt.claims', (select claims from persona where who = 'other'), true);
 set local role authenticated;
-select set_eq(
-  $$ select tbl, total from pg_temp.rows_read() where who = 'other' $$,
-  $$ select tbl, total from stored where who = 'other' $$,
+select results_eq(
+  $$ select tbl, total from pg_temp.rows_read() where who = 'other' order by tbl $$,
+  $$ select tbl, total from stored where who = 'other' order by tbl $$,
   'space_isolation_ledger_seed: the other User reads every row of their own Space'
 );
 select is_empty(

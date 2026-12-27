@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 (T27) Event wiring to emit() and the emission hub of the cross-context boundary gate",
-  "base": "232c2147f872cac1345d7ef2a8a2b3d98aedb1a3",
+  "base": "a1214cc99fad7a0528af88d5ad95bf0374d5cf4a",
   "scope": [
     {
       "path": ".astack/proof.json",

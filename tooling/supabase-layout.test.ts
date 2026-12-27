@@ -6,7 +6,7 @@
 // names; a migration is `<14 digits>_<name>.sql`, opens with `-- stack lane: <key>` and takes that
 // lane's minute decade with seconds 00, and no two share a version; no migration mentions a password;
 // seed.sql gives a local password to the two login roles, sumdoor_api and sumdoor_jobs, each its own name,
-// and to no other role, and never writes `currencies` or `countries`, which only a migration writes;
+// and to no other role; no seed file a stack loads writes a table of MIGRATION_ONLY_TABLES;
 // a test file is `<name>.test.sql`; pgTAP is test-only: no schema or migration creates it, and every
 // test file creates it inside its own BEGIN … ROLLBACK; every schema and extension schemas/ declares
 // is created by a migration, and a migration whose header says `Hand-written from schemas/<file>`
@@ -32,6 +32,9 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { LANE_MINUTES } from "./seed-reference";
+import { parseLane } from "./stack/lanes";
+
 const PACKAGE = resolve(import.meta.dir, "../packages/supabase");
 
 // Source: docs/product/blocks/B02.md, Contracts › Layout.
@@ -56,16 +59,22 @@ export const SPINE_FILES: ReadonlySet<string> = new Set([
   "08_functions.sql",
   "09_realtime.sql",
 ]);
-// Source: docs/product/programme.md §3 rule 8 (migration minute decades).
-export const LANE_MINUTES: Readonly<Record<string, number>> = { ops: 0, a: 1, b: 2, c: 3 };
 // Source: docs/product/blocks/B02.md, Contracts › Roles and grants; docs/DEPLOYMENT.md §5.5.
 export const LOCAL_PASSWORDS: Readonly<Record<string, string>> = {
   sumdoor_api: "sumdoor_api",
   sumdoor_jobs: "sumdoor_jobs",
 };
-// Source: docs/product/blocks/B02.md, Contracts › `currencies`, `countries` ("written only by
-// migration", "not seed"); ADR 0003 D1; ADR 0012 D1.
-export const MIGRATION_ONLY_TABLES: readonly string[] = ["currencies", "countries"];
+// Source: B02 Contracts › `currencies`, `countries`; B10 Contracts › Reference files and the
+// generator; ADR 0003 D1; ADR 0012 D1.
+export const MIGRATION_ONLY_TABLES: readonly string[] = [
+  "currencies",
+  "countries",
+  "country_profiles",
+  "account_kind_labels",
+  "account_wrappers",
+  "tax_rules",
+  "category_mappings",
+];
 const HEADER = /^-- Context: .+ · Block: B\d{2}[a-z]?(?:\/S\d+[a-z]?)? · Band: \d{2}–\d{2}(?:\s|$)/;
 const MIGRATION = /^(\d{12})(\d{2})_[a-z0-9_]+\.sql$/;
 const LANE_HEADER = /^-- stack lane: ([a-z]+)$/;
@@ -240,16 +249,30 @@ function checkMigrations(root: string, problems: string[]): void {
     const other = versions.get(version);
     if (other) problems.push(`${where}: shares version ${version} with ${other}`);
     versions.set(version, name);
-    const lane = LANE_HEADER.exec(source.split("\n")[0] ?? "")?.[1];
-    const decade = lane === undefined ? undefined : LANE_MINUTES[lane];
-    if (lane === undefined || decade === undefined) {
+    const lane = parseLane(LANE_HEADER.exec(source.split("\n")[0] ?? "")?.[1] ?? "");
+    if (!lane.ok) {
       problems.push(`${where}: first line is not \`-- stack lane: <a|b|c|ops>\``);
       continue;
     }
-    if (Math.floor(Number(head.slice(10, 12)) / 10) !== decade) {
-      problems.push(`${where}: minute ${head.slice(10, 12)} is outside lane ${lane}'s decade`);
+    if (Math.floor(Number(head.slice(10, 12)) / 10) !== LANE_MINUTES[lane.lane]) {
+      problems.push(`${where}: minute ${head.slice(10, 12)} is outside lane ${lane.lane}'s decade`);
     }
     if (seconds !== "00") problems.push(`${where}: seconds ${seconds}, not 00`);
+  }
+}
+
+function checkLoadedSeeds(root: string, problems: string[]): void {
+  const lanes = sqlFiles(join(root, "supabase/seed/lanes")).map((name) => `seed/lanes/${name}`);
+  for (const file of ["seed.sql", ...lanes, "seed/screenshots.sql"]) {
+    const path = join(root, "supabase", file);
+    if (!existsSync(path)) continue;
+    for (const statement of sqlStatements(readFileSync(path, "utf8"))) {
+      for (const table of MIGRATION_ONLY_TABLES) {
+        if (writes(table).test(statement)) {
+          problems.push(`supabase/${file}: writes ${table}, which only a migration writes`);
+        }
+      }
+    }
   }
 }
 
@@ -258,11 +281,6 @@ function checkSeed(root: string, problems: string[]): void {
   if (!existsSync(path)) return;
   const set = new Map<string, string>();
   for (const statement of sqlStatements(readFileSync(path, "utf8"))) {
-    for (const table of MIGRATION_ONLY_TABLES) {
-      if (writes(table).test(statement)) {
-        problems.push(`supabase/seed.sql: writes ${table}, which only a migration writes`);
-      }
-    }
     if (!PASSWORD.test(statement)) continue;
     const match = ALTER_PASSWORD.exec(statement.replace(/\s+/g, " "));
     if (!match) {
@@ -445,6 +463,7 @@ export function checkLayout(root: string): string[] {
   checkHeaders(root, problems);
   checkSchemas(root, problems);
   checkMigrations(root, problems);
+  checkLoadedSeeds(root, problems);
   checkSeed(root, problems);
   checkTests(root, problems);
   checkMirrored(root, problems);
@@ -631,6 +650,18 @@ describe("supabase layout", () => {
           "do $seed$\nbegin\n  update currencies set exponent = 3;\n",
         ),
       "seed.sql: writes currencies, which only a migration writes",
+    ],
+    [
+      "a wrapper written by a lane's seed",
+      "supabase/seed/lanes/b.sql",
+      (s) => `${s}\nupdate public.account_wrappers set liquidity = 'locked';\n`,
+      "seed/lanes/b.sql: writes account_wrappers, which only a migration writes",
+    ],
+    [
+      "a mapping written by the screenshot seed",
+      "supabase/seed/screenshots.sql",
+      (s) => `${s}\ndelete from category_mappings;\n`,
+      "seed/screenshots.sql: writes category_mappings, which only a migration writes",
     ],
     [
       "a grant dropped from schemas/ only",

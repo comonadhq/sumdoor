@@ -54,6 +54,17 @@ export async function spaceIdOf(database: Database, userId: string): Promise<str
   return row.id;
 }
 
+export async function withPinnedDay<T>(day: string, run: () => Promise<T>): Promise<T> {
+  const before = process.env.SUMDOOR_TODAY;
+  process.env.SUMDOOR_TODAY = day;
+  try {
+    return await run();
+  } finally {
+    if (before === undefined) delete process.env.SUMDOOR_TODAY;
+    else process.env.SUMDOOR_TODAY = before;
+  }
+}
+
 export async function fullNameOf(database: Database, userId: string): Promise<unknown> {
   const [row] = await asServiceRole(
     database,

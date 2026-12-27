@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 
 import { lane } from "./lane";
-import { signInWithLink, test } from "./sign-in";
+import { runPsql, signInWithLink, test } from "./sign-in";
 
 const MANIFEST_ROUTES = [
   "/",
@@ -48,8 +48,20 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
     await page.keyboard.press("Control+k");
     const cmdDialog = page.getByRole("dialog");
     await expect(cmdDialog).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(cmdDialog).toHaveCount(0);
+    await page.keyboard.press("Control+k");
+    await expect(cmdDialog).toBeVisible();
     await cmdDialog.getByRole("option", { name: "Transactions" }).click();
     await page.waitForURL("/transactions");
+
+    await page.goto("/transactions?sheet=add-data");
+    const addDataSheet = page.getByRole("dialog", { name: "Add data" });
+    await expect(addDataSheet).toBeVisible();
+    await expect(addDataSheet.locator('[data-slot="add-data-sheet"]')).toBeVisible();
+    await addDataSheet.getByRole("button", { name: "Close" }).click();
+    await expect(addDataSheet).toHaveCount(0);
+    await expect(page).toHaveURL("/transactions");
 
     await page.getByTestId("theme-switch").click();
     await page.getByRole("menuitemradio", { name: "Dark" }).click();
@@ -104,22 +116,28 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
   test("persona isolation: user menu displays only the signed-in user's own email", async ({
     browser,
     mintedUser,
+    freshUser: otherUser,
   }) => {
     const stack = lane();
+    runPsql(
+      stack.dbUrl,
+      `UPDATE public.spaces SET home_country = 'IE', base_currency = 'EUR' WHERE owner_id = '${otherUser.id}'::uuid; ` +
+        `UPDATE public.users SET onboarded_at = now() WHERE id = '${otherUser.id}'::uuid;`,
+    );
     const ctxA = await browser.newContext();
     const ctxB = await browser.newContext();
     try {
       const pageA = await ctxA.newPage();
       const pageB = await ctxB.newPage();
       await signInWithLink(stack, pageA, mintedUser.email);
-      await signInWithLink(stack, pageB, "other@sumdoor.localhost");
+      await signInWithLink(stack, pageB, otherUser.email);
 
       await pageA.getByTestId("user-menu-trigger").click();
       await expect(pageA.getByRole("menu").getByText(mintedUser.email)).toBeVisible();
-      await expect(pageA.getByText("other@sumdoor.localhost")).toHaveCount(0);
+      await expect(pageA.getByText(otherUser.email)).toHaveCount(0);
 
       await pageB.getByTestId("user-menu-trigger").click();
-      await expect(pageB.getByRole("menu").getByText("other@sumdoor.localhost")).toBeVisible();
+      await expect(pageB.getByRole("menu").getByText(otherUser.email)).toBeVisible();
       await expect(pageB.getByText(mintedUser.email)).toHaveCount(0);
     } finally {
       await ctxA.close();
