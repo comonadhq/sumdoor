@@ -9,6 +9,11 @@
       "modelRefs": ["RefusesLiterals", "RefusesPaddedDate", "RequiresEmptyBaseline", "AllowsClean"]
     },
     {
+      "path": ".github/workflows/production.yml",
+      "obligation": "S546-SCAN",
+      "modelRefs": ["AllowsClean"]
+    },
+    {
       "path": "apps/api/src/mcp/server.ts",
       "obligation": "S546-SCAN",
       "modelRefs": ["RefusesLiterals", "AllowsClean"]
@@ -187,6 +192,11 @@
       "path": "tooling/package.json",
       "obligation": "S546-SCAN",
       "modelRefs": ["RefusesLiterals", "AllowsClean"]
+    },
+    {
+      "path": "tooling/scripts/production-migrate.test.ts",
+      "obligation": "S546-SCAN",
+      "modelRefs": ["AllowsClean"]
     }
   ],
   "domain": {

@@ -407,6 +407,10 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
     expect(matchKey("api", "apps/api/src/routes/health.ts")).toBe(true);
     expect(matchKey("trigger", "apps/api/src/routes/health.ts")).toBe(false);
     expect(matchKey("dashboard", "packages/supabase/src/clients/server.ts")).toBe(true);
+    const ownerMarket = "packages/supabase/supabase/seed/owner-market.json";
+    expect(matchKey("dashboard", ownerMarket)).toBe(true);
+    expect(matchKey("website", ownerMarket)).toBe(true);
+    expect(matchKey("migrations", ownerMarket)).toBe(false);
     expect(matchKey("trigger", "apps/jobs/src/tasks/fx/daily.ts")).toBe(true);
     expect(matchKey("trigger", "apps/api/src/services/fx/jobs/daily.ts")).toBe(true);
   });
