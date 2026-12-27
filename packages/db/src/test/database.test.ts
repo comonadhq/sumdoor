@@ -17,6 +17,8 @@ const DATABASE_BACKED = [
   "src/client.test.ts",
   "src/queries/accounts.test.ts",
   "src/queries/attachments.test.ts",
+  "src/queries/base_currency_runs.test.ts",
+  "src/queries/base_currency_snapshots.test.ts",
   "src/queries/fx_rates.test.ts",
   "src/queries/fx_snapshots.test.ts",
   "src/queries/import-batches.test.ts",

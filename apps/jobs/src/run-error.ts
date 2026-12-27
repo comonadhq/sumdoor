@@ -1,3 +1,5 @@
+import { FxRateError, MinorUnitsError, SafeIntegerError } from "@sumdoor/db/types";
+
 const SQLSTATE = /^(?:\d[\dA-Z]|F0|HV|P0|XX)[\dA-Z]{3}$/;
 const QUERY_TEXT = "Failed query:";
 
@@ -6,6 +8,14 @@ export class DatabaseError extends Error {
 
   constructor(readonly sqlstate: string) {
     super(`DatabaseError [${sqlstate}]`);
+  }
+}
+
+export class RefusedValueError extends Error {
+  override readonly name = "RefusedValueError";
+
+  constructor(readonly refusal: string) {
+    super(`RefusedValueError [${refusal}]`);
   }
 }
 
@@ -32,9 +42,20 @@ function isDatabaseFailure(link: unknown): boolean {
   return typeof link === "string" && link.includes(QUERY_TEXT);
 }
 
-/** Replaces an error that holds a database failure, because Trigger stores its text and its causes (ADR 0005 D2). */
+function refusedValueIn(link: unknown): string | null {
+  const holdsValue =
+    link instanceof MinorUnitsError ||
+    link instanceof SafeIntegerError ||
+    link instanceof FxRateError;
+  return holdsValue ? link.name : null;
+}
+
+/** Replaces an error that holds a database failure or a refused amount or rate, because Trigger stores its text and its causes (ADR 0005 D2). */
 export function toRunDataError(error: unknown): unknown {
   const chain = [...causeChain(error)];
-  if (!chain.some(isDatabaseFailure)) return error;
-  return new DatabaseError(chain.map(sqlstateIn).find((code) => code !== null) ?? "unknown");
+  if (chain.some(isDatabaseFailure)) {
+    return new DatabaseError(chain.map(sqlstateIn).find((code) => code !== null) ?? "unknown");
+  }
+  const refusal = chain.map(refusedValueIn).find((name) => name !== null);
+  return refusal === undefined ? error : new RefusedValueError(refusal);
 }
