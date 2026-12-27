@@ -1706,25 +1706,25 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
     }
   }
 
-  const exported = new Map<AstNode, Set<string>>();
-  function bind(scope: AstNode | undefined, pattern: unknown, isExport = false) {
+  const externalBindings = new Map<AstNode, Set<string>>();
+  function bind(scope: AstNode | undefined, pattern: unknown, external = false) {
     if (!scope || !isNode(pattern)) return;
     if (pattern.type === "ObjectPattern" && Array.isArray(pattern.properties)) {
       for (const prop of pattern.properties) {
         if (isNode(prop))
-          bind(scope, prop.type === "Property" ? prop.value : prop.argument, isExport);
+          bind(scope, prop.type === "Property" ? prop.value : prop.argument, external);
       }
     } else if (pattern.type === "ArrayPattern" && Array.isArray(pattern.elements)) {
-      for (const element of pattern.elements) bind(scope, element, isExport);
-    } else if (pattern.type === "AssignmentPattern") bind(scope, pattern.left, isExport);
-    else if (pattern.type === "RestElement") bind(scope, pattern.argument, isExport);
-    else if (pattern.type === "TSParameterProperty") bind(scope, pattern.parameter, isExport);
+      for (const element of pattern.elements) bind(scope, element, external);
+    } else if (pattern.type === "AssignmentPattern") bind(scope, pattern.left, external);
+    else if (pattern.type === "RestElement") bind(scope, pattern.argument, external);
+    else if (pattern.type === "TSParameterProperty") bind(scope, pattern.parameter, external);
     else if (typeof pattern.name === "string") {
       const names = bindings.get(scope) ?? new Set<string>();
       bindings.set(scope, names.add(pattern.name));
-      if (isExport) {
-        const exposed = exported.get(scope) ?? new Set<string>();
-        exported.set(scope, exposed.add(pattern.name));
+      if (external) {
+        const exposed = externalBindings.get(scope) ?? new Set<string>();
+        externalBindings.set(scope, exposed.add(pattern.name));
       }
     }
   }
@@ -1737,7 +1737,7 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
       bind(
         declarationScope(node, parent.kind === "var"),
         node.id,
-        parents.get(parent)?.type === "ExportNamedDeclaration",
+        parent.declare === true || parents.get(parent)?.type === "ExportNamedDeclaration",
       );
     if (node.type === "CatchClause") bind(node, node.param);
     if (Array.isArray(node.params)) for (const param of node.params) bind(node, param);
@@ -1747,11 +1747,12 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
       node.type === "FunctionDeclaration" ||
       node.type === "TSImportEqualsDeclaration"
     )
-      bind(declarationScope(node), node.id);
+      bind(declarationScope(node), node.id, node.declare === true);
     if (parent.type === "ImportDeclaration") bind(declarationScope(node), node.local);
 
     if (node.type !== "Identifier" || typeof node.name !== "string") return;
-    if (parent.type === "AssignmentExpression" && parentKey === "left") return;
+    if (parent.type === "AssignmentExpression" && parent.operator === "=" && parentKey === "left")
+      return;
     if (
       isValueIdentifierReference(context) ||
       (parent.type === "TSQualifiedName" && parentKey === "left") ||
@@ -1785,7 +1786,7 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
     const name = identifierName(binding);
     if (name === null) return [null];
     const scope = scopeOf(binding, name);
-    if (scope && exported.get(scope)?.has(name)) return [null];
+    if (!scope || externalBindings.get(scope)?.has(name)) return [null];
     return (references.get(name) ?? []).flatMap((use) =>
       scopeOf(use, name) === scope ? inspect(use) : [],
     );
@@ -2888,6 +2889,18 @@ export const refs = [leak, x, y];`,
       "ledger/k.ts": `${db} export let leak; ({ a: leak } = { a: db });`,
       "ledger/l.ts": `${db} let leak; export { leak as alias }; leak = db;`,
       "ledger/m.ts": `${db} export let { a: leak } = other; leak = db;`,
+      "ledger/n.ts": `${db} let x = db; (x ??= {}).spaces;`,
+      "ledger/o.ts": `${db} let x = db; (x ||= {}).spaces;`,
+      "ledger/p.ts": `${db} let x = db; export const leak = (x ??= {});`,
+      "ledger/q.ts": `${db} declare global { var leakedDb: unknown } leakedDb = db;`,
+      "ledger/r.ts": `${db} declare var leakedDb: unknown; leakedDb = db;`,
+      "ledger/s.ts": `${db} leakedDb = db;`,
+      "ledger/t.ts": `${db} let x; x = db; x &&= {};`,
+      "ledger/u.ts": `${db} let x = db; x += 1;`,
+      "ledger/v.ts": `${db} globalThis.leakedDb = db;`,
+      "ledger/w.ts": `${db} window.leakedDb = db;`,
+      "ledger/x.ts": `${db} export const obj = {}; obj.x = db;`,
+      "ledger/y.ts": `${db} function stash(obj: any) { obj.x = db; }`,
       "ledger/local.ts": `${db} export let x;
         function f() { let x; (x = db); (x = db, 0); (0, x = db); x.accounts; }`,
     });
@@ -2895,7 +2908,9 @@ export const refs = [leak, x, y];`,
       ...[..."abcde"].map((file) => `ledger/${file}.ts: Ledger imports spaces of Access`),
       "ledger/f.ts: Ledger imports users of Access",
       "ledger/f.ts: Ledger imports spaces of Access",
-      ...[..."ghijklm"].map((file) => `ledger/${file}.ts: @sumdoor/db hides a database export`),
+      ...[..."ghijklmnopqrstuvwxy"].map(
+        (file) => `ledger/${file}.ts: @sumdoor/db hides a database export`,
+      ),
     ]);
   });
 
