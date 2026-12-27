@@ -6,7 +6,7 @@ import { BASE_CURRENCY_RUN_STATUSES, IMPORT_BATCH_STATUSES } from "@sumdoor/db/v
 import { z } from "zod";
 
 import { type Refused, refused } from "./accounts";
-import { DAY_SECONDS, EXPORT_DURATION_SECONDS, exportExpiry } from "./export-contract";
+import { exportAvailability } from "./export-contract";
 import { vault } from "./export-storage";
 
 export const JOB_INPUT = z.strictObject({
@@ -56,25 +56,13 @@ export async function readJob(
     case "export": {
       const row = await exportStatus(db, spaceId, id);
       if (!row) return absent;
-      const now = Date.now();
-      const expiry = exportExpiry(row.createdAt);
-      if (now >= expiry.getTime()) return absent;
-      const stale =
-        (row.status === "running" || row.status === "pending") &&
-        now - Date.parse(row.createdAt) >= EXPORT_DURATION_SECONDS * 1000;
-      const status = stale ? "failed" : row.status;
-      const data = {
-        kind,
-        status,
-        rowCount: row.rowCount,
-        expiresAt: expiry.toISOString(),
-        signedUrl: null,
-      } as const;
-      if (status !== "completed") return { ok: true, data };
+      const availability = exportAvailability({ ...row, now: Date.now() });
+      if (!availability) return absent;
+      const { status, expiresAt, seconds } = availability;
+      const data = { kind, status, rowCount: row.rowCount, expiresAt, signedUrl: null } as const;
+      if (seconds === null) return { ok: true, data };
       const storage = vault();
       if (!storage || !row.path) return unavailable;
-      const seconds = Math.min(DAY_SECONDS, Math.floor((expiry.getTime() - now) / 1000));
-      if (seconds < 1) return absent;
       try {
         const signedUrl = await storage.sign(row.path, seconds);
         return { ok: true, data: { ...data, signedUrl } };

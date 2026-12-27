@@ -196,13 +196,13 @@ export async function buildExport(db: Db, exportId: string) {
   const ids = await visibleExportIds(db, spaceId, job.transactionIds);
   const separator = separators[job.delimiter];
   const encoder = new TextEncoder();
-  const chunks: Uint8Array[] = [];
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
   let size = 0;
   const zip = new Zip((error, chunk) => {
     if (error) throw error;
     size += chunk.byteLength;
     if (size > MAX_ZIP_BYTES) throw new Error("Export exceeds Storage capacity");
-    chunks.push(chunk);
+    chunks.push(chunk.slice());
   });
   const csv = new ZipDeflate("transactions.csv", { level: 1 });
   const json = new ZipDeflate("transactions.json", { level: 1 });

@@ -1,0 +1,510 @@
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
+
+import { strFromU8, unzipSync } from "fflate";
+import { z } from "zod";
+
+import { createApp } from "../app";
+import { emit } from "../services/emission";
+import { createJobDispatcher } from "../services/jobs/dispatch";
+import { jobDispatcherOf } from "../services/jobs/dispatcher-of";
+import { openRecomputeStores } from "../services/ledger/__tests__/recompute-commits";
+import { insertRow, mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
+import { JOB_STATUS } from "../services/ledger/job-status";
+import { run } from "../services/ledger/jobs/export";
+import { appRouter } from "../trpc/routers/_app";
+import { callInline } from "../trpc/routers/export";
+import {
+  dataOf,
+  type DoorName,
+  DOORS,
+  type FourDoors,
+  openFourDoors,
+  type Person,
+} from "./four-doors";
+import { openDatabase } from "./harness";
+
+const database = openDatabase();
+const stores = openRecomputeStores(2);
+const admin = stores.owner;
+const db = admin.$client;
+const home = { homeCountry: "GB", baseCurrency: "GBP" };
+const stack = z
+  .object({
+    SUPABASE_URL: z.url({ protocol: /^http$/, hostname: /^(?:127\.0\.0\.1|localhost)$/ }),
+    SUPABASE_SECRET_KEY: z.string().min(1),
+  })
+  .parse(process.env);
+const files = new Set<string>();
+const object = (path: string, init: RequestInit = {}) =>
+  fetch(new URL(`/storage/v1/object/vault/${path}`, stack.SUPABASE_URL), {
+    ...init,
+    headers: { apikey: stack.SUPABASE_SECRET_KEY, ...init.headers },
+  });
+const zipPath = (id: string) => `${spaceId}/exports/${id}.zip`;
+const receiptId = crypto.randomUUID();
+const importId = crypto.randomUUID();
+const recomputeId = crypto.randomUUID();
+const activeId = crypto.randomUUID();
+const missingId = crypto.randomUUID();
+const receipt = "%PDF-1.7\nSynthetic\n%%EOF\n";
+const header =
+  "id,effective_date,booked_date,authorized_date,account_id,account_name,display_name,raw_description,counterparty_name,amount_minor,amount,currency,original_amount_minor,original_amount,original_currency,base_amount_minor,base_amount,base_currency,fx_rate,fx_rate_date,status,kind,flow_type,category,tags,notes,splits,attachments,manual,synthetic";
+let doors: FourDoors;
+let owner: Person;
+
+let spaceId: string;
+let bearer: string;
+
+let accountId: string;
+let main: string;
+let yen: string;
+let dinar: string;
+let unknown: string;
+let removed: string;
+
+async function upload(path: string, body: string, type: string) {
+  files.add(path);
+  const result = await object(path, { method: "POST", headers: { "content-type": type }, body });
+  expect(result.ok).toBe(true);
+  await result.body?.cancel();
+}
+
+beforeAll(async () => {
+  doors = await openFourDoors(database);
+  owner = await doors.mintPerson("export-owner", home);
+
+  bearer = await doors.mintKey(owner, ["transactions.read", "transactions.write"]);
+
+  spaceId = owner.spaceId;
+  accountId = await mintAccount(admin, spaceId, "GBP");
+  const gbp = { spaceId, accountId, currency: "GBP" };
+  main = await insertRow(admin, {
+    ...gbp,
+    rawDescription: "=Café Needle",
+    notes: '@a,"b";\tc\nline',
+    amountMinor: -1234,
+    baseCurrency: "GBP",
+    baseAmountMinor: -1234,
+    fxRate: "1.0000000000",
+    fxRateDate: "2026-10-30",
+    originalCurrency: "JPY",
+    originalAmountMinor: -2100,
+  });
+  yen = await insertRow(admin, {
+    spaceId,
+    accountId: await mintAccount(admin, spaceId, "JPY"),
+    currency: "JPY",
+    bookedDate: "2026-10-29",
+    status: "excluded",
+    amountMinor: -567,
+  });
+  dinar = await insertRow(admin, {
+    spaceId,
+    accountId: await mintAccount(admin, spaceId, "KWD"),
+    currency: "KWD",
+    bookedDate: "2026-10-28",
+    amountMinor: 1234,
+  });
+  unknown = await insertRow(admin, {
+    ...gbp,
+    bookedDate: "2026-10-27",
+    status: "needs_review",
+    amountMinor: null,
+  });
+  removed = await insertRow(admin, { ...gbp, removedAt: new Date().toISOString() });
+  await db`update public.transactions set category_id=(select id from public.categories where slug='groceries' and space_id is null) where id=${main}`;
+  await db`insert into public.transaction_splits (space_id,transaction_id,amount_minor,currency)
+ values (${spaceId},${main},-34,'GBP'),(${spaceId},${main},-1200,'GBP')`;
+  await db`with t as (insert into public.tags(space_id,name) values (${spaceId},'Travel') returning id)
+ insert into public.transaction_tags(space_id,transaction_id,tag_id) select ${spaceId},${main},id from t`;
+  for (const id of [receiptId, crypto.randomUUID()]) {
+    const path = `${spaceId}/attachments/${id}.pdf`;
+    await db`insert into public.attachments (id,space_id,transaction_id,kind,path) values (${id},${spaceId},${main},'receipt',${path})`;
+    if (id === receiptId) await upload(path, receipt, "application/pdf");
+  }
+  await db`insert into public.import_batches (id,space_id,account_id,source,file_sha256,signage,status,row_count)
+ values (${importId},${spaceId},${accountId},'csv',repeat('0',64),'outflow_negative','completed',42)`;
+  await db`insert into public.base_currency_runs (id,space_id,from_currency,to_currency,rows_total,rows_recomputed)
+ values (${recomputeId},${spaceId},'GBP','EUR',30,7)`;
+  await fixture("running", activeId);
+}, 15000);
+
+afterAll(async () => {
+  try {
+    for (const path of files) await (await object(path, { method: "DELETE" })).body?.cancel();
+
+    await owner?.user.drop();
+  } finally {
+    await doors?.close();
+    await stores.close();
+    await database.$client.end();
+  }
+});
+
+async function fixture(status: "pending" | "running" | "failed", id = crypto.randomUUID()) {
+  await db`insert into public.exports(id,space_id,kind,delimiter,status,transaction_ids)
+ values (${id},${spaceId},'transactions','comma',${status},array[${main}::uuid,${removed}::uuid])`;
+  return id;
+}
+
+const request = (door: DoorName, input: Record<string, unknown>, key = bearer) =>
+  doors.call(door, { procedure: "export.transactions", input, bearer: key });
+const status = (door: DoorName, kind: string, id: string, key = bearer) =>
+  doors.call(door, { procedure: "job.status", input: { kind, id }, bearer: key });
+async function finished(door: DoorName, id: string) {
+  const result = JOB_STATUS.parse(dataOf(await status(door, "export", id)));
+  if (result.kind !== "export" || !result.signedUrl) throw new Error("Expected a download");
+  const { signedUrl, ...job } = result;
+  const url = new URL(signedUrl);
+  expect(url.pathname).toBe(`/storage/v1/object/sign/vault/${zipPath(id)}`);
+  const token = url.searchParams.get("token")?.split(".")[1];
+  if (!token) throw new Error("Missing Storage token");
+  const { exp, iat } = z
+    .object({ exp: z.number(), iat: z.number() })
+    .parse(JSON.parse(Buffer.from(token, "base64url").toString()));
+  return { job, signedUrl, exp, iat };
+}
+
+async function start(door: DoorName, input: Record<string, unknown>, key = bearer) {
+  const { jobId } = z.object({ jobId: z.uuid() }).parse(dataOf(await request(door, input, key)));
+  files.add(zipPath(jobId));
+  return jobId;
+}
+const rowsOf = (zip: ReturnType<typeof unzipSync>) =>
+  JSON.parse(strFromU8(zip["transactions.json"] ?? new Uint8Array())) as unknown;
+
+test("[control:B09-S7-ARTIFACT] each Door exports selected rows and reads all three job kinds", async () => {
+  for (const door of DOORS) {
+    expect(dataOf(await status(door, "import", importId))).toEqual({
+      kind: "import",
+      status: "completed",
+      rowCount: 42,
+    });
+    expect(dataOf(await status(door, "recompute", recomputeId))).toEqual({
+      kind: "recompute",
+      from: "GBP",
+      to: "EUR",
+      status: "running",
+      rowsTotal: 30,
+      rowsRecomputed: 7,
+    });
+    expect(dataOf(await status(door, "export", activeId))).toMatchObject({
+      status: "running",
+      rowCount: null,
+      signedUrl: null,
+    });
+    const delimiter = door === "cli" ? "tab" : door === "mcp" ? "semicolon" : "comma";
+    const sep = delimiter === "comma" ? "," : delimiter === "tab" ? "\t" : ";";
+    const id = await start(door, { ids: [unknown, dinar, main, yen, main], delimiter });
+    const { job, signedUrl, iat, exp } = await finished(door, id);
+    const [row] = await db`select created_at from public.exports where id=${id}`;
+    expect(job).toEqual({
+      kind: "export",
+      status: "completed",
+      rowCount: 4,
+      expiresAt: new Date(Date.parse(String(row?.created_at)) + 604800000).toISOString(),
+    });
+    expect(exp - iat).toBe(86400);
+    const response = await fetch(signedUrl);
+    expect(response.ok).toBe(true);
+    const zip = unzipSync(await response.bytes());
+    const filename = `files/${receiptId}.pdf`;
+    expect(Object.keys(zip).sort()).toEqual([filename, "transactions.csv", "transactions.json"]);
+    expect(strFromU8(zip[filename] ?? new Uint8Array())).toBe(receipt);
+    const csv = strFromU8(zip["transactions.csv"] ?? new Uint8Array());
+    expect(csv.startsWith(header.replaceAll(",", sep) + "\r\n" + main)).toBe(true);
+    expect(csv).toContain(`"'@a,""b"";\tc\nline"`);
+    expect(csv).toContain(`'=Café Needle${sep}${sep}-1234${sep}-12.34${sep}GBP`);
+    expect(csv).toContain(
+      ["", "", "GBP", "", "", "", "", "", "", "", "", "needs_review"].join(sep),
+    );
+    expect(csv).toContain(["JPY", "", "", "", "", "", "", "", "", "excluded"].join(sep));
+    expect(rowsOf(zip)).toMatchObject([
+      {
+        id: main,
+        effective_date: "2026-10-30",
+        amount_minor: -1234,
+        amount: "-12.34",
+        currency: "GBP",
+        base_amount_minor: -1234,
+        base_amount: "-12.34",
+        base_currency: "GBP",
+        original_amount: "-2100",
+        raw_description: "=Café Needle",
+        category: "Groceries",
+        account_name: "Snapshot GBP",
+        tags: ["Travel"],
+        notes: '@a,"b";\tc\nline',
+        splits: expect.arrayContaining([
+          {
+            amount_minor: -34,
+            amount: "-0.34",
+            currency: "GBP",
+            category: null,
+            flow_type: null,
+            note: null,
+          },
+          {
+            amount_minor: -1200,
+            amount: "-12.00",
+            currency: "GBP",
+            category: null,
+            flow_type: null,
+            note: null,
+          },
+        ]),
+        attachments: expect.arrayContaining([
+          { path: filename, kind: "receipt" },
+          { path: null, kind: "receipt" },
+        ]),
+      },
+      {
+        id: yen,
+        status: "excluded",
+        currency: "JPY",
+        amount_minor: -567,
+        amount: "-567",
+        base_amount_minor: null,
+        base_amount: null,
+        base_currency: null,
+        fx_rate: null,
+        fx_rate_date: null,
+      },
+      { id: dinar, currency: "KWD", amount_minor: 1234, amount: "1.234" },
+      { id: unknown, status: "needs_review", amount_minor: null, amount: null, currency: "GBP" },
+    ]);
+  }
+}, 30000);
+
+test("[control:B09-S7-LINK] the signed link is fresh, capped on day seven and absent at expiry", async () => {
+  const id = await start("rest", { filter: { query: "Needle" } });
+  const first = await finished("rest", id);
+  expect(first.job.rowCount).toBe(1);
+  expect(rowsOf(unzipSync(await (await fetch(first.signedUrl)).bytes()))).toMatchObject([
+    { id: main },
+  ]);
+  await db`update public.exports set created_at=now()-interval '6 days 12 hours' where id=${id}`;
+  const last = await finished("rest", id);
+  expect(first.signedUrl === last.signedUrl).toBe(false);
+  expect(Math.abs(last.exp - Date.parse(last.job.expiresAt) / 1000)).toBeLessThan(2);
+  delete process.env.SUPABASE_SECRET_KEY;
+  try {
+    expect(await status("rest", "export", id)).toMatchObject({ ok: false, status: 503 });
+    await db`update public.exports set created_at=now()-interval '7 days' where id=${id}`;
+    expect(await status("rest", "export", id)).toEqual(await status("rest", "export", missingId));
+    for (const state of ["pending", "running", "failed"] as const) {
+      const stalled = await fixture(state);
+      expect(dataOf(await status("rest", "export", stalled))).toMatchObject({
+        status: state,
+        signedUrl: null,
+      });
+      await db`update public.exports set created_at=now()-interval '31 minutes' where id=${stalled}`;
+      expect(dataOf(await status("rest", "export", stalled))).toMatchObject({
+        status: "failed",
+        signedUrl: null,
+      });
+    }
+  } finally {
+    process.env.SUPABASE_SECRET_KEY = stack.SUPABASE_SECRET_KEY;
+  }
+});
+
+test("invalid and empty selections return the contract refusals without a row or an Activity", async () => {
+  const count =
+    () => db`select (select count(*) from public.exports where space_id=${spaceId}) as jobs,
+ (select count(*) from public.activities where space_id=${spaceId} and type='export_requested') as requests`;
+  const before = await count();
+  expect(await request("rest", { filter: { query: "no-match-72589" } })).toMatchObject({
+    status: 409,
+    refusal: { reason: "nothing_to_export" },
+  });
+  for (const input of [
+    {},
+    { ids: [] },
+    { filter: {}, ids: [main] },
+    { ids: Array.from({ length: 201 }, () => main) },
+    { filter: { limit: 1 } },
+  ]) {
+    expect(await request("rest", input)).toMatchObject({ status: 400 });
+  }
+  expect(await status("rest", "wrong", missingId)).toMatchObject({ status: 400 });
+  expect(await count()).toEqual(before);
+});
+
+test("[control:B09-S7-NOTICE] a committed request writes one audit and a replay cannot repeat either Activity", async () => {
+  const jobId = await start("trpc", { ids: [main] }, owner.jwt);
+  const payload = { jobId, kind: "transactions" };
+  const expiry = (await finished("trpc", jobId)).job.expiresAt;
+  const completed = { ...payload, signedUrlExpiresAt: expiry };
+  const actor = {
+    actorKind: "user",
+    actorId: owner.user.id,
+    spaceId,
+    door: "trpc",
+    correlationId: "four-doors",
+  } as const;
+  const audit = await emit(admin, actor, [
+    { event: "export.requested", keyParts: [jobId], payload, undo: null },
+  ]);
+  const notice = await emit(
+    stores.jobs,
+    { spaceId, actorKind: "system", door: "job", correlationId: "another-run" },
+    [{ event: "export.completed", keyParts: [jobId], payload: completed }],
+  );
+  expect([audit[0]?.written, notice[0]?.written]).toEqual([false, false]);
+  const rows =
+    await db`select type,band,priority,actor_kind,actor_id,door,payload,undo from public.activities where space_id=${spaceId} and payload->>'jobId'=${jobId} order by priority desc`;
+  expect([...rows]).toEqual([
+    {
+      type: "export_requested",
+      band: "audit",
+      priority: 4,
+      actor_kind: "user",
+      actor_id: owner.user.id,
+      door: "trpc",
+      payload,
+      undo: null,
+    },
+    {
+      type: "export_completed",
+      band: "notify",
+      priority: 2,
+      actor_kind: "system",
+      actor_id: null,
+      door: "job",
+      payload: completed,
+      undo: null,
+    },
+  ]);
+});
+
+test("[control:B09-S7-RUN] a running job replaces an incomplete zip, skips hidden rows and stops after completion", async () => {
+  const exportId = await fixture("running");
+  const key = crypto.randomUUID();
+  const app = createApp({
+    database,
+    router: appRouter,
+    env: { INTERNAL_API_KEY: key, SUPABASE_URL: stack.SUPABASE_URL },
+  });
+  const call = (headers: Record<string, string>) =>
+    app.request("/trpc/export.build", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ json: { exportId } }),
+    });
+  expect((await call({})).status).toBe(401);
+  await upload(zipPath(exportId), "interrupted", "application/zip");
+  let calls = 0;
+  const ctx = {
+    ...stores.jobContext("run_export"),
+    callApi: async (procedure: string, input: unknown) => {
+      calls++;
+      expect({ procedure, input }).toEqual({ procedure: "export.build", input: { exportId } });
+      const response = await call({ "x-internal-key": key });
+      expect(response.status).toBe(200);
+      const { result } = z
+        .object({ result: z.object({ data: z.object({ json: z.unknown() }) }) })
+        .parse(await response.json());
+      expect(result.data.json).toEqual({ rowCount: 1 });
+      return result.data.json;
+    },
+  };
+  expect(await run({ exportId }, ctx)).toEqual({ rowCount: 1 });
+  expect(rowsOf(unzipSync(await (await object(zipPath(exportId))).bytes()))).toMatchObject([
+    { id: main },
+  ]);
+  expect(await run({ exportId }, ctx)).toEqual({ rowCount: 1 });
+  expect(calls).toBe(1);
+});
+
+test("[control:B09-S7-FAIL] a throw, refused upload or cancellation ends the run without a notice or retry", async () => {
+  for (const reason of ["throw", "upload", "cancel"]) {
+    const exportId = await fixture("pending");
+    const abort = new AbortController();
+    let calls = 0;
+    const ctx = {
+      ...stores.jobContext("run_export"),
+      signal: abort.signal,
+      callApi: async (procedure: string, input: unknown) => {
+        calls++;
+        if (reason === "cancel") {
+          abort.abort();
+          return { rowCount: 1 };
+        }
+        if (reason === "throw") throw new Error("Procedure stopped");
+        process.env.SUPABASE_SECRET_KEY = "refused";
+        try {
+          return await callInline(database, procedure, input);
+        } finally {
+          process.env.SUPABASE_SECRET_KEY = stack.SUPABASE_SECRET_KEY;
+        }
+      },
+    };
+    await expect(run({ exportId }, ctx)).rejects.toThrow();
+    await expect(run({ exportId }, ctx)).rejects.toThrow("Export unavailable");
+    expect(calls).toBe(1);
+    const [row] =
+      await db`select status,row_count,completed_at from public.exports where id=${exportId}`;
+    expect(row).toEqual({ status: "failed", row_count: null, completed_at: null });
+    expect(
+      (
+        await db`select id from public.activities where space_id=${spaceId} and payload->>'jobId'=${exportId}`
+      ).length,
+    ).toBe(0);
+  }
+});
+
+test("production refuses an unavailable route before commit and reports a lost dispatch after commit", async () => {
+  const snapshot = () =>
+    db`select id,status from public.exports where space_id=${spaceId} order by created_at`;
+  const before = await snapshot();
+  const hooks = spyOn(jobDispatcherOf(database), "triggerAfterCommit");
+  try {
+    const disabled = createJobDispatcher({ database, env: { NODE_ENV: "production" } });
+    hooks.mockImplementation(disabled.triggerAfterCommit);
+    expect(await request("rest", { ids: [main] })).toMatchObject({ status: 503 });
+    expect(await snapshot()).toEqual(before);
+    const sent: unknown[] = [];
+    const lost = createJobDispatcher({
+      database,
+      env: { NODE_ENV: "production", TRIGGER_SECRET_KEY: "test" },
+      triggerSender: async (id, payload, options) => {
+        sent.push({ id, payload, key: options?.idempotencyKey });
+        throw new Error("Dispatch failed");
+      },
+    });
+    hooks.mockImplementation(lost.triggerAfterCommit);
+    expect(await request("rest", { ids: [main] })).toMatchObject({ status: 503 });
+    const after = await snapshot();
+    expect(after.length).toBe(before.length + 1);
+    const row = after.at(-1);
+    expect(row?.status).toBe("pending");
+    expect(sent).toEqual([
+      {
+        id: "ledger.export",
+        payload: { exportId: row?.id },
+        key: `ledger.export:${row?.id}:transactions`,
+      },
+    ]);
+  } finally {
+    hooks.mockRestore();
+  }
+});
+
+test("a filter with 50,001 visible rows stops before creating an export", async () => {
+  const person = await doors.mintPerson("export-ceiling", home);
+  try {
+    const account = await mintAccount(admin, person.spaceId, "GBP");
+    await db`insert into public.transactions(space_id,account_id,booked_date,currency,amount_minor,status)
+ select ${person.spaceId},${account},date '2026-10-30','GBP',-i,'posted' from generate_series(1,50001) i`;
+    expect(await request("rest", { filter: {} }, person.jwt)).toMatchObject({
+      status: 409,
+      refusal: { reason: "selection_too_large" },
+    });
+    expect((await db`select id from public.exports where space_id=${person.spaceId}`).length).toBe(
+      0,
+    );
+  } finally {
+    await person.user.drop();
+  }
+}, 120000);

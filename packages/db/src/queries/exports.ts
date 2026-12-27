@@ -81,17 +81,13 @@ export async function completeExport(db: Db, spaceId: string, id: string, rowCou
   return row;
 }
 
+const selectedIds = (ids: string[]) => sql`any(${sql.param(ids, jobs.transactionIds)}::uuid[])`;
+
 export async function visibleExportIds(db: Db, spaceId: string, ids: string[]) {
   const rows = await db
     .select({ id: tx.id })
     .from(tx)
-    .where(
-      and(
-        eq(tx.spaceId, spaceId),
-        visibleTransactionsWhere(),
-        sql`${tx.id} = any(${sql.param(ids, jobs.transactionIds)}::uuid[])`,
-      ),
-    )
+    .where(and(eq(tx.spaceId, spaceId), visibleTransactionsWhere(), eq(tx.id, selectedIds(ids))))
     .orderBy(desc(tx.effectiveDate), desc(tx.id));
   return rows.map((row) => row.id);
 }
@@ -135,13 +131,17 @@ export async function exportBatch(db: Db, spaceId: string, ids: string[]) {
       synthetic: tx.synthetic,
     })
     .from(tx)
+    .innerJoin(
+      sql`unnest(${sql.param(ids, jobs.transactionIds)}::uuid[]) as selected(id)`,
+      eq(tx.id, sql`selected.id`),
+    )
     .innerJoin(accounts, and(eq(accounts.id, tx.accountId), eq(accounts.spaceId, tx.spaceId)))
-    .where(and(eq(tx.spaceId, spaceId), inArray(tx.id, ids), visibleTransactionsWhere()))
+    .where(and(eq(tx.spaceId, spaceId), visibleTransactionsWhere()))
     .orderBy(desc(tx.effectiveDate), desc(tx.id));
   const parts = await db
     .select()
     .from(splits)
-    .where(and(eq(splits.spaceId, spaceId), inArray(splits.transactionId, ids)))
+    .where(and(eq(splits.spaceId, spaceId), eq(splits.transactionId, selectedIds(ids))))
     .orderBy(asc(splits.id));
   const labels = await db
     .select({ transactionId: transactionTags.transactionId, name: tags.name })
@@ -150,7 +150,12 @@ export async function exportBatch(db: Db, spaceId: string, ids: string[]) {
       tags,
       and(eq(tags.id, transactionTags.tagId), eq(tags.spaceId, transactionTags.spaceId)),
     )
-    .where(and(eq(transactionTags.spaceId, spaceId), inArray(transactionTags.transactionId, ids)))
+    .where(
+      and(
+        eq(transactionTags.spaceId, spaceId),
+        eq(transactionTags.transactionId, selectedIds(ids)),
+      ),
+    )
     .orderBy(asc(tags.name), asc(tags.id));
   const files = await db
     .select({
@@ -160,7 +165,7 @@ export async function exportBatch(db: Db, spaceId: string, ids: string[]) {
       kind: attachments.kind,
     })
     .from(attachments)
-    .where(and(eq(attachments.spaceId, spaceId), inArray(attachments.transactionId, ids)))
+    .where(and(eq(attachments.spaceId, spaceId), eq(attachments.transactionId, selectedIds(ids))))
     .orderBy(asc(attachments.id));
   const splitRows = byTransaction(parts);
   const tagRows = byTransaction(labels);
