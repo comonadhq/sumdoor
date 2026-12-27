@@ -3,9 +3,19 @@
 import { Button } from "@sumdoor/ui/components/button";
 import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
+import type { RowSelectionState } from "@tanstack/react-table";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
-import { useCallback, useRef } from "react";
+import {
+  type Dispatch,
+  type ReactNode,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
 import {
@@ -22,11 +32,23 @@ import type { TableColumnSettings } from "../../lib/table-settings";
 import { calendarDate } from "../accounts/history-start";
 import { LoadFailed } from "../accounts/load-failed";
 import { useMoneyFormat } from "../accounts/use-money-format";
+import {
+  BulkErrorBanner,
+  type BulkRequestOrigin,
+  type BulkRequests,
+  type DetachedBulkAlert,
+  reconcileDetachedBulkAlert,
+} from "./bulk-bar";
 import type { TransactionsRead } from "./door-types";
 import { EMPTY_KEYS, rowsAt, TRANSACTION_PLACES, type TransactionPlaceRow } from "./registry";
 import { SearchFilter, type SetTransactionsParams } from "./search-filter";
 import { type PeriodBounds, TableShortcutsFooter, useTransactionsShortcuts } from "./shortcuts";
-import { TransactionsTable } from "./transactions-table";
+import {
+  clearedSelection,
+  reconcileSelectionState,
+  type ScopedSelectionState,
+  TransactionsTable,
+} from "./transactions-table";
 import { useTransactions } from "./use-transactions";
 
 type Partial = Extract<TransactionsRead, { state: "partial" }>;
@@ -108,11 +130,27 @@ export function NoMatchTransactions({ onClearFilters }: { readonly onClearFilter
   );
 }
 
+function withDetachedBanner(banner: ReactNode, content: ReactNode) {
+  if (banner === null) return content;
+  return (
+    <div className="space-y-4">
+      {banner}
+      {content}
+    </div>
+  );
+}
+
 function TransactionsList({
   params,
   query,
   initialSettings,
   places,
+  selectionState,
+  onSelectionStateChange,
+  detachedAlert,
+  onDismissAlert,
+  bulkRequests,
+  fallbackFocusRef,
   onUpdate,
   onClearFilters,
 }: {
@@ -120,6 +158,12 @@ function TransactionsList({
   readonly query: TransactionsQuery;
   readonly initialSettings: TableColumnSettings;
   readonly places: readonly TransactionPlaceRow[];
+  readonly selectionState: ScopedSelectionState;
+  readonly onSelectionStateChange: Dispatch<SetStateAction<ScopedSelectionState>>;
+  readonly detachedAlert: DetachedBulkAlert | null;
+  readonly onDismissAlert: () => void;
+  readonly bulkRequests: BulkRequests;
+  readonly fallbackFocusRef: RefObject<HTMLElement | null>;
   readonly onUpdate: SetTransactionsParams;
   readonly onClearFilters: () => void;
 }) {
@@ -134,6 +178,11 @@ function TransactionsList({
   const pages = list.data?.pages ?? [];
   const rows = pages.flatMap((page) => (page.state === "empty" ? [] : page.data.items));
   const newestRowDate = rows[0]?.effectiveDate ?? null;
+
+  const detachedBanner =
+    detachedAlert === null ? null : (
+      <BulkErrorBanner message={detachedAlert.message} onDismiss={onDismissAlert} />
+    );
 
   const onStepPeriod = useCallback(
     (next: PeriodBounds) => {
@@ -155,12 +204,13 @@ function TransactionsList({
   });
 
   if (queries.some(({ isLoadingError }) => isLoadingError)) {
-    return (
+    return withDetachedBanner(
+      detachedBanner,
       <LoadFailed
         message={t("ledger.transactions.loadError")}
         queries={queries}
         onRetry={() => void Promise.all(queries.map(({ refetch }) => refetch()))}
-      />
+      />,
     );
   }
 
@@ -169,7 +219,7 @@ function TransactionsList({
   const isUpdating = list.isPlaceholderData && list.isFetching;
 
   if (!isLoading && rows.length === 0 && partial === undefined && !isFiltered(query, searchText)) {
-    return <NoTransactions places={places} />;
+    return withDetachedBanner(detachedBanner, <NoTransactions places={places} />);
   }
   return (
     <div className="space-y-4">
@@ -189,6 +239,7 @@ function TransactionsList({
       {partial === undefined || format === null ? null : (
         <PartialBanner read={partial} locale={format.locale} />
       )}
+      {detachedBanner}
       {!isLoading && rows.length === 0 ? (
         <NoMatchTransactions onClearFilters={handleClearFilters} />
       ) : (
@@ -199,6 +250,11 @@ function TransactionsList({
           loading={isLoading}
           initialSettings={initialSettings}
           places={places}
+          selectionDisabled={list.isPlaceholderData}
+          selectionState={selectionState}
+          onSelectionStateChange={onSelectionStateChange}
+          bulkRequests={bulkRequests}
+          fallbackFocusRef={fallbackFocusRef}
           onNearEnd={() => {
             if (
               !list.isPlaceholderData &&
@@ -226,19 +282,115 @@ function TransactionsList({
   );
 }
 
+export function useBulkRequests(
+  setSelectionState: Dispatch<SetStateAction<ScopedSelectionState>>,
+  setDetachedAlert: Dispatch<SetStateAction<DetachedBulkAlert | null>>,
+): {
+  readonly bulkRequests: BulkRequests;
+  readonly dismissBulkAlert: () => void;
+  readonly changeSelection: Dispatch<SetStateAction<ScopedSelectionState>>;
+} {
+  const latestBulkRequestIdRef = useRef(0);
+
+  const beginBulkRequest = useCallback((): number => {
+    latestBulkRequestIdRef.current += 1;
+    setDetachedAlert(null);
+    return latestBulkRequestIdRef.current;
+  }, [setDetachedAlert]);
+
+  const isLatestBulkRequest = useCallback(
+    (requestId: number): boolean => requestId === latestBulkRequestIdRef.current,
+    [],
+  );
+
+  const settleBulkSuccess = useCallback(
+    (requestId: number, { scopeKey, userSelectionGeneration }: BulkRequestOrigin) => {
+      if (!isLatestBulkRequest(requestId)) return;
+      setSelectionState((current) =>
+        current.scope === scopeKey && current.userSelectionGeneration === userSelectionGeneration
+          ? clearedSelection(current)
+          : current,
+      );
+    },
+    [isLatestBulkRequest, setSelectionState],
+  );
+
+  const settleBulkWarning = useCallback(
+    (requestId: number, alert: DetachedBulkAlert) => {
+      if (isLatestBulkRequest(requestId)) setDetachedAlert(alert);
+    },
+    [isLatestBulkRequest, setDetachedAlert],
+  );
+
+  const dismissBulkAlert = useCallback(() => {
+    latestBulkRequestIdRef.current += 1;
+    setDetachedAlert(null);
+  }, [setDetachedAlert]);
+
+  const changeSelection = useCallback(
+    (next: SetStateAction<ScopedSelectionState>) => {
+      dismissBulkAlert();
+      setSelectionState(next);
+    },
+    [dismissBulkAlert, setSelectionState],
+  );
+
+  const bulkRequests = useMemo<BulkRequests>(
+    () => ({ beginBulkRequest, isLatestBulkRequest, settleBulkSuccess, settleBulkWarning }),
+    [beginBulkRequest, isLatestBulkRequest, settleBulkSuccess, settleBulkWarning],
+  );
+  return { bulkRequests, dismissBulkAlert, changeSelection };
+}
+
 export function TransactionsView({
   initialSettings,
   places = TRANSACTION_PLACES,
+  initialSelection,
+  initialBulkAlert,
 }: {
   readonly initialSettings: TableColumnSettings;
   readonly places?: readonly TransactionPlaceRow[];
+  readonly initialSelection?: RowSelectionState;
+  readonly initialBulkAlert?: string;
 }) {
   const t = useTranslations();
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
   const [params, setParams] = useQueryStates(TRANSACTIONS_PARAMS);
   const query = transactionsQuery(params);
+  const searchText = searchTextOf(params);
   const views = rowsAt("view", places);
   const chosen = views.find(({ id }) => id === params.view);
   const View = chosen?.component;
+  const scopeKey = JSON.stringify([query, searchText, chosen?.id ?? LIST_VIEW]);
+
+  const [selectionState, setSelectionState] = useState<ScopedSelectionState>(() => ({
+    scope: scopeKey,
+    selection: initialSelection ?? {},
+    userSelectionGeneration: 0,
+  }));
+  const activeSelection = reconcileSelectionState(selectionState, scopeKey);
+  if (activeSelection !== selectionState) {
+    setSelectionState(activeSelection);
+  }
+
+  const [detachedAlert, setDetachedAlert] = useState<DetachedBulkAlert | null>(() =>
+    initialBulkAlert === undefined
+      ? null
+      : { scopeKey, userSelectionGeneration: 0, message: initialBulkAlert },
+  );
+  const activeDetachedAlert = reconcileDetachedBulkAlert(
+    detachedAlert,
+    scopeKey,
+    activeSelection.userSelectionGeneration,
+  );
+  if (activeDetachedAlert !== detachedAlert) {
+    setDetachedAlert(activeDetachedAlert);
+  }
+  const { bulkRequests, dismissBulkAlert, changeSelection } = useBulkRequests(
+    setSelectionState,
+    setDetachedAlert,
+  );
+
   const onUpdate = useCallback<SetTransactionsParams>(
     (patch, options) => {
       void setParams(patch, { history: options?.history ?? "push" });
@@ -251,7 +403,14 @@ export function TransactionsView({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold tracking-tight">{t("shell.nav.transactions")}</h1>
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        data-slot="transactions-heading"
+        className="text-xl font-semibold tracking-tight outline-none focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t("shell.nav.transactions")}
+      </h1>
       {views.length === 0 ? null : (
         <nav aria-label={t("ledger.transactions.views")} className="flex flex-wrap gap-2">
           {[{ id: LIST_VIEW, titleKey: "shell.nav.transactions" as const }, ...views].map(
@@ -276,6 +435,12 @@ export function TransactionsView({
           query={query}
           initialSettings={initialSettings}
           places={places}
+          selectionState={activeSelection}
+          onSelectionStateChange={changeSelection}
+          detachedAlert={activeDetachedAlert}
+          onDismissAlert={dismissBulkAlert}
+          bulkRequests={bulkRequests}
+          fallbackFocusRef={headingRef}
           onUpdate={onUpdate}
           onClearFilters={onClearFilters}
         />

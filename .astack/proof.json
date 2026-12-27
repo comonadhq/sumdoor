@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 enforce the owners of tables and queries in API services (#551)",
-  "base": "20551e23b631233f0b76fc56af386fa69a7209cc",
+  "base": "fec98fe7ffee74cb152c4c303eb1982ceb9b440e",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -338,7 +338,9 @@
     ],
     "omitted": [
       "Inventory tests cover table and query ownership.",
-      "S551-LOADERS checks CommonJS module.require calls, local bindings, indirect loaders and reads of import.meta across JavaScript and TypeScript services.",
+      "S551-LOADERS checks CommonJS module.require calls, indirect loaders and reads of import.meta across JavaScript and TypeScript services.",
+      "S551-LOADERS distinguishes local bindings from top-level var declarations and conditional functions that can leave loader names intact.",
+      "S551-LOADERS rejects reads of the CommonJS wrapper arguments through top-level code and arrows. Functions and methods retain their own arguments.",
       "S551-ASSIGNMENTS checks compound reads and assignments to external bindings.",
       "S551-SCOPES checks which names are visible in generic constraints, defaults, signatures and function bodies.",
       "S551-PATHS checks query strings, fragments, file URLs and symbolic links to source files and directories.",

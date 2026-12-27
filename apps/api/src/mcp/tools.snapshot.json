@@ -1057,6 +1057,131 @@
     "operationId": "transactions.search"
   },
   {
+    "name": "transactions_update_bulk",
+    "title": "Update Transactions in bulk",
+    "description": "Updates Category and Tags on 1 to 200 Transactions of the Space in one transaction. Prefer it when applying the same Category or Tag change to several rows at once. Pass categoryId (or null to clear) and/or addTags and removeTags by Tag name; missing Tag names in addTags are created in the same transaction. Only the fields given change, category_id joins locked_fields, and each row's flow_type is re-derived unless flow_type_override is set or flow_type is locked. On a split row, its Splits and their Flow types stay unchanged. Fails all-or-nothing if any id is missing or hidden, or if categoryId is unknown.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          }
+        },
+        "categoryId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "addTags": {
+          "minItems": 1,
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "removeTags": {
+          "minItems": 1,
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["ids"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "transactions.updateBulk"
+  },
+  {
+    "name": "transactions_exclude",
+    "title": "Exclude or restore Transactions",
+    "description": "Marks 1 to 200 posted Transactions as excluded (excluded: true) or restores excluded Transactions to posted (excluded: false) in one transaction. Prefer it over transactions_delete when leaving out rows fed by a bank connection or keeping a row visible under its status. Fails all-or-nothing with not_posted if any row is not posted when excluded is true, or with not_excluded if any row is not excluded when excluded is false. Locks status, leaves removed_at null, and triggers a balance snapshot after commit.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          }
+        },
+        "excluded": {
+          "type": "boolean"
+        }
+      },
+      "required": ["ids", "excluded"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "transactions.exclude"
+  },
+  {
+    "name": "transactions_delete",
+    "title": "Remove Transactions",
+    "description": "Soft-removes 1 to 200 manual or imported Transactions by setting removed_at and locking removed_at. The first call removes nothing and returns the effect sentence with a confirmToken; call again with the confirmToken to apply. Refuses any row fed by a Provider (provider_txn_id) or marked synthetic with 409 not_removable before minting a token, all-or-nothing; use transactions_exclude for those rows. Removed rows leave every list, search and report and trigger a balance snapshot after commit.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          }
+        },
+        "confirmToken": {
+          "type": "string",
+          "description": "Signed confirmation token returned by a prior call to this tool."
+        }
+      },
+      "required": ["ids"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    },
+    "confirm": true,
+    "scope": "transactions.write",
+    "operationId": "transactions.delete"
+  },
+  {
     "name": "tags_list",
     "title": "List the Tags",
     "description": "Lists the Tags of the Space in case-insensitive name order, returning ready with each Tag's id and name, or empty when no Tag matches. Prefer it to look up tagId values before filtering transactions_list or transactions_search. Pass search to match a case-insensitive substring of the Tag name, limit (1 to 500) to cap the batch size, and afterId set to the last returned Tag id to resume after it when a large list truncates at the MCP response-size cap.",
