@@ -1,0 +1,328 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { CLI_COMMANDS, EXIT_CODES, runCli, writeCliConfig } from "@sumdoor/cli";
+import type { Database } from "@sumdoor/db";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { CONFIRM_TOKEN_HEADER } from "../api/confirm";
+import { buildRegistry, type Door, toolNameOf } from "../api/registry";
+import { createApp } from "../app";
+import type { LadderRouter } from "../trpc/init";
+import { appRouter } from "../trpc/routers/_app";
+import {
+  asServiceRole,
+  type MintedUser,
+  mintUser,
+  serveJwks,
+  spaceIdOf,
+  type TestJwks,
+} from "./harness";
+
+const API_URL = "https://api.sumdoor.com";
+const REQUEST_ID = "four-doors";
+const ENCRYPTION_KEY = "four-doors-encryption-key-0123456789abcdef";
+
+export const DOORS = ["trpc", "rest", "mcp", "cli"] as const;
+export type DoorName = (typeof DOORS)[number];
+
+const REFUSAL = z.object({
+  code: z.string(),
+  reason: z.string().optional(),
+  requiredScope: z.string().optional(),
+});
+
+export type Refusal = z.output<typeof REFUSAL>;
+
+export type Answer =
+  | { readonly ok: true; readonly data: unknown }
+  | {
+      readonly ok: false;
+      readonly refusal: Refusal;
+      readonly text: string;
+      readonly status?: number;
+      readonly confirmToken?: string | undefined;
+    };
+
+type Input = Readonly<Record<string, unknown>>;
+
+type Call = {
+  readonly bearer: string;
+  readonly procedure: string;
+  readonly input?: Input | undefined;
+  readonly requestId?: string | undefined;
+  readonly confirmToken?: string | undefined;
+};
+
+export type Person = {
+  readonly user: MintedUser;
+  readonly spaceId: string;
+  readonly jwt: string;
+};
+
+export type Home = { readonly homeCountry: string; readonly baseCurrency: string };
+
+export type FourDoors = {
+  readonly call: (door: DoorName, call: Call) => Promise<Answer>;
+  readonly confirmed: (door: DoorName, call: Call) => Promise<Answer>;
+  readonly cli: (
+    bearer: string,
+    argv: readonly string[],
+  ) => Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>;
+  readonly mintPerson: (label: string, home: Home | null) => Promise<Person>;
+  readonly mintKey: (person: Person, scopes: readonly string[]) => Promise<string>;
+  readonly close: () => Promise<void>;
+};
+
+const TRPC_OK = z.object({ result: z.object({ data: z.object({ json: z.unknown() }) }) });
+const TRPC_REFUSED = z.object({
+  error: z.object({
+    json: z.object({ data: REFUSAL.extend({ confirmToken: z.string().optional() }) }),
+  }),
+});
+const CONFIRMATION = z.object({
+  confirmationRequired: z.literal(true),
+  code: z.string(),
+  effect: z.string(),
+  confirmToken: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+const MINTED_KEY = z.object({ secret: z.string() });
+const TOOL_ANSWER = z.object({
+  result: z.object({
+    isError: z.boolean().optional(),
+    content: z.tuple([z.object({ text: z.string() })]),
+  }),
+});
+
+const MCP_META = {
+  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+  "io.modelcontextprotocol/clientInfo": { name: "four-doors", version: "1.0.0" },
+  "io.modelcontextprotocol/clientCapabilities": {},
+};
+
+const refusedWith = (text: string) => ({
+  ok: false as const,
+  refusal: REFUSAL.parse(JSON.parse(text)),
+  text,
+});
+
+export function dataOf(answer: Answer): unknown {
+  if (!answer.ok) throw new Error(`the Door refused: ${answer.text}`);
+  return answer.data;
+}
+
+export function refusalOf(answer: Answer): Refusal {
+  if (answer.ok) throw new Error(`the Door answered: ${JSON.stringify(answer.data)}`);
+  return answer.refusal;
+}
+
+export async function openFourDoors(
+  database: Database,
+  router: LadderRouter = appRouter,
+): Promise<FourDoors> {
+  const jwks: TestJwks = await serveJwks();
+  const app = createApp({
+    database,
+    env: {
+      SUPABASE_URL: jwks.supabaseUrl,
+      SUMDOOR_API_URL: API_URL,
+      SUMDOOR_ENCRYPTION_KEY: ENCRYPTION_KEY,
+    },
+    router,
+    onToolCalled: () => {},
+  });
+  const doors = new Map(buildRegistry(router).map((door) => [door.path, door]));
+  const configDir = mkdtempSync(join(tmpdir(), "sumdoor-four-doors-"));
+
+  function doorOf(procedure: string): Door {
+    const door = doors.get(procedure);
+    if (door === undefined) throw new Error(`${procedure} is no Door`);
+    return door;
+  }
+
+  const headersOf = ({ bearer, requestId = REQUEST_ID }: Call) => ({
+    authorization: `Bearer ${bearer}`,
+    "content-type": "application/json",
+    "x-request-id": requestId,
+  });
+
+  async function onTrpc(call: Call): Promise<Answer> {
+    const { confirmToken } = call;
+    const json = JSON.stringify({
+      json: confirmToken === undefined ? call.input : { ...call.input, confirmToken },
+    });
+    const isQuery = doors.get(call.procedure)?.type === "query";
+    const res = await app.request(
+      `/trpc/${call.procedure}${isQuery ? `?input=${encodeURIComponent(json)}` : ""}`,
+      { method: isQuery ? "GET" : "POST", headers: headersOf(call), body: isQuery ? null : json },
+    );
+    const text = await res.text();
+    if (res.ok) return { ok: true, data: TRPC_OK.parse(JSON.parse(text)).result.data.json };
+    const { confirmToken: minted, ...refusal } = TRPC_REFUSED.parse(JSON.parse(text)).error.json
+      .data;
+    return { ok: false, refusal, text, status: res.status, confirmToken: minted };
+  }
+
+  async function onRest(call: Call): Promise<Answer> {
+    const { rest } = doorOf(call.procedure);
+    const { id, ...others } = call.input ?? {};
+    const isAddressed = rest.path.includes("{id}");
+    const query =
+      rest.method === "GET" && !isAddressed
+        ? new URLSearchParams(
+            Object.entries(others).map(([field, value]): [string, string] => [
+              field,
+              String(value),
+            ]),
+          ).toString()
+        : "";
+    const res = await app.request(`/v1${rest.path.replace("{id}", String(id))}?${query}`, {
+      method: rest.method,
+      headers: {
+        ...headersOf(call),
+        ...(call.confirmToken === undefined ? {} : { [CONFIRM_TOKEN_HEADER]: call.confirmToken }),
+      },
+      body: rest.method === "GET" ? null : JSON.stringify(isAddressed ? others : call.input),
+    });
+    const text = await res.text();
+    if (res.ok) return { ok: true, data: JSON.parse(text) };
+    const confirmToken = res.headers.get(CONFIRM_TOKEN_HEADER) ?? undefined;
+    return { ...refusedWith(text), status: res.status, confirmToken };
+  }
+
+  async function onMcp(call: Call): Promise<Answer> {
+    const name = toolNameOf(call.procedure);
+    const res = await app.request("/mcp", {
+      method: "POST",
+      headers: {
+        ...headersOf(call),
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": name,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name,
+          arguments: { ...call.input, confirmToken: call.confirmToken },
+          _meta: MCP_META,
+        },
+      }),
+    });
+    const text = await res.text();
+    if (!res.ok) return refusedWith(text);
+    const { result } = TOOL_ANSWER.parse(JSON.parse(text));
+    const [content] = result.content;
+    if (result.isError === true) return refusedWith(content.text);
+    const data: unknown = JSON.parse(content.text);
+    const asked = CONFIRMATION.safeParse(data);
+    if (!asked.success) return { ok: true, data };
+    const { code, effect: reason, confirmToken } = asked.data;
+    return { ok: false, refusal: { code, reason }, text: content.text, confirmToken };
+  }
+
+  async function runCommand(bearer: string, argv: readonly string[], stdin = "") {
+    const configPath = join(configDir, `${crypto.randomUUID()}.json`);
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: { default: { apiUrl: API_URL, authKind: "api_key", apiKey: bearer } },
+    });
+    const refused: string[] = [];
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const exitCode = await runCli(["node", "sumdoor", ...argv], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
+      isTTY: false,
+      readStdin: async () => stdin,
+      stdout: (text) => stdout.push(text),
+      stderr: (text) => stderr.push(text),
+      fetch: async (input, init) => {
+        const res = await app.request(String(input), init);
+        if (!res.ok) refused.push(await res.clone().text());
+        return res;
+      },
+    });
+    return { exitCode, stdout: stdout.join(""), stderr: stderr.join(""), refused };
+  }
+
+  async function onCli(call: Call, flags: readonly string[] = []): Promise<Answer> {
+    const entry = CLI_COMMANDS.find(({ operationId }) => operationId === call.procedure);
+    if (entry === undefined) throw new Error(`${call.procedure} has no CLI command`);
+    const stdin = call.input === undefined ? [] : ["--stdin"];
+    const ran = await runCommand(
+      call.bearer,
+      ["--json", ...flags, ...stdin, ...entry.command.split(" ")],
+      JSON.stringify(call.input),
+    );
+    if (ran.exitCode === EXIT_CODES.OK) return { ok: true, data: JSON.parse(ran.stdout) };
+    const [text] = ran.refused;
+    if (text === undefined) throw new Error(`the CLI sent no request: ${ran.stderr}`);
+    return refusedWith(text);
+  }
+
+  const callOn = {
+    trpc: onTrpc,
+    rest: onRest,
+    mcp: onMcp,
+    cli: (call: Call) => onCli(call),
+  } as const satisfies Record<DoorName, (call: Call) => Promise<Answer>>;
+
+  async function confirmed(door: DoorName, call: Call): Promise<Answer> {
+    if (door === "cli") return onCli(call, ["--yes"]);
+    const first = await callOn[door](call);
+    if (first.ok || first.confirmToken === undefined) return first;
+    return callOn[door]({ ...call, confirmToken: first.confirmToken });
+  }
+
+  return {
+    call: (door, call) => callOn[door](call),
+    confirmed,
+    cli: (bearer, argv) => runCommand(bearer, argv),
+    mintPerson: async (label, home) => {
+      const user = await mintUser(`${label}-${crypto.randomUUID()}@sumdoor.localhost`);
+      const person = {
+        user,
+        spaceId: await spaceIdOf(database, user.id),
+        jwt: await jwks.sign(user.id, "aal2"),
+      };
+      if (home !== null) {
+        dataOf(
+          await onTrpc({
+            bearer: person.jwt,
+            procedure: "profile.update",
+            input: home,
+          }),
+        );
+      }
+      return person;
+    },
+    mintKey: async ({ jwt }, scopes) =>
+      MINTED_KEY.parse(
+        dataOf(
+          await onTrpc({
+            bearer: jwt,
+            procedure: "developer.apiKeys.create",
+            input: { name: "four-doors", scopes },
+          }),
+        ),
+      ).secret,
+    close: async () => {
+      rmSync(configDir, { recursive: true, force: true });
+      await jwks.stop();
+    },
+  };
+}
+
+export async function categoryRowsOf(database: Database, spaceId: string) {
+  const rows = await asServiceRole(
+    database,
+    sql`select to_jsonb(c) as row from public.categories c where space_id = ${spaceId} order by id`,
+  );
+  return rows.map(({ row }) => row);
+}

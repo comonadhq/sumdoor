@@ -4,6 +4,7 @@ import {
   ArrowLeftRightIcon,
   CalendarIcon,
   CreditCardIcon,
+  FolderTreeIcon,
   GitForkIcon,
   HomeIcon,
   InboxIcon,
@@ -49,6 +50,8 @@ function NavIcon({ name }: { readonly name: NavIconName }) {
       return <WalletIcon size="nav" aria-hidden="true" />;
     case "inbox":
       return <InboxIcon size="nav" aria-hidden="true" />;
+    case "categories":
+      return <FolderTreeIcon size="nav" aria-hidden="true" />;
     case "settings":
       return <SettingsIcon size="nav" aria-hidden="true" />;
   }

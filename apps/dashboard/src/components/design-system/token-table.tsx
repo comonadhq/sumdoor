@@ -59,7 +59,7 @@ export function TokenTable({ rows }: { readonly rows: readonly TokenGalleryRow[]
               {GROUP_HEADING[group]} ({items.length})
             </h3>
             <div className="border border-border">
-              <Table>
+              <Table containerLabel={`${GROUP_HEADING[group]} (${items.length})`}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Token</TableHead>

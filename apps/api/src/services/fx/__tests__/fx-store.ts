@@ -14,7 +14,7 @@ export type FxStore = {
 
 export type FxStores = {
   readonly withRolledBack: (run: (tx: Transaction) => Promise<void>) => Promise<void>;
-  readonly withEmptyStore: (
+  readonly withStore: (
     role: "sumdoor_jobs" | "sumdoor_service",
     run: (store: FxStore) => Promise<void>,
   ) => Promise<void>;
@@ -41,9 +41,8 @@ export function openFxStores(): FxStores {
 
   return {
     withRolledBack,
-    withEmptyStore: (role, run) =>
+    withStore: (role, run) =>
       withRolledBack(async (tx) => {
-        await tx.execute(sql`delete from public.fx_rates`);
         const logs: JobLogEntry[] = [];
         const refuse = async () => {
           throw new Error("fx.daily calls no internal procedure and starts no task");
@@ -54,7 +53,9 @@ export function openFxStores(): FxStores {
             withTransaction: (work) =>
               tx.transaction(async (nested) => {
                 await nested.execute(sql`select set_config('role', ${role}, true)`);
-                const result = await work(nested);
+                const result = await work(nested, () => {
+                  throw new Error("fx.daily belongs to no Space and records no event (DS-100)");
+                });
                 await nested.execute(sql`reset role`);
                 return result;
               }),

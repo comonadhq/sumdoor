@@ -2,14 +2,20 @@ import type { Database } from "@sumdoor/db";
 import { callTRPCProcedure } from "@trpc/server";
 import { Hono } from "hono";
 
+import { CONFIRM_TOKEN_HEADER, joinConfirmToken } from "../api/confirm";
 import { refusal } from "../api/errors";
 import { PATH_PARAM } from "../api/meta";
 import type { Door } from "../api/registry";
 import { type RestInput, restInput, type RestParts } from "../api/translate";
-import { createContext } from "../trpc/context";
+import { createContext, type EntryDoor } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
 import type { AuthVariables } from "./middleware/auth";
 import { scopeRequired } from "./middleware/scope";
+
+const CLI_DOOR = "cli";
+
+const entryDoorOf = (header: string | undefined): EntryDoor =>
+  header === CLI_DOOR ? CLI_DOOR : "rest";
 
 const honoPathOf = (path: string) => path.replace(PATH_PARAM, ":$1");
 
@@ -41,6 +47,7 @@ export function v1Routes(deps: {
   readonly database: Database;
   readonly router: LadderRouter;
   readonly doors: readonly Door[];
+  readonly encryptionKey?: string | undefined;
   readonly serverUrl?: string;
 }) {
   const v1 = new Hono<{ Variables: AuthVariables }>();
@@ -62,6 +69,10 @@ export function v1Routes(deps: {
           );
           return c.json(body, status);
         }
+        const input =
+          door.mcp?.confirm === true
+            ? joinConfirmToken(parsed.input, c.req.header(CONFIRM_TOKEN_HEADER))
+            : parsed.input;
         const output = await callTRPCProcedure({
           router: deps.router,
           path: door.path,
@@ -69,11 +80,13 @@ export function v1Routes(deps: {
           ctx: createContext({
             database: deps.database,
             requestId,
+            entryDoor: entryDoorOf(c.req.header("sumdoor-door")),
             principal: c.get("principal"),
             request: c.req.raw,
             internalApiKey: undefined,
+            encryptionKey: deps.encryptionKey,
           }),
-          getRawInput: async () => parsed.input,
+          getRawInput: async () => input,
           signal: c.req.raw.signal,
           batchIndex: 0,
         });

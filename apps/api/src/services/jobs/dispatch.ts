@@ -215,6 +215,7 @@ export function createJobDispatcher<
         );
       }
       const runId = `inline_${randomUUID()}`;
+      const correlationId = key === undefined ? runId : `inline:${key}`;
       const signal = new AbortController().signal;
       const followOn = (childId: string, childPayload: unknown, childOpts?: TriggerOptions) =>
         dispatchNow(childId, childPayload, childOpts);
@@ -226,6 +227,7 @@ export function createJobDispatcher<
           output = await runInlineAmbientBody(
             {
               database: deps.database,
+              correlationId,
               callApi,
               log: logger,
               signal,
@@ -238,6 +240,7 @@ export function createJobDispatcher<
         case "explicit": {
           const ctx = createInlineExplicitContext({
             database: deps.database,
+            correlationId,
             callApi,
             log: logger,
             signal,

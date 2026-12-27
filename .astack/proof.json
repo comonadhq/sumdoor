@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "change": "B12/S1 FX rates history, per-currency backfill and carry, the rate read and the seeded rates, over the merged T31 clock",
-  "base": "44c9394154fbf903c610b4574bfc3b03167efde4",
+  "change": "B12/S1 FX rate history, backfill per currency, carry-forward, rate lookup and seed data",
+  "base": "6fd1e12b32e2e95a73ceb5ad915f2d327460b2d2",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -189,149 +189,19 @@
       "modelRefs": ["LoadReachesEachCurrency", "WholeHistoryHasNoGap", "NoRateAfterItsDay"]
     },
     {
-      "path": "formal/t31-today-clock/*",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/api/src/api/today.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/api/src/api/today.test.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/api/turbo.json",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": ".env.example",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "packages/supabase/package.json",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "packages/supabase/src/index.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
+      "path": "formal/t31-today-clock/spec-drift.json",
       "obligation": "B12-S1-RUN-DAY",
       "modelRefs": ["NoRateAfterItsDay"]
     },
     {
       "path": "tooling/ci/select-affected.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     },
     {
-      "path": "tooling/ci/pinned-day.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.test.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/dashboard/e2e/lane.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/jobs/src/gated-cron.test.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "formal/b05-mcp/spec-drift.json",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
-    },
-    {
-      "path": "apps/dashboard/src/test/pinned-day.test.ts",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
+      "path": "tooling/ci/deploy-filters.test.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
     }
   ],
   "domain": {
@@ -510,7 +380,8 @@
       "The model holds publication days only. fx.test.ts proves the carried days.",
       "The model holds one load at a time beside any backfill. fx.daily.test.ts overlaps two complete runs.",
       "A backfill beside a load has a history that ends at most one day before the date of that load. Two runs that overlap with an older history can leave a gap in a currency with no stored rows, and no code refuses it.",
-      "The T31 paths come from the merge of 992b3f27. formal/t31-today-clock holds their proof, and this change moves one of their test files."
+      "The T31 clock model and controls stay in formal/t31-today-clock. The FX run day control moves with the job tests.",
+      "The base manifest at 6fd1e12b records the S621 runtime dependency checks. The model and all six criteria stay in formal/s0-621-runtime-deps."
     ]
   },
   "model": {

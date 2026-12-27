@@ -5,6 +5,15 @@ import { captureUnhandledException } from "../instrument";
 import type { Principal } from "./resolve-principal";
 import { sqlstateOf } from "./sqlstate";
 
+export { type DatabaseRefusal, databaseRefusalOf, sqlstateOf } from "./sqlstate";
+
+export type ConfirmRequired = {
+  readonly code: "CONFIRM_REQUIRED";
+  readonly reason: string;
+  readonly confirmToken: string;
+  readonly expiresAt: string;
+};
+
 export type DoorError =
   | {
       readonly code:
@@ -17,7 +26,8 @@ export type DoorError =
     }
   | { readonly code: "BAD_REQUEST" | "CONFLICT"; readonly reason: string }
   | { readonly code: "SERVICE_UNAVAILABLE"; readonly reason?: string }
-  | { readonly code: "SCOPE_REQUIRED"; readonly requiredScope: string | null };
+  | { readonly code: "SCOPE_REQUIRED"; readonly requiredScope: string | null }
+  | ConfirmRequired;
 
 export type ErrorBody = {
   readonly error: string;
@@ -36,6 +46,7 @@ const DOOR_CODES = {
   BAD_REQUEST: { trpc: "BAD_REQUEST", status: 400, error: "Invalid input" },
   NOT_FOUND: { trpc: "NOT_FOUND", status: 404, error: "Not found" },
   CONFLICT: { trpc: "CONFLICT", status: 409, error: "Conflict" },
+  CONFIRM_REQUIRED: { trpc: "PRECONDITION_FAILED", status: 412, error: "Confirmation required" },
   RATE_LIMITED: { trpc: "TOO_MANY_REQUESTS", status: 429, error: "Too many requests" },
   SERVICE_UNAVAILABLE: { trpc: "SERVICE_UNAVAILABLE", status: 503, error: "Service unavailable" },
   INTERNAL: { trpc: "INTERNAL_SERVER_ERROR", status: 500, error: "Internal error" },
@@ -128,10 +139,7 @@ export function logAndRedactUnhandled(error: unknown, at: UnhandledAt): TRPCErro
 }
 
 function bodyOf(door: DoorError, requestId: string): ErrorBody {
-  const reason =
-    door.code === "BAD_REQUEST" || door.code === "CONFLICT" || door.code === "SERVICE_UNAVAILABLE"
-      ? door.reason
-      : undefined;
+  const reason = "reason" in door ? door.reason : undefined;
   return {
     error: DOOR_CODES[door.code].error,
     code: door.code,
@@ -145,6 +153,11 @@ function bodyOf(door: DoorError, requestId: string): ErrorBody {
 
 function doorOf(error: TRPCError): DoorError {
   return asDoorError(error) ?? { code: "INTERNAL" };
+}
+
+export function confirmRequiredOf(error: unknown): ConfirmRequired | null {
+  const door = error instanceof TRPCError ? asDoorError(error) : undefined;
+  return door?.code === "CONFIRM_REQUIRED" ? door : null;
 }
 
 export function errorBody(error: TRPCError, requestId: string): ErrorBody {
@@ -165,6 +178,10 @@ export function errorShape(error: TRPCError, requestId: string) {
   return {
     message: row.error,
     code: TRPC_ERROR_CODES_BY_KEY[row.trpc],
-    data: { ...bodyOf(door, requestId), httpStatus: row.status },
+    data: {
+      ...bodyOf(door, requestId),
+      ...(door.code === "CONFIRM_REQUIRED" ? { confirmToken: door.confirmToken } : {}),
+      httpStatus: row.status,
+    },
   };
 }

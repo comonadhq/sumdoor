@@ -26,8 +26,10 @@
   },
   "dependencies": {
     "@sumdoor/cache": "workspace:*",
+    "@sumdoor/categories": "workspace:*",
     "@sumdoor/db": "workspace:*",
     "@sumdoor/health": "workspace:*",
+    "@sumdoor/i18n": "workspace:*",
     "@sumdoor/jobs": "workspace:*",
     "@sumdoor/ledger": "workspace:*",
     "@sumdoor/mcp": "workspace:*",
@@ -42,8 +44,9 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@sumdoor/tsconfig": "workspace:*",
     "@scalar/openapi-parser": "0.29.19",
+    "@sumdoor/cli": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:"
   }
 }

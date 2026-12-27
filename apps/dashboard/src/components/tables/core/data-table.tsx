@@ -24,7 +24,7 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useStickyColumns } from "../../../hooks/use-sticky-columns";
 import { useTableDnd } from "../../../hooks/use-table-dnd";
@@ -719,17 +719,21 @@ export function DataTable<TData>({
           <span data-slot="table-bulk-count" className="font-medium tabular-nums">
             {t("table.selectedCount", { count: selectedRows.length })}
           </span>
-          {bulkActions.map((action) => (
-            <Button
-              key={action.id}
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => action.onAction(selectedRows)}
-            >
-              {action.label}
-            </Button>
-          ))}
+          {bulkActions.map((action) =>
+            "render" in action ? (
+              <Fragment key={action.id}>{action.render(selectedRows)}</Fragment>
+            ) : (
+              <Button
+                key={action.id}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => action.onAction(selectedRows)}
+              >
+                {action.label}
+              </Button>
+            ),
+          )}
           <Button
             type="button"
             variant="ghost"

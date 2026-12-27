@@ -10,10 +10,15 @@ import {
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { afterMutation, type PrivilegedAuditContext } from "../../api/after-mutation";
+import {
+  afterMutation,
+  afterPrivilegedMutation,
+  type PrivilegedMutationContext,
+} from "../../api/after-mutation";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import type { Transaction } from "../../trpc/context";
-import { lockClientGrant } from "./oauth";
+import type { DomainEvent } from "../emission";
+import { lockClientGrant, oauthTokenRevoked, REVOKED_GRANT_ROW } from "./oauth";
 
 // Source: ADR 0006 D5; ADR 0011 D4; B05 Contracts › API keys.
 const API_KEY_PREFIX = "sumdoor_pat_";
@@ -121,7 +126,10 @@ const API_KEY_DB_ROW = z.object({
 const REVOKED_KEY_DB_ROW = z.object({
   id: z.guid(),
   hash: z.string(),
+  prefix: z.string(),
   hint: z.string(),
+  scopes: z.array(z.string()),
+  disabled_tools: z.array(z.string()),
   revoked_at: z.string(),
 });
 
@@ -139,7 +147,8 @@ const OAUTH_CLIENT_DB_ROW = z.object({
   active_token_count: z.number().int().positive(),
 });
 
-const TOKEN_HASH_ROW = z.object({ token_hash: z.string() });
+const REVOKED_TOKEN_ROW = REVOKED_GRANT_ROW.extend({ token_hash: z.string() });
+const CLIENT_NAME_ROW = z.object({ name: z.string() });
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -165,6 +174,36 @@ function toSummary(row: z.output<typeof API_KEY_DB_ROW>): ApiKeySummary {
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
     createdAt: row.created_at,
+  };
+}
+
+type RevokingContext = PrivilegedMutationContext & {
+  readonly evictCredential: (credentialHash: string) => void;
+};
+
+function evictAfterCommit(ctx: RevokingContext, hashes: readonly string[]): void {
+  ctx.onAfterCommit(() => {
+    for (const hash of hashes) ctx.evictCredential(hash);
+  });
+}
+
+type ApiKeyFacts = {
+  readonly id: string;
+  readonly prefix: string;
+  readonly scopes: readonly string[];
+  readonly disabledTools: readonly string[];
+};
+
+function apiKeyEvent(event: "api_key.created" | "api_key.revoked", key: ApiKeyFacts): DomainEvent {
+  return {
+    event,
+    keyParts: [key.id, event],
+    payload: {
+      keyId: key.id,
+      prefix: key.prefix,
+      scopes: key.scopes,
+      disabledTools: key.disabledTools,
+    },
   };
 }
 
@@ -197,7 +236,7 @@ export async function listApiKeys(
 }
 
 export async function createApiKey(
-  ctx: PrivilegedAuditContext,
+  ctx: PrivilegedMutationContext,
   input: ApiKeyCreateInput,
   allowedToolNames: ReadonlySet<string>,
   now: () => number = Date.now,
@@ -279,36 +318,33 @@ export async function createApiKey(
 
   const summary = toSummary(API_KEY_DB_ROW.parse(inserted));
 
-  await afterMutation(ctx, {
-    targetKind: "api_key",
-    targetId: summary.id,
-    before: null,
-    after: {
-      event: "api_key_created",
-      name: summary.name,
-      prefix: summary.prefix,
-      hint: summary.hint,
-      scopes: summary.scopes,
-      disabledTools: summary.disabledTools,
-      expiresAt: summary.expiresAt,
+  await afterPrivilegedMutation(
+    ctx,
+    {
+      targetKind: "api_key",
+      targetId: summary.id,
+      before: null,
+      after: {
+        event: "api_key_created",
+        name: summary.name,
+        prefix: summary.prefix,
+        hint: summary.hint,
+        scopes: summary.scopes,
+        disabledTools: summary.disabledTools,
+        expiresAt: summary.expiresAt,
+      },
     },
-  });
+    [apiKeyEvent("api_key.created", summary)],
+  );
 
   return { ok: true, result: { key: summary, secret } };
 }
 
 export type RevokeApiKeyOutcome =
-  | {
-      readonly ok: true;
-      readonly result: ApiKeyRevokeResult;
-      readonly revokedHash: string | null;
-    }
+  | { readonly ok: true; readonly result: ApiKeyRevokeResult }
   | { readonly ok: false; readonly refusal: "forbidden" };
 
-export async function revokeApiKey(
-  ctx: PrivilegedAuditContext,
-  id: string,
-): Promise<RevokeApiKeyOutcome> {
+export async function revokeApiKey(ctx: RevokingContext, id: string): Promise<RevokeApiKeyOutcome> {
   const [updated] = await ctx.db.execute(sql`update private.api_keys
     set revoked_at = now()
     where id = ${id}::uuid
@@ -318,26 +354,30 @@ export async function revokeApiKey(
     returning
       id,
       hash,
+      prefix,
       hint,
+      scopes,
+      disabled_tools,
       to_char(revoked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as revoked_at`);
 
   if (updated !== undefined) {
     const row = REVOKED_KEY_DB_ROW.parse(updated);
-    await afterMutation(ctx, {
-      targetKind: "api_key",
-      targetId: row.id,
-      before: { revokedAt: null },
-      after: {
-        event: "api_key_revoked",
-        hint: row.hint,
-        revokedAt: row.revoked_at,
+    evictAfterCommit(ctx, [row.hash]);
+    await afterPrivilegedMutation(
+      ctx,
+      {
+        targetKind: "api_key",
+        targetId: row.id,
+        before: { revokedAt: null },
+        after: {
+          event: "api_key_revoked",
+          hint: row.hint,
+          revokedAt: row.revoked_at,
+        },
       },
-    });
-    return {
-      ok: true,
-      result: { id: row.id, revokedAt: row.revoked_at },
-      revokedHash: row.hash,
-    };
+      [apiKeyEvent("api_key.revoked", { ...row, disabledTools: row.disabled_tools })],
+    );
+    return { ok: true, result: { id: row.id, revokedAt: row.revoked_at } };
   }
 
   const [existing] = await ctx.db.execute(sql`select
@@ -355,11 +395,8 @@ export async function revokeApiKey(
   if (parsed.revoked_at === null) {
     return { ok: false, refusal: "forbidden" };
   }
-  return {
-    ok: true,
-    result: { id: parsed.id, revokedAt: parsed.revoked_at },
-    revokedHash: null,
-  };
+  afterMutation(ctx, []);
+  return { ok: true, result: { id: parsed.id, revokedAt: parsed.revoked_at } };
 }
 
 export async function listAuthorizedOAuthClients(
@@ -405,12 +442,9 @@ export async function listAuthorizedOAuthClients(
 }
 
 export async function revokeOAuthClient(
-  ctx: PrivilegedAuditContext,
+  ctx: RevokingContext,
   clientId: string,
-): Promise<{
-  readonly result: OAuthClientRevokeResult;
-  readonly revokedTokenHashes: readonly string[];
-}> {
+): Promise<OAuthClientRevokeResult> {
   await lockClientGrant(ctx.db, clientId, ctx.principal.userId, ctx.principal.spaceId);
 
   const revokedTokens = await ctx.db.execute(sql`update private.oauth_tokens
@@ -419,7 +453,7 @@ export async function revokeOAuthClient(
       and space_id = ${ctx.principal.spaceId}::uuid
       and user_id = ${ctx.principal.userId}::uuid
       and revoked_at is null
-    returning token_hash`);
+    returning token_hash, scopes, resource`);
 
   const revokedCodes = await ctx.db.execute(sql`update private.oauth_codes
     set used_at = now()
@@ -427,25 +461,34 @@ export async function revokeOAuthClient(
       and space_id = ${ctx.principal.spaceId}::uuid
       and user_id = ${ctx.principal.userId}::uuid
       and used_at is null
-    returning code_hash`);
+    returning scopes, resource`);
 
-  const hashes = revokedTokens.map((row) => TOKEN_HASH_ROW.parse(row).token_hash);
+  const tokens = revokedTokens.map((row) => REVOKED_TOKEN_ROW.parse(row));
+  const hashes = tokens.map((token) => token.token_hash);
+  const grants = [...tokens, ...revokedCodes.map((row) => REVOKED_GRANT_ROW.parse(row))];
 
-  if (hashes.length > 0 || revokedCodes.length > 0) {
-    await afterMutation(ctx, {
-      targetKind: "oauth_client",
-      targetId: clientId,
-      before: { activeTokens: hashes.length },
-      after: {
-        event: "oauth_client_revoked",
-        revokedTokens: hashes.length,
-        revokedCodes: revokedCodes.length,
+  if (grants.length === 0) {
+    afterMutation(ctx, []);
+  } else {
+    evictAfterCommit(ctx, hashes);
+    const [client] = await ctx.db.execute(
+      sql`select name from private.oauth_clients where client_id = ${clientId}`,
+    );
+    await afterPrivilegedMutation(
+      ctx,
+      {
+        targetKind: "oauth_client",
+        targetId: clientId,
+        before: { activeTokens: hashes.length },
+        after: {
+          event: "oauth_client_revoked",
+          revokedTokens: hashes.length,
+          revokedCodes: revokedCodes.length,
+        },
       },
-    });
+      [oauthTokenRevoked({ clientId, clientName: CLIENT_NAME_ROW.parse(client).name }, grants)],
+    );
   }
 
-  return {
-    result: { clientId, revokedCount: hashes.length },
-    revokedTokenHashes: hashes,
-  };
+  return { clientId, revokedCount: hashes.length };
 }
