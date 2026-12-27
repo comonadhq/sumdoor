@@ -69,6 +69,11 @@
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
+      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
       "path": "apps/api/src/trpc/routers/transactions.ts",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
