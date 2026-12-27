@@ -886,6 +886,68 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "AUGUST GROCER")).toBeVisible();
   });
 
+  test("clicking empty-state Clear filters while typing a search draft clears filters without submitting the draft", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [{ raw: "RIVERSIDE LETTINGS RENT", amount: -145000 }]);
+    await signInWithLink(stack, page, mintedUser.email);
+
+    const searchRequests: string[] = [];
+    page.on("request", (request) => {
+      if (SEARCH_DOOR.test(request.url())) searchRequests.push(decodeURIComponent(request.url()));
+    });
+
+    await page.goto("/transactions?q=NOMATCHXYZ");
+    await expect(emptyOn(page, "no_match")).toBeVisible();
+
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      const record = () => {
+        seen.push(window.location.search);
+        document.documentElement.dataset.seenSearches = JSON.stringify(seen);
+      };
+      const origPush = history.pushState.bind(history);
+      const origReplace = history.replaceState.bind(history);
+      history.pushState = (...args: Parameters<History["pushState"]>) => {
+        origPush(...args);
+        record();
+      };
+      history.replaceState = (...args: Parameters<History["replaceState"]>) => {
+        origReplace(...args);
+        record();
+      };
+    });
+
+    const searchInput = page.getByRole("searchbox", { name: "Search transactions" });
+    await searchInput.fill("RIVERSIDE");
+    await emptyOn(page, "no_match").getByRole("button", { name: "Clear filters" }).click();
+
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(rowOf(page, "RIVERSIDE LETTINGS RENT")).toBeVisible();
+
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    expect(new URL(page.url()).searchParams.has("q")).toBe(false);
+    expect(searchRequests.some((url) => url.includes("RIVERSIDE"))).toBe(false);
+    const seenRaw = await page.evaluate(
+      () => document.documentElement.dataset.seenSearches ?? "[]",
+    );
+    const seen = z.array(z.string()).parse(JSON.parse(seenRaw));
+    expect(seen.some((search) => search.includes("RIVERSIDE"))).toBe(false);
+
+    // Also verify empty-state Clear filters cancels pending search debounce when URL had no q parameter
+    await page.goto("/transactions?from=2026-11-01&status=pending");
+    await expect(emptyOn(page, "no_match")).toBeVisible();
+    await searchInput.fill("RIVERSIDE");
+    await emptyOn(page, "no_match").getByRole("button", { name: "Clear filters" }).click();
+
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(rowOf(page, "RIVERSIDE LETTINGS RENT")).toBeVisible();
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    expect(new URL(page.url()).searchParams.has("q")).toBe(false);
+    expect(searchRequests.some((url) => url.includes("RIVERSIDE"))).toBe(false);
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing in the rows, the cards, chips, search, partial and empty states in ${theme}`, async ({
       page,

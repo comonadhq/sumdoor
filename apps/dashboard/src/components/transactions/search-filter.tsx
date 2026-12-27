@@ -10,7 +10,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/
 import { RadioGroup, RadioGroupItem } from "@sumdoor/ui/components/radio-group";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from "react";
 
 import {
   FIRST_LEDGER_DATE,
@@ -147,6 +156,9 @@ export function createSearchCommitter(options: SearchCommitterOptions) {
         flush(draft, "push");
       }
     },
+    cancelPending() {
+      clearPending();
+    },
     clear() {
       clearPending();
       draft = null;
@@ -163,7 +175,7 @@ export function isSearchClearTarget(
 ): boolean {
   if (typeof target !== "object" || target === null) return false;
   return "closest" in target && typeof target.closest === "function"
-    ? target.closest('[data-search-clear="true"]') !== null
+    ? target.closest("[data-clear-filters]") !== null
     : false;
 }
 
@@ -224,7 +236,7 @@ function RemovableChip({
         size="chip"
         className="size-5 px-0 text-muted-foreground hover:text-foreground"
         aria-label={removeAria}
-        data-search-clear={searchClear === true ? "true" : undefined}
+        data-clear-filters={searchClear === true ? "true" : undefined}
         onMouseDown={searchClear === true ? (event) => event.preventDefault() : undefined}
         onClick={onRemove}
       >
@@ -593,12 +605,14 @@ export function SearchFilter({
   locale,
   places,
   onUpdate,
+  clearSearchRef,
 }: {
   readonly params: TransactionsParams;
   readonly query: TransactionsQuery;
   readonly locale: string;
   readonly places: readonly TransactionPlaceRow[];
   readonly onUpdate: SetTransactionsParams;
+  readonly clearSearchRef?: Ref<() => void>;
 }) {
   const t = useTranslations();
   const trpc = useTRPC();
@@ -630,6 +644,14 @@ export function SearchFilter({
   const searchText = searchTextOf(params);
   const [draft, setDraft] = useState<string | null>(null);
   const [committer] = useState(() => createSearchCommitter({ onDraft: setDraft }));
+
+  useImperativeHandle(
+    clearSearchRef,
+    () => () => {
+      committer.clear();
+    },
+    [committer],
+  );
 
   useEffect(() => {
     committer.sync(params.q ?? null, (next, history) => onUpdate({ q: next }, { history }));
@@ -707,9 +729,11 @@ export function SearchFilter({
             onChange={(event) => handleSearchChange(event.target.value)}
             onKeyDown={handleSearchKeyDown}
             onBlur={(event) => {
-              if (!isSearchClearTarget(event.relatedTarget)) {
-                committer.blur();
+              if (isSearchClearTarget(event.relatedTarget)) {
+                committer.cancelPending();
+                return;
               }
+              committer.blur();
             }}
             placeholder={t("ledger.transactions.filter.searchPlaceholder")}
             aria-label={t("ledger.transactions.filter.searchAria")}
@@ -721,7 +745,7 @@ export function SearchFilter({
               variant="ghost"
               size="chip"
               aria-label={t("ledger.transactions.filter.clearSearch")}
-              data-search-clear="true"
+              data-clear-filters="true"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 committer.clear();
@@ -1010,7 +1034,7 @@ export function SearchFilter({
               type="button"
               variant="ghost"
               size="chip"
-              data-search-clear="true"
+              data-clear-filters="true"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 committer.clear();

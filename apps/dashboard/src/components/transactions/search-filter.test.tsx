@@ -26,6 +26,7 @@ import {
   SearchFilter,
   toPeriodDraftState,
 } from "./search-filter";
+import { NoMatchTransactions } from "./transactions-view";
 
 const load = createLoader(TRANSACTIONS_PARAMS);
 
@@ -397,18 +398,71 @@ describe("createSearchCommitter", () => {
     flushTimers();
     expect(commits).toEqual([{ next: null, history: "push" }]);
 
-    // Clear controls carry data-search-clear="true" so clicking them does not blur-push a draft
+    // Clear controls carry data-clear-filters="true" so clicking them does not blur-push a draft
     const html = renderSearchFilter("?q=GREENFIELD");
     expect(html).toContain(enGB.ledger.transactions.filter.clearSearch);
-    const clearButtons = [...html.matchAll(/<button[^>]*data-search-clear="true"[^>]*>/g)];
+    const clearButtons = [...html.matchAll(/<button[^>]*data-clear-filters="true"[^>]*>/g)];
     expect(clearButtons.length).toBeGreaterThanOrEqual(3);
     expect(
       isSearchClearTarget({
-        closest: (selector) => (selector === '[data-search-clear="true"]' ? {} : null),
+        closest: (selector) => (selector === "[data-clear-filters]" ? {} : null),
       }),
     ).toBe(true);
     expect(isSearchClearTarget({ closest: () => null })).toBe(false);
     expect(isSearchClearTarget(null)).toBe(false);
+  });
+
+  test("marks empty-state Clear filters with data-clear-filters and cancels pending search timer on clear target blur", () => {
+    const emptyHtml = renderToStaticMarkup(
+      <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
+        <NoMatchTransactions onClearFilters={() => {}} />
+      </NextIntlClientProvider>,
+    );
+    expect(emptyHtml).toContain(enGB.common.empty.noMatch.action);
+    expect(emptyHtml).toMatch(/<button[^>]*data-clear-filters="true"[^>]*>/);
+
+    const commits: { readonly next: string | null; readonly history: "push" | "replace" }[] = [];
+    const scheduled = new Map<number, () => void>();
+    let nextId = 1;
+    const committer = createSearchCommitter({
+      delayMs: 200,
+      schedule: (callback) => {
+        const id = nextId;
+        nextId += 1;
+        scheduled.set(id, callback);
+        return () => {
+          scheduled.delete(id);
+        };
+      },
+    });
+    const onCommit = (next: string | null, history: "push" | "replace") => {
+      commits.push({ next, history });
+    };
+
+    committer.sync("NOMATCHXYZ", onCommit);
+    committer.change("RIVERSIDE");
+    expect(scheduled.size).toBe(1);
+
+    // Focus moving to a [data-clear-filters] target cancels pending debounce and skips blur commit
+    committer.cancelPending();
+    expect(scheduled.size).toBe(0);
+    for (const [id, fn] of scheduled.entries()) {
+      scheduled.delete(id);
+      fn();
+    }
+    expect(commits).toEqual([]);
+
+    // Empty-state Clear filters cancels any pending timer even when URL had no q parameter
+    committer.sync(null, onCommit);
+    committer.change("RIVERSIDE");
+    expect(scheduled.size).toBe(1);
+    committer.clear();
+    expect(scheduled.size).toBe(0);
+    for (const [id, fn] of scheduled.entries()) {
+      scheduled.delete(id);
+      fn();
+    }
+    expect(commits).toEqual([]);
   });
 
   test("preserves newer typing draft when an earlier debounced commit arrives in sync", () => {

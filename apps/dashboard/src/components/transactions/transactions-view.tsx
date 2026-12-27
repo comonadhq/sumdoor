@@ -5,7 +5,7 @@ import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
 import {
@@ -86,6 +86,28 @@ export function NoTransactions({ places }: { readonly places: readonly Transacti
   );
 }
 
+export function NoMatchTransactions({ onClearFilters }: { readonly onClearFilters: () => void }) {
+  const t = useTranslations("common.empty.noMatch");
+  return (
+    <EmptyState
+      variant="no_match"
+      headingLevel="h2"
+      title={t("sentence")}
+      action={
+        <Button
+          type="button"
+          variant="outline"
+          data-clear-filters="true"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onClearFilters}
+        >
+          {t("action")}
+        </Button>
+      }
+    />
+  );
+}
+
 function TransactionsList({
   params,
   query,
@@ -103,6 +125,7 @@ function TransactionsList({
 }) {
   const t = useTranslations();
   const copyLocale = useLocale();
+  const clearSearchRef = useRef<(() => void) | null>(null);
   const searchText = searchTextOf(params);
   const list = useTransactions(query, searchText);
   const { format, queries: formatQueries } = useMoneyFormat();
@@ -118,6 +141,11 @@ function TransactionsList({
     },
     [onUpdate],
   );
+
+  const handleClearFilters = useCallback(() => {
+    clearSearchRef.current?.();
+    onClearFilters();
+  }, [onClearFilters]);
 
   useTransactionsShortcuts({
     from: query.dateFrom ?? null,
@@ -151,6 +179,7 @@ function TransactionsList({
         locale={format?.locale ?? copyLocale}
         places={places}
         onUpdate={onUpdate}
+        clearSearchRef={clearSearchRef}
       />
       {isUpdating ? (
         <div role="status" data-slot="updating-indicator" className="flex items-center gap-2">
@@ -161,16 +190,7 @@ function TransactionsList({
         <PartialBanner read={partial} locale={format.locale} />
       )}
       {!isLoading && rows.length === 0 ? (
-        <EmptyState
-          variant="no_match"
-          headingLevel="h2"
-          title={t("common.empty.noMatch.sentence")}
-          action={
-            <Button type="button" variant="outline" onClick={onClearFilters}>
-              {t("common.empty.noMatch.action")}
-            </Button>
-          }
-        />
+        <NoMatchTransactions onClearFilters={handleClearFilters} />
       ) : (
         <TransactionsTable
           mode="list"
