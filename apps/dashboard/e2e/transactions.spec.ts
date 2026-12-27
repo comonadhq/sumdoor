@@ -46,6 +46,7 @@ type Row = {
   readonly amount: number | null;
   readonly status?: string;
   readonly synthetic?: boolean;
+  readonly manual?: boolean;
   readonly date?: string;
 };
 
@@ -56,8 +57,16 @@ function addRows(
 ): void {
   const owner = z.uuid().parse(userId);
   const values = rows.map(
-    ({ raw, display, amount, status = "posted", synthetic = false, date = "2026-10-05" }) =>
-      `('${raw}', ${display === undefined ? "null" : `'${display}'`}, ${amount ?? "null"}::bigint, '${status}', ${synthetic}, date '${date}')`,
+    ({
+      raw,
+      display,
+      amount,
+      status = "posted",
+      synthetic = false,
+      manual = false,
+      date = "2026-10-05",
+    }) =>
+      `('${raw}', ${display === undefined ? "null" : `'${display}'`}, ${amount ?? "null"}::bigint, '${status}', ${synthetic}, ${manual}, date '${date}')`,
   );
   const historyExpr = historyFrom === null ? "null" : `date '${historyFrom}'`;
   runPsql(
@@ -67,9 +76,9 @@ function addRows(
        SELECT id, 'Everyday', 'checking', 'asset', 'GBP', true, ${historyExpr}
        FROM public.spaces WHERE owner_id = '${owner}'::uuid RETURNING id, space_id
      )
-     INSERT INTO public.transactions (space_id, account_id, currency, raw_description, display_name, amount_minor, status, synthetic, booked_date, category_id)
+     INSERT INTO public.transactions (space_id, account_id, currency, raw_description, display_name, amount_minor, status, synthetic, manual, booked_date, category_id)
      SELECT a.space_id, a.id, 'GBP', r.*, (SELECT id FROM public.categories WHERE space_id IS NULL AND slug = 'groceries')
-     FROM account a, (VALUES ${values.join(", ")}) r (raw, display, amount, status, synthetic, day);`,
+     FROM account a, (VALUES ${values.join(", ")}) r (raw, display, amount, status, synthetic, manual, day);`,
   );
 }
 
@@ -127,6 +136,59 @@ function addFilterFixtures(userId: string): {
   );
 
   return { gbpAccountId, eurAccountId, tagId, importBatchId };
+}
+
+function addBulkFixtures(userId: string): void {
+  const owner = z.uuid().parse(userId);
+  const accountId = crypto.randomUUID();
+  const batchId = crypto.randomUUID();
+  runPsql(
+    stack.dbUrl,
+    `WITH sp AS (SELECT id FROM public.spaces WHERE owner_id = '${owner}'::uuid),
+     acc AS (
+       INSERT INTO public.accounts (id, space_id, name, kind, classification, currency, manual, history_complete_from)
+       SELECT '${accountId}'::uuid, sp.id, 'Everyday', 'checking', 'asset', 'GBP', true, date '2026-01-01' FROM sp
+       RETURNING id
+     ),
+     tg AS (
+       INSERT INTO public.tags (space_id, name)
+       SELECT sp.id, 'Existing e2e tag' FROM sp
+       RETURNING id
+     ),
+     batch AS (
+       INSERT INTO public.import_batches (id, space_id, account_id, source, file_sha256, mapping, signage, row_count, status)
+       SELECT '${batchId}'::uuid, sp.id, '${accountId}'::uuid, 'csv', repeat('c', 64), '{}'::jsonb, 'outflow_negative', 1, 'completed'
+       FROM sp, acc
+       RETURNING id
+     )
+     INSERT INTO public.transactions (
+       space_id, account_id, currency, raw_description, amount_minor, status, manual, import_batch_id, provider_txn_id, booked_date, category_id
+     )
+     SELECT sp.id, '${accountId}'::uuid, 'GBP', v.raw_desc, v.amount::bigint, v.status, v.manual, v.batch_id::uuid, v.provider_id, v.day::date,
+            (SELECT id FROM public.categories WHERE space_id IS NULL AND slug = 'groceries')
+     FROM sp, batch, tg, (VALUES
+       ('MANUAL GROCERY', -1500, 'posted', true, null, null, '2026-10-15'),
+       ('IMPORTED COFFEE', -450, 'posted', false, '${batchId}', null, '2026-10-14'),
+       ('PROVIDER BILL', -2200, 'posted', false, null, 'prov-e2e-1', '2026-10-13'),
+       ('PENDING TAXI', -900, 'pending', true, null, null, '2026-10-12')
+     ) v (raw_desc, amount, status, manual, batch_id, provider_id, day);`,
+  );
+}
+
+function addBulkCeilingRows(userId: string): void {
+  const owner = z.uuid().parse(userId);
+  runPsql(
+    stack.dbUrl,
+    `WITH acc AS (
+       INSERT INTO public.accounts (space_id, name, kind, classification, currency, manual, history_complete_from)
+       SELECT id, 'Ceiling Acc', 'checking', 'asset', 'GBP', true, date '2026-01-01'
+       FROM public.spaces WHERE owner_id = '${owner}'::uuid
+       RETURNING id, space_id
+     )
+     INSERT INTO public.transactions (space_id, account_id, currency, raw_description, amount_minor, status, manual, booked_date)
+     SELECT acc.space_id, acc.id, 'GBP', 'CEILING ROW ' || lpad(n::text, 3, '0'), -100, 'posted', true, date '2026-10-01' + ((n % 28))
+     FROM acc, generate_series(1, 201) AS n;`,
+  );
 }
 
 const tableOn = (page: Page) => page.locator('[data-table-id="transactions"]');
@@ -331,7 +393,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await account.getByTestId("column-resize-handle").press("ArrowRight");
     await expect.poll(width).toBe(before + 16);
     await account.getByTestId("column-drag-handle").press("Alt+ArrowRight");
-    const changed = ["date", "name", "amount", "category", "account", "status"];
+    const changed = ["select", "date", "name", "amount", "category", "account", "status"];
     await expect.poll(() => headersOn(page)).toEqual(changed);
 
     await page.reload();
@@ -1001,15 +1063,216 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     }
   });
 
+  test("bulk bar on seeded owner shows on selection, hides on clear, and captures bulk bar and delete confirm dialog", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && !msg.text().includes("412 (Precondition Failed)")) {
+        consoleErrors.push(msg.text());
+      }
+    });
+    await signInWithLink(stack, page, OWNER);
+    await page.goto(`/transactions?${MONTH}`);
+    await expect(rowsOn(page).first()).toBeVisible();
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+    await expect(bulkBar).toHaveCount(0);
+
+    await rowsOn(page).nth(0).getByRole("checkbox").click();
+    await rowsOn(page).nth(1).getByRole("checkbox").click();
+    await expect(bulkBar).toBeVisible();
+    await expect(bulkBar.locator('[data-slot="table-bulk-count"]')).toHaveText("2 rows selected");
+    await expect(bulkBar.locator('[data-placement="bulk"]')).toBeVisible();
+    await expect(bulkBar.getByTestId("bulk-tags-trigger")).toBeVisible();
+    await expect(bulkBar.getByTestId("bulk-action-exclude")).toHaveText("Exclude");
+    await expect(bulkBar.getByTestId("bulk-action-delete")).toBeVisible();
+
+    await captureNamed(page, "transactions--bulk");
+
+    await bulkBar.getByTestId("bulk-action-delete").click();
+    const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
+    await expect(confirmDialog).toBeVisible();
+    await expect(page.getByTestId("bulk-delete-effect")).toContainText("Removes 2 transactions");
+    await expect(page.getByTestId("bulk-delete-effect")).toContainText(
+      "they leave every list, search and report.",
+    );
+
+    await captureNamed(page, "transactions--state-confirm");
+
+    await page.getByTestId("bulk-delete-cancel").click();
+    await expect(confirmDialog).toHaveCount(0);
+    await bulkBar.getByTestId("table-bulk-clear").click();
+    await expect(bulkBar).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("bulk Category, Tags, Exclude/Restore, Provider refusal, and Delete confirm work end to end", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    await expect(rowsOn(page)).toHaveCount(4);
+
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+
+    // 1. Bulk Category via B10 bulk-bar placement
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await expect(bulkBar).toBeVisible();
+    await bulkBar.locator('[data-placement="bulk"]').click();
+    await page.getByRole("option", { name: "Rent", exact: false }).first().click();
+    await expect(bulkBar).toHaveCount(0);
+    await expect(cellOf(page, "MANUAL GROCERY", "category")).toContainText("Rent");
+    await expect(cellOf(page, "IMPORTED COFFEE", "category")).toContainText("Rent");
+    await page.reload();
+    await expect(cellOf(page, "MANUAL GROCERY", "category")).toContainText("Rent");
+    await expect(cellOf(page, "IMPORTED COFFEE", "category")).toContainText("Rent");
+
+    // 2. Bulk Tags: add existing + create new Tag, verify via Tag filter
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-tags-trigger").click();
+    await page.getByTestId("bulk-tags-input").fill("Bulk New Tag");
+    await page.getByRole("checkbox", { name: "Existing e2e tag" }).click();
+    await page.getByTestId("bulk-tags-apply").click();
+    await expect(bulkBar).toHaveCount(0);
+
+    await page.locator('[data-filter-trigger="tag"]').click();
+    await page.getByRole("checkbox", { name: "Bulk New Tag" }).click();
+    await page.keyboard.press("Escape");
+    await expect(rowsOn(page)).toHaveCount(2);
+    await expect(rowOf(page, "MANUAL GROCERY")).toBeVisible();
+    await expect(rowOf(page, "IMPORTED COFFEE")).toBeVisible();
+    await page.locator('[data-filter-chip="tag"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(4);
+
+    // 3. Bulk Exclude and Restore toggle
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await expect(bulkBar.getByTestId("bulk-action-exclude")).toHaveText("Exclude");
+    await bulkBar.getByTestId("bulk-action-exclude").click();
+    await expect(bulkBar).toHaveCount(0);
+    await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText(LEFT_OUT_WORD);
+    await expect(cellOf(page, "IMPORTED COFFEE", "status")).toHaveText(LEFT_OUT_WORD);
+
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await expect(bulkBar.getByTestId("bulk-action-exclude")).toHaveText("Restore");
+    await bulkBar.getByTestId("bulk-action-exclude").click();
+    await expect(bulkBar).toHaveCount(0);
+    await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText("Posted");
+    await expect(cellOf(page, "IMPORTED COFFEE", "status")).toHaveText("Posted");
+
+    // 4. Provider row refusal shows inline alert without opening confirm dialog and changes neither row
+    await rowOf(page, "PROVIDER BILL").getByRole("checkbox").click();
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-action-delete").click();
+    await expect(page.getByTestId("bulk-delete-confirm-dialog")).toHaveCount(0);
+    await expect(bulkBar.locator('[data-slot="bulk-error"]')).toContainText(
+      "Only transactions added by hand or from an import can be removed. Use Exclude instead.",
+    );
+    await bulkBar.getByTestId("table-bulk-clear").click();
+    await expect(rowsOn(page)).toHaveCount(4);
+
+    // Re-selecting the same rows after clear does not resurrect the old error alert
+    await rowOf(page, "PROVIDER BILL").getByRole("checkbox").click();
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await expect(bulkBar.locator('[data-slot="bulk-error"]')).toHaveCount(0);
+    await bulkBar.getByTestId("table-bulk-clear").click();
+
+    // 5. Delete confirm dialog removes manual + imported rows and keeps Provider + Pending rows
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-action-delete").click();
+    const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
+    await expect(confirmDialog).toBeVisible();
+    await expect(page.getByTestId("bulk-delete-effect")).toHaveText(
+      "Removes 2 transactions from Everyday; they leave every list, search and report.",
+    );
+    await page.getByTestId("bulk-delete-confirm").click();
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(bulkBar).toHaveCount(0);
+    await expect(rowsOn(page)).toHaveCount(2);
+    await expect(rowOf(page, "PROVIDER BILL")).toBeVisible();
+    await expect(rowOf(page, "PENDING TAXI")).toBeVisible();
+    await page.reload();
+    await expect(rowsOn(page)).toHaveCount(2);
+  });
+
+  test("selecting 201 rows shows the ceiling sentence, disables actions, and makes no mutation request", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkCeilingRows(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    await expect(rowsOn(page).first()).toBeVisible();
+
+    const listed = await scrollThrough(
+      page,
+      '[data-table-id="transactions"] [data-slot="data-table-scroll"]',
+      '[data-table-id="transactions"] [data-slot="data-table-row"]',
+    );
+    expect(listed).toHaveLength(201);
+
+    const bulkMutations: string[] = [];
+    page.on("request", (request) => {
+      if (/\/trpc\/transactions\.(updateBulk|exclude|delete)/.test(request.url())) {
+        bulkMutations.push(request.url());
+      }
+    });
+
+    await tableOn(page).getByRole("checkbox", { name: "Select all visible rows" }).click();
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+    await expect(bulkBar).toBeVisible();
+    await expect(bulkBar.locator('[data-slot="table-bulk-count"]')).toHaveText("201 rows selected");
+    await expect(bulkBar.locator('[data-slot="bulk-ceiling"]')).toHaveText(
+      "Select at most 200 transactions for one action.",
+    );
+    await expect(bulkBar.getByTestId("bulk-category-disabled")).toBeDisabled();
+    await expect(bulkBar.getByTestId("bulk-tags-trigger")).toBeDisabled();
+    await expect(bulkBar.getByTestId("bulk-action-exclude")).toBeDisabled();
+    await expect(bulkBar.getByTestId("bulk-action-delete")).toBeDisabled();
+    expect(bulkMutations).toEqual([]);
+  });
+
+  test("at 390px selecting a card opens the mobile bulk bar with no horizontal overflow", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    const firstCard = page.locator('[data-slot="transaction-card"]').first();
+    await expect(firstCard).toBeVisible();
+    await firstCard.getByRole("checkbox").click();
+    const mobileBar = page.locator('[data-slot="mobile-table-bulk-bar"]');
+    await expect(mobileBar).toBeVisible();
+    await expect(mobileBar.locator('[data-slot="mobile-table-bulk-count"]')).toHaveText(
+      "1 row selected",
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await mobileBar.getByTestId("mobile-table-bulk-clear").click();
+    await expect(mobileBar).toHaveCount(0);
+  });
+
   for (const theme of ["light", "dark"] as const) {
-    test(`axe finds nothing in the rows, the cards, chips, search, partial and empty states in ${theme}`, async ({
+    test(`axe finds nothing in the rows, the cards, chips, search, partial, empty, bulk bar and confirm dialog states in ${theme}`, async ({
       page,
       mintedUser,
     }) => {
       addRows(
         mintedUser.id,
         [
-          { raw: "RAW SHOP", display: "Corner shop", amount: -1250 },
+          { raw: "RAW SHOP", display: "Corner shop", amount: -1250, manual: true },
           { raw: "RAW SALARY", amount: 325000, synthetic: true },
           { raw: "RAW WAITING", amount: -700, status: "pending" },
           { raw: "RAW HELD", amount: null, status: "needs_review" },
@@ -1036,6 +1299,26 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
         const { violations } = await new AxeBuilder({ page }).analyze();
         expect([width, path, violations]).toEqual([width, path, []]);
       }
+
+      // Check bulk bar and delete confirm dialog accessibility
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/transactions?${MONTH}`);
+      await expect(rowOf(page, "Corner shop")).toBeVisible();
+      await rowOf(page, "Corner shop").getByRole("checkbox").click();
+      await expect(page.locator('[data-slot="table-bulk-bar"]')).toBeVisible();
+      const bulkAxe = await new AxeBuilder({ page }).analyze();
+      expect(["bulk-bar", theme, bulkAxe.violations]).toEqual(["bulk-bar", theme, []]);
+
+      await page.locator('[data-slot="table-bulk-bar"]').getByTestId("bulk-action-delete").click();
+      const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
+      await expect(confirmDialog).toBeVisible();
+      await expect(confirmDialog).toHaveCSS("opacity", "1");
+      const dialogAxe = await new AxeBuilder({ page }).analyze();
+      expect(["confirm-dialog", theme, dialogAxe.violations]).toEqual([
+        "confirm-dialog",
+        theme,
+        [],
+      ]);
     });
   }
 });

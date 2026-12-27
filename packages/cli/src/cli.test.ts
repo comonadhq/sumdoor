@@ -1109,6 +1109,41 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     ]);
   });
 
+  test("declines a confirm Door with exit 4 when isTTY is false and no confirmPrompt is set", async () => {
+    const configPath = join(makeTempDir("sumdoor-cli-nontty-"), "config.json");
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.sumdoor.test",
+          authKind: "api_key",
+          apiKey: "sumdoor_pat_x",
+        },
+      },
+    });
+    const code = await runCli(
+      ["node", "sumdoor", "--json", "tx", "delete", "--id", "00000000-0000-4000-8000-000000000001"],
+      {
+        env: { SUMDOOR_CONFIG_PATH: configPath },
+        isTTY: false,
+        stdout: () => {},
+        stderr: () => {},
+        fetch: async () =>
+          Response.json(
+            {
+              error: "Confirmation required",
+              code: "CONFIRM_REQUIRED",
+              reason:
+                "Removes 1 transaction from Everyday; it leaves every list, search and report.",
+              requestId: "r-2",
+            },
+            { status: 412, headers: { "sumdoor-confirm-token": "sumdoor_cfm_x" } },
+          ),
+      },
+    );
+    expect(code).toBe(EXIT_CODES.DECLINED);
+  });
+
   test("rejects cleartext non-loopback http:// apiUrl across auth and REST requests", async () => {
     const dir = makeTempDir("sumdoor-cli-http-");
     const configPath = join(dir, "config.json");

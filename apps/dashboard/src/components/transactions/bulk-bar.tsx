@@ -73,6 +73,53 @@ function BulkPlaceSlot({
     .map(({ id, component: Row }) => <Row key={id} {...props} />);
 }
 
+function TagChoiceList({
+  inputId,
+  mode,
+  tags,
+  selectedNames,
+  onToggle,
+}: {
+  readonly inputId: string;
+  readonly mode: "add" | "remove";
+  readonly tags: readonly { readonly id: string; readonly name: string }[];
+  readonly selectedNames: ReadonlySet<string>;
+  readonly onToggle: (name: string) => void;
+}) {
+  const t = useTranslations("ledger.transactions.bulk");
+  if (tags.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {mode === "add" ? t("tagsEmpty") : t("tagsRemoveEmpty")}
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-medium text-muted-foreground">{t("tagsExistingHeading")}</p>
+      <div className="max-h-40 space-y-1.5 overflow-y-auto">
+        {tags.map((tag) => {
+          const checkboxId = `${inputId}-tag-${tag.id}`;
+          return (
+            <Label
+              key={tag.id}
+              htmlFor={checkboxId}
+              className="flex cursor-pointer items-center gap-2 font-normal text-sm text-foreground"
+            >
+              <Checkbox
+                id={checkboxId}
+                checked={selectedNames.has(tag.name)}
+                onCheckedChange={() => onToggle(tag.name)}
+              />
+              <span className="truncate">{tag.name}</span>
+            </Label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function BulkTagsPopover({
   disabled,
   saving,
@@ -98,6 +145,7 @@ function BulkTagsPopover({
     enabled: open && !disabled,
   });
   const existingTags = tagsQuery.data?.state === "ready" ? tagsQuery.data.data : [];
+  const selectedNameSet = useMemo(() => new Set(selectedNames), [selectedNames]);
 
   const reset = () => {
     setMode("add");
@@ -129,6 +177,12 @@ function BulkTagsPopover({
     }
   };
 
+  const switchMode = (nextMode: "add" | "remove") => {
+    setMode(nextMode);
+    setSelectedNames([]);
+    if (nextMode === "remove") setNewTagName("");
+  };
+
   return (
     <Popover
       open={open && !disabled}
@@ -158,10 +212,7 @@ function BulkTagsPopover({
             size="sm"
             variant={mode === "add" ? "default" : "ghost"}
             data-testid="bulk-tags-tab-add"
-            onClick={() => {
-              setMode("add");
-              setSelectedNames([]);
-            }}
+            onClick={() => switchMode("add")}
           >
             {t("tagsAddTab")}
           </Button>
@@ -170,11 +221,7 @@ function BulkTagsPopover({
             size="sm"
             variant={mode === "remove" ? "default" : "ghost"}
             data-testid="bulk-tags-tab-remove"
-            onClick={() => {
-              setMode("remove");
-              setSelectedNames([]);
-              setNewTagName("");
-            }}
+            onClick={() => switchMode("remove")}
           >
             {t("tagsRemoveTab")}
           </Button>
@@ -192,7 +239,7 @@ function BulkTagsPopover({
               data-testid="bulk-tags-input"
               onChange={(event) => setNewTagName(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && canApply) {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing && canApply) {
                   event.preventDefault();
                   void submit();
                 }
@@ -201,34 +248,13 @@ function BulkTagsPopover({
           </div>
         ) : null}
 
-        {existingTags.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            {mode === "add" ? t("tagsEmpty") : t("tagsRemoveEmpty")}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">{t("tagsExistingHeading")}</p>
-            <div className="max-h-40 space-y-1.5 overflow-y-auto">
-              {existingTags.map((tag) => {
-                const checkboxId = `${inputId}-tag-${tag.id}`;
-                return (
-                  <Label
-                    key={tag.id}
-                    htmlFor={checkboxId}
-                    className="flex cursor-pointer items-center gap-2 font-normal text-sm text-foreground"
-                  >
-                    <Checkbox
-                      id={checkboxId}
-                      checked={selectedNames.includes(tag.name)}
-                      onCheckedChange={() => toggleName(tag.name)}
-                    />
-                    <span className="truncate">{tag.name}</span>
-                  </Label>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <TagChoiceList
+          inputId={inputId}
+          mode={mode}
+          tags={existingTags}
+          selectedNames={selectedNameSet}
+          onToggle={toggleName}
+        />
 
         <Button
           type="button"
@@ -247,9 +273,11 @@ function BulkTagsPopover({
 
 export function useTransactionsBulkBar({
   places,
+  selectionGeneration,
   onClearSelection,
 }: {
   readonly places: readonly TransactionPlaceRow[];
+  readonly selectionGeneration: number;
   readonly onClearSelection: () => void;
 }) {
   const t = useTranslations("ledger.transactions.bulk");
@@ -258,6 +286,7 @@ export function useTransactionsBulkBar({
   const queryClient = useQueryClient();
 
   const [errorState, setErrorState] = useState<{
+    readonly generation: number;
     readonly idsKey: string;
     readonly message: string;
   } | null>(null);
@@ -304,10 +333,21 @@ export function useTransactionsBulkBar({
         onClearSelection();
         await invalidateAfterMutation();
       } catch (error) {
-        setErrorState({ idsKey: ids.join(","), message: errorMessageFor(error) });
+        setErrorState({
+          generation: selectionGeneration,
+          idsKey: ids.join(","),
+          message: errorMessageFor(error),
+        });
       }
     },
-    [busy, errorMessageFor, invalidateAfterMutation, onClearSelection, updateBulkMutation],
+    [
+      busy,
+      errorMessageFor,
+      invalidateAfterMutation,
+      onClearSelection,
+      selectionGeneration,
+      updateBulkMutation,
+    ],
   );
 
   const applyTags = useCallback(
@@ -323,11 +363,22 @@ export function useTransactionsBulkBar({
         await invalidateAfterMutation();
         return true;
       } catch (error) {
-        setErrorState({ idsKey: ids.join(","), message: errorMessageFor(error) });
+        setErrorState({
+          generation: selectionGeneration,
+          idsKey: ids.join(","),
+          message: errorMessageFor(error),
+        });
         return false;
       }
     },
-    [busy, errorMessageFor, invalidateAfterMutation, onClearSelection, updateBulkMutation],
+    [
+      busy,
+      errorMessageFor,
+      invalidateAfterMutation,
+      onClearSelection,
+      selectionGeneration,
+      updateBulkMutation,
+    ],
   );
 
   const applyExclude = useCallback(
@@ -339,10 +390,21 @@ export function useTransactionsBulkBar({
         onClearSelection();
         await invalidateAfterMutation();
       } catch (error) {
-        setErrorState({ idsKey: ids.join(","), message: errorMessageFor(error) });
+        setErrorState({
+          generation: selectionGeneration,
+          idsKey: ids.join(","),
+          message: errorMessageFor(error),
+        });
       }
     },
-    [busy, errorMessageFor, excludeMutation, invalidateAfterMutation, onClearSelection],
+    [
+      busy,
+      errorMessageFor,
+      excludeMutation,
+      invalidateAfterMutation,
+      onClearSelection,
+      selectionGeneration,
+    ],
   );
 
   const requestDelete = useCallback(
@@ -363,10 +425,21 @@ export function useTransactionsBulkBar({
           setPendingDelete({ ids: [...ids], effect: data.reason, confirmToken: data.confirmToken });
           return;
         }
-        setErrorState({ idsKey: ids.join(","), message: errorMessageFor(error) });
+        setErrorState({
+          generation: selectionGeneration,
+          idsKey: ids.join(","),
+          message: errorMessageFor(error),
+        });
       }
     },
-    [busy, deleteMutation, errorMessageFor, invalidateAfterMutation, onClearSelection],
+    [
+      busy,
+      deleteMutation,
+      errorMessageFor,
+      invalidateAfterMutation,
+      onClearSelection,
+      selectionGeneration,
+    ],
   );
 
   const confirmDelete = useCallback(async () => {
@@ -384,7 +457,11 @@ export function useTransactionsBulkBar({
     } catch (error) {
       const idsKey = pendingDelete.ids.join(",");
       setPendingDelete(null);
-      setErrorState({ idsKey, message: errorMessageFor(error) });
+      setErrorState({
+        generation: selectionGeneration,
+        idsKey,
+        message: errorMessageFor(error),
+      });
     }
   }, [
     busy,
@@ -393,6 +470,7 @@ export function useTransactionsBulkBar({
     invalidateAfterMutation,
     onClearSelection,
     pendingDelete,
+    selectionGeneration,
   ]);
 
   const clearError = useCallback(() => setErrorState(null), []);
@@ -404,7 +482,10 @@ export function useTransactionsBulkBar({
         render: (selectedRows) => {
           const ids = selectedRows.map((row) => row.id);
           const idsKey = ids.join(",");
-          const activeError = errorState?.idsKey === idsKey ? errorState.message : null;
+          const activeError =
+            errorState?.generation === selectionGeneration && errorState.idsKey === idsKey
+              ? errorState.message
+              : null;
           const overCeiling = selectedRows.length > TRANSACTIONS_BULK_MAX;
           const disabled = busy || overCeiling;
           const allLeftOut =
@@ -524,6 +605,7 @@ export function useTransactionsBulkBar({
       onClearSelection,
       places,
       requestDelete,
+      selectionGeneration,
       t,
       tStatus,
       updateBulkMutation.isPending,
@@ -587,7 +669,7 @@ export function MobileBulkBar({
       aria-label={tUi("table.bulkBarAria")}
       data-slot="mobile-table-bulk-bar"
       className={cn(
-        "fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground md:hidden",
+        "fixed inset-x-4 bottom-4 z-30 flex flex-wrap items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground md:hidden",
       )}
     >
       <span data-slot="mobile-table-bulk-count" className="font-medium tabular-nums">

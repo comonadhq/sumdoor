@@ -217,7 +217,11 @@ function ListTable({
   const [selectionState, setSelectionState] = useState<{
     readonly scope: string;
     readonly selection: RowSelectionState;
-  }>(() => ({ scope: selectionScope, selection: initialSelection }));
+    readonly generation: number;
+  }>(() => ({ scope: selectionScope, selection: initialSelection, generation: 0 }));
+
+  const selectionGeneration =
+    selectionState.scope === selectionScope ? selectionState.generation : -1;
 
   const rowSelection = useMemo<RowSelectionState>(() => {
     if (selectionState.scope !== selectionScope) return {};
@@ -234,18 +238,23 @@ function ListTable({
       setSelectionState((prev) => {
         const current = prev.scope === selectionScope ? prev.selection : {};
         const next = typeof updater === "function" ? updater(current) : updater;
-        return { scope: selectionScope, selection: next };
+        return { scope: selectionScope, selection: next, generation: prev.generation + 1 };
       });
     },
     [selectionScope],
   );
 
   const clearSelection = useCallback(() => {
-    setSelectionState({ scope: selectionScope, selection: {} });
+    setSelectionState((prev) => ({
+      scope: selectionScope,
+      selection: {},
+      generation: prev.generation + 1,
+    }));
   }, [selectionScope]);
 
   const { bulkActions, deleteDialog, clearError } = useTransactionsBulkBar({
     places,
+    selectionGeneration,
     onClearSelection: clearSelection,
   });
 

@@ -12,6 +12,7 @@ import type { Db } from "./db";
 import {
   addTransactionTags,
   findOrCreateTagByName,
+  findTagsByNames,
   listTags,
   listTagsForTransaction,
   removeTransactionTags,
@@ -662,5 +663,23 @@ describe("packages/db/src/queries/tags.ts", () => {
       source.indexOf("async function lockVisibleTransactions"),
     );
     expect(assertTagsBody).toContain(".orderBy(asc(tags.id))");
+  });
+
+  test("[control:B09-S3-FIND-TAGS-BY-NAMES] findTagsByNames resolves existing Tags case-insensitively without creating missing Tags or crossing Spaces", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const ownerTag = await findOrCreateTagByName(tx, personas.owner.spaceId, "Work Travel");
+      await findOrCreateTagByName(tx, personas.other.spaceId, "Other Secret Tag");
+
+      const found = await findTagsByNames(tx, personas.owner.spaceId, [
+        "  work travel  ",
+        "Does Not Exist",
+        "Other Secret Tag",
+      ]);
+      expect(found.map((tag) => tag.id)).toEqual([ownerTag.tag.id]);
+
+      const listed = await listTags(tx, personas.owner.spaceId, { search: "Does Not Exist" });
+      expect(listed).toEqual([]);
+      expect(await findTagsByNames(tx, personas.owner.spaceId, [])).toEqual([]);
+    });
   });
 });

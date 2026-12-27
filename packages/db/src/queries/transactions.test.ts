@@ -22,9 +22,12 @@ import { MinorUnitsError } from "../types";
 import type { Db } from "./db";
 import {
   getTransactionById,
+  isRemovableTransaction,
   listTransactions,
   LOCKABLE_TRANSACTION_COLUMNS,
+  lockVisibleTransactionsByIds,
   planTransactionUpdateColumns,
+  removeTransactions,
   searchTransactions,
   type TransactionFilters,
   TRANSACTIONS_LIST_DEFAULT_LIMIT,
@@ -2882,6 +2885,198 @@ describe("I5_locked_fields_survive", () => {
           )
           .execute(),
       ).rejects.toThrow(MinorUnitsError);
+    });
+  });
+
+  test("[control:B09-S3-REMOVE-QUERY] removeTransactions soft-removes manual and imported rows, refuses provider and synthetic rows all-or-nothing, and locks removed_at", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { accountId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "B09 S3 Remove Acc",
+        "GBP",
+      );
+      const { accountId: otherAccId } = await seedWalletAndAccount(
+        tx,
+        personas.other.spaceId,
+        "B09 S3 Other Acc",
+        "GBP",
+      );
+
+      const [batch] = await tx
+        .insert(importBatches)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId,
+          source: "csv",
+          fileSha256: "e".repeat(64),
+          mapping: {},
+          signage: "outflow_negative",
+          rowCount: 1,
+          status: "completed",
+        })
+        .returning({ id: importBatches.id });
+      if (batch === undefined) throw new Error("expected import batch");
+
+      const inserted = await tx
+        .insert(transactions)
+        .values([
+          {
+            spaceId: personas.owner.spaceId,
+            accountId,
+            bookedDate: "2026-06-01",
+            amountMinor: -1_000,
+            currency: "GBP",
+            status: "posted",
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId,
+            bookedDate: "2026-06-02",
+            amountMinor: -2_000,
+            currency: "GBP",
+            status: "posted",
+            manual: false,
+            importBatchId: batch.id,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId,
+            bookedDate: "2026-06-03",
+            amountMinor: -3_000,
+            currency: "GBP",
+            status: "posted",
+            manual: false,
+            providerTxnId: "prov-txn-1",
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId,
+            bookedDate: "2026-06-04",
+            amountMinor: -4_000,
+            currency: "GBP",
+            status: "posted",
+            manual: true,
+            synthetic: true,
+          },
+          {
+            spaceId: personas.other.spaceId,
+            accountId: otherAccId,
+            bookedDate: "2026-06-05",
+            amountMinor: -5_000,
+            currency: "GBP",
+            status: "posted",
+            manual: true,
+          },
+        ])
+        .returning();
+
+      const [manualRow, importedRow, providerRow, syntheticRow, otherRow] = inserted;
+      if (!manualRow || !importedRow || !providerRow || !syntheticRow || !otherRow) {
+        throw new Error("expected five seeded transactions");
+      }
+
+      expect(isRemovableTransaction(manualRow)).toBe(true);
+      expect(isRemovableTransaction(importedRow)).toBe(true);
+      expect(isRemovableTransaction(providerRow)).toBe(false);
+      expect(isRemovableTransaction(syntheticRow)).toBe(false);
+
+      const lockedOrdered = await lockVisibleTransactionsByIds(tx, personas.owner.spaceId, [
+        importedRow.id,
+        manualRow.id,
+        importedRow.id,
+      ]);
+      expect(lockedOrdered.ok).toBe(true);
+      expect(lockedOrdered.rows.map((r) => r.id)).toEqual([importedRow.id, manualRow.id]);
+
+      const mixedRefused = await removeTransactions(tx, personas.owner.spaceId, {
+        ids: [manualRow.id, providerRow.id],
+      });
+      expect(mixedRefused).toEqual({
+        ok: false,
+        reason: "not_removable",
+        items: [],
+        missingIds: [],
+        notRemovableIds: [providerRow.id],
+        events: [],
+      });
+      expect(await getTransactionById(tx, personas.owner.spaceId, manualRow.id)).not.toBeNull();
+
+      const syntheticRefused = await removeTransactions(tx, personas.owner.spaceId, {
+        ids: [syntheticRow.id],
+      });
+      expect(syntheticRefused).toEqual({
+        ok: false,
+        reason: "not_removable",
+        items: [],
+        missingIds: [],
+        notRemovableIds: [syntheticRow.id],
+        events: [],
+      });
+
+      const foreignRefused = await removeTransactions(tx, personas.owner.spaceId, {
+        ids: [manualRow.id, otherRow.id],
+      });
+      expect(foreignRefused).toEqual({
+        ok: false,
+        reason: "missing",
+        items: [],
+        missingIds: [otherRow.id],
+        notRemovableIds: [],
+        events: [],
+      });
+      expect(await getTransactionById(tx, personas.owner.spaceId, manualRow.id)).not.toBeNull();
+
+      const countBefore = await tx
+        .select({ id: transactions.id })
+        .from(transactions)
+        .where(eq(transactions.spaceId, personas.owner.spaceId));
+
+      const removed = await removeTransactions(tx, personas.owner.spaceId, {
+        ids: [manualRow.id, importedRow.id],
+        removedAt: "2026-06-10T12:00:00Z",
+      });
+      expect(removed.ok).toBe(true);
+      if (removed.ok) {
+        expect(removed.items.map((item) => item.transaction.id)).toEqual([
+          manualRow.id,
+          importedRow.id,
+        ]);
+        for (const item of removed.items) {
+          expect(item.transaction.removedAt).not.toBeNull();
+          expect(item.transaction.lockedFields).toContain("removed_at");
+        }
+        expect(removed.events).toHaveLength(2);
+        for (const event of removed.events) {
+          expect(event.event).toBe("transaction.updated");
+          expect(event.undo).toMatchObject({
+            op: "transaction.revert",
+            columns: { before: { removed_at: null } },
+          });
+        }
+      }
+
+      expect(await getTransactionById(tx, personas.owner.spaceId, manualRow.id)).toBeNull();
+      expect(await getTransactionById(tx, personas.owner.spaceId, importedRow.id)).toBeNull();
+
+      const countAfter = await tx
+        .select({ id: transactions.id })
+        .from(transactions)
+        .where(eq(transactions.spaceId, personas.owner.spaceId));
+      expect(countAfter.length).toBe(countBefore.length);
+
+      const secondRemoval = await removeTransactions(tx, personas.owner.spaceId, {
+        ids: [manualRow.id],
+      });
+      expect(secondRemoval).toEqual({
+        ok: false,
+        reason: "missing",
+        items: [],
+        missingIds: [manualRow.id],
+        notRemovableIds: [],
+        events: [],
+      });
     });
   });
 });

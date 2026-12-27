@@ -721,7 +721,7 @@ export function DataTable<TData>({
         <section
           aria-label={t("table.bulkBarAria")}
           data-slot="table-bulk-bar"
-          className="fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-md border border-border bg-card px-4 py-2 text-sm text-foreground"
+          className="fixed bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-md border border-border bg-card px-4 py-2 text-sm text-foreground"
         >
           <span data-slot="table-bulk-count" className="font-medium tabular-nums">
             {t("table.selectedCount", { count: selectedRows.length })}

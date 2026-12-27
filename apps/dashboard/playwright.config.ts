@@ -2,10 +2,17 @@ import { join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { lane, REPO_ROOT, requirePinnedDay } from "./e2e/lane";
+import { apiEncryptionKey, lane, REPO_ROOT, requirePinnedDay } from "./e2e/lane";
 
 requirePinnedDay();
 const { dashboard, api } = lane();
+
+const definedEnv = (): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  );
 
 export default defineConfig({
   testDir: "e2e",
@@ -16,6 +23,7 @@ export default defineConfig({
     {
       command: "bun run start",
       cwd: join(REPO_ROOT, "apps/api"),
+      env: { ...definedEnv(), SUMDOOR_ENCRYPTION_KEY: apiEncryptionKey() },
       url: new URL("/health", api).href,
       reuseExistingServer: false,
     },
