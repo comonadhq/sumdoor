@@ -109,7 +109,7 @@ describe("an integer flag", () => {
     },
   );
 
-  test("normalises negative zero before serialisation", () => {
+  test("normalises -0 to 0 before serialisation", () => {
     expect(Object.is(parseIntegerFlag("amount-minor")("-0"), 0)).toBe(true);
   });
 
@@ -131,14 +131,14 @@ describe("an integer flag", () => {
 });
 
 describe("an integer flag with a Commander default", () => {
-  function limit(...args: string[]) {
-    const command = new Command().option("--limit <n>", "Row count", parseIntegerFlag("limit"), 10);
-    return command.parse(args, { from: "user" }).getOptionValue("limit");
+  function count(...args: string[]) {
+    const command = new Command().option("--count <n>", "Row count", parseIntegerFlag("count"), 10);
+    return command.parse(args, { from: "user" }).getOptionValue("count");
   }
 
   test("the default does not count as an occurrence", () => {
-    expect(limit()).toBe(10);
-    expect(limit("--limit", "20")).toBe(20);
+    expect(count()).toBe(10);
+    expect(count("--count", "20")).toBe(20);
   });
 
   test.each([
@@ -146,6 +146,6 @@ describe("an integer flag with a Commander default", () => {
     ["0", "1"],
     ["10", "20"],
   ])("refuses %s followed by %s", (first, second) => {
-    expect(() => limit("--limit", first, "--limit", second)).toThrow("Give --limit only once");
+    expect(() => count("--count", first, "--count", second)).toThrow("Give --count only once");
   });
 });
