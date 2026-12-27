@@ -14,6 +14,18 @@ const chipOf = (flowType: (typeof FLOW_TYPES)[number]) =>
     </NextIntlClientProvider>,
   );
 
+function chipText(html: string): string {
+  const parts: string[] = [];
+  new HTMLRewriter()
+    .on('[data-slot="flow-type-chip"]', {
+      text(chunk) {
+        parts.push(chunk.text);
+      },
+    })
+    .transform(html);
+  return parts.join("");
+}
+
 test("the list of Flow types holds each Flow type that has a word, once", () => {
   expect(Object.keys(FLOW_TYPE_MESSAGE_KEYS).sort()).toEqual([...FLOW_TYPES].sort());
 });
@@ -21,7 +33,7 @@ test("the list of Flow types holds each Flow type that has a word, once", () => 
 test("[control:B10-S5-CHIP] each Flow type shows its own word and its own tone", () => {
   const shown = FLOW_TYPES.map((flowType) => {
     const html = chipOf(flowType);
-    return [/size-2 rounded-full (bg-[a-z-]+)/.exec(html)?.[1], html.replace(/<[^>]+>/g, "")];
+    return [/size-2 rounded-full (bg-[a-z-]+)/.exec(html)?.[1], chipText(html)];
   });
   expect(shown).toEqual([
     ["bg-band-income", "Income"],
