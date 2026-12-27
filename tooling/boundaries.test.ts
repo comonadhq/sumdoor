@@ -1646,21 +1646,35 @@ function databasePath(path: string): string | null {
   return path.endsWith(packagePath) ? "" : null;
 }
 
+const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+
 function resolvedDatabasePath(path: string): string | null {
-  for (const suffix of ["", ".ts", ".tsx", ".mts", ".js", ".mjs", "/index.ts"]) {
-    const candidate = path + suffix;
-    if (!existsSync(candidate)) continue;
-    const resolved = databasePath(realpathSync(candidate));
+  const exists = existsSync(path);
+  if (exists) {
+    const resolved = databasePath(realpathSync(path));
     if (resolved !== null) return resolved;
   }
-  return databasePath(path);
+  const stem = exists ? path : sourceStem(path);
+  for (const base of [stem, join(stem, "index")]) {
+    for (const extension of SOURCE_EXTENSIONS) {
+      const candidate = base + extension;
+      if (!existsSync(candidate)) continue;
+      const resolved = databasePath(realpathSync(candidate));
+      if (resolved !== null) return resolved;
+    }
+  }
+  let parent = dirname(path);
+  while (!existsSync(parent) && parent !== dirname(parent)) parent = dirname(parent);
+  const physicalPath = resolve(realpathSync(parent), relative(parent, path));
+  return databasePath(physicalPath) ?? databasePath(path);
 }
 
 function databaseModule(
   file: string,
-  specifier: string,
+  rawSpecifier: string,
   servicesDir = SERVICES_DIR,
 ): string | null {
+  const specifier = rawSpecifier.replace(/[?#].*$/, "");
   let path: string | null;
   if (specifier === dbPackage.name) return "";
   if (specifier.startsWith(`${dbPackage.name}/`)) {
@@ -2918,7 +2932,10 @@ export const refs = [leak, x, y];`,
     const links = plantFiles("sumdoor-db-links-", {});
     symlinkSync(DB_SRC_DIR, join(links, "linked"));
     symlinkSync(join(SCHEMA_DIR, "spaces.ts"), join(links, "alias.ts"));
+    mkdirSync(join(links, "barrel"));
+    symlinkSync(join(SCHEMA_DIR, "spaces.ts"), join(links, "barrel/index.cts"));
     const url = pathToFileURL(join(SCHEMA_DIR, "spaces.ts")).href;
+    const linkedUrl = pathToFileURL(join(links, "linked/schema/spaces.js")).href;
     const planted = plantFiles("sumdoor-boundary-paths-", {
       "ledger/a.ts":
         'import { spaces } from "../../../node_modules/@sumdoor/db/src/schema/spaces";',
@@ -2927,10 +2944,27 @@ export const refs = [leak, x, y];`,
       "ledger/d.ts": `import { spaces } from "${links}/alias";`,
       "ledger/e.ts": 'import { spaces } from "../../node_modules/@sumdoor/db";',
       "ledger/f.ts": `import { spaces } from "${url.replace("spaces.ts", "%73paces.ts")}";`,
+      "ledger/g.ts": 'import { spaces } from "@sumdoor/db?v=1";',
+      "ledger/h.ts": 'const { spaces } = await import("@sumdoor/db?v=1");',
+      "ledger/i.ts": 'import { spaces } from "@sumdoor/db#frag";',
+      "ledger/j.ts": 'import { spaces } from "@sumdoor/db/schema/spaces?v=1";',
+      "ledger/k.ts": `import { spaces } from "${links}/linked/schema/spaces.js";`,
+      "ledger/l.ts": `import { spaces } from "${links}/alias.js";`,
+      "ledger/m.ts": `import { spaces } from "${linkedUrl}";`,
+      "ledger/n.ts": 'import { spaces } from "./linked/schema/spaces.js?v=1";',
+      "ledger/o.ts": `import { spaces } from "${links}/alias.mjs#frag";`,
+      "ledger/p.ts": `import { spaces } from "${links}/alias.cjs";`,
+      "ledger/q.ts": `import { spaces } from "${links}/barrel.js";`,
+      "ledger/r.ts": 'import { spaces } from "./linked/unmapped/nested/spaces.js";',
+      "ledger/ok.ts": 'import { accounts } from "@sumdoor/db/schema/accounts#frag";',
     });
-    expect(crossContextReport(planted).breaches).toEqual(
-      [..."abcdef"].map((file) => `ledger/${file}.ts: Ledger imports spaces of Access`),
-    );
+    symlinkSync(DB_SRC_DIR, join(planted, "ledger/linked"));
+    expect(crossContextReport(planted).breaches).toEqual([
+      ...[..."abcdefghijklmnopq"].map(
+        (file) => `ledger/${file}.ts: Ledger imports spaces of Access`,
+      ),
+      "ledger/r.ts: unmapped/nested/spaces has no database owner",
+    ]);
   });
 
   test("[control:S551-FIXTURES] database test helpers stay in test fixtures", () => {
