@@ -10,8 +10,12 @@ export function useScrollHeader(): void {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty("--header-offset", "0px");
-    lastYRef.current = window.scrollY;
+    const initialY = Math.max(0, window.scrollY);
+    root.style.setProperty(
+      "--header-offset",
+      initialY > HEADER_HEIGHT_PX ? `-${HEADER_HEIGHT_PX}px` : "0px",
+    );
+    lastYRef.current = initialY;
 
     const onScroll = () => {
       const currentY = Math.max(0, window.scrollY);
