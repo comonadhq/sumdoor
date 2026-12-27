@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
+import owner from "@sumdoor/supabase/seed/owner-market.json" with { type: "json" };
 
 import { Amount } from "../components/amount";
 import { Button } from "../components/button";
@@ -98,8 +100,8 @@ export const AllStates: Story = {
             renderValue={(value) => (
               <Amount
                 amountMinor={value}
-                currency={{ code: "GBP", exponent: 2 }}
-                locale="en-GB"
+                currency={owner.currency}
+                locale={SOURCE_LOCALE}
                 signedLabel={signedLabel}
               />
             )}

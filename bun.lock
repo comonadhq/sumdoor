@@ -87,6 +87,7 @@
       "name": "@sumdoor/docs",
       "version": "0.0.0",
       "dependencies": {
+        "@sumdoor/i18n": "workspace:*",
         "fumadocs-core": "catalog:",
         "fumadocs-mdx": "catalog:",
         "fumadocs-ui": "catalog:",
@@ -128,6 +129,7 @@
       "name": "@sumdoor/website",
       "version": "0.0.0",
       "dependencies": {
+        "@sumdoor/i18n": "workspace:*",
         "@sumdoor/ui": "workspace:*",
         "geist": "catalog:",
         "next": "catalog:",
@@ -201,6 +203,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@react-email/render": "2.1.0",
+        "@sumdoor/i18n": "workspace:*",
         "react": "catalog:",
         "react-dom": "catalog:",
       },
@@ -324,6 +327,8 @@
       },
       "devDependencies": {
         "@storybook/react-vite": "9.1.21",
+        "@sumdoor/i18n": "workspace:*",
+        "@sumdoor/supabase": "workspace:*",
         "@sumdoor/tsconfig": "workspace:*",
         "@tailwindcss/postcss": "catalog:",
         "@types/bun": "catalog:",
@@ -345,6 +350,7 @@
         "@sumdoor/categories": "workspace:*",
         "@sumdoor/cli": "workspace:*",
         "@sumdoor/db": "workspace:*",
+        "@sumdoor/i18n": "workspace:*",
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
         "@sumdoor/supabase": "workspace:*",

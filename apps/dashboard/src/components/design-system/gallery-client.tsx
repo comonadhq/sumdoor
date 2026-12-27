@@ -1,6 +1,7 @@
 "use client";
 
-import { READ_REASON_MESSAGE_KEYS } from "@sumdoor/i18n";
+import { READ_REASON_MESSAGE_KEYS, SOURCE_LOCALE } from "@sumdoor/i18n";
+import owner from "@sumdoor/supabase/seed/owner-market.json" with { type: "json" };
 import { BandBarChart } from "@sumdoor/ui/charts/chart-shell";
 import type { ChartDatum } from "@sumdoor/ui/charts/data-table-twin";
 import { Amount } from "@sumdoor/ui/components/amount";
@@ -63,7 +64,7 @@ const CHART_SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Income",
     amountMinor: 420000,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Synthetic gallery fixture",
   },
@@ -72,7 +73,7 @@ const CHART_SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Essential",
     amountMinor: 165000,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Synthetic gallery fixture",
   },
@@ -81,7 +82,7 @@ const CHART_SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Discretionary",
     amountMinor: 78000,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Synthetic gallery fixture",
   },
@@ -90,7 +91,7 @@ const CHART_SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Fees",
     amountMinor: 12500,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Synthetic gallery fixture",
   },
@@ -99,7 +100,7 @@ const CHART_SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Savings",
     amountMinor: 112000,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Synthetic gallery fixture",
   },
@@ -108,7 +109,7 @@ const CHART_SERIES: readonly ChartDatum[] = [
     date: "2026-10-01",
     name: "Kept",
     amountMinor: 52500,
-    currency: { code: "GBP", exponent: 2 },
+    currency: owner.currency,
     basis: "accrual",
     source: "Synthetic gallery fixture",
   },
@@ -159,8 +160,8 @@ export function GalleryInteractiveSections() {
                 renderValue={(value) => (
                   <Amount
                     amountMinor={value}
-                    currency={{ code: "GBP", exponent: 2 }}
-                    locale="en-GB"
+                    currency={owner.currency}
+                    locale={SOURCE_LOCALE}
                     signedLabel={signedAmount}
                   />
                 )}
@@ -265,8 +266,8 @@ export function GalleryInteractiveSections() {
         </h2>
         <BandBarChart
           series={CHART_SERIES}
-          summary="Monthly cash allocation across six bands in GBP"
-          locale="en-GB"
+          summary={`Monthly cash allocation across six bands in ${owner.currency.code}`}
+          locale={SOURCE_LOCALE}
           signedLabel={signedAmount}
         />
       </section>
