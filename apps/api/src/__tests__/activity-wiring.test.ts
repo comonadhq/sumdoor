@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, type Mock, spyOn, test } from "bun:test";
-import { createHash } from "node:crypto";
 
 import * as Sentry from "@sentry/bun";
 import { sql } from "drizzle-orm";
@@ -401,7 +400,7 @@ describe("a mutation Door's events reach emit() after commit with the envelope (
     ]);
   });
 
-  test("the row is written only after the Door's own transaction commits", async () => {
+  test("[control:T27-DOOR-COMMIT] the row is written only after the Door's own transaction commits", async () => {
     expect(await callAs(owner.principal, "wiring-commit").rename({ name: "committed" })).toBe(0);
     expect(await activitiesOf(owner.spaceId, "wiring-commit")).toHaveLength(1);
     expect(await fullNameOf(database, owner.user.id)).toBe("committed");
@@ -583,9 +582,13 @@ describe("the events of a privileged Door (T27)", () => {
       { ...createdRow, band: "audit", priority: 4, userId: null, dedupKey: createdKey },
       { ...createdRow, band: "notify", priority: 2, userId: owner.user.id, dedupKey: createdKey },
     ]);
-    const hash = createHash("sha256").update(secret).digest("hex");
+    const [storedKey] = await asServiceRole(
+      database,
+      sql`select hash from private.api_keys where id = ${key.id}::uuid`,
+    );
+    const storedHash = z.object({ hash: z.string().min(1) }).parse(storedKey).hash;
     expect(JSON.stringify(created)).not.toContain(secret);
-    expect(JSON.stringify(created)).not.toContain(hash);
+    expect(JSON.stringify(created)).not.toContain(storedHash);
     expect(await auditCount("wiring-key-create")).toBe(1);
 
     await trpc(owner.jwt, "developer.apiKeys.revoke", { id: key.id }, "wiring-key-revoke");

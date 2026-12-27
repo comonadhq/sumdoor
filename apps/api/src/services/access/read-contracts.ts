@@ -1,5 +1,6 @@
-import type { Database } from "@sumdoor/db";
-import { sql } from "drizzle-orm";
+import { type Database, spaces, users } from "@sumdoor/db";
+import type { Db } from "@sumdoor/db/queries/db";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { SpacePrincipal } from "../../api/resolve-principal";
@@ -40,4 +41,22 @@ export async function readMcpInstructionContext(
     timezone: parsed.data.timezone,
     baseCurrency: parsed.data.base_currency,
   };
+}
+
+/** The home country of a Space: null before onboarding, or when the caller cannot see the Space (ADR 0012 D1). */
+export async function homeCountry(db: Db, spaceId: string): Promise<string | null> {
+  const [space] = await db
+    .select({ homeCountry: spaces.homeCountry })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId));
+  return space?.homeCountry ?? null;
+}
+
+export async function timeZone(db: Db, spaceId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ timezone: users.timezone })
+    .from(users)
+    .innerJoin(spaces, eq(spaces.ownerId, users.id))
+    .where(eq(spaces.id, spaceId));
+  return row?.timezone ?? null;
 }

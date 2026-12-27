@@ -54,8 +54,9 @@ async function wallet(who: Person, name: string): Promise<string> {
 
 beforeAll(async () => {
   doors = await openFourDoors(database);
-  owner = await doors.mintPerson("persona-owner");
-  other = await doors.mintPerson("persona-other");
+  const home = { homeCountry: "GB", baseCurrency: "GBP" };
+  owner = await doors.mintPerson("persona-owner", home);
+  other = await doors.mintPerson("persona-other", home);
   ownerKey = await doors.mintKey(owner, ["all"]);
   otherKey = await doors.mintKey(other, ["all"]);
   readKey = await doors.mintKey(owner, ["read"]);

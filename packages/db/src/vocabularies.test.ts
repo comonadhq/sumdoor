@@ -28,6 +28,7 @@ import type {
   valuations,
 } from "./schema";
 import { connect } from "./test/database";
+import { deriveOwnerDatabaseUrl } from "./test/owner";
 import {
   type ACCOUNT_BALANCE_SOURCES,
   type ACCOUNT_CLASSIFICATIONS,
@@ -201,7 +202,7 @@ let sql: postgres.Sql;
 let constraints: Constraint[];
 
 beforeAll(async () => {
-  sql = await connect();
+  sql = await connect(deriveOwnerDatabaseUrl());
   constraints = await sql<Constraint[]>`
     select n.nspname as schema, c.relname as table, con.conname as name,
            pg_get_constraintdef(con.oid) as definition

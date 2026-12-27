@@ -1145,6 +1145,82 @@ describe("packages/db/src/queries/transactions.ts", () => {
       expect(ownerSearch.items.map((r) => r.id)).toEqual([ownerTxn.id]);
       const crossSearch = await searchTransactions(tx, personas.other.spaceId, { query: token });
       expect(crossSearch.items).toEqual([]);
+
+      const misspelt = `${token.slice(0, 11)}${token.slice(12)}`;
+      const ownerFuzzy = await searchTransactions(tx, personas.owner.spaceId, { query: misspelt });
+      expect(ownerFuzzy.matchMode).toBe("trgm");
+      expect(ownerFuzzy.items.map((r) => r.id)).toEqual([ownerTxn.id]);
+      const crossFuzzy = await searchTransactions(tx, personas.other.spaceId, { query: misspelt });
+      expect(crossFuzzy).toEqual({ items: [], nextCursor: null, matchMode: null });
+    });
+  });
+
+  test("[control:B07-S5-SPACE-ISOLATION] gives a User no search row, mode or cursor of another User's Space, beside each User's own hit", async () => {
+    await helper.withRolledBackTransaction(async (tx) => {
+      const seedDescribed = async (
+        serviceTx: Db,
+        spaceId: string,
+        name: string,
+      ): Promise<string[]> => {
+        const { accountId } = await seedWalletAndAccount(serviceTx, spaceId, name, "GBP");
+        const rows = await serviceTx
+          .insert(transactions)
+          .values(
+            ["2026-06-01", "2026-06-02"].map((bookedDate) => ({
+              spaceId,
+              accountId,
+              bookedDate,
+              amountMinor: -2100,
+              currency: "GBP",
+              status: "posted" as const,
+              kind: "standard" as const,
+              flowType: "uncategorised" as const,
+              rawDescription: "QUILLFEATHER SUPERMARKET",
+              manual: true,
+            })),
+          )
+          .returning({ id: transactions.id });
+        return rows.map((row) => row.id).reverse();
+      };
+      const seeded = await inRole(tx, { role: "sumdoor_service" }, async (serviceTx) => ({
+        owner: await seedDescribed(serviceTx, personas.owner.spaceId, "Owner Search"),
+        other: await seedDescribed(serviceTx, personas.other.spaceId, "Other Search"),
+      }));
+
+      for (const [reader, target] of [
+        ["owner", "other"],
+        ["other", "owner"],
+      ] as const) {
+        await inRole(
+          tx,
+          { role: "authenticated", userId: personas[reader].userId },
+          async (authTx) => {
+            for (const [query, matchMode] of [
+              ["quillfeather", "fts"],
+              ["quillfether", "trgm"],
+            ] as const) {
+              const own = await searchTransactions(authTx, personas[reader].spaceId, {
+                query,
+                limit: 1,
+              });
+              expect(own.matchMode).toBe(matchMode);
+              expect(own.items.map((row) => row.id)).toEqual(seeded[reader].slice(0, 1));
+              const cursor = own.nextCursor ?? undefined;
+              expect(cursor).toBeDefined();
+
+              const foreign = await searchTransactions(authTx, personas[target].spaceId, { query });
+              expect(foreign).toEqual({ items: [], nextCursor: null, matchMode: null });
+              const foreignPage = await searchTransactions(authTx, personas[target].spaceId, {
+                query,
+                cursor,
+              });
+              expect(foreignPage).toEqual({ items: [], nextCursor: null, matchMode });
+              const unknown = await searchTransactions(authTx, crypto.randomUUID(), { query });
+              expect(unknown).toEqual(foreign);
+            }
+          },
+        );
+      }
     });
   });
 

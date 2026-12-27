@@ -96,10 +96,12 @@ export const bootstrapEnv = (supabase: string) =>
     "PORT=3502",
     "DATABASE_URL=postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres",
     "SUMDOOR_CORS_ORIGINS=",
+    "SUMDOOR_TODAY=2026-10-31",
     `SUPABASE_URL=${supabase}`,
     `NEXT_PUBLIC_SUPABASE_URL=${supabase}`,
     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture",
     "SUPABASE_SECRET_KEY=sb_secret_fixture",
+    "SUMDOOR_ENCRYPTION_KEY=<64 hex>",
     "",
   ].join("\n");
 

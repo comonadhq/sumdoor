@@ -51,6 +51,8 @@ function flatten(node: unknown, prefix = ""): Record<string, unknown> {
   );
 }
 
+const KEY = "0123456789abcdef".repeat(4);
+
 const DEFAULT_STACK = configValues(
   DEFAULT_PROJECT_ID,
   { app: DEFAULT_APP_BASE, supabase: DEFAULT_BASE },
@@ -154,7 +156,7 @@ describe("renderEnv", () => {
       "OTHER=kept",
       "",
     ].join("\n");
-    expect(renderEnv(example, "a", LANE_PORTS.a)).toEqual({
+    expect(renderEnv(example, "a", LANE_PORTS.a, () => KEY)).toEqual({
       ok: true,
       text: [
         "SUMDOOR_STACK_LANE=a",
@@ -167,6 +169,7 @@ describe("renderEnv", () => {
         "SUMDOOR_DASHBOARD_PORT=3511",
         "SUMDOOR_DOCS_PORT=3513",
         "NEXT_PUBLIC_API_URL=http://localhost:3512",
+        `SUMDOOR_ENCRYPTION_KEY=${KEY}`,
         "",
       ].join("\n"),
     });

@@ -9,8 +9,11 @@ import {
 } from "@sumdoor/mcp";
 import { callTRPCProcedure } from "@trpc/server";
 
+import { joinConfirmToken, splitConfirmToken } from "../api/confirm";
+import { confirmRequiredOf } from "../api/errors";
 import type { Door } from "../api/registry";
 import type { SpacePrincipal } from "../api/resolve-principal";
+import { type Today, today } from "../api/today";
 import { mcpDescriptors } from "../api/translate";
 import {
   type McpInstructionProfile,
@@ -19,7 +22,6 @@ import {
 import { createContext } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
 import { translateMcpError } from "./error-translation";
-import { checkDestructiveConfirmation } from "./guard";
 import { sanitizeOutput, truncateListResponse } from "./limits";
 import { withResolvedAccount } from "./resolvers";
 
@@ -29,19 +31,6 @@ export type McpInstructionsContext = {
   readonly timezone: string;
   readonly baseCurrency: string | null;
 };
-
-export function formatDateInTimezone(date: Date, timezone: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(date);
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
-}
 
 // Source: ADR 0011 D5 (instructions embed today's date, locale, timezone, and base currency).
 export function buildMcpInstructions(context: McpInstructionsContext): string {
@@ -56,28 +45,37 @@ export function buildMcpInstructions(context: McpInstructionsContext): string {
   ].join(" ");
 }
 
-export function resolveMcpInstructions(profile: McpInstructionProfile | null, date: Date): string {
+function dayInStoredZone(
+  timezone: string | null,
+  dayIn: Today,
+): Pick<McpInstructionsContext, "today" | "timezone"> {
+  try {
+    return { today: dayIn(timezone), timezone: timezone ?? "UTC" };
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return { today: dayIn(null), timezone: "UTC" };
+  }
+}
+
+export function resolveMcpInstructions(
+  profile: McpInstructionProfile | null,
+  dayIn: Today = today,
+): string {
   const locale = profile?.locale?.trim() || "en-GB";
-  const timezone = profile?.timezone?.trim() || "UTC";
+  const timezone = profile?.timezone?.trim() || null;
   return buildMcpInstructions({
-    today: formatDateInTimezone(date, timezone),
+    ...dayInStoredZone(timezone, dayIn),
     locale,
-    timezone,
     baseCurrency: profile?.baseCurrency ?? null,
   });
 }
 
-async function loadInstructions(
-  database: Database,
-  principal: SpacePrincipal,
-  now: () => Date,
-): Promise<string> {
-  const current = now();
+async function loadInstructions(database: Database, principal: SpacePrincipal): Promise<string> {
   try {
     const profile = await readMcpInstructionContext(database, principal);
-    return resolveMcpInstructions(profile, current);
+    return resolveMcpInstructions(profile);
   } catch {
-    return resolveMcpInstructions(null, current);
+    return resolveMcpInstructions(null);
   }
 }
 
@@ -102,6 +100,13 @@ export type ApiMcpRuntime = {
   ) => Promise<ReturnType<typeof createSumdoorMcpServer>>;
 };
 
+function rawInputOf(door: Door, args: unknown): unknown {
+  if (door.input !== null) return args;
+  return door.mcp?.confirm === true
+    ? joinConfirmToken(undefined, splitConfirmToken(args).token)
+    : undefined;
+}
+
 export function createApiMcpRuntime(deps: {
   readonly database: Database;
   readonly router: LadderRouter;
@@ -110,7 +115,6 @@ export function createApiMcpRuntime(deps: {
   readonly onToolCalled?: (event: McpToolCallEvent) => void;
   readonly now?: () => Date;
 }): ApiMcpRuntime {
-  const now = deps.now ?? (() => new Date());
   const descriptors = mcpDescriptors(deps.doors);
   const descriptorsByName = new Map<string, McpDescriptor>(
     descriptors.map((descriptor) => [descriptor.name, descriptor]),
@@ -119,7 +123,7 @@ export function createApiMcpRuntime(deps: {
   const bindings = new Map<string, McpRequestBinding>();
 
   async function createServerFor(binding: McpRequestBinding, request?: Request) {
-    const instructions = await loadInstructions(deps.database, binding.principal, now);
+    const instructions = await loadInstructions(deps.database, binding.principal);
     return createSumdoorMcpServer({
       descriptors,
       principal: binding.principal,
@@ -138,23 +142,11 @@ export function createApiMcpRuntime(deps: {
         if (door === undefined) {
           throw new Error(`missing door ${descriptor.operationId}`);
         }
-        const confirmed = checkDestructiveConfirmation({
-          descriptor,
-          principal: binding.principal,
+        const resolved = await withResolvedAccount(
+          { database: deps.database, principal: binding.principal, tool: descriptor.name },
           args,
-          encryptionKey: deps.encryptionKey,
-          now: now().getTime(),
-        });
-        if (!confirmed.proceed) return confirmed.result;
-
-        const call = {
-          database: deps.database,
-          principal: binding.principal,
-          tool: descriptor.name,
-        };
-        const rawInput =
-          door.input === null ? undefined : await withResolvedAccount(call, confirmed.args);
-        const output = await callTRPCProcedure({
+        );
+        const call = callTRPCProcedure({
           router: deps.router,
           path: door.path,
           type: door.type,
@@ -165,11 +157,28 @@ export function createApiMcpRuntime(deps: {
             principal: binding.principal,
             request: request ?? new Request("https://api.sumdoor.com/mcp", { method: "POST" }),
             internalApiKey: undefined,
+            encryptionKey: deps.encryptionKey,
           }),
-          getRawInput: async () => rawInput,
+          getRawInput: async () => rawInputOf(door, resolved),
           signal: request?.signal,
           batchIndex: 0,
         });
+        let output: unknown;
+        try {
+          output = await call;
+        } catch (error) {
+          const required = confirmRequiredOf(error);
+          if (required === null) throw error;
+          const { reason: effect, ...token } = required;
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({ confirmationRequired: true, effect, ...token }),
+              },
+            ],
+          };
+        }
         const sanitized = sanitizeOutput(output ?? null, door.output);
         const bounded = truncateListResponse(sanitized);
         return {
