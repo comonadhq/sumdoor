@@ -13,6 +13,7 @@
     "./openapi.json": "./src/__snapshots__/openapi.json",
     "./fx/ecb-history": "./src/services/fx/ecb-history.ts",
     "./jobs/context": "./src/services/jobs/context.ts",
+    "./jobs/export": "./src/services/ledger/jobs/export.ts",
     "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts",
     "./jobs/recompute-base": "./src/services/ledger/jobs/recompute-base.ts",
     "./jobs/recompute-base-account": "./src/services/ledger/jobs/recompute-base-account.ts",
@@ -31,6 +32,7 @@
     "tools:snapshot": "bun src/mcp/tools-snapshot.ts"
   },
   "dependencies": {
+    "@sentry/bun": "catalog:",
     "@sumdoor/cache": "workspace:*",
     "@sumdoor/categories": "workspace:*",
     "@sumdoor/db": "workspace:*",
@@ -41,9 +43,9 @@
     "@sumdoor/mcp": "workspace:*",
     "@sumdoor/permissions": "workspace:*",
     "@sumdoor/supabase": "workspace:*",
-    "@sentry/bun": "catalog:",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
+    "fflate": "0.8.3",
     "hono": "catalog:",
     "jose": "catalog:",
     "pino": "catalog:",

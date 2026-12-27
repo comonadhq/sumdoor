@@ -4,6 +4,7 @@ import { TASK_IDS } from "@sumdoor/jobs";
 import { resourceCatalog } from "@trigger.dev/core/v3";
 
 import { fxDailyTask } from "./fx/daily";
+import { exportTask } from "./ledger/export";
 import { recomputeBaseTask } from "./ledger/recompute-base";
 import { recomputeBaseAccountTask } from "./ledger/recompute-base-account";
 import { retrySnapshotsTask } from "./ledger/retry-snapshots";
@@ -36,6 +37,7 @@ test("each registered task id has one Trigger task that carries it (ADR 0005 D1)
     retrySnapshotsSpaceTask,
     recomputeBaseTask,
     recomputeBaseAccountTask,
+    exportTask,
   ];
   expect(tasks.map(({ id }) => id)).toEqual([...TASK_IDS]);
 });

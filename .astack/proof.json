@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 enforce the owners of tables and queries in API services (#551)",
-  "base": "ead24d8486d78042c2608232df7570dc9f2b1648",
+  "base": "20551e23b631233f0b76fc56af386fa69a7209cc",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -86,6 +86,16 @@
     {
       "path": "apps/api/src/services/notifications/events.ts",
       "obligation": "S551-SPACE",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/platform/read-contracts.test.ts",
+      "obligation": "S551-CONTRACT",
       "modelRefs": [
         "MappedOnly",
         "ForeignReadsRefused",

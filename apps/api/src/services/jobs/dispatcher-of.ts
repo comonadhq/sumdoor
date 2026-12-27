@@ -10,7 +10,14 @@ const dispatchers = new WeakMap<Database, JobDispatcher>();
 export function jobDispatcherOf(database: Database): JobDispatcher {
   const existing = dispatchers.get(database);
   if (existing !== undefined) return existing;
-  const created = createJobDispatcher({ database, env: process.env });
+  const created = createJobDispatcher({
+    database,
+    env: process.env,
+    callApi: async (procedure, input) => {
+      const { callInline } = await import("../../trpc/routers/export");
+      return callInline(database, procedure, input);
+    },
+  });
   dispatchers.set(database, created);
   return created;
 }

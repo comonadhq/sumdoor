@@ -5,7 +5,8 @@
   ],
   "tests": [
     "tooling/boundaries.test.ts",
-    "apps/api/src/services/access/read-contracts.test.ts"
+    "apps/api/src/services/access/read-contracts.test.ts",
+    "apps/api/src/services/platform/read-contracts.test.ts"
   ],
   "links": [
     {
@@ -21,6 +22,12 @@
         "S551-TABLES",
         "S551-QUERIES",
         "S551-NAMESPACES",
+        "S551-SCOPES",
+        "S551-ASSIGNMENTS",
+        "S551-PATHS",
+        "S551-FIXTURES",
+        "S551-DEFAULTS",
+        "S551-LOADERS",
         "B07-S8-CROSS-CONTEXT-PLANTED",
         "B07-S8-CROSS-CONTEXT-FORMS"
       ]
@@ -30,6 +37,7 @@
       "controls": [
         "S551-ADMIT",
         "S551-CONTRACTS",
+        "S551-PLATFORM",
         "B07-S8-CROSS-CONTEXT-TREE",
         "B08-S2-KIND-CONTRACTS",
         "B08-S4-INSIGHTS-CONTRACTS",

@@ -1534,6 +1534,7 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["accounts", "Ledger"],
   ["attachments", "Ledger"],
   ["baseCurrencyRuns", "Ledger"],
+  ["exports", "Ledger"],
   ["fxRates", "Ledger"],
   ["importBatches", "Ledger"],
   ["tags", "Ledger"],
@@ -1562,9 +1563,11 @@ const QUERY_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["queries/base_currency_runs", "Ledger"],
   ["queries/base_currency_snapshots", "Ledger"],
   ["queries/events", "Ledger"],
+  ["queries/exports", "Ledger"],
   ["queries/fx_rates", "Ledger"],
   ["queries/fx_snapshots", "Ledger"],
   ["queries/import-batches", "Ledger"],
+  ["queries/job-status", "Ledger"],
   ["queries/space_base_currency", "Ledger"],
   ["queries/splits", "Ledger"],
   ["queries/tags", "Ledger"],
@@ -2818,7 +2821,7 @@ export const refs = [leak, x, y];`,
     ]);
   });
 
-  test("database namespaces follow var and lexical scopes", () => {
+  test("[control:S551-SCOPES] database namespaces follow var and lexical scopes", () => {
     const db = 'import * as db from "@sumdoor/db";';
     const planted = plantFiles("sumdoor-boundary-scopes-", {
       "ledger/a.ts": `${db} if (true) { var a = db; } export const leak = a.spaces;`,
@@ -2845,7 +2848,7 @@ export const refs = [leak, x, y];`,
     );
   });
 
-  test("database assignments expose both their value and exported bindings", () => {
+  test("[control:S551-ASSIGNMENTS] database assignments expose both their value and exported bindings", () => {
     const db = 'import * as db from "@sumdoor/db";';
     const planted = plantFiles("sumdoor-boundary-assignments-", {
       "ledger/a.ts": `${db} let x; (x = db).spaces;`,
@@ -2872,7 +2875,7 @@ export const refs = [leak, x, y];`,
     ]);
   });
 
-  test("database paths include file URLs, package links and symlinks", () => {
+  test("[control:S551-PATHS] database paths include file URLs, package links and symlinks", () => {
     const links = plantFiles("sumdoor-db-links-", {});
     symlinkSync(DB_SRC_DIR, join(links, "linked"));
     symlinkSync(join(SCHEMA_DIR, "spaces.ts"), join(links, "alias.ts"));
@@ -2891,7 +2894,7 @@ export const refs = [leak, x, y];`,
     );
   });
 
-  test("database test helpers stay in test fixtures", () => {
+  test("[control:S551-FIXTURES] database test helpers stay in test fixtures", () => {
     const planted = plantFiles("sumdoor-boundary-fixtures-", {
       "ledger/a.ts": 'import { openOwnerDb } from "@sumdoor/db/test/owner";',
       "ledger/b.ts": 'import { openRoleTestDb } from "@sumdoor/db/test/roles";',
@@ -2903,7 +2906,7 @@ export const refs = [leak, x, y];`,
     ]);
   });
 
-  test("database default imports cannot pick an owner through a local name", () => {
+  test("[control:S551-DEFAULTS] database default imports cannot pick an owner through a local name", () => {
     const planted = plantFiles("sumdoor-boundary-defaults-", {
       "ledger/a.ts": 'import currencies from "@sumdoor/db/schema/spaces";',
       "ledger/b.ts": 'import accounts from "@sumdoor/db";',
@@ -2914,7 +2917,7 @@ export const refs = [leak, x, y];`,
     ]);
   });
 
-  test("database loaders must expose a direct import path", () => {
+  test("[control:S551-LOADERS] database loaders must expose a direct import path", () => {
     const planted = plantFiles("sumdoor-boundary-loaders-", {
       "ledger/a.ts": '(import.meta as any).require("@sumdoor/db").spaces;',
       "ledger/b.ts": 'const req = require; req("@sumdoor/db").spaces;',

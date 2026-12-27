@@ -59,6 +59,8 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["reports", "Read reports about your Space"],
   ["categories", "List the Category tree and change your own Categories"],
   ["tx", "Read and search your Transactions"],
+  ["export", "Export Transactions to a zip"],
+  ["job", "Read the status of a job"],
   ["tags", "List the Tags of your Space"],
 ]);
 
@@ -99,6 +101,8 @@ const TRANSACTION_FILTER_FLAGS: Readonly<Record<string, FlagSpec>> = {
   cursor: textFlag("nextCursor of the page before"),
   limit: wholeNumber("Rows to a page, from 1 to 200; 50 when left out"),
 };
+
+const { cursor: _cursor, limit: _limit, ...exportFilters } = TRANSACTION_FILTER_FLAGS;
 
 export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
   ["accounts.list", { description: "List every Account of the Space", flags: [] }],
@@ -265,6 +269,30 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
   [
     "categories.delete",
     { description: "Delete a Category that nothing uses", flags: [CATEGORY_ID] },
+  ],
+  [
+    "export.transactions",
+    {
+      description:
+        "Export selected Transactions or pass an empty filter through --stdin for all rows",
+      flags: [
+        ...flagsOf({
+          ids: { ...anyOf("Transaction id"), flag: "id" },
+          delimiter: textFlag("comma, semicolon or tab"),
+        }),
+        ...flagsOf({ ...exportFilters, query: textFlag("Search text") }).map((flag) => ({
+          ...flag,
+          within: "filter",
+        })),
+      ],
+    },
+  ],
+  [
+    "job.status",
+    {
+      description: "Read the status of one job",
+      flags: [text("id", "id", "Job id"), text("kind", "kind", "export, import or recompute")],
+    },
   ],
   /* lane: C */
   ["onboarding.get", { description: "Read onboarding progress", flags: [] }],

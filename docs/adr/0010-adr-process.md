@@ -639,6 +639,13 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The typed witness in `apps/api/src/__tests__/onboarding.test.ts` covers all 16 combinations.
 > The function defines no custom composition, functor or monad.
 
+> **Note 2026-12-27, B09/S7: Export task and Doors.**
+> Source: B09/S7, #331 and `formal/b09-s7-export-doors/contract.md`.
+> `exportAvailability` maps an `ExportClock` to a status and a duration without I/O.
+> The function takes the read time and uses structural equality.
+> `apps/api/src/services/ledger/export-contract.test.ts` tests the typed result at both deadlines.
+> The function defines no custom composition, functor or monad.
+
 > **Note 2026-12-27, S0, Database imports in API services (#551).**
 > `judgeServiceImport` maps a `ServiceImport` to a `ServiceImportVerdict` without I/O.
 > `tooling/boundaries.test.ts` is the compiled typed witness.
@@ -1042,6 +1049,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/b09-onboarding/Onboarding.tla` covers `RequiredOnly`, `DerivedSteps`, `CallerOnly` and `Surface`.
 > `formal/b09-onboarding/Onboarding.cfg` lists the invariants. `formal/b09-onboarding/spec-drift.json` links the tests.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-27, B09/S7: Export task and Doors.**
+> Source: B09/S7, #331 and `formal/b09-s7-export-doors/contract.md`.
+> `requestExport`, `startExport`, `completeExport` and `failExport` correspond to `Request`, `Start`, `Complete` and `Fail`.
+> `readJob` and `exportAvailability` correspond to `Read`. The model tests `PrivateLink`, `BoundedLink`, `OneNotice` and `TerminalState`.
+> `formal/b09-s7-export-doors/ExportDoors.tla`, `formal/b09-s7-export-doors/ExportDoors.cfg` and `formal/b09-s7-export-doors/spec-drift.json` record the model and controls.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
