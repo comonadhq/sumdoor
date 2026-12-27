@@ -47,45 +47,69 @@ function wrappedExpression(node: Node) {
   }
 }
 
-interface Scope {
-  readonly parent?: Scope;
-  readonly bindings: Map<string, Node>;
+interface Binding {
+  readonly value: Node;
+  constant: boolean;
 }
 
-function bind(scope: Scope, pattern: BindingPattern, value: Node = pattern) {
+interface Scope {
+  readonly parent?: Scope;
+  readonly bindings: Map<string, Binding>;
+}
+
+function visitTargets(pattern: Node, visit: (id: Node & { type: "Identifier" }) => void) {
+  const inner = wrappedExpression(pattern);
+  if (inner) return visitTargets(inner, visit);
   switch (pattern.type) {
     case "Identifier":
-      scope.bindings.set(pattern.name, value);
+      visit(pattern);
       return;
     case "AssignmentPattern":
-      bind(scope, pattern.left);
+      visitTargets(pattern.left, visit);
+      return;
+    case "RestElement":
+      visitTargets(pattern.argument, visit);
       return;
     case "ObjectPattern":
       for (const property of pattern.properties) {
-        bind(scope, property.type === "RestElement" ? property.argument : property.value);
+        visitTargets(property.type === "RestElement" ? property : property.value, visit);
       }
       return;
     case "ArrayPattern":
       for (const element of pattern.elements) {
-        if (element) bind(scope, element.type === "RestElement" ? element.argument : element);
+        if (element) visitTargets(element, visit);
       }
   }
+}
+
+function bind(scope: Scope, pattern: BindingPattern, value?: Node) {
+  visitTargets(pattern, (id) => {
+    scope.bindings.set(id.name, {
+      value: id === pattern && value ? value : id,
+      constant: !scope.bindings.has(id.name),
+    });
+  });
 }
 
 function localBindings(tree: Node) {
   const scopes = new Map<Node, Scope>();
   const imports = new Map<Node, string>();
+  const writes: Node[] = [];
   const mutations: { call: CallExpression; owner: Node }[] = [];
 
-  function index(node: Node, scope: Scope, owner?: Node) {
+  function index(node: Node, scope: Scope, owner?: Node, varScope = scope) {
     if (node.type === "FunctionDeclaration" && node.id) bind(scope, node.id, node);
     if (isFunction(node)) {
       scope = { parent: scope, bindings: new Map() };
-      if (node.id) bind(scope, node.id, node);
+      varScope = scope;
+      if (node.type === "FunctionExpression" && node.id) bind(scope, node.id, node);
       for (const param of node.params) {
         if (param.type === "RestElement") bind(scope, param.argument);
         else if (param.type !== "TSParameterProperty") bind(scope, param);
       }
+    } else if (node.type === "StaticBlock" || node.type === "TSModuleDeclaration") {
+      scope = { parent: scope, bindings: new Map() };
+      varScope = scope;
     } else if (
       node.type === "BlockStatement" ||
       node.type === "CatchClause" ||
@@ -105,10 +129,21 @@ function localBindings(tree: Node) {
         imports.set(spec, node.source.value);
       }
     }
-    if (node.type === "VariableDeclarator") {
-      bind(scope, node.id, node.init ?? node.id);
-      owner = node.id;
+    if (node.type === "VariableDeclaration") {
+      const target = node.kind === "var" ? varScope : scope;
+      for (const declaration of node.declarations) {
+        bind(target, declaration.id, declaration.init ?? undefined);
+      }
     }
+    if (node.type === "VariableDeclarator") owner = node.id;
+    if (
+      node.type === "AssignmentExpression" ||
+      node.type === "ForOfStatement" ||
+      node.type === "ForInStatement"
+    ) {
+      writes.push(node.left);
+    }
+    if (node.type === "UpdateExpression") writes.push(node.argument);
     if (node.type === "Property") owner = node.key;
     if (
       node.type === "CallExpression" &&
@@ -118,7 +153,14 @@ function localBindings(tree: Node) {
     ) {
       mutations.push({ call: node, owner: owner ?? node.callee });
     }
-    for (const child of children(node)) index(child, scope, owner);
+    for (const child of children(node)) index(child, scope, owner, varScope);
+  }
+
+  function bindingOf(id: Node & { type: "Identifier" }) {
+    for (let scope = scopes.get(id); scope; scope = scope.parent) {
+      const binding = scope.bindings.get(id.name);
+      if (binding) return binding;
+    }
   }
 
   function resolve(node: Node, seen = new Set<Node>()): Node {
@@ -127,16 +169,20 @@ function localBindings(tree: Node) {
     const inner = wrappedExpression(node);
     if (inner) return resolve(inner, seen);
     if (node.type === "Identifier") {
-      for (let scope = scopes.get(node); scope; scope = scope.parent) {
-        const binding = scope.bindings.get(node.name);
-        if (binding) return resolve(binding, seen);
-      }
+      const binding = bindingOf(node);
+      if (binding?.constant) return resolve(binding.value, seen);
     }
     return node;
   }
 
   index(tree, { bindings: new Map() });
-  return { resolve, imports, mutations };
+  for (const write of writes) {
+    visitTargets(write, (id) => {
+      const binding = bindingOf(id);
+      if (binding) binding.constant = false;
+    });
+  }
+  return { resolve, bindingOf, imports, mutations };
 }
 
 type Outcome = "recorded" | "throw" | "missing" | "next";
@@ -228,14 +274,14 @@ export function inspectMutations(file: string, source: string): MutationInspecti
   const parsed = parseSync(file, source);
   if (parsed.errors.length)
     throw new Error(`${file}: ${parsed.errors.map((error) => error.message).join(", ")}`);
-  const { resolve, imports, mutations } = localBindings(parsed.program);
+  const { resolve, bindingOf, imports, mutations } = localBindings(parsed.program);
   const checked: string[] = [];
   const violations: string[] = [];
 
   function importedName(node: Node) {
     if (node.type === "ImportSpecifier")
       return node.imported.type === "Identifier" ? node.imported.name : node.imported.value;
-    if (node.type === "Identifier") return node.name;
+    if (node.type === "Identifier" && !bindingOf(node)) return node.name;
     if (
       node.type === "MemberExpression" &&
       !node.computed &&

@@ -67,6 +67,44 @@ function inspectHandler(body: string) {
   );
 }
 
+test.each([
+  "let record = afterMutation; record = noop; record(ctx, []);",
+  "let record = afterMutation; if (skip) record = noop; record(ctx, []);",
+  "let finish = (ctx) => afterMutation(ctx, []); finish = noop; finish(ctx);",
+  "let a = audit; a = { afterMutation: noop }; a.afterMutation(ctx, []);",
+  "let record = afterMutation; [record] = [noop]; record(ctx, []);",
+  "let record = afterMutation; ({ record } = { record: noop }); record(ctx, []);",
+  "let record = afterMutation; ({ f: [record = noop] } = input); record(ctx, []);",
+  "let record = afterMutation; record++; record(ctx, []);",
+  "let record = afterMutation; for (record of [noop]) {} record(ctx, []);",
+  "let record = afterMutation; function reset() { record = noop; } reset(); record(ctx, []);",
+  "{ var afterMutation = noop; } afterMutation(ctx, []);",
+  "for (var afterMutation = noop; false;) {} afterMutation(ctx, []);",
+  "for (var afterMutation of [noop]) {} afterMutation(ctx, []);",
+  "for (var afterMutation in input) {} afterMutation(ctx, []);",
+  "if (skip) { var afterMutation = noop; } afterMutation(ctx, []);",
+  "try {} finally { var afterMutation = noop; } afterMutation(ctx, []);",
+  "switch (key) { default: var afterMutation = noop; } afterMutation(ctx, []);",
+  "afterMutation(ctx, []); { var afterMutation = noop; }",
+])("[control:S553-BINDING] rejects a changed or shadowed binding in %s", (body) => {
+  const source = `${imports}
+    import * as audit from "../../api/after-mutation";
+    const noop = () => {};
+    router({ change: spaceProcedure.mutation(({ ctx }) => { ${body} }) });
+  `;
+  expect(inspectMutations(file, source).violations).toEqual([`${file}:change`]);
+});
+
+test.each([
+  "let record = afterMutation; { let record; record = noop; } record(ctx, []);",
+  "let record = afterMutation; ({ record: other } = input); record(ctx, []);",
+  "function f() { { var afterMutation = noop; } } afterMutation(ctx, []);",
+  "for (let afterMutation of [noop]) {} afterMutation(ctx, []);",
+  "let record = afterMutation; const change = () => { record = noop; let record; }; record(ctx, []);",
+])("keeps the outer audit binding in %s", (body) => {
+  expect(inspectHandler(body)).toEqual({ checked: [`${file}:change`], violations: [] });
+});
+
 function inspectAsyncHandler(handler: string) {
   const source = `${imports}
     async function finish(ctx) { await save(ctx); afterMutation(ctx, []); }
