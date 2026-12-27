@@ -8,6 +8,7 @@ import type { Door } from "./registry";
 type JsonSchema = { readonly [keyword: string]: unknown };
 
 function withoutWrappers(schema: unknown): unknown {
+  if (schema instanceof z.ZodPipe) return withoutWrappers(z.input(schema));
   if (
     schema instanceof z.ZodOptional ||
     schema instanceof z.ZodDefault ||

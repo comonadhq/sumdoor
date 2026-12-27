@@ -1,50 +1,52 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { Command } from "commander";
+import { runCli } from "./cli";
+import { writeCliConfig } from "./config";
+import { EXIT_CODES } from "./errors";
 
-import { createCliProgram, runCli } from "./cli";
-import { parseIntegerFlag } from "./integer-flag";
+const dir = mkdtempSync(join(tmpdir(), "sumdoor-cli-integer-"));
+const configPath = join(dir, "config.json");
+writeCliConfig(configPath, {
+  activeProfile: "default",
+  profiles: {
+    default: {
+      apiUrl: "https://api.sumdoor.test",
+      authKind: "api_key",
+      apiKey: "sumdoor_pat_test",
+    },
+  },
+});
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-function addConvert(program: Command, reached: unknown[]): void {
-  program
-    .command("convert")
-    .requiredOption("--amount-minor <integer>", "Amount in minor units", parseIntegerFlag)
-    .action(({ amountMinor }) => {
-      reached.push(amountMinor);
-    });
-}
+const CONVERT = ["fx", "rates-convert", "--currency", "EUR", "--to", "GBP"];
+const VALUATION = [
+  "accounts",
+  "set-valuation",
+  "--id",
+  "a1",
+  "--date",
+  "2026-06-01",
+  "--currency",
+  "EUR",
+];
 
-async function amountFrom(raw: string) {
-  const reached: unknown[] = [];
+async function runAmount(command: readonly string[], ...amounts: string[]) {
+  const flags = amounts.flatMap((raw) => ["--amount-minor", raw]);
+  const sent: string[] = [];
   const stderr: string[] = [];
-  const program = createCliProgram({ stderr: (text) => stderr.push(text), env: {} });
-  addConvert(program, reached);
-  const code = await program.parseAsync(["node", "sumdoor", "convert", "--amount-minor", raw]).then(
-    () => null,
-    (error: unknown) => (error instanceof Error && "code" in error ? error.code : error),
-  );
-  return { reached, code, stderr: stderr.join("") };
-}
-
-async function runConvert(raw: string) {
-  const reached: unknown[] = [];
-  const parseAsync = Command.prototype.parseAsync;
-  const withConvert = spyOn(Command.prototype, "parseAsync").mockImplementation(function (
-    this: Command,
-    ...args: Parameters<typeof parseAsync>
-  ) {
-    addConvert(this, reached);
-    return parseAsync.apply(this, args);
+  const exitCode = await runCli(["node", "sumdoor", ...command, ...flags], {
+    env: { SUMDOOR_CONFIG_PATH: configPath },
+    stdout: () => {},
+    stderr: (text) => stderr.push(text),
+    fetch: async (url) => {
+      sent.push(String(url));
+      return Response.json({});
+    },
   });
-  try {
-    const exitCode: number = await runCli(["node", "sumdoor", "convert", "--amount-minor", raw], {
-      stderr: () => {},
-      env: {},
-    });
-    return { reached, exitCode };
-  } finally {
-    withConvert.mockRestore();
-  }
+  return { sent, exitCode, stderr: stderr.join("") };
 }
 
 describe("an integer flag", () => {
@@ -56,6 +58,7 @@ describe("an integer flag", () => {
     "9007199254740990.6",
     "1.5",
     "",
+    " ",
     " 10 ",
     "+5",
     "NaN",
@@ -63,28 +66,32 @@ describe("an integer flag", () => {
     "9007199254740992",
     "9007199254740993",
     "-9007199254740992",
-  ])("refuses %p before the command runs, naming the flag", async (raw) => {
-    expect(await amountFrom(raw)).toEqual({
-      reached: [],
-      code: "commander.invalidArgument",
-      stderr: `error: option '--amount-minor <integer>' argument '${raw}' is invalid. Give a base-10 integer from -9007199254740991 to 9007199254740991.\n`,
+  ])("refuses %p before sending a request, naming the flag", async (raw) => {
+    for (const command of [CONVERT, VALUATION]) {
+      expect(await runAmount(command, raw)).toEqual({
+        sent: [],
+        exitCode: EXIT_CODES.USAGE,
+        stderr: expect.stringContaining("--amount-minor"),
+      });
+    }
+  });
+
+  test.each(["0", "-100", "100", "9007199254740991", "-9007199254740991"])(
+    "sends %s as the conversion amount",
+    async (raw) => {
+      expect(await runAmount(CONVERT, raw)).toEqual({
+        sent: [`https://api.sumdoor.test/v1/fx/convert?amountMinor=${raw}&currency=EUR&to=GBP`],
+        exitCode: EXIT_CODES.OK,
+        stderr: "",
+      });
+    },
+  );
+
+  test.each([CONVERT, VALUATION])("%s refuses a repeated amount", async (...command) => {
+    expect(await runAmount(command, "100", "200")).toEqual({
+      sent: [],
+      exitCode: EXIT_CODES.USAGE,
+      stderr: expect.stringContaining("--amount-minor"),
     });
-  });
-
-  test.each([
-    ["0", 0],
-    ["-1", -1],
-    ["42", 42],
-    ["9007199254740991", 9007199254740991],
-    ["-9007199254740991", -9007199254740991],
-  ])("reads %p as %p", async (raw, value) => {
-    expect(await amountFrom(raw)).toEqual({ reached: [value], code: null, stderr: "" });
-  });
-
-  test.each([
-    ["a refused value exits with code 2 before the command runs", "0x10", [], 2],
-    ["an accepted value reaches the command and exits with code 0", "42", [42], 0],
-  ])("through runCli, %s", async (_case, raw, reached, exitCode) => {
-    expect(await runConvert(raw)).toEqual({ reached, exitCode });
   });
 });

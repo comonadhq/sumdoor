@@ -51,6 +51,77 @@ async function answer(path: string, init: RequestInit = {}) {
   return [res.status, await res.json()];
 }
 
+describe("/v1 query parameters with transforms", () => {
+  const figures = privateProcedure
+    .meta({ rest: { method: "GET", path: "/figures", summary: "Figures" }, scope: "profile.read" })
+    .input(
+      z.object({
+        amountMinor: z.coerce
+          .number()
+          .int()
+          .refine(Number.isSafeInteger)
+          .transform(String)
+          .nullable()
+          .default("0"),
+        ratio: z.preprocess(Number, z.number()).optional(),
+        tag: z
+          .array(z.string())
+          .transform((tags) => tags.join(","))
+          .optional(),
+        name: z.string().optional(),
+        archived: z.boolean().optional(),
+        status: z.enum(["pending", "posted"]).optional(),
+      }),
+    )
+    .query(({ input }) => input);
+  const served = createApp({ database, env: {}, router: router({ figures }) });
+
+  async function read(query: string) {
+    const res = await served.request(`/v1/figures?${query}`, { headers: PAT_READ });
+    return [res.status, await res.json()];
+  }
+
+  test.each([
+    "0x10",
+    "0b11",
+    "0o10",
+    "1e3",
+    "9007199254740990.6",
+    "9007199254740992",
+    "9007199254740993",
+    "",
+    " ",
+    " 10 ",
+    "+5",
+  ])("refuses %p before integer coercion", async (raw) => {
+    expect(await read(String(new URLSearchParams({ amountMinor: raw })))).toMatchObject([
+      400,
+      { code: "BAD_REQUEST" },
+    ]);
+  });
+
+  test.each(["0", "-100", "100", "-9007199254740991", "9007199254740991"])(
+    "reads %s and preserves repeated array values in order",
+    async (amountMinor) => {
+      expect(await read(`amountMinor=${amountMinor}&ratio=-1.5&tag=a&tag=b`)).toEqual([
+        200,
+        { amountMinor, ratio: -1.5, tag: "a,b" },
+      ]);
+    },
+  );
+
+  test.each([
+    "amountMinor=100&amountMinor=200",
+    "ratio=1.5&ratio=2",
+    "name=a&name=b",
+    "archived=true&archived=false",
+    "status=pending&status=posted",
+    "ratio=0x10",
+  ])("refuses %s", async (query) => {
+    expect(await read(query)).toMatchObject([400, { code: "BAD_REQUEST" }]);
+  });
+});
+
 describe("/v1 from the registry", () => {
   test("?status=a&status=b reaches the fixture procedure as an array [control:Q-roundtrip]", async () => {
     expect(await answer("/v1/things?status=pending&status=posted&limit=5")).toEqual([
