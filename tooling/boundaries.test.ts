@@ -1645,35 +1645,71 @@ function databaseModule(file: string, specifier: string): string | null {
     .replace(/(?:^|\/)index$/, "");
 }
 
+const LEXICAL_SCOPES = new Set([
+  "BlockStatement",
+  "CatchClause",
+  "ForStatement",
+  "ForInStatement",
+  "ForOfStatement",
+  "SwitchStatement",
+]);
+
 function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] {
   const parents = new Map<AstNode, AstNode>();
   const references = new Map<string, AstNode[]>();
   const bindings = new Map<AstNode, Set<string>>();
+
+  function declarationScope(node: AstNode, hoist = false) {
+    for (let at = parents.get(node); at; at = parents.get(at)) {
+      if (at.type === "Program" || at.type === "StaticBlock" || at.type === "TSModuleBlock")
+        return at;
+      if (Array.isArray(at.params)) {
+        // Parameter initialisers run outside the function body's var environment.
+        if (hoist && isNode(at.body) && at.params.some((param) => !identifierName(param)))
+          return at.body;
+        return at;
+      }
+      if (!hoist && typeof at.type === "string" && LEXICAL_SCOPES.has(at.type)) return at;
+    }
+  }
+
+  function bind(scope: AstNode | undefined, pattern: unknown) {
+    if (!scope || !isNode(pattern)) return;
+    if (pattern.type === "ObjectPattern" && Array.isArray(pattern.properties)) {
+      for (const prop of pattern.properties) {
+        if (isNode(prop)) bind(scope, prop.type === "Property" ? prop.value : prop.argument);
+      }
+    } else if (pattern.type === "ArrayPattern" && Array.isArray(pattern.elements)) {
+      for (const element of pattern.elements) bind(scope, element);
+    } else if (pattern.type === "AssignmentPattern") bind(scope, pattern.left);
+    else if (pattern.type === "RestElement") bind(scope, pattern.argument);
+    else if (pattern.type === "TSParameterProperty") bind(scope, pattern.parameter);
+    else if (typeof pattern.name === "string") {
+      const names = bindings.get(scope) ?? new Set<string>();
+      bindings.set(scope, names.add(pattern.name));
+    }
+  }
+
   walkAst(program, (node, context) => {
-    const { parent, parentKey, inBindingPattern } = context;
+    const { parent, parentKey } = context;
     if (!parent) return;
     parents.set(node, parent);
+    if (node.type === "VariableDeclarator")
+      bind(declarationScope(node, parent.kind === "var"), node.id);
+    if (node.type === "CatchClause") bind(node, node.param);
+    if (Array.isArray(node.params)) for (const param of node.params) bind(node, param);
+    if (node.type === "ClassExpression" || node.type === "FunctionExpression") bind(node, node.id);
+    if (
+      node.type === "ClassDeclaration" ||
+      node.type === "FunctionDeclaration" ||
+      node.type === "TSImportEqualsDeclaration"
+    )
+      bind(declarationScope(node), node.id);
+    if (parent.type === "ImportDeclaration") bind(declarationScope(node), node.local);
+
     if (node.type !== "Identifier" || typeof node.name !== "string") return;
-    if (parent.type === "Property" && parentKey === "key" && !parent.computed) return;
     if (parent.type === "AssignmentExpression" && parentKey === "left") return;
     if (
-      (inBindingPattern && !context.inTypeContext) ||
-      parent.type === "ImportNamespaceSpecifier" ||
-      (parent.type === "TSImportEqualsDeclaration" && parentKey === "id")
-    ) {
-      let scope: AstNode | undefined = parent;
-      while (
-        scope &&
-        scope.type !== "Program" &&
-        scope.type !== "BlockStatement" &&
-        !Array.isArray(scope.params)
-      )
-        scope = parents.get(scope);
-      if (scope) {
-        const names = bindings.get(scope) ?? new Set<string>();
-        bindings.set(scope, names.add(node.name));
-      }
-    } else if (
       isValueIdentifierReference(context) ||
       (parent.type === "TSQualifiedName" && parentKey === "left") ||
       (parent.type === "TSTypeQuery" && parentKey === "exprName") ||
@@ -1686,8 +1722,11 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
   });
 
   function scopeOf(node: AstNode, name: string) {
+    let child = node;
     for (let at = parents.get(node); at; at = parents.get(at)) {
-      if (bindings.get(at)?.has(name)) return at;
+      const discriminant = at.type === "SwitchStatement" && at.discriminant === child;
+      if (!discriminant && bindings.get(at)?.has(name)) return at;
+      child = at;
     }
   }
 
@@ -2692,6 +2731,33 @@ export const refs = [leak, x, y];`,
       "ledger/o.ts: Ledger imports users of Access",
       "ledger/p.ts: Ledger imports spaces of Access",
     ]);
+  });
+
+  test("database namespaces follow var and lexical scopes", () => {
+    const db = 'import * as db from "@sumdoor/db";';
+    const planted = plantFiles("sumdoor-boundary-scopes-", {
+      "ledger/a.ts": `${db} if (true) { var a = db; } export const leak = a.spaces;`,
+      "ledger/b.ts": `${db} export function leak() { try {} catch (db) {} return db.spaces; }`,
+      "ledger/c.ts": `${db} export function leak() { for (const db of []) {} return db.spaces; }`,
+      "ledger/d.ts": `${db} export function leak(k: number) { switch (k) { case 1: const db = { spaces: null }; void db; break; } return db.spaces; }`,
+      "ledger/e.ts": `${db} function f() { for (let db = 0; db < 1; db++) {} return db.spaces; }`,
+      "ledger/f.ts": `${db} function f() { for (const db in {}) {} return db.spaces; }`,
+      "ledger/g.ts": `${db} class C { static { if (true) { var alias = db; } alias.spaces; } }`,
+      "ledger/h.ts": `${db} function f() { if (true) { var alias = db; } return alias.spaces; }`,
+      "ledger/i.ts": `${db} function f() { switch (db.spaces) { case 1: const db = {}; } }`,
+      "ledger/j.ts": `${db} function f({ a: [b = db.spaces] }) { var db; }`,
+      "ledger/local.ts": `${db}
+        const f = function db() { return db.spaces; };
+        const c = class db { static key = db.spaces; };
+        function nested({ a: [db = {}] }) { return db.spaces; }
+        function hoisted() { if (true) { var db = {}; } return db.spaces; }
+        try {} catch ({ db }) { db.spaces; }
+        for (const { db } of []) { db.spaces; }
+        db.accounts;`,
+    });
+    expect(crossContextReport(planted).breaches).toEqual(
+      [..."abcdefghij"].map((file) => `ledger/${file}.ts: Ledger imports spaces of Access`),
+    );
   });
 
   test("[control:S551-ADMIT] the owner, shared currency reads, the query handle and published contracts pass", () => {
