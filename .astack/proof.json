@@ -1,79 +1,333 @@
 {
   "version": 1,
-  "change": "S0 Stack test ports and render diagnostics (#579)",
-  "base": "64567602c52e4849063e99f3d2d4da65b9014a4a",
+  "change": "B09/S7 Export Transactions and read job status on four Doors (#331)",
+  "base": "fa32531ccd7104c9c4b9063175ad8955fbe1df4f",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/__tests__/export-doors.test.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/api/meta.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/index.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export-contract.test.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export-contract.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export-storage.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/job-status.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/export.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/export.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/job.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/ledger/export.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/contract.md",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "docs/product/pending/alex-b09-s7-export-task-doors.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/spec-drift.json",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/b09-s7-export-doors/ExportDoors.cfg",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/stack-encryption-key/spec-drift.json",
-      "obligation": "TEST-PORT-RESERVATIONS",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/b09-s7-export-doors/ExportDoors.tla",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "tooling/stack/fixture.ts",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/b09-s7-export-doors/contract.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "TEST-PORT-RESERVATIONS",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/b09-s7-export-doors/spec-drift.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "tooling/stack/down.test.ts",
-      "obligation": "RENDER-DIAGNOSTICS",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/queries/exports.test.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/queries/exports.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/queries/job-status.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/schema/exports.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261227163000_exports.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/14_exports.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/exports.test.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "tooling/parity/opt-outs.snapshot.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Ledger \u2014 accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/stack/fixture.ts",
-      "symbol": "stackRepo"
+      "path": "apps/api/src/services/ledger/export-contract.ts",
+      "symbol": "exportAvailability"
     },
-    "terms": ["Stack", "Lane"],
+    "terms": ["Transaction", "Space"],
     "invariants": [
       {
-        "name": "BelowEphemeralRange",
-        "modelRef": "BelowEphemeralRange"
+        "name": "PrivateLink",
+        "modelRef": "PrivateLink"
       },
       {
-        "name": "OutsideReservedBlocks",
-        "modelRef": "OutsideReservedBlocks"
+        "name": "BoundedLink",
+        "modelRef": "BoundedLink"
       },
       {
-        "name": "FailureSurfacesDiagnostics",
-        "modelRef": "FailureSurfacesDiagnostics"
+        "name": "OneNotice",
+        "modelRef": "OneNotice"
+      },
+      {
+        "name": "TerminalState",
+        "modelRef": "TerminalState"
       }
     ],
     "adrs": [
@@ -83,8 +337,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-579-stack-test-ports/spec-drift.json",
-      "criteria": ["TEST-PORT-RANGE", "TEST-PORT-RESERVATIONS", "RENDER-DIAGNOSTICS"]
+      "matrix": "formal/b09-s7-export-doors/spec-drift.json",
+      "criteria": ["B09-S7-ACCESS", "B09-S7-TIME", "B09-S7-STATE", "B09-S7-NOTICE"]
     }
   },
   "category": {
@@ -93,158 +347,181 @@
     },
     "objects": [
       {
-        "name": "PortBlock",
+        "name": "ExportClock",
         "link": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "PortBlock"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "ExportClock"
         }
       },
       {
-        "name": "Ports",
+        "name": "Availability",
         "link": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "blockPorts"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "exportAvailability"
         }
       }
     ],
     "arrows": [
       {
-        "name": "blockPorts",
-        "from": "PortBlock",
-        "to": "Ports",
+        "name": "exportAvailability",
+        "from": "ExportClock",
+        "to": "Availability",
         "link": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "blockPorts"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "exportAvailability"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two enumerations are equal when they contain the same port numbers in the same order, including both ends of the block.",
+    "equality": "Two reads agree when both are absent or have the same status, expiry and duration in seconds.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/stack/new.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/export-contract.test.ts"
   },
   "abstraction": {
-    "hides": "The fixture supplies the lane arguments and the expected port map to both Stack test suites.",
+    "hides": "The job owns its state transitions and the API owns the Vault paths, bytes and expiry calculation.",
     "callersKnow": [
-      "STACK_ARGS selects the same two blocks for the initial render, a forced render and the setup for stack:down.",
-      "A successful render with --no-start must match RENDERED on the exit code, stdout and stderr."
+      "The caller gives the kind and id to job.status.",
+      "Only a completed export can return a link."
     ],
-    "deletionTest": "Separate render arguments let the setup for stack:down keep the old base after stack:new moves to a new one.",
+    "deletionTest": "Without the deadline in the read, a delayed sweep would let a caller renew an expired link.",
     "alternatives": [
       {
-        "name": "Keep 59920 as the Supabase base",
-        "rejectedBecause": "The default Linux ephemeral range includes that port. A listener can cause a refusal even with --force."
+        "name": "Store a link in the Activity",
+        "rejectedBecause": "The link would outlive its useful time and reach the notification system."
       },
       {
-        "name": "Compare only the exit code",
-        "rejectedBecause": "Exit 2 alone does not identify which port has a listener."
+        "name": "Use object existence for status",
+        "rejectedBecause": "An interrupted job can leave a file behind before the final commit."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/stack/fixture.ts",
-          "symbol": "STACK_ARGS"
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "requestExport"
         },
-        "modelAction": "Render"
+        "modelAction": "Request"
       },
       {
         "concrete": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "blockPorts"
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "startExport"
         },
-        "modelAction": "Render"
+        "modelAction": "Start"
       },
       {
         "concrete": {
-          "path": "tooling/stack/new.test.ts",
-          "symbol": "stackNew"
+          "path": "apps/api/src/services/ledger/export.ts",
+          "symbol": "buildExport"
         },
-        "modelAction": "CheckRender"
+        "modelAction": "Upload"
       },
       {
         "concrete": {
-          "path": "tooling/stack/down.test.ts",
-          "symbol": "render"
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "completeExport"
         },
-        "modelAction": "CheckRender"
+        "modelAction": "Complete"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "failExport"
+        },
+        "modelAction": "Fail"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/jobs/export.ts",
+          "symbol": "run"
+        },
+        "modelAction": "Notify"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/job-status.ts",
+          "symbol": "readJob"
+        },
+        "modelAction": "Read"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "exportAvailability"
+        },
+        "modelAction": "Read"
       }
     ],
     "omitted": [
-      "The model represents stdout by a port map and stderr by the refusal reason and port. The tests compare the actual strings."
+      "Tests cover the SQL grants, file contents and exact times in seconds. The model represents visibility with two readers and an uploaded flag."
     ]
   },
   "model": {
-    "module": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
-    "config": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
+    "module": "formal/b09-s7-export-doors/ExportDoors.tla",
+    "config": "formal/b09-s7-export-doors/ExportDoors.cfg",
     "dependencies": [],
     "bounds": [
-      "Three render callers, ten Supabase ports and four app ports. The two blocks must be disjoint. Either no port has a listener or one of the fourteen does."
+      "One job, two readers and ages of 0, 1, 144, 145, 167 and 168 hours. A link lasts at most 24 hours."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "BelowEphemeralRange",
-      "OutsideReservedBlocks",
-      "FailureSurfacesDiagnostics"
-    ],
+    "invariants": ["TypeOK", "PrivateLink", "BoundedLink", "OneNotice", "TerminalState"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
-    "action": "CheckRender",
-    "original": "  /\\ observed' = Result(listener)",
-    "replacement": "  /\\ observed' = IF caller = \"down\" THEN [exitCode |-> Result(listener).exitCode] ELSE Result(listener)",
-    "defect": "The setup for stack:down compares only the exit code. A refusal hides both output streams and the port number.",
+    "file": "formal/b09-s7-export-doors/ExportDoors.tla",
+    "action": "Read",
+    "original": "  /\\ ttl' = IF reader' = \"owner\" /\\ status = \"completed\" /\\ age < 168",
+    "replacement": "  /\\ ttl' = IF status = \"completed\" /\\ age < 168",
+    "defect": "A reader from another Space can receive a link.",
     "expect": {
       "kind": "invariant",
-      "name": "FailureSurfacesDiagnostics"
+      "name": "PrivateLink"
     }
   },
   "limits": [
-    "The model uses the default Linux ephemeral range and the D63 reservations. An explicit listener can still occupy a test port.",
-    "The model covers one listener at a time. It does not start a Stack or model how Bun formats an assertion failure."
+    "The model assumes a committed request. It does not predict queue delays, delivery or the availability of Storage.",
+    "The model covers one export. The tests exercise multiple Spaces, the other job kinds and all four Doors."
   ]
 }
