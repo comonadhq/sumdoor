@@ -313,7 +313,7 @@ function localBindings(tree: Node, file: string) {
   function fromModule(node: Node, path: string) {
     const spec = imports.get(node);
     if (!spec?.startsWith("./") && !spec?.startsWith("../")) return false;
-    return posix.join(posix.dirname(file), spec).replace(/\.ts$/, "") === path;
+    return posix.join(posix.dirname(file), spec).replace(/\.(?:ts|js)$/, "") === path;
   }
 
   function importedName(node: Node, path: "trpc/init" | "api/after-mutation") {

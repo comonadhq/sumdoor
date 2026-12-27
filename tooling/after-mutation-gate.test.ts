@@ -523,9 +523,23 @@ test("skips queries and mutations on the other procedure rungs", () => {
 });
 
 test.each([
+  ["import", 'import { spaceProcedure } from "../init.js";'],
+  ["require", 'const { spaceProcedure } = require("../init.js");'],
+])("module extension: %s the Space builder from init.js", (_, setup) => {
+  const source = `${setup} router({ change: spaceProcedure.mutation(handler) });`;
+  const door = `${file}:change`;
+  expect(inspectMutations(file, source)).toEqual({ checked: [door], violations: [door] });
+});
+
+test.each([
   ["./fake/api/after-mutation", false],
   ["evil-pkg/api/after-mutation", false],
   ["../../api/after-mutation.ts", true],
+  ["../../api/after-mutation.js", true],
+  ["../../api/after-mutation.mjs", false],
+  ["../../api/after-mutation.cjs", false],
+  ["../../api/after-mutation.mts", false],
+  ["../../api/after-mutation.cts", false],
 ])("[control:S553-IMPORT] resolves %s from the router", (specifier, valid) => {
   const source = `
     import { spaceProcedure } from "../init";
