@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B12/S2 FX snapshots at the Effective date, I10, the new snapshot when a row posts and the retry after the B12/S1 load",
-  "base": "d929921be872b634831c20a0b483c591c5c46a3c",
+  "base": "40efb85d8e9eefc9c16026896ce4c15688976850",
   "scope": [
     {
       "path": ".astack/proof.json",
