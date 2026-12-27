@@ -428,12 +428,28 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
         await page.getByRole("button", { name: "Add your data" }).click();
       }
       await sheetOf(page).getByRole("button", { name: "Add an account by hand" }).click();
+      const refresh = page.waitForResponse(
+        (response) =>
+          response.request().headers().rsc === "1" &&
+          new URL(response.url()).searchParams.get("sheet") === "account-create",
+      );
+      // Chromium can abort a pending restore when Back starts the request for Home.
+      const back = Promise.withResolvers<void>();
+      await page.route("/", async (route) => {
+        if (route.request().isNavigationRequest()) back.resolve();
+        await route.continue();
+      });
+      await page.route(/\/accounts\?createdAccount=.*_rsc=/, async (route) => {
+        await back.promise;
+        await route.abort("aborted");
+      });
       await createAccount(page, { name: "Side", kind: "Savings", currency: /\(GBP\)$/ });
       await expect(page).toHaveURL(/\/accounts\?createdAccount=[0-9a-f-]{36}$/);
       await expect(rowOf(page, "Side")).toBeVisible();
       await page.goBack();
       await expect(page).toHaveURL("/");
       await expect(sheetOf(page)).toHaveCount(0);
+      expect((await refresh).ok()).toBe(true);
     });
   }
 
