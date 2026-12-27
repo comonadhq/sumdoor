@@ -4,7 +4,7 @@ import { asc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Transaction } from "../../trpc/context";
-import type { TriggerAfterCommit } from "../../trpc/init";
+import type { DispatchHooks, TriggerAfterCommit } from "../../trpc/init";
 import type { DomainEvent } from "../emission";
 import { baseCurrencyRun, baseCurrencySwitchCounts } from "../fx/read-contracts";
 import { accountCount } from "../ledger/read-contracts";
@@ -286,21 +286,28 @@ export async function updateProfile(
       : [homeCountryChanged(owner.spaceId, before.space.homeCountry, movedTo)]),
     ...(unnamed.length > 0 ? [profileUpdated(owner.spaceId, unnamed)] : []),
   ];
-  if (recompute === null) return { profile: { ...profile, baseCurrencyRunId: null }, events };
+  if (recompute === null) {
+    return { profile: { ...profile, baseCurrencyRunId: null }, events, switchDispatch: null };
+  }
 
   const runId = crypto.randomUUID();
-  triggerAfterCommit(
-    "ledger.recompute_base",
-    { runId, spaceId: owner.spaceId, ...recompute },
-    { idempotencyKey: `ledger.recompute_base:${runId}:${recompute.to}` },
-    "beforeEvents",
-  );
-  events.push({
+  const event: DomainEvent = {
     event: "profile.base_currency_changed",
     keyParts: [owner.spaceId, recompute.to],
     payload: recompute,
-  });
-  return { profile: { ...profile, baseCurrencyRunId: runId }, events };
+  };
+  const trigger = (hooks: DispatchHooks) =>
+    triggerAfterCommit(
+      "ledger.recompute_base",
+      { runId, spaceId: owner.spaceId, ...recompute },
+      { idempotencyKey: `ledger.recompute_base:${runId}:${recompute.to}` },
+      hooks,
+    );
+  return {
+    profile: { ...profile, baseCurrencyRunId: runId },
+    events,
+    switchDispatch: { event, trigger },
+  };
 }
 
 export async function readProfileOptions(db: Transaction): Promise<ProfileOptions> {

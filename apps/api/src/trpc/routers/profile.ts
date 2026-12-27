@@ -79,7 +79,7 @@ export const profileRouter = router({
     .mutation(async ({ ctx }) => {
       if (ctx.dryRun) return { ...ctx.save.before, baseCurrencyRunId: null };
       const updated = await updateProfile(ctx.db, ctx.principal, ctx.save, ctx.triggerAfterCommit);
-      afterMutation(ctx, updated.events);
+      afterMutation(ctx, updated.events, updated.switchDispatch);
       return updated.profile;
     }),
   options: spaceProcedure

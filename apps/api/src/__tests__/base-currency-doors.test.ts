@@ -1,4 +1,13 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  type Mock,
+  spyOn,
+  test,
+} from "bun:test";
 
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -18,11 +27,15 @@ import { asServiceRole, fullNameOf, openDatabase } from "./harness";
 
 const database = openDatabase();
 const procedure = "profile.update";
+const requestId = "profile-switch";
 const input = { baseCurrency: "USD", fullName: "Ada", homeCountry: "DE" };
 const runAnswer = z.object({ baseCurrencyRunId: z.uuid() });
+const mutation = z.object({ event: z.literal("API Mutation"), door: z.literal(procedure) });
+const profileEvents = ["profile.home_country_changed", "profile.updated"];
 let doors: FourDoors;
 let person: Person;
 let bearer: string;
+let infoLog: Mock<typeof console.info>;
 
 beforeAll(async () => {
   doors = await openFourDoors(database);
@@ -34,14 +47,23 @@ afterAll(async () => {
 beforeEach(async () => {
   person = await doors.mintPerson("switch", { homeCountry: "FR", baseCurrency: "EUR" });
   bearer = await doors.mintKey(person, ["profile.read", "profile.write"]);
+  infoLog = spyOn(console, "info").mockImplementation(() => {});
 });
-afterEach(() => person.user.drop());
+afterEach(async () => {
+  infoLog.mockRestore();
+  await person.user.drop();
+});
 
-async function account() {
+const profileMutations = () =>
+  infoLog.mock.calls
+    .map(([line]): unknown => JSON.parse(String(line)))
+    .filter((line) => mutation.safeParse(line).success);
+
+async function account(currency = "USD") {
   const result = await doors.call("trpc", {
     bearer: person.jwt,
     procedure: "accounts.createManual",
-    input: { name: "Checking", kind: "checking", currency: "USD" },
+    input: { name: "Checking", kind: "checking", currency },
   });
   return z.object({ id: z.guid() }).parse(dataOf(result)).id;
 }
@@ -60,9 +82,10 @@ const runs = async () => [
 const activities = async () => [
   ...(await asServiceRole(
     database,
-    sql`select type, band, priority, undo, payload, door, user_id
+    sql`select type, band, priority, undo, payload, door, user_id, actor_kind, correlation_id
         from public.activities where space_id = ${person.spaceId}
-          and type in ('profile_updated', 'home_country_changed', 'base_currency_changed') order by type, band`,
+          and (correlation_id = ${requestId} or type in ('profile_updated', 'home_country_changed', 'base_currency_changed'))
+        order by type, band`,
   )),
 ];
 
@@ -144,6 +167,9 @@ test.each(DOORS)(
         : await doors.call(door, { ...call, confirmToken: token }),
     );
     const { baseCurrencyRunId } = runAnswer.parse(result);
+    expect(profileMutations()).toMatchObject([
+      { activityEvents: [...profileEvents, "profile.base_currency_changed"] },
+    ]);
     expect(result).toMatchObject({
       fullName: "Ada",
       space: { homeCountry: "DE", baseCurrency: "EUR", baseCurrencyRun: null },
@@ -199,6 +225,9 @@ test("a routed switch returns the id before Ledger starts and leaves the Base cu
       await doors.confirmed("rest", { bearer, procedure, input: { baseCurrency: "USD" } }),
     );
     const { baseCurrencyRunId: runId } = runAnswer.parse(answer);
+    expect(profileMutations()).toMatchObject([
+      { activityEvents: ["profile.base_currency_changed"] },
+    ]);
     expect(sent).toEqual([
       {
         taskId: "ledger.recompute_base",
@@ -298,18 +327,47 @@ test("CLI dry-run cannot save a direct switch or an unchanged Base currency", as
   expect(await runs()).toEqual([]);
 });
 
-test.each(["unavailable", "failed"] as const)(
-  "dispatch %s returns 503, with no run or Activity",
+const jobsUnavailable = {
+  ok: false,
+  status: 503,
+  refusal: { code: "SERVICE_UNAVAILABLE", reason: "jobs_unavailable" },
+};
+
+async function expectCommittedProfile() {
+  expect(await fullNameOf(database, person.user.id)).toBe("Ada");
+  expect(await read("rest")).toMatchObject({ space: { homeCountry: "DE", baseCurrency: "EUR" } });
+  const audit = { band: "audit", actor_kind: "agent", door: "rest", correlation_id: requestId };
+  expect(await activities()).toMatchObject([
+    { ...audit, type: "home_country_changed", payload: { from: "FR", to: "DE" } },
+    { ...audit, type: "profile_updated", payload: { fields: ["fullName"] } },
+  ]);
+  expect(profileMutations()).toEqual([
+    {
+      level: "info",
+      event: "API Mutation",
+      door: procedure,
+      activityEvents: profileEvents,
+      authKind: "api_key",
+      requestId,
+    },
+  ]);
+}
+
+test.each(["unavailable", "pure", "mixed"] as const)(
+  "routed dispatch failure (%s) returns 503 and audits only committed profile fields",
   async (mode) => {
     await account();
     const attempts: unknown[] = [];
     const dispatcher = createJobDispatcher({
       database,
-      env: { NODE_ENV: "production", TRIGGER_SECRET_KEY: mode === "failed" ? "test" : undefined },
+      env: {
+        NODE_ENV: "production",
+        TRIGGER_SECRET_KEY: mode === "unavailable" ? undefined : "test",
+      },
       triggerSender: async () => {
         attempts.push({
           name: await fullNameOf(database, person.user.id),
-          activities: await activities(),
+          activities: (await activities()).map(({ type }) => type),
         });
         throw new Error("dispatch failed");
       },
@@ -318,25 +376,42 @@ test.each(["unavailable", "failed"] as const)(
       dispatcher.triggerAfterCommit,
     );
     try {
-      const answer = await doors.confirmed("rest", { bearer, procedure, input });
-      expect(answer).toMatchObject({
-        ok: false,
-        status: 503,
-        refusal: { code: "SERVICE_UNAVAILABLE", reason: "jobs_unavailable" },
-      });
-      if (mode === "failed") {
-        expect(attempts).toEqual([{ name: "Ada", activities: [] }]);
-      } else {
-        expect(attempts).toEqual([]);
-        expect(await fullNameOf(database, person.user.id)).toBeNull();
-      }
+      const fields = mode === "pure" ? { baseCurrency: "USD" } : input;
+      const answer = await doors.confirmed("rest", { bearer, procedure, input: fields, requestId });
+      expect(answer).toMatchObject(jobsUnavailable);
       expect(await runs()).toEqual([]);
-      expect(await activities()).toEqual([]);
-      expect(await read("rest")).toMatchObject({
-        space: { baseCurrency: "EUR", baseCurrencyRun: null },
-      });
+      if (mode === "mixed") {
+        await expectCommittedProfile();
+        expect(attempts).toEqual([
+          { name: "Ada", activities: ["home_country_changed", "profile_updated"] },
+        ]);
+      } else {
+        expect(attempts).toEqual(mode === "pure" ? [{ name: null, activities: [] }] : []);
+        expect(await read("rest")).toMatchObject({
+          fullName: null,
+          space: { homeCountry: "FR", baseCurrency: "EUR", baseCurrencyRun: null },
+        });
+        expect(await activities()).toEqual([]);
+        expect(profileMutations()).toEqual([]);
+      }
     } finally {
       trigger.mockRestore();
     }
   },
 );
+
+test("inline recompute overflow returns 503 and audits only committed profile fields", async () => {
+  const id = await account("EUR");
+  await asServiceRole(
+    database,
+    sql`insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, status)
+        values (${person.spaceId}, ${id}, '2026-05-01', ${Number.MAX_SAFE_INTEGER}, 'EUR', 'posted')`,
+  );
+  expect(await doors.confirmed("rest", { bearer, procedure, input, requestId })).toMatchObject(
+    jobsUnavailable,
+  );
+  expect(await runs()).toMatchObject([
+    { from_currency: "EUR", to_currency: "USD", status: "failed" },
+  ]);
+  await expectCommittedProfile();
+});

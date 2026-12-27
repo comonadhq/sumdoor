@@ -19,7 +19,7 @@ import { canConfirm, type DoorMeta } from "../api/meta";
 import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { requireScope } from "../api/scope";
-import { assertEmittable } from "../services/emission";
+import { assertEmittable, type EnvelopedEvents } from "../services/emission";
 import { jobDispatcherOf } from "../services/jobs/dispatcher-of";
 import { hasUnauditedWrite, openAuditCount } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
@@ -64,11 +64,17 @@ const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) =>
 export type AfterCommitCallback = () => unknown;
 export type OnAfterCommit = (callback: AfterCommitCallback) => void;
 
+export type DispatchHooks = {
+  readonly emission: EnvelopedEvents;
+  readonly onSuccess: () => void;
+  readonly onFailure: () => void;
+};
+
 export type TriggerAfterCommit = <Id extends TaskId>(
   id: Id,
   payload: TaskPayload<Id>,
   options?: TriggerOptions,
-  order?: "beforeEvents" | "afterEvents",
+  hooks?: DispatchHooks,
 ) => void;
 
 type CommitHooks = {
@@ -86,23 +92,34 @@ async function inTransaction<R extends { readonly ok: boolean }>(
 ): Promise<R> {
   const failed: { result?: R } = {};
   const afterCommitCallbacks: AfterCommitCallback[] = [];
-  const requiredDispatches: AfterCommitCallback[] = [];
   const jobTriggers: AfterCommitCallback[] = [];
   const onAfterCommit: OnAfterCommit = (callback) => {
     afterCommitCallbacks.push(callback);
   };
-  const emitAfterCommit: EmitAfterCommit = (envelope, events) => {
-    assertEmittable(envelope, events);
-    onAfterCommit(() => emitCommitted(database, setup, { envelope, events }));
+  const prepareEmission = (emission: EnvelopedEvents) => {
+    assertEmittable(emission.envelope, emission.events);
+    return () => emitCommitted(database, setup, emission);
   };
-  const triggerAfterCommit: TriggerAfterCommit = (id, payload, options, order) => {
-    const queue = order === "beforeEvents" ? requiredDispatches : jobTriggers;
-    jobDispatcherOf(database).triggerAfterCommit(
-      (callback) => queue.push(callback),
-      id,
-      payload,
-      options,
-    );
+  const emitAfterCommit: EmitAfterCommit = (envelope, events) =>
+    onAfterCommit(prepareEmission({ envelope, events }));
+  const enqueueJob: OnAfterCommit = (dispatch) => jobTriggers.push(dispatch);
+  const enqueueWithEmission = (hooks: DispatchHooks): OnAfterCommit => {
+    const emit = prepareEmission(hooks.emission);
+    return (dispatch) =>
+      enqueueJob(async () => {
+        try {
+          await dispatch();
+        } catch (error) {
+          hooks.onFailure();
+          throw error;
+        }
+        await emit();
+        hooks.onSuccess();
+      });
+  };
+  const triggerAfterCommit: TriggerAfterCommit = (id, payload, options, hooks) => {
+    const enqueue = hooks ? enqueueWithEmission(hooks) : enqueueJob;
+    jobDispatcherOf(database).triggerAfterCommit(enqueue, id, payload, options);
   };
   let committed: R;
   try {
@@ -120,7 +137,6 @@ async function inTransaction<R extends { readonly ok: boolean }>(
     throw error;
   }
   if (committed.ok) {
-    for (const dispatch of requiredDispatches) await dispatch();
     let firstError: unknown;
     let hasError = false;
     for (const callback of [...afterCommitCallbacks, ...jobTriggers]) {
