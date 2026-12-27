@@ -38,14 +38,16 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
 
     await signInWithLink(stack, page, mintedUser.email);
 
+    const html = page.locator("html");
     for (const route of MANIFEST_ROUTES) {
       await page.goto(route);
-      await expect(page.locator("html")).toHaveAttribute("data-messages", "strict");
-      await expect(page.locator("html")).toHaveAttribute("lang", "en-GB");
+      await expect(html).toHaveAttribute("data-messages", "strict");
+      await expect(html).toHaveAttribute("lang", "en-GB");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     }
 
     await page.goto("/");
+    await expect(html).toHaveCSS("--header-offset", "0px");
     await page.keyboard.press("Control+k");
     const cmdDialog = page.getByRole("dialog");
     await expect(cmdDialog).toBeVisible();
@@ -59,37 +61,29 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
     await page.goto("/transactions?sheet=add-data");
     const addDataSheet = page.getByRole("dialog", { name: "Add data" });
     await expect(addDataSheet).toBeVisible();
-    await expect(addDataSheet.locator('[data-slot="add-data-sheet"]')).toBeVisible();
+    const content = addDataSheet.locator('[data-slot="add-data-sheet"]');
+    await expect(
+      content.getByText("Add an account to track its balance in Sumdoor.", { exact: true }),
+    ).toBeVisible();
     await addDataSheet.getByRole("button", { name: "Close" }).click();
     await expect(addDataSheet).toHaveCount(0);
     await expect(page).toHaveURL("/transactions");
 
     await page.getByTestId("theme-switch").click();
     await page.getByRole("menuitemradio", { name: "Dark" }).click();
-    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(html).toHaveClass(/\bdark\b/);
     await page.reload();
-    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(html).toHaveClass(/\bdark\b/);
+    await expect(html).toHaveCSS("--header-offset", "0px");
 
     await page.evaluate(() => {
       document.body.style.minHeight = "2500px";
       window.scrollTo(0, 400);
     });
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          getComputedStyle(document.documentElement).getPropertyValue("--header-offset").trim(),
-        ),
-      )
-      .toBe("-70px");
+    await expect(html).toHaveCSS("--header-offset", "-70px");
 
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          getComputedStyle(document.documentElement).getPropertyValue("--header-offset").trim(),
-        ),
-      )
-      .toBe("0px");
+    await expect(html).toHaveCSS("--header-offset", "0px");
 
     const darkAxe = await new AxeBuilder({ page }).analyze();
     expect(darkAxe.violations).toEqual([]);
@@ -97,7 +91,7 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
     await page.getByTestId("theme-switch").click();
     await page.getByRole("menuitemradio", { name: "Light" }).click();
     await expect(page.getByRole("menu")).toHaveCount(0);
-    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    await expect(html).not.toHaveClass(/\bdark\b/);
     const lightAxe = await new AxeBuilder({ page }).analyze();
     expect(lightAxe.violations).toEqual([]);
 

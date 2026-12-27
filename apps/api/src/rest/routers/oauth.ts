@@ -185,14 +185,24 @@ export function oauthRouter(deps: {
       }
       const grantType = parsed.params.grant_type;
       if (grantType === "authorization_code") {
-        const result = await exchangeAuthorizationCode(deps.database, deps.evict, parsed.params);
+        const result = await exchangeAuthorizationCode(
+          deps.database,
+          deps.evict,
+          parsed.params,
+          c.get("requestId"),
+        );
         if (!result.ok) {
           return c.json({ error: result.error, error_description: result.description }, 400);
         }
         return c.json(result.token, 200);
       }
       if (grantType === "refresh_token") {
-        const result = await exchangeRefreshToken(deps.database, deps.evict, parsed.params);
+        const result = await exchangeRefreshToken(
+          deps.database,
+          deps.evict,
+          parsed.params,
+          c.get("requestId"),
+        );
         if (!result.ok) {
           return c.json({ error: result.error, error_description: result.description }, 400);
         }

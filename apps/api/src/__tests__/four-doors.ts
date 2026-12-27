@@ -178,7 +178,12 @@ export async function openFourDoors(
     const query =
       rest.method === "GET"
         ? new URLSearchParams(
-            Object.entries(body).map(([field, value]): [string, string] => [field, String(value)]),
+            Object.entries(body).flatMap(([field, value]) =>
+              (Array.isArray(value) ? value : [value]).map((item): [string, string] => [
+                field,
+                String(item),
+              ]),
+            ),
           ).toString()
         : "";
     const res = await app.request(`/v1${path}${query === "" ? "" : `?${query}`}`, {

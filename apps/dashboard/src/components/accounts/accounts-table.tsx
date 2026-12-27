@@ -38,6 +38,10 @@ const CLASSIFICATION_KEYS = {
   liability: "ledger.classification.liability",
 } as const satisfies Record<Account["classification"], MessageKey>;
 
+function markHydratedOpener(button: HTMLButtonElement | null) {
+  if (button) button.setAttribute("data-testid", "account-open");
+}
+
 export function AccountsTable({
   accounts,
   wallets,
@@ -97,7 +101,7 @@ export function AccountsTable({
                 <Button
                   type="button"
                   unstyled
-                  data-testid="account-open"
+                  ref={markHydratedOpener}
                   onClick={() => onOpenAccount(original.account.id)}
                   className={cn(
                     "block w-full cursor-pointer truncate rounded-md py-1 text-left underline-offset-3 hover:underline",

@@ -87,7 +87,6 @@ const REFRESH_ROW = z.object({
   refresh_expired: z.boolean(),
 });
 
-const TOKEN_HASH_ROW = z.object({ token_hash: z.string() });
 export const REVOKED_GRANT_ROW = z.object({
   scopes: z.array(z.string()),
   resource: z.string().nullable(),
@@ -788,20 +787,53 @@ export async function lockClientGrant(
   await service.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
 }
 
+type Revocation = {
+  readonly revokedHashes: readonly string[];
+  readonly emission?: EnvelopedEvents;
+};
+
+function tokenRevocation(
+  grant: z.output<typeof GRANT_SCOPE_ROW>,
+  rows: readonly unknown[],
+  requestId: string,
+): Revocation {
+  const revoked = rows.map((row) => REVOKED_TOKEN_ROW.parse(row));
+  const [first] = revoked;
+  if (first === undefined) return { revokedHashes: [] };
+
+  const event = oauthTokenRevoked(
+    { clientId: first.client_id, clientName: first.client_name },
+    revoked,
+  );
+  const emission: EnvelopedEvents = {
+    envelope: {
+      actorKind: "agent",
+      actorId: grant.user_id,
+      spaceId: grant.space_id,
+      door: null,
+      correlationId: requestId,
+    },
+    events: [{ ...event, payload: { ...event.payload, credentialId: first.client_id } }],
+  };
+  assertEmittable(emission.envelope, emission.events);
+  return { revokedHashes: revoked.map((row) => row.token_hash), emission };
+}
+
 async function revokeAllClientGrantTokens(
   service: Parameters<Parameters<typeof asService>[2]>[0],
-  clientId: string,
-  userId: string,
-  spaceId: string,
-): Promise<string[]> {
-  const revoked = await service.execute(sql`update private.oauth_tokens
+  grant: z.output<typeof GRANT_SCOPE_ROW>,
+  requestId: string,
+): Promise<Revocation> {
+  const rows = await service.execute(sql`update private.oauth_tokens t
     set revoked_at = now()
-    where client_id = ${clientId}
-      and user_id = ${userId}
-      and space_id = ${spaceId}
-      and revoked_at is null
-    returning token_hash`);
-  return revoked.map((row) => TOKEN_HASH_ROW.parse(row).token_hash);
+    from private.oauth_clients c
+    where c.client_id = t.client_id
+      and t.client_id = ${grant.client_id}
+      and t.user_id = ${grant.user_id}
+      and t.space_id = ${grant.space_id}
+      and t.revoked_at is null
+    returning t.token_hash, t.client_id, c.name as client_name, t.scopes, t.resource`);
+  return tokenRevocation(grant, rows, requestId);
 }
 
 function evictAll(evict: EvictCredential, hashes: readonly string[]): void {
@@ -810,28 +842,29 @@ function evictAll(evict: EvictCredential, hashes: readonly string[]): void {
   }
 }
 
+async function finishRevocation(database: Database, evict: EvictCredential, outcome: Revocation) {
+  evictAll(evict, outcome.revokedHashes);
+  if (outcome.emission !== undefined) {
+    await emitCommitted(database, serviceContextStatement(null), outcome.emission);
+  }
+}
+
 const NO_REVOKED: readonly string[] = [];
 
 type CodeExchangeTxOutcome =
-  | { readonly ok: true; readonly token: TokenPayload }
-  | { readonly ok: false; readonly revokedHashes: readonly string[] };
+  { readonly ok: true; readonly token: TokenPayload } | ({ readonly ok: false } & Revocation);
 
-type RefreshExchangeTxOutcome =
-  | {
-      readonly ok: true;
-      readonly revokedHashes: readonly string[];
-      readonly token: TokenPayload;
-    }
-  | {
-      readonly ok: false;
-      readonly error: "invalid_grant" | "invalid_scope";
-      readonly revokedHashes: readonly string[];
-    };
+type RefreshExchangeTxOutcome = Revocation &
+  (
+    | { readonly ok: true; readonly token: TokenPayload }
+    | { readonly ok: false; readonly error: "invalid_grant" | "invalid_scope" }
+  );
 
 export async function exchangeAuthorizationCode(
   database: Database,
   evict: EvictCredential,
   params: Readonly<Record<string, string | undefined>>,
+  requestId: string,
 ): Promise<TokenExchangeResult> {
   const { code, redirect_uri: redirectUri, client_id: clientId, code_verifier: verifier } = params;
   if (!code || !redirectUri || !clientId || !verifier) {
@@ -867,13 +900,8 @@ export async function exchangeAuthorizationCode(
       }
       const found = CODE_ROW.parse(row);
       if (found.used_at !== null) {
-        const revokedHashes = await revokeAllClientGrantTokens(
-          service,
-          found.client_id,
-          found.user_id,
-          found.space_id,
-        );
-        return { ok: false, revokedHashes };
+        const revoked = await revokeAllClientGrantTokens(service, found, requestId);
+        return { ok: false, ...revoked };
       }
       if (
         found.expired ||
@@ -924,7 +952,7 @@ export async function exchangeAuthorizationCode(
   );
 
   if (!outcome.ok) {
-    evictAll(evict, outcome.revokedHashes);
+    await finishRevocation(database, evict, outcome);
     return {
       ok: false,
       error: "invalid_grant",
@@ -938,6 +966,7 @@ export async function exchangeRefreshToken(
   database: Database,
   evict: EvictCredential,
   params: Readonly<Record<string, string | undefined>>,
+  requestId: string,
 ): Promise<TokenExchangeResult> {
   const { refresh_token: refreshToken, client_id: clientId, scope: requestedScopeRaw } = params;
   if (!refreshToken || !clientId) {
@@ -988,16 +1017,12 @@ export async function exchangeRefreshToken(
         return { ok: false, error: "invalid_grant", revokedHashes: NO_REVOKED };
       }
       if (found.revoked_at !== null) {
-        const revokedHashes = await revokeAllClientGrantTokens(
-          service,
-          found.client_id,
-          found.user_id,
-          found.space_id,
-        );
+        const revoked = await revokeAllClientGrantTokens(service, found, requestId);
         return {
           ok: false,
           error: "invalid_grant",
-          revokedHashes: [found.token_hash, ...revokedHashes],
+          ...revoked,
+          revokedHashes: [found.token_hash, ...revoked.revokedHashes],
         };
       }
       if (found.refresh_expired) {
@@ -1050,7 +1075,7 @@ export async function exchangeRefreshToken(
     },
   );
 
-  evictAll(evict, outcome.revokedHashes);
+  await finishRevocation(database, evict, outcome);
   if (!outcome.ok) {
     return {
       ok: false,
@@ -1082,7 +1107,7 @@ export async function revokeOAuthToken(
     if (scopeRow === undefined) return null;
     const grant = GRANT_SCOPE_ROW.parse(scopeRow);
     await lockClientGrant(service, grant.client_id, grant.user_id, grant.space_id);
-    const [row] = await service.execute(sql`update private.oauth_tokens t
+    const rows = await service.execute(sql`update private.oauth_tokens t
       set revoked_at = now()
       from private.oauth_clients c
       where (t.token_hash = ${hash} or t.refresh_token_hash = ${hash})
@@ -1090,25 +1115,7 @@ export async function revokeOAuthToken(
         ${ofClient}
         and t.revoked_at is null
       returning t.token_hash, t.client_id, c.name as client_name, t.scopes, t.resource`);
-    if (row === undefined) return null;
-    const found = REVOKED_TOKEN_ROW.parse(row);
-    const event = oauthTokenRevoked({ clientId: found.client_id, clientName: found.client_name }, [
-      found,
-    ]);
-    const emission: EnvelopedEvents = {
-      envelope: {
-        actorKind: "agent",
-        actorId: grant.user_id,
-        spaceId: grant.space_id,
-        door: null,
-        correlationId: requestId,
-      },
-      events: [{ ...event, payload: { ...event.payload, credentialId: found.client_id } }],
-    };
-    assertEmittable(emission.envelope, emission.events);
-    return { tokenHash: found.token_hash, emission };
+    return tokenRevocation(grant, rows, requestId);
   });
-  if (revoked === null) return;
-  evict(revoked.tokenHash);
-  await emitCommitted(database, serviceContextStatement(null), revoked.emission);
+  if (revoked !== null) await finishRevocation(database, evict, revoked);
 }

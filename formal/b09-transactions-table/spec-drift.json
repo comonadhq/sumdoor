@@ -1,0 +1,99 @@
+{
+	"version": 1,
+	"specs": ["formal/b09-transactions-table/contract.md"],
+	"tests": [
+		"apps/api/src/__tests__/transaction-doors.test.ts",
+		"apps/api/src/services/ledger/__tests__/seeded-flow-types.test.ts",
+		"apps/api/src/services/ledger/__tests__/transactions.test.ts",
+		"apps/dashboard/src/components/transactions/transactions-table.test.tsx",
+		"apps/dashboard/src/lib/search-params/transactions.test.ts",
+		"packages/db/src/queries/transactions.test.ts"
+	],
+	"links": [
+		{
+			"criterion": "B09-S1-COVERAGE",
+			"controls": ["B09-S1-COVERAGE", "B09-S1-PARTIAL", "B09-S2-SEARCH-PARTIAL"]
+		},
+		{
+			"criterion": "B09-S1-MONEY-STATES",
+			"controls": ["B09-S1-MONEY-STATES", "B09-S1-ROW-WORDS"]
+		},
+		{
+			"criterion": "B09-S1-DOORS",
+			"controls": [
+				"B09-S1-DOORS",
+				"B09-S1-CURSOR",
+				"B09-S1-ARRAY-FILTER",
+				"B09-S1-CLI",
+				"B09-S1-ISOLATION",
+				"B09-S1-CATEGORY",
+				"B09-S1-REFUSALS",
+				"B09-S1-MCP-PAGE",
+				"B09-S1-FILTER-VALUES",
+				"B07-S5-SEARCH-ISOLATION",
+				"B09-S2-CLI-INTEGERS",
+				"B09-S2-SYNTHETIC-FILTER",
+				"B09-S2-SYNTHETIC-DOOR",
+				"B09-S2-SEARCH-DOORS",
+				"B09-S2-SEARCH-ISOLATION-REFUSALS",
+				"B09-S2-MCP-PAGE",
+				"B09-S2-TAGS-DOORS",
+				"B09-S2-TAGS-PAGINATION"
+			]
+		},
+		{
+			"criterion": "B09-S1-SEED",
+			"controls": ["B09-S1-SEED-FLOW"]
+		},
+		{
+			"criterion": "B09-S1-SURFACE",
+			"controls": [
+				"B09-S1-URL-PERIOD",
+				"B09-S1-PLACES",
+				"B09-S1-PLACE-EMPTY",
+				"B09-S1-PERIOD-NO-MATCH",
+				"B09-S1-INVERTED-PERIOD",
+				"B09-S1-PREVIEW",
+				"B09-S2-PLACES",
+				"B09-S2-CHIPS-AND-PARTIAL"
+			]
+		}
+	],
+	"exemptions": [
+		{
+			"control": "B07-S5-TRANSACTIONS-LIST",
+			"kind": "shared",
+			"reason": "The B07/S5 query proof owns this baseline list control; B09/S2 keeps its result."
+		},
+		{
+			"control": "B07-S5-TRANSACTIONS-FILTERS",
+			"kind": "shared",
+			"reason": "The B07/S5 query proof owns this 9-filter baseline control; B09/S2 adds synthetic alongside it and keeps its result."
+		},
+		{
+			"control": "B07-S5-TRANSACTIONS-GET",
+			"kind": "shared",
+			"reason": "The B07/S5 query proof owns this get-by-id control; B09/S2 does not alter getTransaction."
+		},
+		{
+			"control": "B07-S5-TRANSACTIONS-SEARCH",
+			"kind": "shared",
+			"reason": "The B07/S5 query proof owns this DB search baseline control; B09/S2 mounts it through readTransactionsSearch and keeps its result."
+		},
+		{
+			"control": "B07-S5-SPACE-ISOLATION",
+			"kind": "shared",
+			"reason": "The B07/S5 query proof owns this baseline Space isolation control; B09/S2 adds B09-S2-SYNTHETIC-FILTER alongside it."
+		},
+		{
+			"control": "B07-S6-LOCKED-FIELDS-I5",
+			"kind": "shared",
+			"reason": "The B07/S6 query proof owns this locked_fields control; B09/S2 does not alter transaction updates."
+		},
+		{
+			"control": "B07-S6-TRANSACTIONS-AGGREGATE-GUARD",
+			"kind": "shared",
+			"reason": "The B07/S6 query proof owns this aggregate guard control; B09/S2 does not alter aggregate queries."
+		}
+	]
+}

@@ -408,8 +408,7 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await signInWithLink(stack, page, mintedUser.email);
     await page.goto("/accounts");
     const opener = rowOf(page, "Savings").getByTestId("account-open");
-    await opener.focus();
-    await page.keyboard.press("Enter");
+    await opener.press("Enter");
     const sheet = sheetOf(page);
     await expect(sheet.locator('[data-slot="valuation-form"]')).toBeVisible();
     await expect(opener).not.toBeFocused();
@@ -432,6 +431,51 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(rowOf(page, "Savings")).toContainText("Not in use");
     await expect(opener).toBeFocused();
   });
+
+  for (const [name, index] of [
+    ["Renamed", 0],
+    ["Everyday updated", 0],
+    ["Zebra", 1],
+  ] as const) {
+    for (const hold of [true, false]) {
+      const timing = hold ? "a held refresh" : "a normal refresh";
+      test(`Escape keeps focus on the Account renamed to ${name} after ${timing}`, async ({
+        page,
+        mintedUser,
+      }) => {
+        addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+        addAccount(mintedUser.id, { name: "Savings", currentMinor: 200 });
+        await signInWithLink(stack, page, mintedUser.email);
+        await page.goto("/accounts");
+
+        const buttons = page.getByTestId("account-open");
+        await expect(buttons).toHaveText(["Everyday", "Savings"]);
+        const opener = rowOf(page, "Everyday").getByTestId("account-open");
+        await opener.focus();
+        await page.keyboard.press("Enter");
+        const sheet = sheetOf(page);
+        await sheet.getByLabel("Name", { exact: true }).fill(name);
+
+        const refresh = hold ? await holdSheetRefresh(page) : undefined;
+        await sheet.getByRole("button", { name: "Save changes" }).click();
+        await expect(sheet.getByText("Changes saved.")).toBeVisible();
+        await refresh?.held;
+        await page.keyboard.press("Escape");
+
+        if (refresh) {
+          const addedDuringRefresh = "Zoo";
+          addAccount(mintedUser.id, { name: addedDuringRefresh });
+          refresh.release();
+          await expect(rowOf(page, addedDuringRefresh)).toBeVisible();
+        } else {
+          await page.waitForTimeout(1_500);
+        }
+        await expect(sheet).toHaveCount(0);
+        await expect(buttons.nth(index)).toHaveText(name);
+        await expect(rowOf(page, name).getByTestId("account-open")).toBeFocused();
+      });
+    }
+  }
 
   test("the Back button closes the open sheet and stays on the page", async ({
     page,
