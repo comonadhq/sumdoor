@@ -1,5 +1,5 @@
 {
   "preOnboarding": ["profile.update"],
   "deletionGrace": [],
-  "planNone": []
+  "planNone": ["export.transactions"]
 }
