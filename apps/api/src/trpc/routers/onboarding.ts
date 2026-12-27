@@ -1,3 +1,4 @@
+import { afterMutation } from "../../api/after-mutation";
 import { dismissChecklist, ONBOARDING, readOnboarding } from "../../services/access/onboarding";
 import { router, spaceProcedure } from "../init";
 
@@ -18,7 +19,8 @@ export const onboardingRouter = router({
     })
     .output(ONBOARDING)
     .query(({ ctx }) => readOnboarding(ctx.db, ctx.principal)),
-  dismissChecklist: spaceProcedure.mutation(({ ctx }) =>
-    dismissChecklist(ctx.db, ctx.principal.userId),
-  ),
+  dismissChecklist: spaceProcedure.mutation(async ({ ctx }) => {
+    await dismissChecklist(ctx.db, ctx.principal.userId);
+    afterMutation(ctx, []);
+  }),
 });

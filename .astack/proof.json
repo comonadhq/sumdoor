@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B09/S8: Onboarding and empty states (#332)",
-  "base": "eef20b677997b8b483c4f4b864d5cf3057d69a25",
+  "base": "016f441f89bcf043849d4371bb20b5d0c7822458",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -184,6 +184,11 @@
       "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
+      "path": "apps/dashboard/e2e/sign-in.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
       "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/page.tsx",
       "obligation": "ONBOARDING-SURFACE",
       "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
@@ -214,7 +219,17 @@
       "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
+      "path": "apps/dashboard/src/components/get-started/csv-availability.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
       "path": "apps/dashboard/src/components/get-started/csv-option.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/optional-step.test.tsx",
       "obligation": "ONBOARDING-SURFACE",
       "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
