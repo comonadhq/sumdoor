@@ -123,7 +123,7 @@ function addFilterFixtures(userId: string): {
        RETURNING id
      )
      INSERT INTO public.transaction_tags (space_id, transaction_id, tag_id)
-     SELECT sp.id, '${rowEurId}'::uuid, tg.id FROM sp, tg, txns LIMIT 1;`,
+     SELECT sp.id, '${rowEurId}'::uuid, tg.id FROM sp, tg WHERE EXISTS (SELECT 1 FROM txns);`,
   );
 
   return { gbpAccountId, eurAccountId, tagId, importBatchId };
@@ -374,7 +374,9 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       await expect(cellOf(page, name, "status")).toHaveText(word);
     }
     await expect(
-      rowOf(page, "RAW ADJUSTMENT").getByRole("img", { name: "Added by Sumdoor" }),
+      rowOf(page, "RAW ADJUSTMENT").getByRole("img", {
+        name: "Added by Sumdoor",
+      }),
     ).toBeVisible();
     await expect(page.locator('[data-slot="synthetic-glyph"]:visible')).toHaveCount(1);
 
@@ -645,7 +647,9 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     page.on("request", (request) => {
       if (SEARCH_DOOR.test(request.url())) searchCalls.push(request.url());
     });
-    const searchInput = page.getByRole("searchbox", { name: "Search transactions" });
+    const searchInput = page.getByRole("searchbox", {
+      name: "Search transactions",
+    });
     await searchInput.click();
     await page.keyboard.type("[");
     await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);

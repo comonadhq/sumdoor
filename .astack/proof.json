@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "change": "B09/S1 transactions_list on four Doors and /transactions table on B06 kit",
-  "base": "3bc6d9a012cc0d611239f2105c22956e30dc2d01",
+  "change": "B09/S2 filters, search chips, shortcuts, transactions_search, tags_list and synthetic filter on four Doors",
+  "base": "7af418ad43c49b0a206351c0eee515b19ae2dc23",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -24,29 +24,29 @@
       ]
     },
     {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B09-S1-COVERAGE",
+      "modelRefs": [
+        "NoFilterNeverPartial",
+        "PartialNeverNoData",
+        "UnknownAmountHidesBaseRate",
+        "MissingRateNeverReady"
+      ]
+    },
+    {
       "path": "docs/product/blocks/B09.md",
       "obligation": "B09-S1-SURFACE",
       "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "docs/product/pending/alex-b09-s1-transactions-table.md",
+      "path": "docs/product/pending/alex-b09-s2-filters-search-chips.md",
       "obligation": "B09-S1-SURFACE",
       "modelRefs": ["PartialNeverNoData"]
     },
     {
-      "path": "docs/product/glossary.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
+      "path": "packages/db/src/queries/transactions*",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
       "path": "apps/api/src/services/ledger/transactions.ts",
@@ -54,19 +54,24 @@
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
     },
     {
+      "path": "apps/api/src/services/ledger/tags.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
+    },
+    {
       "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
       "obligation": "B09-S1-COVERAGE",
       "modelRefs": ["NoFilterNeverPartial"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/seeded-flow-types.test.ts",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
       "path": "apps/api/src/trpc/routers/transactions.ts",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/tags.ts",
+      "obligation": "B09-S1-DOORS",
+      "modelRefs": ["NoFilterNeverPartial"]
     },
     {
       "path": "apps/api/src/trpc/routers/_app.ts",
@@ -97,11 +102,6 @@
       "path": "tooling/parity/**",
       "obligation": "B09-S1-DOORS",
       "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
     },
     {
       "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
@@ -137,201 +137,6 @@
       "path": "packages/i18n/**",
       "obligation": "B09-S1-SURFACE",
       "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": ".claude/skills/add-capability-all-doors/SKILL.md",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "apps/api/src/api/*",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/app.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/logger.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/rest/**",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/**",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "apps/api/src/trpc/context.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/categories.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/dashboard/package.json",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/categories.spec.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/e2e/shell.spec.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/settings/categories/page.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/components/categories/*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/components/design-system/*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/components/main-menu.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/components/tables/core/*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/nav*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/categories.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/adr/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/product/domain/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "docs/product/pending/alex-b10-*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "formal/b05-mcp/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "formal/b07-derived-fingerprint/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "formal/b10-category-doors/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "formal/b10-flow-type/*",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "packages/categories/**",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions*",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/ui/src/components/icons.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "tooling/ci/select-affected*",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
     }
   ],
   "domain": {
@@ -345,6 +150,7 @@
       "Space",
       "Account",
       "Transaction",
+      "Tag",
       "History complete from",
       "Needs review",
       "Nice name",
@@ -424,55 +230,55 @@
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "transactionsQuery, coverageOf and stepPeriod declare no custom composition, functor, or monad."
       }
     ],
     "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "Period coverage derivation, absent-money figure wrapping and Category resolution behind readTransactions, and table column settings, places and preview rendering behind TransactionsTable.",
+    "hides": "Period coverage derivation, absent-money figure wrapping and Category resolution behind readTransactions and readTransactionsSearch, and filter chips, shortcuts, table column settings, places and preview rendering behind TransactionsView.",
     "callersKnow": [
       "A query with no date filter never answers partial.",
       "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
       "A partial answer with zero rows renders no_match under the banner and never no_data.",
-      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow."
+      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, and SearchFilter reflects URL filters as removable chips."
     ],
-    "deletionTest": "Without readTransactions and TransactionsTable, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding and virtual card rendering.",
+    "deletionTest": "Without readTransactions, readTransactionsSearch and TransactionsView, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding, filter chip state and virtual card rendering.",
     "alternatives": [
       {
         "name": "Return JSON null or 0 for missing base or held amounts",
@@ -493,6 +299,13 @@
       },
       {
         "concrete": {
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "readTransactionsSearch"
+        },
+        "modelAction": "ReadList"
+      },
+      {
+        "concrete": {
           "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
           "symbol": "TransactionsView"
         },
@@ -500,9 +313,9 @@
       }
     ],
     "omitted": [
-      "Cursor pagination, Space RLS isolation and REST array coercion are verified by transaction-doors.test.ts.",
+      "Cursor pagination, Space RLS isolation, FTS/trigram search fallback, tags.list and REST array/boolean coercion are verified by transaction-doors.test.ts and packages/db/src/queries/transactions.test.ts.",
       "Category seed derivation is verified by seeded-flow-types.test.ts.",
-      "Column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions.spec.ts."
+      "Filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions.spec.ts."
     ]
   },
   "model": {
@@ -535,6 +348,6 @@
   },
   "limits": [
     "The finite model checks coverage states, absent-money states and empty-state selection over two Accounts and one representative row.",
-    "API Door, seed, unit and Playwright tests provide the runtime, isolation, cursor and visual evidence."
+    "API Door, DB query, seed, unit and Playwright tests provide the runtime, isolation, cursor, search and visual evidence."
   ]
 }
