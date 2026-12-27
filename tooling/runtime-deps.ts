@@ -429,6 +429,19 @@ function declareVarScope(statements: unknown, scope: Scope): void {
   collectStatementListBindings(statements, scope);
 }
 
+function openFunctionBodyScope(statements: unknown, paramScope: Scope): Scope {
+  const declaredInBody = createScope(null);
+  for (const stmt of Array.isArray(statements) ? statements : []) {
+    if (isNode(stmt) && stmt.type !== "TSModuleDeclaration") {
+      collectDirectDeclaration(stmt, declaredInBody);
+    }
+  }
+  const inherited = [...paramScope.bindings].filter(([name]) => !declaredInBody.bindings.has(name));
+  const bodyScope: Scope = { parent: paramScope, bindings: new Map(inherited) };
+  declareVarScope(statements, bodyScope);
+  return bodyScope;
+}
+
 function unwrapExpression(node: unknown): unknown {
   let current = node;
   while (
@@ -967,13 +980,12 @@ export function extractRuntimeImportSpecifiers(
         }
         walkParameters(value.params, paramScope, inTypeContext);
 
-        const bodyScope: Scope = { parent: paramScope, bindings: new Map(paramScope.bindings) };
         const bodyInTypeContext = nextInTypeContext(value, "body", inTypeContext);
         if (isNode(value.body) && value.body.type === "BlockStatement") {
-          declareVarScope(value.body.body, bodyScope);
+          const bodyScope = openFunctionBodyScope(value.body.body, paramScope);
           walkChildren(value.body, bodyScope, bodyInTypeContext);
         } else {
-          walkValue(value.body, bodyScope, bodyInTypeContext);
+          walkValue(value.body, paramScope, bodyInTypeContext);
         }
         return;
       }

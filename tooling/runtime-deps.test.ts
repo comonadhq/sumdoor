@@ -652,6 +652,11 @@ describe("runtime dependencies, planted negative controls", () => {
       `export function f() { for (let req = require, i = 0; i < 1; i += 1) { var load = req; } return ${LOAD_DEV}; }`,
       `export function f() { try { g(); } catch ({ req = require }: any) { var load = req; } return ${LOAD_DEV}; }`,
       `export function f() { var load = require; function load() {} return ${LOAD_DEV}; }`,
+      `export function f(load = require) { { function load(x: string) { return x; } } return ${LOAD_DEV}; }`,
+      `export function f(load = require) { declare function load(x: string): string; return ${LOAD_DEV}; }`,
+      `export function f(load = require) { namespace load { export type A = 1; } return ${LOAD_DEV}; }`,
+      `export function f(load = require, run = () => ${LOAD_DEV}) { function load(x: string) { return x; } return [run(), load]; }`,
+      `export function f(load = (x: string) => x) { function load(x: string) { return x; } var load: any = require; return ${LOAD_DEV}; }`,
       'import * as mod from "node:module"; for (const _ of [1, 2]) { var a: any = b ?? mod; var b: any = a.createRequire; } a("./x.cjs")("dev-only-pkg");',
     ];
     for (const content of cases) {
@@ -1203,6 +1208,19 @@ describe("runtime dependencies, planted positive controls", () => {
       'export function f(k: number) { switch (k) { case 1: const require = (s: string) => s; var load = require; return load("dev-only-pkg"); } }',
       'export function f(fns: ((s: string) => string)[]) { for (const require of fns) { var load = require; load("dev-only-pkg"); } }',
       'export function f() { try { g(); } catch (require: any) { var load = require; load("dev-only-pkg"); } }',
+      ...[
+        "function load(x: string) { return x; }",
+        "function load(x: string): string; function load(x: string) { return x; }",
+        "var load; function load(x: string) { return x; }",
+        "const load = (x: string) => x;",
+        "let load = (x: string) => x;",
+        "class load {}",
+      ].flatMap((declaration) => [
+        `${importLoader} export function f(load = createRequire(import.meta.url)) { ${declaration} return ${LOAD_DEV}; }`,
+        `${importLoader} export const f = (load = createRequire(import.meta.url)) => { const v = ${LOAD_DEV}; ${declaration} return v; };`,
+        `export class A { m({ load = require }: any) { ${declaration} return ${LOAD_DEV}; } }`,
+      ]),
+      `${importLoader} export function f(make = createRequire) { function make(u: string) { return (s: string) => u + s; } const load = make("x"); return ${LOAD_DEV}; }`,
     ];
     for (const content of cases) {
       expect(violationsForSource(content), content).toEqual([]);
