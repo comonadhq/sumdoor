@@ -281,7 +281,7 @@ function ListTable({
   );
   const selectedIds = useMemo(() => selectedRows.map((row) => row.id), [selectedRows]);
 
-  const { bulkActions, deleteDialog, clearError } = useTransactionsBulkBar({
+  const { bulkActions, deleteDialog, detachedErrorBanner, clearError } = useTransactionsBulkBar({
     places,
     selectionGeneration,
     scopeKey: selectionScope,
@@ -378,6 +378,7 @@ function ListTable({
 
   return (
     <>
+      {detachedErrorBanner}
       <TableAndCards
         tableId={TRANSACTIONS_TABLE_ID}
         rows={rows}

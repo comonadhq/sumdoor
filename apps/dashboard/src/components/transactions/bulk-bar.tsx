@@ -67,7 +67,97 @@ export type BulkErrorState = {
   readonly generation: number;
   readonly idsKey: string;
   readonly message: string;
+  readonly persistWhenSelectionEmpty?: boolean;
 };
+
+export type BulkErrorMessageKey =
+  | "errorForbidden"
+  | "errorGeneric"
+  | "errorJobsUnavailable"
+  | "errorNotLeftOut"
+  | "errorNotPosted"
+  | "errorNotRemovable"
+  | "errorUnavailable";
+
+export type ClassifiedBulkError = {
+  readonly messageKey: BulkErrorMessageKey;
+  readonly refreshReads: boolean;
+  readonly persistWhenSelectionEmpty: boolean;
+};
+
+export function classifyBulkError(error: unknown): ClassifiedBulkError {
+  const data = readDoorErrorData(error);
+  if (data === null) {
+    return {
+      messageKey: "errorGeneric",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    };
+  }
+  if (data.code === "CONFLICT") {
+    if (data.reason === "not_removable") {
+      return {
+        messageKey: "errorNotRemovable",
+        refreshReads: false,
+        persistWhenSelectionEmpty: false,
+      };
+    }
+    if (data.reason === "not_posted") {
+      return {
+        messageKey: "errorNotPosted",
+        refreshReads: false,
+        persistWhenSelectionEmpty: false,
+      };
+    }
+    if (data.reason === NOT_LEFT_OUT_REASON) {
+      return {
+        messageKey: "errorNotLeftOut",
+        refreshReads: false,
+        persistWhenSelectionEmpty: false,
+      };
+    }
+  }
+  if (data.code === "FORBIDDEN") {
+    return {
+      messageKey: "errorForbidden",
+      refreshReads: false,
+      persistWhenSelectionEmpty: false,
+    };
+  }
+  if (data.code === "SERVICE_UNAVAILABLE") {
+    if (data.reason === "jobs_unavailable") {
+      return {
+        messageKey: "errorJobsUnavailable",
+        refreshReads: true,
+        persistWhenSelectionEmpty: true,
+      };
+    }
+    if (data.reason === "confirm_unavailable") {
+      return {
+        messageKey: "errorUnavailable",
+        refreshReads: false,
+        persistWhenSelectionEmpty: false,
+      };
+    }
+    return {
+      messageKey: "errorGeneric",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    };
+  }
+  if (data.code === "INTERNAL") {
+    return {
+      messageKey: "errorGeneric",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    };
+  }
+  return {
+    messageKey: "errorGeneric",
+    refreshReads: false,
+    persistWhenSelectionEmpty: false,
+  };
+}
 
 export function sortedSelectionIds(ids: readonly string[]): readonly string[] {
   return [...ids].sort();
@@ -103,11 +193,13 @@ export function reconcileBulkErrorState(
   current: BulkSelectionBinding,
 ): BulkErrorState | null {
   if (error === null) return null;
-  return error.scopeKey === current.scopeKey &&
-    error.generation === current.selectionGeneration &&
-    error.idsKey === current.sortedIds.join(",")
-    ? error
-    : null;
+  if (error.scopeKey !== current.scopeKey || error.generation !== current.selectionGeneration) {
+    return null;
+  }
+  if (error.persistWhenSelectionEmpty === true && current.sortedIds.length === 0) {
+    return error;
+  }
+  return error.idsKey === current.sortedIds.join(",") ? error : null;
 }
 
 export function shouldAcceptDeleteResponse(params: {
@@ -407,20 +499,50 @@ export function useTransactionsBulkBar({
     ]);
   }, [queryClient, trpc]);
 
-  const errorMessageFor = useCallback(
-    (error: unknown): string => {
-      const data = readDoorErrorData(error);
-      if (data === null) return t("errorGeneric");
-      if (data.code === "CONFLICT") {
-        if (data.reason === "not_removable") return t("errorNotRemovable");
-        if (data.reason === "not_posted") return t("errorNotPosted");
-        if (data.reason === NOT_LEFT_OUT_REASON) return t("errorNotLeftOut");
+  const messageForErrorKey = useCallback(
+    (key: BulkErrorMessageKey): string => {
+      switch (key) {
+        case "errorForbidden":
+          return t("errorForbidden");
+        case "errorGeneric":
+          return t("errorGeneric");
+        case "errorJobsUnavailable":
+          return t("errorJobsUnavailable");
+        case "errorNotLeftOut":
+          return t("errorNotLeftOut");
+        case "errorNotPosted":
+          return t("errorNotPosted");
+        case "errorNotRemovable":
+          return t("errorNotRemovable");
+        case "errorUnavailable":
+          return t("errorUnavailable");
+        default: {
+          const unknownKey: never = key;
+          return unknownKey;
+        }
       }
-      if (data.code === "FORBIDDEN") return t("errorForbidden");
-      if (data.code === "SERVICE_UNAVAILABLE") return t("errorUnavailable");
-      return t("errorGeneric");
     },
     [t],
+  );
+
+  const recordMutationError = useCallback(
+    async (binding: BulkSelectionBinding, error: unknown) => {
+      const classified = classifyBulkError(error);
+      const bindingStillMatches = sameSelectionBinding(binding, liveBindingRef.current);
+      if (bindingStillMatches) {
+        setErrorState({
+          scopeKey: binding.scopeKey,
+          generation: binding.selectionGeneration,
+          idsKey: binding.sortedIds.join(","),
+          message: messageForErrorKey(classified.messageKey),
+          persistWhenSelectionEmpty: classified.persistWhenSelectionEmpty,
+        });
+      }
+      if (classified.refreshReads) {
+        await invalidateAfterMutation();
+      }
+    },
+    [invalidateAfterMutation, messageForErrorKey],
   );
 
   const applyCategory = useCallback(
@@ -440,22 +562,15 @@ export function useTransactionsBulkBar({
         }
         await invalidateAfterMutation();
       } catch (error) {
-        if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
-          setErrorState({
-            scopeKey: requestBinding.scopeKey,
-            generation: requestBinding.selectionGeneration,
-            idsKey: requestBinding.sortedIds.join(","),
-            message: errorMessageFor(error),
-          });
-        }
+        await recordMutationError(requestBinding, error);
       }
     },
     [
       actionsDisabled,
       busy,
-      errorMessageFor,
       invalidateAfterMutation,
       onClearSelection,
+      recordMutationError,
       scopeKey,
       selectionGeneration,
       updateBulkMutation,
@@ -485,23 +600,16 @@ export function useTransactionsBulkBar({
         await invalidateAfterMutation();
         return true;
       } catch (error) {
-        if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
-          setErrorState({
-            scopeKey: requestBinding.scopeKey,
-            generation: requestBinding.selectionGeneration,
-            idsKey: requestBinding.sortedIds.join(","),
-            message: errorMessageFor(error),
-          });
-        }
+        await recordMutationError(requestBinding, error);
         return false;
       }
     },
     [
       actionsDisabled,
       busy,
-      errorMessageFor,
       invalidateAfterMutation,
       onClearSelection,
+      recordMutationError,
       scopeKey,
       selectionGeneration,
       updateBulkMutation,
@@ -525,23 +633,16 @@ export function useTransactionsBulkBar({
         }
         await invalidateAfterMutation();
       } catch (error) {
-        if (sameSelectionBinding(requestBinding, liveBindingRef.current)) {
-          setErrorState({
-            scopeKey: requestBinding.scopeKey,
-            generation: requestBinding.selectionGeneration,
-            idsKey: requestBinding.sortedIds.join(","),
-            message: errorMessageFor(error),
-          });
-        }
+        await recordMutationError(requestBinding, error);
       }
     },
     [
       actionsDisabled,
       busy,
-      errorMessageFor,
       excludeMutation,
       invalidateAfterMutation,
       onClearSelection,
+      recordMutationError,
       scopeKey,
       selectionGeneration,
     ],
@@ -597,21 +698,16 @@ export function useTransactionsBulkBar({
           });
           return;
         }
-        setErrorState({
-          scopeKey: requestBinding.scopeKey,
-          generation: requestBinding.selectionGeneration,
-          idsKey: requestBinding.sortedIds.join(","),
-          message: errorMessageFor(error),
-        });
+        await recordMutationError(requestBinding, error);
       }
     },
     [
       actionsDisabled,
       busy,
       deleteMutation,
-      errorMessageFor,
       invalidateAfterMutation,
       onClearSelection,
+      recordMutationError,
       scopeKey,
       selectionGeneration,
     ],
@@ -655,22 +751,19 @@ export function useTransactionsBulkBar({
           currentBinding: liveBindingRef.current,
         })
       ) {
-        setErrorState({
-          scopeKey: confirmBinding.scopeKey,
-          generation: confirmBinding.selectionGeneration,
-          idsKey: confirmBinding.sortedIds.join(","),
-          message: errorMessageFor(error),
-        });
+        await recordMutationError(confirmBinding, error);
+      } else if (classifyBulkError(error).refreshReads) {
+        await invalidateAfterMutation();
       }
     }
   }, [
     actionsDisabled,
     busy,
     deleteMutation,
-    errorMessageFor,
     invalidateAfterMutation,
     onClearSelection,
     pendingDelete,
+    recordMutationError,
   ]);
 
   const clearError = useCallback(() => setErrorState(null), []);
@@ -851,7 +944,30 @@ export function useTransactionsBulkBar({
     </Dialog>
   );
 
-  return { bulkActions, deleteDialog, clearError };
+  const detachedErrorBanner: ReactNode =
+    selectedIds.length === 0 &&
+    activeErrorState !== null &&
+    activeErrorState.persistWhenSelectionEmpty === true ? (
+      <div
+        role="alert"
+        data-slot="bulk-error"
+        className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground"
+      >
+        <StatusChip word={tStatus("error")} variant="danger" />
+        <span className="min-w-0 flex-1">{activeErrorState.message}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("dismissError")}
+          onClick={clearError}
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
+      </div>
+    ) : null;
+
+  return { bulkActions, deleteDialog, detachedErrorBanner, clearError };
 }
 
 export function MobileBulkBar({

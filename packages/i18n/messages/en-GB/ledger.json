@@ -139,6 +139,7 @@
       "dismissError": "Dismiss message",
       "errorForbidden": "One or more selected transactions are no longer in your Space. Reload the page.",
       "errorGeneric": "The bulk change was not saved. Try again.",
+      "errorJobsUnavailable": "Your change may have been saved, but the balance refresh is delayed. Check the updated list.",
       "errorNotLeftOut": "Only transactions that were left out can be restored.",
       "errorNotPosted": "Only posted transactions can be left out.",
       "errorNotRemovable": "Only transactions added by hand or from an import can be removed. Use Exclude instead.",

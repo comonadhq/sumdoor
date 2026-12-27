@@ -1376,6 +1376,107 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(mobileBar.locator('[data-slot="bulk-error"]')).toHaveCount(0);
   });
 
+  test("post-commit 503 jobs_unavailable after Exclude and Delete refreshes rows and shows delayed balance message", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    await expect(rowsOn(page)).toHaveCount(4);
+
+    const jobsUnavailableBody = JSON.stringify({
+      error: {
+        json: {
+          message: "Service unavailable",
+          code: -32003,
+          data: {
+            error: "Service unavailable",
+            code: "SERVICE_UNAVAILABLE",
+            reason: "jobs_unavailable",
+            requestId: "e2e-jobs-unavailable",
+            httpStatus: 503,
+          },
+        },
+      },
+    });
+
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+
+    // 1. Exclude commits in DB, then returns 503 jobs_unavailable -> row updates to Excluded and shows jobs message
+    const refreshedAfterExclude: string[] = [];
+    page.on("request", (request) => {
+      const [, door] = new URL(request.url()).pathname.split("/trpc/");
+      if (door !== undefined && request.method() !== "OPTIONS") refreshedAfterExclude.push(door);
+    });
+
+    await page.route(/\/trpc\/transactions\.exclude/, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      const upstream = await route.fetch();
+      expect(upstream.status()).toBe(200);
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: jobsUnavailableBody,
+      });
+    });
+
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    refreshedAfterExclude.length = 0;
+    await bulkBar.getByTestId("bulk-action-exclude").click();
+
+    await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText(LEFT_OUT_WORD);
+    const excludeAlert = bulkBar.locator('[data-slot="bulk-error"]');
+    await expect(excludeAlert).toBeVisible();
+    await expect(excludeAlert).not.toContainText("Confirmation is not available right now");
+    await expect(excludeAlert).toContainText("balance refresh is delayed");
+    expect(refreshedAfterExclude).toContain("transactions.list");
+    expect(refreshedAfterExclude).toContain("accounts.list");
+    expect(refreshedAfterExclude).toContain("tags.list");
+    await page.unroute(/\/trpc\/transactions\.exclude/);
+    await bulkBar.getByTestId("table-bulk-clear").click();
+
+    // 2. Delete confirms and commits in DB, then returns 503 jobs_unavailable -> row leaves list and alert stays visible
+    let deleteCallNumber = 0;
+    await page.route(/\/trpc\/transactions\.delete/, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      deleteCallNumber += 1;
+      if (deleteCallNumber === 1) {
+        await route.continue();
+        return;
+      }
+      const upstream = await route.fetch();
+      expect(upstream.status()).toBe(200);
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: jobsUnavailableBody,
+      });
+    });
+
+    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-action-delete").click();
+    const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
+    await expect(confirmDialog).toBeVisible();
+    await page.getByTestId("bulk-delete-confirm").click();
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(rowOf(page, "IMPORTED COFFEE")).toHaveCount(0);
+    await expect(rowsOn(page)).toHaveCount(3);
+    const deleteAlert = page.locator('[data-slot="bulk-error"]');
+    await expect(deleteAlert).toBeVisible();
+    await expect(deleteAlert).not.toContainText("Confirmation is not available right now");
+    await expect(deleteAlert).toContainText("balance refresh is delayed");
+    await deleteAlert.getByRole("button", { name: "Dismiss message" }).click();
+    await expect(deleteAlert).toHaveCount(0);
+    await page.unroute(/\/trpc\/transactions\.delete/);
+  });
+
   test("selecting 201 rows shows the ceiling sentence, disables actions, and makes no mutation request", async ({
     page,
     mintedUser,

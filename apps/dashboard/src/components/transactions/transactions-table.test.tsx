@@ -25,6 +25,7 @@ import { makeQueryClient } from "../../trpc/query-client";
 import {
   type BulkErrorState,
   type BulkSelectionBinding,
+  classifyBulkError,
   type PendingDelete,
   reconcileBulkErrorState,
   reconcilePendingDelete,
@@ -621,5 +622,63 @@ describe("scoped selection and placeholder disabling", () => {
     for (const checkbox of checkboxes) {
       expect(checkbox).toContain("disabled");
     }
+  });
+});
+
+describe("post-commit jobs_unavailable classification", () => {
+  test("distinguishes jobs_unavailable from confirm_unavailable and preserves detached notice until scope or selection changes", () => {
+    expect(
+      classifyBulkError({ data: { code: "SERVICE_UNAVAILABLE", reason: "jobs_unavailable" } }),
+    ).toEqual({
+      messageKey: "errorJobsUnavailable",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    });
+    expect(
+      classifyBulkError({ data: { code: "SERVICE_UNAVAILABLE", reason: "confirm_unavailable" } }),
+    ).toEqual({
+      messageKey: "errorUnavailable",
+      refreshReads: false,
+      persistWhenSelectionEmpty: false,
+    });
+    expect(classifyBulkError(new Error("network drop"))).toEqual({
+      messageKey: "errorGeneric",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    });
+    expect(classifyBulkError({ data: { code: "CONFLICT", reason: "not_removable" } })).toEqual({
+      messageKey: "errorNotRemovable",
+      refreshReads: false,
+      persistWhenSelectionEmpty: false,
+    });
+
+    const postCommitError: BulkErrorState = {
+      scopeKey: "all",
+      generation: 1,
+      idsKey: "t1",
+      message: enGB.ledger.transactions.bulk.errorJobsUnavailable,
+      persistWhenSelectionEmpty: true,
+    };
+    expect(
+      reconcileBulkErrorState(postCommitError, {
+        selectionGeneration: 1,
+        scopeKey: "all",
+        sortedIds: [],
+      }),
+    ).toBe(postCommitError);
+    expect(
+      reconcileBulkErrorState(postCommitError, {
+        selectionGeneration: 2,
+        scopeKey: "all",
+        sortedIds: [],
+      }),
+    ).toBeNull();
+    expect(
+      reconcileBulkErrorState(postCommitError, {
+        selectionGeneration: 1,
+        scopeKey: "september",
+        sortedIds: [],
+      }),
+    ).toBeNull();
   });
 });
