@@ -1231,5 +1231,34 @@
     "confirm": false,
     "scope": "transactions.write",
     "operationId": "export.transactions"
+  },
+  {
+    "name": "job_status",
+    "title": "Read job status",
+    "description": "Read an export, import or Base currency recompute by kind and id. For a completed export, each call issues a download link for up to 24 hours, until seven days after the request. Never share the link.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["export", "import", "recompute"]
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": ["kind", "id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.read",
+    "operationId": "job.status"
   }
 ]

@@ -60,6 +60,7 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["categories", "List the Category tree and change your own Categories"],
   ["tx", "Read and search your Transactions"],
   ["export", "Export Transactions to a zip"],
+  ["job", "Read the status of a job"],
   ["tags", "List the Tags of your Space"],
 ]);
 
@@ -284,6 +285,13 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
           within: "filter",
         })),
       ],
+    },
+  ],
+  [
+    "job.status",
+    {
+      description: "Read the status of one job",
+      flags: [text("id", "id", "Job id"), text("kind", "kind", "export, import or recompute")],
     },
   ],
 ]);

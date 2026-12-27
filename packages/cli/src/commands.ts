@@ -192,6 +192,13 @@ export const CLI_COMMANDS = [
     path: "/transactions/export",
     scope: "transactions.write",
   },
+  {
+    operationId: "job.status",
+    command: "job status",
+    method: "GET",
+    path: "/jobs/{id}",
+    scope: "transactions.read",
+  },
 ] as const satisfies readonly CliCommandEntry[];
 
 export function renderCommandsSnapshot(
