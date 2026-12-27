@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B12/S1 FX rate history, backfill per currency, carry-forward, rate lookup and seed data",
-  "base": "6fd1e12b32e2e95a73ceb5ad915f2d327460b2d2",
+  "base": "50c7198e98792a1cc4b0956b307474dac1218809",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -202,11 +202,6 @@
       "path": "tooling/ci/deploy-filters.test.ts",
       "obligation": "B12-S1-CURRENCY-ISOLATION",
       "modelRefs": ["WholeHistoryHasNoGap"]
-    },
-    {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "B12-S1-RUN-DAY",
-      "modelRefs": ["NoRateAfterItsDay"]
     }
   ],
   "domain": {
@@ -386,8 +381,7 @@
       "The model holds one load at a time beside any backfill. fx.daily.test.ts overlaps two complete runs.",
       "A backfill beside a load has a history that ends at most one day before the date of that load. Two runs that overlap with an older history can leave a gap in a currency with no stored rows, and no code refuses it.",
       "The T31 clock model and controls stay in formal/t31-today-clock. The FX run day control moves with the job tests.",
-      "The base manifest at 6fd1e12b records the S621 runtime dependency checks. The model and all six criteria stay in formal/s0-621-runtime-deps.",
-      "The B10/S4 session date records the merge of #581 on the base branch. tooling/ledger.test.ts compares the date with Git history outside the FX model."
+      "The base manifest at 50c7198e records the S621 runtime dependency checks. The model and all six criteria stay in formal/s0-621-runtime-deps."
     ]
   },
   "model": {
