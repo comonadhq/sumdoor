@@ -359,6 +359,16 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
+      "path": "apps/dashboard/src/components/developer/developer-settings.tsx",
+      "obligation": "B08-S2-PAGE",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
+      "path": "apps/dashboard/src/components/onboarding/onboarding-flow.tsx",
+      "obligation": "B08-S2-PAGE",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
       "path": "apps/dashboard/src/components/search/command-menu.test.tsx",
       "obligation": "B08-S2-PAGE",
       "modelRefs": ["CurrentFollowsLatest"]
@@ -389,7 +399,37 @@
       "modelRefs": ["CurrentFollowsLatest"]
     },
     {
+      "path": "apps/dashboard/src/lib/search-params/sheet-url.ts",
+      "obligation": "B08-S2-PAGE",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
       "path": "apps/dashboard/src/lib/search-params/shell.ts",
+      "obligation": "B08-S2-PAGE",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
+      "path": "apps/dashboard/src/proxy.test.ts",
+      "obligation": "B08-S2-PAGE",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
+      "path": "apps/dashboard/src/proxy.ts",
+      "obligation": "B08-S2-PAGE",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/client.tsx",
+      "obligation": "B08-S2-PAGE",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/refresh-queue.test.ts",
+      "obligation": "B08-S2-PAGE",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/refresh-queue.ts",
       "obligation": "B08-S2-PAGE",
       "modelRefs": ["CurrentFollowsLatest"]
     },

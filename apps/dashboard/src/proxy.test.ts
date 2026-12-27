@@ -176,6 +176,22 @@ describe("proxy", () => {
 
 describe("proxy with a session cookie", () => {
   test.each([
+    ["/accounts?sheet=account&id=one&sort=name", "/accounts?sort=name"],
+    ["/accounts?sheet=account-create", "/accounts"],
+    ["/accounts?createdAccount=one", "/accounts"],
+    ["/accounts?id=one", "/accounts?id=one"],
+    ["/transactions?sheet=account&id=one", "/transactions?sheet=account&id=one"],
+  ])("keeps the requested URL %s while the server renders %s", async (path, rendered) => {
+    const response = await proxy(
+      new NextRequest(`${ORIGIN}${path}`, {
+        headers: { cookie: sessionCookie(session("refresh-old", NOW + 3600)) },
+      }),
+    );
+    expect(response.headers.get("x-middleware-rewrite")).toBe(`${ORIGIN}/en-GB${rendered}`);
+    expect(response.headers.get("x-middleware-request-x-sumdoor-pathname")).toBe(path);
+  });
+
+  test.each([
     ["rewrites an (app) request", "/flow", "x-middleware-rewrite", `${ORIGIN}/en-GB/flow`],
     ["passes a prefixed request", "/en-GB/flow", "x-middleware-next", "1"],
     [

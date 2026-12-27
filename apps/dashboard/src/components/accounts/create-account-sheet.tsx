@@ -6,7 +6,7 @@ import { SheetDescription, SheetHeader, SheetTitle } from "@sumdoor/ui/component
 import { Switch } from "@sumdoor/ui/components/switch";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useEffectEvent, useId, useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
 import { formatCurrencyOptions } from "../../lib/onboarding/country-suggestions";
@@ -41,16 +41,7 @@ export function CreateAccountSheet() {
   const [wantsManual, setWantsManual] = useState(false);
   const [openedAt, setOpenedAt] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [isPending, startSaving] = useTransition();
-  const createdId = createAccount.data?.id;
-  const isSaving = isPending || createdId !== undefined;
-  const finishCreate = useEffectEvent(closeWithCreated);
-
-  // Next can still be refreshing when the mutation returns. If we traverse history then,
-  // Next can start a second request that cancels the next Back navigation.
-  useEffect(() => {
-    if (!isPending && createdId !== undefined) void finishCreate(createdId);
-  }, [isPending, createdId]);
+  const [isSaving, setIsSaving] = useState(false);
 
   const currencyItems = useMemo(
     () =>
@@ -83,27 +74,31 @@ export function CreateAccountSheet() {
     }
   };
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (kind === null || currency === null) return;
     setFailure(null);
-    startSaving(async () => {
-      let step: Failure["step"] = "wallet";
-      try {
-        const walletId = await wallet.resolve();
+    setIsSaving(true);
+    let step: Failure["step"] = "wallet";
+    try {
+      await wallet.saveWithWallet((walletId) => {
         step = "account";
-        await createAccount.mutateAsync({
-          name: name.trim(),
-          kind,
-          currency,
-          manual,
-          walletId,
-          ...(manual && openedAt !== "" ? { openedAt } : {}),
-        });
-      } catch (error) {
-        setFailure({ step, reason: refusalOf(error)?.reason });
-      }
-    });
+        return createAccount.mutateAsync(
+          {
+            name: name.trim(),
+            kind,
+            currency,
+            manual,
+            walletId,
+            ...(manual && openedAt !== "" ? { openedAt } : {}),
+          },
+          { onSuccess: ({ id }) => void closeWithCreated(id) },
+        );
+      });
+    } catch (error) {
+      setIsSaving(false);
+      setFailure({ step, reason: refusalOf(error)?.reason });
+    }
   };
 
   if (queries.some(({ isPending }) => isPending)) return <SheetLoading />;
