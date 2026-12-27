@@ -1,8 +1,12 @@
 import type { Db } from "@sumdoor/db/queries/db";
-import { accountKindLabels as accountKindLabelsTable, countryProfiles } from "@sumdoor/db/schema";
+import {
+  accountKindLabels as accountKindLabelsTable,
+  countries,
+  countryProfiles,
+} from "@sumdoor/db/schema";
 import type { AccountKind } from "@sumdoor/db/vocabularies";
 import { ACCOUNT_KINDS } from "@sumdoor/db/vocabularies";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 export type CountryDefaults = {
@@ -45,4 +49,31 @@ export async function accountKindLabels(
     .where(eq(accountKindLabelsTable.countryCode, countryCode))
     .orderBy(asc(accountKindLabelsTable.kind));
   return KIND_LABELS.parse(rows);
+}
+
+export async function isCountry(db: Db, code: string): Promise<boolean> {
+  const found = await db
+    .select({ code: countries.code })
+    .from(countries)
+    .where(eq(countries.code, code));
+  return found.length === 1;
+}
+
+export async function countryCodes(db: Db): Promise<readonly { readonly code: string }[]> {
+  return db.select({ code: countries.code }).from(countries).orderBy(asc(countries.code));
+}
+
+export async function hasClientAuthorisation(
+  db: Db,
+  clientId: string,
+  spaceId: string,
+): Promise<boolean> {
+  const existing = await db.execute(sql`select 1 as found
+      from private.platform_audit
+      where door = 'oauth.authorize'
+        and target_kind = 'oauth_client'
+        and target_id = ${clientId}
+        and space_id = ${spaceId}::uuid
+      limit 1`);
+  return existing.length > 0;
 }

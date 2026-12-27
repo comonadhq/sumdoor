@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 Local TOTP for Platform Admin sessions at AAL2 (#453)",
-  "base": "e91d95bb8983625c25975d98f4e87a65b14fedb5",
+  "base": "e8918cf7da6e571884cbd741d7ad4f15d4ef2e44",
   "scope": [
     {
       "path": ".astack/proof.json",

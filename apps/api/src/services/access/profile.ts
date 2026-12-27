@@ -1,4 +1,4 @@
-import { countries, currencies, spaces, users } from "@sumdoor/db";
+import { currencies, spaces, users } from "@sumdoor/db";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import { asc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import type { DispatchHooks, TriggerAfterCommit } from "../../trpc/init";
 import type { DomainEvent } from "../emission";
 import { baseCurrencyRun, baseCurrencySwitchCounts } from "../fx/read-contracts";
 import { accountCount } from "../ledger/read-contracts";
-import { countryDefaults } from "../platform/read-contracts";
+import { countryCodes, countryDefaults, isCountry } from "../platform/read-contracts";
 
 // Source: B05 Contracts › `profile.get` / `profile.update` and › `profile.options`; DZ-77.
 const NO_CURRENCY = "XXX";
@@ -150,14 +150,6 @@ export async function readProfile(db: Transaction, userId: string): Promise<Prof
 async function lockProfile(db: Transaction, userId: string): Promise<Profile> {
   const [row] = await profileRows(db, userId).for("no key update");
   return profileOf(db, row);
-}
-
-async function isCountry(db: Transaction, code: string): Promise<boolean> {
-  const found = await db
-    .select({ code: countries.code })
-    .from(countries)
-    .where(eq(countries.code, code));
-  return found.length === 1;
 }
 
 async function isCurrency(db: Transaction, code: string): Promise<boolean> {
@@ -313,10 +305,7 @@ export async function updateProfile(
 
 export async function readProfileOptions(db: Transaction): Promise<ProfileOptions> {
   const defaults = new Map((await countryDefaults(db)).map((row) => [row.code, row]));
-  const countryRows = await db
-    .select({ code: countries.code })
-    .from(countries)
-    .orderBy(asc(countries.code));
+  const countryRows = await countryCodes(db);
   const currencyRows = await db
     .select({ code: currencies.code, exponent: currencies.exponent })
     .from(currencies)

@@ -1,5 +1,4 @@
 import type { Db } from "@sumdoor/db/queries/db";
-import type { JsonObject } from "@sumdoor/db/queries/events";
 import { categories } from "@sumdoor/db/schema";
 import { CATEGORY_COLOURS, CATEGORY_FLOW_TYPE_DEFAULTS } from "@sumdoor/db/vocabularies";
 import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
@@ -10,7 +9,7 @@ import { z } from "zod";
 
 import { type DatabaseRefusal, databaseRefusalOf, type DoorError } from "../../api/errors";
 import { homeCountry } from "../access/read-contracts";
-import type { DomainEvent } from "../emission";
+import type { DomainEvent, JsonObject } from "../notifications/events";
 import { CATEGORY_COLUMNS, categoryName, type CategoryRow, shownColour } from "./category-row";
 
 const VISIBLE_CHARACTER = /[^\s\p{Cc}\p{Cf}\p{Cs}]/u;

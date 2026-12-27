@@ -659,6 +659,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `apps/api/src/services/ledger/export-contract.test.ts` tests the typed result at both deadlines.
 > The function defines no custom composition, functor or monad.
 
+> **Note 2026-12-27, S0, Database imports in API services (#551).**
+> `judgeServiceImport` maps a `ServiceImport` to a `ServiceImportVerdict` without I/O.
+> `tooling/boundaries.test.ts` is the compiled typed witness.
+> The function uses structural equality. It defines no custom composition, functor or monad.
+
 > **Note 2026-12-27, S0, local TOTP (#453).**
 > Source: `formal/s0-453-t45-local-totp/contract.md` and RFC 6238.
 > `generateTotpCode` maps a Base32 secret and a time in milliseconds to a six-digit string without I/O.
@@ -1096,6 +1101,12 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `triggerSnapshot` corresponds to `CommitWrite`. `createRecordedTransaction` corresponds to `EmitEvent`, and preserves `EachWritingRunIsRecorded`.
 > `formal/b08-snapshots/Snapshots.tla`, `formal/b08-snapshots/Snapshots.cfg`, and `formal/b08-snapshots/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-27, S0, Database imports in API services (#551).**
+> The rule in `docs/product/domain/context-map.md` §5 has its criteria in `formal/s0-551-db-context-boundaries/contract.md`.
+> `judgeServiceImport` corresponds to `Decide` in `formal/s0-551-db-context-boundaries/DatabaseImports.tla`.
+> `formal/s0-551-db-context-boundaries/DatabaseImports.cfg` lists `MappedOnly`, `ForeignReadsRefused`, `ContractsAdmitted` and `OwnerAndSharedAdmitted`.
+> `formal/s0-551-db-context-boundaries/spec-drift.json` links the tests. ADR 0010 D4 governs the proof record.
 
 > **Note 2026-12-27, S0, local TOTP (#453).**
 > `signInLocalFixture` corresponds to `SignIn`, and `enrolTotp` corresponds to `Enrol` and `Verify` (DS-314).
