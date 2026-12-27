@@ -645,9 +645,49 @@ describe("post-commit jobs_unavailable classification", () => {
       persistWhenSelectionEmpty: false,
     });
     expect(classifyBulkError(new Error("network drop"))).toEqual({
-      messageKey: "errorGeneric",
+      messageKey: "errorUncertain",
       refreshReads: true,
       persistWhenSelectionEmpty: true,
+    });
+    expect(classifyBulkError({ data: { httpStatus: 500 } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    });
+    expect(classifyBulkError({ data: { httpStatus: 502 } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    });
+    expect(classifyBulkError({ data: { code: "SERVICE_UNAVAILABLE" } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    });
+    expect(classifyBulkError({ data: { httpStatus: 504 } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    });
+    expect(classifyBulkError({ meta: { response: { status: 502 } } })).toEqual({
+      messageKey: "errorUncertain",
+      refreshReads: true,
+      persistWhenSelectionEmpty: true,
+    });
+    expect(classifyBulkError({ data: { code: "BAD_REQUEST", httpStatus: 400 } })).toEqual({
+      messageKey: "errorGeneric",
+      refreshReads: false,
+      persistWhenSelectionEmpty: false,
+    });
+    expect(classifyBulkError({ data: { code: "TOO_MANY_REQUESTS", httpStatus: 429 } })).toEqual({
+      messageKey: "errorGeneric",
+      refreshReads: false,
+      persistWhenSelectionEmpty: false,
+    });
+    expect(classifyBulkError({ meta: { response: { status: 400 } } })).toEqual({
+      messageKey: "errorGeneric",
+      refreshReads: false,
+      persistWhenSelectionEmpty: false,
     });
     expect(classifyBulkError({ data: { code: "CONFLICT", reason: "not_removable" } })).toEqual({
       messageKey: "errorNotRemovable",

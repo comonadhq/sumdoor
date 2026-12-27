@@ -131,6 +131,7 @@ export type BulkErrorMessageKey =
   | "errorNotLeftOut"
   | "errorNotPosted"
   | "errorNotRemovable"
+  | "errorUncertain"
   | "errorUnavailable"
   | "tagsInvalidName";
 
@@ -140,11 +141,30 @@ export type ClassifiedBulkError = {
   readonly persistWhenSelectionEmpty: boolean;
 };
 
+function readResponseStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null || !("meta" in error)) return undefined;
+  const meta: unknown = error.meta;
+  if (typeof meta !== "object" || meta === null || !("response" in meta)) return undefined;
+  const response: unknown = meta.response;
+  if (typeof response !== "object" || response === null || !("status" in response)) {
+    return undefined;
+  }
+  return typeof response.status === "number" ? response.status : undefined;
+}
+
 export function classifyBulkError(error: unknown): ClassifiedBulkError {
   const data = readDoorErrorData(error);
+  const responseStatus = readResponseStatus(error);
   if (data === null) {
+    if (responseStatus !== undefined && responseStatus >= 400 && responseStatus < 500) {
+      return {
+        messageKey: "errorGeneric",
+        refreshReads: false,
+        persistWhenSelectionEmpty: false,
+      };
+    }
     return {
-      messageKey: "errorGeneric",
+      messageKey: "errorUncertain",
       refreshReads: true,
       persistWhenSelectionEmpty: true,
     };
@@ -206,14 +226,20 @@ export function classifyBulkError(error: unknown): ClassifiedBulkError {
       };
     }
     return {
-      messageKey: "errorGeneric",
+      messageKey: "errorUncertain",
       refreshReads: true,
       persistWhenSelectionEmpty: true,
     };
   }
-  if (data.httpStatus !== undefined && data.httpStatus >= 500) {
+  const httpStatus = data.httpStatus ?? responseStatus;
+  if (
+    data.code === "BAD_GATEWAY" ||
+    data.code === "GATEWAY_TIMEOUT" ||
+    (httpStatus !== undefined && httpStatus >= 500) ||
+    (data.code === undefined && httpStatus === undefined)
+  ) {
     return {
-      messageKey: "errorGeneric",
+      messageKey: "errorUncertain",
       refreshReads: true,
       persistWhenSelectionEmpty: true,
     };
@@ -650,6 +676,8 @@ export function useTransactionsBulkBar({
           return t("errorNotPosted");
         case "errorNotRemovable":
           return t("errorNotRemovable");
+        case "errorUncertain":
+          return t("errorUncertain");
         case "errorUnavailable":
           return t("errorUnavailable");
         case "tagsInvalidName":

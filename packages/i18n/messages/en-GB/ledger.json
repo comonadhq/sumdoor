@@ -144,6 +144,7 @@
       "errorNotPosted": "Only posted transactions can be left out.",
       "errorNotRemovable": "Only transactions added by hand or from an import can be removed. Use Exclude instead.",
       "errorUnavailable": "Confirmation is not available right now. Try again later.",
+      "errorUncertain": "The server did not report the bulk change result. The list updates to show the current state.",
       "exclude": "Exclude",
       "restore": "Restore",
       "tags": "Tags",

@@ -1589,6 +1589,85 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await page.unroute(/\/trpc\/transactions\.delete/);
   });
 
+  test("post-commit HTTP 500 and aborted Exclude refresh the list and show uncertain outcome message above rows and empty state", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    await expect(rowsOn(page)).toHaveCount(4);
+
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+    const uncertainBody = JSON.stringify({
+      error: {
+        json: {
+          message: "Server error",
+          code: -32603,
+          data: {
+            httpStatus: 500,
+          },
+        },
+      },
+    });
+
+    // 1. Post-commit HTTP 500 on Exclude -> row updates to Excluded and alert never claims it was not saved
+    await page.route(/\/trpc\/transactions\.exclude/, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      const upstream = await route.fetch();
+      expect(upstream.status()).toBe(200);
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: uncertainBody,
+      });
+    });
+
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-action-exclude").click();
+
+    await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText(LEFT_OUT_WORD);
+    const http500Alert = bulkBar.locator('[data-slot="bulk-error"]');
+    await expect(http500Alert).toBeVisible();
+    await expect(http500Alert).toContainText("The server did not report the bulk change result.");
+    await expect(http500Alert).not.toContainText("was not saved");
+    await page.unroute(/\/trpc\/transactions\.exclude/);
+    await bulkBar.getByTestId("table-bulk-clear").click();
+
+    // 2. Post-commit aborted response on filtered last-row Exclude -> alert stays visible above no_match
+    await page.goto("/transactions?status=posted&q=IMPORTED");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "IMPORTED COFFEE")).toBeVisible();
+
+    await page.route(/\/trpc\/transactions\.exclude/, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      const upstream = await route.fetch();
+      expect(upstream.status()).toBe(200);
+      await route.abort("failed");
+    });
+
+    await rowOf(page, "IMPORTED COFFEE").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-action-exclude").click();
+
+    const noMatch = emptyOn(page, "no_match");
+    await expect(noMatch).toBeVisible();
+    const abortedAlert = page.locator('[data-slot="bulk-error"]');
+    await expect(abortedAlert).toBeVisible();
+    await expect(abortedAlert).toContainText("The server did not report the bulk change result.");
+    await expect(abortedAlert).not.toContainText("was not saved");
+    await page.unroute(/\/trpc\/transactions\.exclude/);
+
+    await noMatch.getByRole("button", { name: "Clear filters" }).click();
+    await expect(abortedAlert).toHaveCount(0);
+    await expect(cellOf(page, "IMPORTED COFFEE", "status")).toHaveText(LEFT_OUT_WORD);
+  });
+
   test("bulk Tags validates invalid Tag names client-side without calling the API and accepts a 101-character Tag", async ({
     page,
     mintedUser,
