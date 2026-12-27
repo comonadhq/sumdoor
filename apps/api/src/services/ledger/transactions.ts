@@ -549,7 +549,7 @@ export async function updateTransaction(
 
   const events: DomainEvent[] = [];
   const ids = [before.id] as const;
-  if (Object.keys(patch).length > 0) {
+  if (Object.values(patch).some((value) => value !== undefined)) {
     const edited = await updateTransactions(db, spaceId, { ids, patch, actor: "user" });
     if (!edited.ok) return refused({ code: "FORBIDDEN" });
     events.push(...edited.events);

@@ -20,10 +20,12 @@ import {
 } from "@sumdoor/db/schema";
 import { FLOW_TYPES } from "@sumdoor/db/vocabularies";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import superjson from "superjson";
 import { z } from "zod";
 
 import { buildRegistry } from "../api/registry";
 import { asService } from "../api/roles";
+import { createApp } from "../app";
 import { BALANCES_READ } from "../services/ledger/balances";
 import { TAGS_READ } from "../services/ledger/tags";
 import {
@@ -32,6 +34,7 @@ import {
   TRANSACTIONS_DELETE_RESULT,
   TRANSACTIONS_READ,
 } from "../services/ledger/transactions";
+import { createCallerFactory } from "../trpc/init";
 import { appRouter } from "../trpc/routers/_app";
 import {
   type Answer,
@@ -43,12 +46,14 @@ import {
   refusalOf,
 } from "./four-doors";
 import {
+  contextFor,
   keepPatReadLastUsed,
   openDatabase,
   OTHER_ID,
   OWNER_ID,
   SEED_PAT_READ,
   spaceIdOf,
+  userPrincipal,
 } from "./harness";
 
 const HOME = { homeCountry: "GB", baseCurrency: "GBP" };
@@ -2386,7 +2391,59 @@ async function detailOnEveryDoor(bearer: string, id: string) {
   return first;
 }
 
+async function postTransactionUpdate(key: string, input: Input) {
+  const app = createApp({ database, env: {}, router: appRouter });
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
+  try {
+    const response = await fetch(new URL("/trpc/transactions.update", server.url), {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify(superjson.serialize(input)),
+    });
+    const body = await response.json();
+    expect(response.status, JSON.stringify(body)).toBe(200);
+    return z
+      .object({ result: z.object({ data: z.object({ json: TRANSACTION_DETAIL }) }) })
+      .parse(body).result.data.json;
+  } finally {
+    await server.stop(true);
+  }
+}
+
 describe("transactions.get and transactions.update (B09/S4)", () => {
+  for (const transport of ["caller", "HTTP"] as const) {
+    test(`a Tag edit with an undefined Category preserves every other field over tRPC ${transport}`, async () => {
+      const person = await doors.mintPerson("tx-tag-edit", HOME);
+      try {
+        const accountId = await insertAccount(person, "2026-01-01");
+        const id = crypto.randomUUID();
+        await inService((db) =>
+          insertTransactions(db, person.spaceId, [
+            { ...posted(accountId, id, -1200), categoryId: groceries, notes: "Keep receipt" },
+          ]),
+        );
+        const caller = createCallerFactory(appRouter)(
+          contextFor(database, userPrincipal(person.user.id, person.spaceId)),
+        );
+        const before = await caller.transactions.get({ id });
+        const input = { id, tags: ["Work"], categoryId: undefined };
+        const result =
+          transport === "caller"
+            ? await caller.transactions.update(input)
+            : await postTransactionUpdate(
+                await doors.mintKey(person, ["transactions.write"]),
+                input,
+              );
+        const after = await caller.transactions.get({ id });
+        expect(result).toEqual(after);
+        expect(after.tags.map((tag) => tag.name)).toEqual(["Work"]);
+        expect(after).toEqual({ ...before, tags: after.tags });
+      } finally {
+        await person.user.drop();
+      }
+    });
+  }
+
   test("[control:B09-S4-READ] returns only the record's Splits, Tags and Attachment names, preserving unavailable amounts", async () => {
     const door = buildRegistry(appRouter).find(({ path }) => path === "transactions.get");
     expect(door?.mcp?.description).toContain(ECB_SOURCE);
