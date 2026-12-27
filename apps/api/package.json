@@ -11,6 +11,7 @@
     "./registry": "./src/api/registry.ts",
     "./translate": "./src/api/translate.ts",
     "./openapi.json": "./src/__snapshots__/openapi.json",
+    "./fx/ecb-history": "./src/services/fx/ecb-history.ts",
     "./jobs/context": "./src/services/jobs/context.ts",
     "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts"
   },

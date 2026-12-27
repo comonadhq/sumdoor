@@ -4,7 +4,7 @@
   "tests": [
     "apps/api/src/api/today.test.ts",
     "apps/api/src/services/access/read-contracts.test.ts",
-    "apps/api/src/services/fx/jobs/daily.test.ts",
+    "apps/api/src/services/fx/__tests__/fx.daily.test.ts",
     "apps/api/src/mcp/filter.test.ts",
     "apps/jobs/src/trigger-context.test.ts",
     "apps/dashboard/src/test/pinned-day.test.ts",
@@ -48,6 +48,26 @@
       "control": "CI-DEPLOY-DOCKER",
       "kind": "shared",
       "reason": "The proof in formal/ci-deploy links this control. This change adds only the inputs of the Trigger bundle."
+    },
+    {
+      "control": "B12-S1-CURRENCY-ISOLATION",
+      "kind": "shared",
+      "reason": "The B12/S1 proof in formal/b12-fx-rates-history covers the FX load. T31 checks the date of the run."
+    },
+    {
+      "control": "B12-S1-CURRENCY-FRONTIER",
+      "kind": "shared",
+      "reason": "The B12/S1 proof in formal/b12-fx-rates-history covers the FX load. T31 checks the date of the run."
+    },
+    {
+      "control": "B12-S1-SHORT-HISTORY",
+      "kind": "shared",
+      "reason": "The B12/S1 proof in formal/b12-fx-rates-history covers the FX load. T31 checks the date of the run."
+    },
+    {
+      "control": "B12-S1-DAY-COMMITS",
+      "kind": "shared",
+      "reason": "The B12/S1 proof in formal/b12-fx-rates-history covers the FX load. T31 checks the date of the run."
     }
   ]
 }

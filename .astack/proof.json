@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B08/S1 Account and Wallet Doors, their audit rows and the emission module",
-  "base": "50c7198e98792a1cc4b0956b307474dac1218809",
+  "base": "df6aa3952f9e091514e5b55b575a9362df6e2527",
   "scope": [
     {
       "path": ".astack/proof.json",

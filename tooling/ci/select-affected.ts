@@ -89,6 +89,7 @@ export const REPO_INVARIANT_TESTS = [
   "tooling/ci/deploy-filters.test.ts",
   "tooling/conflict-markers.test.ts",
   "tooling/docs-check.test.ts",
+  "tooling/fx-rates-writers.test.ts",
   "tooling/lint/chart-islands.test.ts",
   "tooling/lint/copy-literals.test.ts",
   "tooling/lint/logo-img.test.ts",
