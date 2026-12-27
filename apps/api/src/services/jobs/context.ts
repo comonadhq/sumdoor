@@ -112,38 +112,98 @@ const explicitTransactionDepth = new AsyncLocalStorage<number>();
 
 type JobRole = "sumdoor_jobs" | "sumdoor_service";
 
-function lockedTransaction(db: LockedDb, role: JobRole): LockedTransaction {
+export class JobSessionLockLostError extends Error {
+  override readonly name = "JobSessionLockLostError";
+
+  constructor() {
+    super("The job no longer holds its session lock");
+  }
+}
+
+async function withCleanup<R>(work: () => Promise<R>, cleanup: () => Promise<void>): Promise<R> {
+  let completed = false;
+  try {
+    const result = await work();
+    completed = true;
+    return result;
+  } finally {
+    if (completed) await cleanup();
+    else
+      await cleanup().catch(() => {
+        defaultConsoleJobLogger().error({ event: "job.session_cleanup_failed" });
+      });
+  }
+}
+
+function lockedTransaction(
+  db: LockedDb,
+  role: JobRole,
+  key: string,
+  assertOpen: () => void,
+  discard: () => void,
+): LockedTransaction {
   return async (step) => {
     if (explicitTransactionDepth.getStore()) throw new ExplicitTransactionNestedError();
+    assertOpen();
     await db.execute(sql`begin`);
     try {
+      const [held] = await db.execute(sql`select 1 from pg_locks
+        where pid = pg_backend_pid() and locktype = 'advisory' and granted
+          and mode = 'ExclusiveLock' and objsubid = 1
+          and (classid::bigint << 32 | objid::bigint) = hashtextextended(${key}, 0)`);
+      if (!held) throw new JobSessionLockLostError();
       if (role === "sumdoor_service") await db.execute(serviceContextStatement(null));
       const result = await explicitTransactionDepth.run(1, () => step(db));
+      assertOpen();
       await db.execute(sql`commit`);
       return result;
     } catch (error) {
-      await db.execute(sql`rollback`);
+      try {
+        assertOpen();
+        await db.execute(sql`rollback`);
+      } catch {
+        discard();
+      }
       throw error;
     }
   };
 }
 
-/** Holds one session across independent commits, even on the one-connection Trigger pool (ADR 0005 D1). */
 export function jobSessionLock(database: Database, role: JobRole): WithSessionLock {
   return async (key, work) => {
-    const session = await database.$client.reserve();
-    try {
-      // postgres.js 3.4.9 omits options on reserved clients. Drizzle needs the pool's codecs.
-      const db = drizzle(Object.assign(session, { options: database.$client.options }));
-      await session`select pg_advisory_lock(hashtextextended(${key}, 0))`;
-      try {
-        return await work(lockedTransaction(db, role));
-      } finally {
-        await session`select pg_advisory_unlock(hashtextextended(${key}, 0))`;
-      }
-    } finally {
-      session.release();
+    const lockKey = `job:${key}`;
+    let closed = false;
+    const session = database.openSession(discard);
+    function discard() {
+      if (closed) return;
+      closed = true;
+      void session.end({ timeout: 0 }).catch(() => {
+        defaultConsoleJobLogger().error({ event: "job.session_end_failed" });
+      });
     }
+    const assertOpen = () => {
+      if (closed) throw new JobSessionLockLostError();
+    };
+    return withCleanup(
+      async () => {
+        const db = drizzle(session);
+        await session`select pg_advisory_lock(hashtextextended(${lockKey}, 0))`;
+        assertOpen();
+        return withCleanup(
+          () => work(lockedTransaction(db, role, lockKey, assertOpen, discard)),
+          async () => {
+            assertOpen();
+            const [row] =
+              await session`select pg_advisory_unlock(hashtextextended(${lockKey}, 0)) as released`;
+            if (row?.released !== true) throw new JobSessionLockLostError();
+          },
+        );
+      },
+      async () => {
+        closed = true;
+        await session.end({ timeout: 0 });
+      },
+    );
   };
 }
 

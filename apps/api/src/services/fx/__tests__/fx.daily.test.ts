@@ -623,7 +623,7 @@ describe("fx.daily: its commits (ADR 0005 D1)", () => {
       expect(first).toBeNull();
       expect(String(second)).toBe("FxDailyError: fx.daily failed for the ECB history");
       const [lock] = await owner.execute(
-        sql`select pg_try_advisory_xact_lock(hashtextextended('fx.daily', 0)) as available`,
+        sql`select pg_try_advisory_xact_lock(hashtextextended('job:fx.daily', 0)) as available`,
       );
       expect(lock?.available).toBe(true);
       const afterOverlap = await dates();

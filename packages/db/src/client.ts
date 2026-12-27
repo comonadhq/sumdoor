@@ -72,7 +72,12 @@ export function createDatabase(databaseUrl: string | undefined, options?: Create
   }
   const { raw } = parseDatabaseUrl(databaseUrl);
   const ssl = resolveDatabaseSsl(raw, options?.sslCa);
-  return drizzle(postgres(raw, ssl === undefined ? { max } : { max, ssl }), { schema });
+  const connection = ssl === undefined ? {} : { ssl };
+  const database = drizzle(postgres(raw, { ...connection, max }), { schema });
+  return Object.assign(database, {
+    openSession: (onclose: () => void) =>
+      postgres(raw, { ...connection, max: 1, idle_timeout: 0, max_lifetime: null, onclose }),
+  });
 }
 
 export type Database = ReturnType<typeof createDatabase>;

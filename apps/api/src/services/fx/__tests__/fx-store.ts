@@ -44,7 +44,7 @@ export function jobContextIn(
     ...ctx,
     withTransaction,
     withSessionLock: async (key, work) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`job:${key}`}, 0))`);
       return work(withTransaction);
     },
     callApi: async (procedure) => {
