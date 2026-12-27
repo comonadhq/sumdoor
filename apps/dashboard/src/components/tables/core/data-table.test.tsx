@@ -1,18 +1,26 @@
 import { describe, expect, mock, test } from "bun:test";
 
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
-import { functionalUpdate, type RowSelectionState, type Table } from "@tanstack/react-table";
+import {
+  functionalUpdate,
+  type RowSelectionState,
+  type Table,
+  type Updater,
+} from "@tanstack/react-table";
 import { NextIntlClientProvider } from "next-intl";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { sanitizeTableSettings, type TableColumnDefaults } from "../../../lib/table-settings";
+import { createMountedRoot, createTestDom, type DomNode } from "../../../test/dom";
 import { DataTable, type DataTableProps } from "./data-table";
 
 type Row = { readonly id: string };
 type SelectionProps = Pick<
   DataTableProps<Row>,
   "rowSelection" | "onRowSelectionChange" | "selectionDisabled" | "bulkActions"
->;
+> & { data?: readonly Row[] };
 
 const defaults: TableColumnDefaults = {
   order: ["select", "id"],
@@ -23,9 +31,8 @@ const defaults: TableColumnDefaults = {
 const settings = sanitizeTableSettings(undefined, defaults);
 const empty = { title: enGB.categories.empty.noneYet, action: <></> };
 
-function renderTable(props: SelectionProps = {}) {
-  let table: Table<Row> | undefined;
-  const html = renderToStaticMarkup(
+function tableElement(props: SelectionProps, capture: (table: Table<Row>) => void) {
+  return (
     <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
       <DataTable<Row>
         tableId="selection"
@@ -35,7 +42,7 @@ function renderTable(props: SelectionProps = {}) {
           {
             accessorKey: "id",
             header: (context) => {
-              table = context.table;
+              capture(context.table);
               return enGB.categories.editor.columnCategory;
             },
           },
@@ -47,7 +54,16 @@ function renderTable(props: SelectionProps = {}) {
         emptyNoMatch={empty}
         {...props}
       />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
+  );
+}
+
+function renderTable(props: SelectionProps = {}) {
+  let table: Table<Row> | undefined;
+  const html = renderToStaticMarkup(
+    tableElement(props, (current) => {
+      table = current;
+    }),
   );
   if (!table) throw new Error("Missing column header");
   const checkboxes = [...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)].map(([tag]) => ({
@@ -58,7 +74,91 @@ function renderTable(props: SelectionProps = {}) {
   return { html, table, checkboxes, bar };
 }
 
+async function withMountedTable(
+  run: (
+    render: (props?: SelectionProps) => Promise<Table<Row>>,
+    container: DomNode,
+  ) => Promise<void>,
+) {
+  const dom = createTestDom();
+  try {
+    const container = dom.doc.createElement("div");
+    const root = createMountedRoot(createRoot, container);
+    async function render(props: SelectionProps = {}) {
+      let table: Table<Row> | undefined;
+      await act(async () => {
+        root.render(
+          tableElement(props, (current) => {
+            table = current;
+          }),
+        );
+      });
+      if (!table) throw new Error("Missing column header");
+      return table;
+    }
+    try {
+      await run(render, container);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  } finally {
+    dom.restore();
+  }
+}
+
 describe("DataTable row selection", () => {
+  test.each([
+    [{ a: false, b: true }, "mixed", { b: true }],
+    [{ a: true, z: true }, "mixed", { a: true }],
+    [{ a: false }, "false", {}],
+    [{ z: true }, "false", {}],
+    [{ a: true, b: true, y: false, z: true }, "true", { a: true, b: true }],
+  ] as const)(
+    "counts only selected rows in the current data for %j",
+    (rowSelection, checked, visible) => {
+      const { checkboxes, table } = renderTable({ rowSelection });
+      expect(checkboxes[0]?.checked).toBe(checked);
+      expect(table.getState().rowSelection).toEqual(visible);
+    },
+  );
+
+  test("hides an uncontrolled selection when filters remove the selected row", async () => {
+    await withMountedTable(async (render, container) => {
+      const table = await render();
+      const header = () =>
+        container.querySelector('[role="checkbox"]')?.getAttribute("aria-checked");
+      await act(async () => table.getRow("a").toggleSelected(true));
+      expect(header()).toBe("mixed");
+      await render({ data: [{ id: "b" }, { id: "c" }] });
+      expect(header()).toBe("false");
+      expect(container.querySelector('[data-slot="table-bulk-bar"]')).toBeNull();
+      await render();
+      expect(header()).toBe("mixed");
+      expect(table.getRow("a").getIsSelected()).toBe(true);
+    });
+  });
+
+  test("forwards row and select-all updaters and replacement objects without filtering caller state", () => {
+    const rowSelection = { a: false, b: true, z: true };
+    const updates: Updater<RowSelectionState>[] = [];
+    const { table } = renderTable({
+      rowSelection,
+      onRowSelectionChange: (update) => updates.push(update),
+    });
+    table.getRow("b").toggleSelected(false);
+    table.toggleAllRowsSelected(true);
+    table.toggleAllRowsSelected(false);
+    const replacement = { b: false, z: true };
+    table.setRowSelection(replacement);
+    expect(updates).toHaveLength(4);
+    expect(updates[3]).toBe(replacement);
+    const selections = updates.slice(0, 3).map((update) => {
+      expect(typeof update).toBe("function");
+      return functionalUpdate(update, rowSelection);
+    });
+    expect(selections).toEqual([{ a: false, z: true }, { a: true, b: true, z: true }, { z: true }]);
+  });
+
   test("shows the controlled rows and sizes the floating bar to its contents", () => {
     const { html, bar } = renderTable({ rowSelection: { a: false, b: true } });
     const selected = [...html.matchAll(/data-row-id="([^"]+)"[^>]*data-state="selected"/g)];

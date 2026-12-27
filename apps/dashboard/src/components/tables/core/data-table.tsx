@@ -196,6 +196,14 @@ export function DataTable<TData>({
   ]);
 
   const tableData = useMemo(() => [...data], [data]);
+  const visibleRowIds = useMemo(() => new Set(tableData.map(getRowId)), [tableData, getRowId]);
+  const rawSelection = rowSelection ?? internalRowSelection;
+  const effectiveRowSelection = useMemo(() => {
+    const selected = Object.entries(rawSelection).filter(
+      ([id, checked]) => checked === true && visibleRowIds.has(id),
+    );
+    return selected.length === 0 ? EMPTY_ROW_SELECTION : Object.fromEntries(selected);
+  }, [rawSelection, visibleRowIds]);
 
   const table = useReactTable({
     data: tableData,
@@ -205,9 +213,7 @@ export function DataTable<TData>({
       columnVisibility,
       columnSizing,
       columnOrder,
-      rowSelection: selectionDisabled
-        ? EMPTY_ROW_SELECTION
-        : (rowSelection ?? internalRowSelection),
+      rowSelection: selectionDisabled ? EMPTY_ROW_SELECTION : effectiveRowSelection,
     },
     onColumnVisibilityChange: setColumnVisibility,
     onColumnSizingChange: setColumnSizing,
