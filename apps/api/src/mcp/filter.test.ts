@@ -250,6 +250,8 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "categories_delete",
       "categories_list",
       "categories_update",
+      "fx_rates_convert",
+      "fx_rates_get",
       "profile_get",
       "profile_options",
       "profile_update",
