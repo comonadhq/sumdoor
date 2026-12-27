@@ -8,6 +8,7 @@ import {
   type Dispatch,
   type ReactElement,
   type ReactNode,
+  type RefObject,
   type SetStateAction,
   type UIEvent,
   useCallback,
@@ -75,6 +76,7 @@ type ListProps = {
   readonly selectionState?: ScopedSelectionState;
   readonly onSelectionStateChange?: Dispatch<SetStateAction<ScopedSelectionState>>;
   readonly onDetachedAlert?: (alert: DetachedBulkAlert | null) => void;
+  readonly fallbackFocusRef?: RefObject<HTMLElement | null>;
 };
 
 export type ScopedSelectionState = {
@@ -237,6 +239,7 @@ function ListTable({
   selectionState: controlledSelectionState,
   onSelectionStateChange,
   onDetachedAlert,
+  fallbackFocusRef,
 }: Omit<ListProps, "mode">) {
   const t = useTranslations("ledger.transactions");
   const tUi = useTranslations("ui");
@@ -300,6 +303,7 @@ function ListTable({
     actionsDisabled: selectionDisabled,
     onClearSelection: clearSelection,
     onDetachedAlert,
+    fallbackFocusRef,
   });
 
   const handleClearSelection = useCallback(() => {

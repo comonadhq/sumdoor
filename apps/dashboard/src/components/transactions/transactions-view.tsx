@@ -6,7 +6,15 @@ import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
-import { type SetStateAction, useCallback, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
 import {
@@ -114,6 +122,30 @@ export function NoMatchTransactions({ onClearFilters }: { readonly onClearFilter
   );
 }
 
+function countSelectedLoadedRows(
+  rows: readonly { readonly id: string }[],
+  selection: RowSelectionState,
+  disabled: boolean,
+): number {
+  if (disabled) return 0;
+  const loadedIds = new Set(rows.map((row) => row.id));
+  let count = 0;
+  for (const [id, selected] of Object.entries(selection)) {
+    if (selected && loadedIds.has(id)) count += 1;
+  }
+  return count;
+}
+
+function withDetachedBanner(banner: ReactNode, content: ReactNode) {
+  if (banner === null) return content;
+  return (
+    <div className="space-y-4">
+      {banner}
+      {content}
+    </div>
+  );
+}
+
 function TransactionsList({
   params,
   query,
@@ -123,6 +155,7 @@ function TransactionsList({
   initialSelection,
   detachedAlert,
   onDetachedAlert,
+  fallbackFocusRef,
   onUpdate,
   onClearFilters,
 }: {
@@ -134,6 +167,7 @@ function TransactionsList({
   readonly initialSelection?: RowSelectionState;
   readonly detachedAlert: DetachedBulkAlert | null;
   readonly onDetachedAlert: (alert: DetachedBulkAlert | null) => void;
+  readonly fallbackFocusRef: RefObject<HTMLElement | null>;
   readonly onUpdate: SetTransactionsParams;
   readonly onClearFilters: () => void;
 }) {
@@ -168,15 +202,10 @@ function TransactionsList({
   const rows = pages.flatMap((page) => (page.state === "empty" ? [] : page.data.items));
   const newestRowDate = rows[0]?.effectiveDate ?? null;
 
-  const selectedCount = useMemo(() => {
-    if (list.isPlaceholderData) return 0;
-    const loadedIds = new Set(rows.map((row) => row.id));
-    let count = 0;
-    for (const [id, selected] of Object.entries(syncedSelection.selection)) {
-      if (selected && loadedIds.has(id)) count += 1;
-    }
-    return count;
-  }, [list.isPlaceholderData, rows, syncedSelection.selection]);
+  const selectedCount = useMemo(
+    () => countSelectedLoadedRows(rows, syncedSelection.selection, list.isPlaceholderData),
+    [list.isPlaceholderData, rows, syncedSelection.selection],
+  );
 
   const activeDetachedAlert = reconcileDetachedBulkAlert(
     detachedAlert,
@@ -211,20 +240,13 @@ function TransactionsList({
   });
 
   if (queries.some(({ isLoadingError }) => isLoadingError)) {
-    const loadFailed = (
+    return withDetachedBanner(
+      detachedBanner,
       <LoadFailed
         message={t("ledger.transactions.loadError")}
         queries={queries}
         onRetry={() => void Promise.all(queries.map(({ refetch }) => refetch()))}
-      />
-    );
-    return detachedBanner === null ? (
-      loadFailed
-    ) : (
-      <div className="space-y-4">
-        {detachedBanner}
-        {loadFailed}
-      </div>
+      />,
     );
   }
 
@@ -233,14 +255,7 @@ function TransactionsList({
   const isUpdating = list.isPlaceholderData && list.isFetching;
 
   if (!isLoading && rows.length === 0 && partial === undefined && !isFiltered(query, searchText)) {
-    return detachedBanner === null ? (
-      <NoTransactions places={places} />
-    ) : (
-      <div className="space-y-4">
-        {detachedBanner}
-        <NoTransactions places={places} />
-      </div>
-    );
+    return withDetachedBanner(detachedBanner, <NoTransactions places={places} />);
   }
   return (
     <div className="space-y-4">
@@ -277,6 +292,7 @@ function TransactionsList({
           selectionState={syncedSelection}
           onSelectionStateChange={handleSelectionStateChange}
           onDetachedAlert={onDetachedAlert}
+          fallbackFocusRef={fallbackFocusRef}
           onNearEnd={() => {
             if (
               !list.isPlaceholderData &&
@@ -314,6 +330,7 @@ export function TransactionsView({
   readonly initialSelection?: RowSelectionState;
 }) {
   const t = useTranslations();
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
   const [params, setParams] = useQueryStates(TRANSACTIONS_PARAMS);
   const query = transactionsQuery(params);
   const searchText = searchTextOf(params);
@@ -340,7 +357,14 @@ export function TransactionsView({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold tracking-tight">{t("shell.nav.transactions")}</h1>
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        data-slot="transactions-heading"
+        className="text-xl font-semibold tracking-tight outline-none focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t("shell.nav.transactions")}
+      </h1>
       {views.length === 0 ? null : (
         <nav aria-label={t("ledger.transactions.views")} className="flex flex-wrap gap-2">
           {[{ id: LIST_VIEW, titleKey: "shell.nav.transactions" as const }, ...views].map(
@@ -369,6 +393,7 @@ export function TransactionsView({
           initialSelection={initialSelection}
           detachedAlert={activeDetachedAlert}
           onDetachedAlert={setDetachedAlert}
+          fallbackFocusRef={headingRef}
           onUpdate={onUpdate}
           onClearFilters={onClearFilters}
         />

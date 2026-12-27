@@ -21,6 +21,7 @@ import { useTranslations } from "next-intl";
 import {
   Fragment,
   type ReactNode,
+  type RefObject,
   useCallback,
   useId,
   useLayoutEffect,
@@ -581,6 +582,7 @@ export function useTransactionsBulkBar({
   actionsDisabled = false,
   onClearSelection,
   onDetachedAlert,
+  fallbackFocusRef,
 }: {
   readonly places: readonly TransactionPlaceRow[];
   readonly selectionGeneration: number;
@@ -589,6 +591,7 @@ export function useTransactionsBulkBar({
   readonly actionsDisabled?: boolean;
   readonly onClearSelection: () => void;
   readonly onDetachedAlert?: (alert: DetachedBulkAlert | null) => void;
+  readonly fallbackFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations("ledger.transactions.bulk");
   const tStatus = useTranslations("status");
@@ -624,8 +627,11 @@ export function useTransactionsBulkBar({
     for (const button of deleteButtonsRef.current) {
       if (isFocusableVisibleElement(button)) return button;
     }
+    if (isFocusableVisibleElement(fallbackFocusRef?.current ?? null)) {
+      return fallbackFocusRef?.current ?? null;
+    }
     return null;
-  }, []);
+  }, [fallbackFocusRef]);
 
   const [errorState, setErrorState] = useState<BulkErrorState | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);

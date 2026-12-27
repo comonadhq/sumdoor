@@ -1755,6 +1755,68 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(mobileDelete).toBeFocused();
   });
 
+  test("pressing Back while the Delete dialog is open moves focus to the Transactions heading instead of BODY on desktop and mobile", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+
+    const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
+    const heading = page.locator('[data-slot="transactions-heading"]');
+
+    // Desktop (1440px): filter Posted -> select row -> open Delete -> browser Back
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/transactions");
+    await expect(rowsOn(page)).toHaveCount(4);
+
+    await page.locator('[data-filter-trigger="status"]').click();
+    await page.getByRole("checkbox", { name: "Posted" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/status=posted/);
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    const desktopBar = page.locator('[data-slot="table-bulk-bar"]');
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+    await expect(desktopBar).toBeVisible();
+    await desktopBar.getByTestId("bulk-action-delete").click();
+    await expect(confirmDialog).toBeVisible();
+    await expect(page.getByTestId("bulk-delete-cancel")).toBeFocused();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(desktopBar).toHaveCount(0);
+    await expect(heading).toBeFocused();
+    expect(await page.evaluate(() => document.activeElement?.tagName ?? "")).toBe("H1");
+
+    // Mobile (390px): filter Posted -> select card -> open Delete -> browser Back
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/transactions");
+    const cards = page.locator('[data-slot="transaction-card"]');
+    await expect(cards).toHaveCount(4);
+
+    await page.locator('[data-filter-trigger="status"]').click();
+    await page.getByRole("checkbox", { name: "Posted" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/status=posted/);
+    await expect(cards).toHaveCount(3);
+
+    const mobileBar = page.locator('[data-slot="mobile-table-bulk-bar"]');
+    await cards.filter({ hasText: "MANUAL GROCERY" }).getByRole("checkbox").click();
+    await expect(mobileBar).toBeVisible();
+    await mobileBar.getByTestId("bulk-action-delete").click();
+    await expect(confirmDialog).toBeVisible();
+    await expect(page.getByTestId("bulk-delete-cancel")).toBeFocused();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(mobileBar).toHaveCount(0);
+    await expect(heading).toBeFocused();
+    expect(await page.evaluate(() => document.activeElement?.tagName ?? "")).toBe("H1");
+  });
+
   test("bulk Exclude refetches each affected query once without duplicate reads", async ({
     page,
     mintedUser,
