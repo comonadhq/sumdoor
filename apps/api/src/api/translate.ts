@@ -7,14 +7,28 @@ import type { Door } from "./registry";
 
 type JsonSchema = { readonly [keyword: string]: unknown };
 
-function withoutWrappers(schema: unknown): unknown {
-  if (schema instanceof z.ZodPipe) return withoutWrappers(z.input(schema));
+function withoutWrappers(schema: unknown, seen = new Set<unknown>()): unknown {
+  if (seen.has(schema)) return schema;
+  seen.add(schema);
+  if (schema instanceof z.ZodPipe) return withoutWrappers(z.input(schema), seen);
+  if (schema instanceof z.ZodUnion) {
+    const branches = schema.options.filter(
+      (branch) => !(branch instanceof z.ZodNull || branch instanceof z.ZodUndefined),
+    );
+    return branches.length === 1 ? withoutWrappers(branches[0], seen) : schema;
+  }
   if (
     schema instanceof z.ZodOptional ||
     schema instanceof z.ZodDefault ||
-    schema instanceof z.ZodNullable
+    schema instanceof z.ZodNullable ||
+    schema instanceof z.ZodPrefault ||
+    schema instanceof z.ZodCatch ||
+    schema instanceof z.ZodReadonly ||
+    schema instanceof z.ZodNonOptional ||
+    schema instanceof z.ZodExactOptional ||
+    schema instanceof z.ZodLazy
   ) {
-    return withoutWrappers(schema.unwrap());
+    return withoutWrappers(schema.unwrap(), seen);
   }
   return schema;
 }
@@ -124,7 +138,14 @@ export function restInput(door: Door, parts: RestParts): RestInput {
 const LOCAL_DEFS = "#/$defs/";
 
 function jsonSchemaOf(schema: z.ZodType, io: "input" | "output"): JsonSchema {
-  const { $schema: _dialect, ...body } = z.toJSONSchema(schema, { target: "draft-2020-12", io });
+  const { $schema: _dialect, ...body } = z.toJSONSchema(schema, {
+    target: "draft-2020-12",
+    io,
+    unrepresentable: ({ zodSchema, path }) =>
+      io === "input" && zodSchema instanceof z.ZodUndefined && path.at(-2) === "anyOf"
+        ? { not: {} }
+        : "throw",
+  });
   const { $ref, $defs, ...rest } = body;
   const root = $ref?.startsWith(LOCAL_DEFS) ? $defs?.[$ref.slice(LOCAL_DEFS.length)] : undefined;
   return isJsonObject(root) && Object.keys(rest).length === 0 ? { ...root, $defs } : body;

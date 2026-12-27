@@ -51,35 +51,71 @@ async function answer(path: string, init: RequestInit = {}) {
   return [res.status, await res.json()];
 }
 
-describe("/v1 query parameters with transforms", () => {
+function serveFigures(input: z.ZodObject) {
   const figures = privateProcedure
     .meta({ rest: { method: "GET", path: "/figures", summary: "Figures" }, scope: "profile.read" })
-    .input(
-      z.object({
-        amountMinor: z.coerce
-          .number()
-          .int()
-          .refine(Number.isSafeInteger)
-          .transform(String)
-          .nullable()
-          .default("0"),
-        ratio: z.preprocess(Number, z.number()).optional(),
-        tag: z
-          .array(z.string())
-          .transform((tags) => tags.join(","))
-          .optional(),
-        name: z.string().optional(),
-        archived: z.boolean().optional(),
-        status: z.enum(["pending", "posted"]).optional(),
-      }),
-    )
+    .input(input)
     .query(({ input }) => input);
   const served = createApp({ database, env: {}, router: router({ figures }) });
 
-  async function read(query: string) {
+  return async (query: string) => {
     const res = await served.request(`/v1/figures?${query}`, { headers: PAT_READ });
     return [res.status, await res.json()];
+  };
+}
+
+describe("/v1 query parameters with wrappers", () => {
+  const integer = z.coerce.number().int();
+  const amounts = {
+    catch: integer.catch(0),
+    prefault: integer.prefault(0),
+    readonly: integer.readonly(),
+    nonoptional: integer.optional().nonoptional(),
+    exactOptional: z.exactOptional(integer),
+    lazy: z.lazy(() => integer),
+    union: z.union([integer, z.null()]),
+    transformThenCatch: integer.transform(String).catch("0"),
+    catchThenTransform: integer.catch(0).transform(String),
+  };
+
+  for (const [name, amountMinor] of Object.entries(amounts)) {
+    const read = serveFigures(z.object({ amountMinor }));
+    test.each(["0x10", "9007199254740990.6"])(`${name} refuses %s before coercion`, async (raw) => {
+      expect(await read(`amountMinor=${raw}`)).toMatchObject([400, { code: "BAD_REQUEST" }]);
+    });
   }
+
+  test("a fallback after an array transform keeps every tag", async () => {
+    const tag = z
+      .array(z.string())
+      .transform((tags) => tags)
+      .catch([]);
+    const read = serveFigures(z.object({ tag }));
+    expect(await read("tag=a")).toEqual([200, { tag: ["a"] }]);
+    expect(await read("tag=a&tag=b")).toEqual([200, { tag: ["a", "b"] }]);
+  });
+});
+
+describe("/v1 query parameters with transforms", () => {
+  const read = serveFigures(
+    z.object({
+      amountMinor: z.coerce
+        .number()
+        .int()
+        .refine(Number.isSafeInteger)
+        .transform(String)
+        .nullable()
+        .default("0"),
+      ratio: z.preprocess(Number, z.number()).optional(),
+      tag: z
+        .array(z.string())
+        .transform((tags) => tags.join(","))
+        .optional(),
+      name: z.string().optional(),
+      archived: z.boolean().optional(),
+      status: z.enum(["pending", "posted"]).optional(),
+    }),
+  );
 
   test.each([
     "0x10",
