@@ -12,7 +12,11 @@ import { createLoader } from "nuqs/server";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { TRANSACTIONS_PARAMS, transactionsQuery } from "../../lib/search-params/transactions";
+import {
+  searchTextOf,
+  TRANSACTIONS_PARAMS,
+  transactionsQuery,
+} from "../../lib/search-params/transactions";
 import { sanitizeTableSettings } from "../../lib/table-settings";
 import * as trpc from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
@@ -71,6 +75,15 @@ function pageOf(
   rows: readonly Transaction[],
   places: readonly TransactionPlaceRow[],
   search = "",
+  extra: {
+    readonly accounts?: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly currency: string;
+    }[];
+    readonly tags?: readonly { readonly id: string; readonly name: string }[];
+    readonly partial?: { readonly completeFrom?: string };
+  } = {},
 ): string {
   const client = makeQueryClient();
   const trpcClient = createTRPCClient({
@@ -81,11 +94,33 @@ function pageOf(
     { ...(input === undefined ? {} : { input }), type: "query" },
   ];
   const read =
-    rows.length === 0
+    extra.partial !== undefined
+      ? {
+          state: "partial",
+          data: { items: rows, nextCursor: null },
+          reason: "history_shallow",
+          ...(extra.partial.completeFrom === undefined
+            ? {}
+            : { completeFrom: extra.partial.completeFrom }),
+        }
+      : rows.length === 0
+        ? { state: "empty" }
+        : { state: "ready", data: { items: rows, nextCursor: null } };
+  const params = load(new URLSearchParams(search.replace(/^\?/, "")));
+  const query = transactionsQuery(params);
+  const searchText = searchTextOf(params);
+  if (searchText.length > 0) {
+    client.setQueryData(key("transactions.search", { ...query, query: searchText }), read);
+  } else {
+    client.setQueryData(key("transactions.list", query), read);
+  }
+  client.setQueryData(key("accounts.list"), { state: "ready", data: extra.accounts ?? [] });
+  client.setQueryData(
+    key("tags.list"),
+    (extra.tags ?? []).length === 0
       ? { state: "empty" }
-      : { state: "ready", data: { items: rows, nextCursor: null } };
-  const query = transactionsQuery(load(new URLSearchParams(search.replace(/^\?/, ""))));
-  client.setQueryData(key("transactions.list", query), read);
+      : { state: "ready", data: extra.tags ?? [] },
+  );
   client.setQueryData(key("profile.get"), { locale: "en-GB" });
   client.setQueryData(key("profile.options"), { currencies: [{ code: "GBP", exponent: 2 }] });
   const queue = createRefreshQueue(() => {});
@@ -139,6 +174,24 @@ const PLANTED = {
       <i data-planted="empty">{`${sentenceKey} ${actionKey}`}</i>
     ),
   },
+  filter_chip: {
+    id: "country",
+    block: "B28",
+    place: "filter_chip",
+    after: "currency",
+    component: ({ query, searchText }) => (
+      <i data-planted="filter_chip">{`${query.currency?.join(",") ?? ""}|${searchText}`}</i>
+    ),
+  },
+  list_action: {
+    id: "export",
+    block: "B09",
+    place: "list_action",
+    after: "filters",
+    component: ({ query, searchText }) => (
+      <i data-planted="list_action">{`${JSON.stringify(query)}|${searchText}`}</i>
+    ),
+  },
 } as const satisfies { [P in TransactionPlace]: Extract<TransactionPlaceRow, { place: P }> };
 
 const plantedIn = (html: string) =>
@@ -170,6 +223,58 @@ describe("the places of /transactions", () => {
     const html = pageOf([], TRANSACTION_PLACES, "?from=2026-11-01&to=2026-11-30");
     expect(html).toContain('data-variant="no_match"');
     expect(html).not.toContain('data-variant="no_data"');
+  });
+
+  test("[control:B09-S2-PLACES] planted filter_chip sits immediately after the currency chip, list_action renders with query and searchText, and both vanish when removed", () => {
+    const html = pageOf(
+      rows,
+      [PLANTED.filter_chip, PLANTED.list_action],
+      "?currency=GBP&flowType=income&q=waitrose",
+    );
+    expect(plantedIn(html)).toEqual(["filter_chip", "list_action"]);
+    expect(html).toMatch(
+      /data-filter-chip="currency" data-filter-value="GBP"[^>]*><span>GBP<\/span><button[^>]*>[\s\S]*?<\/button><\/span><i data-planted="filter_chip">GBP\|waitrose<\/i><span[^>]*data-filter-chip="flow_type"/,
+    );
+    expect(html).toContain(
+      '<i data-planted="list_action">{&quot;currency&quot;:[&quot;GBP&quot;],&quot;flowType&quot;:[&quot;income&quot;]}|waitrose</i>',
+    );
+    expect(
+      plantedIn(pageOf(rows, TRANSACTION_PLACES, "?currency=GBP&flowType=income&q=waitrose")),
+    ).toEqual([]);
+  });
+
+  test("[control:B09-S2-CHIPS-AND-PARTIAL] active chips reuse FlowTypeChip, show importBatch copy, render kbd footer and partial banners", () => {
+    const accountId = "00000000-0000-4000-8002-000000000001";
+    const tagId = "00000000-0000-4000-8005-000000000001";
+    const batchId = "00000000-0000-4000-8006-000000000001";
+    const html = pageOf(
+      rows,
+      TRANSACTION_PLACES,
+      `?from=2025-10-01&to=2025-11-15&account=${accountId}&currency=GBP&flowType=income&kind=refund&status=${leftOutStatus}&tag=${tagId}&synthetic=true&importBatch=${batchId}&q=coffee`,
+      {
+        accounts: [{ id: accountId, name: "Everyday account", currency: "GBP" }],
+        tags: [{ id: tagId, name: "Lisbon trip" }],
+        partial: { completeFrom: "2025-11-01" },
+      },
+    );
+    expect(html).toContain('data-slot="flow-type-chip"');
+    expect(html).toContain('data-filter-chip="import_batch"');
+    expect(html).toContain(enGB.ledger.transactions.filter.importBatchChip);
+    expect(html).toContain("Everyday account");
+    expect(html).toContain("Lisbon trip");
+    expect(html).toContain(enGB.status[leftOutStatus]);
+    expect(html).toContain("Added by Sumdoor");
+    expect(html).toContain("History before 1 Nov 2025 is incomplete");
+    expect(html).toContain('data-slot="transactions-shortcuts"');
+    expect(html).toContain(">[</kbd>");
+    expect(html).toContain(">]</kbd>");
+
+    const undated = pageOf([], TRANSACTION_PLACES, "?from=2025-10-01&to=2025-10-31", {
+      partial: {},
+    });
+    expect(undated).toContain(enGB.common.state.partial.historyUndated);
+    expect(undated).toContain('data-variant="no_match"');
+    expect(undated).not.toContain('data-variant="no_data"');
   });
 });
 
