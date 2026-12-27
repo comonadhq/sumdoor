@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B08/S4 net worth now, reports.netWorth on four Doors and the Home Widget skeleton",
-  "base": "58c89903867becfa5cbd4b5dc13061552958040e",
+  "base": "b8f98d8eff890646e1be6766d81b003e712ad384",
   "scope": [
     {
       "path": ".astack/proof.json",

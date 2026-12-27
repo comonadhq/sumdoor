@@ -75,6 +75,11 @@
   ],
   "exemptions": [
     {
+      "control": "FX-570-OVERLAP",
+      "kind": "shared",
+      "reason": "The FX history proof in formal/b12-fx-rates-history covers concurrent writers."
+    },
+    {
       "control": "B08-S1-EMISSION-MODULE",
       "kind": "shared",
       "reason": "The B08/S1 proof in formal/b08-account-doors checks the Ledger imports of the emission module."
