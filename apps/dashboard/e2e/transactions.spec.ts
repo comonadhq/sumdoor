@@ -1516,6 +1516,54 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     expect(bulkUpdateCalls).toHaveLength(1);
   });
 
+  test("dismissing the Delete dialog with Cancel or Escape returns focus to the visible Delete button on desktop and mobile", async ({
+    page,
+    mintedUser,
+  }) => {
+    addBulkFixtures(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+
+    // Desktop (1440px)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/transactions");
+    await expect(rowOf(page, "MANUAL GROCERY")).toBeVisible();
+    await rowOf(page, "MANUAL GROCERY").getByRole("checkbox").click();
+
+    const desktopBar = page.locator('[data-slot="table-bulk-bar"]');
+    const desktopDelete = desktopBar.getByTestId("bulk-action-delete");
+    const confirmDialog = page.getByTestId("bulk-delete-confirm-dialog");
+
+    await desktopDelete.click();
+    await expect(confirmDialog).toBeVisible();
+    await page.getByTestId("bulk-delete-cancel").click();
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(desktopDelete).toBeFocused();
+
+    await desktopDelete.click();
+    await expect(confirmDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(desktopDelete).toBeFocused();
+
+    // Mobile (390px)
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileBar = page.locator('[data-slot="mobile-table-bulk-bar"]');
+    const mobileDelete = mobileBar.getByTestId("bulk-action-delete");
+    await expect(mobileDelete).toBeVisible();
+
+    await mobileDelete.click();
+    await expect(confirmDialog).toBeVisible();
+    await page.getByTestId("bulk-delete-cancel").click();
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(mobileDelete).toBeFocused();
+
+    await mobileDelete.click();
+    await expect(confirmDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(mobileDelete).toBeFocused();
+  });
+
   test("selecting 201 rows shows the ceiling sentence, disables actions, and makes no mutation request", async ({
     page,
     mintedUser,

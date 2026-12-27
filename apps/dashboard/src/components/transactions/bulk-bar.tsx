@@ -248,6 +248,14 @@ function readDoorErrorData(error: unknown): BulkDoorErrorData | null {
   return { code, reason, confirmToken, httpStatus };
 }
 
+function isFocusableVisibleElement(element: HTMLElement | null): element is HTMLElement {
+  if (element === null || !element.isConnected || element.getClientRects().length === 0) {
+    return false;
+  }
+  if (element instanceof HTMLButtonElement && element.disabled) return false;
+  return element.getAttribute("aria-disabled") !== "true";
+}
+
 function BulkPlaceSlot({
   after,
   places,
@@ -522,6 +530,27 @@ export function useTransactionsBulkBar({
     liveBindingRef.current = currentBinding;
   }, [currentBinding]);
   const deleteRequestTokenRef = useRef(0);
+  const deleteButtonsRef = useRef<Set<HTMLElement>>(new Set());
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
+
+  const registerDeleteButton = useCallback((node: HTMLElement | null) => {
+    if (node === null) return;
+    const buttons = deleteButtonsRef.current;
+    buttons.add(node);
+    return () => {
+      buttons.delete(node);
+    };
+  }, []);
+
+  const resolveDeleteFinalFocus = useCallback((): HTMLElement | null => {
+    if (isFocusableVisibleElement(deleteTriggerRef.current)) {
+      return deleteTriggerRef.current;
+    }
+    for (const button of deleteButtonsRef.current) {
+      if (isFocusableVisibleElement(button)) return button;
+    }
+    return null;
+  }, []);
 
   const [errorState, setErrorState] = useState<BulkErrorState | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
@@ -903,12 +932,16 @@ export function useTransactionsBulkBar({
               <BulkPlaceSlot after="exclude" places={places} props={placeProps} />
 
               <Button
+                ref={registerDeleteButton}
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={disabled}
                 data-testid="bulk-action-delete"
-                onClick={() => void requestDelete(ids)}
+                onClick={(event) => {
+                  deleteTriggerRef.current = event.currentTarget;
+                  void requestDelete(ids);
+                }}
               >
                 <Trash2Icon aria-hidden="true" />
                 <span>{t("delete")}</span>
@@ -949,6 +982,7 @@ export function useTransactionsBulkBar({
       clearError,
       onClearSelection,
       places,
+      registerDeleteButton,
       requestDelete,
       t,
       tStatus,
@@ -968,7 +1002,7 @@ export function useTransactionsBulkBar({
         if (!isOpen && !deleteMutation.isPending) dismissPendingDelete();
       }}
     >
-      <DialogContent data-testid="bulk-delete-confirm-dialog">
+      <DialogContent data-testid="bulk-delete-confirm-dialog" finalFocus={resolveDeleteFinalFocus}>
         <DialogHeader>
           <DialogTitle>{t("deleteConfirmTitle")}</DialogTitle>
           <DialogDescription data-testid="bulk-delete-effect">
