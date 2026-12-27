@@ -18,6 +18,7 @@ import {
   useId,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -362,6 +363,11 @@ export type PeriodPatch = {
   readonly to?: string | null;
 };
 
+export type PeriodTransition = {
+  readonly draft: PeriodDraft;
+  readonly patch: PeriodPatch | null;
+};
+
 export const EMPTY_PERIOD_DRAFT: PeriodDraft = { from: null, to: null };
 
 export function isBadPeriodInput(value: PeriodDraftValue): value is PeriodBadInput {
@@ -416,7 +422,7 @@ export function applyPeriodInputChange(
   field: "from" | "to",
   rawValue: string,
   badInput = false,
-): { readonly draft: PeriodDraft; readonly patch: PeriodPatch | null } {
+): PeriodTransition {
   if (badInput) {
     const held: PeriodDraft =
       field === "from" ? { ...draft, from: PERIOD_BAD_INPUT } : { ...draft, to: PERIOD_BAD_INPUT };
@@ -460,12 +466,45 @@ export function applyPeriodInputChange(
   };
 }
 
-export function applyPeriodInputBlur(draft: PeriodDraft, field: "from" | "to"): PeriodDraft {
-  const value = draft[field];
-  if (value === null || (typeof value === "string" && isLedgerDate(value))) {
-    return draft;
+export function applyPeriodClearedBadInput(
+  draft: PeriodDraft,
+  committed: PeriodCommitted,
+  field: "from" | "to",
+  rawValue: string,
+  badInput: boolean,
+): PeriodTransition | null {
+  if (!isBadPeriodInput(draft[field]) || rawValue !== "" || badInput) {
+    return null;
   }
-  return field === "from" ? { ...draft, from: null } : { ...draft, to: null };
+  return applyPeriodInputChange(draft, committed, field, "", false);
+}
+
+export function applyPeriodInputBlur(
+  draft: PeriodDraft,
+  committed: PeriodCommitted,
+  field: "from" | "to",
+  rawValue: string,
+  badInput: boolean,
+): PeriodTransition {
+  const cleared = applyPeriodClearedBadInput(draft, committed, field, rawValue, badInput);
+  if (cleared !== null) {
+    return cleared;
+  }
+  const value = draft[field];
+  if (badInput) {
+    if (value === null) return { draft, patch: null };
+    return {
+      draft: field === "from" ? { ...draft, from: null } : { ...draft, to: null },
+      patch: null,
+    };
+  }
+  if (value === null || (typeof value === "string" && isLedgerDate(value))) {
+    return { draft, patch: null };
+  }
+  return {
+    draft: field === "from" ? { ...draft, from: null } : { ...draft, to: null },
+    patch: null,
+  };
 }
 
 export function PeriodPopover({
@@ -486,6 +525,7 @@ export function PeriodPopover({
   const activeCount = committed.from !== null || committed.to !== null ? 1 : 0;
   const periodKey = periodKeyOf(committed);
   const [draftState, setDraftState] = useState<PeriodDraftState>(null);
+  const latestDraftRef = useRef<PeriodDraftState>(null);
 
   const syncedState = reconcilePeriodDraftState(draftState, committed);
   if (syncedState !== draftState) {
@@ -493,7 +533,14 @@ export function PeriodPopover({
   }
 
   useEffect(() => {
+    if (latestDraftRef.current !== null && latestDraftRef.current.key !== periodKey) {
+      latestDraftRef.current = null;
+    }
+  }, [periodKey]);
+
+  useEffect(() => {
     const onPopState = () => {
+      latestDraftRef.current = null;
       setDraftState(null);
     };
     window.addEventListener("popstate", onPopState);
@@ -502,41 +549,53 @@ export function PeriodPopover({
     };
   }, []);
 
-  const activeDraft: PeriodDraft = syncedState?.draft ?? EMPTY_PERIOD_DRAFT;
   const values = resolvePeriodDraft(syncedState, committed);
 
-  const handleDateChange = (field: "from" | "to", rawValue: string, badInput = false) => {
-    const { draft: nextDraft, patch } = applyPeriodInputChange(
-      activeDraft,
-      committed,
-      field,
-      rawValue,
-      badInput,
-    );
-    setDraftState(toPeriodDraftState(periodKey, nextDraft));
-    if (patch !== null) onChange(patch);
+  const readCurrentDraft = (): PeriodDraft =>
+    reconcilePeriodDraftState(latestDraftRef.current, committed)?.draft ?? EMPTY_PERIOD_DRAFT;
+
+  const commitTransition = (next: PeriodTransition) => {
+    const nextState = toPeriodDraftState(periodKey, next.draft);
+    latestDraftRef.current = nextState;
+    setDraftState(nextState);
+    if (next.patch !== null) onChange(next.patch);
   };
 
-  const handleDateKeyUp = (field: "from" | "to", input: HTMLInputElement) => {
-    if (isBadPeriodInput(activeDraft[field]) && input.value === "" && !input.validity.badInput) {
-      handleDateChange(field, "", false);
+  const handleDateChange = (field: "from" | "to", rawValue: string, badInput = false) => {
+    commitTransition(
+      applyPeriodInputChange(readCurrentDraft(), committed, field, rawValue, badInput),
+    );
+  };
+
+  const handleClearedBadInput = (field: "from" | "to", input: HTMLInputElement) => {
+    const cleared = applyPeriodClearedBadInput(
+      readCurrentDraft(),
+      committed,
+      field,
+      input.value,
+      input.validity.badInput,
+    );
+    if (cleared !== null) {
+      commitTransition(cleared);
     }
   };
 
   const handleDateBlur = (field: "from" | "to", input: HTMLInputElement) => {
-    if (input.validity.badInput) {
+    const rawValue = input.value;
+    const badInput = input.validity.badInput;
+    if (badInput) {
       input.value = committed[field] ?? "";
     }
-    setDraftState((current) => {
-      const synced = reconcilePeriodDraftState(current, committed);
-      if (synced === null) return null;
-      const nextDraft = applyPeriodInputBlur(synced.draft, field);
-      return nextDraft === synced.draft ? synced : toPeriodDraftState(periodKey, nextDraft);
-    });
+    const currentDraft = readCurrentDraft();
+    const next = applyPeriodInputBlur(currentDraft, committed, field, rawValue, badInput);
+    if (next.draft !== currentDraft || next.patch !== null) {
+      commitTransition(next);
+    }
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
+      latestDraftRef.current = null;
       setDraftState(null);
     }
   };
@@ -560,6 +619,7 @@ export function PeriodPopover({
             min={FIRST_LEDGER_DATE}
             max={LAST_LEDGER_DATE}
             value={values.from}
+            onInput={(event) => handleClearedBadInput("from", event.currentTarget)}
             onChange={(event) =>
               handleDateChange(
                 "from",
@@ -567,7 +627,7 @@ export function PeriodPopover({
                 event.currentTarget.validity.badInput,
               )
             }
-            onKeyUp={(event) => handleDateKeyUp("from", event.currentTarget)}
+            onKeyUp={(event) => handleClearedBadInput("from", event.currentTarget)}
             onBlur={(event) => handleDateBlur("from", event.currentTarget)}
           />
         </div>
@@ -581,6 +641,7 @@ export function PeriodPopover({
             min={FIRST_LEDGER_DATE}
             max={LAST_LEDGER_DATE}
             value={values.to}
+            onInput={(event) => handleClearedBadInput("to", event.currentTarget)}
             onChange={(event) =>
               handleDateChange(
                 "to",
@@ -588,7 +649,7 @@ export function PeriodPopover({
                 event.currentTarget.validity.badInput,
               )
             }
-            onKeyUp={(event) => handleDateKeyUp("to", event.currentTarget)}
+            onKeyUp={(event) => handleClearedBadInput("to", event.currentTarget)}
             onBlur={(event) => handleDateBlur("to", event.currentTarget)}
           />
         </div>
@@ -599,6 +660,7 @@ export function PeriodPopover({
             size="sm"
             className="w-full justify-start"
             onClick={() => {
+              latestDraftRef.current = null;
               setDraftState(null);
               onChange({ from: null, to: null });
             }}

@@ -1179,6 +1179,214 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     expect(consoleIssues).toEqual([]);
   });
 
+  test("clearing a Period date after badInput commits on blur before keyup and on fill empty while immediate badInput blur discards", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [
+      { raw: "FEBRUARY CAFE", amount: -850, date: "2026-02-14" },
+      { raw: "OCTOBER RENT", amount: -95000, date: "2026-10-12" },
+      { raw: "NOVEMBER RENT", amount: -96000, date: "2026-11-15" },
+    ]);
+
+    const consoleIssues: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" || message.type() === "warning") {
+        consoleIssues.push(`${message.type()}: ${message.text()}`);
+      }
+    });
+    page.on("pageerror", (error) => {
+      consoleIssues.push(`pageerror: ${error.message}`);
+    });
+
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions?from=2026-10-01&to=2026-10-31");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    const { monthIndex } = await dateSegmentOrder(page);
+    const fromInput = page.getByLabel("From date");
+    const toInput = page.getByLabel("To date");
+
+    // 1. To with held opposite From draft: clear 2 segments, hold Shift+Backspace down on last segment and Tab before keyup
+    await page.locator('[data-filter-trigger="period"]').click();
+    await fromInput.fill("2026-11-01");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await toInput.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Backspace");
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: true });
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("Backspace");
+    await page.keyboard.press("Tab");
+    await page.keyboard.up("Backspace");
+    await page.keyboard.up("Shift");
+    await expect(fromInput).toBeFocused();
+    await expect(page).toHaveURL(/from=2026-11-01$/);
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: false });
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "NOVEMBER RENT")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 2. Single-field To clear without opposite draft: blur before keyup commits ?from=2026-10-01
+    await page.goto("/transactions?from=2026-10-01&to=2026-10-31");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await page.locator('[data-filter-trigger="period"]').click();
+    await toInput.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Backspace");
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: true });
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("Backspace");
+    await page.keyboard.press("Tab");
+    await page.keyboard.up("Backspace");
+    await page.keyboard.up("Shift");
+    await expect(fromInput).toBeFocused();
+    await expect(page).toHaveURL(/from=2026-10-01$/);
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: false });
+    await expect(rowsOn(page)).toHaveCount(2);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+    await expect(rowOf(page, "NOVEMBER RENT")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 3. Reversed fields: From with held opposite To draft clears on blur before keyup
+    await page.goto("/transactions?from=2026-10-31&to=2026-11-30");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "NOVEMBER RENT")).toBeVisible();
+    await page.locator('[data-filter-trigger="period"]').click();
+    await toInput.fill("2026-10-15");
+    await expect(page).toHaveURL(/from=2026-10-31&to=2026-11-30/);
+    await fromInput.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Backspace");
+    expect(await dateInputState(fromInput)).toEqual({ value: "", badInput: true });
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("Backspace");
+    await page.keyboard.press("Tab");
+    await page.keyboard.up("Backspace");
+    await page.keyboard.up("Shift");
+    await expect(fromInput).not.toBeFocused();
+    await expect(page).toHaveURL(/to=2026-10-15$/);
+    await expect(rowsOn(page)).toHaveCount(2);
+    await expect(rowOf(page, "FEBRUARY CAFE")).toBeVisible();
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 4. Reversed single-field From clear without opposite draft: blur before keyup commits ?to=2026-11-30
+    await page.goto("/transactions?from=2026-10-31&to=2026-11-30");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await page.locator('[data-filter-trigger="period"]').click();
+    await fromInput.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Backspace");
+    expect(await dateInputState(fromInput)).toEqual({ value: "", badInput: true });
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("Backspace");
+    await page.keyboard.press("Tab");
+    await page.keyboard.up("Backspace");
+    await page.keyboard.up("Shift");
+    await expect(fromInput).not.toBeFocused();
+    await expect(page).toHaveURL(/to=2026-11-30$/);
+    await expect(rowsOn(page)).toHaveCount(3);
+    await page.keyboard.press("Escape");
+
+    // 5. Feb 31 -> fill("") -> blur commits once with held opposite draft and without opposite draft
+    await page.goto("/transactions?from=2026-10-01&to=2026-10-31");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await page.evaluate(() => {
+      const pushes: string[] = [];
+      document.documentElement.dataset.periodPushes = JSON.stringify(pushes);
+      const origPush = history.pushState.bind(history);
+      history.pushState = (...args: Parameters<History["pushState"]>) => {
+        origPush(...args);
+        pushes.push(window.location.search);
+        document.documentElement.dataset.periodPushes = JSON.stringify(pushes);
+      };
+    });
+    await page.locator('[data-filter-trigger="period"]').click();
+    await fromInput.fill("2026-11-01");
+    await typeDateSegment(page, toInput, monthIndex, "2");
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: true });
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await toInput.fill("");
+    await expect(page).toHaveURL(/from=2026-11-01$/);
+    await fromInput.click();
+    await expect(page).toHaveURL(/from=2026-11-01$/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "NOVEMBER RENT")).toBeVisible();
+    const pushesWithDraft = z
+      .array(z.string())
+      .parse(
+        JSON.parse(
+          await page.evaluate(() => document.documentElement.dataset.periodPushes ?? "[]"),
+        ),
+      );
+    expect(pushesWithDraft).toEqual(["?from=2026-11-01"]);
+    await page.keyboard.press("Escape");
+
+    await page.goto("/transactions?from=2026-10-01&to=2026-10-31");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await page.evaluate(() => {
+      const pushes: string[] = [];
+      document.documentElement.dataset.periodPushes = JSON.stringify(pushes);
+      const origPush = history.pushState.bind(history);
+      history.pushState = (...args: Parameters<History["pushState"]>) => {
+        origPush(...args);
+        pushes.push(window.location.search);
+        document.documentElement.dataset.periodPushes = JSON.stringify(pushes);
+      };
+    });
+    await page.locator('[data-filter-trigger="period"]').click();
+    await typeDateSegment(page, toInput, monthIndex, "2");
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: true });
+    await toInput.fill("");
+    await expect(page).toHaveURL(/from=2026-10-01$/);
+    await fromInput.click();
+    await expect(page).toHaveURL(/from=2026-10-01$/);
+    await expect(rowsOn(page)).toHaveCount(2);
+    const pushesSingle = z
+      .array(z.string())
+      .parse(
+        JSON.parse(
+          await page.evaluate(() => document.documentElement.dataset.periodPushes ?? "[]"),
+        ),
+      );
+    expect(pushesSingle).toEqual(["?from=2026-10-01"]);
+    await page.keyboard.press("Escape");
+
+    // 6. Feb 31 + immediate blur (while badInput === true) still discards without committing
+    await page.goto("/transactions?from=2026-10-01&to=2026-10-31");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await page.locator('[data-filter-trigger="period"]').click();
+    await fromInput.fill("2026-11-01");
+    await typeDateSegment(page, toInput, monthIndex, "2");
+    expect(await dateInputState(toInput)).toEqual({ value: "", badInput: true });
+    await fromInput.click();
+    expect(await dateInputState(toInput)).toEqual({ value: "2026-10-31", badInput: false });
+    await expect(fromInput).toHaveValue("2026-11-01");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "OCTOBER RENT")).toBeVisible();
+
+    expect(consoleIssues).toEqual([]);
+  });
+
   test("clicking empty-state Clear filters while typing a search draft clears filters without submitting the draft", async ({
     page,
     mintedUser,

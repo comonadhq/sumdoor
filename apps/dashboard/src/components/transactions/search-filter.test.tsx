@@ -13,6 +13,7 @@ import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
 import { TRANSACTION_PLACES } from "./registry";
 import {
+  applyPeriodClearedBadInput,
   applyPeriodInputBlur,
   applyPeriodInputChange,
   createSearchCommitter,
@@ -224,16 +225,16 @@ describe("PeriodPopover inverted period", () => {
     expect(afterFrom.patch).toBeNull();
     expect(afterFrom.draft).toEqual({ from: "2026-11-01", to: null });
 
-    const afterBlur = applyPeriodInputBlur(afterFrom.draft, "from");
-    expect(afterBlur).toEqual({ from: "2026-11-01", to: null });
+    const afterBlur = applyPeriodInputBlur(afterFrom.draft, committed, "from", "2026-11-01", false);
+    expect(afterBlur).toEqual({ draft: { from: "2026-11-01", to: null }, patch: null });
 
-    const heldState = toPeriodDraftState(key, afterBlur);
+    const heldState = toPeriodDraftState(key, afterBlur.draft);
     expect(resolvePeriodDraft(heldState, committed)).toEqual({
       from: "2026-11-01",
       to: "2026-10-31",
     });
 
-    const afterTo = applyPeriodInputChange(afterBlur, committed, "to", "2026-11-30");
+    const afterTo = applyPeriodInputChange(afterBlur.draft, committed, "to", "2026-11-30");
     expect(afterTo.patch).toEqual({ from: "2026-11-01", to: "2026-11-30" });
     expect(afterTo.draft).toEqual(EMPTY_PERIOD_DRAFT);
     expect(toPeriodDraftState(key, afterTo.draft)).toBeNull();
@@ -247,16 +248,16 @@ describe("PeriodPopover inverted period", () => {
     expect(afterTo.patch).toBeNull();
     expect(afterTo.draft).toEqual({ from: null, to: "2026-10-15" });
 
-    const afterBlur = applyPeriodInputBlur(afterTo.draft, "to");
-    expect(afterBlur).toEqual({ from: null, to: "2026-10-15" });
+    const afterBlur = applyPeriodInputBlur(afterTo.draft, committed, "to", "2026-10-15", false);
+    expect(afterBlur).toEqual({ draft: { from: null, to: "2026-10-15" }, patch: null });
 
-    const heldState = toPeriodDraftState(key, afterBlur);
+    const heldState = toPeriodDraftState(key, afterBlur.draft);
     expect(resolvePeriodDraft(heldState, committed)).toEqual({
       from: "2026-11-01",
       to: "2026-10-15",
     });
 
-    const afterFrom = applyPeriodInputChange(afterBlur, committed, "from", "2026-10-01");
+    const afterFrom = applyPeriodInputChange(afterBlur.draft, committed, "from", "2026-10-01");
     expect(afterFrom.patch).toEqual({ from: "2026-10-01", to: "2026-10-15" });
     expect(afterFrom.draft).toEqual(EMPTY_PERIOD_DRAFT);
     expect(toPeriodDraftState(key, afterFrom.draft)).toBeNull();
@@ -269,10 +270,10 @@ describe("PeriodPopover inverted period", () => {
     expect(afterFrom.patch).toBeNull();
     expect(afterFrom.draft).toEqual({ from: "2026-11-01", to: null });
 
-    const afterBlur = applyPeriodInputBlur(afterFrom.draft, "from");
-    expect(afterBlur).toEqual({ from: "2026-11-01", to: null });
+    const afterBlur = applyPeriodInputBlur(afterFrom.draft, committed, "from", "2026-11-01", false);
+    expect(afterBlur).toEqual({ draft: { from: "2026-11-01", to: null }, patch: null });
 
-    const afterClearTo = applyPeriodInputChange(afterBlur, committed, "to", "");
+    const afterClearTo = applyPeriodInputChange(afterBlur.draft, committed, "to", "");
     expect(afterClearTo.patch).toEqual({ from: "2026-11-01", to: null });
     expect(afterClearTo.draft).toEqual(EMPTY_PERIOD_DRAFT);
   });
@@ -299,7 +300,9 @@ describe("PeriodPopover inverted period", () => {
       "0020-11-01",
     );
     expect(afterPartialFrom.patch).toBeNull();
-    expect(applyPeriodInputBlur(afterPartialFrom.draft, "from")).toEqual(EMPTY_PERIOD_DRAFT);
+    expect(
+      applyPeriodInputBlur(afterPartialFrom.draft, committed, "from", "0020-11-01", false),
+    ).toEqual({ draft: EMPTY_PERIOD_DRAFT, patch: null });
 
     const afterOutOfRange = applyPeriodInputChange(
       EMPTY_PERIOD_DRAFT,
@@ -308,7 +311,9 @@ describe("PeriodPopover inverted period", () => {
       "1899-12-31",
     );
     expect(afterOutOfRange.patch).toBeNull();
-    expect(applyPeriodInputBlur(afterOutOfRange.draft, "from")).toEqual(EMPTY_PERIOD_DRAFT);
+    expect(
+      applyPeriodInputBlur(afterOutOfRange.draft, committed, "from", "1899-12-31", false),
+    ).toEqual({ draft: EMPTY_PERIOD_DRAFT, patch: null });
 
     const afterValidFrom = applyPeriodInputChange(
       EMPTY_PERIOD_DRAFT,
@@ -325,10 +330,16 @@ describe("PeriodPopover inverted period", () => {
     expect(afterPartialTo.patch).toBeNull();
     expect(afterPartialTo.draft).toEqual({ from: "2026-11-01", to: "0020-11-30" });
 
-    const afterToBlur = applyPeriodInputBlur(afterPartialTo.draft, "to");
-    expect(afterToBlur).toEqual({ from: "2026-11-01", to: null });
+    const afterToBlur = applyPeriodInputBlur(
+      afterPartialTo.draft,
+      committed,
+      "to",
+      "0020-11-30",
+      false,
+    );
+    expect(afterToBlur).toEqual({ draft: { from: "2026-11-01", to: null }, patch: null });
 
-    const afterValidTo = applyPeriodInputChange(afterToBlur, committed, "to", "2026-11-01");
+    const afterValidTo = applyPeriodInputChange(afterToBlur.draft, committed, "to", "2026-11-01");
     expect(afterValidTo.patch).toEqual({ from: "2026-11-01", to: "2026-11-01" });
     expect(afterValidTo.draft).toEqual(EMPTY_PERIOD_DRAFT);
   });
@@ -385,14 +396,20 @@ describe("PeriodPopover inverted period", () => {
     expect(editFromWhileToBad.patch).toBeNull();
     expect(editFromWhileToBad.draft).toEqual({ from: "2026-10-05", to: PERIOD_BAD_INPUT });
 
-    const afterBadToBlur = applyPeriodInputBlur(afterBadTo.draft, "to");
-    expect(afterBadToBlur).toEqual({ from: "2026-11-01", to: null });
-    expect(resolvePeriodDraft(toPeriodDraftState(key, afterBadToBlur), committed)).toEqual({
+    const afterBadToBlur = applyPeriodInputBlur(afterBadTo.draft, committed, "to", "", true);
+    expect(afterBadToBlur).toEqual({ draft: { from: "2026-11-01", to: null }, patch: null });
+    expect(resolvePeriodDraft(toPeriodDraftState(key, afterBadToBlur.draft), committed)).toEqual({
       from: "2026-11-01",
       to: "2026-10-31",
     });
 
-    const afterRealClearTo = applyPeriodInputChange(afterBadToBlur, committed, "to", "", false);
+    const afterRealClearTo = applyPeriodInputChange(
+      afterBadToBlur.draft,
+      committed,
+      "to",
+      "",
+      false,
+    );
     expect(afterRealClearTo.patch).toEqual({ from: "2026-11-01", to: null });
     expect(afterRealClearTo.draft).toEqual(EMPTY_PERIOD_DRAFT);
 
@@ -423,9 +440,9 @@ describe("PeriodPopover inverted period", () => {
       from: "2026-10-01",
       to: "",
     });
-    const singleBadToBlur = applyPeriodInputBlur(singleBadTo.draft, "to");
-    expect(singleBadToBlur).toEqual(EMPTY_PERIOD_DRAFT);
-    expect(resolvePeriodDraft(toPeriodDraftState(key, singleBadToBlur), committed)).toEqual({
+    const singleBadToBlur = applyPeriodInputBlur(singleBadTo.draft, committed, "to", "", true);
+    expect(singleBadToBlur).toEqual({ draft: EMPTY_PERIOD_DRAFT, patch: null });
+    expect(resolvePeriodDraft(toPeriodDraftState(key, singleBadToBlur.draft), committed)).toEqual({
       from: "2026-10-01",
       to: "2026-10-31",
     });
@@ -467,9 +484,17 @@ describe("PeriodPopover inverted period", () => {
     expect(editToWhileFromBad.patch).toBeNull();
     expect(editToWhileFromBad.draft).toEqual({ from: PERIOD_BAD_INPUT, to: "2026-11-15" });
 
-    const afterBadFromBlur = applyPeriodInputBlur(afterBadFrom.draft, "from");
-    expect(afterBadFromBlur).toEqual({ from: null, to: "2026-10-15" });
-    expect(resolvePeriodDraft(toPeriodDraftState(novKey, afterBadFromBlur), novCommitted)).toEqual({
+    const afterBadFromBlur = applyPeriodInputBlur(
+      afterBadFrom.draft,
+      novCommitted,
+      "from",
+      "",
+      true,
+    );
+    expect(afterBadFromBlur).toEqual({ draft: { from: null, to: "2026-10-15" }, patch: null });
+    expect(
+      resolvePeriodDraft(toPeriodDraftState(novKey, afterBadFromBlur.draft), novCommitted),
+    ).toEqual({
       from: "2026-10-31",
       to: "2026-10-15",
     });
@@ -493,7 +518,129 @@ describe("PeriodPopover inverted period", () => {
     );
     expect(singleBadFrom.patch).toBeNull();
     expect(singleBadFrom.draft).toEqual({ from: PERIOD_BAD_INPUT, to: null });
-    expect(applyPeriodInputBlur(singleBadFrom.draft, "from")).toEqual(EMPTY_PERIOD_DRAFT);
+    expect(applyPeriodInputBlur(singleBadFrom.draft, novCommitted, "from", "", true)).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: null,
+    });
+  });
+
+  test("commits cleared PERIOD_BAD_INPUT on blur or input when badInput is false and discards when badInput is true", () => {
+    const octCommitted: PeriodCommitted = { from: "2026-10-01", to: "2026-10-31" };
+    const afterFrom = applyPeriodInputChange(
+      EMPTY_PERIOD_DRAFT,
+      octCommitted,
+      "from",
+      "2026-11-01",
+    );
+    const badToWithOpposite = applyPeriodInputChange(afterFrom.draft, octCommitted, "to", "", true);
+
+    expect(applyPeriodInputBlur(badToWithOpposite.draft, octCommitted, "to", "", false)).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: { from: "2026-11-01", to: null },
+    });
+    expect(applyPeriodInputBlur(badToWithOpposite.draft, octCommitted, "to", "", true)).toEqual({
+      draft: { from: "2026-11-01", to: null },
+      patch: null,
+    });
+
+    const clearedByInput = applyPeriodClearedBadInput(
+      badToWithOpposite.draft,
+      octCommitted,
+      "to",
+      "",
+      false,
+    );
+    expect(clearedByInput).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: { from: "2026-11-01", to: null },
+    });
+    expect(
+      applyPeriodInputBlur(
+        clearedByInput?.draft ?? EMPTY_PERIOD_DRAFT,
+        octCommitted,
+        "to",
+        "",
+        false,
+      ),
+    ).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: null,
+    });
+    expect(
+      applyPeriodClearedBadInput(badToWithOpposite.draft, octCommitted, "to", "", true),
+    ).toBeNull();
+    expect(
+      applyPeriodClearedBadInput(badToWithOpposite.draft, octCommitted, "to", "2026-02-28", false),
+    ).toBeNull();
+    expect(
+      applyPeriodClearedBadInput(EMPTY_PERIOD_DRAFT, octCommitted, "to", "", false),
+    ).toBeNull();
+
+    const badToSingle = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, octCommitted, "to", "", true);
+    expect(applyPeriodInputBlur(badToSingle.draft, octCommitted, "to", "", false)).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: { from: "2026-10-01", to: null },
+    });
+    expect(applyPeriodInputBlur(badToSingle.draft, octCommitted, "to", "", true)).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: null,
+    });
+    expect(applyPeriodClearedBadInput(badToSingle.draft, octCommitted, "to", "", false)).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: { from: "2026-10-01", to: null },
+    });
+
+    const novCommitted: PeriodCommitted = { from: "2026-10-31", to: "2026-11-30" };
+    const afterTo = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, novCommitted, "to", "2026-10-15");
+    const badFromWithOpposite = applyPeriodInputChange(
+      afterTo.draft,
+      novCommitted,
+      "from",
+      "",
+      true,
+    );
+
+    expect(
+      applyPeriodInputBlur(badFromWithOpposite.draft, novCommitted, "from", "", false),
+    ).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: { from: null, to: "2026-10-15" },
+    });
+    expect(applyPeriodInputBlur(badFromWithOpposite.draft, novCommitted, "from", "", true)).toEqual(
+      {
+        draft: { from: null, to: "2026-10-15" },
+        patch: null,
+      },
+    );
+    expect(
+      applyPeriodClearedBadInput(badFromWithOpposite.draft, novCommitted, "from", "", false),
+    ).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: { from: null, to: "2026-10-15" },
+    });
+
+    const badFromSingle = applyPeriodInputChange(
+      EMPTY_PERIOD_DRAFT,
+      novCommitted,
+      "from",
+      "",
+      true,
+    );
+    expect(applyPeriodInputBlur(badFromSingle.draft, novCommitted, "from", "", false)).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: { from: null, to: "2026-11-30" },
+    });
+    expect(applyPeriodInputBlur(badFromSingle.draft, novCommitted, "from", "", true)).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: null,
+    });
+
+    const openToCommitted: PeriodCommitted = { from: "2026-10-01", to: null };
+    const badOpenTo = applyPeriodInputChange(EMPTY_PERIOD_DRAFT, openToCommitted, "to", "", true);
+    expect(applyPeriodInputBlur(badOpenTo.draft, openToCommitted, "to", "", false)).toEqual({
+      draft: EMPTY_PERIOD_DRAFT,
+      patch: null,
+    });
   });
 });
 
