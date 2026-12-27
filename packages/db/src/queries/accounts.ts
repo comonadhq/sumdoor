@@ -590,3 +590,39 @@ export async function updateAccount(
     return { account: updated, events: [event] };
   });
 }
+
+function ownAccount(spaceId: string, accountId: string): SQL {
+  return combineAnd([
+    eq(accounts.spaceId, assertUuid(spaceId, "invalid_space_id", "spaceId")),
+    eq(accounts.id, assertUuid(accountId, "invalid_account_id", "accountId")),
+  ]);
+}
+
+/** Writes the current balance of one Account in its own currency; null where no figure is known (I7). */
+export async function setAccountCurrentBalance(
+  tx: Db,
+  spaceId: string,
+  accountId: string,
+  currentMinor: number | null,
+): Promise<void> {
+  await tx.update(accounts).set({ currentMinor }).where(ownAccount(spaceId, accountId));
+}
+
+/** Starts the complete history of one Account at a date, unless the stored start is that date or earlier. */
+export async function moveAccountHistoryEarlier(
+  tx: Db,
+  spaceId: string,
+  accountId: string,
+  date: string,
+): Promise<void> {
+  const validDate = assertNullableCalendarDate(date, "invalid_input", "date");
+  await tx
+    .update(accounts)
+    .set({ historyCompleteFrom: validDate })
+    .where(
+      combineAnd([
+        ownAccount(spaceId, accountId),
+        sql`(${accounts.historyCompleteFrom} is null or ${accounts.historyCompleteFrom} > ${validDate})`,
+      ]),
+    );
+}

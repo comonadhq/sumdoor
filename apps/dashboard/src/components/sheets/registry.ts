@@ -1,0 +1,44 @@
+import dynamic from "next/dynamic";
+import type { ComponentType } from "react";
+
+import { ACCOUNT_CREATE_SHEET, ACCOUNT_SHEET } from "../../lib/search-params/accounts";
+import { AddDataSheetContent } from "../add-data/sheet";
+import { SheetLoading } from "./sheet-loading";
+
+export interface SheetProps {
+  readonly id: string | null;
+}
+
+export interface SheetRegistration {
+  readonly id: string;
+  readonly block: string;
+  readonly component: ComponentType<SheetProps>;
+}
+
+// Source: DS-163 (append-only, one section per lane, one row per ?sheet= value).
+export const SHEETS: readonly SheetRegistration[] = [
+  /* lane: spine */
+  { id: "add-data", block: "B06", component: AddDataSheetContent },
+  /* lane: A */
+  {
+    id: ACCOUNT_SHEET,
+    block: "B08",
+    component: dynamic(
+      () => import("../accounts/account-sheet").then(({ AccountSheet }) => AccountSheet),
+      { ssr: false, loading: SheetLoading },
+    ),
+  },
+  {
+    id: ACCOUNT_CREATE_SHEET,
+    block: "B08",
+    component: dynamic(
+      () =>
+        import("../accounts/create-account-sheet").then(
+          ({ CreateAccountSheet }) => CreateAccountSheet,
+        ),
+      { ssr: false, loading: SheetLoading },
+    ),
+  },
+  /* lane: B */
+  /* lane: C */
+];

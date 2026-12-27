@@ -11,6 +11,7 @@ import type {
   FormattedCurrencyOption,
 } from "../../lib/onboarding/country-suggestions";
 import type { OnboardingStep } from "../../lib/search-params/onboarding";
+import { useRouterRefresh } from "../../trpc/client";
 import { BaseCurrencyStep } from "./steps/base-currency";
 import { HomeCountryStep } from "./steps/home-country";
 
@@ -35,6 +36,7 @@ export function OnboardingFlow({
 }) {
   const t = useTranslations("onboarding");
   const router = useRouter();
+  const refresh = useRouterRefresh();
   const { step, setStep, safeNext } = useOnboardingStep(initialStep);
   const [chosenCountry, setChosenCountry] = useState<string | null>(initialCountry);
   const [chosenLocale, setChosenLocale] = useState<string | null>(initialLocale);
@@ -82,7 +84,7 @@ export function OnboardingFlow({
             onBack={() => void setStep("home_country")}
             onComplete={() => {
               router.replace(safeNext ?? "/");
-              router.refresh();
+              refresh.request();
             }}
           />
         )}

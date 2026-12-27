@@ -1,0 +1,6 @@
+{
+  "amount": {
+    "signed": "{sign, select, minus {minus {amount}} other {{amount}}}"
+  },
+  "loading": "Loading"
+}

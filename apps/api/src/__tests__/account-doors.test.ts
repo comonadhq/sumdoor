@@ -25,7 +25,7 @@ import {
   type Person,
   refusalOf,
 } from "./four-doors";
-import { asServiceRole, contextFor, openDatabase, userPrincipal } from "./harness";
+import { asServiceRole, contextFor, openDatabase, recordTriggers, userPrincipal } from "./harness";
 
 const database = openDatabase();
 const NO_BALANCE = { state: "not_available", reason: "no_balance" };
@@ -420,7 +420,9 @@ describe("accounts.update", () => {
       });
     await database.transaction(async (tx) => {
       await tx.execute(sql`set local role sumdoor_service`);
-      expect(await changeAccount(tx, who.spaceId, id, { name: "Held" })).toMatchObject({
+      expect(
+        await changeAccount(tx, who.spaceId, id, { name: "Held" }, recordTriggers().hooks),
+      ).toMatchObject({
         ok: true,
         account: { id, name: "Held" },
       });
@@ -575,7 +577,7 @@ describe("the inverse of an update", () => {
       const stale = { ...target(id), before: { name: "Before" }, after: { name: "After" } };
       await database.transaction(async (tx) => {
         await tx.execute(sql`set local role sumdoor_service`);
-        expect(await revert(tx, who.spaceId, stale)).toEqual({
+        expect(await revert(tx, who.spaceId, stale, recordTriggers().hooks)).toEqual({
           ok: false,
           refusal: { code: "CONFLICT", reason: "undo_stale" },
         });

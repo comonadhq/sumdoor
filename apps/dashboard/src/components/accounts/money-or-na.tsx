@@ -1,0 +1,66 @@
+"use client";
+
+import { Amount, formatAmount } from "@sumdoor/ui/components/amount";
+import { buttonVariants } from "@sumdoor/ui/components/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/popover";
+import { StatusChip } from "@sumdoor/ui/components/status-chip";
+import { cn, focusRing } from "@sumdoor/ui/lib/utils";
+import { useTranslations } from "next-intl";
+
+import type { Figure } from "./door-types";
+import type { MoneyFormat } from "./use-money-format";
+
+export function balanceDigitsAfterUnits(figure: Figure, format: MoneyFormat): number {
+  if (figure.state !== "ready") return 0;
+  const { amountMinor, currency } = figure.data;
+  return formatAmount({ amountMinor, currency: format.currencyOf(currency), locale: format.locale })
+    .trailingDigits;
+}
+
+export function MoneyOrNa({
+  figure,
+  reason,
+  format,
+  tone = "soft",
+  trailingDigits,
+}: {
+  readonly figure: Figure;
+  readonly reason: string;
+  readonly format: MoneyFormat;
+  readonly tone?: "soft" | "quiet";
+  readonly trailingDigits?: number;
+}) {
+  const t = useTranslations();
+
+  if (figure.state === "ready") {
+    const { amountMinor, currency } = figure.data;
+    return (
+      <Amount
+        amountMinor={amountMinor}
+        currency={format.currencyOf(currency)}
+        locale={format.locale}
+        sign={amountMinor < 0 ? "exceptZero" : "never"}
+        signedLabel={({ amount, sign }) =>
+          t("ui.amount.signed", { amount, sign: sign === "minus" ? "minus" : "none" })
+        }
+        trailingDigits={trailingDigits}
+        className="text-foreground"
+      />
+    );
+  }
+
+  return (
+    <Popover modal={false}>
+      <PopoverTrigger className={cn(buttonVariants({ variant: "ghost", size: "chip" }), "p-0")}>
+        <StatusChip word={t("status.notAvailable")} variant="neutral" tone={tone} />
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label={t("status.notAvailable")}
+        collisionPadding={16}
+        className={cn("max-w-(--available-width) text-sm", focusRing)}
+      >
+        {reason}
+      </PopoverContent>
+    </Popover>
+  );
+}

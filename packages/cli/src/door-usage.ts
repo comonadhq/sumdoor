@@ -2,7 +2,8 @@ export type DoorFlag = Readonly<{
   readonly field: string;
   readonly flag: string;
   readonly description: string;
-  readonly takes: "text" | "boolean" | "text_or_null";
+  readonly takes: "text" | "boolean" | "text_or_null" | "integer";
+  readonly within?: string;
 }>;
 
 export type DoorUsage = Readonly<{
@@ -81,6 +82,58 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
           description: "Whether the Account is in use",
           takes: "boolean",
         },
+      ],
+    },
+  ],
+  [
+    "accounts.kinds",
+    { description: "List the kinds an Account can be, with their names", flags: [] },
+  ],
+  [
+    "accounts.balances",
+    {
+      description: "Read the balance of each enabled Account at the end of a day",
+      flags: [text("date", "date", "Day to read, YYYY-MM-DD; today when left out")],
+    },
+  ],
+  [
+    "accounts.history",
+    {
+      description: "Read the Daily balances of one Account over a range of days",
+      flags: [
+        ACCOUNT_ID,
+        text("from", "from", "First day, YYYY-MM-DD; one year before the last when left out"),
+        text("to", "to", "Last day, YYYY-MM-DD; today when left out"),
+      ],
+    },
+  ],
+  [
+    "accounts.valuations",
+    { description: "List the Valuations of one Account, latest first", flags: [ACCOUNT_ID] },
+  ],
+  [
+    "accounts.setValuation",
+    {
+      description: "State the balance of one Account at the end of a day",
+      flags: [
+        ACCOUNT_ID,
+        text("date", "date", "Day of the Valuation, YYYY-MM-DD"),
+        {
+          field: "amountMinor",
+          flag: "amount-minor",
+          description: "Balance in minor units of the Account currency; an amount owed is positive",
+          takes: "integer",
+          within: "value",
+        },
+        {
+          field: "currency",
+          flag: "currency",
+          description: "Currency of the Account",
+          takes: "text",
+          within: "value",
+        },
+        text("kind", "kind", "current_anchor, opening_anchor or reconciliation"),
+        text("note", "note", "Note to keep with the Valuation"),
       ],
     },
   ],

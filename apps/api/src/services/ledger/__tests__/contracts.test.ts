@@ -6,6 +6,7 @@ import { accounts, transactions } from "@sumdoor/db/schema";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "@sumdoor/db/test/roles";
 import { eq } from "drizzle-orm";
 
+import { recordTriggers } from "../../../__tests__/harness";
 import {
   ACCOUNT_CREATE,
   type AccountWritten,
@@ -17,6 +18,7 @@ import {
 import { accountCount, linkCandidates } from "../read-contracts";
 import { readWallets, revertWalletChange, upsertWallet, type WalletWritten } from "../wallets";
 
+const { hooks } = recordTriggers();
 const UNDO_STALE = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 const undosOf = (written: AccountWritten | WalletWritten) =>
   written.ok ? written.events.map(({ undo }) => undo) : written.refusal;
@@ -55,7 +57,7 @@ describe("accountCount", () => {
       const before = await accountCount(tx, spaceId);
       const { id } = await openAccount(tx, spaceId, "Counted");
       expect(await accountCount(tx, spaceId)).toBe(before + 1);
-      await changeAccount(tx, spaceId, id, { enabled: false });
+      await changeAccount(tx, spaceId, id, { enabled: false }, hooks);
       expect(await accountCount(tx, spaceId)).toBe(before + 1);
     });
   });
@@ -170,12 +172,18 @@ describe("the inverse of an update, run as the caller", () => {
   test("restores the name and enabled that the undo holds", async () => {
     await runAs("authenticated", async (tx, spaceId) => {
       const account = await openAccount(tx, spaceId, "Before");
-      const changed = await changeAccount(tx, spaceId, account.id, {
-        name: "After",
-        enabled: false,
-      });
+      const changed = await changeAccount(
+        tx,
+        spaceId,
+        account.id,
+        {
+          name: "After",
+          enabled: false,
+        },
+        hooks,
+      );
       if (!changed.ok) throw new Error("the change was refused");
-      const reverted = await revertAccountChange(tx, spaceId, changed.events[0]?.undo);
+      const reverted = await revertAccountChange(tx, spaceId, changed.events[0]?.undo, hooks);
       expect(undosOf(reverted)).toEqual([null]);
       expect(await readAccount(tx, spaceId, account.id)).toEqual(account);
     });
@@ -186,10 +194,10 @@ describe("the inverse of an update, run as the caller", () => {
       const saved = await upsertWallet(tx, spaceId, { name: "Left" });
       if (!saved.ok) throw new Error("the Wallet was refused");
       const account = await openAccount(tx, spaceId, "Moved", saved.wallet.id);
-      const changed = await changeAccount(tx, spaceId, account.id, { walletId: null });
+      const changed = await changeAccount(tx, spaceId, account.id, { walletId: null }, hooks);
       if (!changed.ok) throw new Error("the change was refused");
       expect(changed.account.walletId).toBeNull();
-      const reverted = await revertAccountChange(tx, spaceId, changed.events[0]?.undo);
+      const reverted = await revertAccountChange(tx, spaceId, changed.events[0]?.undo, hooks);
       expect(undosOf(reverted)).toEqual([null]);
       expect(await readAccount(tx, spaceId, account.id)).toEqual(account);
     });
@@ -198,10 +206,16 @@ describe("the inverse of an update, run as the caller", () => {
   test("[control:B08-S1-UNDO] changes nothing once a row names the Account whose classification it would move", async () => {
     await runAs("authenticated", async (tx, spaceId) => {
       const account = await openAccount(tx, spaceId, "Classified");
-      const changed = await changeAccount(tx, spaceId, account.id, {
-        name: "Renamed",
-        classification: "liability",
-      });
+      const changed = await changeAccount(
+        tx,
+        spaceId,
+        account.id,
+        {
+          name: "Renamed",
+          classification: "liability",
+        },
+        hooks,
+      );
       if (!changed.ok) throw new Error("the change was refused");
       await tx.insert(transactions).values({
         spaceId,
@@ -211,7 +225,7 @@ describe("the inverse of an update, run as the caller", () => {
         currency: "GBP",
         status: "posted",
       });
-      expect(await revertAccountChange(tx, spaceId, changed.events[0]?.undo)).toEqual({
+      expect(await revertAccountChange(tx, spaceId, changed.events[0]?.undo, hooks)).toEqual({
         ok: false,
         refusal: { code: "CONFLICT", reason: "account_has_rows" },
       });
@@ -237,11 +251,13 @@ describe("the inverse of an update, run as the caller", () => {
   test("[control:B08-S1-UNDO-STALE] refuses the undo of an Account whose field changed again, and keeps the later value", async () => {
     await runAs("authenticated", async (tx, spaceId) => {
       const { id } = await openAccount(tx, spaceId, "A");
-      const first = await changeAccount(tx, spaceId, id, { name: "B", enabled: false });
+      const first = await changeAccount(tx, spaceId, id, { name: "B", enabled: false }, hooks);
       if (!first.ok) throw new Error("the first change was refused");
-      const second = await changeAccount(tx, spaceId, id, { name: "C" });
+      const second = await changeAccount(tx, spaceId, id, { name: "C" }, hooks);
       if (!second.ok) throw new Error("the second change was refused");
-      expect(await revertAccountChange(tx, spaceId, first.events[0]?.undo)).toEqual(UNDO_STALE);
+      expect(await revertAccountChange(tx, spaceId, first.events[0]?.undo, hooks)).toEqual(
+        UNDO_STALE,
+      );
       expect(await readAccount(tx, spaceId, id)).toEqual(second.account);
     });
   });
@@ -252,13 +268,15 @@ describe("the inverse of an update, run as the caller", () => {
       const move = async (name: string) => {
         const saved = await upsertWallet(tx, spaceId, { name });
         if (!saved.ok) throw new Error("the Wallet was refused");
-        const moved = await changeAccount(tx, spaceId, id, { walletId: saved.wallet.id });
+        const moved = await changeAccount(tx, spaceId, id, { walletId: saved.wallet.id }, hooks);
         if (!moved.ok) throw new Error("the move was refused");
         return moved;
       };
       const first = await move("B");
       const second = await move("C");
-      expect(await revertAccountChange(tx, spaceId, first.events[0]?.undo)).toEqual(UNDO_STALE);
+      expect(await revertAccountChange(tx, spaceId, first.events[0]?.undo, hooks)).toEqual(
+        UNDO_STALE,
+      );
       expect(await readAccount(tx, spaceId, id)).toEqual(second.account);
     });
   });

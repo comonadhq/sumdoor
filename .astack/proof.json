@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "Part of #570. Serialize the FX history and daily writes across inline and Trigger runs.",
-  "base": "0746459fa11ad4c19ac968d61d5e116ac7181726",
+  "base": "6a3652852b3dd5f494a68cd49180b2e6dcc57b1b",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -40,6 +40,11 @@
     },
     {
       "path": "apps/api/src/services/jobs/session-lock.test.ts",
+      "obligation": "FX-570-SERIALIZE",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
       "obligation": "FX-570-SERIALIZE",
       "modelRefs": ["WholeHistoryHasNoGap"]
     },

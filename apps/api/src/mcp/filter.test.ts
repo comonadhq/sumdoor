@@ -242,10 +242,15 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(await listFor(allKey)).toEqual(["profile_get", "profile_options", "profile_update"]);
     expect(await listFor(disabledUpdateKey)).toEqual(["profile_get", "profile_options"]);
     expect(await listFor(ownerJwt)).toEqual([
+      "accounts_balances",
       "accounts_create_manual",
       "accounts_get",
+      "accounts_history",
+      "accounts_kinds",
       "accounts_list",
+      "accounts_set_valuation",
       "accounts_update",
+      "accounts_valuations",
       "categories_create",
       "categories_delete",
       "categories_list",

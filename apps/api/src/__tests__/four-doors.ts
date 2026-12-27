@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { CONFIRM_TOKEN_HEADER } from "../api/confirm";
+import { PATH_PARAM } from "../api/meta";
 import { buildRegistry, type Door, toolNameOf } from "../api/registry";
 import { createApp } from "../app";
 import type { LadderRouter } from "../trpc/init";
@@ -168,24 +169,25 @@ export async function openFourDoors(
 
   async function onRest(call: Call): Promise<Answer> {
     const { rest } = doorOf(call.procedure);
-    const { id, ...others } = call.input ?? {};
-    const isAddressed = rest.path.includes("{id}");
+    const body: Record<string, unknown> = { ...call.input };
+    const path = rest.path.replace(PATH_PARAM, (_match, field: string) => {
+      const value = String(body[field]);
+      delete body[field];
+      return encodeURIComponent(value);
+    });
     const query =
-      rest.method === "GET" && !isAddressed
+      rest.method === "GET"
         ? new URLSearchParams(
-            Object.entries(others).map(([field, value]): [string, string] => [
-              field,
-              String(value),
-            ]),
+            Object.entries(body).map(([field, value]): [string, string] => [field, String(value)]),
           ).toString()
         : "";
-    const res = await app.request(`/v1${rest.path.replace("{id}", String(id))}?${query}`, {
+    const res = await app.request(`/v1${path}${query === "" ? "" : `?${query}`}`, {
       method: rest.method,
       headers: {
         ...headersOf(call),
         ...(call.confirmToken === undefined ? {} : { [CONFIRM_TOKEN_HEADER]: call.confirmToken }),
       },
-      body: rest.method === "GET" ? null : JSON.stringify(isAddressed ? others : call.input),
+      body: rest.method === "GET" ? null : JSON.stringify(body),
     });
     const text = await res.text();
     if (res.ok) return { ok: true, data: JSON.parse(text) };

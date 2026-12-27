@@ -92,6 +92,7 @@ function readStringOpt(opts: Record<string, unknown>, key: string): string | und
 function optionsOf({ flag, description, takes }: DoorFlag): readonly Option[] {
   switch (takes) {
     case "text":
+    case "integer":
       return [new Option(`--${flag} <value>`, description)];
     case "boolean":
       return [new Option(`--${flag} <value>`, description).choices(["true", "false"])];
@@ -107,17 +108,49 @@ function optionsOf({ flag, description, takes }: DoorFlag): readonly Option[] {
   }
 }
 
+const INTEGER = /^-?\d+$/;
+
+function flagValue({ flag, takes }: DoorFlag, value: unknown): unknown {
+  if (value === false) return null;
+  if (takes === "boolean") return value === "true";
+  if (takes !== "integer") return value;
+  const integer = Number(value);
+  if (!INTEGER.test(String(value)) || !Number.isSafeInteger(integer)) {
+    throw new CliError(EXIT_CODES.USAGE, `--${flag} takes a whole number`);
+  }
+  return integer;
+}
+
 function flagInput(
   flags: readonly DoorFlag[],
   opts: Record<string, unknown>,
+  fromStdin: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
-  const input: Record<string, unknown> = {};
-  for (const { field, takes } of flags) {
-    const value = opts[field];
+  const input: Record<string, unknown> = { ...fromStdin };
+  for (const flag of flags) {
+    const value = opts[flag.field];
     if (value === undefined) continue;
-    input[field] = value === false ? null : takes === "boolean" ? value === "true" : value;
+    if (flag.within === undefined) {
+      input[flag.field] = flagValue(flag, value);
+      continue;
+    }
+    const group = input[flag.within];
+    input[flag.within] = {
+      ...(isRecord(group) ? group : {}),
+      [flag.field]: flagValue(flag, value),
+    };
   }
   return input;
+}
+
+function queryOf(fields: Readonly<Record<string, unknown>>): string {
+  const query = new URLSearchParams();
+  for (const [field, value] of Object.entries(fields)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      query.append(field, typeof item === "string" ? item : JSON.stringify(item));
+    }
+  }
+  return query.size === 0 ? "" : `?${query}`;
 }
 
 const PATH_FIELD = /\{([^}]+)\}/g;
@@ -132,12 +165,8 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
     }
     return encodeURIComponent(value);
   });
+  if (door.method === "GET") return { path: `${path}${queryOf(body)}` };
   const isBare = Object.keys(body).length === 0;
-  if (door.method === "GET") {
-    const query = new URLSearchParams();
-    for (const [field, value] of Object.entries(body)) query.append(field, String(value));
-    return { path: isBare ? path : `${path}?${query}` };
-  }
   if (isBare && door.method === "DELETE") return { path };
   if (isBare) {
     throw new CliError(
@@ -532,7 +561,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       await trackCommand(door.command, async (onCommandEvent) => {
         const globals = readGlobalOptions(cmd);
         const fromStdin = globals.stdin === true ? await readStdinObject() : {};
-        const request = doorRequest(door, { ...fromStdin, ...flagInput(usage.flags, localOpts) });
+        const request = doorRequest(door, flagInput(usage.flags, localOpts, fromStdin));
         const staysOffline =
           globals.dryRun === true && door.method !== "GET" && door.confirm !== true;
         const { token, apiUrl } = staysOffline

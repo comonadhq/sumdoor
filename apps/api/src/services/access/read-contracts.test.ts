@@ -14,7 +14,7 @@ import {
 } from "../../__tests__/harness";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../../api/roles";
-import { baseCurrency, timeZone } from "./read-contracts";
+import { baseCurrency, homeCountry, timeZone } from "./read-contracts";
 
 class RolledBack extends Error {}
 
@@ -105,5 +105,16 @@ describe("baseCurrency", () => {
       await asUser(newcomer, (db) => baseCurrency(db, newcomer.spaceId)),
       await asUser(traveller, (db) => baseCurrency(db, owner.spaceId)),
     ]).toEqual([null, null]);
+  });
+});
+
+describe("homeCountry", () => {
+  test("answers the home country of the Space, null before onboarding, and null for another User's Space", async () => {
+    expect([
+      await asUser(owner, (db) => homeCountry(db, owner.spaceId)),
+      await asService(database, "read only", (db) => homeCountry(db, owner.spaceId)),
+      await asUser(newcomer, (db) => homeCountry(db, newcomer.spaceId)),
+      await asUser(newcomer, (db) => homeCountry(db, owner.spaceId)),
+    ]).toEqual(["GB", "GB", null, null]);
   });
 });

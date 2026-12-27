@@ -54,10 +54,6 @@
   "placeholder": {
     "landsIn": "Lands in {block}."
   },
-  "sheets": {
-    "quickSheetBody": "Sheet context stays in the URL under ?sheet=.",
-    "quickSheetTitle": "Quick sheet"
-  },
   "userMenu": {
     "signedInAs": "Signed in as {email}"
   }

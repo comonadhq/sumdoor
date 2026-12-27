@@ -8,6 +8,8 @@ import { recomputeBaseTask } from "./ledger/recompute-base";
 import { recomputeBaseAccountTask } from "./ledger/recompute-base-account";
 import { retrySnapshotsTask } from "./ledger/retry-snapshots";
 import { retrySnapshotsSpaceTask } from "./ledger/retry-snapshots-space";
+import { snapshotBalancesTask } from "./ledger/snapshot-balances";
+import { snapshotBalancesDailyTask } from "./ledger/snapshot-balances-daily";
 
 test("[control:FX-570-TRIGGER] Trigger registers one fx.daily slot alongside the shared db limit", async () => {
   const register = spyOn(resourceCatalog, "registerTaskMetadata");
@@ -28,6 +30,8 @@ test("[control:FX-570-TRIGGER] Trigger registers one fx.daily slot alongside the
 test("each registered task id has one Trigger task that carries it (ADR 0005 D1)", () => {
   const tasks = [
     fxDailyTask,
+    snapshotBalancesTask,
+    snapshotBalancesDailyTask,
     retrySnapshotsTask,
     retrySnapshotsSpaceTask,
     recomputeBaseTask,

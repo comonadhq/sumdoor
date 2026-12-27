@@ -96,6 +96,16 @@ describe("apps/api/src/services/ledger/events.ts", () => {
         type: "transaction_updated",
         includeCorrelationIdInKey: true,
       },
+      {
+        event: "valuation.anchored",
+        type: "valuation_anchored",
+        includeCorrelationIdInKey: true,
+      },
+      {
+        event: "balance.snapshotted",
+        type: "balances_snapshotted",
+        includeCorrelationIdInKey: true,
+      },
     ] as const;
 
     expect(LEDGER_LANE_A_EVENT_REGISTRATIONS.map((entry) => entry.event)).toEqual(

@@ -4,6 +4,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "zod";
 
 import type { Aal, SpacePrincipal } from "../api/resolve-principal";
+import type { WriteHooks } from "../services/ledger/snapshot-trigger";
 import type { Context, Transaction } from "../trpc/context";
 
 // Source: docs/DEPLOYMENT.md §5.5.
@@ -63,6 +64,28 @@ export async function withPinnedDay<T>(day: string, run: () => Promise<T>): Prom
     if (before === undefined) delete process.env.SUMDOOR_TODAY;
     else process.env.SUMDOOR_TODAY = before;
   }
+}
+
+type Triggered = {
+  readonly id: string;
+  readonly payload: unknown;
+  readonly idempotencyKey: string | undefined;
+};
+
+export function recordTriggers(): {
+  readonly hooks: WriteHooks;
+  readonly triggered: readonly Triggered[];
+} {
+  const triggered: Triggered[] = [];
+  return {
+    triggered,
+    hooks: {
+      requestId: "test-request",
+      triggerAfterCommit: (id, payload, options) => {
+        triggered.push({ id, payload, idempotencyKey: options?.idempotencyKey });
+      },
+    },
+  };
 }
 
 export async function fullNameOf(database: Database, userId: string): Promise<unknown> {
