@@ -602,6 +602,7 @@ export function createTestDom() {
     ["document", doc],
     ["HTMLElement", DomNode],
     ["HTMLInputElement", DomNode],
+    ["HTMLLabelElement", DomNode],
     ["HTMLIFrameElement", FakeIFrameElement],
     ["HTMLFieldSetElement", FakeFieldSetElement],
     ["HTMLSlotElement", FakeSlotElement],
@@ -613,6 +614,16 @@ export function createTestDom() {
     ["getComputedStyle", win.getComputedStyle],
     ["requestAnimationFrame", win.requestAnimationFrame],
     ["cancelAnimationFrame", win.cancelAnimationFrame],
+    [
+      "MutationObserver",
+      class {
+        observe() {}
+        disconnect() {}
+        takeRecords() {
+          return [];
+        }
+      },
+    ],
     [
       "ResizeObserver",
       class {

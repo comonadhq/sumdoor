@@ -99,6 +99,18 @@ describe("Confirm tokens (ADR 0006 D6, ADR 0011 D5) [control:MCP-confirm]", () =
     ).toBe("CONFIRM_REQUIRED");
   });
 
+  test("an unconditional Door cannot skip confirmation through a conditional check", async () => {
+    const confirmation = openConfirmation({
+      procedure: PROCEDURE,
+      principal: OWNER_KEY,
+      encryptionKey: KEY,
+      input: {},
+      token: null,
+    });
+    await expect(confirmation.confirmWhen(null)).rejects.toThrow("unconditional");
+    expect(confirmation.requireSettled).toThrow(PROCEDURE);
+  });
+
   test("the token leaves the input, whatever the input is", () => {
     expect(splitConfirmToken({ id: "1", confirmToken: "t" })).toEqual({
       token: "t",
