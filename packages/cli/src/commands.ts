@@ -5,7 +5,7 @@ export type CliCommandEntry = Readonly<{
   readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   readonly path: string;
   readonly scope: string;
-  readonly confirm?: boolean;
+  readonly confirm?: boolean | "conditional";
 }>;
 
 export const CLI_COMMANDS = [
@@ -23,6 +23,7 @@ export const CLI_COMMANDS = [
     method: "PATCH",
     path: "/profile",
     scope: "profile.write",
+    confirm: "conditional",
   },
   {
     operationId: "profile.options",
@@ -122,6 +123,20 @@ export const CLI_COMMANDS = [
     command: "tx list",
     method: "GET",
     path: "/transactions",
+    scope: "transactions.read",
+  },
+  {
+    operationId: "transactions.search",
+    command: "tx search",
+    method: "GET",
+    path: "/transactions/search",
+    scope: "transactions.read",
+  },
+  {
+    operationId: "tags.list",
+    command: "tags list",
+    method: "GET",
+    path: "/tags",
     scope: "transactions.read",
   },
 

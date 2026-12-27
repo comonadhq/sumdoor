@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "change": "S0 require an audit call on each normal path through a Space mutation Door",
-  "base": "88e28c4916adf2470cbcc7b0d30ea7bda359bd7f",
+  "change": "S0 require an audit call on each path that can commit a Space mutation",
+  "base": "eef20b677997b8b483c4f4b864d5cf3057d69a25",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -194,6 +194,7 @@
       }
     ],
     "omitted": [
+      "The gate separates a read-only dry run at the start of a Door from the mutation paths in the model. Tests reject a write before or within the preview.",
       "The tests cover parser errors, wrapped keys, local factories, getters, defaults, choices and assignments to names and properties.",
       "The tests cover function scope, loop targets, local declarations and the paths of ES module and CommonJS imports.",
       "The tests distinguish returned and awaited promises from detached calls in branches and sequences. They also cover generators and caught errors.",

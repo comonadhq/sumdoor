@@ -102,7 +102,7 @@ export function BaseCurrencyStep({
             ))}
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">{t("baseCurrency.lockNotice")}</p>
+        <p className="text-xs text-muted-foreground">{t("baseCurrency.changeLater")}</p>
       </div>
 
       {errorMessage !== null ? (

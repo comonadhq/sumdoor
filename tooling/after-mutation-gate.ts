@@ -433,7 +433,47 @@ interface Jumps {
   readonly onContinue: Outcome;
 }
 
-function handlerOutcome(body: Node, records: (node: Node, returned?: boolean) => boolean): Outcome {
+function isContextRead(node: Node): boolean {
+  if (node.type === "Identifier") return node.name === "ctx";
+  return node.type === "MemberExpression" && !node.computed && isContextRead(node.object);
+}
+
+function isReadOnlyPreview(handler: Node, guard: Node | undefined): boolean {
+  if (!isFunction(handler) || handler.params.length !== 1) return false;
+  const param = handler.params[0];
+  if (param?.type !== "ObjectPattern" || param.properties.length !== 1) return false;
+  const ctx = param.properties[0];
+  if (
+    ctx?.type !== "Property" ||
+    !ctx.shorthand ||
+    ctx.value.type !== "Identifier" ||
+    ctx.value.name !== "ctx"
+  )
+    return false;
+
+  if (guard?.type !== "IfStatement" || guard.alternate) return false;
+  const { test, consequent } = guard;
+  if (
+    test.type !== "MemberExpression" ||
+    test.object.type !== "Identifier" ||
+    test.object.name !== "ctx" ||
+    staticName(test.property, test.computed) !== "dryRun"
+  )
+    return false;
+  if (consequent.type !== "ReturnStatement" || consequent.argument?.type !== "ObjectExpression")
+    return false;
+  return consequent.argument.properties.every((property) =>
+    property.type === "SpreadElement"
+      ? isContextRead(property.argument)
+      : !property.computed && (property.value.type === "Literal" || isContextRead(property.value)),
+  );
+}
+
+function handlerOutcome(
+  body: Node,
+  records: (node: Node, returned?: boolean) => boolean,
+  door?: Node,
+): Outcome {
   function sequence(statements: readonly Node[], next: Outcome, jumps: Jumps) {
     return statements.reduceRight<Outcome>(
       (rest, statement) => outcome(statement, rest, jumps),
@@ -505,7 +545,8 @@ function handlerOutcome(body: Node, records: (node: Node, returned?: boolean) =>
   }
 
   if (body.type !== "BlockStatement") return records(body, true) ? "recorded" : "missing";
-  return outcome(body, "next", { onBreak: "missing", onContinue: "missing" });
+  const statements = door && isReadOnlyPreview(door, body.body[0]) ? body.body.slice(1) : body.body;
+  return sequence(statements, "next", { onBreak: "missing", onContinue: "missing" });
 }
 
 export function inspectMutations(file: string, source: string): MutationInspection {
@@ -546,8 +587,10 @@ export function inspectMutations(file: string, source: string): MutationInspecti
     const body = functionBody(node);
     if (!body || seen.has(node)) return false;
     const active = new Set(seen).add(node);
-    const result = handlerOutcome(body, (child, returned) =>
-      records(child, active, observed && returned),
+    const result = handlerOutcome(
+      body,
+      (child, returned) => records(child, active, observed && returned),
+      seen.size === 0 ? node : undefined,
     );
     return result === "recorded" || result === "throw";
   }

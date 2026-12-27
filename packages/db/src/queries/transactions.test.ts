@@ -656,6 +656,124 @@ describe("packages/db/src/queries/transactions.ts", () => {
     });
   });
 
+  test("[control:B09-S2-SYNTHETIC-FILTER] filters by synthetic boolean with cross-Space isolation under BYPASSRLS beside a positive control", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const ownerAcc = await seedWalletAndAccount(tx, personas.owner.spaceId, "Synth Owner", "GBP");
+      const otherAcc = await seedWalletAndAccount(tx, personas.other.spaceId, "Synth Other", "GBP");
+      const token = `SYNTHTOKEN${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+      const [ownerSynthId, ownerRealId, otherSynthId, otherRealId] = [
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+      ];
+
+      await tx.insert(transactions).values([
+        {
+          id: ownerSynthId,
+          spaceId: personas.owner.spaceId,
+          accountId: ownerAcc.accountId,
+          bookedDate: "2024-02-10",
+          amountMinor: -400,
+          currency: "GBP",
+          status: "posted",
+          kind: "adjustment",
+          flowType: "uncategorised",
+          rawDescription: `OWNER SYNTHETIC ${token}`,
+          synthetic: true,
+          manual: true,
+        },
+        {
+          id: ownerRealId,
+          spaceId: personas.owner.spaceId,
+          accountId: ownerAcc.accountId,
+          bookedDate: "2024-02-09",
+          amountMinor: -500,
+          currency: "GBP",
+          status: "posted",
+          kind: "standard",
+          flowType: "uncategorised",
+          rawDescription: `OWNER REAL ${token}`,
+          synthetic: false,
+          manual: true,
+        },
+        {
+          id: otherSynthId,
+          spaceId: personas.other.spaceId,
+          accountId: otherAcc.accountId,
+          bookedDate: "2024-02-10",
+          amountMinor: -600,
+          currency: "GBP",
+          status: "posted",
+          kind: "adjustment",
+          flowType: "uncategorised",
+          rawDescription: `OTHER SYNTHETIC ${token}`,
+          synthetic: true,
+          manual: true,
+        },
+        {
+          id: otherRealId,
+          spaceId: personas.other.spaceId,
+          accountId: otherAcc.accountId,
+          bookedDate: "2024-02-09",
+          amountMinor: -700,
+          currency: "GBP",
+          status: "posted",
+          kind: "standard",
+          flowType: "uncategorised",
+          rawDescription: `OTHER REAL ${token}`,
+          synthetic: false,
+          manual: true,
+        },
+      ]);
+
+      const ownerOnlySynth = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { synthetic: true },
+        limit: 200,
+      });
+      expect(ownerOnlySynth.items.some((r) => r.id === ownerSynthId)).toBe(true);
+      expect(ownerOnlySynth.items.some((r) => r.id === ownerRealId)).toBe(false);
+      expect(ownerOnlySynth.items.some((r) => r.id === otherSynthId)).toBe(false);
+      expect(
+        ownerOnlySynth.items.every((r) => r.synthetic && r.spaceId === personas.owner.spaceId),
+      ).toBe(true);
+
+      const otherOnlySynth = await listTransactions(tx, personas.other.spaceId, {
+        filters: { synthetic: true },
+        limit: 200,
+      });
+      expect(otherOnlySynth.items.some((r) => r.id === otherSynthId)).toBe(true);
+      expect(otherOnlySynth.items.some((r) => r.id === ownerSynthId)).toBe(false);
+
+      const ownerOnlyReal = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { accountId: ownerAcc.accountId, synthetic: false },
+      });
+      expect(ownerOnlyReal.items.map((r) => r.id)).toEqual([ownerRealId]);
+
+      const ownerUnfiltered = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { accountId: ownerAcc.accountId },
+      });
+      expect(ownerUnfiltered.items.map((r) => r.id)).toEqual([ownerSynthId, ownerRealId]);
+
+      const ownerSearchSynth = await searchTransactions(tx, personas.owner.spaceId, {
+        query: token,
+        filters: { synthetic: true },
+      });
+      expect(ownerSearchSynth.items.map((r) => r.id)).toEqual([ownerSynthId]);
+      const otherSearchSynth = await searchTransactions(tx, personas.other.spaceId, {
+        query: token,
+        filters: { synthetic: true },
+      });
+      expect(otherSearchSynth.items.map((r) => r.id)).toEqual([otherSynthId]);
+
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: JSON.parse('{"synthetic":"true"}'),
+        }),
+      ).rejects.toMatchObject({ code: "invalid_filter" });
+    });
+  });
+
   test("[control:B07-S5-TRANSACTIONS-GET] returns Transaction with Splits, Tags, Attachments, and decimal fxRate text", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const { accountId } = await seedWalletAndAccount(

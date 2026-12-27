@@ -1,11 +1,11 @@
 {
   "baseCurrency": {
     "back": "Back",
+    "changeLater": "You can change your Base currency later in Settings.",
     "continue": "Finish setup",
     "currencyLabel": "Base currency",
     "currencyPlaceholder": "Choose a currency",
     "description": "Every report, net worth view, and money flow converts into your Base currency.",
-    "lockNotice": "Base currency locks once you add an Account, until currency recompute lands in B12.",
     "saving": "Saving...",
     "title": "Choose your Base currency"
   },

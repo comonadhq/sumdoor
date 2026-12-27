@@ -7,9 +7,16 @@ import { visibleTransactionsWhere } from "./transactions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TAG_FIND_OR_CREATE_ATTEMPTS = 3;
+export const TAGS_LIST_MAX_LIMIT = 500;
+export const TAGS_SEARCH_MAX_LENGTH = 200;
 
 export type TagsQueryErrorCode =
-  "invalid_space_id" | "invalid_transaction_id" | "invalid_tag_id" | "invalid_input";
+  | "invalid_space_id"
+  | "invalid_transaction_id"
+  | "invalid_tag_id"
+  | "invalid_after_id"
+  | "invalid_limit"
+  | "invalid_input";
 
 export class TagsQueryError extends RangeError {
   override readonly name = "TagsQueryError";
@@ -167,14 +174,94 @@ async function lockVisibleTransactions(
   };
 }
 
-/** Lists all Tags of one Space ordered by name case-insensitively and then by id. */
-export async function listTags(db: Db, spaceId: string): Promise<readonly TagRow[]> {
+export type ListTagsOptions = {
+  readonly search?: string;
+  readonly afterId?: string;
+  readonly limit?: number;
+};
+
+function escapeLikePattern(text: string): string {
+  return text.replace(/[\\%_]/g, "\\$&");
+}
+
+function normalizeSearchOption(search: unknown): string {
+  if (typeof search !== "string") {
+    throw new TagsQueryError("invalid_input", "tags query: search must be a string");
+  }
+  if (search.includes("\u0000") || hasUnpairedSurrogate(search)) {
+    throw new TagsQueryError(
+      "invalid_input",
+      "tags query: search must not contain NUL characters or unpaired UTF-16 surrogates",
+    );
+  }
+  const trimmed = search.trim();
+  if (trimmed.length === 0 || trimmed.length > TAGS_SEARCH_MAX_LENGTH) {
+    throw new TagsQueryError(
+      "invalid_input",
+      `tags query: search must be a non-blank string up to ${TAGS_SEARCH_MAX_LENGTH} characters`,
+    );
+  }
+  return trimmed;
+}
+
+function normalizeLimitOption(limit: unknown): number {
+  if (
+    typeof limit !== "number" ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > TAGS_LIST_MAX_LIMIT
+  ) {
+    throw new TagsQueryError(
+      "invalid_limit",
+      `tags query: limit must be an integer between 1 and ${TAGS_LIST_MAX_LIMIT}`,
+    );
+  }
+  return limit;
+}
+
+/** Lists Tags of one Space ordered by name case-insensitively and then by id, with optional search, afterId, and limit. */
+export async function listTags(
+  db: Db,
+  spaceId: string,
+  options: ListTagsOptions = {},
+): Promise<readonly TagRow[]> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
-  return db
+  const validLimit = options.limit === undefined ? undefined : normalizeLimitOption(options.limit);
+  const validSearch =
+    options.search === undefined ? undefined : normalizeSearchOption(options.search);
+  const validAfterId =
+    options.afterId === undefined
+      ? undefined
+      : assertUuid(options.afterId, "invalid_after_id", "afterId");
+
+  const conditions: [SQL, ...SQL[]] = [eq(tags.spaceId, validSpaceId)];
+
+  if (validSearch !== undefined) {
+    const pattern = `%${escapeLikePattern(validSearch)}%`;
+    conditions.push(sql`lower(${tags.name}) like lower(${pattern}::text) escape ${"\\"}`);
+  }
+
+  if (validAfterId !== undefined) {
+    const [anchor] = await db
+      .select({ id: tags.id, name: tags.name })
+      .from(tags)
+      .where(combineAnd([eq(tags.spaceId, validSpaceId), eq(tags.id, validAfterId)]))
+      .limit(1);
+    if (anchor === undefined) {
+      throw new TagsQueryError("invalid_after_id", "tags query: afterId must belong to this Space");
+    }
+    conditions.push(
+      sql`(lower(${tags.name}), ${tags.id}) > (lower(${anchor.name}::text), ${anchor.id}::uuid)`,
+    );
+  }
+
+  const baseQuery = db
     .select()
     .from(tags)
-    .where(eq(tags.spaceId, validSpaceId))
+    .where(combineAnd(conditions))
     .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
+
+  return validLimit === undefined ? baseQuery : baseQuery.limit(validLimit);
 }
 
 function parseReturnedTagRow(row: unknown): TagRow {

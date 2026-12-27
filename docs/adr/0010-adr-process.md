@@ -500,6 +500,13 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/s0-621-runtime-deps/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-27, S0: Stack test ports (#579).**
+> `blockPorts` maps a `PortBlock` to the ordered list of its ports, including both ends, without I/O.
+> `tooling/stack/new.test.ts` is its compiled typed witness.
+> The function uses structural equality and introduces no custom composition, functor or monad.
+> `formal/s0-579-stack-test-ports/StackTestPorts.tla` and `formal/s0-579-stack-test-ports/StackTestPorts.cfg` check `BelowEphemeralRange`, `OutsideReservedBlocks` and `FailureSurfacesDiagnostics`.
+> `formal/s0-579-stack-test-ports/spec-drift.json` links the controls in both Stack test suites.
+
 > **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
 > Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
 > `renderEnv` maps the example text, the lane, its ports and a key generator to `Rendered`.
@@ -617,6 +624,13 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `apps/dashboard/src/lib/search-params/transactions.test.ts` is the compiled typed witness of `transactionsQuery`.
 > The selected model is `formal/b09-transactions-table/TransactionsList.tla` with `formal/b09-transactions-table/TransactionsList.cfg`, checking `NoFilterNeverPartial`, `PartialNeverNoData`, `UnknownAmountHidesBaseRate`, and `MissingRateNeverReady`.
 > `formal/b09-transactions-table/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-27, B09/S2: Filters, search chips, shortcuts, `transactions_search` and `tags_list`.**
+> Source: B09/S2, #326 and `formal/b09-transactions-table/contract.md`.
+> `transactionsQuery` extends the pure mapping with `flowType` and `synthetic`, and `stepPeriod` steps calendar ranges without reading the wall clock.
+> `readTransactionsSearch` shares `coverageOf` and `assembleTransactionsRead` with `readTransactions`, preserving `NoFilterNeverPartial`, `UnknownAmountHidesBaseRate` and `MissingRateNeverReady`.
+> `apps/dashboard/src/lib/search-params/transactions.test.ts` remains the compiled typed witness, and `formal/b09-transactions-table/spec-drift.json` links the B09/S2 controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
 #### Implementation correspondence
@@ -908,6 +922,11 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/s0-621-runtime-deps/RuntimeDeps.tla`, `formal/s0-621-runtime-deps/RuntimeDeps.cfg`, and `formal/s0-621-runtime-deps/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
+> **Note 2026-12-27, S0: Stack test ports (#579).**
+> `Render` uses the blocks selected by `STACK_ARGS` in `tooling/stack/fixture.ts`.
+> `CheckRender` models the full result assertions in `tooling/stack/new.test.ts` and `tooling/stack/down.test.ts`.
+> `formal/s0-579-stack-test-ports/contract.md` states the bounds and the negative control under DZ-95.
+
 > **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
 > Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
 > `renderEnv` corresponds to `RenderLane`, and `bootstrapEntries` corresponds to `BootstrapFill` and `BootstrapKeep`.
@@ -995,6 +1014,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: B09/S1, #325 and `formal/b09-transactions-table/contract.md`.
 > `readTransactions` corresponds to `ReadList`, and preserves `NoFilterNeverPartial`.
 > `TransactionsView` corresponds to `RenderSurface`, and preserves `PartialNeverNoData`.
+> `formal/b09-transactions-table/TransactionsList.tla`, `formal/b09-transactions-table/TransactionsList.cfg`, and `formal/b09-transactions-table/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-27, B09/S2: Filters, search chips, shortcuts, `transactions_search` and `tags_list`.**
+> Source: B09/S2, #326 and `formal/b09-transactions-table/contract.md`.
+> `readTransactions` and `readTransactionsSearch` correspond to `ReadList`, and preserve `NoFilterNeverPartial`, `UnknownAmountHidesBaseRate` and `MissingRateNeverReady`.
+> `TransactionsView` (with `SearchFilter` and `TableShortcutsFooter`) corresponds to `RenderSurface`, and preserves `PartialNeverNoData`.
 > `formal/b09-transactions-table/TransactionsList.tla`, `formal/b09-transactions-table/TransactionsList.cfg`, and `formal/b09-transactions-table/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 

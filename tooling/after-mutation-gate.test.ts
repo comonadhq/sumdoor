@@ -252,6 +252,35 @@ test.each([
   expect(inspectHandler(body).violations).toEqual([`${file}:change`]);
 });
 
+const preview = "if (ctx.dryRun) return { ...ctx.save.before, runId: null };";
+
+test("dry run: a handler can return a preview before the first write", () => {
+  expect(inspectHandler(`${preview} saveAndAudit(ctx);`)).toEqual({
+    checked: [`${file}:change`],
+    violations: [],
+  });
+});
+
+test.each([
+  ["prior write", `save(ctx); ${preview} saveAndAudit(ctx);`],
+  ["call", "if (ctx.dryRun) return { value: save(ctx) }; saveAndAudit(ctx);"],
+  ["spread", "if (ctx.dryRun) return { ...save(ctx) }; saveAndAudit(ctx);"],
+  ["key", "if (ctx.dryRun) return { [save(ctx)]: null }; saveAndAudit(ctx);"],
+  ["other flag", "if (ctx.valid) return { ...ctx.save.before }; saveAndAudit(ctx);"],
+  ["no audit", `${preview} return save(ctx);`],
+  [
+    "helper",
+    `function finish({ ctx }) { ${preview} saveAndAudit(ctx); } save(ctx); finish({ ctx });`,
+  ],
+])("dry run: reject %s", (_, body) => {
+  expect(inspectHandler(body).violations).toEqual([`${file}:change`]);
+});
+
+test("dry run: a parameter can write before the guard", () => {
+  const handler = `({ ctx, value = save(ctx) }) => { ${preview} afterMutation(ctx, []); }`;
+  expect(inspectAsyncHandler(handler).violations).toEqual([`${file}:change`]);
+});
+
 const failedWrite = "try { save(ctx); throw refusal(); }";
 
 test.each([

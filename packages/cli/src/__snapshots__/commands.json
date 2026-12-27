@@ -124,7 +124,8 @@
     "command": "profile update",
     "method": "PATCH",
     "path": "/profile",
-    "scope": "profile.write"
+    "scope": "profile.write",
+    "confirm": "conditional"
   },
   {
     "operationId": "reports.netWorth",
@@ -134,10 +135,24 @@
     "scope": "reports.read"
   },
   {
+    "operationId": "tags.list",
+    "command": "tags list",
+    "method": "GET",
+    "path": "/tags",
+    "scope": "transactions.read"
+  },
+  {
     "operationId": "transactions.list",
     "command": "tx list",
     "method": "GET",
     "path": "/transactions",
+    "scope": "transactions.read"
+  },
+  {
+    "operationId": "transactions.search",
+    "command": "tx search",
+    "method": "GET",
+    "path": "/transactions/search",
     "scope": "transactions.read"
   },
   {
