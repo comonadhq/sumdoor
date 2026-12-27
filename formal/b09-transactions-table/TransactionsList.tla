@@ -1,5 +1,5 @@
 ---- MODULE TransactionsList ----
-EXTENDS Integers
+EXTENDS Integers, Sequences
 
 Accounts == {"first", "second"}
 Starts == {"none", "early", "late"}
@@ -29,9 +29,30 @@ VARIABLES
   answer,
   surface,
   edits,
-  locks
+  locks,
+  activity,
+  parts,
+  flows,
+  stale,
+  override,
+  manual,
+  file,
+  stored
 
-vars == <<starts, filter, hasRows, rowAmount, rowRate, answer, surface, edits, locks>>
+listVars == <<starts, filter, hasRows, rowAmount, rowRate, answer, surface, edits, locks>>
+
+detailVars == <<activity, parts, flows, stale, override, manual, file, stored>>
+vars == <<listVars, detailVars>>
+
+Drafts == {<<>>, <<-3>>, <<0, -3>>, <<-1, -1>>, <<-1, -2>>, <<1, -4>>}
+Balanced(lines) ==
+  \/ Len(lines) = 0
+  \/ /\ Len(lines) = 2
+     /\ lines[1] # 0 /\ lines[2] # 0
+     /\ lines[1] + lines[2] = -3
+
+FlowOf(lines, forced) ==
+  [i \in DOMAIN lines |-> IF forced THEN "override" ELSE IF lines[i] < 0 THEN "expense" ELSE "income"]
 
 AnyUndated == \E a \in Accounts : starts[a] = "none"
 AllEarly == \A a \in Accounts : starts[a] = "early"
@@ -70,6 +91,14 @@ SurfaceOf ==
   ELSE "table"
 
 Init ==
+  /\ activity = "list"
+  /\ parts = <<>>
+  /\ flows = <<>>
+  /\ stale = TRUE
+  /\ override = FALSE
+  /\ manual = FALSE
+  /\ file = "upload"
+  /\ stored = FALSE
   /\ edits = {}
   /\ locks = {}
   /\ starts = [a \in Accounts |-> "late"]
@@ -129,7 +158,7 @@ Edit(field) ==
   /\ locks' = IF field = "tags" THEN locks ELSE locks \cup {field}
   /\ UNCHANGED <<starts, filter, hasRows, rowAmount, rowRate, answer, surface>>
 
-Next ==
+ListStep ==
   \/ ReadDetail
   \/ \E field \in Editable : Edit(field)
   \/ \E a \in Accounts, start \in Starts : SetStart(a, start)
@@ -138,9 +167,69 @@ Next ==
   \/ ReadList
   \/ RenderSurface
 
+Create(isManual, fields) ==
+  /\ Init
+  /\ isManual
+  /\ stale' = FALSE
+  /\ manual' = isManual
+  /\ edits' = fields
+  /\ locks' = fields
+  /\ activity' = "create"
+  /\ UNCHANGED <<starts, filter, hasRows, rowAmount, rowRate, answer, surface,
+                 parts, flows, override, file, stored>>
+
+SaveSplits(lines) ==
+  /\ Balanced(lines)
+  /\ parts' = lines
+  /\ flows' = FlowOf(lines, override)
+  /\ stale' = FALSE
+  /\ activity' = "saved"
+  /\ UNCHANGED <<listVars, override, manual, file, stored>>
+
+SetOverride(value) ==
+  /\ override' = value
+  /\ flows' = FlowOf(parts, value)
+  /\ edits' = edits \cup {"flow_type_override"}
+  /\ locks' = locks \cup {"flow_type_override"}
+  /\ UNCHANGED <<starts, filter, hasRows, rowAmount, rowRate, answer, surface,
+                 parts, stale, activity, manual, file, stored>>
+
+Attach(inserted) ==
+  /\ file = "upload"
+  /\ stored' = inserted
+  /\ file' = IF inserted THEN "attached" ELSE "upload"
+  /\ UNCHANGED <<listVars, activity, parts, flows, stale, override, manual>>
+
+Detach(confirmed) ==
+  /\ file = "attached"
+  /\ stored' = ~confirmed
+  /\ file' = IF confirmed THEN "removed" ELSE "attached"
+  /\ UNCHANGED <<listVars, activity, parts, flows, stale, override, manual>>
+
+Next ==
+  \/ /\ activity = "list"
+     /\ ListStep
+     /\ UNCHANGED detailVars
+  \/ \E allowed \in BOOLEAN, fields \in SUBSET {"notes", "category_id"} : Create(allowed, fields)
+  \/ /\ activity = "list" /\ surface = "sheet" /\ rowAmount = "known"
+     /\ starts = [a \in Accounts |-> "late"] /\ filter = "none" /\ rowRate = "known" /\ edits = {}
+     /\ activity' = "detail"
+     /\ UNCHANGED <<listVars, parts, flows, stale, override, manual, file, stored>>
+  \/ /\ activity \in {"detail", "saved", "create"}
+     /\ \/ \E lines \in Drafts : SaveSplits(lines)
+        \/ \E value \in BOOLEAN : SetOverride(value)
+        \/ \E inserted \in BOOLEAN : Attach(inserted)
+        \/ \E confirmed \in BOOLEAN : Detach(confirmed)
+
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
+  /\ activity \in {"list", "create", "detail", "saved"}
+  /\ parts \in Drafts
+  /\ flows \in [DOMAIN parts -> {"income", "expense", "override"}]
+  /\ stale \in BOOLEAN /\ manual \in BOOLEAN /\ override \in BOOLEAN
+  /\ stored \in BOOLEAN
+  /\ file \in {"upload", "attached", "removed"}
   /\ edits \subseteq Editable
   /\ locks \subseteq (Editable \cup {"flow_type"})
   /\ starts \in [Accounts -> Starts]
@@ -174,5 +263,20 @@ OnlyEditedFieldsLock ==
 
 SheetHasVisibleRow ==
   surface = "sheet" => hasRows /\ answer.state \in {"ready", "partial"}
+
+I1_splits_sum_to_parent ==
+  Balanced(parts)
+
+SaveClearsStale ==
+  activity = "saved" => ~stale /\ "splits_stale" \notin locks
+
+OverrideReachesEverySplit ==
+  flows = FlowOf(parts, override)
+
+ManualCreateOnly ==
+  activity = "create" => manual /\ locks \subseteq {"category_id", "notes", "flow_type_override"}
+
+VaultMatchesRow ==
+  stored = (file = "attached")
 
 ====

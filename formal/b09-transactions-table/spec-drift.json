@@ -2,7 +2,9 @@
 	"version": 1,
 	"specs": ["formal/b09-transactions-table/contract.md"],
 	"tests": [
+		"apps/api/src/__tests__/attachment-doors.test.ts",
 		"apps/api/src/__tests__/transaction-doors.test.ts",
+		"apps/api/src/services/ledger/__tests__/attachment-file.test.ts",
 		"apps/api/src/services/ledger/__tests__/seeded-flow-types.test.ts",
 		"apps/api/src/services/ledger/__tests__/transactions.test.ts",
 		"apps/dashboard/src/components/transactions/transactions-table.test.tsx",
@@ -77,6 +79,25 @@
 		{
 			"criterion": "B09-S4-SHEET",
 			"controls": ["B09-S4-SECTIONS"]
+		},
+		{
+			"criterion": "B09-S5-SPLIT",
+			"controls": ["B09-S5-SPLIT"]
+		},
+		{
+			"criterion": "B09-S5-CREATE",
+			"controls": ["B09-S5-CREATE", "B09-S5-SCOPE"]
+		},
+		{
+			"criterion": "B09-S5-VAULT",
+			"controls": [
+				"B09-S5-VAULT",
+				"B09-S5-FILES",
+				"B09-S5-DELETE",
+				"B09-S5-REJECT",
+				"B09-S5-COMPENSATE",
+				"B09-S5-IMAGE"
+			]
 		}
 	],
 	"exemptions": [

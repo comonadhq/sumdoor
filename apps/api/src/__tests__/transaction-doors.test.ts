@@ -3009,25 +3009,35 @@ describe("B09/S5", () => {
   });
 
   test("[control:B09-S5-SCOPE] pat-read cannot write", async () => {
-    for (const [procedure, input] of [
-      [
-        "transactions.create",
-        {
-          accountId: account,
-          currency: "EUR",
-          amountMinor: 1,
-          bookedDate: "2026-06-01",
-          description: "Scope",
-        },
-      ],
-      ["transactions.split", { id: ids.pending, splits: [] }],
-      ["transactions.attach", { transactionId: ids.pending, uploadPath: "x" }],
-      ["transactions.detach", { id: ids.pending, attachmentId: crypto.randomUUID() }],
-    ] as const) {
-      expect(await doors.call("rest", { procedure, input, bearer: SEED_PAT_READ })).toMatchObject({
-        status: 403,
-        refusal: { code: "SCOPE_REQUIRED", requiredScope: "transactions.write" },
-      });
+    const scoped = await openFourDoors(database);
+    try {
+      for (const [procedure, input] of [
+        [
+          "transactions.create",
+          {
+            accountId: account,
+            currency: "EUR",
+            amountMinor: 1,
+            bookedDate: "2026-06-01",
+            description: "Scope",
+          },
+        ],
+        ["transactions.split", { id: ids.pending, splits: [] }],
+        ["transactions.attach", { transactionId: ids.pending, uploadPath: "x" }],
+        ["transactions.detach", { id: ids.pending, attachmentId: crypto.randomUUID() }],
+      ] as const) {
+        for (const door of DOORS) {
+          const answer = await scoped.call(door, { procedure, input, bearer: SEED_PAT_READ });
+          expect(refusalOf(answer)).toMatchObject({
+            code: "SCOPE_REQUIRED",
+            requiredScope: "transactions.write",
+          });
+          if (door === "rest") expect(answer).toMatchObject({ status: 403 });
+          if (!answer.ok) expect(answer.confirmToken).toBeUndefined();
+        }
+      }
+    } finally {
+      await scoped.close();
     }
   });
 });

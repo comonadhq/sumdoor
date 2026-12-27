@@ -1,4 +1,4 @@
-# B09/S1–S4 Transaction list, search, bulk actions and detail sheet
+# B09 Transaction list, search, edits and manual Transactions
 
 
 ## Domain boundaries
@@ -13,3 +13,6 @@
   - `[criterion:B09-S4-DETAIL]` The four Doors return the same Transaction with its Splits, Tags and Attachments. Missing, foreign and removed rows return the same 403. A refused edit leaves the row and the audit band unchanged.
   - `[criterion:B09-S4-EDIT]` Each edit locks only the specified Category, Flow type override and notes. Tags and the derived Flow type add no lock. One Activity records the changes and the values for undo.
   - `[criterion:B09-S4-SHEET]` A row at `sheet_section` follows the field that `after` names. The sheet and the list show the same locks.
+  - `[criterion:B09-S5-SPLIT]` Splits replace the whole set. Two or more amounts of either sign must each differ from 0 and sum to the parent amount. An empty set clears the Splits. A save clears `splits_stale`. Each change to the override updates all Split Flow types in the same write.
+  - `[criterion:B09-S5-CREATE]` Only a manual Account accepts a new Transaction in its own currency. The write locks the supplied Category and notes. A missing rate leaves the base amount unavailable. The commit starts the balance calculation and emits one audit Activity. All four writes require `transactions.write`.
+  - `[criterion:B09-S5-VAULT]` Only the owner can read a file or remove its row. The API examines the upload path, size, format and dimensions before it stores the file. It strips image metadata. An insert failure removes the final object. Removal requires a Confirm token.

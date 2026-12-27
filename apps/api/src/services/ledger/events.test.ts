@@ -474,6 +474,7 @@ describe("apps/api/src/services/ledger/events.ts", () => {
         op: "transaction.revert",
         transactionId: seededTxnId,
         attachments: {
+          door: "transactions_detach",
           remove: [
             {
               id: attCreated.attachment.id,
