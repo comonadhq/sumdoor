@@ -1,237 +1,65 @@
 {
   "version": 1,
-  "change": "B09/S1 transactions_list on four Doors and /transactions table on B06 kit",
-  "base": "4a96eb0d21a04604ed834432eb9d01ba67f743e9",
+  "change": "S0 require an audit call on each normal path through a Space mutation Door",
+  "base": "88e28c4916adf2470cbcc7b0d30ea7bda359bd7f",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
-    },
-    {
-      "path": "formal/b09-transactions-table/*",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
-    },
-    {
-      "path": "docs/product/blocks/B09.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "docs/product/pending/alex-b09-s1-transactions-table.md",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/seeded-flow-types.test.ts",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/transactions.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/cli/src/cli.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B09-S1-SEED",
-      "modelRefs": ["UnknownAmountHidesBaseRate"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "NoFilterNeverPartial"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/transactions*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["NoFilterNeverPartial", "PartialNeverNoData"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/*",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": [
-        "PartialNeverNoData",
-        "NoFilterNeverPartial",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions*.png",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/common/a.json",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/status/a.json",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/src/catalogue.test.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/src/index.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/src/locales.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
-    },
-    {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B09-S1-SURFACE",
-      "modelRefs": ["PartialNeverNoData", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B09-S1-COVERAGE",
-      "modelRefs": [
-        "NoFilterNeverPartial",
-        "PartialNeverNoData",
-        "UnknownAmountHidesBaseRate",
-        "MissingRateNeverReady"
-      ]
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
+      "path": "formal/s0-553-after-mutation-gate/*",
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B09-S1-DOORS",
-      "modelRefs": ["NoFilterNeverPartial"]
+      "path": "tooling/after-mutation-gate.ts",
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+    },
+    {
+      "path": "tooling/after-mutation-gate.test.ts",
+      "obligation": "S553-CALL",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "S553-CI",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+    },
+    {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "S553-CI",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+    },
+    {
+      "path": "formal/ci-affected/spec-drift.json",
+      "obligation": "S553-CI",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "symbol": "readTransactions"
+      "path": "tooling/after-mutation-gate.ts",
+      "symbol": "inspectMutations"
     },
-    "terms": [
-      "Space",
-      "Account",
-      "Transaction",
-      "History complete from",
-      "Needs review",
-      "Nice name",
-      "Category",
-      "Empty state"
-    ],
+    "terms": ["Gate run", "Space", "Door", "Activity"],
     "invariants": [
       {
-        "name": "NoFilterNeverPartial",
-        "modelRef": "NoFilterNeverPartial"
+        "name": "EveryCommitAudited",
+        "modelRef": "EveryCommitAudited"
       },
       {
-        "name": "PartialNeverNoData",
-        "modelRef": "PartialNeverNoData"
-      },
-      {
-        "name": "UnknownAmountHidesBaseRate",
-        "modelRef": "UnknownAmountHidesBaseRate"
-      },
-      {
-        "name": "MissingRateNeverReady",
-        "modelRef": "MissingRateNeverReady"
+        "name": "RejectionHasWitness",
+        "modelRef": "RejectionHasWitness"
       }
     ],
     "adrs": [
@@ -241,14 +69,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b09-transactions-table/spec-drift.json",
-      "criteria": [
-        "B09-S1-COVERAGE",
-        "B09-S1-MONEY-STATES",
-        "B09-S1-DOORS",
-        "B09-S1-SEED",
-        "B09-S1-SURFACE"
-      ]
+      "matrix": "formal/s0-553-after-mutation-gate/spec-drift.json",
+      "criteria": ["S553-SCAN", "S553-PATHS", "S553-CALL", "S553-CI"]
     }
   },
   "category": {
@@ -257,149 +79,134 @@
     },
     "objects": [
       {
-        "name": "TransactionsParams",
+        "name": "WorkspaceSourceFile",
         "link": {
-          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-          "symbol": "TransactionsParams"
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "WorkspaceSourceFile"
         }
       },
       {
-        "name": "TransactionsQuery",
+        "name": "MutationInspection",
         "link": {
-          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-          "symbol": "TransactionsQuery"
+          "path": "tooling/after-mutation-gate.ts",
+          "symbol": "MutationInspection"
         }
       }
     ],
     "arrows": [
       {
-        "name": "transactionsQuery",
-        "from": "TransactionsParams",
-        "to": "TransactionsQuery",
+        "name": "inspectMutations",
+        "from": "WorkspaceSourceFile",
+        "to": "MutationInspection",
         "link": {
-          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-          "symbol": "transactionsQuery"
+          "path": "tooling/after-mutation-gate.ts",
+          "symbol": "inspectMutations"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on the query, coverage state, absent-money figures and rendered surface state.",
+    "equality": "The same relative path and source text give the same ordered lists of checked Doors and violations.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery and coverageOf declare no custom composition, functor, or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
+    "typedWitness": "tooling/after-mutation-gate.test.ts"
   },
   "abstraction": {
-    "hides": "Period coverage derivation, absent-money figure wrapping and Category resolution behind readTransactions, and table column settings, places and preview rendering behind TransactionsTable.",
+    "hides": "inspectMutations parses a file, resolves local bindings and examines each path through the handler. It separates throws from normal returns under DS-281.",
     "callersKnow": [
-      "A query with no date filter never answers partial.",
-      "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
-      "A partial answer with zero rows renders no_match under the banner and never no_data.",
-      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow."
+      "Pass the path relative to apps/api/src and the source text as separate arguments.",
+      "Each result names the file and procedure. Violations name Space mutations with an uncovered path.",
+      "A parse error stops the gate. The unit pool runs the gate even for a router without importers."
     ],
-    "deletionTest": "Without readTransactions and TransactionsTable, tRPC, REST, MCP, CLI and B11 preview would each repeat coverage checks, absent-money encoding and virtual card rendering.",
+    "deletionTest": "Without the gate a Space mutation can return after a write without a call to afterMutation.",
     "alternatives": [
       {
-        "name": "Return JSON null or 0 for missing base or held amounts",
-        "rejectedBecause": "A reader cannot tell a missing FX rate or held row from a real zero or distinguish the reason."
+        "name": "Search the source for the function name",
+        "rejectedBecause": "A string or a conditional call can contain the name without a call on every normal path."
       },
       {
-        "name": "Default /transactions to the current calendar month",
-        "rejectedBecause": "The dashboard reads no wall clock for default periods and Open question 43 requires no default date filter."
+        "name": "Inspect only mounted routers",
+        "rejectedBecause": "An unmounted router can introduce an unaudited mutation before the application imports it."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "readTransactions"
+          "path": "tooling/after-mutation-gate.ts",
+          "symbol": "inspectMutations"
         },
-        "modelAction": "ReadList"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
-          "symbol": "TransactionsView"
-        },
-        "modelAction": "RenderSurface"
+        "modelAction": "Decide"
       }
     ],
     "omitted": [
-      "Cursor pagination, Space RLS isolation and REST array coercion are verified by transaction-doors.test.ts.",
-      "Category seed derivation is verified by seeded-flow-types.test.ts.",
-      "Column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions.spec.ts."
+      "The tests exercise parser errors, import paths, shadowing, local factories and the real API files.",
+      "The selection tests exercise the unit pool and an unmounted router."
     ]
   },
   "model": {
-    "module": "formal/b09-transactions-table/TransactionsList.tla",
-    "config": "formal/b09-transactions-table/TransactionsList.cfg",
+    "module": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
+    "config": "formal/s0-553-after-mutation-gate/MutationAudit.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate."
+      "Two paths, three exits and four call forms per path, and an optional audit call after the branch."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "NoFilterNeverPartial",
-      "PartialNeverNoData",
-      "UnknownAmountHidesBaseRate",
-      "MissingRateNeverReady"
-    ],
+    "invariants": ["TypeOK", "EveryCommitAudited", "RejectionHasWitness"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b09-transactions-table/TransactionsList.tla",
-    "action": "RenderSurface",
-    "original": "  /\\ surface' = SurfaceOf",
-    "replacement": "  /\\ surface' = IF answer.state = \"partial\" /\\ ~hasRows THEN \"no_data\" ELSE SurfaceOf",
-    "defect": "A partial answer with zero rows falls through to the no_data empty state instead of no_match under the banner.",
+    "file": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
+    "action": "Decide",
+    "original": "result \\in {\"throw\", \"recorded\"}",
+    "replacement": "result \\in {\"throw\", \"recorded\", \"missing\"}",
+    "defect": "A normal return before the call passes as if it rolled back the transaction.",
     "expect": {
       "kind": "invariant",
-      "name": "PartialNeverNoData"
+      "name": "EveryCommitAudited"
     }
   },
   "limits": [
-    "The finite model checks coverage states, absent-money states and empty-state selection over two Accounts and one representative row.",
-    "API Door, seed, unit and Playwright tests provide the runtime, isolation, cursor and visual evidence."
+    "The model checks a two-path decision. It abstracts parsing and the origin of each call.",
+    "The gate follows local helpers and builders. It does not prove the contents or delivery of events, or resolve helpers across modules."
   ]
 }

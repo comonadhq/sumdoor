@@ -483,6 +483,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/s0-615-ci-build-cache/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **S0 audit calls on Space mutations (#553, 2026-12-27)**
+> DS-281 and `formal/s0-553-after-mutation-gate/contract.md` define the rule.
+> `inspectMutations` takes the path and text of a `WorkspaceSourceFile` and returns a `MutationInspection` without I/O.
+> `tooling/after-mutation-gate.test.ts` is its compiled typed witness.
+> The function uses structural equality and defines no custom composition, functor or monad.
+> The model uses `formal/s0-553-after-mutation-gate/MutationAudit.tla` and `formal/s0-553-after-mutation-gate/MutationAudit.cfg`.
+> `formal/s0-553-after-mutation-gate/spec-drift.json` links the controls to the contract.
+
 > **Note 2026-12-27, S0: Move `zod` to `@sumdoor/i18n` dependencies and verify runtime imports of packages.**
 > Source: #621 and `formal/s0-621-runtime-deps/contract.md`.
 > `verifyWorkspaceRuntimeDeps` maps `WorkspaceRuntimeInput` arrays to `RuntimeDepsVerdict` without I/O effects.
@@ -886,6 +894,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `verifyBuildCache` corresponds to `AdmitSafeBuildCache`, `RejectNextCache`, `RejectOldKey`, `RejectBadRestoreKeys`, and `RejectDroppedCache`, and preserves `AdmittedBuildCacheIsSafe`, `NextCacheNeverAdmitted`, `OldKeyNeverAdmitted`, and `RestoreKeysNeverAdmitted`.
 > `formal/s0-615-ci-build-cache/BuildCache.tla`, `formal/s0-615-ci-build-cache/BuildCache.cfg`, and `formal/s0-615-ci-build-cache/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **S0 audit calls on Space mutations (#553, 2026-12-27)**
+> DS-281 and `formal/s0-553-after-mutation-gate/contract.md` define the rule.
+> `Decide` models the decision of `inspectMutations` for two paths.
+> `EveryCommitAudited` requires the call on each path that can commit.
+> `RejectionHasWitness` requires a path that can commit without the call.
+> An early return without the call violates `EveryCommitAudited` in the negative control.
 
 > **Note 2026-12-27, S0: Move `zod` to `@sumdoor/i18n` dependencies and verify runtime imports of packages.**
 > Source: #621 and `formal/s0-621-runtime-deps/contract.md`.
