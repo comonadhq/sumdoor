@@ -58,7 +58,7 @@ type BulkDoorErrorData = {
 };
 
 export type BulkSelectionBinding = {
-  readonly selectionGeneration: number;
+  readonly userSelectionGeneration: number;
   readonly scopeKey: string;
   readonly sortedIds: readonly string[];
 };
@@ -72,27 +72,39 @@ export type PendingDelete = {
 
 export type BulkErrorState = {
   readonly scopeKey: string;
-  readonly generation: number;
+  readonly userSelectionGeneration: number;
   readonly idsKey: string;
   readonly message: string;
-  readonly persistWhenSelectionEmpty?: boolean;
 };
 
 export type DetachedBulkAlert = {
   readonly scopeKey: string;
-  readonly generation: number;
+  readonly userSelectionGeneration: number;
   readonly message: string;
 };
 
 export function reconcileDetachedBulkAlert(
   alert: DetachedBulkAlert | null,
   scopeKey: string,
-  selectionGeneration?: number,
+  userSelectionGeneration?: number,
 ): DetachedBulkAlert | null {
   if (alert === null) return null;
   if (alert.scopeKey !== scopeKey) return null;
-  if (selectionGeneration !== undefined && alert.generation !== selectionGeneration) return null;
+  if (
+    userSelectionGeneration !== undefined &&
+    alert.userSelectionGeneration !== userSelectionGeneration
+  ) {
+    return null;
+  }
   return alert;
+}
+
+export function newestBulkAlert(
+  current: DetachedBulkAlert | null,
+  next: DetachedBulkAlert | null,
+): DetachedBulkAlert | null {
+  if (current === null || next === null) return next;
+  return next.userSelectionGeneration < current.userSelectionGeneration ? current : next;
 }
 
 export function BulkErrorBanner({
@@ -139,7 +151,7 @@ export type BulkErrorMessageKey =
 export type ClassifiedBulkError = {
   readonly messageKey: BulkErrorMessageKey;
   readonly refreshReads: boolean;
-  readonly persistWhenSelectionEmpty: boolean;
+  readonly persistAfterRefresh: boolean;
 };
 
 function readResponseStatus(error: unknown): number | undefined {
@@ -161,13 +173,13 @@ export function classifyBulkError(error: unknown): ClassifiedBulkError {
       return {
         messageKey: "errorGeneric",
         refreshReads: false,
-        persistWhenSelectionEmpty: false,
+        persistAfterRefresh: false,
       };
     }
     return {
       messageKey: "errorUncertain",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     };
   }
   if (
@@ -178,7 +190,7 @@ export function classifyBulkError(error: unknown): ClassifiedBulkError {
     return {
       messageKey: "tagsInvalidName",
       refreshReads: false,
-      persistWhenSelectionEmpty: false,
+      persistAfterRefresh: false,
     };
   }
   if (data.code === "CONFLICT") {
@@ -186,21 +198,21 @@ export function classifyBulkError(error: unknown): ClassifiedBulkError {
       return {
         messageKey: "errorNotRemovable",
         refreshReads: false,
-        persistWhenSelectionEmpty: false,
+        persistAfterRefresh: false,
       };
     }
     if (data.reason === "not_posted") {
       return {
         messageKey: "errorNotPosted",
         refreshReads: false,
-        persistWhenSelectionEmpty: false,
+        persistAfterRefresh: false,
       };
     }
     if (data.reason === NOT_LEFT_OUT_REASON) {
       return {
         messageKey: "errorNotLeftOut",
         refreshReads: false,
-        persistWhenSelectionEmpty: false,
+        persistAfterRefresh: false,
       };
     }
   }
@@ -208,7 +220,7 @@ export function classifyBulkError(error: unknown): ClassifiedBulkError {
     return {
       messageKey: "errorForbidden",
       refreshReads: false,
-      persistWhenSelectionEmpty: false,
+      persistAfterRefresh: false,
     };
   }
   if (data.code === "SERVICE_UNAVAILABLE") {
@@ -216,20 +228,20 @@ export function classifyBulkError(error: unknown): ClassifiedBulkError {
       return {
         messageKey: "errorJobsUnavailable",
         refreshReads: true,
-        persistWhenSelectionEmpty: true,
+        persistAfterRefresh: true,
       };
     }
     if (data.reason === "confirm_unavailable") {
       return {
         messageKey: "errorUnavailable",
         refreshReads: false,
-        persistWhenSelectionEmpty: false,
+        persistAfterRefresh: false,
       };
     }
     return {
       messageKey: "errorUncertain",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     };
   }
   const httpStatus = data.httpStatus ?? responseStatus;
@@ -242,13 +254,13 @@ export function classifyBulkError(error: unknown): ClassifiedBulkError {
     return {
       messageKey: "errorUncertain",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     };
   }
   return {
     messageKey: "errorGeneric",
     refreshReads: false,
-    persistWhenSelectionEmpty: false,
+    persistAfterRefresh: false,
   };
 }
 
@@ -261,7 +273,7 @@ export function sameSelectionBinding(
   right: BulkSelectionBinding,
 ): boolean {
   if (
-    left.selectionGeneration !== right.selectionGeneration ||
+    left.userSelectionGeneration !== right.userSelectionGeneration ||
     left.scopeKey !== right.scopeKey ||
     left.sortedIds.length !== right.sortedIds.length
   ) {
@@ -286,11 +298,11 @@ export function reconcileBulkErrorState(
   current: BulkSelectionBinding,
 ): BulkErrorState | null {
   if (error === null) return null;
-  if (error.scopeKey !== current.scopeKey || error.generation !== current.selectionGeneration) {
+  if (
+    error.scopeKey !== current.scopeKey ||
+    error.userSelectionGeneration !== current.userSelectionGeneration
+  ) {
     return null;
-  }
-  if (error.persistWhenSelectionEmpty === true && current.sortedIds.length === 0) {
-    return error;
   }
   return error.idsKey === current.sortedIds.join(",") ? error : null;
 }
@@ -576,7 +588,7 @@ function BulkTagsPopover({
 
 export function useTransactionsBulkBar({
   places,
-  selectionGeneration,
+  userSelectionGeneration,
   scopeKey,
   selectedIds,
   actionsDisabled = false,
@@ -585,12 +597,12 @@ export function useTransactionsBulkBar({
   fallbackFocusRef,
 }: {
   readonly places: readonly TransactionPlaceRow[];
-  readonly selectionGeneration: number;
+  readonly userSelectionGeneration: number;
   readonly scopeKey: string;
   readonly selectedIds: readonly string[];
   readonly actionsDisabled?: boolean;
   readonly onClearSelection: () => void;
-  readonly onDetachedAlert?: (alert: DetachedBulkAlert | null) => void;
+  readonly onDetachedAlert: (alert: DetachedBulkAlert | null) => void;
   readonly fallbackFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations("ledger.transactions.bulk");
@@ -600,8 +612,8 @@ export function useTransactionsBulkBar({
 
   const currentSortedIds = useMemo(() => sortedSelectionIds(selectedIds), [selectedIds]);
   const currentBinding = useMemo<BulkSelectionBinding>(
-    () => ({ selectionGeneration, scopeKey, sortedIds: currentSortedIds }),
-    [selectionGeneration, scopeKey, currentSortedIds],
+    () => ({ userSelectionGeneration, scopeKey, sortedIds: currentSortedIds }),
+    [userSelectionGeneration, scopeKey, currentSortedIds],
   );
   const liveBindingRef = useRef<BulkSelectionBinding>(currentBinding);
   useLayoutEffect(() => {
@@ -648,7 +660,7 @@ export function useTransactionsBulkBar({
 
   const clearError = useCallback(() => {
     setErrorState(null);
-    onDetachedAlert?.(null);
+    onDetachedAlert(null);
   }, [onDetachedAlert]);
 
   const updateBulkMutation = useMutation(trpc.transactions.updateBulk.mutationOptions());
@@ -700,23 +712,15 @@ export function useTransactionsBulkBar({
   const recordMutationError = useCallback(
     async (binding: BulkSelectionBinding, error: unknown) => {
       const classified = classifyBulkError(error);
-      const bindingStillMatches = sameSelectionBinding(binding, liveBindingRef.current);
-      if (bindingStillMatches) {
-        const message = messageForErrorKey(classified.messageKey);
-        setErrorState({
-          scopeKey: binding.scopeKey,
-          generation: binding.selectionGeneration,
-          idsKey: binding.sortedIds.join(","),
-          message,
-          persistWhenSelectionEmpty: classified.persistWhenSelectionEmpty,
-        });
-        if (classified.persistWhenSelectionEmpty) {
-          onDetachedAlert?.({
-            scopeKey: binding.scopeKey,
-            generation: binding.selectionGeneration,
-            message,
-          });
-        }
+      const alert: DetachedBulkAlert = {
+        scopeKey: binding.scopeKey,
+        userSelectionGeneration: binding.userSelectionGeneration,
+        message: messageForErrorKey(classified.messageKey),
+      };
+      if (classified.persistAfterRefresh) {
+        onDetachedAlert(alert);
+      } else if (sameSelectionBinding(binding, liveBindingRef.current)) {
+        setErrorState({ ...alert, idsKey: binding.sortedIds.join(",") });
       }
       if (classified.refreshReads) {
         await invalidateAfterUncertainOutcome();
@@ -729,7 +733,7 @@ export function useTransactionsBulkBar({
     async (ids: readonly string[], categoryId: string) => {
       if (actionsDisabled || ids.length === 0 || ids.length > TRANSACTIONS_BULK_MAX || busy) return;
       const requestBinding: BulkSelectionBinding = {
-        selectionGeneration,
+        userSelectionGeneration,
         scopeKey,
         sortedIds: sortedSelectionIds(ids),
       };
@@ -751,7 +755,7 @@ export function useTransactionsBulkBar({
       onClearSelection,
       recordMutationError,
       scopeKey,
-      selectionGeneration,
+      userSelectionGeneration,
       updateBulkMutation,
     ],
   );
@@ -765,7 +769,7 @@ export function useTransactionsBulkBar({
         return false;
       }
       const requestBinding: BulkSelectionBinding = {
-        selectionGeneration,
+        userSelectionGeneration,
         scopeKey,
         sortedIds: sortedSelectionIds(ids),
       };
@@ -789,7 +793,7 @@ export function useTransactionsBulkBar({
       onClearSelection,
       recordMutationError,
       scopeKey,
-      selectionGeneration,
+      userSelectionGeneration,
       updateBulkMutation,
     ],
   );
@@ -798,7 +802,7 @@ export function useTransactionsBulkBar({
     async (ids: readonly string[], excluded: boolean) => {
       if (actionsDisabled || ids.length === 0 || ids.length > TRANSACTIONS_BULK_MAX || busy) return;
       const requestBinding: BulkSelectionBinding = {
-        selectionGeneration,
+        userSelectionGeneration,
         scopeKey,
         sortedIds: sortedSelectionIds(ids),
       };
@@ -821,7 +825,7 @@ export function useTransactionsBulkBar({
       onClearSelection,
       recordMutationError,
       scopeKey,
-      selectionGeneration,
+      userSelectionGeneration,
     ],
   );
 
@@ -829,7 +833,7 @@ export function useTransactionsBulkBar({
     async (ids: readonly string[]) => {
       if (actionsDisabled || ids.length === 0 || ids.length > TRANSACTIONS_BULK_MAX || busy) return;
       const requestBinding: BulkSelectionBinding = {
-        selectionGeneration,
+        userSelectionGeneration,
         scopeKey,
         sortedIds: sortedSelectionIds(ids),
       };
@@ -885,7 +889,7 @@ export function useTransactionsBulkBar({
       onClearSelection,
       recordMutationError,
       scopeKey,
-      selectionGeneration,
+      userSelectionGeneration,
     ],
   );
 
@@ -918,25 +922,13 @@ export function useTransactionsBulkBar({
       }
     } catch (error) {
       setPendingDelete(null);
-      if (
-        shouldAcceptDeleteResponse({
-          activeRequestToken: deleteRequestTokenRef.current,
-          requestToken,
-          requestBinding: confirmBinding,
-          currentBinding: liveBindingRef.current,
-        })
-      ) {
-        await recordMutationError(confirmBinding, error);
-      } else if (classifyBulkError(error).refreshReads) {
-        await invalidateAfterUncertainOutcome();
-      }
+      await recordMutationError(confirmBinding, error);
     }
   }, [
     actionsDisabled,
     busy,
     clearError,
     deleteMutation,
-    invalidateAfterUncertainOutcome,
     onClearSelection,
     pendingDelete,
     recordMutationError,
@@ -1123,15 +1115,7 @@ export function useTransactionsBulkBar({
     </Dialog>
   );
 
-  const detachedErrorBanner: ReactNode =
-    onDetachedAlert === undefined &&
-    selectedIds.length === 0 &&
-    activeErrorState !== null &&
-    activeErrorState.persistWhenSelectionEmpty === true ? (
-      <BulkErrorBanner message={activeErrorState.message} onDismiss={clearError} />
-    ) : null;
-
-  return { bulkActions, deleteDialog, detachedErrorBanner, clearError };
+  return { bulkActions, deleteDialog, clearError };
 }
 
 export function MobileBulkBar({

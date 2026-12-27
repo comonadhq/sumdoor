@@ -75,14 +75,14 @@ type ListProps = {
   readonly initialSelection?: RowSelectionState;
   readonly selectionState?: ScopedSelectionState;
   readonly onSelectionStateChange?: Dispatch<SetStateAction<ScopedSelectionState>>;
-  readonly onDetachedAlert?: (alert: DetachedBulkAlert | null) => void;
+  readonly onDetachedAlert: (alert: DetachedBulkAlert | null) => void;
   readonly fallbackFocusRef?: RefObject<HTMLElement | null>;
 };
 
 export type ScopedSelectionState = {
   readonly scope: string;
   readonly selection: RowSelectionState;
-  readonly generation: number;
+  readonly userSelectionGeneration: number;
 };
 
 export function reconcileSelectionState(
@@ -90,7 +90,11 @@ export function reconcileSelectionState(
   nextScope: string,
 ): ScopedSelectionState {
   if (state.scope === nextScope) return state;
-  return { scope: nextScope, selection: {}, generation: state.generation + 1 };
+  return {
+    scope: nextScope,
+    selection: {},
+    userSelectionGeneration: state.userSelectionGeneration + 1,
+  };
 }
 
 type PreviewProps = {
@@ -247,7 +251,7 @@ function ListTable({
   const [localSelectionState, setLocalSelectionState] = useState<ScopedSelectionState>(() => ({
     scope: selectionScope,
     selection: initialSelection,
-    generation: 0,
+    userSelectionGeneration: 0,
   }));
 
   const currentSelectionState = controlledSelectionState ?? localSelectionState;
@@ -257,7 +261,7 @@ function ListTable({
   if (controlledSelectionState === undefined && syncedSelection !== localSelectionState) {
     setLocalSelectionState(syncedSelection);
   }
-  const selectionGeneration = syncedSelection.generation;
+  const { userSelectionGeneration } = syncedSelection;
 
   const rowSelection = useMemo<RowSelectionState>(() => {
     if (selectionDisabled) return {};
@@ -275,7 +279,11 @@ function ListTable({
       updateSelectionState((prev) => {
         const reconciled = reconcileSelectionState(prev, selectionScope);
         const next = typeof updater === "function" ? updater(reconciled.selection) : updater;
-        return { scope: selectionScope, selection: next, generation: reconciled.generation + 1 };
+        return {
+          scope: selectionScope,
+          selection: next,
+          userSelectionGeneration: reconciled.userSelectionGeneration + 1,
+        };
       });
     },
     [selectionDisabled, selectionScope, updateSelectionState],
@@ -285,7 +293,7 @@ function ListTable({
     updateSelectionState((prev) => ({
       scope: selectionScope,
       selection: {},
-      generation: prev.generation + 1,
+      userSelectionGeneration: prev.userSelectionGeneration + 1,
     }));
   }, [selectionScope, updateSelectionState]);
 
@@ -295,9 +303,9 @@ function ListTable({
   );
   const selectedIds = useMemo(() => selectedRows.map((row) => row.id), [selectedRows]);
 
-  const { bulkActions, deleteDialog, detachedErrorBanner, clearError } = useTransactionsBulkBar({
+  const { bulkActions, deleteDialog, clearError } = useTransactionsBulkBar({
     places,
-    selectionGeneration,
+    userSelectionGeneration,
     scopeKey: selectionScope,
     selectedIds,
     actionsDisabled: selectionDisabled,
@@ -394,7 +402,6 @@ function ListTable({
 
   return (
     <>
-      {detachedErrorBanner}
       <TableAndCards
         tableId={TRANSACTIONS_TABLE_ID}
         rows={rows}

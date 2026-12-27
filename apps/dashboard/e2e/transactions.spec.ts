@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { enGB, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 import { z } from "zod";
 
@@ -189,6 +189,130 @@ function addBulkCeilingRows(userId: string): void {
      SELECT acc.space_id, acc.id, 'GBP', 'CEILING ROW ' || lpad(n::text, 3, '0'), -100, 'posted', true, date '2026-10-01' + ((n % 28))
      FROM acc, generate_series(1, 201) AS n;`,
   );
+}
+
+function addTaggedRows(userId: string): {
+  readonly url: string;
+  readonly attachTagA: () => void;
+} {
+  const owner = z.uuid().parse(userId);
+  const [accountId, tagA, tagB, onlyA, both, onlyB] = Array.from({ length: 6 }, () =>
+    crypto.randomUUID(),
+  );
+  runPsql(
+    stack.dbUrl,
+    `WITH sp AS (SELECT id FROM public.spaces WHERE owner_id = '${owner}'::uuid),
+     acc AS (
+       INSERT INTO public.accounts (id, space_id, name, kind, classification, currency, manual, history_complete_from)
+       SELECT '${accountId}'::uuid, sp.id, 'Everyday', 'checking', 'asset', 'GBP', true, date '2026-01-01' FROM sp
+     ),
+     tg AS (
+       INSERT INTO public.tags (id, space_id, name)
+       SELECT v.id::uuid, sp.id, v.name FROM sp, (VALUES ('${tagA}', 'Tag A'), ('${tagB}', 'Tag B')) v (id, name)
+     )
+     INSERT INTO public.transactions (id, space_id, account_id, currency, raw_description, amount_minor, status, manual, booked_date)
+     SELECT v.id::uuid, sp.id, '${accountId}'::uuid, 'GBP', v.raw_desc, -1500, 'posted', true, v.day::date
+     FROM sp, (VALUES
+       ('${onlyA}', 'ONLY TAG A', '2026-10-15'),
+       ('${both}', 'BOTH TAGS', '2026-10-14'),
+       ('${onlyB}', 'ONLY TAG B', '2026-10-13')
+     ) v (id, raw_desc, day);`,
+  );
+  const attach = (pairs: readonly (readonly [string | undefined, string | undefined])[]) =>
+    runPsql(
+      stack.dbUrl,
+      `INSERT INTO public.transaction_tags (space_id, transaction_id, tag_id)
+       SELECT s.id, v.transaction_id::uuid, v.tag_id::uuid
+       FROM public.spaces s, (VALUES ${pairs.map(([row, tag]) => `('${row}', '${tag}')`).join(", ")}) v (transaction_id, tag_id)
+       WHERE s.owner_id = '${owner}'::uuid
+       ON CONFLICT DO NOTHING;`,
+    );
+  attach([
+    [both, tagB],
+    [onlyB, tagB],
+  ]);
+  return {
+    url: `/transactions?tag=${tagA},${tagB}`,
+    attachTagA: () =>
+      void attach([
+        [onlyA, tagA],
+        [both, tagA],
+      ]),
+  };
+}
+
+const doorError = (status: number, code: string, reason?: string) => ({
+  status,
+  contentType: "application/json",
+  body: JSON.stringify({
+    error: { json: { message: code, code: -32603, data: { code, reason, httpStatus: status } } },
+  }),
+});
+
+const NO_RESULT = "The server did not report the bulk change result.";
+const LOST_ANSWERS: readonly {
+  readonly name: string;
+  readonly copy: string;
+  readonly answer: (route: Route) => Promise<void>;
+}[] = [
+  {
+    name: "a post-commit HTTP 500",
+    copy: NO_RESULT,
+    answer: (route) => route.fulfill(doorError(500, "INTERNAL_SERVER_ERROR")),
+  },
+  { name: "a dropped response", copy: NO_RESULT, answer: (route) => route.abort("failed") },
+  {
+    name: "a 503 jobs_unavailable",
+    copy: "balance refresh is delayed",
+    answer: (route) => route.fulfill(doorError(503, "SERVICE_UNAVAILABLE", "jobs_unavailable")),
+  },
+];
+
+async function loseAnswerAfterCommit(
+  page: Page,
+  door: RegExp,
+  answer: (route: Route) => Promise<void>,
+): Promise<void> {
+  await page.route(door, async (route) => {
+    if (route.request().method() === "OPTIONS") {
+      await route.continue();
+      return;
+    }
+    const upstream = await route.fetch();
+    expect(upstream.status()).toBe(200);
+    await answer(route);
+  });
+}
+
+async function holdAnswerAfterCommit(
+  page: Page,
+  door: RegExp,
+  answer: (route: Route) => Promise<void> = (route) => route.abort("failed"),
+): Promise<{ readonly committed: Promise<void>; readonly release: () => void }> {
+  const committed = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  await loseAnswerAfterCommit(page, door, async (route) => {
+    committed.resolve();
+    await released.promise;
+    await answer(route);
+  });
+  return { committed: committed.promise, release: () => released.resolve() };
+}
+
+async function returnToTheTab(page: Page): Promise<void> {
+  await page.clock.fastForward(31_000);
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+}
+
+const UPDATE_BULK_DOOR = /\/trpc\/transactions\.updateBulk/;
+const EXCLUDE_DOOR = /\/trpc\/transactions\.exclude/;
+const DELETE_DOOR = /\/trpc\/transactions\.delete/;
+
+async function removeTagA(page: Page, bar: string): Promise<void> {
+  await page.locator(bar).getByTestId("bulk-tags-trigger").click();
+  await page.getByTestId("bulk-tags-tab-remove").click();
+  await page.getByRole("checkbox", { name: "Tag A" }).click();
+  await page.getByTestId("bulk-tags-apply").click();
 }
 
 const tableOn = (page: Page) => page.locator('[data-table-id="transactions"]');
@@ -1176,6 +1300,7 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(bulkBar.locator('[data-slot="bulk-error"]')).toContainText(
       "Only transactions added by hand or from an import can be removed. Use Exclude instead.",
     );
+    await expect(page.locator('[data-slot="bulk-error"]:visible')).toHaveCount(1);
     await bulkBar.getByTestId("table-bulk-clear").click();
     await expect(rowsOn(page)).toHaveCount(4);
 
@@ -1429,8 +1554,9 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await bulkBar.getByTestId("bulk-action-exclude").click();
 
     await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText(LEFT_OUT_WORD);
-    const excludeAlert = bulkBar.locator('[data-slot="bulk-error"]');
+    const excludeAlert = page.locator('[data-slot="bulk-error"]');
     await expect(excludeAlert).toBeVisible();
+    await expect(bulkBar.locator('[data-slot="bulk-error"]')).toHaveCount(0);
     await expect(excludeAlert).not.toContainText("Confirmation is not available right now");
     await expect(excludeAlert).toContainText("balance refresh is delayed");
     expect(refreshedAfterExclude).toContain("transactions.list");
@@ -1630,8 +1756,9 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await bulkBar.getByTestId("bulk-action-exclude").click();
 
     await expect(cellOf(page, "MANUAL GROCERY", "status")).toHaveText(LEFT_OUT_WORD);
-    const http500Alert = bulkBar.locator('[data-slot="bulk-error"]');
+    const http500Alert = page.locator('[data-slot="bulk-error"]');
     await expect(http500Alert).toBeVisible();
+    await expect(bulkBar.locator('[data-slot="bulk-error"]')).toHaveCount(0);
     await expect(http500Alert).toContainText("The server did not report the bulk change result.");
     await expect(http500Alert).not.toContainText("was not saved");
     await page.unroute(/\/trpc\/transactions\.exclude/);
@@ -1666,6 +1793,282 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await noMatch.getByRole("button", { name: "Clear filters" }).click();
     await expect(abortedAlert).toHaveCount(0);
     await expect(cellOf(page, "IMPORTED COFFEE", "status")).toHaveText(LEFT_OUT_WORD);
+  });
+
+  for (const { name, copy, answer } of LOST_ANSWERS) {
+    test(`the warning after ${name} stays when one of two selected rows leaves the list, until the User acts`, async ({
+      page,
+      mintedUser,
+    }) => {
+      const { url, attachTagA } = addTaggedRows(mintedUser.id);
+      await signInWithLink(stack, page, mintedUser.email);
+      await loseAnswerAfterCommit(page, UPDATE_BULK_DOOR, answer);
+
+      const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+      const warning = page.locator('[data-slot="bulk-error"]');
+      const acts: readonly (readonly [string, () => Promise<void>])[] = [
+        ["selects one more row", () => rowOf(page, "ONLY TAG B").getByRole("checkbox").click()],
+        ["clears a checkbox", () => rowOf(page, "BOTH TAGS").getByRole("checkbox").click()],
+        ["clears the selection", () => bulkBar.getByTestId("table-bulk-clear").click()],
+        [
+          "changes a filter",
+          async () => {
+            await page.locator('[data-filter-trigger="status"]').click();
+            await page.getByRole("checkbox", { name: "Posted" }).click();
+            await expect(page).toHaveURL(/status=posted/);
+          },
+        ],
+        ["changes the period", () => page.keyboard.press("[")],
+        [
+          "dismisses the message",
+          () => warning.getByRole("button", { name: "Dismiss message" }).click(),
+        ],
+      ];
+
+      const loseTheAnswer = async () => {
+        attachTagA();
+        await page.goto(url);
+        await expect(rowsOn(page)).toHaveCount(3);
+        await rowOf(page, "ONLY TAG A").getByRole("checkbox").click();
+        await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+        await removeTagA(page, '[data-slot="table-bulk-bar"]');
+
+        await expect(rowOf(page, "ONLY TAG A")).toHaveCount(0);
+        await expect(rowOf(page, "BOTH TAGS").getByRole("checkbox")).toBeChecked();
+        await expect(bulkBar.locator('[data-slot="table-bulk-count"]')).toHaveText(
+          "1 row selected",
+        );
+        await page.waitForLoadState("networkidle");
+        await expect(warning).toHaveCount(1);
+        await expect(warning).toBeInViewport();
+        await expect(warning).toContainText(copy);
+        await page.keyboard.press("Escape");
+        await expect(page.getByTestId("bulk-tags-apply")).toHaveCount(0);
+        await expect(warning).toHaveCount(1);
+        const warningBox = await warning.boundingBox();
+        const tableBox = await tableOn(page).boundingBox();
+        expect(warningBox?.y).toBeLessThan(tableBox?.y ?? 0);
+      };
+
+      for (const [act, run] of acts) {
+        await test.step(`the User ${act}`, async () => {
+          await loseTheAnswer();
+          await run();
+          await expect(warning).toHaveCount(0);
+        });
+      }
+
+      await test.step("the User starts a new bulk action", async () => {
+        await loseTheAnswer();
+        const held = Promise.withResolvers<void>();
+        await page.route(/\/trpc\/transactions\.exclude/, async (route) => {
+          await held.promise;
+          await route.continue();
+        });
+        await bulkBar.getByTestId("bulk-action-exclude").click();
+        await expect(bulkBar.getByTestId("bulk-action-exclude")).toBeDisabled();
+        await expect(warning).toHaveCount(0);
+        held.resolve();
+        await expect(bulkBar).toHaveCount(0);
+        await expect(cellOf(page, "BOTH TAGS", "status")).toHaveText(LEFT_OUT_WORD);
+        await expect(warning).toHaveCount(0);
+      });
+    });
+  }
+
+  test("at 390px the warning stays above the cards when one of two selected cards leaves the list, and axe finds nothing", async ({
+    page,
+    mintedUser,
+  }) => {
+    const { url, attachTagA } = addTaggedRows(mintedUser.id);
+    attachTagA();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInWithLink(stack, page, mintedUser.email);
+    await loseAnswerAfterCommit(page, UPDATE_BULK_DOOR, (route) => route.abort("failed"));
+    await page.goto(url);
+    const cards = page.locator('[data-slot="transaction-card"]');
+    const mobileBar = page.locator('[data-slot="mobile-table-bulk-bar"]');
+    const warning = page.locator('[data-slot="bulk-error"]');
+    await expect(cards).toHaveCount(3);
+    await cards.filter({ hasText: "ONLY TAG A" }).getByRole("checkbox").click();
+    await cards.filter({ hasText: "BOTH TAGS" }).getByRole("checkbox").click();
+    await removeTagA(page, '[data-slot="mobile-table-bulk-bar"]');
+
+    await expect(cards).toHaveCount(2);
+    await expect(mobileBar.locator('[data-slot="mobile-table-bulk-count"]')).toHaveText(
+      "1 row selected",
+    );
+    await page.waitForLoadState("networkidle");
+    await expect(warning).toHaveCount(1);
+    await expect(warning).toContainText(NO_RESULT);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("bulk-tags-apply")).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(warning).toBeInViewport();
+    const warningBox = await warning.boundingBox();
+    const cardsBox = await page.locator('[data-slot="transaction-cards"]').boundingBox();
+    expect(warningBox?.y).toBeLessThan(cardsBox?.y ?? 0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+
+    await mobileBar.getByTestId("mobile-table-bulk-clear").click();
+    await expect(mobileBar).toHaveCount(0);
+    await expect(warning).toHaveCount(0);
+  });
+
+  test("a refresh that lands before the lost answer keeps the warning for a Tag change and for a confirmed Delete", async ({
+    page,
+    mintedUser,
+  }) => {
+    const { url, attachTagA } = addTaggedRows(mintedUser.id);
+    attachTagA();
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.clock.install();
+    await page.goto(url);
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+    const warning = page.locator('[data-slot="bulk-error"]');
+    const tagChange = await holdAnswerAfterCommit(page, UPDATE_BULK_DOOR);
+    await rowOf(page, "ONLY TAG A").getByRole("checkbox").click();
+    await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+    await removeTagA(page, '[data-slot="table-bulk-bar"]');
+    await tagChange.committed;
+    await returnToTheTab(page);
+    await expect(rowOf(page, "ONLY TAG A")).toHaveCount(0);
+    await expect(warning).toHaveCount(0);
+    tagChange.release();
+    await expect(warning).toHaveCount(1);
+    await expect(warning).toContainText(NO_RESULT);
+    await page.keyboard.press("Escape");
+    await bulkBar.getByTestId("table-bulk-clear").click();
+    await expect(warning).toHaveCount(0);
+
+    await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+    await bulkBar.getByTestId("bulk-action-delete").click();
+    await expect(page.getByTestId("bulk-delete-confirm-dialog")).toBeVisible();
+    const removal = await holdAnswerAfterCommit(page, DELETE_DOOR);
+    await page.getByTestId("bulk-delete-confirm").click();
+    await removal.committed;
+    await returnToTheTab(page);
+    await expect(rowOf(page, "BOTH TAGS")).toHaveCount(0);
+    removal.release();
+    await expect(warning).toHaveCount(1);
+    await expect(warning).toContainText(NO_RESULT);
+    await expect(page.getByTestId("bulk-delete-confirm-dialog")).toHaveCount(0);
+  });
+
+  test("Category, Tags and Delete each clear an earlier warning when they start", async ({
+    page,
+    mintedUser,
+  }) => {
+    const { attachTagA } = addTaggedRows(mintedUser.id);
+    attachTagA();
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+    const warning = page.locator('[data-slot="bulk-error"]');
+    await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+
+    const starts: readonly (readonly [string, RegExp, () => Promise<void>])[] = [
+      [
+        "Category",
+        UPDATE_BULK_DOOR,
+        async () => {
+          await bulkBar.locator('[data-placement="bulk"]').click();
+          await page.getByRole("option", { name: "Rent", exact: false }).first().click();
+        },
+      ],
+      ["Tags", UPDATE_BULK_DOOR, () => removeTagA(page, '[data-slot="table-bulk-bar"]')],
+      ["Delete", DELETE_DOOR, () => bulkBar.getByTestId("bulk-action-delete").click()],
+    ];
+    for (const [action, door, start] of starts) {
+      await test.step(action, async () => {
+        await loseAnswerAfterCommit(page, UPDATE_BULK_DOOR, (route) => route.abort("failed"));
+        await removeTagA(page, '[data-slot="table-bulk-bar"]');
+        await expect(warning).toHaveCount(1);
+        await page.keyboard.press("Escape");
+        await expect(page.getByTestId("bulk-tags-apply")).toHaveCount(0);
+        await page.unroute(UPDATE_BULK_DOOR);
+
+        const started = Promise.withResolvers<void>();
+        const held = Promise.withResolvers<void>();
+        await page.route(door, async (route) => {
+          started.resolve();
+          await held.promise;
+          await route.fulfill(doorError(403, "FORBIDDEN"));
+        });
+        await start();
+        await started.promise;
+        await expect(warning).toHaveCount(0);
+        held.resolve();
+        await expect(page.locator('[data-slot="bulk-error"]:visible')).toHaveCount(1);
+        await expect(bulkBar.locator('[data-slot="bulk-error"]')).toHaveCount(1);
+        await page.keyboard.press("Escape");
+        await page.unroute(door);
+      });
+    }
+  });
+
+  test("a lost answer shows no warning after the User moved on, and never removes a newer warning", async ({
+    page,
+    mintedUser,
+  }) => {
+    const { url, attachTagA } = addTaggedRows(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.clock.install();
+    const warning = page.locator('[data-slot="bulk-error"]');
+    const bulkBar = page.locator('[data-slot="table-bulk-bar"]');
+    const releaseAndRefresh = async (release: () => void) => {
+      const refreshed = page.waitForResponse(
+        (response) => LIST_DOOR.test(response.url()) && response.request().method() !== "OPTIONS",
+      );
+      release();
+      await refreshed;
+    };
+
+    await test.step("the User selects one more row before the answer", async () => {
+      attachTagA();
+      await page.goto(url);
+      await rowOf(page, "ONLY TAG A").getByRole("checkbox").click();
+      await rowOf(page, "BOTH TAGS").getByRole("checkbox").click();
+      const earlier = await holdAnswerAfterCommit(page, UPDATE_BULK_DOOR);
+      await removeTagA(page, '[data-slot="table-bulk-bar"]');
+      await earlier.committed;
+      await page.keyboard.press("Escape");
+      await rowOf(page, "ONLY TAG B").getByRole("checkbox").click();
+      await releaseAndRefresh(earlier.release);
+      await expect(rowOf(page, "ONLY TAG A")).toHaveCount(0);
+      await expect(warning).toHaveCount(0);
+      await page.unroute(UPDATE_BULK_DOOR);
+    });
+
+    await test.step("a newer action failed while the earlier answer was open", async () => {
+      attachTagA();
+      await page.goto(url.replace(/,.*$/, ""));
+      await expect(rowsOn(page)).toHaveCount(2);
+      await tableOn(page).getByRole("checkbox", { name: "Select all visible rows" }).click();
+      const earlier = await holdAnswerAfterCommit(page, UPDATE_BULK_DOOR);
+      await removeTagA(page, '[data-slot="table-bulk-bar"]');
+      await earlier.committed;
+      await returnToTheTab(page);
+      await emptyOn(page, "no_match").getByRole("button", { name: "Clear filters" }).click();
+      await expect(rowsOn(page)).toHaveCount(3);
+
+      await loseAnswerAfterCommit(page, EXCLUDE_DOOR, (route) =>
+        route.fulfill(doorError(503, "SERVICE_UNAVAILABLE", "jobs_unavailable")),
+      );
+      await rowOf(page, "ONLY TAG B").getByRole("checkbox").click();
+      await bulkBar.getByTestId("bulk-action-exclude").click();
+      await expect(warning).toContainText("balance refresh is delayed");
+      await expect(cellOf(page, "ONLY TAG B", "status")).toHaveText(LEFT_OUT_WORD);
+      await releaseAndRefresh(earlier.release);
+      await expect(warning).toHaveCount(1);
+      await expect(warning).toContainText("balance refresh is delayed");
+    });
   });
 
   test("bulk Tags validates invalid Tag names client-side without calling the API and accepts a 101-character Tag", async ({

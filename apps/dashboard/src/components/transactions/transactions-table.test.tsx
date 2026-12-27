@@ -28,6 +28,7 @@ import {
   classifyBulkError,
   type DetachedBulkAlert,
   isStorableTagName,
+  newestBulkAlert,
   type PendingDelete,
   reconcileBulkErrorState,
   reconcileDetachedBulkAlert,
@@ -103,6 +104,7 @@ function pageOf(
     readonly tags?: readonly { readonly id: string; readonly name: string }[];
     readonly partial?: { readonly completeFrom?: string };
     readonly initialSelection?: RowSelectionState;
+    readonly initialBulkAlert?: string;
   } = {},
 ): string {
   const client = makeQueryClient();
@@ -152,6 +154,7 @@ function pageOf(
               initialSettings={SETTINGS}
               places={places}
               initialSelection={extra.initialSelection}
+              initialBulkAlert={extra.initialBulkAlert}
             />
           </TRPCProvider>
         </QueryClientProvider>
@@ -479,27 +482,27 @@ describe("the preview mode", () => {
 describe("bulk delete confirmation binding", () => {
   test("discards delayed responses and pending confirmation whenever selection generation, scope, or sorted ids change", () => {
     const bindingA: BulkSelectionBinding = {
-      selectionGeneration: 1,
+      userSelectionGeneration: 1,
       scopeKey: "october",
       sortedIds: sortedSelectionIds(["b", "a"]),
     };
     const sameOrderIndependent: BulkSelectionBinding = {
-      selectionGeneration: 1,
+      userSelectionGeneration: 1,
       scopeKey: "october",
       sortedIds: sortedSelectionIds(["a", "b"]),
     };
     const bindingB: BulkSelectionBinding = {
-      selectionGeneration: 3,
+      userSelectionGeneration: 3,
       scopeKey: "october",
       sortedIds: sortedSelectionIds(["c"]),
     };
     const bindingOtherScope: BulkSelectionBinding = {
-      selectionGeneration: 1,
+      userSelectionGeneration: 1,
       scopeKey: "september",
       sortedIds: sortedSelectionIds(["a", "b"]),
     };
     const bindingSameIdsNewGen: BulkSelectionBinding = {
-      selectionGeneration: 2,
+      userSelectionGeneration: 2,
       scopeKey: "october",
       sortedIds: sortedSelectionIds(["a", "b"]),
     };
@@ -552,11 +555,11 @@ describe("scoped selection and placeholder disabling", () => {
     const octoberSelected: ScopedSelectionState = {
       scope: "october",
       selection: { t1: true },
-      generation: 1,
+      userSelectionGeneration: 1,
     };
     const octoberError: BulkErrorState = {
       scopeKey: "october",
-      generation: 1,
+      userSelectionGeneration: 1,
       idsKey: "t1",
       message: "Cannot remove",
     };
@@ -565,7 +568,7 @@ describe("scoped selection and placeholder disabling", () => {
     expect(reconcileSelectionState(octoberSelected, "october")).toBe(octoberSelected);
     expect(
       reconcileBulkErrorState(octoberError, {
-        selectionGeneration: 1,
+        userSelectionGeneration: 1,
         scopeKey: "october",
         sortedIds: ["t1"],
       }),
@@ -573,9 +576,9 @@ describe("scoped selection and placeholder disabling", () => {
 
     // Switching to September clears selection and advances generation
     const september = reconcileSelectionState(octoberSelected, "september");
-    expect(september).toEqual({ scope: "september", selection: {}, generation: 2 });
+    expect(september).toEqual({ scope: "september", selection: {}, userSelectionGeneration: 2 });
     const clearedError = reconcileBulkErrorState(octoberError, {
-      selectionGeneration: september.generation,
+      userSelectionGeneration: september.userSelectionGeneration,
       scopeKey: september.scope,
       sortedIds: [],
     });
@@ -583,10 +586,10 @@ describe("scoped selection and placeholder disabling", () => {
 
     // Returning to October never restores old selection or old generation
     const backToOctober = reconcileSelectionState(september, "october");
-    expect(backToOctober).toEqual({ scope: "october", selection: {}, generation: 3 });
+    expect(backToOctober).toEqual({ scope: "october", selection: {}, userSelectionGeneration: 3 });
     expect(
       reconcileBulkErrorState(octoberError, {
-        selectionGeneration: backToOctober.generation,
+        userSelectionGeneration: backToOctober.userSelectionGeneration,
         scopeKey: backToOctober.scope,
         sortedIds: ["t1"],
       }),
@@ -613,6 +616,7 @@ describe("scoped selection and placeholder disabling", () => {
               selectionScope="september"
               selectionDisabled
               initialSelection={{ t1: true }}
+              onDetachedAlert={() => {}}
             />
           </TRPCProvider>
         </QueryClientProvider>,
@@ -635,98 +639,86 @@ describe("post-commit jobs_unavailable classification", () => {
     ).toEqual({
       messageKey: "errorJobsUnavailable",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     });
     expect(
       classifyBulkError({ data: { code: "SERVICE_UNAVAILABLE", reason: "confirm_unavailable" } }),
     ).toEqual({
       messageKey: "errorUnavailable",
       refreshReads: false,
-      persistWhenSelectionEmpty: false,
+      persistAfterRefresh: false,
     });
     expect(classifyBulkError(new Error("network drop"))).toEqual({
       messageKey: "errorUncertain",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     });
     expect(classifyBulkError({ data: { httpStatus: 500 } })).toEqual({
       messageKey: "errorUncertain",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     });
     expect(classifyBulkError({ data: { httpStatus: 502 } })).toEqual({
       messageKey: "errorUncertain",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     });
     expect(classifyBulkError({ data: { code: "SERVICE_UNAVAILABLE" } })).toEqual({
       messageKey: "errorUncertain",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     });
     expect(classifyBulkError({ data: { httpStatus: 504 } })).toEqual({
       messageKey: "errorUncertain",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     });
     expect(classifyBulkError({ meta: { response: { status: 502 } } })).toEqual({
       messageKey: "errorUncertain",
       refreshReads: true,
-      persistWhenSelectionEmpty: true,
+      persistAfterRefresh: true,
     });
     expect(classifyBulkError({ data: { code: "BAD_REQUEST", httpStatus: 400 } })).toEqual({
       messageKey: "errorGeneric",
       refreshReads: false,
-      persistWhenSelectionEmpty: false,
+      persistAfterRefresh: false,
     });
     expect(classifyBulkError({ data: { code: "TOO_MANY_REQUESTS", httpStatus: 429 } })).toEqual({
       messageKey: "errorGeneric",
       refreshReads: false,
-      persistWhenSelectionEmpty: false,
+      persistAfterRefresh: false,
     });
     expect(classifyBulkError({ meta: { response: { status: 400 } } })).toEqual({
       messageKey: "errorGeneric",
       refreshReads: false,
-      persistWhenSelectionEmpty: false,
+      persistAfterRefresh: false,
     });
     expect(classifyBulkError({ data: { code: "CONFLICT", reason: "not_removable" } })).toEqual({
       messageKey: "errorNotRemovable",
       refreshReads: false,
-      persistWhenSelectionEmpty: false,
+      persistAfterRefresh: false,
     });
 
-    const postCommitError: BulkErrorState = {
+    const refusal: BulkErrorState = {
       scopeKey: "all",
-      generation: 1,
-      idsKey: "t1",
-      message: enGB.ledger.transactions.bulk.errorJobsUnavailable,
-      persistWhenSelectionEmpty: true,
+      userSelectionGeneration: 1,
+      idsKey: "t1,t2",
+      message: enGB.ledger.transactions.bulk.errorNotRemovable,
     };
-    expect(
-      reconcileBulkErrorState(postCommitError, {
-        selectionGeneration: 1,
-        scopeKey: "all",
-        sortedIds: [],
-      }),
-    ).toBe(postCommitError);
-    expect(
-      reconcileBulkErrorState(postCommitError, {
-        selectionGeneration: 2,
-        scopeKey: "all",
-        sortedIds: [],
-      }),
-    ).toBeNull();
-    expect(
-      reconcileBulkErrorState(postCommitError, {
-        selectionGeneration: 1,
-        scopeKey: "september",
-        sortedIds: [],
-      }),
-    ).toBeNull();
+    const selected = { userSelectionGeneration: 1, scopeKey: "all", sortedIds: ["t1", "t2"] };
+    expect(reconcileBulkErrorState(refusal, selected)).toBe(refusal);
+    for (const changed of [
+      { ...selected, sortedIds: ["t2"] },
+      { ...selected, sortedIds: [] },
+      { ...selected, userSelectionGeneration: 2 },
+      { ...selected, scopeKey: "september" },
+    ]) {
+      expect(reconcileBulkErrorState(refusal, changed)).toBeNull();
+    }
 
     const detachedAlert: DetachedBulkAlert = {
       scopeKey: "posted",
-      generation: 1,
+      userSelectionGeneration: 1,
       message: enGB.ledger.transactions.bulk.errorJobsUnavailable,
     };
     expect(reconcileDetachedBulkAlert(detachedAlert, "posted")).toBe(detachedAlert);
@@ -734,6 +726,44 @@ describe("post-commit jobs_unavailable classification", () => {
     expect(reconcileDetachedBulkAlert(detachedAlert, "posted", 2)).toBeNull();
     expect(reconcileDetachedBulkAlert(detachedAlert, "all")).toBeNull();
     expect(reconcileDetachedBulkAlert(null, "posted", 1)).toBeNull();
+
+    const newer: DetachedBulkAlert = {
+      ...detachedAlert,
+      scopeKey: "all",
+      userSelectionGeneration: 3,
+    };
+    expect(newestBulkAlert(null, detachedAlert)).toBe(detachedAlert);
+    expect(newestBulkAlert(detachedAlert, newer)).toBe(newer);
+    expect(newestBulkAlert(newer, detachedAlert)).toBe(newer);
+    expect(newestBulkAlert(newer, { ...newer })).not.toBe(newer);
+    expect(newestBulkAlert(newer, null)).toBeNull();
+  });
+});
+
+describe("the post-commit warning while a refresh changes the selected rows", () => {
+  const { errorJobsUnavailable, errorUncertain } = enGB.ledger.transactions.bulk;
+  const countOf = (html: string, text: string) => html.split(text).length - 1;
+  const TABLE = 'data-table-id="transactions"';
+
+  test.each([
+    { left: "all", rows: ["t1", "t2", "t3"], count: "2 rows selected", list: TABLE },
+    { left: "some", rows: ["t2", "t3"], count: "1 row selected", list: TABLE },
+    { left: "none", rows: ["t3"], count: null, list: TABLE },
+    { left: "none (and no other row)", rows: [], count: null, list: 'data-variant="no_match"' },
+  ])("shows once above the list when $left of the selected rows stay", ({ rows, count, list }) => {
+    for (const warning of [errorUncertain, errorJobsUnavailable]) {
+      const html = pageOf(
+        rows.map((id) => transaction(id)),
+        TRANSACTION_PLACES,
+        "?status=posted",
+        { initialSelection: { t1: true, t2: true }, initialBulkAlert: warning },
+      );
+      expect(countOf(html, 'data-slot="bulk-error"')).toBe(1);
+      expect(countOf(html, warning)).toBe(1);
+      expect(html.indexOf(warning)).toBeLessThan(html.indexOf(list));
+      const [, shownCount = null] = html.match(/data-slot="table-bulk-count"[^>]*>([^<]*)</) ?? [];
+      expect(shownCount).toBe(count);
+    }
   });
 });
 
@@ -752,7 +782,7 @@ describe("client-side Tag name validation", () => {
     ).toEqual({
       messageKey: "tagsInvalidName",
       refreshReads: false,
-      persistWhenSelectionEmpty: false,
+      persistAfterRefresh: false,
     });
   });
 });

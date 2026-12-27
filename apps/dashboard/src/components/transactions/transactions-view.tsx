@@ -11,7 +11,6 @@ import {
   type RefObject,
   type SetStateAction,
   useCallback,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -31,7 +30,12 @@ import type { TableColumnSettings } from "../../lib/table-settings";
 import { calendarDate } from "../accounts/history-start";
 import { LoadFailed } from "../accounts/load-failed";
 import { useMoneyFormat } from "../accounts/use-money-format";
-import { BulkErrorBanner, type DetachedBulkAlert, reconcileDetachedBulkAlert } from "./bulk-bar";
+import {
+  BulkErrorBanner,
+  type DetachedBulkAlert,
+  newestBulkAlert,
+  reconcileDetachedBulkAlert,
+} from "./bulk-bar";
 import type { TransactionsRead } from "./door-types";
 import { EMPTY_KEYS, rowsAt, TRANSACTION_PLACES, type TransactionPlaceRow } from "./registry";
 import { SearchFilter, type SetTransactionsParams } from "./search-filter";
@@ -122,20 +126,6 @@ export function NoMatchTransactions({ onClearFilters }: { readonly onClearFilter
   );
 }
 
-function countSelectedLoadedRows(
-  rows: readonly { readonly id: string }[],
-  selection: RowSelectionState,
-  disabled: boolean,
-): number {
-  if (disabled) return 0;
-  const loadedIds = new Set(rows.map((row) => row.id));
-  let count = 0;
-  for (const [id, selected] of Object.entries(selection)) {
-    if (selected && loadedIds.has(id)) count += 1;
-  }
-  return count;
-}
-
 function withDetachedBanner(banner: ReactNode, content: ReactNode) {
   if (banner === null) return content;
   return (
@@ -182,7 +172,7 @@ function TransactionsList({
   const [selectionState, setSelectionState] = useState<ScopedSelectionState>(() => ({
     scope: selectionScope,
     selection: initialSelection ?? {},
-    generation: 0,
+    userSelectionGeneration: 0,
   }));
 
   const syncedSelection = reconcileSelectionState(selectionState, selectionScope);
@@ -202,23 +192,18 @@ function TransactionsList({
   const rows = pages.flatMap((page) => (page.state === "empty" ? [] : page.data.items));
   const newestRowDate = rows[0]?.effectiveDate ?? null;
 
-  const selectedCount = useMemo(
-    () => countSelectedLoadedRows(rows, syncedSelection.selection, list.isPlaceholderData),
-    [list.isPlaceholderData, rows, syncedSelection.selection],
-  );
-
   const activeDetachedAlert = reconcileDetachedBulkAlert(
     detachedAlert,
     selectionScope,
-    syncedSelection.generation,
+    syncedSelection.userSelectionGeneration,
   );
   const detachedBanner =
-    selectedCount === 0 && activeDetachedAlert !== null ? (
+    activeDetachedAlert === null ? null : (
       <BulkErrorBanner
         message={activeDetachedAlert.message}
         onDismiss={() => onDetachedAlert(null)}
       />
-    ) : null;
+    );
 
   const onStepPeriod = useCallback(
     (next: PeriodBounds) => {
@@ -324,10 +309,12 @@ export function TransactionsView({
   initialSettings,
   places = TRANSACTION_PLACES,
   initialSelection,
+  initialBulkAlert,
 }: {
   readonly initialSettings: TableColumnSettings;
   readonly places?: readonly TransactionPlaceRow[];
   readonly initialSelection?: RowSelectionState;
+  readonly initialBulkAlert?: string;
 }) {
   const t = useTranslations();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -339,11 +326,18 @@ export function TransactionsView({
   const View = chosen?.component;
   const alertScopeKey = JSON.stringify([query, searchText, chosen?.id ?? LIST_VIEW]);
 
-  const [detachedAlert, setDetachedAlert] = useState<DetachedBulkAlert | null>(null);
+  const [detachedAlert, setDetachedAlert] = useState<DetachedBulkAlert | null>(() =>
+    initialBulkAlert === undefined
+      ? null
+      : { scopeKey: alertScopeKey, userSelectionGeneration: 0, message: initialBulkAlert },
+  );
   const activeDetachedAlert = reconcileDetachedBulkAlert(detachedAlert, alertScopeKey);
   if (activeDetachedAlert !== detachedAlert) {
     setDetachedAlert(activeDetachedAlert);
   }
+  const onDetachedAlert = useCallback((next: DetachedBulkAlert | null) => {
+    setDetachedAlert((current) => newestBulkAlert(current, next));
+  }, []);
 
   const onUpdate = useCallback<SetTransactionsParams>(
     (patch, options) => {
@@ -392,7 +386,7 @@ export function TransactionsView({
           places={places}
           initialSelection={initialSelection}
           detachedAlert={activeDetachedAlert}
-          onDetachedAlert={setDetachedAlert}
+          onDetachedAlert={onDetachedAlert}
           fallbackFocusRef={headingRef}
           onUpdate={onUpdate}
           onClearFilters={onClearFilters}
