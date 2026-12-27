@@ -1,6 +1,4 @@
-// Derived by `bun run schema:derive` (tooling/stack/derive-schema.ts) — never edit by hand: change
-// the SQL and re-derive (ADR 0003 D5); `bun run schema:drift` fails while the two disagree. Types and
-// queries only: policies, constraints, indexes and foreign keys live in SQL.
+// Derived by `bun run schema:derive` (ADR 0003 D5): change the SQL, never this file.
 // Source: packages/supabase/supabase/schemas/03_users.sql
 
 import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";

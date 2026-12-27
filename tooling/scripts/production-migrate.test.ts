@@ -411,28 +411,29 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
     expect(matchKey("trigger", "apps/api/src/services/fx/jobs/daily.ts")).toBe(true);
   });
 
-  test("gates and migrate re-pin bun after supabase/setup-cli, gates runs supabase test db, Vercel jobs clean .vercel always(), and fly tomls have no release_command", () => {
-    for (const jobName of ["gates", "migrate"]) {
+  test("migrate re-pins bun after supabase/setup-cli, gates prepares its stack with setup-supabase and ends with supabase test db, Vercel jobs clean .vercel always(), and fly tomls have no release_command", () => {
+    const stepsOf = (jobName: string) => {
       const job = isRecord(jobs[jobName]) ? jobs[jobName] : {};
-      const steps = Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
-      const setupCli = steps.findIndex(
-        (s) => typeof s.uses === "string" && s.uses.startsWith("supabase/setup-cli@"),
-      );
-      const setupBunAfter = steps.findIndex(
-        (s, idx) =>
-          idx > setupCli &&
-          typeof s.uses === "string" &&
-          s.uses.startsWith("oven-sh/setup-bun@") &&
-          isRecord(s.with) &&
-          s.with["bun-version-file"] === "package.json",
-      );
-      expect(setupCli).toBeGreaterThan(-1);
-      expect(setupBunAfter).toBeGreaterThan(setupCli);
-      if (jobName === "gates") {
-        const last = steps[steps.length - 1];
-        expect(last?.name).toBe("supabase test db");
-      }
-    }
+      return Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
+    };
+    const steps = stepsOf("migrate");
+    const setupCli = steps.findIndex(
+      (s) => typeof s.uses === "string" && s.uses.startsWith("supabase/setup-cli@"),
+    );
+    const setupBunAfter = steps.findIndex(
+      (s, idx) =>
+        idx > setupCli &&
+        typeof s.uses === "string" &&
+        s.uses.startsWith("oven-sh/setup-bun@") &&
+        isRecord(s.with) &&
+        s.with["bun-version-file"] === "package.json",
+    );
+    expect(setupCli).toBeGreaterThan(-1);
+    expect(setupBunAfter).toBeGreaterThan(setupCli);
+
+    const gatesSteps = stepsOf("gates");
+    expect(gatesSteps.map((s) => s.uses)).toContain("./.github/actions/setup-supabase");
+    expect(gatesSteps.at(-1)?.name).toBe("supabase test db");
 
     for (const webJob of ["deploy-dashboard", "deploy-website", "deploy-docs"]) {
       const job = isRecord(jobs[webJob]) ? jobs[webJob] : {};

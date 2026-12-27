@@ -39,20 +39,29 @@ const params = (runId: string) => ({
 
 let owner: Database;
 const before = { url: process.env.DATABASE_URL, crons: process.env.SUMDOOR_CRONS_ENABLED };
+const originalSdk = { ...sdk };
+
+function clearTaskCache() {
+  delete require.cache[Bun.resolveSync("./snapshot-balances", import.meta.dir)];
+  delete require.cache[Bun.resolveSync("./snapshot-balances-daily", import.meta.dir)];
+}
 
 beforeAll(async () => {
   owner = createDatabase(databaseUrlAs("postgres"), { max: 1 });
   await mock.module("@trigger.dev/sdk", () => ({
-    ...sdk,
+    ...originalSdk,
     schemaTask: register,
-    schedules: { ...sdk.schedules, task: register },
+    schedules: { ...originalSdk.schedules, task: register },
     logger: { info: () => {}, error: () => {} },
   }));
+  clearTaskCache();
   await import("./snapshot-balances");
   await import("./snapshot-balances-daily");
   process.env.DATABASE_URL = databaseUrlAs("sumdoor_jobs");
 });
 afterAll(async () => {
+  clearTaskCache();
+  await mock.module("@trigger.dev/sdk", () => originalSdk);
   for (const [name, value] of [
     ["DATABASE_URL", before.url],
     ["SUMDOOR_CRONS_ENABLED", before.crons],

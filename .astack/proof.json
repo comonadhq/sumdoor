@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B08/S4 net worth now, reports.netWorth on four Doors and the Home Widget skeleton",
-  "base": "30da39a63bc371bb165a7378aebdc8b3b1eecb82",
+  "base": "6a3652852b3dd5f494a68cd49180b2e6dcc57b1b",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -15,15 +15,229 @@
       ]
     },
     {
-      "path": "formal/b08-net-worth/*",
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/__tests__/net-worth-door.test.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/services/insights/__tests__/net-worth.test.ts",
       "obligation": "B08-S4-FIGURE",
       "modelRefs": [
         "MissingIsNeverCounted",
         "NoTotalOfAnEmptySum",
         "ReadyHidesNothing",
-        "ReasonStandsWithItsState",
-        "InsightsReadsContractsOnly"
+        "ReasonStandsWithItsState"
       ]
+    },
+    {
+      "path": "apps/api/src/services/insights/net-worth.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/reports.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/accounts.spec.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts--as-other__dark__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts--as-other__dark__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts--as-other__light__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts--as-other__light__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__dark__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__dark__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__light__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__light__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__dark__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__dark__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__light__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__light__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/accounts/page.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/accounts-table.test.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/accounts-view.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/door-types.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/header-place.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/money-or-na.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-axis.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-figure.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-input.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-summary.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-widget-view.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-widget.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth.test.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/place-slot.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/registry.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/widgets/registry.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
@@ -59,84 +273,83 @@
       ]
     },
     {
-      "path": "apps/api/src/services/insights/net-worth.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": [
-        "MissingIsNeverCounted",
-        "NoTotalOfAnEmptySum",
-        "ReadyHidesNothing",
-        "ReasonStandsWithItsState"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/insights/__tests__/net-worth.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": [
-        "MissingIsNeverCounted",
-        "NoTotalOfAnEmptySum",
-        "ReadyHidesNothing",
-        "ReasonStandsWithItsState"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/db/src/queries/accounts.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
+      "path": "formal/b07-derived-fingerprint/spec-drift.json",
       "obligation": "B08-S4-CONTRACTS",
       "modelRefs": ["InsightsReadsContractsOnly"]
     },
     {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "formal/b07-invariants-seed/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
     },
     {
-      "path": "apps/api/src/trpc/routers/reports.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "formal/b08-account-doors/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
     },
     {
-      "path": "apps/api/src/__tests__/net-worth-door.test.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "formal/b08-net-worth/NetWorth.cfg",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "formal/b08-net-worth/NetWorth.tla",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "formal/b08-net-worth/contract.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "formal/b08-net-worth/spec-drift.json",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
+    },
+    {
+      "path": "formal/b08-valuations/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
+    },
+    {
+      "path": "formal/b10-category-doors/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
+    },
+    {
+      "path": "formal/b12-fx-snapshot/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
+    },
+    {
+      "path": "formal/t27-emission-boundary/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
     },
     {
       "path": "packages/cli/src/__snapshots__/commands.json",
@@ -154,34 +367,14 @@
       "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "tooling/parity/report.md",
-      "obligation": "B08-S4-DOORS",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "packages/db/src/queries/accounts.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
     },
     {
-      "path": "apps/dashboard/e2e/accounts.spec.ts",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/*",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/dashboard/src/app/**",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/dashboard/src/components/accounts/*",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
-    },
-    {
-      "path": "apps/dashboard/src/components/widgets/*",
-      "obligation": "B08-S4-SURFACES",
-      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+      "path": "packages/db/src/queries/accounts.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
     },
     {
       "path": "packages/i18n/messages/en-GB/common/a.json",
@@ -194,159 +387,14 @@
       "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
     },
     {
-      "path": "apps/api/src/api/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/api/src/services/fx/**",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/product/blocks/B12.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "docs/product/pending/alex-b12-s1-fx-rates-history.md",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "formal/b12-fx-rates-history/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "formal/t31-today-clock/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/db/src/queries/fx_rates.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/db/src/queries/fx_rates.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/ledger/package.json",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/ledger/src/fx/*",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261224003000_fx_rates_history.sql",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/26_fx_rates_history.sql",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/c.sql",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/fx_rates_history.test.sql",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/ci/test-timings.json",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/fx-rates-writers.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/seed-fx-rates.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
-    },
-    {
-      "path": "tooling/seed-fx-rates.test.ts",
-      "obligation": "B08-S4-FIGURE",
-      "modelRefs": ["MissingIsNeverCounted"]
+      "path": "tooling/parity/report.md",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     }
   ],
   "domain": {
@@ -520,8 +568,7 @@
       "The model holds no amount and no rate value. The hand-derived figure of B08-S4-FIGURE and B08-S4-ROUNDING hold them.",
       "The model has no Space without a Base currency. A service test holds it.",
       "The model has one Space. B08-S4-OTHER-SPACE and B08-S4-PERSONAS hold two Users.",
-      "The Doors, the CLI and the two surfaces run in their own tests.",
-      "The commits of B12/S1 (#563) and #602 are in this branch until they land. Their own records prove them, and this record only lists their paths."
+      "The Doors, the CLI and the two surfaces run in their own tests."
     ]
   },
   "model": {

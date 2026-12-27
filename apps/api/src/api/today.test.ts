@@ -17,7 +17,7 @@ function clock(env: TodayEnv, at: Date = LATE_ON_OCTOBER_31_UTC) {
   return { today, ignoredPins: () => ignoredPins };
 }
 
-describe("today without a pin", () => {
+describe("[control:T31-ZONE-DAY] today without a pin", () => {
   test.each([
     ["Pacific/Kiritimati", LATE_ON_OCTOBER_31_UTC, "2026-11-01"],
     ["Europe/Berlin", LATE_ON_OCTOBER_31_UTC, "2026-11-01"],
@@ -55,7 +55,7 @@ describe("today without a pin", () => {
   });
 });
 
-describe("today with SUMDOOR_TODAY outside production", () => {
+describe("[control:T31-PIN-ANSWERS] today with SUMDOOR_TODAY outside production", () => {
   test.each([[undefined], ["development"], ["test"]])(
     "answers the pinned day for every zone when NODE_ENV is %p",
     (NODE_ENV) => {
@@ -162,7 +162,7 @@ describe("the today export, in a fresh process", () => {
     ]);
   });
 
-  test("imports with a malformed pin and refuses it only when the day is asked for", () => {
+  test("[control:T31-PIN-IMPORT] imports with a malformed pin and refuses it only when the day is asked for", () => {
     const run = runInFreshProcess({ SUMDOOR_TODAY: "2026-02-30" });
     expect(run.exitCode).not.toBe(0);
     expect(run.answers).toEqual(["imported"]);

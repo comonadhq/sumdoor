@@ -5,7 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { useTRPC } from "../../trpc/client";
+import { useRouterRefresh, useTRPC } from "../../trpc/client";
 import type { Wallet } from "./door-types";
 import { Field, SelectField } from "./field";
 
@@ -14,7 +14,10 @@ const NEW_WALLET = "new";
 
 export function useWalletChoice(initialWalletId: string | null) {
   const trpc = useTRPC();
-  const upsertWallet = useMutation(trpc.wallets.upsert.mutationOptions());
+  const refresh = useRouterRefresh();
+  const upsertWallet = useMutation(
+    trpc.wallets.upsert.mutationOptions({ meta: { deferRouterRefresh: true } }),
+  );
   const [choice, setChoice] = useState(initialWalletId ?? NO_WALLET);
   const [newName, setNewName] = useState("");
 
@@ -25,13 +28,18 @@ export function useWalletChoice(initialWalletId: string | null) {
     setNewName,
     isChanged: choice !== (initialWalletId ?? NO_WALLET),
     isNamed: choice !== NEW_WALLET || newName.trim() !== "",
-    resolve: async (): Promise<string | null> => {
-      if (choice === NO_WALLET) return null;
-      if (choice !== NEW_WALLET) return choice;
+    async saveWithWallet<T>(save: (walletId: string | null) => Promise<T>): Promise<T> {
+      if (choice !== NEW_WALLET) return save(choice === NO_WALLET ? null : choice);
       const wallet = await upsertWallet.mutateAsync({ name: newName.trim() });
       setChoice(wallet.id);
       setNewName("");
-      return wallet.id;
+      try {
+        return await save(wallet.id);
+      } catch (error) {
+        // The Wallet was saved even if the Account was refused.
+        refresh.request();
+        throw error;
+      }
     },
   };
 }

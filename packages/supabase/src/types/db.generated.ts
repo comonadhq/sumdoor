@@ -345,6 +345,67 @@ export type Database = {
           },
         ]
       }
+      base_currency_runs: {
+        Row: {
+          finished_at: string | null
+          from_currency: string
+          id: string
+          progressed_at: string
+          rows_recomputed: number
+          rows_total: number
+          space_id: string
+          started_at: string
+          status: string
+          to_currency: string
+        }
+        Insert: {
+          finished_at?: string | null
+          from_currency: string
+          id?: string
+          progressed_at?: string
+          rows_recomputed?: number
+          rows_total?: number
+          space_id: string
+          started_at?: string
+          status?: string
+          to_currency: string
+        }
+        Update: {
+          finished_at?: string | null
+          from_currency?: string
+          id?: string
+          progressed_at?: string
+          rows_recomputed?: number
+          rows_total?: number
+          space_id?: string
+          started_at?: string
+          status?: string
+          to_currency?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "base_currency_runs_from_currency_fkey"
+            columns: ["from_currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "base_currency_runs_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "base_currency_runs_to_currency_fkey"
+            columns: ["to_currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       categories: {
         Row: {
           amount_agnostic: boolean

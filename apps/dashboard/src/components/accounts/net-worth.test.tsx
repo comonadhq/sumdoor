@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
@@ -11,7 +11,8 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { sanitizeTableSettings } from "../../lib/table-settings";
-import { TRPCProvider } from "../../trpc/client";
+import * as client from "../../trpc/client";
+import { createRefreshQueue } from "../../trpc/refresh-queue";
 import { resolveHomeWidgets, WIDGET_REGISTRY } from "../widgets/registry";
 import { ACCOUNTS_TABLE_DEFAULTS } from "./accounts-table-config";
 import { AccountsView } from "./accounts-view";
@@ -29,14 +30,21 @@ const DATA: NetWorth = {
   earliestCompleteFrom: "2020-01-01",
 };
 
-const htmlOf = (node: ReactNode) =>
-  renderToStaticMarkup(
-    <NuqsTestingAdapter>
-      <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
-        {node}
-      </NextIntlClientProvider>
-    </NuqsTestingAdapter>,
-  );
+function htmlOf(node: ReactNode) {
+  const queue = createRefreshQueue(() => {});
+  const refresh = spyOn(client, "useRouterRefresh").mockImplementation(() => queue);
+  try {
+    return renderToStaticMarkup(
+      <NuqsTestingAdapter>
+        <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
+          {node}
+        </NextIntlClientProvider>
+      </NuqsTestingAdapter>,
+    );
+  } finally {
+    refresh.mockRestore();
+  }
+}
 const widget = (read: NetWorthRead) =>
   htmlOf(<NetWorthWidgetContent read={read} format={FORMAT} />);
 
@@ -94,12 +102,12 @@ function pageOf(
   queryClient.setQueryData(trpc.profile.options.queryKey(), OPTIONS);
   return htmlOf(
     <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+      <client.TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
         <AccountsView
           initialSettings={sanitizeTableSettings(undefined, ACCOUNTS_TABLE_DEFAULTS)}
           places={places}
         />
-      </TRPCProvider>
+      </client.TRPCProvider>
     </QueryClientProvider>,
   );
 }

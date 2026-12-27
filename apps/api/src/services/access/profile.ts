@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { Transaction } from "../../trpc/context";
 import type { DomainEvent } from "../emission";
+import { accountCount } from "../ledger/read-contracts";
 
 // Source: B05 Contracts › `profile.get` / `profile.update` and › `profile.options`; DZ-77.
 const NO_CURRENCY = "XXX";
@@ -90,10 +91,6 @@ export type ProfileUpdated =
   | { readonly ok: true; readonly profile: Profile; readonly events: readonly DomainEvent[] }
   | { readonly ok: false; readonly refusal: ProfileRefusal };
 
-export type LedgerReads = {
-  readonly accountCount: (db: Transaction, spaceId: string) => Promise<number>;
-};
-
 type Owner = { readonly userId: string; readonly spaceId: string };
 
 const profileRows = (db: Transaction, userId: string) =>
@@ -149,23 +146,14 @@ async function isCurrency(db: Transaction, code: string): Promise<boolean> {
   return found.length === 1;
 }
 
-async function baseCurrencyOf(db: Transaction, spaceId: string): Promise<string | null> {
-  const [space] = await db
-    .select({ baseCurrency: spaces.baseCurrency })
-    .from(spaces)
-    .where(eq(spaces.id, spaceId));
-  return space?.baseCurrency ?? null;
-}
-
 async function baseCurrencyRefusal(
   db: Transaction,
-  owner: Owner,
+  space: Profile["space"],
   baseCurrency: string,
-  ledger: LedgerReads,
 ): Promise<ProfileRefusal | null> {
-  if ((await baseCurrencyOf(db, owner.spaceId)) === baseCurrency) return null;
+  if (space.baseCurrency === baseCurrency) return null;
   if (!(await isCurrency(db, baseCurrency))) return "unknown_currency";
-  if ((await ledger.accountCount(db, owner.spaceId)) > 0) return "base_currency_locked";
+  if ((await accountCount(db, space.id)) > 0) return "base_currency_locked";
   return null;
 }
 
@@ -211,17 +199,16 @@ export async function updateProfile(
   db: Transaction,
   owner: Owner,
   input: ProfileUpdate,
-  ledger: LedgerReads,
 ): Promise<ProfileUpdated> {
   const { homeCountry, baseCurrency, ...userFields } = input;
   if (homeCountry !== undefined && !(await isCountry(db, homeCountry))) {
     return { ok: false, refusal: "unknown_country" };
   }
+  const before = await lockProfile(db, owner.userId);
   if (baseCurrency !== undefined) {
-    const refusal = await baseCurrencyRefusal(db, owner, baseCurrency, ledger);
+    const refusal = await baseCurrencyRefusal(db, before.space, baseCurrency);
     if (refusal !== null) return { ok: false, refusal };
   }
-  const before = await lockProfile(db, owner.userId);
   const changed = changedFields(before, input);
   if (!changed.every(isSpaceField)) {
     await db.update(users).set(userFields).where(eq(users.id, owner.userId));

@@ -166,7 +166,9 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
     return encodeURIComponent(value);
   });
   if (door.method === "GET") return { path: `${path}${queryOf(body)}` };
-  if (Object.keys(body).length === 0) {
+  const isBare = Object.keys(body).length === 0;
+  if (isBare && door.method === "DELETE") return { path };
+  if (isBare) {
     throw new CliError(
       EXIT_CODES.USAGE,
       "Provide at least one field flag or pass JSON with --stdin",
@@ -175,6 +177,12 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
   return { path, body };
 }
 
+// Source: B12 Open question 29; NOTICE.md §2.3.
+const ECB_NOTICE = [
+  "Source: European Central Bank (ECB) euro foreign exchange reference rates",
+  "A rate that does not start from EUR is calculated from these euro rates",
+];
+
 /** Builds the commander CLI program with all global flags, auth commands, and one command per Door. */
 export function createCliProgram(io: CliRuntimeIo = {}): Command {
   const stdout = io.stdout ?? ((text: string) => process.stdout.write(text));
@@ -182,7 +190,8 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
   const env = io.env ?? process.env;
   const isTTY = io.isTTY ?? process.stdout.isTTY;
   const readStdin = io.readStdin ?? readProcessStdin;
-  const confirmPrompt = io.confirmPrompt ?? promptTerminalConfirm;
+  const askToConfirm = io.confirmPrompt ?? promptTerminalConfirm;
+  const confirmPrompt = (effect: string) => askToConfirm(printableIndentedLines(effect));
   const configPath = resolveConfigPath(env);
 
   const print = (data: unknown, globals: GlobalOptions) => {
@@ -492,6 +501,55 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       });
     });
 
+  const fxCmd = program.command("fx").description("Read FX rates and convert amounts");
+
+  const readFxDoor =
+    (commandName: string, path: string, fields: readonly string[]) =>
+    async (localOpts: Record<string, unknown>, cmd: Command) => {
+      await trackCommand(commandName, async (onCommandEvent) => {
+        const globals = readGlobalOptions(cmd);
+        const query = new URLSearchParams();
+        for (const field of fields) {
+          const value = readStringOpt(localOpts, field);
+          if (value !== undefined) query.append(field, value);
+        }
+        const { token, apiUrl } = await resolveAuthenticated(globals);
+        const data = await requestRestDoor({
+          apiUrl,
+          method: "GET",
+          path: `${path}?${query}`,
+          token,
+          fetch: io.fetch,
+          commandName,
+          onCommandEvent,
+        });
+        print(data, globals);
+        const givesRate = isRecord(data) && data.state === "ready";
+        if (givesRate && resolveOutputMode(globals, isTTY) === "table") {
+          stdout(`\n${ECB_NOTICE.join("\n")}\n`);
+        }
+      });
+    };
+
+  fxCmd
+    .command("rates-get")
+    .description(`Read how many units of --quote one unit of --base buys. ${ECB_NOTICE.join(". ")}`)
+    .requiredOption("--base <code>", "ISO 4217 code of the currency to price")
+    .requiredOption("--quote <code>", "ISO 4217 code of the currency of the rate")
+    .option("--date <date>", "Day of the rate as YYYY-MM-DD (default: today)")
+    .action(readFxDoor("fx rates-get", "/fx/rates", ["base", "quote", "date"]));
+
+  fxCmd
+    .command("rates-convert")
+    .description(`Convert an amount into another currency. ${ECB_NOTICE.join(". ")}`)
+    .requiredOption("--amount-minor <integer>", "Amount in minor units of --currency")
+    .requiredOption("--currency <code>", "ISO 4217 code of the amount")
+    .requiredOption("--to <code>", "ISO 4217 code to convert into")
+    .option("--date <date>", "Day of the rate as YYYY-MM-DD (default: today)")
+    .action(
+      readFxDoor("fx rates-convert", "/fx/convert", ["amountMinor", "currency", "to", "date"]),
+    );
+
   const registerDoor = (door: CliCommandEntry, usage: DoorUsage) => {
     const [noun = "", verb = ""] = door.command.split(" ");
     const group =
@@ -504,8 +562,9 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         const globals = readGlobalOptions(cmd);
         const fromStdin = globals.stdin === true ? await readStdinObject() : {};
         const request = doorRequest(door, flagInput(usage.flags, localOpts, fromStdin));
-        const isPreview = globals.dryRun === true && door.method !== "GET";
-        const { token, apiUrl } = isPreview
+        const staysOffline =
+          globals.dryRun === true && door.method !== "GET" && door.confirm !== true;
+        const { token, apiUrl } = staysOffline
           ? { token: "", apiUrl: resolveApiUrl(globals) }
           : await resolveAuthenticated(globals);
         const data = await requestRestDoor({
@@ -513,6 +572,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
           method: door.method,
           ...request,
           token,
+          confirm: door.confirm,
           yes: globals.yes,
           dryRun: globals.dryRun,
           agent: globals.agent,

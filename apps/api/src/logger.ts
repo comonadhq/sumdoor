@@ -76,7 +76,8 @@ export const LOG_REDACT_PATHS: readonly string[] = [
 
 const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const BEARER_PATTERN = /\bBearer\s+\S+/gi;
-const SUMDOOR_TOKEN_PATTERN = /\bsumdoor_(?:pat|at|rt|code)_[A-Za-z0-9_-]+\b/g;
+const SUMDOOR_TOKEN_PATTERN =
+  /\bsumdoor_(?:(?:pat|at|rt|code)_[A-Za-z0-9_-]+|cfm_[A-Za-z0-9_.-]+)\b/g;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
 const CURRENCY_AMOUNT_PATTERN =
   /(?:[£$€]\s*[+-]?\d[\d,]*(?:\.\d+)?|\b(?:GBP|USD|EUR|CAD)\s+[+-]?\d[\d,]*(?:\.\d+)?\b|[+-]?\b\d[\d,]*(?:\.\d+)?\s+(?:GBP|USD|EUR|CAD)\b)/g;

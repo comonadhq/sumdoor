@@ -1,7 +1,8 @@
 import { type AccountFigure, listAccountFigures } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
+import type { DatedRate } from "@sumdoor/ledger/fx";
 
-import { type DatedRate, lookupRate } from "../fx/rate-read";
+import { lookupRate } from "../fx/rate-read";
 import { NO_CURRENCY } from "./accounts";
 
 export {

@@ -734,6 +734,7 @@ describe("ledger.snapshot_balances_daily", () => {
       return read.output;
     };
     const ctx: ExplicitJobContext = {
+      correlationId: "run_snapshot_balances_daily",
       withTransaction: withManySpaces,
       callApi: async () => null,
       log: { info: () => {}, error: ({ ids }) => void listed.push(String(ids?.spaceId)) },
