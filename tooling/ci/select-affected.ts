@@ -452,6 +452,11 @@ function addInvariantTests(
       selected.add("packages/ui/src/styles/classes.test.ts");
     }
   }
+  if (changedFiles.some((file) => file.startsWith("packages/categories/src/"))) {
+    if (allTestSet.has("packages/categories/src/purity.test.ts")) {
+      selected.add("packages/categories/src/purity.test.ts");
+    }
+  }
   if (changedFiles.some((file) => file.startsWith("packages/llm/src/"))) {
     if (allTestSet.has("packages/llm/src/purity.test.ts")) {
       selected.add("packages/llm/src/purity.test.ts");

@@ -1,90 +1,163 @@
 {
   "version": 1,
-  "change": "S0 T39 Storage API in the CI jobs that run database tests",
-  "base": "62602b5e9e002b1ea801478a81a5bfd809cc33ad",
+  "change": "B10/S3 deriveFlowType, the refund hook, the Category colour and the purity test of packages/categories",
+  "base": "8e8af4375adc28dd9cab960637b6238e1d261e00",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "obligation": "B10-S3-PRECEDENCE",
+      "modelRefs": [
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
+      ]
     },
     {
-      "path": "formal/t39-storage-ci/*",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "formal/b10-flow-type/*",
+      "obligation": "B10-S3-PRECEDENCE",
+      "modelRefs": [
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
+      ]
     },
     {
-      "path": ".github/actions/setup-supabase/action.yml",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "packages/categories/src/flow-type*",
+      "obligation": "B10-S3-PRECEDENCE",
+      "modelRefs": [
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
+      ]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "packages/categories/src/refund-hook.ts",
+      "obligation": "B10-S3-REFUND",
+      "modelRefs": ["HookOnInflowOnly", "RefundNeverIncome"]
     },
     {
-      "path": "tooling/ci/storage-api.ts",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "packages/categories/src/colour*",
+      "obligation": "B10-S3-COLOUR",
+      "modelRefs": ["OverrideTerminal"]
     },
     {
-      "path": "tooling/ci/storage-api.test.ts",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "packages/categories/src/purity.test.ts",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
     },
     {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
     },
     {
-      "path": "tooling/scripts/production-migrate.test.ts",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
     },
     {
-      "path": "apps/api/turbo.json",
-      "obligation": "T39-STORAGE-SERVES",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "packages/categories/src/index.ts",
+      "obligation": "B10-S3-PRECEDENCE",
+      "modelRefs": [
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
+      ]
     },
     {
-      "path": "apps/api/src/__tests__/storage-api.test.ts",
-      "obligation": "T39-STORAGE-SERVES",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "packages/categories/package.json",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
     },
     {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "T39-STORAGE-SERVES",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "bun.lock",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "obligation": "B10-S3-PRECEDENCE",
+      "modelRefs": [
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-s0-t39-storage-api-ci.md",
-      "obligation": "T39-STORAGE-STARTS",
-      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
+      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
+      "obligation": "B10-S3-FEE-SIGNAL",
+      "modelRefs": ["OnlyInstitutionFeeIsFee", "HookOnInflowOnly"]
+    },
+    {
+      "path": "docs/product/domain/model.md",
+      "obligation": "B10-S3-FEE-SIGNAL",
+      "modelRefs": ["OnlyInstitutionFeeIsFee"]
+    },
+    {
+      "path": "docs/product/blocks/B10.md",
+      "obligation": "B10-S3-PRECEDENCE",
+      "modelRefs": [
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
+      ]
+    },
+    {
+      "path": "docs/product/pending/alex-b10-s3-derive-flow-type.md",
+      "obligation": "B10-S3-FEE-SIGNAL",
+      "modelRefs": ["OnlyInstitutionFeeIsFee"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/storage-api.ts",
-      "symbol": "verifyStorageApi"
+      "path": "packages/categories/src/flow-type.ts",
+      "symbol": "deriveFlowType"
     },
-    "terms": ["Gate run", "Space"],
+    "terms": ["Flow type", "Kind", "Category", "Recurring series", "Importance"],
     "invariants": [
       {
-        "name": "GreenJobHadStorage",
-        "modelRef": "GreenJobHadStorage"
+        "name": "OverrideTerminal",
+        "modelRef": "OverrideTerminal"
       },
       {
-        "name": "FailedSetupNeverGreen",
-        "modelRef": "FailedSetupNeverGreen"
+        "name": "TransferHidden",
+        "modelRef": "TransferHidden"
+      },
+      {
+        "name": "OnlyInstitutionFeeIsFee",
+        "modelRef": "OnlyInstitutionFeeIsFee"
+      },
+      {
+        "name": "RefundNeverIncome",
+        "modelRef": "RefundNeverIncome"
+      },
+      {
+        "name": "DefaultOnOutflowOnly",
+        "modelRef": "DefaultOnOutflowOnly"
+      },
+      {
+        "name": "HookOnInflowOnly",
+        "modelRef": "HookOnInflowOnly"
       }
     ],
     "adrs": [
@@ -94,8 +167,16 @@
       }
     ],
     "controls": {
-      "matrix": "formal/t39-storage-ci/spec-drift.json",
-      "criteria": ["T39-STORAGE-STARTS", "T39-STORAGE-SERVES"]
+      "matrix": "formal/b10-flow-type/spec-drift.json",
+      "criteria": [
+        "B10-S3-PRECEDENCE",
+        "B10-S3-SERIES",
+        "B10-S3-SIGN",
+        "B10-S3-FEE-SIGNAL",
+        "B10-S3-REFUND",
+        "B10-S3-COLOUR",
+        "B10-S3-PURITY"
+      ]
     }
   },
   "category": {
@@ -104,170 +185,148 @@
     },
     "objects": [
       {
-        "name": "StorageApiSources",
+        "name": "FlowTypeInput",
         "link": {
-          "path": "tooling/ci/storage-api.ts",
-          "symbol": "StorageApiSources"
+          "path": "packages/categories/src/flow-type.ts",
+          "symbol": "FlowTypeInput"
         }
       },
       {
-        "name": "StorageApiVerdict",
+        "name": "FlowType",
         "link": {
-          "path": "tooling/ci/storage-api.ts",
-          "symbol": "StorageApiVerdict"
+          "path": "packages/db/src/vocabularies.ts",
+          "symbol": "FlowType"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyStorageApi",
-        "from": "StorageApiSources",
-        "to": "StorageApiVerdict",
+        "name": "deriveFlowType",
+        "from": "FlowTypeInput",
+        "to": "FlowType",
         "link": {
-          "path": "tooling/ci/storage-api.ts",
-          "symbol": "verifyStorageApi"
+          "path": "packages/categories/src/flow-type.ts",
+          "symbol": "deriveFlowType"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on StorageApiVerdict and on its ordered job and violation arrays.",
+    "equality": "Equality of the Flow type value.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ci/storage-api.test.ts"
+    "typedWitness": "packages/categories/src/flow-type.test.ts"
   },
   "abstraction": {
-    "hides": "The YAML of the setup action and of two workflows, the exclusion names of the Supabase CLI and the commands that count as database tests.",
+    "hides": "The order of the eight rows, the Provider fee codes, the tax codes, the map from importance to a Flow type and the refund window.",
     "callersKnow": [
-      "The verdict names each job that runs database tests on a stack that serves Storage.",
-      "A violation names the action or the job that breaks the rule."
+      "deriveFlowType always gives a Flow type and reads nothing.",
+      "The caller skips a row whose locked_fields names flow_type.",
+      "isRefund takes the days since the latest earlier outflow at the Merchant. The caller runs that lookup."
     ],
-    "deletionTest": "Without verifyStorageApi an exclusion of storage-api, or a new e2e job with no stack, stays unseen until a Session calls the Storage API.",
+    "deletionTest": "Without deriveFlowType, each writer of a Transaction repeats the eight rows, and two writers can store different Flow types for one row.",
     "alternatives": [
       {
-        "name": "Start Storage only in db-test",
-        "rejectedBecause": "The gates job of production.yml resets a stack that serves Storage. db-integrity is the only job of check.yml that proves this order before a merge."
+        "name": "Keep service_fee and loans in the fee signal",
+        "rejectedBecause": "The Provider describes them as laundry and repairs, and as money lending. A laundry purchase would then be an institution fee, and a User could not move a loan repayment to loan principal by its Category."
       },
       {
-        "name": "Keep the start steps inline in production.yml",
-        "rejectedBecause": "Two copies of the service list and of the probe can differ, which is the trap that AGENTS.md §9 records."
-      },
-      {
-        "name": "Exclude gotrue also",
-        "rejectedBecause": "supabase status prints SECRET_KEY only while Auth runs."
+        "name": "Derive the Flow type in SQL",
+        "rejectedBecause": "B10 puts the precedence in the pure package, and each writer calls it from a service (DS-93)."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/storage-api.ts",
-          "symbol": "verifyStorageApi"
+          "path": "packages/categories/src/flow-type.ts",
+          "symbol": "deriveFlowType"
         },
-        "modelAction": "StartStack"
+        "modelAction": "Derive"
       },
       {
         "concrete": {
-          "path": "tooling/ci/storage-api.ts",
-          "symbol": "verifyStorageApi"
+          "path": "packages/categories/src/refund-hook.ts",
+          "symbol": "isRefund"
         },
-        "modelAction": "ResetDatabase"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/storage-api.ts",
-          "symbol": "verifyStorageApi"
-        },
-        "modelAction": "ConfirmStorage"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/storage-api.ts",
-          "symbol": "verifyStorageApi"
-        },
-        "modelAction": "RefuseStorage"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/storage-api.ts",
-          "symbol": "verifyStorageApi"
-        },
-        "modelAction": "RunTests"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/storage-api.ts",
-          "symbol": "verifyStorageApi"
-        },
-        "modelAction": "FinishJob"
+        "modelAction": "AssignRefund"
       }
     ],
     "omitted": [
-      "The model holds no HTTP call. storage-api.test.ts of apps/api proves the object operations against the live Storage API in CI.",
-      "The model holds no Playwright job, because no workflow has one. storage-api.test.ts of tooling refuses one with no stack."
+      "The colour of a Category and the purity of the package. colour.test.ts and purity.test.ts examine them directly."
     ]
   },
   "model": {
-    "module": "formal/t39-storage-ci/StorageCi.tla",
-    "config": "formal/t39-storage-ci/StorageCi.cfg",
+    "module": "formal/b10-flow-type/FlowType.tla",
+    "config": "formal/b10-flow-type/FlowType.cfg",
     "dependencies": [],
-    "bounds": ["One job, with or without a reset, one start, one probe and one test step."],
+    "bounds": [
+      "One Transaction. Two override values, four Kinds, four Provider codes, two modes, five series states, three Category defaults and two signs."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "GreenJobHadStorage", "FailedSetupNeverGreen"],
+    "invariants": [
+      "TypeOK",
+      "OverrideTerminal",
+      "TransferHidden",
+      "OnlyInstitutionFeeIsFee",
+      "RefundNeverIncome",
+      "DefaultOnOutflowOnly",
+      "HookOnInflowOnly"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/t39-storage-ci/StorageCi.tla",
-    "action": "ConfirmStorage",
-    "original": "  /\\ resetDone = resets\n",
-    "replacement": "",
-    "defect": "A probe before the reset passes, and then the reset restarts Storage.",
+    "file": "formal/b10-flow-type/FlowType.tla",
+    "action": "Derive",
+    "original": "       ELSE IF sign = \"out\" /\\ default # \"none\" THEN default",
+    "replacement": "       ELSE IF default # \"none\" THEN default",
+    "defect": "A derivation that ignores the sign gives an inflow the default of its Category, so interest earned becomes a fee.",
     "expect": {
       "kind": "invariant",
-      "name": "GreenJobHadStorage"
+      "name": "DefaultOnOutflowOnly"
     }
   },
   "limits": [
-    "The finite model checks the order of start, reset, probe and tests. It does not run GitHub Actions, Docker or the Supabase CLI.",
-    "The two storage-api.test.ts files give the implementation evidence. The one in apps/api runs against the live Storage API in CI only."
+    "The finite model covers one Transaction and one value for each class of signal. The tests examine each Kind, each importance and each Provider code.",
+    "The lookup of earlier outflows, the match of a refund to its purchase and the stored flow_type belong to B14/S4."
   ]
 }
