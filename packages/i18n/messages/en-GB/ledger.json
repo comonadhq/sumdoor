@@ -46,6 +46,10 @@
     "netWorth": {
       "action": "Show accounts",
       "sentence": "No account is in use. Enable an account to count it in your net worth."
+    },
+    "transactions": {
+      "action": "Import a CSV",
+      "sentence": "No transactions yet. Import a CSV, or they arrive with the next sync."
     }
   },
   "field": {
@@ -115,6 +119,31 @@
     "saved": "Changes saved.",
     "saving": "Saving",
     "title": "Account"
+  },
+  "transactions": {
+    "absent": {
+      "missingRate": "No exchange rate is known for this date yet, so the amount in your Base currency is not known.",
+      "needsReview": "The amount of this transaction is not known yet. It needs review.",
+      "noOriginalAmount": "The bank gave no amount in another currency."
+    },
+    "column": {
+      "account": "Account",
+      "amount": "Amount",
+      "baseAmount": "In Base currency",
+      "category": "Category",
+      "counterparty": "Counterparty",
+      "date": "Date",
+      "name": "Name",
+      "originalAmount": "Original amount",
+      "status": "Status"
+    },
+    "loadError": "The transactions did not load.",
+    "loadMoreError": "The next transactions did not load.",
+    "loading": "Loading transactions",
+    "noRow": "No transactions to show",
+    "synthetic": "Added by Sumdoor",
+    "tableAria": "Transactions, newest first",
+    "views": "Views of your transactions"
   },
   "valuation": {
     "amountHint": "Enter the amount you owe as a positive number.",

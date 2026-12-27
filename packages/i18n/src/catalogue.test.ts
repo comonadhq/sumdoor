@@ -21,6 +21,8 @@ import {
   SPLIT_NAMESPACES,
   STATUS_MESSAGE_KEYS,
   type StatusWord,
+  TRANSACTION_STATUS_MESSAGE_KEYS,
+  TRANSACTION_STATUSES,
 } from "./namespaces";
 
 const THIS_DIR = dirname(fileURLToPath(import.meta.url));
@@ -356,6 +358,7 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
       "ui.commandDescription",
       "status.notEnabled",
       ...Object.values(STATUS_MESSAGE_KEYS),
+      ...Object.values(TRANSACTION_STATUS_MESSAGE_KEYS),
       ...Object.values(READ_REASON_MESSAGE_KEYS),
     ];
 
@@ -380,6 +383,10 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
     }
     for (const reason of READ_REASONS) {
       const key: MessageKey = READ_REASON_MESSAGE_KEYS[reason];
+      expect(allKeys).toContain(key);
+    }
+    for (const status of TRANSACTION_STATUSES) {
+      const key: MessageKey = TRANSACTION_STATUS_MESSAGE_KEYS[status];
       expect(allKeys).toContain(key);
     }
   });

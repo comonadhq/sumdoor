@@ -94,6 +94,12 @@ function optionsOf(command: Command, { flag, description, takes }: DoorFlag): re
   switch (takes) {
     case "text":
       return [new Option(`--${flag} <value>`, description)];
+    case "text_list":
+      return [
+        new Option(`--${flag} <value>`, description).argParser(
+          (value: string, earlier: readonly string[] | undefined) => [...(earlier ?? []), value],
+        ),
+      ];
     case "integer":
       return [integerOption(command, `--${flag} <value>`, description)];
     case "boolean":
@@ -123,7 +129,7 @@ function flagInput(
 ): Record<string, unknown> {
   const input: Record<string, unknown> = { ...fromStdin };
   for (const flag of flags) {
-    const value = opts[flag.field];
+    const value = opts[new Option(`--${flag.flag}`).attributeName()];
     if (value === undefined) continue;
     if (flag.within === undefined) {
       input[flag.field] = flagValue(flag, value);
@@ -555,9 +561,11 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
 
   const registerDoor = (door: CliCommandEntry, usage: DoorUsage) => {
     const [noun = "", verb = ""] = door.command.split(" ");
-    const group =
-      program.commands.find((command) => command.name() === noun) ??
-      program.command(noun).description(GROUP_DESCRIPTIONS.get(noun) ?? "");
+    let group = program.commands.find((command) => command.name() === noun);
+    if (group === undefined) {
+      group = program.command(noun).description(GROUP_DESCRIPTIONS.get(noun) ?? "");
+      if (noun === "tx") group.alias("transactions");
+    }
     const command = group.command(verb).description(usage.description);
     for (const flag of usage.flags) {
       for (const option of optionsOf(command, flag)) command.addOption(option);

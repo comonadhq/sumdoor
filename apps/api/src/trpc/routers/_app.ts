@@ -8,6 +8,7 @@ import { developerRouter } from "./developer";
 import { fxRouter } from "./fx";
 import { profileRouter } from "./profile";
 import { reportsRouter } from "./reports";
+import { transactionsRouter } from "./transactions";
 import { walletsRouter } from "./wallets";
 
 let cachedTools: readonly DeveloperToolDescriptor[] | null = null;
@@ -31,6 +32,7 @@ export const appRouter = router({
   reports: reportsRouter,
   categories: categoriesRouter,
   fx: fxRouter,
+  transactions: transactionsRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -602,6 +602,15 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b08-needs-review/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-25, B09/S1 — The transactions list query and coverage.**
+> Source: B09/S1, #325 and `formal/b09-transactions-table/contract.md`.
+> `transactionsQuery` maps `TransactionsParams` to `TransactionsQuery` without I/O effects.
+> `coverageOf` maps the listed Accounts and a date filter to coverage without I/O effects.
+> `apps/dashboard/src/lib/search-params/transactions.test.ts` is the compiled typed witness of `transactionsQuery`.
+> The selected model is `formal/b09-transactions-table/TransactionsList.tla` with `formal/b09-transactions-table/TransactionsList.cfg`, checking `NoFilterNeverPartial`, `PartialNeverNoData`, `UnknownAmountHidesBaseRate`, and `MissingRateNeverReady`.
+> `formal/b09-transactions-table/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -965,6 +974,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `private.transactions_unknown_amount_guard()` corresponds to `JudgeClear` and `JudgeSplit`, and preserves `NoSplitOfAnUnknownAmount`.
 > `createActivityRegistry` corresponds to `RegisterPosted`, and preserves `PostedIsRegisteredOnce`.
 > `formal/b08-needs-review/NeedsReview.tla`, `formal/b08-needs-review/NeedsReview.cfg`, and `formal/b08-needs-review/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, B09/S1 — The transactions list query and coverage.**
+> Source: B09/S1, #325 and `formal/b09-transactions-table/contract.md`.
+> `readTransactions` corresponds to `ReadList`, and preserves `NoFilterNeverPartial`.
+> `TransactionsView` corresponds to `RenderSurface`, and preserves `PartialNeverNoData`.
+> `formal/b09-transactions-table/TransactionsList.tla`, `formal/b09-transactions-table/TransactionsList.cfg`, and `formal/b09-transactions-table/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.

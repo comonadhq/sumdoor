@@ -1,4 +1,4 @@
-import manifest from "../locales.json";
+import manifest from "../locales.json" with { type: "json" };
 import { LOCALES_MANIFEST_SCHEMA } from "./manifest-schema";
 
 export type LocaleStatus = "draft" | "in_review" | "released" | "pseudo";

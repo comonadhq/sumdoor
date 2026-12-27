@@ -1,0 +1,59 @@
+import type { MessageKey } from "@sumdoor/i18n";
+import type { ComponentType } from "react";
+
+import type { TransactionsQuery } from "../../lib/search-params/transactions";
+import type { Transaction } from "./door-types";
+
+export const EMPTY_KEYS = {
+  sentenceKey: "ledger.empty.transactions.sentence",
+  actionKey: "ledger.empty.transactions.action",
+} as const satisfies Record<string, MessageKey>;
+
+type TransactionProps = { readonly transaction: Transaction };
+
+interface PlaceContracts {
+  readonly view: {
+    readonly after: "list";
+    readonly props: { readonly query: TransactionsQuery };
+  };
+  readonly name_cell: {
+    readonly after: "logo" | "nice_name";
+    readonly props: TransactionProps;
+  };
+  readonly row_signal: {
+    readonly after: "status_badge" | "synthetic_glyph";
+    readonly props: TransactionProps;
+  };
+  readonly empty: {
+    readonly after: "no_data";
+    readonly props: typeof EMPTY_KEYS;
+  };
+}
+
+export type TransactionPlace = keyof PlaceContracts;
+
+type RowOf<P extends TransactionPlace> = {
+  readonly id: string;
+  readonly block: string;
+  readonly place: P;
+  readonly after: PlaceContracts[P]["after"];
+  readonly component: ComponentType<PlaceContracts[P]["props"]>;
+} & (P extends "view" ? { readonly titleKey: MessageKey } : unknown);
+
+export type TransactionPlaceRow = { [P in TransactionPlace]: RowOf<P> }[TransactionPlace];
+
+// Source: DS-163 (append-only, one section per lane; the id of a view row is its ?view= value).
+export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
+  /* lane: spine */
+  /* lane: A */
+  /* lane: B */
+  /* lane: C */
+];
+
+export const rowsAt = <P extends TransactionPlace>(
+  place: P,
+  places: readonly TransactionPlaceRow[],
+): readonly Extract<TransactionPlaceRow, { readonly place: P }>[] =>
+  places.filter(
+    (row): row is Extract<TransactionPlaceRow, { readonly place: P }> => row.place === place,
+  );

@@ -2,7 +2,7 @@ export type DoorFlag = Readonly<{
   readonly field: string;
   readonly flag: string;
   readonly description: string;
-  readonly takes: "text" | "boolean" | "text_or_null" | "integer";
+  readonly takes: "text" | "text_list" | "boolean" | "text_or_null" | "integer";
   readonly within?: string;
 }>;
 
@@ -10,6 +10,22 @@ export type DoorUsage = Readonly<{
   readonly description: string;
   readonly flags: readonly DoorFlag[];
 }>;
+
+type FlagSpec = Readonly<{
+  readonly description: string;
+  readonly takes: DoorFlag["takes"];
+  readonly flag?: string;
+  readonly within?: string;
+}>;
+
+const kebab = (field: string) => field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+const flagsOf = (specs: Readonly<Record<string, FlagSpec>>): readonly DoorFlag[] =>
+  Object.entries(specs).map(([field, { flag, ...rest }]) => ({
+    field,
+    flag: flag ?? kebab(field),
+    ...rest,
+  }));
 
 const text = (field: string, flag: string, description: string): DoorFlag => ({
   field,
@@ -42,7 +58,24 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
   ["categories", "List the Category tree and change your own Categories"],
+  ["tx", "Read your Transactions"],
 ]);
+
+const textFlag = (description: string, flag?: string): FlagSpec => ({
+  description,
+  takes: "text",
+  flag,
+});
+
+const anyOf = (description: string): FlagSpec => ({
+  description: `${description}; repeat the flag for more than one`,
+  takes: "text_list",
+});
+
+const wholeNumber = (description: string): FlagSpec => ({
+  description,
+  takes: "integer",
+});
 
 export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
   ["accounts.list", { description: "List every Account of the Space", flags: [] }],
@@ -151,6 +184,27 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     {
       description: "Read the net worth of the Space in its Base currency",
       flags: [text("range", "range", "Range of the report; 1Y when left out")],
+    },
+  ],
+  [
+    "transactions.list",
+    {
+      description: "List the Transactions of the Space, newest first",
+      flags: flagsOf({
+        dateFrom: textFlag("First effective date, YYYY-MM-DD", "from"),
+        dateTo: textFlag("Last effective date, YYYY-MM-DD", "to"),
+        accountId: anyOf("Account id"),
+        currency: anyOf("ISO 4217 currency code"),
+        status: anyOf("Filter by Transaction status"),
+        kind: anyOf("Kind, for example standard or refund"),
+        flowType: anyOf("Flow type, for example income"),
+        tagId: anyOf("Tag id"),
+        importBatchId: textFlag("Import batch id"),
+        amountMinMinor: wholeNumber("Lowest amount in minor units"),
+        amountMaxMinor: wholeNumber("Highest amount in minor units"),
+        cursor: textFlag("nextCursor of the page before"),
+        limit: wholeNumber("Rows to a page, from 1 to 200; 50 when left out"),
+      }),
     },
   ],
   [
