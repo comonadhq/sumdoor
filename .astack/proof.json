@@ -1,124 +1,430 @@
 {
   "version": 1,
-  "change": "Part of #570. Serialize the FX history and daily writes across inline and Trigger runs.",
-  "base": "58c89903867becfa5cbd4b5dc13061552958040e",
+  "change": "B08/S4 net worth now, reports.netWorth on four Doors and the Home Widget skeleton",
+  "base": "b8f98d8eff890646e1be6766d81b003e712ad384",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/fx-store.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/fx.daily.test.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/__tests__/net-worth-door.test.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/inline-overlap.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "apps/api/src/services/fx/jobs/daily.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "apps/api/src/services/jobs/context.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "apps/api/src/services/jobs/session-lock-queue.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/services/insights/__tests__/net-worth.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState"
+      ]
     },
     {
-      "path": "apps/api/src/services/jobs/session-lock.test.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/services/insights/net-worth.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState"
+      ]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
     },
     {
-      "path": "apps/jobs/src/fx-overlap.test.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/api/src/trpc/routers/reports.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/dashboard/e2e/accounts.spec.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "apps/jobs/src/trigger-context.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/dashboard/e2e/screens/accounts--as-other__dark__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "formal/b12-fx-rates-history/FxRatesHistory.tla",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/dashboard/e2e/screens/accounts--as-other__dark__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "formal/b12-fx-rates-history/contract.md",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/dashboard/e2e/screens/accounts--as-other__light__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     },
     {
-      "path": "formal/b12-fx-rates-history/spec-drift.json",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "apps/dashboard/e2e/screens/accounts--as-other__light__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__dark__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__dark__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__light__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__light__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__dark__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__dark__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__light__1440.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__light__390.png",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/accounts/page.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/accounts-table.test.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/accounts-view.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/door-types.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/header-place.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/money-or-na.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-axis.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-figure.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-input.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-summary.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-widget-view.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth-widget.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth.test.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/place-slot.tsx",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/registry.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "apps/dashboard/src/components/widgets/registry.ts",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B08.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
+    },
+    {
+      "path": "docs/product/pending/alex-b08-s4-net-worth-v0.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
+    },
+    {
+      "path": "formal/b07-derived-fingerprint/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
+    },
+    {
+      "path": "formal/b07-invariants-seed/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
+    },
+    {
+      "path": "formal/b08-account-doors/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
+    },
+    {
+      "path": "formal/b08-net-worth/NetWorth.cfg",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
+    },
+    {
+      "path": "formal/b08-net-worth/NetWorth.tla",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
+    },
+    {
+      "path": "formal/b08-net-worth/contract.md",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
+    },
+    {
+      "path": "formal/b08-net-worth/spec-drift.json",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": [
+        "MissingIsNeverCounted",
+        "NoTotalOfAnEmptySum",
+        "ReadyHidesNothing",
+        "ReasonStandsWithItsState",
+        "InsightsReadsContractsOnly"
+      ]
+    },
+    {
+      "path": "formal/b08-valuations/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
+    },
+    {
+      "path": "formal/b10-category-doors/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
     },
     {
       "path": "formal/b12-fx-snapshot/spec-drift.json",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
     },
     {
-      "path": "formal/t31-today-clock/spec-drift.json",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "formal/t27-emission-boundary/spec-drift.json",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
     },
     {
-      "path": "packages/db/src/client.ts",
-      "obligation": "FX-570-SERIALIZE",
-      "modelRefs": ["WholeHistoryHasNoGap"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "packages/db/src/queries/accounts.test.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/db/src/queries/accounts.ts",
+      "obligation": "B08-S4-FIGURE",
+      "modelRefs": ["MissingIsNeverCounted"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/common/a.json",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B08-S4-SURFACES",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B08-S4-CONTRACTS",
+      "modelRefs": ["InsightsReadsContractsOnly"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B08-S4-DOORS",
+      "modelRefs": ["NoTotalOfAnEmptySum", "ReadyHidesNothing", "ReasonStandsWithItsState"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/fx/jobs/daily.ts",
-      "symbol": "runFxDaily"
+      "path": "apps/api/src/services/insights/net-worth.ts",
+      "symbol": "readNetWorth"
     },
-    "terms": ["FX rate", "Effective date", "Base currency"],
+    "terms": ["Space", "Account", "Net worth", "Base currency", "Door"],
     "invariants": [
       {
-        "name": "LoadReachesEachCurrency",
-        "modelRef": "LoadReachesEachCurrency"
+        "name": "MissingIsNeverCounted",
+        "modelRef": "MissingIsNeverCounted"
       },
       {
-        "name": "WholeHistoryHasNoGap",
-        "modelRef": "WholeHistoryHasNoGap"
+        "name": "NoTotalOfAnEmptySum",
+        "modelRef": "NoTotalOfAnEmptySum"
       },
       {
-        "name": "NoRateAfterItsDay",
-        "modelRef": "NoRateAfterItsDay"
+        "name": "ReadyHidesNothing",
+        "modelRef": "ReadyHidesNothing"
+      },
+      {
+        "name": "ReasonStandsWithItsState",
+        "modelRef": "ReasonStandsWithItsState"
+      },
+      {
+        "name": "InsightsReadsContractsOnly",
+        "modelRef": "InsightsReadsContractsOnly"
       }
     ],
     "adrs": [
@@ -128,17 +434,13 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b12-fx-rates-history/spec-drift.json",
+      "matrix": "formal/b08-net-worth/spec-drift.json",
       "criteria": [
-        "FX-570-SERIALIZE",
-        "B12-S1-CURRENCY-FRONTIER",
-        "B12-S1-CURRENCY-ISOLATION",
-        "B12-S1-SHORT-HISTORY",
-        "B12-S1-DAY-COMMITS",
-        "B12-S1-CARRY",
-        "B12-S1-RATE-READ",
-        "B12-S1-SEED-RATES",
-        "B12-S1-RUN-DAY"
+        "B08-S4-FIGURE",
+        "B08-S4-STATES",
+        "B08-S4-DOORS",
+        "B08-S4-CONTRACTS",
+        "B08-S4-SURFACES"
       ]
     }
   },
@@ -148,172 +450,156 @@
     },
     "objects": [
       {
-        "name": "Publication",
+        "name": "NetWorthPart",
         "link": {
-          "path": "packages/ledger/src/fx/rate-days.ts",
-          "symbol": "Publication"
+          "path": "apps/api/src/services/ledger/read-contracts.ts",
+          "symbol": "NetWorthPart"
         }
       },
       {
-        "name": "RateDay",
+        "name": "NetWorthRead",
         "link": {
-          "path": "packages/ledger/src/fx/rate-days.ts",
-          "symbol": "RateDay"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "NetWorthRead"
         }
       }
     ],
     "arrows": [
       {
-        "name": "rateDaysToWrite",
-        "from": "Publication",
-        "to": "RateDay",
+        "name": "netWorthOf",
+        "from": "NetWorthPart",
+        "to": "NetWorthRead",
         "link": {
-          "path": "packages/ledger/src/fx/rate-days.ts",
-          "symbol": "rateDaysToWrite"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "netWorthOf"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on ordered RateDay arrays and on ten-decimal rate strings.",
+    "equality": "Exact structural equality on the parts, the answer of each Door and the rendered states.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "rateDaysToWrite declares no custom composition, functor, or monad."
+        "reason": "netWorthOf, readNetWorth and the Door declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/fx/fx.test.ts"
+    "typedWitness": "apps/api/src/services/insights/__tests__/net-worth.test.ts"
   },
   "abstraction": {
-    "hides": "runFxDaily holds a PostgreSQL session lock from the first backfill read through the last daily write. Each currency and each later date keeps its own commit.",
+    "hides": "The sign, the conversion, the rounding, the order of the reasons and the dates of complete history, behind readNetWorth.",
     "callersKnow": [
-      "Trigger counts each fx.daily run against its own slot and the shared db limit.",
-      "A second writer waits for the first writer to finish before it reads the stored dates.",
-      "The snapshot retry starts after the writer releases the session, including when only some writes succeed."
+      "The total counts each enabled Account that has a balance and a rate, and no other Account.",
+      "An answer with no figure holds no total, and never 0.",
+      "A partial answer gives its first reason and counts each cause.",
+      "The day and the range come from the answer, so no page reads the clock."
     ],
-    "deletionTest": "Without the lock, a load can see an empty currency before a short history commits. The load then writes only the latest day. Later runs skip the missing dates between those rows.",
+    "deletionTest": "Without readNetWorth, the Door, the page, the Widget and B23 each state the sign, the rate rule and the order of the reasons again.",
     "alternatives": [
       {
-        "name": "Only the Trigger task limit",
-        "rejectedBecause": "An inline run bypasses Trigger and can race another writer."
+        "name": "Sum the parts in SQL",
+        "rejectedBecause": "The money package holds the one rounding, and Insights cannot join the tables of Ledger."
       },
       {
-        "name": "One transaction for the run",
-        "rejectedBecause": "A failed currency would roll back the others. The job would hold a transaction during source requests."
-      },
-      {
-        "name": "A lock per write",
-        "rejectedBecause": "A second run could still read an old frontier between the first read and the write."
+        "name": "Give the figure on accounts.list",
+        "rejectedBecause": "The brief keeps accounts.list free of a net-worth figure, and that Door is always ready."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/jobs/context.ts",
-          "symbol": "jobSessionLock"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "readNetWorth"
         },
-        "modelAction": "Acquire"
+        "modelAction": "ReadNetWorth"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/jobs/daily.ts",
-          "symbol": "backfillHistory"
+          "path": "apps/api/src/services/ledger/accounts.ts",
+          "symbol": "changeAccount"
         },
-        "modelAction": "BackfillCurrency"
+        "modelAction": "ChangeFact"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/fx/jobs/daily.ts",
-          "symbol": "readStoredSpans"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
         },
-        "modelAction": "ReadFrontiers"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/fx/jobs/daily.ts",
-          "symbol": "loadPublications"
-        },
-        "modelAction": "WriteLaterDay"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/fx/jobs/daily.ts",
-          "symbol": "runFxDaily"
-        },
-        "modelAction": "FailRun"
+        "modelAction": "AdmitImport"
       }
     ],
     "omitted": [
-      "Each model day has a publication for every currency. The ledger tests cover skipped days and the FX tests cover stopped series.",
-      "The model treats a missing file as day 0 and a failed currency as a skipped backfill. A failed load keeps all earlier commits.",
-      "The model checks the shared lock. The task registration test checks both Trigger limits."
+      "The model holds no amount and no rate value. The hand-derived figure of B08-S4-FIGURE and B08-S4-ROUNDING hold them.",
+      "The model has no Space without a Base currency. Service tests cover onboarding_incomplete and verify that XXX as the Base currency causes no rate query.",
+      "The model has one Space. B08-S4-OTHER-SPACE and B08-S4-PERSONAS hold two Users.",
+      "The Doors and the CLI run in their own tests. Component tests cover the visible and spoken balance signs. Playwright verifies keyboard scrolling inside the Home table on mobile."
     ]
   },
   "model": {
-    "module": "formal/b12-fx-rates-history/FxRatesHistory.tla",
-    "config": "formal/b12-fx-rates-history/FxRatesHistory.cfg",
+    "module": "formal/b08-net-worth/NetWorth.tla",
+    "config": "formal/b08-net-worth/NetWorth.cfg",
     "dependencies": [],
-    "bounds": [
-      "Two callers can each request any number of runs over three publication days and three currencies. Each request can name a past day. The history may be missing or end on any day up to the requested date."
-    ],
+    "bounds": ["One Space, two Accounts and four facts for each Account."],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "LoadReachesEachCurrency",
-      "WholeHistoryHasNoGap",
-      "NoRateAfterItsDay"
+      "MissingIsNeverCounted",
+      "NoTotalOfAnEmptySum",
+      "ReadyHidesNothing",
+      "ReasonStandsWithItsState",
+      "InsightsReadsContractsOnly"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b12-fx-rates-history/FxRatesHistory.tla",
-    "action": "Acquire",
-    "original": "  /\\ \\A other \\in Runs : ~Active(other)\n",
-    "replacement": "",
-    "defect": "Without mutual exclusion, a run with no history reads an empty currency. Another run commits day 1 before the first run writes day 3. Neither run writes day 2.",
+    "file": "formal/b08-net-worth/NetWorth.tla",
+    "action": "ReadNetWorth",
+    "original": "                counted |-> Priced,",
+    "replacement": "                counted |-> Enabled,",
+    "defect": "The total counts an Account whose balance or rate is missing.",
     "expect": {
       "kind": "invariant",
-      "name": "WholeHistoryHasNoGap"
+      "name": "MissingIsNeverCounted"
     }
   },
   "limits": [
-    "TLC checks safety for the bounded model. It makes no guarantee about wait times or recovery of gaps that already exist.",
-    "The tests exercise PostgreSQL on the lane stack and the local Trigger SDK. They use synthetic publications and do not run a hosted schedule."
+    "The finite model holds the states, the reasons and the counted Accounts. It runs no SQL and holds no amount.",
+    "The pure, service, Door, boundary, component and Playwright tests give the implementation evidence."
   ]
 }

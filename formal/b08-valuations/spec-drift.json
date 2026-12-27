@@ -131,6 +131,11 @@
       "control": "B12-S2-EMISSION-ENTRY",
       "kind": "shared",
       "reason": "The B12/S2 proof in formal/b12-fx-snapshot checks which modules can import services/emission.ts."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "The proof in formal/b08-net-worth links this control."
     }
   ]
 }

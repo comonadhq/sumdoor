@@ -173,6 +173,11 @@
       "control": "B08-S2-KIND-CONTRACTS",
       "kind": "shared",
       "reason": "The B08/S2 proof in formal/b08-valuations links this control. It checks the read contracts for Account kind names."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "The proof in formal/b08-net-worth links this control."
     }
   ]
 }

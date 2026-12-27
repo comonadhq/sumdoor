@@ -284,7 +284,7 @@ describe("[control:B12-S4-PERSONAS] who can read a rate (REVIEW.md §2.2)", () =
 
   test("a tool in disabled_tools is absent from tools/list, and a call of it answers 403", async () => {
     const bearer = await mintOwnerKey(["reports.read"], ["fx_rates_convert"]);
-    expect(await doors.tools(bearer)).toEqual(["fx_rates_get"]);
+    expect(await doors.tools(bearer)).toEqual(["reports_net_worth", "fx_rates_get"]);
     expect(await doors.call("mcp", { ...CALLS[1], bearer })).toMatchObject({
       status: 403,
       refusal: { code: "FORBIDDEN" },

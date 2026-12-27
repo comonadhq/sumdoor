@@ -40,6 +40,7 @@ const CATEGORY_DETAILS = [
 export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
+  ["reports", "Read reports about your Space"],
   ["categories", "List the Category tree and change your own Categories"],
 ]);
 
@@ -143,6 +144,13 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     {
       description: "Create a Wallet, or rename the one whose id is given",
       flags: [text("id", "id", "Wallet id to rename"), text("name", "name", "Wallet name")],
+    },
+  ],
+  [
+    "reports.netWorth",
+    {
+      description: "Read the net worth of the Space in its Base currency",
+      flags: [text("range", "range", "Range of the report; 1Y when left out")],
     },
   ],
   [

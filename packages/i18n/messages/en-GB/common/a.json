@@ -4,5 +4,12 @@
       "action": "Add your data",
       "sentence": "There is no account yet. Add your data to see it here."
     }
+  },
+  "state": {
+    "partial": {
+      "history": "History before {date} is incomplete — import a CSV to fill it",
+      "historyAction": "Import a CSV",
+      "historyUndated": "History is incomplete for some accounts — import a CSV to fill it"
+    }
   }
 }

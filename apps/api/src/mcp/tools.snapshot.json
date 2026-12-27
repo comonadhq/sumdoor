@@ -460,6 +460,30 @@
     "operationId": "wallets.upsert"
   },
   {
+    "name": "reports_net_worth",
+    "title": "Read the net worth of the Space",
+    "description": "Adds the current balance of every enabled asset Account, subtracts that of every enabled liability Account, and gives the total in the Base currency on asOf. Amounts are integers in minor units beside their currency. The reason of a partial answer is missing_rate or no_balance when the total leaves an Account out, because its currency has no exchange rate or its balance is not known. It is history_shallow when the total counts every Account, but the complete history of one starts after from or has no known start. Repeat the reason before you give a partial total. A total that is not known reads not_available, never 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "range": {
+          "default": "1Y",
+          "type": "string",
+          "enum": ["1Y"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "reports.read",
+    "operationId": "reports.netWorth"
+  },
+  {
     "name": "categories_list",
     "title": "List the Categories",
     "description": "Lists the Category tree of the Space, each Category after its parent: the seeded Categories of the home country and the Space's own. A seeded Category cannot be changed. When the answer is truncated, call twice, with seeded true and with seeded false. Each part holds about 100 Categories, and a truncated part has no next page, whatever its meta says.",

@@ -2,16 +2,29 @@ import type { ComponentType } from "react";
 
 import type { Account } from "./door-types";
 
-export type AccountPlace = "sparkline" | "last_synced" | "row_signal" | "sheet_section";
+type AccountProps = { readonly account: Account };
 
-export interface AccountPlaceFiller {
-  readonly place: AccountPlace;
-  readonly id: string;
-  readonly block: string;
-  readonly component: ComponentType<{ readonly account: Account }>;
+interface AccountPlaceProps {
+  readonly header: Record<never, never>;
+  readonly sparkline: AccountProps;
+  readonly last_synced: AccountProps;
+  readonly row_signal: AccountProps;
+  readonly sheet_section: AccountProps;
 }
 
-// Source: DS-163 (append-only, one section per lane; sparkline and last_synced take at most one row).
+export type AccountPlace = keyof AccountPlaceProps;
+export type PlaceOfOneAccount = Exclude<AccountPlace, "header">;
+
+type FillerOf<P extends AccountPlace> = {
+  readonly place: P;
+  readonly id: string;
+  readonly block: string;
+  readonly component: ComponentType<AccountPlaceProps[P]>;
+};
+
+export type AccountPlaceFiller = { [P in AccountPlace]: FillerOf<P> }[AccountPlace];
+
+// Source: DS-163 (append-only, one section per lane; header, sparkline and last_synced take at most one row).
 export const ACCOUNT_PLACES: readonly AccountPlaceFiller[] = [
   /* lane: spine */
   /* lane: A */
@@ -19,7 +32,11 @@ export const ACCOUNT_PLACES: readonly AccountPlaceFiller[] = [
   /* lane: C */
 ];
 
-export const fillersOf = (
-  place: AccountPlace,
+export const fillersOf = <P extends AccountPlace>(
+  place: P,
   places: readonly AccountPlaceFiller[],
-): readonly AccountPlaceFiller[] => places.filter((filler) => filler.place === place);
+): readonly Extract<AccountPlaceFiller, { readonly place: P }>[] =>
+  places.filter(
+    (filler): filler is Extract<AccountPlaceFiller, { readonly place: P }> =>
+      filler.place === place,
+  );

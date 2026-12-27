@@ -1,6 +1,13 @@
 import { asc, eq, isNotNull, or, type SQL, sql } from "drizzle-orm";
 
-import { accountBalancesDaily, accounts, transactions, valuations, wallets } from "../schema";
+import {
+  accountBalancesDaily,
+  accounts,
+  currencies,
+  transactions,
+  valuations,
+  wallets,
+} from "../schema";
 import { safeIntegerFromDriver } from "../types";
 import {
   ACCOUNT_CLASSIFICATIONS,
@@ -309,6 +316,38 @@ export async function listLinkCandidates(
     .leftJoin(fed, eq(fed.accountId, accounts.id))
     .where(eq(accounts.spaceId, validSpaceId))
     .orderBy(sql`lower(${accounts.name}) asc`, asc(accounts.id));
+}
+
+export type AccountFigure = {
+  readonly accountId: string;
+  readonly currency: string;
+  readonly exponent: number;
+  readonly classification: AccountClassification;
+  readonly enabled: boolean;
+  readonly currentMinor: number | null;
+  readonly historyCompleteFrom: string | null;
+};
+
+/** Lists the current balance of every Account of one Space with the exponent of its currency, by id. */
+export async function listAccountFigures(
+  db: Db,
+  spaceId: string,
+): Promise<readonly AccountFigure[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  return db
+    .select({
+      accountId: accounts.id,
+      currency: accounts.currency,
+      exponent: currencies.exponent,
+      classification: accounts.classification,
+      enabled: accounts.enabled,
+      currentMinor: accounts.currentMinor,
+      historyCompleteFrom: accounts.historyCompleteFrom,
+    })
+    .from(accounts)
+    .innerJoin(currencies, eq(currencies.code, accounts.currency))
+    .where(eq(accounts.spaceId, validSpaceId))
+    .orderBy(asc(accounts.id));
 }
 
 /** Counts every Account of one Space (enabled and disabled) inside the safe-integer guard. */
