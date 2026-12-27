@@ -285,7 +285,8 @@ test.describe(
       await expect(page.getByText("Connect a bank")).toHaveCount(0);
       await expect(
         page.getByText(
-          /Bank connections for United Kingdom are not enabled yet. Add an account by hand/,
+          "Bank connections for United Kingdom are not enabled yet — import a CSV instead",
+          { exact: true },
         ),
       ).toBeVisible();
       await expect(page.getByRole("button", { name: "Import a CSV" })).toBeDisabled();

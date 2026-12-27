@@ -34,7 +34,6 @@
   },
   "finish": "Go to Home",
   "firstData": {
-    "bankManual": "Bank connections for {country} are not enabled yet. Add an account by hand.",
     "bankUnavailable": "Bank connections for {country} are not enabled yet — import a CSV instead",
     "csvUnavailable": "CSV import is not available yet.",
     "description": "Choose how to add your data. You can come back to this step from Home.",

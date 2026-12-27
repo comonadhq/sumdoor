@@ -5,14 +5,14 @@ import { Button } from "@sumdoor/ui/components/button";
 import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useQuery } from "@tanstack/react-query";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useTRPC } from "../../trpc/client";
 import { API_URL } from "../../trpc/links";
 import { LoadFailed } from "../accounts/load-failed";
-import { ADD_DATA_OPTIONS, CSV_IMPORT_AVAILABLE } from "../add-data/registry";
+import { ADD_DATA_OPTIONS } from "../add-data/registry";
 
 const MCP_URL = new URL("/mcp", API_URL).href;
 const CONNECTOR_HELP =
@@ -66,30 +66,13 @@ function AiClient() {
   );
 }
 
-function ManualBankNotice() {
-  const trpc = useTRPC();
-  const { data } = useQuery(trpc.profile.get.queryOptions());
-  const locale = useLocale();
-  const t = useTranslations("onboarding.firstData");
-  const country = data?.space.homeCountry;
-  const names = useMemo(() => new Intl.DisplayNames(locale, { type: "region" }), [locale]);
-  if (!country) return null;
-  return t("bankManual", {
-    country: names.of(country) ?? country,
-  });
-}
-
 function FirstData({ detail }: { readonly detail: string | undefined }) {
   return (
     <div className="-mx-6 space-y-3">
       {ADD_DATA_OPTIONS.map((option) => (
         <div key={option.id}>{option.render()}</div>
       ))}
-      {detail ? (
-        <p className="mx-6 text-sm text-muted-foreground">
-          {CSV_IMPORT_AVAILABLE ? detail : <ManualBankNotice />}
-        </p>
-      ) : null}
+      {detail ? <p className="mx-6 text-sm text-muted-foreground">{detail}</p> : null}
     </div>
   );
 }
