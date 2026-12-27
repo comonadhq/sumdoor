@@ -17,6 +17,7 @@ import {
 import { DOOR_USAGE, type DoorFlag, type DoorUsage, GROUP_DESCRIPTIONS } from "./door-usage";
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 import { type CliCommandEvent, requestRestDoor } from "./http";
+import { integerOption } from "./integer-flag";
 import { formatOutput, printableIndentedLines, resolveOutputMode } from "./output";
 
 export const CLI_VERSION = "0.1.0";
@@ -89,11 +90,12 @@ function readStringOpt(opts: Record<string, unknown>, key: string): string | und
   return typeof value === "string" ? value : undefined;
 }
 
-function optionsOf({ flag, description, takes }: DoorFlag): readonly Option[] {
+function optionsOf(command: Command, { flag, description, takes }: DoorFlag): readonly Option[] {
   switch (takes) {
     case "text":
-    case "integer":
       return [new Option(`--${flag} <value>`, description)];
+    case "integer":
+      return [integerOption(command, `--${flag} <value>`, description)];
     case "boolean":
       return [new Option(`--${flag} <value>`, description).choices(["true", "false"])];
     case "text_or_null":
@@ -108,17 +110,10 @@ function optionsOf({ flag, description, takes }: DoorFlag): readonly Option[] {
   }
 }
 
-const INTEGER = /^-?\d+$/;
-
-function flagValue({ flag, takes }: DoorFlag, value: unknown): unknown {
+function flagValue({ takes }: DoorFlag, value: unknown): unknown {
   if (value === false) return null;
   if (takes === "boolean") return value === "true";
-  if (takes !== "integer") return value;
-  const integer = Number(value);
-  if (!INTEGER.test(String(value)) || !Number.isSafeInteger(integer)) {
-    throw new CliError(EXIT_CODES.USAGE, `--${flag} takes a whole number`);
-  }
-  return integer;
+  return value;
 }
 
 function flagInput(
@@ -510,8 +505,9 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         const globals = readGlobalOptions(cmd);
         const query = new URLSearchParams();
         for (const field of fields) {
-          const value = readStringOpt(localOpts, field);
-          if (value !== undefined) query.append(field, value);
+          const value = localOpts[field];
+          if (typeof value === "string" || typeof value === "number")
+            query.append(field, String(value));
         }
         const { token, apiUrl } = await resolveAuthenticated(globals);
         const data = await requestRestDoor({
@@ -539,10 +535,17 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .option("--date <date>", "Day of the rate as YYYY-MM-DD (default: today)")
     .action(readFxDoor("fx rates-get", "/fx/rates", ["base", "quote", "date"]));
 
-  fxCmd
+  const convert = fxCmd
     .command("rates-convert")
-    .description(`Convert an amount into another currency. ${ECB_NOTICE.join(". ")}`)
-    .requiredOption("--amount-minor <integer>", "Amount in minor units of --currency")
+    .description(`Convert an amount into another currency. ${ECB_NOTICE.join(". ")}`);
+  convert
+    .addOption(
+      integerOption(
+        convert,
+        "--amount-minor <integer>",
+        "Amount in minor units of --currency",
+      ).makeOptionMandatory(),
+    )
     .requiredOption("--currency <code>", "ISO 4217 code of the amount")
     .requiredOption("--to <code>", "ISO 4217 code to convert into")
     .option("--date <date>", "Day of the rate as YYYY-MM-DD (default: today)")
@@ -556,7 +559,9 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       program.commands.find((command) => command.name() === noun) ??
       program.command(noun).description(GROUP_DESCRIPTIONS.get(noun) ?? "");
     const command = group.command(verb).description(usage.description);
-    for (const option of usage.flags.flatMap(optionsOf)) command.addOption(option);
+    for (const flag of usage.flags) {
+      for (const option of optionsOf(command, flag)) command.addOption(option);
+    }
     command.action(async (localOpts: Record<string, unknown>, cmd: Command) => {
       await trackCommand(door.command, async (onCommandEvent) => {
         const globals = readGlobalOptions(cmd);

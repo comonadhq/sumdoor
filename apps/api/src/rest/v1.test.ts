@@ -51,6 +51,162 @@ async function answer(path: string, init: RequestInit = {}) {
   return [res.status, await res.json()];
 }
 
+function serveFigures(input: z.ZodObject) {
+  const figures = privateProcedure
+    .meta({ rest: { method: "GET", path: "/figures", summary: "Figures" }, scope: "profile.read" })
+    .input(input)
+    .query(({ input }) => input);
+  const served = createApp({ database, env: {}, router: router({ figures }) });
+
+  return async (query: string) => {
+    const res = await served.request(`/v1/figures?${query}`, { headers: PAT_READ });
+    return [res.status, await res.json()];
+  };
+}
+
+describe("/v1 query parameters with wrappers", () => {
+  const integer = z.coerce.number().int();
+  const amounts = {
+    catch: integer.catch(0),
+    prefault: integer.prefault(0),
+    readonly: integer.readonly(),
+    nonoptional: integer.optional().nonoptional(),
+    exactOptional: z.exactOptional(integer),
+    lazy: z.lazy(() => integer),
+    union: z.union([integer, z.null()]),
+    transformThenCatch: integer.transform(String).catch("0"),
+    catchThenTransform: integer.catch(0).transform(String),
+  };
+
+  for (const [name, amountMinor] of Object.entries(amounts)) {
+    const read = serveFigures(z.object({ amountMinor }));
+    test.each(["0x10", "9007199254740990.6"])(`${name} refuses %s before coercion`, async (raw) => {
+      expect(await read(`amountMinor=${raw}`)).toMatchObject([400, { code: "BAD_REQUEST" }]);
+    });
+  }
+
+  test("a fallback after an array transform keeps every tag", async () => {
+    const tag = z
+      .array(z.string())
+      .transform((tags) => tags)
+      .catch([]);
+    const read = serveFigures(z.object({ tag }));
+    expect(await read("tag=a")).toEqual([200, { tag: ["a"] }]);
+    expect(await read("tag=a&tag=b")).toEqual([200, { tag: ["a", "b"] }]);
+  });
+});
+
+describe("/v1 numeric pipes with integer output", () => {
+  const amounts = {
+    number: z.number().pipe(z.int()),
+    coerced: z.coerce.number().pipe(z.int()),
+    preprocessed: z.preprocess(Number, z.number().pipe(z.int())),
+    wrapped: z.number().readonly().pipe(z.int().catch(0)).optional(),
+  };
+
+  for (const [name, amountMinor] of Object.entries(amounts)) {
+    const read = serveFigures(z.object({ amountMinor }));
+    test.each(["9007199254740990.6", "10.0", "0x10"])(`${name} refuses %s`, async (raw) => {
+      expect(await read(`amountMinor=${raw}`)).toMatchObject([400, { code: "BAD_REQUEST" }]);
+    });
+    test.each(["42", "-100"])(`${name} accepts %s`, async (raw) => {
+      expect(await read(`amountMinor=${raw}`)).toEqual([200, { amountMinor: Number(raw) }]);
+    });
+  }
+});
+
+describe("/v1 query parameters with transforms", () => {
+  const read = serveFigures(
+    z.object({
+      amountMinor: z.coerce
+        .number()
+        .int()
+        .refine(Number.isSafeInteger)
+        .transform(String)
+        .nullable()
+        .default("0"),
+      ratio: z.preprocess(Number, z.number()).optional(),
+      tag: z
+        .array(z.string())
+        .transform((tags) => tags.join(","))
+        .optional(),
+      name: z.string().optional(),
+      archived: z.boolean().optional(),
+      status: z.enum(["pending", "posted"]).optional(),
+    }),
+  );
+
+  test.each([
+    "0x10",
+    "0b11",
+    "0o10",
+    "1e3",
+    "1_000",
+    "10.0",
+    "NaN",
+    "Infinity",
+    "9007199254740990.6",
+    "9007199254740992",
+    "9007199254740993",
+    "-9007199254740992",
+    "",
+    " ",
+    " 10 ",
+    "+5",
+  ])("refuses %p before integer coercion", async (raw) => {
+    expect(await read(String(new URLSearchParams({ amountMinor: raw })))).toMatchObject([
+      400,
+      { code: "BAD_REQUEST" },
+    ]);
+  });
+
+  test.each(["0", "-100", "100", "-9007199254740991", "9007199254740991"])(
+    "reads %s and preserves repeated array values in order",
+    async (amountMinor) => {
+      expect(await read(`amountMinor=${amountMinor}&ratio=-1.5&tag=a&tag=b`)).toEqual([
+        200,
+        { amountMinor, ratio: -1.5, tag: "a,b" },
+      ]);
+    },
+  );
+
+  test("one tag reaches the array transform", async () => {
+    expect(await read("tag=a")).toEqual([200, { amountMinor: "0", tag: "a" }]);
+  });
+
+  test("the procedure receives positive zero before JSON serialisation", async () => {
+    const isPositiveZero = (value: number) => Object.is(value, 0);
+    const readZeros = serveFigures(
+      z.object({
+        amountMinor: z.int().transform(isPositiveZero),
+        ratio: z.number().transform(isPositiveZero),
+      }),
+    );
+    expect(await readZeros("amountMinor=-0&ratio=-0")).toEqual([
+      200,
+      { amountMinor: true, ratio: true },
+    ]);
+  });
+
+  test.each(["NaN", "Infinity", "", "+1.5", "1e3"])("refuses ratio %p", async (ratio) => {
+    expect(await read(String(new URLSearchParams({ ratio })))).toMatchObject([
+      400,
+      { code: "BAD_REQUEST" },
+    ]);
+  });
+
+  test.each([
+    "amountMinor=100&amountMinor=200",
+    "ratio=1.5&ratio=2",
+    "name=a&name=b",
+    "archived=true&archived=false",
+    "status=pending&status=posted",
+    "ratio=0x10",
+  ])("refuses %s", async (query) => {
+    expect(await read(query)).toMatchObject([400, { code: "BAD_REQUEST" }]);
+  });
+});
+
 describe("/v1 from the registry", () => {
   test("?status=a&status=b reaches the fixture procedure as an array [control:Q-roundtrip]", async () => {
     expect(await answer("/v1/things?status=pending&status=posted&limit=5")).toEqual([
