@@ -1,8 +1,9 @@
 import { getTranslations } from "next-intl/server";
+import { Fragment } from "react";
 
 import { AssistantInput } from "../../../../components/assistant-input";
 import { RealtimeBridge } from "../../../../components/realtime-bridge";
-import { resolveHomeWidgets } from "../../../../components/widgets/registry";
+import { CONDITIONAL_WIDGETS, resolveHomeWidgets } from "../../../../components/widgets/registry";
 import { WidgetSlot } from "../../../../components/widgets/slot";
 import { fetchProfile } from "../../../../trpc/server";
 import { SignedInEmail } from "../signed-in-email";
@@ -27,6 +28,9 @@ export default async function HomePage() {
         data-slot="home-widgets-grid"
         className="grid grid-cols-1 gap-4 md:grid-cols-12"
       >
+        {CONDITIONAL_WIDGETS.filter((widget) => widget.defaultOn).map((widget) => (
+          <Fragment key={widget.id}>{widget.render()}</Fragment>
+        ))}
         {activeWidgets.map((widget) => (
           <WidgetSlot key={widget.id} widget={widget} />
         ))}

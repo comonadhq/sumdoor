@@ -1,79 +1,367 @@
 {
   "version": 1,
-  "change": "S0 Stack test ports and render diagnostics (#579)",
-  "base": "64567602c52e4849063e99f3d2d4da65b9014a4a",
+  "change": "B09/S8: Onboarding and empty states (#332)",
+  "base": "eef20b677997b8b483c4f4b864d5cf3057d69a25",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/__tests__/onboarding.test.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/__tests__/profile.test.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/services/access/onboarding.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/services/access/profile.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/onboarding.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/onboarding.spec.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-get_started__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-get_started__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-get_started__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-get_started__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/page.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/onboarding/page.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/add-data/registry.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/empty/empty-view.test.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/empty/empty-view.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/checklist.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/csv-option.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/optional-step.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/render.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/onboarding/registry.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/registry.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/widgets/registry.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/hooks/use-onboarding-step.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/links.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "ONBOARDING-DISMISS",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "docs/product/pending/alex-b09-s8-onboarding-empty-states.md",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/contract.md",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/b09-onboarding/Onboarding.cfg",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/spec-drift.json",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/b09-onboarding/Onboarding.tla",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/stack-encryption-key/spec-drift.json",
-      "obligation": "TEST-PORT-RESERVATIONS",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/b09-onboarding/contract.md",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "tooling/stack/fixture.ts",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/b09-onboarding/spec-drift.json",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "TEST-PORT-RESERVATIONS",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "tooling/stack/down.test.ts",
-      "obligation": "RENDER-DIAGNOSTICS",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/onboarding.json",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "packages/ledger/format.test.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "ONBOARDING-DISMISS",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/stack/fixture.ts",
-      "symbol": "stackRepo"
+      "path": "apps/api/src/services/access/onboarding.ts",
+      "symbol": "readOnboarding"
     },
-    "terms": ["Stack", "Lane"],
+    "terms": [
+      "Space",
+      "User",
+      "Onboarding",
+      "Get started checklist",
+      "Account",
+      "AI client",
+      "Empty state",
+      "Door"
+    ],
     "invariants": [
       {
-        "name": "BelowEphemeralRange",
-        "modelRef": "BelowEphemeralRange"
+        "name": "RequiredOnly",
+        "modelRef": "RequiredOnly"
       },
       {
-        "name": "OutsideReservedBlocks",
-        "modelRef": "OutsideReservedBlocks"
+        "name": "DerivedSteps",
+        "modelRef": "DerivedSteps"
       },
       {
-        "name": "FailureSurfacesDiagnostics",
-        "modelRef": "FailureSurfacesDiagnostics"
+        "name": "CallerOnly",
+        "modelRef": "CallerOnly"
+      },
+      {
+        "name": "Surface",
+        "modelRef": "Surface"
       }
     ],
     "adrs": [
@@ -83,8 +371,13 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-579-stack-test-ports/spec-drift.json",
-      "criteria": ["TEST-PORT-RANGE", "TEST-PORT-RESERVATIONS", "RENDER-DIAGNOSTICS"]
+      "matrix": "formal/b09-onboarding/spec-drift.json",
+      "criteria": [
+        "ONBOARDING-READ",
+        "ONBOARDING-CLIENT",
+        "ONBOARDING-DISMISS",
+        "ONBOARDING-SURFACE"
+      ]
     }
   },
   "category": {
@@ -93,158 +386,160 @@
     },
     "objects": [
       {
-        "name": "PortBlock",
+        "name": "StepFacts",
         "link": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "PortBlock"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "StepFacts"
         }
       },
       {
-        "name": "Ports",
+        "name": "Progress",
         "link": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "blockPorts"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "Progress"
         }
       }
     ],
     "arrows": [
       {
-        "name": "blockPorts",
-        "from": "PortBlock",
-        "to": "Ports",
+        "name": "progressOf",
+        "from": "StepFacts",
+        "to": "Progress",
         "link": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "blockPorts"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "progressOf"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two enumerations are equal when they contain the same port numbers in the same order, including both ends of the block.",
+    "equality": "Equal progress has the same required completion flag and the same ordered step identifiers, requirements and states.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/stack/new.test.ts"
+    "typedWitness": "apps/api/src/__tests__/onboarding.test.ts"
   },
   "abstraction": {
-    "hides": "The fixture supplies the lane arguments and the expected port map to both Stack test suites.",
+    "hides": "Access derives the four step states from the profile, the Ledger Account count and the active client predicate.",
     "callersKnow": [
-      "STACK_ARGS selects the same two blocks for the initial render, a forced render and the setup for stack:down.",
-      "A successful render with --no-start must match RENDERED on the exit code, stdout and stderr."
+      "All four Doors return the same ordered steps.",
+      "Optional steps never gate access. Only the caller can dismiss the checklist."
     ],
-    "deletionTest": "Separate render arguments let the setup for stack:down keep the old base after stack:new moves to a new one.",
+    "deletionTest": "Without the shared projection, Home and the wizard could disagree after revocation or a first Account.",
     "alternatives": [
       {
-        "name": "Keep 59920 as the Supabase base",
-        "rejectedBecause": "The default Linux ephemeral range includes that port. A listener can cause a refusal even with --force."
+        "name": "Persist each step",
+        "rejectedBecause": "An expired client or a revoked key would leave a stale result."
       },
       {
-        "name": "Compare only the exit code",
-        "rejectedBecause": "Exit 2 alone does not identify which port has a listener."
+        "name": "Count Transactions",
+        "rejectedBecause": "The first Account completes first data before any Transaction arrives."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/stack/fixture.ts",
-          "symbol": "STACK_ARGS"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "progressOf"
         },
-        "modelAction": "Render"
+        "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "blockPorts"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "readOnboarding"
         },
-        "modelAction": "Render"
+        "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "tooling/stack/new.test.ts",
-          "symbol": "stackNew"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "dismissChecklist"
         },
-        "modelAction": "CheckRender"
+        "modelAction": "Dismiss"
       },
       {
         "concrete": {
-          "path": "tooling/stack/down.test.ts",
-          "symbol": "render"
+          "path": "apps/dashboard/src/components/get-started/checklist.tsx",
+          "symbol": "Checklist"
         },
-        "modelAction": "CheckRender"
+        "modelAction": "Read"
+      },
+      {
+        "concrete": {
+          "path": "apps/dashboard/src/components/empty/empty-view.tsx",
+          "symbol": "EmptyView"
+        },
+        "modelAction": "Read"
       }
     ],
     "omitted": [
-      "The model represents stdout by a port map and stderr by the refusal reason and port. The tests compare the actual strings."
+      "The model represents the Account count as presence and the time of dismissal as membership of a set."
     ]
   },
   "model": {
-    "module": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
-    "config": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
+    "module": "formal/b09-onboarding/Onboarding.tla",
+    "config": "formal/b09-onboarding/Onboarding.cfg",
     "dependencies": [],
     "bounds": [
-      "Three render callers, ten Supabase ports and four app ports. The two blocks must be disjoint. Either no port has a listener or one of the fourteen does."
+      "Two Users, two caller kinds, four client states, eight combinations of required facts and Account presence and a repeated read."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "BelowEphemeralRange",
-      "OutsideReservedBlocks",
-      "FailureSurfacesDiagnostics"
-    ],
+    "invariants": ["TypeOK", "RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
-    "action": "CheckRender",
-    "original": "  /\\ observed' = Result(listener)",
-    "replacement": "  /\\ observed' = IF caller = \"down\" THEN [exitCode |-> Result(listener).exitCode] ELSE Result(listener)",
-    "defect": "The setup for stack:down compares only the exit code. A refusal hides both output streams and the port number.",
+    "file": "formal/b09-onboarding/Onboarding.tla",
+    "action": "Dismiss",
+    "original": "  /\\ dismissed' = dismissed \\cup {caller}",
+    "replacement": "  /\\ dismissed' = Users",
+    "defect": "Dismissing one checklist hides the checklist of the other User.",
     "expect": {
       "kind": "invariant",
-      "name": "FailureSurfacesDiagnostics"
+      "name": "CallerOnly"
     }
   },
   "limits": [
-    "The model uses the default Linux ephemeral range and the D63 reservations. An explicit listener can still occupy a test port.",
-    "The model covers one listener at a time. It does not start a Stack or model how Bun formats an assertion failure."
+    "The model represents one caller per run and a fixed snapshot of the facts. Tests cover key revocation and renewal between reads.",
+    "The model omits transport encoding, locale formatting and the pixels of the rendered screens."
   ]
 }

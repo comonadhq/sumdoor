@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { OnboardingFlow } from "../../../../components/onboarding/onboarding-flow";
+import { OPTIONAL_ONBOARDING_STEPS } from "../../../../components/onboarding/registry";
 import {
   formatCountryOptions,
   formatCurrencyOptions,
@@ -21,22 +22,18 @@ function firstParam(value: string | string[] | undefined): string | null {
 }
 
 export default async function OnboardingPage({ searchParams }: PageProps<"/[locale]/onboarding">) {
-  const [resolvedParams, headerStore, copyLocale, profile, options] = await Promise.all([
-    searchParams,
-    headers(),
-    getLocale(),
-    fetchProfile(),
-    fetchProfileOptions(),
-  ]);
+  const [resolvedParams, profile] = await Promise.all([searchParams, fetchProfile()]);
 
   const rawNext = firstParam(resolvedParams.next);
   const safeNext = sanitizeOnboardingNext(rawNext);
 
+  const rawStep = firstParam(resolvedParams.step);
   if (profile.onboardedAt !== null) {
+    const optional = OPTIONAL_ONBOARDING_STEPS.find((step) => step.id === rawStep);
+    if (optional) return optional.render();
     redirect(safeNext ?? "/");
   }
 
-  const rawStep = firstParam(resolvedParams.step);
   if (profile.space.homeCountry === null && rawStep === "base_currency") {
     const query = safeNext !== null ? `?next=${encodeURIComponent(safeNext)}` : "";
     redirect(`/onboarding${query}`);
@@ -49,6 +46,11 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/[loca
         ? rawStep
         : "base_currency";
 
+  const [headerStore, copyLocale, options] = await Promise.all([
+    headers(),
+    getLocale(),
+    fetchProfileOptions(),
+  ]);
   const ipCountryHeader = headerStore.get("x-vercel-ip-country");
   const formattedCountries = formatCountryOptions(options.countries, copyLocale);
   const formattedCurrencies = formatCurrencyOptions(options.currencies, copyLocale);
