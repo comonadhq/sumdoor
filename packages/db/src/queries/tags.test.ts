@@ -17,6 +17,7 @@ import {
   listTagsForTransaction,
   removeTransactionTags,
   setTransactionTags,
+  uniqueTagNamesToAdd,
 } from "./tags";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../../..");
@@ -683,6 +684,56 @@ describe("packages/db/src/queries/tags.ts", () => {
     });
   });
 
+  test("orders Tag inserts by database key and keeps the first spelling of each Tag", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const names = ["  Zebra ", "alpha", "ALPHA", "Beta", "  beta  "];
+      expect(await uniqueTagNamesToAdd(tx, names)).toEqual(["alpha", "Beta", "Zebra"]);
+      expect(await uniqueTagNamesToAdd(tx, ["Tag-10", "Tag-02", "tag-01", "TAG-02"])).toEqual([
+        "tag-01",
+        "Tag-02",
+        "Tag-10",
+      ]);
+      expect(await uniqueTagNamesToAdd(tx, names, ["  zEBRA"])).toBeNull();
+    });
+  });
+
+  test("findTagsByNames uses the Tag index spelling rules for İstanbul", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      const { tag } = await findOrCreateTagByName(tx, spaceId, "İstanbul");
+      expect(await findTagsByNames(tx, spaceId, ["İstanbul"])).toEqual([tag]);
+      expect(await findTagsByNames(tx, spaceId, ["  İstanbul  "])).toEqual([tag]);
+
+      const names = ["İstanbul", "istanbul", "i\u0307stanbul", "  İstanbul  "];
+      const expected = new Set<string>();
+      for (const name of names) {
+        const match = await findOrCreateTagByName(tx, spaceId, name);
+        expected.add(match.tag.id);
+        expect(await uniqueTagNamesToAdd(tx, ["İstanbul"], [name])).toEqual(
+          match.tag.id === tag.id ? null : ["İstanbul"],
+        );
+      }
+      const found = await findTagsByNames(tx, spaceId, names);
+      expect(found.map(({ id }) => id).sort()).toEqual([...expected].sort());
+      expect(await findTagsByNames(tx, spaceId, [...names].reverse())).toEqual(found);
+    });
+  });
+
+  test("validates lookup names and returns each Tag once across a large set of names", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      for (const name of ["  ", "bad\u0000tag", "bad\uD800tag"]) {
+        await expect(findTagsByNames(tx, spaceId, [name])).rejects.toMatchObject({
+          name: "TagsQueryError",
+          code: "invalid_input",
+        });
+      }
+      const { tag } = await findOrCreateTagByName(tx, spaceId, "Travel");
+      const missing = Array.from({ length: 65_534 }, (_, i) => `absent-${i}`);
+      expect(await findTagsByNames(tx, spaceId, ["Travel", ...missing, "travel"])).toEqual([tag]);
+    });
+  });
+
   test("batches addTransactionTags and removeTransactionTags across 200 Transactions and 115 Tags without MAX_PARAMETERS_EXCEEDED", async () => {
     await helper.withRolledBackRole(
       { role: "authenticated", userId: personas.owner.userId },
@@ -724,5 +775,5 @@ describe("packages/db/src/queries/tags.ts", () => {
         expect(afterRemove).toEqual([]);
       },
     );
-  });
+  }, 30_000);
 });

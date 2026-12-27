@@ -8,6 +8,7 @@ import {
   findTagsByNames,
   removeTransactionTags,
   TAGS_LIST_MAX_LIMIT,
+  uniqueTagNamesToAdd,
 } from "@sumdoor/db/queries/tags";
 import {
   listTransactions,
@@ -162,14 +163,6 @@ export const TRANSACTIONS_UPDATE_BULK = z
     ({ categoryId, addTags, removeTags }) =>
       categoryId !== undefined || addTags !== undefined || removeTags !== undefined,
     { error: "name at least one of categoryId, addTags, removeTags" },
-  )
-  .refine(
-    ({ addTags, removeTags }) => {
-      if (addTags === undefined || removeTags === undefined) return true;
-      const added = new Set(addTags.map((name) => name.trim().toLowerCase()));
-      return removeTags.every((name) => !added.has(name.trim().toLowerCase()));
-    },
-    { path: ["removeTags"], error: "removeTags must not name a Tag also in addTags" },
   );
 
 export const TRANSACTIONS_EXCLUDE = z.strictObject({
@@ -414,20 +407,6 @@ function uniqueNormalizedIds(ids: readonly string[]): readonly [string, ...strin
   return [first, ...rest];
 }
 
-export function uniqueTagNames(names: readonly string[]): readonly string[] {
-  const byKey = new Map<string, string>();
-  for (const name of names) {
-    const trimmed = name.trim();
-    const key = trimmed.toLowerCase();
-    if (!byKey.has(key)) {
-      byKey.set(key, trimmed);
-    }
-  }
-  return [...byKey.entries()]
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-    .map(([, display]) => display);
-}
-
 export async function updateTransactionsBulk(
   db: Db,
   spaceId: string,
@@ -449,6 +428,17 @@ export async function updateTransactionsBulk(
   const uniqueIds = uniqueNormalizedIds(input.ids);
   const locked = await lockVisibleTransactionsByIds(db, spaceId, uniqueIds);
   if (!locked.ok) return refused({ code: "FORBIDDEN" });
+
+  const namesToAdd =
+    input.addTags === undefined
+      ? []
+      : await uniqueTagNamesToAdd(db, input.addTags, input.removeTags);
+  if (namesToAdd === null) {
+    return refused({
+      code: "BAD_REQUEST",
+      reason: "removeTags: removeTags must not name a Tag also in addTags",
+    });
+  }
 
   const rawEvents: DomainEvent[] = [];
   const changedIds = new Set<string>();
@@ -502,8 +492,7 @@ export async function updateTransactionsBulk(
     }
   }
 
-  if (input.addTags !== undefined) {
-    const namesToAdd = uniqueTagNames(input.addTags);
+  if (namesToAdd.length > 0) {
     const tagIdsToAdd: string[] = [];
     for (const name of namesToAdd) {
       const foundOrCreated = await findOrCreateTagByName(db, spaceId, name);
@@ -517,8 +506,7 @@ export async function updateTransactionsBulk(
   }
 
   if (input.removeTags !== undefined) {
-    const namesToRemove = uniqueTagNames(input.removeTags);
-    const existingTags = await findTagsByNames(db, spaceId, namesToRemove);
+    const existingTags = await findTagsByNames(db, spaceId, input.removeTags);
     if (existingTags.length > 0) {
       const removed = await removeTransactionTags(
         db,

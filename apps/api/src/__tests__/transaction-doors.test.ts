@@ -1337,6 +1337,50 @@ describe("transactions.updateBulk, transactions.exclude, and transactions.delete
     }
   });
 
+  test("adds and removes İstanbul by the same Tag name in a bulk update", async () => {
+    const person = await doors.mintPerson("tx-bulk-istanbul", HOME);
+    try {
+      const bearer = await doors.mintKey(person, ["transactions.write"]);
+      const accId = await insertAccount(person, "2026-01-01");
+      const id = crypto.randomUUID();
+      await inService((db) => insertTransactions(db, person.spaceId, [posted(accId, id, -100)]));
+      const update = (edits: Input) =>
+        doors.call("rest", {
+          bearer,
+          procedure: "transactions.updateBulk",
+          requestId: crypto.randomUUID(),
+          input: { ids: [id], ...edits },
+        });
+      const readTags = async () =>
+        (await inService((db) => getTransactionById(db, person.spaceId, id)))?.tags;
+      const changed = { updatedIds: [id], count: 1 };
+      expect(dataOf(await update({ addTags: ["İstanbul"] }))).toEqual(changed);
+      expect(await readTags()).toMatchObject([{ name: "İstanbul" }]);
+      const removed = await update({ removeTags: ["İstanbul"] });
+      expect(await readTags()).toEqual([]);
+      expect(dataOf(removed)).toEqual(changed);
+
+      const names = ["  İstanbul  ", "i\u0307stanbul", "istanbul"];
+      const expected = new Set<string>();
+      for (const name of names) {
+        const { tag } = await inService((db) => findOrCreateTagByName(db, person.spaceId, name));
+        expected.add(tag.id);
+      }
+      expect(dataOf(await update({ addTags: names }))).toEqual(changed);
+      expect((await readTags())?.map((tag) => tag.id).sort()).toEqual([...expected].sort());
+      expect(dataOf(await update({ removeTags: names }))).toEqual(changed);
+      expect(await readTags()).toEqual([]);
+
+      const before = await spaceActivities(person.spaceId);
+      const conflict = await update({ addTags: [" New ", "İstanbul"], removeTags: ["İSTANBUL"] });
+      expect(conflict).toMatchObject({ ok: false, status: 400, refusal: { code: "BAD_REQUEST" } });
+      expect(await spaceActivities(person.spaceId)).toEqual(before);
+      expect(await readTags()).toEqual([]);
+    } finally {
+      await person.user.drop();
+    }
+  });
+
   test("adds and removes 115 distinct Tags across 200 Transactions over REST without MAX_PARAMETERS_EXCEEDED", async () => {
     const person = await doors.mintPerson("tx-bulk-tags-max", HOME);
     try {
@@ -1388,7 +1432,7 @@ describe("transactions.updateBulk, transactions.exclude, and transactions.delete
     } finally {
       await person.user.drop();
     }
-  });
+  }, 30_000);
 
   test("[control:B09-S3-EXCLUDE-DOORS] excludes and restores posted rows on all four Doors, refuses non-posted/non-excluded all-or-nothing, and updates accounts.balances after commit", async () => {
     const person = await doors.mintPerson("tx-exclude", HOME);

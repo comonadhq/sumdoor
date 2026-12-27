@@ -341,13 +341,7 @@ function hasUnpairedSurrogate(text: string): boolean {
   return false;
 }
 
-/** Finds an existing Tag of a Space by trimmed case-insensitive name or creates it race-safely, returning `tag.created` (undo null) when created. */
-export async function findOrCreateTagByName(
-  db: Db,
-  spaceId: string,
-  name: string,
-): Promise<FindOrCreateTagResult> {
-  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+function trimmedTagName(name: string): string {
   if (typeof name !== "string") {
     throw new TagsQueryError("invalid_input", "tags query: name must be a string");
   }
@@ -361,6 +355,17 @@ export async function findOrCreateTagByName(
   if (trimmed.length === 0) {
     throw new TagsQueryError("invalid_input", "tags query: name must be a non-blank string");
   }
+  return trimmed;
+}
+
+/** Finds an existing Tag of a Space by trimmed case-insensitive name or creates it race-safely, returning `tag.created` (undo null) when created. */
+export async function findOrCreateTagByName(
+  db: Db,
+  spaceId: string,
+  name: string,
+): Promise<FindOrCreateTagResult> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const trimmed = trimmedTagName(name);
 
   for (let attempt = 0; attempt < MAX_TAG_FIND_OR_CREATE_ATTEMPTS; attempt += 1) {
     const insertedRows = await db.execute(
@@ -401,6 +406,39 @@ export async function findOrCreateTagByName(
   );
 }
 
+function tagNameRows(names: readonly string[]): SQL {
+  if (!Array.isArray(names)) {
+    throw new TagsQueryError("invalid_input", "tags query: names must be an array");
+  }
+  const trimmed = [...new Set(Array.from(names, trimmedTagName))];
+  // Bind one list so even large lookups use one parameter and one database sort.
+  return sql`select value as name, lower(btrim(value)) as name_key, ordinality
+             from jsonb_array_elements_text(${JSON.stringify(trimmed)}::jsonb) with ordinality`;
+}
+
+/** Keeps the first spelling per Tag in index order, or returns null if a removal names the same Tag. */
+export async function uniqueTagNamesToAdd(
+  db: Db,
+  add: readonly string[],
+  remove: readonly string[] = [],
+): Promise<readonly string[] | null> {
+  const rows = await db.execute(sql`
+    select distinct on (name_key) name,
+      name_key in (select name_key from (${tagNameRows(remove)}) as removals) as conflict
+    from (${tagNameRows(add)}) as additions
+    order by name_key, ordinality
+  `);
+  const names: string[] = [];
+  for (const row of rows) {
+    if (typeof row.name !== "string" || typeof row.conflict !== "boolean") {
+      throw new Error("tags query: unexpected row shape for Tag names");
+    }
+    if (row.conflict) return null;
+    names.push(row.name);
+  }
+  return names;
+}
+
 /** Finds existing Tags of a Space by trimmed case-insensitive names without creating any Tag. */
 export async function findTagsByNames(
   db: Db,
@@ -408,61 +446,18 @@ export async function findTagsByNames(
   names: readonly string[],
 ): Promise<readonly TagRow[]> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
-  if (!Array.isArray(names)) {
-    throw new TagsQueryError("invalid_input", "tags query: names must be an array");
-  }
-  const normalizedSet = new Set<string>();
-  for (const name of names) {
-    if (typeof name !== "string") {
-      throw new TagsQueryError("invalid_input", "tags query: name must be a string");
-    }
-    if (name.includes("\u0000") || hasUnpairedSurrogate(name)) {
-      throw new TagsQueryError(
-        "invalid_input",
-        "tags query: name must not contain NUL characters or unpaired UTF-16 surrogates",
-      );
-    }
-    const trimmed = name.trim();
-    if (trimmed.length === 0) {
-      throw new TagsQueryError("invalid_input", "tags query: name must be a non-blank string");
-    }
-    normalizedSet.add(trimmed.toLowerCase());
-  }
-  const lowered = [...normalizedSet];
-  if (lowered.length === 0) return [];
-  if (lowered.length <= TAGS_IN_BATCH_SIZE) {
-    return db
-      .select()
-      .from(tags)
-      .where(
-        combineAnd([
-          eq(tags.spaceId, validSpaceId),
-          inArray(sql`lower(btrim(${tags.name}))`, lowered),
-        ]),
-      )
-      .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
-  }
-  const found: TagRow[] = [];
-  for (let at = 0; at < lowered.length; at += TAGS_IN_BATCH_SIZE) {
-    const batch = lowered.slice(at, at + TAGS_IN_BATCH_SIZE);
-    const rows = await db
-      .select()
-      .from(tags)
-      .where(
-        combineAnd([
-          eq(tags.spaceId, validSpaceId),
-          inArray(sql`lower(btrim(${tags.name}))`, batch),
-        ]),
-      );
-    found.push(...rows);
-  }
-  return found.sort((left, right) => {
-    const leftName = left.name.toLowerCase();
-    const rightName = right.name.toLowerCase();
-    if (leftName < rightName) return -1;
-    if (leftName > rightName) return 1;
-    return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
-  });
+  const requested = tagNameRows(names);
+  if (names.length === 0) return [];
+  return db
+    .select()
+    .from(tags)
+    .where(
+      combineAnd([
+        eq(tags.spaceId, validSpaceId),
+        sql`lower(btrim(${tags.name})) in (select name_key from (${requested}) as requested)`,
+      ]),
+    )
+    .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
 }
 
 /** Lists the Tags attached to one visible Transaction within a Space ordered by name case-insensitively and then by id. */
