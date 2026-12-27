@@ -1711,9 +1711,8 @@ function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] 
       if (at.type === "Program" || at.type === "StaticBlock" || at.type === "TSModuleBlock")
         return at;
       if (Array.isArray(at.params)) {
-        // Parameter initialisers run outside the function body's var environment.
-        if (hoist && isNode(at.body) && at.params.some((param) => !identifierName(param)))
-          return at.body;
+        // A body var cannot shadow an outer name in the signature or parameter initialisers.
+        if (hoist && isNode(at.body)) return at.body;
         return at;
       }
       if (!hoist && typeof at.type === "string" && LEXICAL_SCOPES.has(at.type)) return at;
@@ -2862,7 +2861,23 @@ export const refs = [leak, x, y];`,
 
   test("[control:S551-SCOPES] database namespaces follow var and lexical scopes", () => {
     const db = 'import * as db from "@sumdoor/db";';
+    const signatures = [
+      "function f1(x: typeof db.spaces) { var db; }",
+      "function f2(): typeof db.spaces { var db; throw 0; }",
+      "function f3<T extends typeof db.spaces>() { var db; }",
+      "const f4 = (x: typeof db.spaces) => { var db; };",
+      "const f5 = function (): typeof db.spaces { var db; throw 0; };",
+      "class C { f6<T extends typeof db.spaces>() { var db; } }",
+      "function f7(fn: (x: typeof db.spaces) => void) { var db; }",
+    ];
+    const signatureFiles: Record<string, string> = {};
+    for (const [index, source] of signatures.entries()) {
+      signatureFiles[`ledger/f${index + 1}-type.ts`] =
+        `import type * as db from "@sumdoor/db"; ${source}`;
+      signatureFiles[`ledger/f${index + 1}-value.ts`] = `${db} ${source}`;
+    }
     const planted = plantFiles("sumdoor-boundary-scopes-", {
+      ...signatureFiles,
       "ledger/a.ts": `${db} if (true) { var a = db; } export const leak = a.spaces;`,
       "ledger/b.ts": `${db} export function leak() { try {} catch (db) {} return db.spaces; }`,
       "ledger/c.ts": `${db} export function leak() { for (const db of []) {} return db.spaces; }`,
@@ -2883,7 +2898,9 @@ export const refs = [leak, x, y];`,
         db.accounts;`,
     });
     expect(crossContextReport(planted).breaches).toEqual(
-      [..."abcdefghij"].map((file) => `ledger/${file}.ts: Ledger imports spaces of Access`),
+      [...[..."abcdefghij"].map((file) => `ledger/${file}.ts`), ...Object.keys(signatureFiles)]
+        .sort()
+        .map((file) => `${file}: Ledger imports spaces of Access`),
     );
   });
 
