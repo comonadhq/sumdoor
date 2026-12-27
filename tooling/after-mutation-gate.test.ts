@@ -174,6 +174,28 @@ test.each([
 });
 
 test.each([
+  ["choice", "return ok ? finish(ctx) : record(ctx);"],
+  ["sequence", "return (1, finish(ctx));"],
+  ["await", "await (ok ? finish(ctx) : (1, record(ctx)));"],
+])("observed: %s", (_, body) => {
+  expect(inspectAsyncHandler(`async ({ ctx }) => { ${body} }`)).toEqual({
+    checked: [`${file}:change`],
+    violations: [],
+  });
+});
+
+test.each([
+  "return (finish(ctx), true);",
+  "return ok ? finish(ctx) : true;",
+  "ok ? finish(ctx) : record(ctx);",
+  "return finish(ctx) ? true : false;",
+])("observed: reject a detached call in %s", (body) => {
+  expect(inspectAsyncHandler(`async ({ ctx }) => { ${body} }`).violations).toEqual([
+    `${file}:change`,
+  ]);
+});
+
+test.each([
   "if (ok) { save(ctx); return true; } afterMutation(ctx, []);",
   "if (ok) return; else afterMutation(ctx, []);",
   "if (ok) afterMutation(ctx, []); else return;",
@@ -322,6 +344,113 @@ test.each([
 ])("[control:S553-CALLEE] follows the mutation in %s %s", (setup, callee) => {
   const door = `${file}:change`;
   expect(inspectCallee(setup, callee)).toEqual({ checked: [door], violations: [door] });
+});
+
+test.each([
+  ["parens", "", 'spaceProcedure[("mutation")]'],
+  ["const", "", 'spaceProcedure["mutation" as const]'],
+  ["satisfies", "", 'spaceProcedure["mutation" satisfies string]'],
+  ["template", "", "spaceProcedure[(`mutation`)]"],
+  ["pattern", 'const { [("mutation")]: m } = spaceProcedure;', "m"],
+  ["object", 'const p = { [("sp")]: spaceProcedure };', 'p[("sp")].mutation'],
+  ["logical", "const m = fallback ?? spaceProcedure.mutation;", "m"],
+  ["choice", "const m = cond ? spaceProcedure.mutation : publicProcedure.mutation;", "m"],
+  ["sequence", "", "(0, spaceProcedure.mutation)"],
+  ["builder", "const { spaceProcedure: sp = publicProcedure } = init;", "sp.mutation"],
+  ["method", "const { mutation: m = noop } = spaceProcedure;", "m"],
+  ["default", "const { m = spaceProcedure.mutation } = input;", "m"],
+  ["factory", "const make = () => spaceProcedure.mutation;", "make()"],
+  ["holder", "const make = () => ({ sp: spaceProcedure });", "make().sp.mutation"],
+  ["block", "function make() { if (ok) return { m: spaceProcedure.mutation }; }", "make().m"],
+  ["getter", "const p = { get sp() { return spaceProcedure; } };", "p.sp.mutation"],
+  ["chain", "const p = spaceProcedure?.input(schema);", "p.mutation"],
+  ["optional", "const m = spaceProcedure?.mutation;", "m"],
+])("callee: %s", (_, setup, callee) => {
+  const door = `${file}:change`;
+  expect(inspectCallee(setup, callee)).toEqual({ checked: [door], violations: [door] });
+});
+
+test("callee: skip a discarded value and a nested return", () => {
+  const setup = `
+    const m = (spaceProcedure.mutation, publicProcedure.mutation);
+    function make() {
+      function nested() { return spaceProcedure.mutation; }
+      return m;
+    }
+  `;
+  expect(inspectCallee(setup, "make()")).toEqual({ checked: [], violations: [] });
+});
+
+test("callee: wrapped audit key", () => {
+  expect(inspectHandler('audit[("afterMutation")](ctx, []);')).toEqual({
+    checked: [`${file}:change`],
+    violations: [],
+  });
+});
+
+test.each([
+  ["cjs", 'const init = require("../init");', 'const audit = require("../../api/after-mutation");'],
+  [
+    "js",
+    'const init = require("../init.ts");',
+    'const audit = require("../../api/after-mutation.ts");',
+  ],
+  ["cts", 'const init = require("../init");', 'const audit = require("../../api/after-mutation");'],
+  [
+    "ts",
+    'import init = require("../init");',
+    'import audit = require("../../api/after-mutation");',
+  ],
+])("require: %s", (ext, init, audit) => {
+  const path = `trpc/routers/example.${ext}`;
+  const source = `
+    ${init}
+    ${audit}
+    const { router, spaceProcedure } = require("../init");
+    const { afterMutation: record } = require("../../api/after-mutation");
+    router({
+      named: spaceProcedure.mutation(handler),
+      missing: init.spaceProcedure.mutation(handler),
+      recorded: init.rowScoped(schema, spaceOf).mutation(({ ctx }) => audit.afterMutation(ctx, [])),
+      alias: spaceProcedure.mutation(({ ctx }) => record(ctx, [])),
+    });
+  `;
+  expect(inspectMutations(path, source)).toEqual({
+    checked: ["named", "missing", "recorded", "alias"].map((name) => `${path}:${name}`),
+    violations: [`${path}:named`, `${path}:missing`],
+  });
+});
+
+test("require: verify the audit module and binding", () => {
+  const source = `${imports}
+    const audit = require("../../api/after-mutation");
+    const { afterMutation: other } = require("./fake/api/after-mutation");
+    import wrong = require("pkg/api/after-mutation");
+    const alias = audit;
+    alias.afterMutation = noop;
+    router({
+      fake: spaceProcedure.mutation(({ ctx }) => other(ctx, [])),
+      wrong: spaceProcedure.mutation(({ ctx }) => wrong.afterMutation(ctx, [])),
+      write: spaceProcedure.mutation(({ ctx }) => audit.afterMutation(ctx, [])),
+      shadow: spaceProcedure.mutation(({ ctx, require }) =>
+        require("../../api/after-mutation").afterMutation(ctx, [])),
+      dynamic: spaceProcedure.mutation(({ ctx }) => require(path).afterMutation(ctx, [])),
+    });
+  `;
+  const doors = ["fake", "wrong", "write", "shadow", "dynamic"].map((name) => `${file}:${name}`);
+  expect(inspectMutations(file, source)).toEqual({ checked: doors, violations: doors });
+});
+
+test("require: skip unrelated builders", () => {
+  const source = `
+    const { spaceProcedure } = require("./fake/trpc/init");
+    import init = require("pkg/trpc/init");
+    router({
+      named: spaceProcedure.mutation(handler),
+      other: init.rowScoped(schema, spaceOf).mutation(handler),
+    });
+  `;
+  expect(inspectMutations(file, source)).toEqual({ checked: [], violations: [] });
 });
 
 test("checks static audit keys against the import and skips other builders", () => {
