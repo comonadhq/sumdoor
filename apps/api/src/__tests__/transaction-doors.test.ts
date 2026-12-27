@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import type { Db } from "@sumdoor/db/queries/db";
-import { insertTransactions } from "@sumdoor/db/queries/transactions";
+import { insertTransactions, updateTransactionSnapshot } from "@sumdoor/db/queries/transactions";
 import { accounts, categories, transactions } from "@sumdoor/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -179,37 +179,68 @@ describe("transactions.list", () => {
     expect(walked).toEqual(whole.map(({ id }) => id));
   });
 
-  test("[control:B09-S1-MONEY-STATES] gives each amount that is not known its reason on every Door", async () => {
-    const byId = new Map(
-      itemsOf(await readOnEachDoor(ownerKey, {})).map((item) => [
-        item.id,
-        [item.amountMinor, item.baseAmountMinor, item.originalAmountMinor],
-      ]),
-    );
-    const money = (amountMinor: number, currency: string) => ({
-      state: "ready" as const,
-      data: { amountMinor, currency },
-    });
-    const absent = (reason: "needs_review" | "missing_rate" | "no_original_amount") => ({
-      state: "not_available" as const,
-      reason,
+  describe("[control:B09-S1-MONEY-STATES]", () => {
+    test("gives each amount that is not known its reason on every Door", async () => {
+      const byId = new Map(
+        itemsOf(await readOnEachDoor(ownerKey, {})).map((item) => [
+          item.id,
+          [item.amountMinor, item.baseAmountMinor, item.originalAmountMinor],
+        ]),
+      );
+      const money = (amountMinor: number, currency: string) => ({
+        state: "ready" as const,
+        data: { amountMinor, currency },
+      });
+      const absent = (reason: "needs_review" | "missing_rate" | "no_original_amount") => ({
+        state: "not_available" as const,
+        reason,
+      });
+
+      expect(byId.get(ids.foreign)).toEqual([
+        money(-1000, "EUR"),
+        money(-850, "GBP"),
+        money(-1200, "USD"),
+      ]);
+      expect(byId.get(ids.unpriced)).toEqual([
+        money(2500, "EUR"),
+        absent("missing_rate"),
+        absent("no_original_amount"),
+      ]);
+      expect(byId.get(ids.held)).toEqual([
+        absent("needs_review"),
+        absent("needs_review"),
+        absent("no_original_amount"),
+      ]);
     });
 
-    expect(byId.get(ids.foreign)).toEqual([
-      money(-1000, "EUR"),
-      money(-850, "GBP"),
-      money(-1200, "USD"),
-    ]);
-    expect(byId.get(ids.unpriced)).toEqual([
-      money(2500, "EUR"),
-      absent("missing_rate"),
-      absent("no_original_amount"),
-    ]);
-    expect(byId.get(ids.held)).toEqual([
-      absent("needs_review"),
-      absent("needs_review"),
-      absent("no_original_amount"),
-    ]);
+    test("hides a stored FX snapshot on every Door when the amount is unknown", async () => {
+      const snapshot = {
+        baseAmountMinor: -850,
+        baseCurrency: "GBP",
+        fxRate: "0.8500000000",
+        fxRateDate: "2026-06-10",
+      };
+      const written = await inService((tx) =>
+        updateTransactionSnapshot(tx, owner.spaceId, ids.held, snapshot),
+      );
+      try {
+        expect(written).toMatchObject({ ok: true, items: [{ transaction: snapshot }] });
+        const read = await readOnEachDoor(ownerKey, { status: ["needs_review"] });
+        expect(itemsOf(read)).toMatchObject([
+          {
+            id: ids.held,
+            amountMinor: { state: "not_available", reason: "needs_review" },
+            baseAmountMinor: { state: "not_available", reason: "needs_review" },
+            fxRate: null,
+            fxRateDate: null,
+          },
+        ]);
+      } finally {
+        await inService((tx) =>
+          updateTransactionSnapshot(tx, owner.spaceId, ids.held, NO_SNAPSHOT),
+        );
+      }
+    });
   });
 
   test("[control:B09-S1-ARRAY-FILTER] a filter with two values keeps the rows of both on every Door", async () => {

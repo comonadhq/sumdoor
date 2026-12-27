@@ -122,6 +122,7 @@ function transactionOf(
   accountName: string,
   category: ResolvedCategory | undefined,
 ): Transaction {
+  const amountUnknown = row.amountMinor === null;
   return {
     id: row.id,
     accountId: row.accountId,
@@ -146,16 +147,15 @@ function transactionOf(
     counterpartyName: row.counterpartyName,
     currency: row.currency,
     amountMinor: figure(row, "needs_review"),
-    baseAmountMinor: figure(
-      { amountMinor: row.baseAmountMinor, currency: row.baseCurrency },
-      row.amountMinor === null ? "needs_review" : "missing_rate",
-    ),
+    baseAmountMinor: amountUnknown
+      ? { state: "not_available", reason: "needs_review" }
+      : figure({ amountMinor: row.baseAmountMinor, currency: row.baseCurrency }, "missing_rate"),
     originalAmountMinor: figure(
       { amountMinor: row.originalAmountMinor, currency: row.originalCurrency },
       "no_original_amount",
     ),
-    fxRate: row.fxRate,
-    fxRateDate: row.fxRateDate,
+    fxRate: amountUnknown ? null : row.fxRate,
+    fxRateDate: amountUnknown ? null : row.fxRateDate,
     manual: row.manual,
     synthetic: row.synthetic,
   };
