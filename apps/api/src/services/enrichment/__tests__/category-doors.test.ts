@@ -645,4 +645,62 @@ describe("categories.delete", () => {
     expect(await replay.json()).toEqual({ id });
     expect((await listed(who, { seeded: false })).map((row) => row.id)).not.toContain(id);
   });
+
+  test("GET /trpc/categories.list preserves Vary tokens and request id across Origin cases", async () => {
+    const allowedOrigin = "http://localhost:3511";
+    const app = createApp({
+      database,
+      env: {
+        INTERNAL_API_KEY: "cors-test-internal-key",
+        SUPABASE_URL: "http://127.0.0.1:1",
+        SUMDOOR_CORS_ORIGINS: allowedOrigin,
+        SUMDOOR_ENCRYPTION_KEY: "cors-test-encryption-key-0123456789abcdef",
+      },
+      router: appRouter,
+      onToolCalled: () => {},
+    });
+
+    const cases = [
+      { label: "no-origin", origin: undefined, allowed: false },
+      { label: "disallowed-origin", origin: "https://app.sumdoor.com.example.com", allowed: false },
+      { label: "allowed-origin", origin: allowedOrigin, allowed: true },
+    ] as const;
+    const acceptCases = [
+      { label: "default", accept: undefined, status: 200 },
+      { label: "jsonl", accept: "application/jsonl", status: 400 },
+    ] as const;
+
+    for (const acceptCase of acceptCases) {
+      for (const entry of cases) {
+        const requestId = `req-${entry.label}-${acceptCase.label}`;
+        const headers: Record<string, string> = {
+          Authorization: `Bearer ${key}`,
+          "x-request-id": requestId,
+        };
+        if (entry.origin !== undefined) headers.Origin = entry.origin;
+        if (acceptCase.accept !== undefined) headers.Accept = acceptCase.accept;
+
+        const res = await app.request("/trpc/categories.list", { headers });
+        expect(res.status).toBe(acceptCase.status);
+        expect(res.headers.get("x-request-id")).toBe(requestId);
+
+        const vary = (res.headers.get("vary") ?? "")
+          .split(",")
+          .map((token) => token.trim())
+          .filter((token) => token !== "");
+        expect(vary).toEqual(["trpc-accept", "accept", "Origin"]);
+        expect(vary.filter((token) => token.toLowerCase() === "origin")).toHaveLength(1);
+
+        if (entry.allowed) {
+          expect(res.headers.get("access-control-allow-origin")).toBe(allowedOrigin);
+          expect(res.headers.get("access-control-allow-credentials")).toBe("true");
+          expect(res.headers.get("access-control-expose-headers")).toBe(CONFIRM_TOKEN_HEADER);
+        } else {
+          expect(res.headers.get("access-control-allow-origin")).toBeNull();
+          expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+          expect(res.headers.get("access-control-expose-headers")).toBeNull();
+        }
+      }
+    }
+  });
 });

@@ -63,7 +63,7 @@ All London (D12). Every third-party contract is signed by Comonad Limited, UK (D
 | MCP / REST / CLI clients → api | `SUMDOOR_API_URL` (issuer, token URL, `resource_metadata`, OpenAPI server URL); consent and email links use `SUMDOOR_APP_URL` | unset, discovery advertises `http://localhost:3502` |
 | Providers → api | Salt Edge callbacks, Plaid webhooks, Resend `email.received` and delivery events, Stripe events → `/webhook/*` | verified over raw bytes, written to `provider_webhooks` first, 200 on drop; a Stripe event without a valid signature answers 400 (§7) |
 
-**CORS** (`apps/api/src/cors.ts`): `SUMDOOR_APP_URL`, the literal `https://app.sumdoor.com`, each origin in `SUMDOOR_CORS_ORIGINS`, and — outside production only — `http://localhost:3501` as a code floor; `credentials: true`; headers `Authorization`, `Content-Type`. The MCP route also validates `Origin` (ADR 0011).
+**CORS** (`apps/api/src/cors.ts`) allows `SUMDOOR_APP_URL`, `https://app.sumdoor.com`, and each origin in `SUMDOOR_CORS_ORIGINS`. Outside production, it also allows `http://localhost:3501` as a code floor. It sets `credentials: true` and allows the headers `Authorization`, `Content-Type`, and `Sumdoor-Confirm-Token`. It exposes `Sumdoor-Confirm-Token` for allowed origins, such as on 412 Confirm token responses. The MCP route also validates `Origin` (ADR 0011).
 
 ## 2. Environments
 
