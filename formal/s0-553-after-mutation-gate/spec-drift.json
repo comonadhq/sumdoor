@@ -4,7 +4,7 @@
   "tests": ["tooling/after-mutation-gate.test.ts", "tooling/ci/select-affected.test.ts"],
   "links": [
     { "criterion": "S553-SCAN", "controls": ["S553-REAL", "S553-PARSE", "S553-BUILDER"] },
-    { "criterion": "S553-PATHS", "controls": ["S553-RETURN", "S553-RECORD"] },
+    { "criterion": "S553-PATHS", "controls": ["S553-RETURN", "S553-RECORD", "S553-ASYNC"] },
     { "criterion": "S553-CALL", "controls": ["S553-IMPORT", "S553-CONDITIONAL"] },
     { "criterion": "S553-CI", "controls": ["S553-UNIT", "CI-AFFECTED-GRAPH"] }
   ],

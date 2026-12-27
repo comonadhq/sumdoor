@@ -20,13 +20,30 @@ function children(node: Node): Node[] {
   return result;
 }
 
-function functionBody(node: Node) {
-  if (
+function isFunction(node: Node): node is Node & {
+  type: "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression";
+} {
+  return (
     node.type === "FunctionDeclaration" ||
     node.type === "FunctionExpression" ||
     node.type === "ArrowFunctionExpression"
+  );
+}
+
+function functionBody(node: Node) {
+  if (isFunction(node) && !node.generator) return node.body;
+}
+
+function wrappedExpression(node: Node) {
+  if (
+    node.type === "ParenthesizedExpression" ||
+    node.type === "TSNonNullExpression" ||
+    node.type === "TSInstantiationExpression" ||
+    node.type === "TSTypeAssertion" ||
+    node.type === "TSAsExpression" ||
+    node.type === "TSSatisfiesExpression"
   ) {
-    return node.body;
+    return node.expression;
   }
 }
 
@@ -62,11 +79,7 @@ function localBindings(tree: Node) {
 
   function index(node: Node, scope: Scope, owner?: Node) {
     if (node.type === "FunctionDeclaration" && node.id) bind(scope, node.id, node);
-    if (
-      node.type === "FunctionDeclaration" ||
-      node.type === "FunctionExpression" ||
-      node.type === "ArrowFunctionExpression"
-    ) {
+    if (isFunction(node)) {
       scope = { parent: scope, bindings: new Map() };
       if (node.id) bind(scope, node.id, node);
       for (const param of node.params) {
@@ -111,16 +124,8 @@ function localBindings(tree: Node) {
   function resolve(node: Node, seen = new Set<Node>()): Node {
     if (seen.has(node)) return node;
     seen.add(node);
-    if (
-      node.type === "ParenthesizedExpression" ||
-      node.type === "TSNonNullExpression" ||
-      node.type === "TSInstantiationExpression" ||
-      node.type === "TSTypeAssertion" ||
-      node.type === "TSAsExpression" ||
-      node.type === "TSSatisfiesExpression"
-    ) {
-      return resolve(node.expression, seen);
-    }
+    const inner = wrappedExpression(node);
+    if (inner) return resolve(inner, seen);
     if (node.type === "Identifier") {
       for (let scope = scopes.get(node); scope; scope = scope.parent) {
         const binding = scope.bindings.get(node.name);
@@ -147,7 +152,7 @@ interface Jumps {
   readonly onContinue: Outcome;
 }
 
-function handlerOutcome(body: Node, records: (node: Node) => boolean): Outcome {
+function handlerOutcome(body: Node, records: (node: Node, returned?: boolean) => boolean): Outcome {
   function sequence(statements: readonly Node[], next: Outcome, jumps: Jumps) {
     return statements.reduceRight<Outcome>(
       (rest, statement) => outcome(statement, rest, jumps),
@@ -162,7 +167,7 @@ function handlerOutcome(body: Node, records: (node: Node) => boolean): Outcome {
       case "ThrowStatement":
         return "throw";
       case "ReturnStatement":
-        return node.argument && records(node.argument) ? "recorded" : "missing";
+        return node.argument && records(node.argument, true) ? "recorded" : "missing";
       case "BreakStatement":
         return node.label ? "missing" : jumps.onBreak;
       case "ContinueStatement":
@@ -215,7 +220,7 @@ function handlerOutcome(body: Node, records: (node: Node) => boolean): Outcome {
     }
   }
 
-  if (body.type !== "BlockStatement") return records(body) ? "recorded" : "missing";
+  if (body.type !== "BlockStatement") return records(body, true) ? "recorded" : "missing";
   return outcome(body, "next", { onBreak: "missing", onContinue: "missing" });
 }
 
@@ -270,23 +275,29 @@ export function inspectMutations(file: string, source: string): MutationInspecti
   }
 
   function returnsSpace(node: Node, seen: Set<Node>): boolean {
-    if (functionBody(node)) return false;
+    if (isFunction(node)) return false;
     if (node.type === "ReturnStatement")
       return node.argument !== null && isSpace(node.argument, seen);
     return children(node).some((child) => returnsSpace(child, seen));
   }
 
-  function invokes(expression: Node, seen = new Set<Node>()): boolean {
+  function invokes(expression: Node, observed: boolean, seen = new Set<Node>()): boolean {
     const node = resolve(expression);
     if (isAfterMutation(node)) return true;
+    if (isFunction(node) && node.async && !observed) return false;
     const body = functionBody(node);
     if (!body || seen.has(node)) return false;
     const active = new Set(seen).add(node);
-    const result = handlerOutcome(body, (child) => records(child, active));
+    const result = handlerOutcome(body, (child, returned) =>
+      records(child, active, observed && returned),
+    );
     return result === "recorded" || result === "throw";
   }
 
-  function records(node: Node, seen: Set<Node>): boolean {
+  function records(node: Node, seen: Set<Node>, observed = false): boolean {
+    const inner = wrappedExpression(node);
+    if (inner) return records(inner, seen, observed);
+    if (node.type === "AwaitExpression") return records(node.argument, seen, true);
     if (
       node.type === "ChainExpression" ||
       node.type === "AssignmentPattern" ||
@@ -299,14 +310,14 @@ export function inspectMutations(file: string, source: string): MutationInspecti
         (records(node.consequent, seen) && records(node.alternate, seen))
       );
     }
-    if (node.type === "CallExpression" && invokes(node.callee, seen)) return true;
+    if (node.type === "CallExpression" && invokes(node.callee, observed, seen)) return true;
     if (
       node.type === "LogicalExpression" ||
       (node.type === "AssignmentExpression" && ["&&=", "||=", "??="].includes(node.operator))
     ) {
       return records(node.left, seen);
     }
-    if (functionBody(node) || node.type === "ClassExpression" || node.type === "ClassDeclaration")
+    if (isFunction(node) || node.type === "ClassExpression" || node.type === "ClassDeclaration")
       return false;
     return children(node).some((child) => records(child, seen));
   }
@@ -316,7 +327,7 @@ export function inspectMutations(file: string, source: string): MutationInspecti
     const door = `${file}:${source.slice(owner.start, owner.end)}`;
     checked.push(door);
     const handler = call.arguments[0];
-    if (!handler || !invokes(handler)) violations.push(door);
+    if (!handler || !invokes(handler, true)) violations.push(door);
   }
   return { checked, violations };
 }

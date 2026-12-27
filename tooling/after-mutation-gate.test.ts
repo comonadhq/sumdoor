@@ -67,6 +67,50 @@ function inspectHandler(body: string) {
   );
 }
 
+function inspectAsyncHandler(handler: string) {
+  const source = `${imports}
+    async function finish(ctx) { await save(ctx); afterMutation(ctx, []); }
+    async function abort() { throw refusal(); }
+    const record = async (ctx) => { await save(ctx); afterMutation(ctx, []); };
+    const reject = async function () { throw refusal(); };
+    function* generate(ctx) { afterMutation(ctx, []); }
+    async function* stream(ctx) { afterMutation(ctx, []); }
+    router({ change: spaceProcedure.mutation(${handler}) });
+  `;
+  return inspectMutations(file, source);
+}
+
+test.each([
+  "async ({ ctx }) => { finish(ctx); return { ok: true }; }",
+  "async () => { abort(); }",
+  "async () => { await abort().catch(() => {}); }",
+  "async () => { await Promise.allSettled([abort()]); }",
+  "async () => { (async () => { throw refusal(); })(); }",
+  "({ ctx }) => generate(ctx)",
+  "({ ctx }) => stream(ctx)",
+  "function* ({ ctx }) { afterMutation(ctx, []); }",
+  "async function* ({ ctx }) { afterMutation(ctx, []); }",
+  "async ({ ctx }) => { record(ctx); }",
+  "async () => { await reject().then(ok, ignore); }",
+  "async () => { try { await abort(); } catch {} }",
+  "async () => { const forward = () => abort(); forward(); }",
+  "({ ctx }) => (function* () { afterMutation(ctx, []); })()",
+])("[control:S553-ASYNC] rejects a detached or idle helper in %s", (handler) => {
+  expect(inspectAsyncHandler(handler).violations).toEqual([`${file}:change`]);
+});
+
+test.each([
+  "async ({ ctx }) => { await finish(ctx); return true; }",
+  "async ({ ctx }) => { return record(ctx); }",
+  "({ ctx }) => finish(ctx)",
+  "async () => { await abort(); }",
+  "() => { return reject(); }",
+  "async ({ ctx }) => { await (async () => afterMutation(ctx, []))(); }",
+  "async () => { try { await abort(); } catch (error) { throw error; } }",
+])("accepts an awaited or returned helper in %s", (handler) => {
+  expect(inspectAsyncHandler(handler)).toEqual({ checked: [`${file}:change`], violations: [] });
+});
+
 test.each([
   "if (ok) { save(ctx); return true; } afterMutation(ctx, []);",
   "if (ok) return; else afterMutation(ctx, []);",
