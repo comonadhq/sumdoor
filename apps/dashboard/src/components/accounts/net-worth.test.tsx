@@ -2,6 +2,7 @@ import { describe, expect, spyOn, test } from "bun:test";
 
 import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
+import * as amounts from "@sumdoor/ui/components/amount";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createTRPCClient } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
@@ -17,6 +18,7 @@ import { resolveHomeWidgets, WIDGET_REGISTRY } from "../widgets/registry";
 import { ACCOUNTS_TABLE_DEFAULTS } from "./accounts-table-config";
 import { AccountsView } from "./accounts-view";
 import type { Account, NetWorth, NetWorthRead } from "./door-types";
+import { MoneyOrNa } from "./money-or-na";
 import { hatchedShare } from "./net-worth-axis";
 import { NET_WORTH_INPUT } from "./net-worth-input";
 import { NetWorthWidgetContent } from "./net-worth-widget-view";
@@ -51,6 +53,33 @@ const widget = (read: NetWorthRead) =>
 const AXIS = 'data-slot="net-worth-axis"';
 const BANNER = 'data-slot="partial-banner"';
 const LEFT_OUT = "Some accounts are not in this figure";
+const BALANCES = [
+  [82_550, "£825.50", "£825.50"],
+  [-25, "-£0.25", "minus £0.25"],
+  [0, "£0.00", "£0.00"],
+] as const;
+
+test("MoneyOrNa uses the balance sign for positive, negative and zero amounts", () => {
+  const amount = spyOn(amounts, "Amount");
+  try {
+    for (const [amountMinor, visible, spoken] of BALANCES) {
+      const data = { ...DATA.total, amountMinor };
+      const html = htmlOf(
+        <MoneyOrNa figure={{ state: "ready", data }} reason="" format={FORMAT} />,
+      );
+      expect(html).toContain(`aria-hidden="true">${visible}</span>`);
+      expect(html).toContain(`class="sr-only select-none">${spoken}</span>`);
+      expect(html).not.toContain("text-inflow");
+    }
+    expect(amount.mock.calls.map(([props]) => props.sign)).toEqual([
+      "negative",
+      "negative",
+      "negative",
+    ]);
+  } finally {
+    amount.mockRestore();
+  }
+});
 
 const ACCOUNT: Account = {
   id: "00000000-0000-4000-8000-0000000000aa",
@@ -185,11 +214,7 @@ describe("the net_worth Widget", () => {
     expect(html).not.toContain(BANNER);
   });
 
-  test.each([
-    [82_550, "£825.50", "£825.50"],
-    [-25, "-£0.25", "minus £0.25"],
-    [0, "£0.00", "£0.00"],
-  ] as const)(
+  test.each(BALANCES)(
     "the table shows and announces %i minor units as a balance",
     (amountMinor, visible, spoken) => {
       const data = { ...DATA, total: { ...DATA.total, amountMinor } };

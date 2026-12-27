@@ -43,10 +43,8 @@ export function MoneyOrNa({
         amountMinor={amountMinor}
         currency={format.currencyOf(currency)}
         locale={format.locale}
-        sign={amountMinor < 0 ? "exceptZero" : "never"}
-        signedLabel={({ amount, sign }) =>
-          t("ui.amount.signed", { amount, sign: sign === "minus" ? "minus" : "none" })
-        }
+        sign="negative"
+        signedLabel={(value) => t("ui.amount.signed", value)}
         trailingDigits={trailingDigits}
         className={cn("text-foreground", className)}
       />
