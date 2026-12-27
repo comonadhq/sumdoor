@@ -319,8 +319,8 @@ describe("[control:B12-S4-ATTRIBUTION] the ECB is named as the source (NOTICE.md
       expect(exitCode).toBe(EXIT_CODES.OK);
       expect(stdout).toEndWith(`\n\n${NOTICE}\n${CALCULATED}\n`);
     }
-    expect(rate.stdout).toMatch(/^data\.rate +1\.1460923980 *$/m);
-    expect(converted.stdout).toMatch(/^data\.amountMinor +-1513 *$/m);
+    expect(rate.stdout).toMatch(/^rate +1\.1460923980 *$/m);
+    expect(converted.stdout).toMatch(/^amountMinor +-1513 *$/m);
     for (const verb of ["rates-get", "rates-convert"]) {
       const help = await doors.cli(null, ["fx", verb, "--help"]);
       expect(help.stdout.replace(/\s+/g, " ")).toContain(`${NOTICE}. ${CALCULATED}`);
@@ -328,14 +328,13 @@ describe("[control:B12-S4-ATTRIBUTION] the ECB is named as the source (NOTICE.md
   });
 
   test("the table of a missing rate gives no figure and no source", async () => {
-    const { stdout } = await doors.cli(SEED_PAT_READ, [
+    const { exitCode, stdout } = await doors.cli(SEED_PAT_READ, [
       "--table",
       ...RATE,
       "--date",
       BEFORE_ALL_RATES,
     ]);
-    expect(stdout).toMatch(/^state +not_available *$/m);
-    expect(stdout).toMatch(/^reason +missing_rate *$/m);
-    expect(stdout).not.toContain("Source:");
+    expect(exitCode).toBe(EXIT_CODES.OK);
+    expect(stdout).toBe("not_available\n");
   });
 });
