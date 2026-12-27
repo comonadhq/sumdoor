@@ -13,6 +13,7 @@ export type GatedCronOptions = {
 
 type RunnableSchedule<Id extends string, Payload, Context, Output> = {
   readonly id: Id;
+  readonly cron?: string | { readonly pattern: string; readonly timezone?: string };
   readonly run: (payload: Payload, params: Context) => Promise<Output>;
 };
 
@@ -38,6 +39,12 @@ export function gatedCron<
 ): Omit<Config, "run"> & {
   readonly run: (payload: Payload, params: Context) => Promise<Output | SkippedCronOutput<Id>>;
 } {
+  const timezone = typeof config.cron === "object" ? config.cron.timezone : undefined;
+  if (timezone?.startsWith("Etc/")) {
+    throw new Error(
+      `${config.id} uses an unsupported Trigger timezone ${timezone}. Use UTC or a supported region.`,
+    );
+  }
   const readEnv = options?.readEnv ?? (() => process.env);
   const logSkip = options?.logSkip ?? defaultLogSkip;
   return {

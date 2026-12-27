@@ -17,6 +17,16 @@ function listTsFiles(dir: string): string[] {
 }
 
 describe("[control:B04-JOBS-CRON] gatedCron (ADR 0005 D4)", () => {
+  test.each(["Etc/UTC", "Etc/GMT"])("rejects %s at schedule registration", (timezone) => {
+    expect(() =>
+      gatedCron({
+        id: "fx.daily",
+        cron: { pattern: "30 17 * * *", timezone },
+        run: async () => {},
+      }),
+    ).toThrow(`${timezone}. Use UTC`);
+  });
+
   test.each([
     ["unset", undefined],
     ["empty", ""],
