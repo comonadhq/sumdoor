@@ -251,6 +251,12 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "accounts_set_valuation",
       "accounts_update",
       "accounts_valuations",
+      "categories_create",
+      "categories_delete",
+      "categories_list",
+      "categories_update",
+      "fx_rates_convert",
+      "fx_rates_get",
       "profile_get",
       "profile_options",
       "profile_update",
@@ -522,7 +528,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(batchHidden.status).toBe(403);
   });
 
-  test("instruction context preserves baseCurrency when locale/timezone are null, formats date in User timezone, and enforces RLS", async () => {
+  test("[control:T31-MCP-ZONE] instruction context preserves baseCurrency when locale/timezone are null, formats date in User timezone, and enforces RLS", async () => {
     const dayIn = createToday({
       env: {},
       now: () => new Date("2026-11-25T00:30:00Z"),

@@ -3,6 +3,7 @@ import { refreshSession } from "@sumdoor/supabase/clients/proxy";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { authOutcome } from "./app/[locale]/(public)/auth-outcome";
+import { removeSheetParams } from "./lib/search-params/sheet-url";
 import { LOCALE } from "./locale";
 
 const tAuth = createServerTranslator({ locale: LOCALE, namespace: "auth" });
@@ -55,6 +56,9 @@ function routeResponse(route: ProxyRoute, request: NextRequest): NextResponse {
     case "rewrite": {
       const target = request.nextUrl.clone();
       target.pathname = route.pathname;
+      // A second refresh drops the opener from Next's history cache if the server renders
+      // the sheet as a different page. The browser keeps the sheet URL for nuqs.
+      if (request.nextUrl.pathname === "/accounts") removeSheetParams(target.searchParams);
       return NextResponse.rewrite(target, { request: { headers: forwardedPathHeaders(request) } });
     }
     case "sign-in": {

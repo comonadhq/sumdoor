@@ -1,6 +1,10 @@
 import { TASK_PAYLOADS, type TaskId, type TaskTransactionMode } from "@sumdoor/jobs";
 
 import { runFxDaily } from "../fx/jobs/daily";
+import { run as runRecomputeBase } from "../ledger/jobs/recompute-base";
+import { run as runRecomputeBaseAccount } from "../ledger/jobs/recompute-base-account";
+import { run as runRetrySnapshots } from "../ledger/jobs/retry-snapshots";
+import { run as runRetrySnapshotsSpace } from "../ledger/jobs/retry-snapshots-space";
 import type { AmbientJobContext, ExplicitJobContext } from "./context";
 
 export type AmbientInlineBody<Output = unknown> = {
@@ -22,8 +26,8 @@ type TypedInlineBody<Id extends TaskId> =
 /* ═══ Spine (stack lane ops) — ADR 0005 D1 ═══════════════════════════════════════════════════ */
 const SPINE_INLINE_BODIES = {
   "fx.daily": {
-    transactionMode: "ambient",
-    run: (payload: unknown, ctx: AmbientJobContext) =>
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
       runFxDaily(TASK_PAYLOADS["fx.daily"].parse(payload), ctx),
   },
 } as const;
@@ -49,7 +53,28 @@ const LANE_A_INLINE_BODIES = {
 const LANE_B_INLINE_BODIES = {} as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
-const LANE_C_INLINE_BODIES = {} as const;
+const LANE_C_INLINE_BODIES = {
+  "ledger.retry_snapshots": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runRetrySnapshots(TASK_PAYLOADS["ledger.retry_snapshots"].parse(payload), ctx),
+  },
+  "ledger.retry_snapshots_space": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runRetrySnapshotsSpace(TASK_PAYLOADS["ledger.retry_snapshots_space"].parse(payload), ctx),
+  },
+  "ledger.recompute_base": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runRecomputeBase(TASK_PAYLOADS["ledger.recompute_base"].parse(payload), ctx),
+  },
+  "ledger.recompute_base_account": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runRecomputeBaseAccount(TASK_PAYLOADS["ledger.recompute_base_account"].parse(payload), ctx),
+  },
+} as const;
 
 export const INLINE_BODIES = {
   ...SPINE_INLINE_BODIES,

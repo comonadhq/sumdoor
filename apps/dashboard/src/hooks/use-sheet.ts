@@ -8,7 +8,9 @@ import {
   ACCOUNT_SHEET,
   createdAccountParser,
 } from "../lib/search-params/accounts";
+import { removeSheetParams } from "../lib/search-params/sheet-url";
 import { shellSheetIdParser, shellSheetParser } from "../lib/search-params/shell";
+import { useRouterRefresh } from "../trpc/client";
 
 const SHEET_STATE = {
   sheet: shellSheetParser,
@@ -21,7 +23,7 @@ const CLOSE = { history: "replace" } as const;
 
 function pageBehindSheets(href: string): string {
   const url = new URL(href);
-  for (const key of Object.keys(SHEET_STATE)) url.searchParams.delete(key);
+  removeSheetParams(url.searchParams);
   return url.href;
 }
 
@@ -51,11 +53,15 @@ async function leaveSheetEntries(): Promise<void> {
 
 export function useSheet() {
   const [{ sheet, id, createdAccount }, setState] = useQueryStates(SHEET_STATE);
+  const refresh = useRouterRefresh();
   const openAccount = useCallback(
     (accountId: string) => setState({ sheet: ACCOUNT_SHEET, id: accountId }, OPEN),
     [setState],
   );
   const leaveWith = async (created: string | null) => {
+    const from = window.location.href;
+    await refresh.wait();
+    if (window.location.href !== from) return;
     await Promise.allSettled([leaveSheetEntries()]);
     await setState({ sheet: null, id: null, createdAccount: created }, CLOSE);
   };

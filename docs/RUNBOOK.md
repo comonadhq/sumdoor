@@ -13,6 +13,7 @@
 | i18n | copy locales: releasing one, the weekly review batch, legal-text updates (lands B35; DZ-86) |
 | resend | sending on `mail.sumdoor.com` (region, Apple relay, delivery events, suppressions) and inbound mail on `inbox.sumdoor.com` (R5) |
 | billing | Stripe: Price versions, refunds, Event replay, `comp`, VAT watch, route turn-off, a new sales market (DZ-79) |
+| fx | FX rates: the daily load, and how to run or re-run the backfill by hand (B12) |
 | prices | market-data vendor, held closes, backfill, manual fallback (DZ-80) |
 | merchants | Merchant takedown, erasure and retire (DZ-75) |
 | backup | backup and restore drill |
@@ -67,7 +68,7 @@ Otherwise it does these steps. Exit 1 names the step that failed.
 
 1. As root with `apt-get`, it installs `docker.io` when `docker` is missing (log `.cache/dev-bootstrap/apt-get.log`). Then it starts `dockerd` when the daemon does not run.
 2. It runs `supabase start` on 5482x. On a new volume, that start also applies the migrations and `seed.sql`.
-3. It writes the four keys from `supabase status` into the root `.env`. When `.env` is missing, it renders `.env` from `.env.example` first. When `.env` holds other values for these keys, it first moves that file to `.env.bak-<ISO>`.
+3. It writes the four keys from `supabase status` into the root `.env`. When `.env` is missing, it renders `.env` from `.env.example` first. When `.env` holds other values for these keys, it first moves that file to `.env.bak-<ISO>`. It also writes a random `SUMDOOR_ENCRYPTION_KEY` when `.env` has none or a blank one, and it never replaces a key that is there. That write alone moves no file aside, because it loses no value.
 4. It links each missing `apps/<app>/.env` to the root `.env`.
 5. It starts the api and the dashboard with `bun run dev` in the background, but not an app that already answers. Then it waits up to 60 s for `/health` and up to 180 s for the dashboard.
 6. It gets a one-time sign-in link for `owner@sumdoor.localhost` from the Auth admin API, with `tooling/auth/sign-in-link.ts` and the secret key from `supabase status`. It sends no mail. The link opens `http://localhost:3501/verify?token_hash=…`. It refuses a `SUPABASE_URL` that is not `http://127.0.0.1:<port>` and sends nothing. The step fails when GoTrue refuses. It also fails when no User had that email: GoTrue then creates one, and the helper deletes that User again.
@@ -187,7 +188,7 @@ A refusal exits 2, names each problem and writes nothing. `--force` moves the ex
 
 1. `packages/supabase/.stack/<lane>/supabase/config.toml`, rendered from `packages/supabase/supabase/config.toml.template`. It holds `project_id = "sumdoor-<lane>"`, the lane's ports, and a `site_url` and redirect list from the lane's dashboard port. Its `[db.seed] sql_paths` is the list of the committed `config.toml`: `./seed.sql`, each `./seed/lanes/<lane>.sql` in name order, then `./seed/screenshots.sql`. Git ignores it, so a lane's PR carries no config diff.
 2. Symlinks from that rendered `supabase/` back to each of the committed `packages/supabase/supabase/{migrations,schemas,seed.sql,seed,tests}` that exists. So every lane uses one set of SQL, never a copy (DS-129). The auth email templates are the one copy: `stack:new` copies `templates/` into the render. Supabase CLI 2.120.0 does not start when a `content_path` goes through a symlink to a file outside the workdir (measured, B04/S5b). After `bun run email:auth`, run `stack:down <lane>` and then `stack:new <lane> --force`.
-3. The worktree's root `.env`. Its first line is `SUMDOOR_STACK_LANE=<lane>`. Then comes `.env.example` with three lane values: `PORT` (the api), `DATABASE_URL` (`sumdoor_api` on the lane's db port) and `SUMDOOR_CORS_ORIGINS` (the dashboard origin). Then come `SUMDOOR_WEBSITE_PORT` and `SUMDOOR_DASHBOARD_PORT`, the lane's website and dashboard ports (DS-135), and `NEXT_PUBLIC_API_URL`, the lane's api origin, which the dashboard's tRPC client calls (B05/S2b). A Session that adds a name to `.env.example` with a default-stack value also adds its lane value to `tooling/stack/render.ts`, or `stack:new` refuses (DS-129). Then `stack:new` links `.env` into each `apps/<app>/` with a `package.json` and into `packages/db/`. A `bun` process reads only the `.env` of its own folder. `--force` moves each of these files to `<file>.bak-<ISO>`. A copied `.env` is how a lane writes to another lane's database, so the tool never copies one.
+3. The worktree's root `.env`. Its first line is `SUMDOOR_STACK_LANE=<lane>`. Then comes `.env.example` with three lane values: `PORT` (the api), `DATABASE_URL` (`sumdoor_api` on the lane's db port) and `SUMDOOR_CORS_ORIGINS` (the dashboard origin). Then come `SUMDOOR_WEBSITE_PORT` and `SUMDOOR_DASHBOARD_PORT`, the lane's website and dashboard ports (DS-135), and `NEXT_PUBLIC_API_URL`, the lane's api origin, which the dashboard's tRPC client calls (B05/S2b). Last comes `SUMDOOR_ENCRYPTION_KEY`, a new random key of 64 hex characters. The api signs Confirm tokens with it, and from B13 it also encrypts Provider credentials with it. A Session that adds a name to `.env.example` with a default-stack value also adds its lane value to `tooling/stack/render.ts`, or `stack:new` refuses (DS-129). Then `stack:new` links `.env` into each `apps/<app>/` with a `package.json` and into `packages/db/`. A `bun` process reads only the `.env` of its own folder. `--force` moves each of these files to `<file>.bak-<ISO>`. A copied `.env` is how a lane writes to another lane's database, so the tool never copies one.
 4. Unless `--no-start`, `stack:new` runs `supabase start` and writes the minted `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` into `.env`. Then it runs `migration up` and `bun run seed`. Then it prints the port map, also with `--no-start`. Exit 1 names the step that failed.
 
 Rules: run every Supabase CLI command for a lane from `packages/supabase` with `--workdir .stack/<lane>`. Examples are `supabase db push --local --workdir .stack/<lane>` and then `supabase migration list --local --workdir .stack/<lane>`. A bare `--local` acts on the shared default stack (AGENTS.md §9). `stack:new` and `stack:down` run under `bun --no-env-file`, so an old `.env` never gets to the CLI. Keep one worktree for each lane key (sessions.md §2). Two worktrees that render the same lane share its `project_id`, and so its containers and volume. So `stack:new` refuses a lane that this worktree did not render while Docker holds volumes of `sumdoor-<lane>` (DS-128).
@@ -198,7 +199,7 @@ On a lane, the root `bun run test` still runs `tooling/stack/db-types.test.ts` a
 
 `stack:down <lane>` refuses a lane that this worktree did not render, and a render whose `project_id` is not `sumdoor-<lane>`. It runs `supabase stop --workdir .stack/<lane>` and keeps the volumes and the render. `--purge` adds `--no-backup`, which removes the containers and volumes, and then removes `.stack/<lane>` (DS-133). `stack:down` stops only Supabase, so stop the api or `bun dev` first. Before you render a lane on a different block, run `stack:down <lane> --purge`. Supabase identifies a stack by its `project_id`, so a new render attaches to the old stack and does not move it.
 
-A lane rendered before a change to `config.toml.template`, the seed list, the lane `.env` keys or the `.env` links keeps its old render. To get the change, run `stack:down <lane>` and then `stack:new <lane> --force`. `lanes.test.ts` fails if the §local tables and `LANE_PORTS` differ in a cell. `new.test.ts` fails if the usage block above differs from the flags of the two tools.
+A lane rendered before a change to `config.toml.template`, the seed list, the lane `.env` keys or the `.env` links keeps its old render. To get the change, run `stack:down <lane>` and then `stack:new <lane> --force`. The new `.env` has a new `SUMDOOR_ENCRYPTION_KEY`, but the volumes keep the rows that the old key encrypted. To read those rows, copy the old key from `.env.bak-<ISO>`. To start clean, use `stack:down <lane> --purge`. `lanes.test.ts` fails if the §local tables and `LANE_PORTS` differ in a cell. `new.test.ts` fails if the usage block above differs from the flags of the two tools.
 
 ## §saltedge — Pending → Test → Live/Partner (D25, D26, D49, D50, DZ-82, DZ-84)
 
@@ -344,6 +345,57 @@ Hosted Stripe work is owner-only and happens in the live Dashboard or through th
 - **VAT watch:** Stripe Tax threshold monitoring; register and switch collection on for a jurisdiction before its threshold is crossed (T21).
 - **Route turn-off:** after `--disable` (§markets), confirm that the `plan_changing` notices went out (ADR 0019 D2) at least 30 days before each affected Connected renewal.
 - **Opening a sales market:** the `market-review` issue (§markets) → a `SALES_MARKETS` PR → `catalogue.ts --write` for its currency.
+
+## §fx — FX rates: the daily load and the backfill (B12, ADR 0012 D4)
+
+`fx.daily` runs each day at 17:30 in the time zone `Europe/Berlin`. Each run does three steps in this order.
+
+1. **Backfill.** The run reads the ECB's history file. It fills each currency whose stored history does not go back to the first date of that currency in the file.
+2. **Daily load.** The run reads the later publications through Frankfurter. It writes the rates of each date, up to its own date.
+3. **Carry.** For each day that the ECB skipped, it writes the last published rates with `provider = 'ecb-carry'`. It writes a weekend after its Friday has a publication. It writes a holiday after the next publication.
+
+The backfill has no task of its own. To run it or to run it again, run `fx.daily` by hand. A run only adds rows and never changes a stored row, so a second run is safe. After a run that adds a rate, `ledger.retry_snapshots` fills the Transactions that waited for one (I10).
+
+**When to run it by hand:**
+
+- after the first release that holds B12/S1
+- after a migration adds a code to `currencies`
+- after a failed run or a missed run
+- when a Door answers `missing_rate` for a published day that is before the first stored date of the currency or after its last one
+
+**In production**, after the owner makes the Trigger.dev project (`DZ-100`):
+
+1. Make sure that `SUMDOOR_CRONS_ENABLED` is `true` in the Trigger environment. With another value the run answers `fx.daily.skipped` and writes nothing.
+2. Make sure that no other run of `fx.daily` is open. Two runs at the same time can leave a gap in a currency with no stored rows (#570).
+3. In the Trigger.dev dashboard, open **Tasks**, open `fx.daily` and select **Test schedule**. Then select **Run test**. The timestamp fields do not change the run, which always uses today in UTC.
+4. Read the output. `backfilled` names each currency that the run filled. `written` and `carried` count the rows of the daily load. `backfillWritten` and `backfillCarried` count the rows of the backfill.
+
+**On a lane stack** there is no Trigger.dev environment. From the root of the worktree, this command runs the same body inline:
+
+```sh
+(cd apps/api && bun -e '
+import { createDatabase } from "@sumdoor/db";
+import { createJobDispatcher } from "./src/services/jobs/dispatch";
+const database = createDatabase(process.env.DATABASE_URL ?? "");
+await createJobDispatcher({ database, env: {} }).dispatchNow("fx.daily", {});
+await database.$client.end();
+')
+```
+
+The seed holds only the rates from 2025-10-31 to 2026-10-31, so the first run on a lane stack adds the history from 1999. `SUMDOOR_TODAY` sets the date of the run. To use another date, replace `{}` in the last argument with `{ date: "2026-11-02" }`. Before a full test run on that stack, reset it and seed it again.
+
+**Check the result** with this query. `earliest` must be the first date of the currency in the file. `latest` must be the last day with an ECB publication. A series that the ECB stopped keeps its last date, such as `RUB` with 2022-03-01:
+
+```sql
+select quote, min(date) as earliest, max(date) filter (where provider = 'ecb') as latest, count(*) as days
+from public.fx_rates group by quote order by quote;
+```
+
+**When a run fails,** its error names each currency or step that failed. The other currencies keep their rows. Correct the cause, then run it again. The next run writes only the days before the first stored date of a currency and the days after its last one.
+
+**A gap between two stored dates** stays, because no run fills it. Two runs at the same time can make such a gap (#570). In the query above, `days` is then less than the number of days from `earliest` to the last stored date. `ISK` always has fewer days, because the ECB published no rate for it between 2008-12-09 and 2018-02-01. A gap and a wrong stored rate each need a correction by hand, and the owner must approve it first (§incident, data-fix policy).
+
+**Attribution.** A Door or a screen that gives a rate names the ECB as its source (`NOTICE.md` §2.3).
 
 ## §prices — market-data prices (B27, DZ-80)
 

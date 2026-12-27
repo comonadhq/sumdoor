@@ -13,8 +13,10 @@ import {
   userPrincipal,
 } from "../../__tests__/harness";
 import type { SpacePrincipal } from "../../api/resolve-principal";
-import { asService, rlsContextStatement } from "../../api/roles";
-import { homeCountry, timeZone } from "./read-contracts";
+import { asService, rlsContextStatement, serviceContextStatement } from "../../api/roles";
+import { baseCurrency, homeCountry, timeZone } from "./read-contracts";
+
+class RolledBack extends Error {}
 
 const database = openDatabase();
 let travellerUser: MintedUser;
@@ -48,7 +50,7 @@ afterAll(async () => {
 });
 
 describe("timeZone", () => {
-  test("answers the time zone of the Space's User, for that User and for a service read", async () => {
+  test("[control:T31-USER-ZONE] answers the time zone of the Space's User, for that User and for a service read", async () => {
     expect([
       await asUser(traveller, (db) => timeZone(db, traveller.spaceId)),
       await asUser(owner, (db) => timeZone(db, owner.spaceId)),
@@ -76,6 +78,33 @@ describe("timeZone", () => {
       (error: unknown) => (error instanceof Error ? error.cause : error),
     );
     expect(refusal).toMatchObject({ code: "42501" });
+  });
+});
+
+describe("baseCurrency", () => {
+  test("answers the code and the exponent of the Space's Base currency, for its User and for a service read", async () => {
+    await database
+      .transaction(async (tx) => {
+        await tx.execute(serviceContextStatement(null));
+        await tx.execute(sql`update public.spaces set base_currency = 'JPY'
+          where id = ${traveller.spaceId}`);
+        expect(await baseCurrency(tx, traveller.spaceId)).toEqual({ code: "JPY", exponent: 0 });
+        throw new RolledBack();
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof RolledBack)) throw error;
+      });
+    expect(await asUser(owner, (db) => baseCurrency(db, owner.spaceId))).toEqual({
+      code: "GBP",
+      exponent: 2,
+    });
+  });
+
+  test("answers null while the Space has none, and to a User for the Space of another User", async () => {
+    expect([
+      await asUser(newcomer, (db) => baseCurrency(db, newcomer.spaceId)),
+      await asUser(traveller, (db) => baseCurrency(db, owner.spaceId)),
+    ]).toEqual([null, null]);
   });
 });
 

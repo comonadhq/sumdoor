@@ -101,6 +101,36 @@
       "control": "B07-S8-CROSS-CONTEXT-MAP",
       "kind": "shared",
       "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "The B10/S5 proof in formal/b10-category-doors links this control. It examines the writers of the global tables."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "The B12/S2 proof in formal/b12-fx-snapshot checks which modules can import services/emission.ts."
     }
   ]
 }

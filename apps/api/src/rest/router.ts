@@ -41,6 +41,7 @@ export function restRouter(deps: {
   readonly doors: readonly Door[];
   readonly resolve: PrincipalResolver;
   readonly serverUrl: string;
+  readonly encryptionKey?: string | undefined;
   readonly now?: () => number;
 }) {
   const document = openApiDocument(deps.doors, deps.serverUrl);

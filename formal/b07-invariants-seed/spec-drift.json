@@ -44,6 +44,21 @@
   ],
   "exemptions": [
     {
+      "control": "B08-S3-FLOWS",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots checks the flows in the Daily balance roll."
+    },
+    {
+      "control": "B08-S3-SEED-ROLL",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots checks each seeded Daily balance against the flows of its day."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "The B08/S1 proof in formal/b08-account-doors checks the Ledger imports of the emission module."
+    },
+    {
       "control": "B07-S4-BOUNDARY-MONEY",
       "kind": "shared",
       "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
@@ -52,6 +67,41 @@
       "control": "B07-S4-BOUNDARY-PURE",
       "kind": "shared",
       "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "The B10/S5 proof in formal/b10-category-doors links this control. It examines the writers of the global tables."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "The T27 proof in formal/t27-emission-boundary links this control."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "The B12/S2 proof in formal/b12-fx-snapshot links this control. It covers the entry services/emission.ts."
+    },
+    {
+      "control": "B08-S2-KIND-CONTRACTS",
+      "kind": "shared",
+      "reason": "The B08/S2 proof in formal/b08-valuations links this control. It checks the read contracts for Account kind names."
     }
   ]
 }

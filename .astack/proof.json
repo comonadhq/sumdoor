@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B08/S3 the snapshot of the Daily balances and its two Doors",
-  "base": "5fd3cb9bd7015dda0487818849c030405db9ca0a",
+  "base": "4bb77d664f81e2f18777934080415fc69f534dfc",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -159,6 +159,11 @@
       "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
     },
     {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B08-S3-RUNS",
+      "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+    },
+    {
       "path": "bun.lock",
       "obligation": "B08-S3-ROLL",
       "modelRefs": ["LastWriteIsRolled"]
@@ -187,6 +192,16 @@
       "path": "docs/product/pending/alex-b08-s3-snapshot-balances-doors.md",
       "obligation": "B08-S3-RUNS",
       "modelRefs": ["OneRunRollsASpace", "LatestDayStays", "LastWriteIsRolled"]
+    },
+    {
+      "path": "formal/b05-cli/spec-drift.json",
+      "obligation": "B08-S3-DOORS",
+      "modelRefs": ["LastWriteIsRolled"]
+    },
+    {
+      "path": "formal/b07-invariants-seed/spec-drift.json",
+      "obligation": "B08-S3-SEED",
+      "modelRefs": ["LatestDayStays", "LastWriteIsRolled"]
     },
     {
       "path": "formal/b08-snapshots/Snapshots.cfg",

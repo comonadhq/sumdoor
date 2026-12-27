@@ -5,6 +5,7 @@ export type CliCommandEntry = Readonly<{
   readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   readonly path: string;
   readonly scope: string;
+  readonly confirm?: boolean;
 }>;
 
 export const CLI_COMMANDS = [
@@ -111,8 +112,51 @@ export const CLI_COMMANDS = [
   },
 
   /* ═══ Lane B — connections & budgets (ADR 0006 D8) ══════════════════════════════════════════ */
+  {
+    operationId: "categories.list",
+    command: "categories list",
+    method: "GET",
+    path: "/categories",
+    scope: "categories.read",
+  },
+  {
+    operationId: "categories.create",
+    command: "categories create",
+    method: "POST",
+    path: "/categories",
+    scope: "categories.write",
+  },
+  {
+    operationId: "categories.update",
+    command: "categories update",
+    method: "PATCH",
+    path: "/categories/{id}",
+    scope: "categories.write",
+  },
+  {
+    operationId: "categories.delete",
+    command: "categories delete",
+    method: "DELETE",
+    path: "/categories/{id}",
+    scope: "categories.write",
+    confirm: true,
+  },
 
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D8) ═════════════════════════════════ */
+  {
+    operationId: "fx.ratesGet",
+    command: "fx rates-get",
+    method: "GET",
+    path: "/fx/rates",
+    scope: "reports.read",
+  },
+  {
+    operationId: "fx.ratesConvert",
+    command: "fx rates-convert",
+    method: "GET",
+    path: "/fx/convert",
+    scope: "reports.read",
+  },
 ] as const satisfies readonly CliCommandEntry[];
 
 export function renderCommandsSnapshot(
