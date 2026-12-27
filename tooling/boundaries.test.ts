@@ -1701,12 +1701,34 @@ const LEXICAL_SCOPES = new Set([
   "SwitchStatement",
 ]);
 
-type BindingKind = "local" | "parameter" | "exported" | "ambient" | "type";
+const FUNCTION_DECLARATION_PARENTS = new Set([
+  "Program",
+  "ExportNamedDeclaration",
+  "ExportDefaultDeclaration",
+  "BlockStatement",
+  "StaticBlock",
+]);
+
+type ServiceBinding = {
+  readonly kind: "local" | "parameter" | "ambient" | "type" | "program-var" | "conditional-fn";
+  readonly exported?: boolean;
+};
+
+function declarationBinding(node: AstNode, parent: AstNode): ServiceBinding {
+  if (node.declare === true) return { kind: "ambient" };
+  if (node.importKind === "type") return { kind: "type" };
+  if (
+    node.type === "FunctionDeclaration" &&
+    (typeof parent.type !== "string" || !FUNCTION_DECLARATION_PARENTS.has(parent.type))
+  )
+    return { kind: "conditional-fn" };
+  return { kind: "local" };
+}
 
 function collectServiceBindings(program: unknown) {
   const parents = new Map<AstNode, AstNode>();
   const references = new Map<string, AstNode[]>();
-  const bindings = new Map<AstNode, Map<string, BindingKind>>();
+  const bindings = new Map<AstNode, Map<string, ServiceBinding>>();
 
   function declarationScope(node: AstNode, hoist = false) {
     for (let at = parents.get(node); at; at = parents.get(at)) {
@@ -1721,20 +1743,25 @@ function collectServiceBindings(program: unknown) {
     }
   }
 
-  function bind(scope: AstNode | undefined, pattern: unknown, kind: BindingKind = "local") {
+  function bind(
+    scope: AstNode | undefined,
+    pattern: unknown,
+    binding: ServiceBinding = { kind: "local" },
+  ) {
     if (!scope || !isNode(pattern)) return;
     if (pattern.type === "ObjectPattern" && Array.isArray(pattern.properties)) {
       for (const prop of pattern.properties) {
-        if (isNode(prop)) bind(scope, prop.type === "Property" ? prop.value : prop.argument, kind);
+        if (isNode(prop))
+          bind(scope, prop.type === "Property" ? prop.value : prop.argument, binding);
       }
     } else if (pattern.type === "ArrayPattern" && Array.isArray(pattern.elements)) {
-      for (const element of pattern.elements) bind(scope, element, kind);
-    } else if (pattern.type === "AssignmentPattern") bind(scope, pattern.left, kind);
-    else if (pattern.type === "RestElement") bind(scope, pattern.argument, kind);
-    else if (pattern.type === "TSParameterProperty") bind(scope, pattern.parameter, kind);
+      for (const element of pattern.elements) bind(scope, element, binding);
+    } else if (pattern.type === "AssignmentPattern") bind(scope, pattern.left, binding);
+    else if (pattern.type === "RestElement") bind(scope, pattern.argument, binding);
+    else if (pattern.type === "TSParameterProperty") bind(scope, pattern.parameter, binding);
     else if (typeof pattern.name === "string") {
-      const names = bindings.get(scope) ?? new Map<string, BindingKind>();
-      if (names.get(pattern.name) !== "exported") names.set(pattern.name, kind);
+      const names = bindings.get(scope) ?? new Map<string, ServiceBinding>();
+      if (!names.get(pattern.name)?.exported) names.set(pattern.name, binding);
       bindings.set(scope, names);
     }
   }
@@ -1743,35 +1770,33 @@ function collectServiceBindings(program: unknown) {
     const { parent, parentKey } = context;
     if (!parent) return;
     parents.set(node, parent);
-    if (node.type === "VariableDeclarator")
-      bind(
-        declarationScope(node, parent.kind === "var"),
-        node.id,
-        parent.declare === true
-          ? "ambient"
-          : parents.get(parent)?.type === "ExportNamedDeclaration"
-            ? "exported"
-            : "local",
-      );
+    if (node.type === "VariableDeclarator") {
+      const hoist = parent.kind === "var";
+      const scope = declarationScope(node, hoist);
+      bind(scope, node.id, {
+        kind:
+          parent.declare === true
+            ? "ambient"
+            : hoist && scope?.type === "Program"
+              ? "program-var"
+              : "local",
+        exported: parents.get(parent)?.type === "ExportNamedDeclaration",
+      });
+    }
     if (node.type === "CatchClause") bind(node, node.param);
-    if (Array.isArray(node.params)) for (const param of node.params) bind(node, param, "parameter");
+    if (Array.isArray(node.params))
+      for (const param of node.params) bind(node, param, { kind: "parameter" });
     if (node.type === "ClassExpression" || node.type === "FunctionExpression") bind(node, node.id);
     if (
       node.type === "ClassDeclaration" ||
       node.type === "FunctionDeclaration" ||
       node.type === "TSImportEqualsDeclaration"
     )
-      bind(
-        declarationScope(node),
-        node.id,
-        node.declare === true ? "ambient" : node.importKind === "type" ? "type" : "local",
-      );
+      bind(declarationScope(node), node.id, declarationBinding(node, parent));
     if (parent.type === "ImportDeclaration")
-      bind(
-        declarationScope(node),
-        node.local,
-        parent.importKind === "type" || node.importKind === "type" ? "type" : "local",
-      );
+      bind(declarationScope(node), node.local, {
+        kind: parent.importKind === "type" || node.importKind === "type" ? "type" : "local",
+      });
 
     if (node.type !== "Identifier" || typeof node.name !== "string") return;
     if (parent.type === "AssignmentExpression" && parent.operator === "=" && parentKey === "left")
@@ -1792,22 +1817,20 @@ function collectServiceBindings(program: unknown) {
     let child = node;
     for (let at = parents.get(node); at; at = parents.get(at)) {
       const discriminant = at.type === "SwitchStatement" && at.discriminant === child;
-      const kind = bindings.get(at)?.get(name);
+      const kind = bindings.get(at)?.get(name)?.kind;
       const outsideParameters = kind === "parameter" && at.typeParameters === child;
       if (kind && !discriminant && !outsideParameters) return at;
       child = at;
     }
   }
 
-  function isCommonJsModule(node: AstNode) {
-    if (node.type !== "Identifier" || node.name !== "module") return false;
-    const scope = scopeOf(node, "module");
-    if (!scope) return true;
-    const kind = bindings.get(scope)?.get("module");
-    return kind === "ambient" || kind === "type";
+  function isUnshadowed(node: AstNode, name: string) {
+    const scope = scopeOf(node, name);
+    const kind = scope && bindings.get(scope)?.get(name)?.kind;
+    return kind !== "local" && kind !== "parameter";
   }
 
-  return { parents, references, bindings, scopeOf, isCommonJsModule };
+  return { parents, references, bindings, scopeOf, isUnshadowed };
 }
 
 type ServiceBindings = ReturnType<typeof collectServiceBindings>;
@@ -1827,8 +1850,8 @@ function namespaceMembers(index: ServiceBindings, origin: AstNode): (string | nu
     if (name === null) return [null];
     const scope = scopeOf(binding, name);
     if (!scope) return [null];
-    const kind = bindings.get(scope)?.get(name);
-    if (kind === "exported" || kind === "ambient") return [null];
+    const declaration = bindings.get(scope)?.get(name);
+    if (declaration?.exported || declaration?.kind === "ambient") return [null];
     return (references.get(name) ?? []).flatMap((use) =>
       scopeOf(use, name) === scope ? inspect(use) : [],
     );
@@ -1937,8 +1960,22 @@ function isImportMeta(node: unknown): boolean {
   );
 }
 
+function loaderContainer(node: AstNode, index: ServiceBindings) {
+  if (node.type === "MetaProperty" && isImportMeta(node)) return "meta";
+  if (node.type !== "Identifier" && node.type !== "MemberExpression") return null;
+  if (node.type === "Identifier" && (node.name === "module" || node.name === "require"))
+    return index.isUnshadowed(node, node.name) ? node.name : null;
+  const path = rawMemberPath(node);
+  const root = path?.[0];
+  const name = path?.pop();
+  if (!root || !name || !path?.every((key) => GLOBAL_CONTAINERS.has(key))) return null;
+  if (name !== "process" && !GLOBAL_CONTAINERS.has(name)) return null;
+  if (!index.isUnshadowed(node, root)) return null;
+  return name === "process" ? "process" : "global";
+}
+
 function isDirectRequire(node: AstNode, index: ServiceBindings): boolean {
-  if (identifierName(node) === "require") return true;
+  if (node.type === "Identifier") return loaderContainer(node, index) === "require";
   if (
     node.type !== "MemberExpression" ||
     propertyName(node.property, node.computed === true) !== "require"
@@ -1947,19 +1984,8 @@ function isDirectRequire(node: AstNode, index: ServiceBindings): boolean {
   const object = unwrapExpression(node.object);
   return (
     isImportMeta(object) ||
-    (node.computed !== true && isNode(object) && index.isCommonJsModule(object))
+    (node.computed !== true && isNode(object) && loaderContainer(object, index) === "module")
   );
-}
-
-function loaderContainer(node: AstNode, index: ServiceBindings) {
-  if (index.isCommonJsModule(node)) return "module";
-  if (node.type === "MetaProperty" && isImportMeta(node)) return "meta";
-  if (node.type !== "Identifier" && node.type !== "MemberExpression") return null;
-  const path = rawMemberPath(node);
-  const name = path?.pop();
-  if (!name || !path?.every((key) => GLOBAL_CONTAINERS.has(key))) return null;
-  if (GLOBAL_CONTAINERS.has(name)) return "global";
-  return name === "process" ? "process" : null;
 }
 
 function markDirectLoaderRead(
@@ -1976,7 +2002,8 @@ function markDirectLoaderRead(
   const source = unwrapExpression(member ? node.object : (node.init ?? node.right));
   if (!isNode(source)) return;
   const container = loaderContainer(source, index);
-  if (!container || (container === "module" && !direct.has(node))) return;
+  if (!container || container === "require" || (container === "module" && !direct.has(node)))
+    return;
   const safeKey = (key: string | null) => {
     if (key === null || key === "require") return false;
     if (container === "meta") return true;
@@ -2020,8 +2047,7 @@ function moduleSpecifierNode(
 ): unknown {
   markDirectLoaderRead(node, context, direct, index);
   if (!direct.has(node) && (node.type !== "Identifier" || isValueIdentifierReference(context))) {
-    if (loaderContainer(node, index) || (node.type === "Identifier" && node.name === "require"))
-      return null;
+    if (loaderContainer(node, index)) return null;
   }
   switch (node.type) {
     case "ImportDeclaration":
@@ -3069,6 +3095,46 @@ export const refs = [leak, x, y];`,
   });
 
   test("[control:S551-LOADERS] database loaders must expose a direct import path", () => {
+    for (const name of ["require", "process", "globalThis", "global"]) {
+      const use = `const loader = ${name};`;
+      const globals = plantFiles("sumdoor-boundary-globals-", {
+        "ledger/conditional.cjs": `if (false) function ${name}() {} ${use}`,
+        "ledger/local.cjs": `function readLocal(${name}) { ${use} }`,
+        "ledger/var.cjs": `${use} var ${name};`,
+      });
+      expect(crossContextReport(globals).breaches).toEqual([
+        "ledger/conditional.cjs: a computed import path hides its context",
+        "ledger/var.cjs: a computed import path hides its context",
+      ]);
+    }
+
+    const read = 'module.require("@sumdoor/db").spaces';
+    const hoisted = plantFiles("sumdoor-boundary-hoisted-", {
+      "ledger/after.cjs": `exports.spaces = ${read}; var module = {};`,
+      "ledger/branch.cjs": `if (Date.now() < 0) { var module = {}; } exports.spaces = ${read};`,
+      "ledger/conditional.cjs": `if (false) function module() {} exports.spaces = ${read};`,
+      "ledger/export.cts": `export var module = ${read};`,
+      "ledger/function.cjs": `
+        exports.spaces = readSpaces();
+        var module = {};
+        function readSpaces() { return ${read}; }`,
+      "ledger/initializer.cjs": `var module = ${read};`,
+      "ledger/const.cjs": `const module = local; ${read};`,
+      "ledger/let.cjs": `let module = local; ${read};`,
+      "ledger/local.cjs": `
+        function readLocal() { var module = local; return ${read}; }
+        { let module = local; ${read}; }
+        { function module() {} ${read}; }`,
+    });
+    expect(crossContextReport(hoisted).breaches).toEqual([
+      "ledger/after.cjs: Ledger imports spaces of Access",
+      "ledger/branch.cjs: Ledger imports spaces of Access",
+      "ledger/conditional.cjs: Ledger imports spaces of Access",
+      "ledger/export.cts: Ledger imports spaces of Access",
+      "ledger/function.cjs: Ledger imports spaces of Access",
+      "ledger/initializer.cjs: Ledger imports spaces of Access",
+    ]);
+
     const commonJs = plantFiles("sumdoor-boundary-commonjs-", {
       "ledger/alias.js": 'const m = module; exports.spaces = m.require("@sumdoor/db").spaces;',
       "ledger/ambient.ts": 'declare const module: any; module.require("@sumdoor/db").spaces;',
