@@ -185,6 +185,13 @@ export const CLI_COMMANDS = [
     path: "/fx/convert",
     scope: "reports.read",
   },
+  {
+    operationId: "export.transactions",
+    command: "export transactions",
+    method: "POST",
+    path: "/transactions/export",
+    scope: "transactions.write",
+  },
 ] as const satisfies readonly CliCommandEntry[];
 
 export function renderCommandsSnapshot(
