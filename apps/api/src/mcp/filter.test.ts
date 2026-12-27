@@ -129,7 +129,9 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
         resolve,
         serverUrl: "https://api.sumdoor.com",
         appUrl: "https://app.sumdoor.com",
-        env: { SUMDOOR_ENCRYPTION_KEY: "test-encryption-key-for-mcp-filter-suite" },
+        env: {
+          SUMDOOR_ENCRYPTION_KEY: "test-encryption-key-for-mcp-filter-suite",
+        },
         onToolCalled: (event) => telemetry.push(event),
       }),
     );
@@ -194,7 +196,12 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
   test("foreign Host or Origin is refused with 403 before tool dispatch", async () => {
     const badHost = await app.fetch(
       mcpPost(
-        { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: MODERN_META } },
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: { _meta: MODERN_META },
+        },
         {
           host: "evil.example",
           authorization: `Bearer ${readOnlyKey}`,
@@ -207,7 +214,12 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
 
     const badOrigin = await app.fetch(
       mcpPost(
-        { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: MODERN_META } },
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: { _meta: MODERN_META },
+        },
         {
           origin: "https://evil.example",
           authorization: `Bearer ${readOnlyKey}`,
@@ -223,7 +235,12 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     const listFor = async (token: string) => {
       const res = await app.fetch(
         mcpPost(
-          { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: MODERN_META } },
+          {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/list",
+            params: { _meta: MODERN_META },
+          },
           {
             authorization: `Bearer ${token}`,
             "mcp-protocol-version": "2026-07-28",
@@ -258,7 +275,9 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "profile_options",
       "profile_update",
       "reports_net_worth",
+      "tags_list",
       "transactions_list",
+      "transactions_search",
       "wallets_list",
       "wallets_upsert",
     ]);
@@ -283,7 +302,9 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
         ),
       );
 
-    const scopeHidden = await callTool(readOnlyKey, "profile_update", { fullName: "Nope" });
+    const scopeHidden = await callTool(readOnlyKey, "profile_update", {
+      fullName: "Nope",
+    });
     expect(scopeHidden.status).toBe(403);
     expect(await scopeHidden.json()).toMatchObject({
       code: "SCOPE_REQUIRED",
@@ -305,7 +326,12 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     const discoverRes = await withPinnedDay("2026-10-31", async () =>
       app.fetch(
         mcpPost(
-          { jsonrpc: "2.0", id: 3, method: "server/discover", params: { _meta: MODERN_META } },
+          {
+            jsonrpc: "2.0",
+            id: 3,
+            method: "server/discover",
+            params: { _meta: MODERN_META },
+          },
           {
             authorization: `Bearer ${readOnlyKey}`,
             "mcp-protocol-version": "2026-07-28",
@@ -422,7 +448,10 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     const spoofedMediaType = await app.fetch(
       new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
-        headers: { ...authHeaders, "content-type": "text/plain; x=application/json" },
+        headers: {
+          ...authHeaders,
+          "content-type": "text/plain; x=application/json",
+        },
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: 1,
@@ -469,7 +498,10 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(chunksSent).toBeLessThan(10);
 
     const getRes = await app.fetch(
-      new Request("https://api.sumdoor.com/mcp", { method: "GET", headers: authHeaders }),
+      new Request("https://api.sumdoor.com/mcp", {
+        method: "GET",
+        headers: authHeaders,
+      }),
     );
     expect(getRes.status).toBe(405);
 

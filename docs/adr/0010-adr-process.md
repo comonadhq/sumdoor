@@ -526,7 +526,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b09-transactions-table/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
-> **Note 2026-12-27, B09/S2 — Filters, search chips, shortcuts, `transactions_search` and `tags_list`.**
+> **Note 2026-12-27, B09/S2: Filters, search chips, shortcuts, `transactions_search` and `tags_list`.**
 > Source: B09/S2, #326 and `formal/b09-transactions-table/contract.md`.
 > `transactionsQuery` extends the pure mapping with `flowType` and `synthetic`, and `stepPeriod` steps calendar ranges without reading the wall clock.
 > `readTransactionsSearch` shares `coverageOf` and `assembleTransactionsRead` with `readTransactions`, preserving `NoFilterNeverPartial`, `UnknownAmountHidesBaseRate` and `MissingRateNeverReady`.
@@ -844,7 +844,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/b09-transactions-table/TransactionsList.tla`, `formal/b09-transactions-table/TransactionsList.cfg`, and `formal/b09-transactions-table/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
-> **Note 2026-12-27, B09/S2 — Filters, search chips, shortcuts, `transactions_search` and `tags_list`.**
+> **Note 2026-12-27, B09/S2: Filters, search chips, shortcuts, `transactions_search` and `tags_list`.**
 > Source: B09/S2, #326 and `formal/b09-transactions-table/contract.md`.
 > `readTransactions` and `readTransactionsSearch` correspond to `ReadList`, and preserve `NoFilterNeverPartial`, `UnknownAmountHidesBaseRate` and `MissingRateNeverReady`.
 > `TransactionsView` (with `SearchFilter` and `TableShortcutsFooter`) corresponds to `RenderSurface`, and preserves `PartialNeverNoData`.
