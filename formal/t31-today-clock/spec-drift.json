@@ -68,6 +68,16 @@
       "control": "B12-S1-DAY-COMMITS",
       "kind": "shared",
       "reason": "The B12/S1 proof in formal/b12-fx-rates-history covers the FX load. T31 checks the date of the run."
+    },
+    {
+      "control": "B12-S2-RETRY-TRIGGER",
+      "kind": "shared",
+      "reason": "The B12/S2 proof in formal/b12-fx-snapshot links this control. It covers the start of the snapshot retry, not the rates."
+    },
+    {
+      "control": "B12-S2-RUN-DATA",
+      "kind": "shared",
+      "reason": "The B12/S2 proof in formal/b12-fx-snapshot links this control. It covers the error of a failed run, not its day."
     }
   ]
 }

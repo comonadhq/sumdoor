@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B08/S2 Valuations, Account kind names and the accounts page",
-  "base": "d929921be872b634831c20a0b483c591c5c46a3c",
+  "base": "52f8e7730b386494f979b2a6809c398de07b7664",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -475,6 +475,11 @@
     },
     {
       "path": "formal/b10-category-doors/spec-drift.json",
+      "obligation": "B08-S2-KINDS",
+      "modelRefs": ["CurrentFollowsLatest"]
+    },
+    {
+      "path": "formal/b12-fx-snapshot/spec-drift.json",
       "obligation": "B08-S2-KINDS",
       "modelRefs": ["CurrentFollowsLatest"]
     },

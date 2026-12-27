@@ -543,6 +543,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b08-account-doors/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B12/S2, the FX snapshot of a Transaction.**
+> Source: B12/S2, #341 and `formal/b12-fx-snapshot/contract.md`.
+> `snapshotAtEffectiveDate` maps a `DatedRate`, or none, and the amount, the currency and the Effective date of a row to an `FxSnapshot` without I/O effects.
+> `packages/ledger/src/fx/snapshot.test.ts` is its compiled typed witness.
+> The model `formal/b12-fx-snapshot/FxSnapshot.tla` with `formal/b12-fx-snapshot/FxSnapshot.cfg` tests `SnapshotMatchesRow`, `NoSnapshotWithoutRate`, and `LockKeepsSnapshot`.
+> `formal/b12-fx-snapshot/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 > **Note 2026-12-24, B08/S2 — Valuations, Account kind names and the accounts page.**
 > Source: B08/S2, #321 and `formal/b08-valuations/contract.md`.
 > `judgeValuation` maps one Account, one Valuation input and the day to its first refusal, or to null, without I/O effects.
@@ -870,6 +878,15 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > The model counts `services/jobs` and each module outside `services` as `outside`, which a context can import and `emission.ts` cannot.
 > `formal/b08-account-doors/AccountDoors.tla`, `formal/b08-account-doors/AccountDoors.cfg`, and `formal/b08-account-doors/spec-drift.json` record the finite correspondence and controls.
 > `docs/product/domain/context-map.md` §5 governs the import rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B12/S2, the FX snapshot of a Transaction.**
+> Source: B12/S2, #341 and `formal/b12-fx-snapshot/contract.md`.
+> `absentSnapshotIds` corresponds to `ListAbsentRow`, `lockSnapshotInputs` to `LockRowAndRead`, `fillAbsentSnapshots` to `FillRow`, and `resnapshotTransactions` to `ChangeAndResnapshot`.
+> The last two write through `updateTransactionSnapshot`, which holds the lock rule of `LockKeepsSnapshot` for a hidden row too.
+
+> They preserve `SnapshotMatchesRow`, `NoSnapshotWithoutRate`, and `LockKeepsSnapshot`.
+> `formal/b12-fx-snapshot/FxSnapshot.tla`, `formal/b12-fx-snapshot/FxSnapshot.cfg`, and `formal/b12-fx-snapshot/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D3 and D4 govern the rule, and ADR 0010 D4 governs the gate proof record.
 
 > **Note 2026-12-24, B08/S2 — Valuations, Account kind names and the accounts page.**
 > Source: B08/S2, #321 and `formal/b08-valuations/contract.md`.

@@ -43,9 +43,27 @@ const LANE_B_TASK_DESCRIPTORS = {} as const;
 const LANE_B_ROUTED_TASKS: readonly TaskId[] = [];
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
-const LANE_C_TASK_DESCRIPTORS = {} as const;
+const LANE_C_TASK_DESCRIPTORS = {
+  "ledger.retry_snapshots": {
+    id: "ledger.retry_snapshots",
+    payload: TASK_PAYLOADS["ledger.retry_snapshots"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
+  "ledger.retry_snapshots_space": {
+    id: "ledger.retry_snapshots_space",
+    payload: TASK_PAYLOADS["ledger.retry_snapshots_space"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
+} as const;
 
-const LANE_C_ROUTED_TASKS: readonly TaskId[] = [];
+const LANE_C_ROUTED_TASKS: readonly TaskId[] = [
+  "ledger.retry_snapshots",
+  "ledger.retry_snapshots_space",
+];
 
 export const TASK_DESCRIPTORS = {
   ...SPINE_TASK_DESCRIPTORS,
