@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
 import type { Db } from "@sumdoor/db/queries/db";
+import * as fxQueries from "@sumdoor/db/queries/fx_rates";
 import { accounts } from "@sumdoor/db/schema";
 import { SEEDED_TODAY } from "@sumdoor/supabase";
 import { sql } from "drizzle-orm";
@@ -333,6 +334,26 @@ describe("readNetWorth over the stored Accounts and rates", () => {
       );
       await add({ currency: "EUR", currentMinor: 1 });
       await expect(read()).rejects.toMatchObject({ cause: { code: "42501" } });
+    });
+  });
+
+  test("a Base currency of XXX leaves every rate unknown without a rate query", async () => {
+    await withRates([], async ({ tx, add }) => {
+      await add({ currency: "GBP", currentMinor: 700 });
+      await add({ currency: "EUR", currentMinor: 100 });
+      const query = spyOn(fxQueries, "fxRatesOn");
+      try {
+        const parts = await netWorthParts(tx, mine.spaceId, {
+          baseCurrency: "XXX",
+          date: SEEDED_TODAY,
+        });
+        expect(parts.map(({ rate }) => rate)).toEqual([null, null]);
+        expect(query).toHaveBeenCalledTimes(0);
+        await netWorthParts(tx, mine.spaceId, { baseCurrency: "GBP", date: SEEDED_TODAY });
+        expect(query).toHaveBeenCalledTimes(1);
+      } finally {
+        query.mockRestore();
+      }
     });
   });
 

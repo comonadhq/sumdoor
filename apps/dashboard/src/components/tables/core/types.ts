@@ -11,11 +11,16 @@ export interface DataTableColumnMeta {
   readonly label?: string;
 }
 
-export interface DataTableBulkAction<TData> {
-  readonly id: string;
-  readonly label: string;
-  readonly onAction: (rows: readonly TData[]) => void;
-}
+export type DataTableBulkAction<TData> =
+  | {
+      readonly id: string;
+      readonly label: string;
+      readonly onAction: (rows: readonly TData[]) => void;
+    }
+  | {
+      readonly id: string;
+      readonly render: (rows: readonly TData[]) => ReactElement;
+    };
 
 export interface DataTableEmptyConfig {
   readonly title: string;

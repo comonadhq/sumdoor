@@ -48,11 +48,7 @@ export function NetWorthAxis({
   const share = hatchedShare(data);
 
   return (
-    <figure
-      data-slot="net-worth-axis"
-      aria-label={summary}
-      className="space-y-2 **:data-[slot=data-table-twin]:min-w-max **:data-[slot=table-container]:overflow-visible"
-    >
+    <figure data-slot="net-worth-axis" aria-label={summary} className="space-y-2">
       <div className="relative border-b border-border" style={{ height: AXIS_HEIGHT_PX }}>
         {isHydrated ? (
           share > 0 && (
@@ -84,9 +80,8 @@ export function NetWorthAxis({
         ]}
         locale={locale}
         summary={summary}
-        signedLabel={({ amount, sign }) =>
-          t("ui.amount.signed", { amount, sign: sign === "minus" ? "minus" : "none" })
-        }
+        sign="negative"
+        signedLabel={(value) => t("ui.amount.signed", value)}
         heading={t("ledger.netWorth.table.heading")}
         columns={{
           date: t("ledger.netWorth.table.date"),

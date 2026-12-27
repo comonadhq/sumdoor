@@ -257,6 +257,9 @@ export function evaluateDoorParity(input: {
     if (proc.type === "mutation" && !proc.transactionalRung) {
       problems.push(`${proc.path}: I13 violation — mutation is not built on a transactional rung`);
     }
+    if (cli !== undefined && (cli.confirm === true) !== proc.confirm) {
+      problems.push(`${proc.path}: CLI command ${cli.command} and the Door disagree on confirm`);
+    }
     if (cli !== undefined && proc.hasRest) {
       if (cli.method !== proc.restMethod || cli.path !== proc.restPath) {
         problems.push(

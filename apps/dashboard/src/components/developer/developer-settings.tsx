@@ -27,10 +27,9 @@ import { Separator } from "@sumdoor/ui/components/separator";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
-import { useTRPC } from "../../trpc/client";
+import { useRouterRefresh, useTRPC } from "../../trpc/client";
 import { Aal2VerifyDialog } from "./aal2-verify-dialog";
 import {
   classifyApiKey,
@@ -67,7 +66,7 @@ function isCapabilityRequiredError(error: unknown): boolean {
 export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" | "aal2" }) {
   const t = useTranslations("settings.developer");
   const locale = useLocale();
-  const router = useRouter();
+  const refresh = useRouterRefresh();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
@@ -265,7 +264,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
         onVerified={() => {
           setUpgradedFromAal(sessionAal);
           setActionError(null);
-          router.refresh();
+          refresh.request();
         }}
       />
 

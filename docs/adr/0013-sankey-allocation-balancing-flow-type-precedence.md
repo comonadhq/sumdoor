@@ -53,9 +53,13 @@ Implements D46. Evaluated top-down; the first match wins; the result is stored o
 | 7 | inflow | `income` |
 | 8 | otherwise | `uncategorised` |
 
+> **Amended 2026-12-24 by B10/S3 — the Salt Edge codes of row 3 (DS-246).** Replaced: “`fees_and_charges.{provider_fee, service_fee, loans}`”. Read `fees_and_charges.provider_fee`. The [Salt Edge v6 reference](https://docs.saltedge.com/v6/api_reference), read on 2026-12-24, describes `provider_fee` as “Banking fees”. It describes `service_fee` as “Photo studio services; laundry; repairs and restoration”, and `loans` as “Money lending”. A reader who trusted the old text would draw a laundry purchase as an institution fee. A User could also not move a loan repayment to `loan_principal` by its Category, because row 3 comes before row 6. The decision stays: only an institution fee gives the signal, and a tax code never gives it. Source: `packages/categories/src/flow-type.ts`.
+
 ### D5 — The MVP refund rule
 
 Implements D46 and the binding correction. A positive amount on a liability Account that is not a `cc_payment` leg, or a positive amount at a Merchant with prior outflows in the Space within 180 days, becomes `kind = refund`. `ledger.enrich` tries to match it to a purchase (same Merchant, amount ≤ purchase, ≤ 90 days later); a matched refund takes the purchase's category and **its FX rate** (ADR 0012 D4), so the category net is exact and the rate difference is reported as FX gain/loss, never as spend or income; an unmatched refund nets against its category or the `refund` bucket. A refund is never `income`; a chargeback follows the same rule.
+
+> **Amended 2026-12-24 by B10/S3 — which Kinds the rule can change (DS-247).** Replaced: “that is not a `cc_payment` leg”. A reader who trusted it would turn the positive leg of a `loan_payment` or a `balance_transfer` on a liability Account into a refund. The rule changes only a row whose Kind is `standard`. A row that is a `refund` keeps the same test, so a second run on the same facts gives the same answer. When the facts change and the test gives false, B14/S4 sets the Kind back to `standard`, unless `locked_fields` names `kind`. Each other Kind stays as it is. Source: `packages/categories/src/refund-hook.ts`.
 
 ### D6 — Accrual basis by default, cash basis by toggle
 
@@ -72,6 +76,8 @@ Implements D41. `SankeyProps { nodes, links, period, basis, mask, partial }` is 
 - Forbidden: a synthetic fee row; a band computed from `category` alone; `flow_type_default` applied to an inflow; `taxes` as a fee signal; a client-side basis switch; a Sankey with unequal totals.
 - Migrations: B10 (`categories.flow_type_default` outflow-only, seeds), B14 (`kind` enum incl. `refund`, `flow_type_override`, `ledger.enrich` precedence), B15 (report queries, `reports_sankey`).
 - Tests: `packages/ledger/flow-type.test.ts` — one case per §D4 row plus the sign-aware pair (interest earned → `income`, interest paid → `fees_interest`); `refund-rule.test.ts` — card refund, debit chargeback, matched vs unmatched, FX rate reuse; `apps/api/src/services/insights/sankey.test.ts` — I3b property over P10's three real months including the card-funded deficit, same-class move invisible, `cc_payment` invisible, implied FX node present; `basis.test.ts` — accrual vs cash on one statement cycle; `packages/e2e/sankey.spec.ts` — renders from CSV, drill, mask, partial banner, screenshot pair (D64).
+
+> **Amended 2026-12-24 by B10/S3 — the home of the precedence tests (DS-93).** Replaced: “`packages/ledger/flow-type.test.ts`” and “`refund-rule.test.ts` — card refund, debit chargeback, matched vs unmatched, FX rate reuse”. A reader who trusted it would look for the precedence in `packages/ledger`, which holds no Flow type derivation. The test `I6_flow_type_precedence` is `packages/categories/src/flow-type.test.ts`. It holds one case for each row of §D4, the sign-aware pair and the refund hook. The match of a refund to its purchase and the reuse of its FX rate are service tests of B14/S4.
 
 ## Alternatives considered
 

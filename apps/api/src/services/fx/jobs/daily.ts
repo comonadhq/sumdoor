@@ -5,8 +5,7 @@ import { eq, max, min, sql } from "drizzle-orm";
 
 import { sqlstateOf } from "../../../api/sqlstate";
 import { today } from "../../../api/today";
-import type { Transaction } from "../../../trpc/context";
-import type { ExplicitJobContext } from "../../jobs/context";
+import type { ExplicitJobContext, LockedDb, LockedTransaction } from "../../jobs/context";
 import { type EcbHistory, readEcbHistory } from "../ecb-history";
 import { createFrankfurterClient, type FrankfurterClient } from "../frankfurter";
 import { type FetchLike, FX_BASE_CURRENCY, quotableCurrencies } from "../publication-rate";
@@ -22,6 +21,7 @@ type StoredSpan = {
 };
 type StoredSpans = ReadonlyMap<string, StoredSpan>;
 type WriteCounts = { readonly written: number; readonly carried: number };
+type RateWriter = (days: readonly RateDay[]) => Promise<WriteCounts>;
 type Failure = { readonly failed: string; readonly error: unknown };
 
 export type FxDailyOutput = {
@@ -48,7 +48,7 @@ export class FxDailyError extends Error {
   }
 }
 
-async function readStoredSpans(db: Transaction): Promise<StoredSpans> {
+async function readStoredSpans(db: LockedDb): Promise<StoredSpans> {
   const rows = await db
     .select({
       quote: fxRates.quote,
@@ -70,23 +70,28 @@ async function readStoredSpans(db: Transaction): Promise<StoredSpans> {
   );
 }
 
-async function insertRates(db: Transaction, days: readonly RateDay[]): Promise<WriteCounts> {
+async function insertRates(
+  db: LockedDb,
+  days: readonly RateDay[],
+): Promise<{ readonly counts: WriteCounts; readonly dates: ReadonlySet<string> }> {
   const rows = days.flatMap(({ date, provider, rates }) =>
     [...rates].map(([quote, rate]) => ({ date, base: FX_BASE_CURRENCY, quote, rate, provider })),
   );
   let written = 0;
   let carried = 0;
+  const dates = new Set<string>();
   for (let at = 0; at < rows.length; at += ROWS_PER_INSERT) {
     const inserted = await db
       .insert(fxRates)
       .values(rows.slice(at, at + ROWS_PER_INSERT))
       .onConflictDoNothing({ target: [fxRates.date, fxRates.base, fxRates.quote] })
-      .returning({ provider: fxRates.provider });
+      .returning({ provider: fxRates.provider, date: fxRates.date });
     const published = inserted.filter((row) => row.provider === "ecb").length;
     written += published;
     carried += inserted.length - published;
+    for (const { date } of inserted) dates.add(date);
   }
-  return { written, carried };
+  return { counts: { written, carried }, dates };
 }
 
 function sumCounts(counts: readonly WriteCounts[]): WriteCounts {
@@ -100,7 +105,8 @@ function sumCounts(counts: readonly WriteCounts[]): WriteCounts {
 }
 
 async function backfillHistory(
-  ctx: ExplicitJobContext,
+  transact: LockedTransaction,
+  storeRates: RateWriter,
   history: EcbHistory,
   runDate: string,
 ): Promise<{
@@ -108,7 +114,7 @@ async function backfillHistory(
   readonly counts: WriteCounts;
   readonly failures: readonly Failure[];
 }> {
-  const stored = await ctx.withTransaction(readStoredSpans);
+  const stored = await transact(readStoredSpans);
   const backfilled: string[] = [];
   const counts: WriteCounts[] = [];
   const failures: Failure[] = [];
@@ -129,7 +135,7 @@ async function backfillHistory(
       startDates: new Map([[quote, firstDate]]),
     });
     try {
-      counts.push(await ctx.withTransaction((db) => insertRates(db, days)));
+      counts.push(await storeRates(days));
       backfilled.push(quote);
     } catch (error) {
       failures.push({ failed: quote, error });
@@ -178,16 +184,17 @@ async function publicationsToLoad(
 }
 
 async function loadPublications(
-  ctx: ExplicitJobContext,
+  transact: LockedTransaction,
+  storeRates: RateWriter,
   client: FrankfurterClient,
+  latest: Publication,
   runDate: string,
 ): Promise<{
   readonly publishedDate: string;
   readonly currencies: readonly string[];
   readonly counts: WriteCounts;
 }> {
-  const latest = await client.latest(runDate);
-  const stored = await ctx.withTransaction(readStoredSpans);
+  const stored = await transact(readStoredSpans);
   const publications = await publicationsToLoad(client, latest, stored, runDate);
   const days = rateDaysToWrite({
     publications,
@@ -196,7 +203,7 @@ async function loadPublications(
   });
   const counts: WriteCounts[] = [];
   for (const day of days) {
-    counts.push(await ctx.withTransaction((db) => insertRates(db, [day])));
+    counts.push(await storeRates([day]));
   }
   return {
     publishedDate: latest.date,
@@ -208,6 +215,7 @@ async function loadPublications(
 /**
  * Daily fx.daily body: backfills each currency from the ECB's history file, then loads the later
  * publications and carries the days the ECB skipped (ADR 0003 D3, ADR 0012 D4, ADR 0005 D1).
+ * After a commit of at least one rate it starts the retry of the blocked FX snapshots (I10).
  */
 export async function runFxDaily(
   payload: TaskPayload<"fx.daily">,
@@ -234,16 +242,48 @@ export async function runFxDaily(
     }
   };
 
-  const history = await attempt("the ECB history", () => readEcbHistory(source));
-  const backfill =
-    history === null
-      ? null
-      : await attempt("the backfill", () => backfillHistory(ctx, history, runDate));
-  failures.push(...(backfill?.failures ?? []));
-  const load = await attempt("the daily load", () =>
-    loadPublications(ctx, createFrankfurterClient(source), runDate),
-  );
+  const client = createFrankfurterClient(source);
+  const [file, latest] = await Promise.allSettled([readEcbHistory(source), client.latest(runDate)]);
+  const history = file.status === "fulfilled" ? file.value : null;
+  if (file.status === "rejected") failures.push({ failed: "the ECB history", error: file.reason });
 
+  const writtenDates = new Set<string>();
+  const results: {
+    backfill: Awaited<ReturnType<typeof backfillHistory>> | null;
+    load: Awaited<ReturnType<typeof loadPublications>> | null;
+  } = { backfill: null, load: null };
+  const writeRates = async (transact: LockedTransaction) => {
+    const storeRates: RateWriter = async (days) => {
+      const { counts, dates } = await transact((db) => insertRates(db, days));
+      for (const date of dates) writtenDates.add(date);
+      return counts;
+    };
+
+    if (history !== null) {
+      results.backfill = await attempt("the backfill", () =>
+        backfillHistory(transact, storeRates, history, runDate),
+      );
+      failures.push(...(results.backfill?.failures ?? []));
+    }
+    results.load = await attempt("the daily load", async () => {
+      if (latest.status === "rejected") throw latest.reason;
+      return loadPublications(transact, storeRates, client, latest.value, runDate);
+    });
+  };
+  await attempt("the session lock", () => ctx.withSessionLock("fx.daily", writeRates));
+
+  const latestWritten = [...writtenDates].sort().at(-1);
+  if (latestWritten !== undefined) {
+    await attempt("the snapshot retry", () =>
+      ctx.triggerTask(
+        "ledger.retry_snapshots",
+        { date: latestWritten },
+        { idempotencyKey: `ledger.retry_snapshots:${latestWritten}:${ctx.correlationId}` },
+      ),
+    );
+  }
+
+  const { backfill, load } = results;
   const output: FxDailyOutput = {
     date: runDate,
     publishedDate: load?.publishedDate ?? null,

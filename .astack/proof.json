@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B08/S5 the null amount of a held Transaction, the one insert and the I7 fixtures",
-  "base": "15575ed3ec14b9fc98b478f5617a6109f798ba86",
+  "base": "989156712f67ebc9641d767ee35c78d908bbc697",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -14,14 +14,39 @@
       ]
     },
     {
-      "path": "formal/b08-needs-review/*",
+      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
       "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": [
-        "UnknownIsHeld",
-        "NoSplitOfAnUnknownAmount",
-        "BatchLandsWhole",
-        "PostedIsRegisteredOnce"
-      ]
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/unknown-amount.test.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.test.ts",
+      "obligation": "B08-S5-POSTED",
+      "modelRefs": ["PostedIsRegisteredOnce"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B08-S5-POSTED",
+      "modelRefs": ["PostedIsRegisteredOnce"]
+    },
+    {
+      "path": "apps/dashboard/e2e/accounts.spec.ts",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
@@ -54,37 +79,92 @@
       ]
     },
     {
-      "path": "packages/supabase/supabase/schemas/13_transactions_needs_review.sql",
+      "path": "formal/b07-audit-band/spec-drift.json",
+      "obligation": "B08-S5-POSTED",
+      "modelRefs": ["PostedIsRegisteredOnce"]
+    },
+    {
+      "path": "formal/b07-derived-fingerprint/spec-drift.json",
       "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261225081000_transactions_needs_review.sql",
+      "path": "formal/b07-invariants-seed/spec-drift.json",
+      "obligation": "B08-S5-I7",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+    },
+    {
+      "path": "formal/b07-queries-part2/spec-drift.json",
       "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/supabase/supabase/tests/transactions_needs_review.test.sql",
+      "path": "formal/b07-transactions-queries/spec-drift.json",
+      "obligation": "B08-S5-INSERT",
+      "modelRefs": ["BatchLandsWhole"]
+    },
+    {
+      "path": "formal/b07-transactions-schema/spec-drift.json",
       "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/supabase/supabase/tests/transactions.test.sql",
+      "path": "formal/b08-needs-review/NeedsReview.cfg",
       "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": [
+        "UnknownIsHeld",
+        "NoSplitOfAnUnknownAmount",
+        "BatchLandsWhole",
+        "PostedIsRegisteredOnce"
+      ]
+    },
+    {
+      "path": "formal/b08-needs-review/NeedsReview.tla",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": [
+        "UnknownIsHeld",
+        "NoSplitOfAnUnknownAmount",
+        "BatchLandsWhole",
+        "PostedIsRegisteredOnce"
+      ]
+    },
+    {
+      "path": "formal/b08-needs-review/contract.md",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": [
+        "UnknownIsHeld",
+        "NoSplitOfAnUnknownAmount",
+        "BatchLandsWhole",
+        "PostedIsRegisteredOnce"
+      ]
+    },
+    {
+      "path": "formal/b08-needs-review/spec-drift.json",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": [
+        "UnknownIsHeld",
+        "NoSplitOfAnUnknownAmount",
+        "BatchLandsWhole",
+        "PostedIsRegisteredOnce"
+      ]
+    },
+    {
+      "path": "formal/b08-snapshots/spec-drift.json",
+      "obligation": "B08-S5-I7",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B08-S5-NULL-AMOUNT",
+      "path": "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
+      "obligation": "B08-S5-I7",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
+      "path": "packages/db/package.json",
+      "obligation": "B08-S5-I7",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/db/src/schema/transactions.ts",
+      "path": "packages/db/src/queries/splits.test.ts",
       "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
@@ -94,27 +174,7 @@
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/db/src/queries/splits.test.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
-    },
-    {
-      "path": "packages/ledger/src/fingerprint.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
-    },
-    {
-      "path": "packages/ledger/src/fingerprint.test.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/unknown-amount.test.ts",
-      "obligation": "B08-S5-NULL-AMOUNT",
-      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.ts",
+      "path": "packages/db/src/queries/transactions.insert.test.ts",
       "obligation": "B08-S5-INSERT",
       "modelRefs": ["BatchLandsWhole"]
     },
@@ -124,19 +184,19 @@
       "modelRefs": ["BatchLandsWhole"]
     },
     {
-      "path": "packages/db/src/queries/transactions.insert.test.ts",
+      "path": "packages/db/src/queries/transactions.ts",
       "obligation": "B08-S5-INSERT",
       "modelRefs": ["BatchLandsWhole"]
     },
     {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B08-S5-POSTED",
-      "modelRefs": ["PostedIsRegisteredOnce"]
+      "path": "packages/db/src/schema/transactions.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/services/ledger/events.test.ts",
-      "obligation": "B08-S5-POSTED",
-      "modelRefs": ["PostedIsRegisteredOnce"]
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B08-S5-INSERT",
+      "modelRefs": ["BatchLandsWhole"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
@@ -159,34 +219,44 @@
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/db/package.json",
-      "obligation": "B08-S5-I7",
+      "path": "packages/ledger/src/fingerprint.test.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "B08-S5-I7",
+      "path": "packages/ledger/src/fingerprint.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/db/__tests__/invariants/I7_balance_roll_forward.test.ts",
-      "obligation": "B08-S5-I7",
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/snapshot-balances.test.ts",
-      "obligation": "B08-S5-I7",
+      "path": "packages/supabase/supabase/migrations/20261227141000_transactions_needs_review.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "apps/dashboard/e2e/accounts.spec.ts",
-      "obligation": "B08-S5-I7",
+      "path": "packages/supabase/supabase/schemas/13_transactions_needs_review.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
       "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B08-S5-INSERT",
-      "modelRefs": ["BatchLandsWhole"]
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/transactions.test.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/transactions_needs_review.test.sql",
+      "obligation": "B08-S5-NULL-AMOUNT",
+      "modelRefs": ["UnknownIsHeld", "NoSplitOfAnUnknownAmount"]
     }
   ],
   "domain": {

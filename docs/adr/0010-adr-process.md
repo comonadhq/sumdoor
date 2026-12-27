@@ -220,7 +220,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 > **Note 2026-11-25, B04/S3 + T30 — Trigger jobs model, fx_rates, inline fx.daily, and explicit-transaction binding.**
 > Source: B04/S3, #192, #301 and `formal/b04-jobs/contract.md`.
 > `resolveDispatchMode`, `inspectPayloadSchema`, `isCronEnabled`, and `buildFxDailyRows` map task descriptors, Zod schemas, cron env flags, and ECB rate publications to validated dispatch modes, diagnostics, booleans, and `fx_rates` insert rows without I/O effects.
-> `apps/api/src/services/jobs/dispatch.test.ts`, `packages/jobs/src/payloads.test.ts`, `apps/jobs/src/gated-cron.test.ts`, `apps/jobs/src/queues.test.ts`, and `apps/api/src/services/fx/jobs/daily.test.ts` are their compiled typed witnesses.
+> `apps/api/src/services/jobs/dispatch.test.ts`, `packages/jobs/src/payloads.test.ts`, `apps/jobs/src/gated-cron.test.ts`, `apps/jobs/src/queues.test.ts`, and `apps/api/src/services/fx/__tests__/fx.daily.test.ts` are their compiled typed witnesses.
 > The selected model is `formal/b04-jobs/JobsDispatch.tla` with `formal/b04-jobs/JobsDispatch.cfg`, checking `NoInlineRoutedInProdWithoutKey`, `NoCallApiInsideExplicitTx`, `NoDispatchBeforeCommit`, `CronRunsOnlyWhenExactTrue`, and `DbLimitBounded`.
 > `formal/b04-jobs/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
@@ -360,6 +360,24 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b10-market-seeds/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor or monad.
 
+> **Note 2026-12-24, B10/S3: the Flow type precedence and the refund hook.**
+> Source: B10/S3, #289 and `formal/b10-flow-type/contract.md`.
+> `deriveFlowType` maps `FlowTypeInput` to `FlowType` without I/O effects.
+> `packages/categories/src/flow-type.test.ts` is its compiled typed witness.
+> The selected model is `formal/b10-flow-type/FlowType.tla` with `formal/b10-flow-type/FlowType.cfg`.
+> It checks `OverrideTerminal`, `TransferHidden`, `OnlyInstitutionFeeIsFee`, `RefundNeverIncome`, `DefaultOnOutflowOnly` and `HookOnInflowOnly`.
+> `formal/b10-flow-type/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor or monad.
+
+> **Note 2026-12-24, B10/S5: the Category Doors, the Confirm token and the two gates.**
+> Source: B10/S5, #291 and `formal/b10-category-doors/contract.md`.
+> `openConfirmation` maps `ConfirmCall` to `Confirmation` without I/O effects. The clock is read when a Door asks for the token.
+> `apps/api/src/api/confirm.test.ts` is its compiled typed witness.
+> The selected model is `formal/b10-category-doors/CategoryDoors.tla` with `formal/b10-category-doors/CategoryDoors.cfg`.
+> It checks `UsedCategoryStays`, `NoTokenForRefusedDelete`, `DeleteNeedsToken`, `EachCommitIsAudited` and `GlobalsKeepTheirWriters`.
+> `formal/b10-category-doors/spec-drift.json` links the implementation controls.
+> It introduces no custom composition, functor or monad.
+
 > **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
 > Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
 > `verifyCheckWorkflow` maps workflow YAML text to `CheckWorkflowVerdict` without I/O effects.
@@ -440,20 +458,73 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-invariants-seed/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
-> **Note 2026-12-24, B08/S1 — Account and Wallet Doors, their audit rows and the emission module.**
-> Source: B08/S1, #320 and `formal/b08-account-doors/contract.md`.
-> `judgeAccountChange` maps one `AccountState` and `AccountChange` to its `AccountChangeVerdict` without I/O effects.
-> `packages/ledger/src/accounts.test.ts` is its compiled typed witness.
-> The selected model is `formal/b08-account-doors/AccountDoors.tla` with `formal/b08-account-doors/AccountDoors.cfg`, checking `RowsFixClassification`, `EachCommitIsAudited`, and `EmissionReadsEventsOnly`.
-> `formal/b08-account-doors/spec-drift.json` links the implementation controls.
-> It uses structural equality and introduces no custom composition, functor, or monad.
-
 > **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
 > Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
 > `verifyPinnedDay` maps `PinnedDaySources` to `PinnedDayVerdict` without I/O effects.
 > `tooling/ci/pinned-day.test.ts` is its compiled typed witness.
 > The selected model is `formal/t31-today-clock/PinnedDay.tla` with `formal/t31-today-clock/PinnedDay.cfg`, checking `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
 > `formal/t31-today-clock/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-25, S0 — Lane A status catalogue exemption for `excluded`.**
+> Source: #612 and `formal/s0-612-excluded-status/contract.md`.
+> `parseRules` maps glossary text to `Rule[]` without effects.
+> `checkForbiddenWords` maps `Docs` to ordered findings without effects.
+> `tooling/docs-check.test.ts` is their compiled typed witness.
+> The selected model is `formal/s0-612-excluded-status/ExcludedStatus.tla` with `formal/s0-612-excluded-status/ExcludedStatus.cfg`, checking `StatusAExcludedPasses`, `OtherCatalogueExcludedFails`, `DocsExcludedFails`, and `StatusAInternalFails`.
+> `formal/s0-612-excluded-status/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-25, S0 — CI setup action omits cross-branch `.next/cache`.**
+> Source: #615 and `formal/s0-615-ci-build-cache/contract.md`.
+> `verifyBuildCache` maps setup action YAML to `BuildCacheVerdict` without I/O effects.
+> `tooling/ci/setup-action.test.ts` is its compiled typed witness.
+> The selected model is `formal/s0-615-ci-build-cache/BuildCache.tla` with `formal/s0-615-ci-build-cache/BuildCache.cfg`, checking `AdmittedBuildCacheIsSafe`, `NextCacheNeverAdmitted`, `OldKeyNeverAdmitted`, and `RestoreKeysNeverAdmitted`.
+> `formal/s0-615-ci-build-cache/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-27, S0: Move `zod` to `@sumdoor/i18n` dependencies and verify runtime imports of packages.**
+> Source: #621 and `formal/s0-621-runtime-deps/contract.md`.
+> `verifyWorkspaceRuntimeDeps` maps `WorkspaceRuntimeInput` arrays to `RuntimeDepsVerdict` without I/O effects.
+> `tooling/runtime-deps.test.ts` is its compiled typed witness.
+> The selected model is `formal/s0-621-runtime-deps/RuntimeDeps.tla` with `formal/s0-621-runtime-deps/RuntimeDeps.cfg`.
+> It examines `DevOnlyRuntimeImportNeverAdmitted`, `UndeclaredRuntimeImportNeverAdmitted`, `UnresolvableDynamicImportNeverAdmitted`, `ParseFailureNeverAdmitted`, and `AdmittedRuntimeImportDeclared`.
+> `formal/s0-621-runtime-deps/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
+> Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
+> `renderEnv` maps the example text, the lane, its ports and a key generator to `Rendered`.
+> `bootstrapEntries` maps the `.env` text, the minted entries and a key generator to the entries to write.
+> Neither function has I/O effects for a pure generator.
+> `tooling/stack/encryption-key.test.ts` is their compiled typed witness.
+> The selected model is `formal/stack-encryption-key/StackEncryptionKey.tla` with `formal/stack-encryption-key/StackEncryptionKey.cfg`.
+> It examines `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
+> `formal/stack-encryption-key/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-12-24, S0 (T33) — Model seam and the `model-ids` gate.**
+> Source: `formal/t33-model-seam/contract.md` and `tooling/model-ids.ts`.
+> `checkModelIds` maps `readonly Source[]` to `ModelIdsReport` without I/O effects.
+> `tooling/model-ids.test.ts` is its compiled typed witness.
+> The selected model is `formal/t33-model-seam/ModelSeam.tla` with `formal/t33-model-seam/ModelSeam.cfg`, checking `SentWithZeroRetention`, `UnconfiguredSendsNothing`, and `AnswerMeetsSchema`.
+> `formal/t33-model-seam/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, S0 (T27) — `services/emission.ts` in `cross-context-via-contracts-only`.**
+> Source: DS-284, #277 and `formal/t27-emission-boundary/contract.md`.
+> `judgeServiceImport` maps one `ServiceImport` to its `ServiceImportVerdict` without I/O effects.
+> `tooling/boundaries.test.ts` is its compiled typed witness.
+> The selected model is `formal/t27-emission-boundary/EmissionBoundary.tla` with `formal/t27-emission-boundary/EmissionBoundary.cfg`, checking `HubImportsOnlyEvents`, `CrossingsAreContracts`, and `BreachesAreReported`.
+> `formal/t27-emission-boundary/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, S0 — The Storage API in the gate jobs (T39).**
+> Source: T39, #356, DS-295 and `formal/t39-storage-ci/contract.md`.
+> `verifyStorageApi` maps `StorageApiSources` to `StorageApiVerdict` without I/O effects.
+> `tooling/ci/storage-api.test.ts` is its compiled typed witness.
+> The selected model is `formal/t39-storage-ci/StorageCi.tla` with `formal/t39-storage-ci/StorageCi.cfg`, checking `GreenJobHadStorage` and `FailedSetupNeverGreen`.
+> `formal/t39-storage-ci/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
 > **Note 2026-12-24, B12/S1 — The history of FX rates.**
@@ -464,6 +535,30 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b12-fx-rates-history/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B08/S1, Account and Wallet Doors, their audit rows and the emission module.**
+> Source: B08/S1, #320 and `formal/b08-account-doors/contract.md`.
+> `judgeAccountChange` maps one `AccountState` and `AccountChange` to its `AccountChangeVerdict` without I/O effects.
+> `packages/ledger/src/accounts.test.ts` is its compiled typed witness.
+> TLC examines `RowsFixClassification`, `EachCommitIsAudited` and `EmissionReadsEventsOnly` in `formal/b08-account-doors/AccountDoors.tla` with `formal/b08-account-doors/AccountDoors.cfg`.
+> `formal/b08-account-doors/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-24, B12/S2, the FX snapshot of a Transaction.**
+> Source: B12/S2, #341 and `formal/b12-fx-snapshot/contract.md`.
+> `snapshotAtEffectiveDate` maps a `DatedRate`, or none, and the amount, the currency and the Effective date of a row to an `FxSnapshot` without I/O effects.
+> `packages/ledger/src/fx/snapshot.test.ts` is its compiled typed witness.
+> The model `formal/b12-fx-snapshot/FxSnapshot.tla` with `formal/b12-fx-snapshot/FxSnapshot.cfg` tests `SnapshotMatchesRow`, `NoSnapshotWithoutRate`, and `LockKeepsSnapshot`.
+> `formal/b12-fx-snapshot/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-25, B12/S3 — The switch of the Base currency.**
+> Source: B12/S3, #342 and `formal/b12-base-recompute/contract.md`.
+> `baseCurrencyRead` maps the `BaseCurrencyRows` of an aggregate, its figure and the run of the Space to a `Read` without I/O effects.
+> `apps/api/src/services/fx/__tests__/read-contracts.test.ts` is its compiled typed witness.
+> The selected model is `formal/b12-base-recompute/BaseRecompute.tla` with `formal/b12-base-recompute/BaseRecompute.cfg`, checking `RowsFollowSwitch`, `SnapshotMatchesRow`, `LockKeepsSnapshot`, `SwitchOnlyAtEnd`, `FailedRunStaysFailed`, and `NoLateChild`.
+> `formal/b12-base-recompute/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 > **Note 2026-12-24, B08/S2 — Valuations, Account kind names and the accounts page.**
 > Source: B08/S2, #321 and `formal/b08-valuations/contract.md`.
 > `judgeValuation` maps one Account, one Valuation input and the day to its first refusal, or to null, without I/O effects.
@@ -472,6 +567,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b08-valuations/spec-drift.json` links the implementation controls.
 > `undeclaredImports` of `tooling/runtime-imports.test.ts` maps one package and its module files to the ordered imports that `packages/i18n/package.json`, or the manifest of another package, does not declare. Its one effect is the file read.
 > `REPO_INVARIANT_TESTS` of `tooling/ci/select-affected.ts` is a constant list, so CI selects that test on each change.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-25, B12/S4 — The Doors of the FX rates.**
+> Source: B12/S4, #343 and `formal/b12-fx-doors/contract.md`.
+> `rateDaysToWrite` maps the two `Publication` values around the Easter weekend to `RateDay` lists without I/O effects.
+> `packages/ledger/src/fx/easter-weekend.test.ts` is its compiled typed witness.
+> The selected model is `formal/b12-fx-doors/FxDoors.tla` with `formal/b12-fx-doors/FxDoors.cfg`, checking `NoFigureWithoutRate`, `OneOnlyIntoItself`, `ScopeBeforeRate`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-doors/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
 > **Note 2026-12-25, B08/S3 — The snapshot of the Daily balances and its two Doors.**
@@ -677,6 +780,18 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/b10-market-seeds/MarketSeeds.tla`, `formal/b10-market-seeds/MarketSeeds.cfg` and `formal/b10-market-seeds/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D1, ADR 0012 D7 and ADR 0012 D8 govern the reference files and their rows. §D4 above ratified that record, which stays Proposed.
 
+> **Note 2026-12-24, B10/S3: the Flow type precedence and the refund hook.**
+> Source: B10/S3, #289 and `formal/b10-flow-type/contract.md`.
+> `deriveFlowType` corresponds to `Derive`, and `isRefund` to `AssignRefund`.
+> `formal/b10-flow-type/FlowType.tla`, `formal/b10-flow-type/FlowType.cfg` and `formal/b10-flow-type/spec-drift.json` record the finite correspondence and controls.
+> ADR 0013 D3, ADR 0013 D4 and ADR 0013 D5 govern the precedence and the refund rule. §D4 above ratified that record, which stays Proposed.
+
+> **Note 2026-12-24, B10/S5: the Category Doors, the Confirm token and the two gates.**
+> Source: B10/S5, #291 and `formal/b10-category-doors/contract.md`.
+> `deleteCategory` corresponds to `DeleteWithToken`, `openConfirmation` to `AskForToken`, `undoCategoryDeleted` to `Restore`, and `checkGlobalsWrittenByPlatformOrJobs` to `AdmitWrite`.
+> `formal/b10-category-doors/CategoryDoors.tla`, `formal/b10-category-doors/CategoryDoors.cfg` and `formal/b10-category-doors/spec-drift.json` record the finite correspondence and controls.
+> ADR 0006 D6 and ADR 0012 D1 govern the Confirm token and the Category tree. §D4 above ratified those records, which stay Proposed.
+
 > **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
 > Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
 > `verifyCheckWorkflow` corresponds to `CompleteAllPass`, `CompleteWithFailure`, and `CancelSupersededPr`, preserving `ProtectedEventsNeverCancel` and `AggregatorRequiresAllSuccess` across the five parallel jobs and aggregating `check` job of `.github/workflows/check.yml`.
@@ -744,20 +859,48 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/b07-invariants-seed/InvariantsSeed.tla`, `formal/b07-invariants-seed/InvariantsSeed.cfg`, and `formal/b07-invariants-seed/spec-drift.json` record the finite correspondence and controls.
 > `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
-> **Note 2026-12-24, B08/S1 — Account and Wallet Doors, their audit rows and the emission module.**
-> Source: B08/S1, #320 and `formal/b08-account-doors/contract.md`.
-> `lockAccount` corresponds to `LockAccount`, `changeAccount` to `CommitChange` and `RollBack`, and they preserve `RowsFixClassification`.
-> `afterMutation` corresponds to `EmitActivity`, and preserves `EachCommitIsAudited`.
-> `judgeServiceImport` corresponds to `AdmitImport`, and preserves `EmissionReadsEventsOnly`.
-> The model counts `services/jobs` and each module outside `services` as `outside`, which a context can import and `emission.ts` cannot.
-> `formal/b08-account-doors/AccountDoors.tla`, `formal/b08-account-doors/AccountDoors.cfg`, and `formal/b08-account-doors/spec-drift.json` record the finite correspondence and controls.
-> `docs/product/domain/context-map.md` §5 governs the import rule, and ADR 0010 D4 governs the gate proof record.
-
 > **Note 2026-12-24, S0 — The clock of the API, the pinned day and Access's time zone (T31).**
 > Source: T31, #302, DS-162 and `formal/t31-today-clock/contract.md`.
 > `createToday` corresponds to `AnswerPinned`, `RefuseMalformedPin`, `IgnorePin`, and `AnswerFromClock`, and preserves `ProductionReadsClock`, `MalformedPinNeverAnswers`, and `IgnoredPinReportedOnce`.
 > `verifyPinnedDay` holds the pins of `.env.example`, `.github/workflows/check.yml`, and `.github/workflows/production.yml` equal to `SEEDED_TODAY`.
 > `formal/t31-today-clock/PinnedDay.tla`, `formal/t31-today-clock/PinnedDay.cfg`, and `formal/t31-today-clock/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, S0 — Lane A status catalogue exemption for `excluded`.**
+> Source: #612 and `formal/s0-612-excluded-status/contract.md`.
+> `checkForbiddenWords` corresponds to `Check`, and preserves `StatusAExcludedPasses`, `OtherCatalogueExcludedFails`, `DocsExcludedFails`, and `StatusAInternalFails`.
+> `formal/s0-612-excluded-status/ExcludedStatus.tla`, `formal/s0-612-excluded-status/ExcludedStatus.cfg`, and `formal/s0-612-excluded-status/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, S0 — CI setup action omits cross-branch `.next/cache`.**
+> Source: #615 and `formal/s0-615-ci-build-cache/contract.md`.
+> `verifyBuildCache` corresponds to `AdmitSafeBuildCache`, `RejectNextCache`, `RejectOldKey`, `RejectBadRestoreKeys`, and `RejectDroppedCache`, and preserves `AdmittedBuildCacheIsSafe`, `NextCacheNeverAdmitted`, `OldKeyNeverAdmitted`, and `RestoreKeysNeverAdmitted`.
+> `formal/s0-615-ci-build-cache/BuildCache.tla`, `formal/s0-615-ci-build-cache/BuildCache.cfg`, and `formal/s0-615-ci-build-cache/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-27, S0: Move `zod` to `@sumdoor/i18n` dependencies and verify runtime imports of packages.**
+> Source: #621 and `formal/s0-621-runtime-deps/contract.md`.
+> `verifyWorkspaceRuntimeDeps` corresponds to `AdmitSafeRuntimeImport`, `AdmitNonRuntimeOrLocal`, `RejectDevOnlyImport`, `RejectUndeclaredImport`, `RejectUnresolvableDynamicImport`, and `RejectParseOrManifestFailure`, and preserves `DevOnlyRuntimeImportNeverAdmitted`, `UndeclaredRuntimeImportNeverAdmitted`, `UnresolvableDynamicImportNeverAdmitted`, `ParseFailureNeverAdmitted`, and `AdmittedRuntimeImportDeclared`.
+> `formal/s0-621-runtime-deps/RuntimeDeps.tla`, `formal/s0-621-runtime-deps/RuntimeDeps.cfg`, and `formal/s0-621-runtime-deps/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
+> Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
+> `renderEnv` corresponds to `RenderLane`, and `bootstrapEntries` corresponds to `BootstrapFill` and `BootstrapKeep`.
+> They preserve `ToolAlwaysLeavesKey`, `RenderTakesFreshKey`, and `BootstrapKeepsHeldKey`.
+> `formal/stack-encryption-key/StackEncryptionKey.tla`, `formal/stack-encryption-key/StackEncryptionKey.cfg`, and `formal/stack-encryption-key/spec-drift.json` record the finite correspondence and controls.
+> ADR 0005 D6 governs the per-worktree value and stays Proposed. ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 (T27) — `services/emission.ts` in `cross-context-via-contracts-only`.**
+> Source: DS-284, #277 and `formal/t27-emission-boundary/contract.md`.
+> `judgeServiceImport` corresponds to `AdmitImport` and `ReportBreach`, and preserves `HubImportsOnlyEvents`, `CrossingsAreContracts`, and `BreachesAreReported`.
+> `formal/t27-emission-boundary/EmissionBoundary.tla`, `formal/t27-emission-boundary/EmissionBoundary.cfg`, and `formal/t27-emission-boundary/spec-drift.json` record the finite correspondence and controls.
+> `docs/product/domain/context-map.md` §5 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, S0 — The Storage API in the gate jobs (T39).**
+> Source: T39, #356, DS-295 and `formal/t39-storage-ci/contract.md`.
+> `verifyStorageApi` corresponds to `StartStack`, `ResetDatabase`, `ConfirmStorage`, `RefuseStorage`, `RunTests`, and `FinishJob`, and preserves `GreenJobHadStorage` and `FailedSetupNeverGreen` across `.github/actions/setup-supabase/action.yml`, `.github/workflows/check.yml`, and `.github/workflows/production.yml`.
+> `formal/t39-storage-ci/StorageCi.tla`, `formal/t39-storage-ci/StorageCi.cfg`, and `formal/t39-storage-ci/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 > **Note 2026-12-24, B12/S1 — The history of FX rates.**
@@ -767,6 +910,32 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/b12-fx-rates-history/FxRatesHistory.tla`, `formal/b12-fx-rates-history/FxRatesHistory.cfg`, and `formal/b12-fx-rates-history/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D4 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
+> **Note 2026-12-24, B08/S1, Account and Wallet Doors, their audit rows and the emission module.**
+> Source: B08/S1, #320 and `formal/b08-account-doors/contract.md`.
+> `lockAccount` corresponds to `LockAccount`, `changeAccount` to `CommitChange` and `RollBack`, and they preserve `RowsFixClassification`.
+> `afterMutation` corresponds to `EmitActivity`, and preserves `EachCommitIsAudited`.
+> `judgeServiceImport` corresponds to `AdmitImport`, and preserves `EmissionReadsEventsOnly`.
+
+> The model counts `services/jobs` and each module outside `services` as `outside`, which a context can import and `emission.ts` cannot.
+> `formal/b08-account-doors/AccountDoors.tla`, `formal/b08-account-doors/AccountDoors.cfg`, and `formal/b08-account-doors/spec-drift.json` record the finite correspondence and controls.
+> `docs/product/domain/context-map.md` §5 governs the import rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B12/S2, the FX snapshot of a Transaction.**
+> Source: B12/S2, #341 and `formal/b12-fx-snapshot/contract.md`.
+> `absentSnapshotIds` corresponds to `ListAbsentRow`, `lockSnapshotInputs` to `LockRowAndRead`, `fillAbsentSnapshots` to `FillRow`, and `resnapshotTransactions` to `ChangeAndResnapshot`.
+> The last two write through `updateTransactionSnapshot`, which holds the lock rule of `LockKeepsSnapshot` for a hidden row too.
+
+> They preserve `SnapshotMatchesRow`, `NoSnapshotWithoutRate`, and `LockKeepsSnapshot`.
+> `formal/b12-fx-snapshot/FxSnapshot.tla`, `formal/b12-fx-snapshot/FxSnapshot.cfg`, and `formal/b12-fx-snapshot/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D3 and D4 govern the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, B12/S3 — The switch of the Base currency.**
+> Source: B12/S3, #342 and `formal/b12-base-recompute/contract.md`.
+> `lockSnapshotInputs` corresponds to `ChildLockRow`, `recomputeSnapshots` to `ChildConvert`, `holdBaseCurrency` to `WriterHoldSpace`, `resnapshotTransactions` to `WriterChangeRow`, `writeSpaceBaseCurrency` to `SwitchSpace`, `endUnfinishedRun` to `FailRun`, `recordBaseCurrencyRunProgress` to `RecordProgress`, and `latestBaseCurrencyRun` to `ReadRun`.
+> They preserve `RowsFollowSwitch`, `SnapshotMatchesRow`, `LockKeepsSnapshot`, `SwitchOnlyAtEnd`, `FailedRunStaysFailed`, and `NoLateChild`.
+> `formal/b12-base-recompute/BaseRecompute.tla`, `formal/b12-base-recompute/BaseRecompute.cfg`, and `formal/b12-base-recompute/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D2 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
 > **Note 2026-12-24, B08/S2 — Valuations, Account kind names and the accounts page.**
 > Source: B08/S2, #321 and `formal/b08-valuations/contract.md`.
 > `setValuation` corresponds to `SetValuation`, and preserves `HistoryMovesEarlierOnly` and `CurrentFollowsLatest`.
@@ -774,6 +943,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `afterMutation` corresponds to `EmitActivity`, and preserves `EachWriteIsAudited`.
 > `formal/b08-valuations/Valuations.tla`, `formal/b08-valuations/Valuations.cfg`, and `formal/b08-valuations/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-25, B12/S4 — The Doors of the FX rates.**
+> Source: B12/S4, #343 and `formal/b12-fx-doors/contract.md`.
+> `readFxRate` corresponds to `ResolveDay`, `convertOn` to `AnswerRate`, `rateOn` to `AnswerMissing`, `lookupRate` to `AnswerItself`, and `requireScope` to `RefuseScope`.
+> They preserve `NoFigureWithoutRate`, `OneOnlyIntoItself`, `ScopeBeforeRate`, and `NoRateAfterItsDay`.
+> `formal/b12-fx-doors/FxDoors.tla`, `formal/b12-fx-doors/FxDoors.cfg`, and `formal/b12-fx-doors/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D4 governs the rule, and ADR 0010 D4 governs the gate proof record.
 
 > **Note 2026-12-25, B08/S4 — Net worth now and `reports.netWorth`.**
 > Source: B08/S4, #323 and `formal/b08-net-worth/contract.md`.

@@ -1,6 +1,7 @@
 import type { Reason } from "@sumdoor/permissions/read";
 
 import auth from "../messages/en-GB/auth.json";
+import categories from "../messages/en-GB/categories.json";
 import commonA from "../messages/en-GB/common/a.json";
 import commonSpine from "../messages/en-GB/common/spine.json";
 import ledger from "../messages/en-GB/ledger.json";
@@ -108,6 +109,7 @@ export const enGB = {
   onboarding,
   shell,
   settings,
+  categories,
   ledger,
 } as const;
 
@@ -132,6 +134,7 @@ export const CLIENT_NAMESPACES = [
   "onboarding",
   "shell",
   "settings",
+  "categories",
   "ledger",
 ] as const satisfies readonly Namespace[];
 export type ClientNamespace = (typeof CLIENT_NAMESPACES)[number];
@@ -145,6 +148,7 @@ export function selectClientMessages(messages: Messages): Pick<Messages, ClientN
     onboarding: messages.onboarding,
     shell: messages.shell,
     settings: messages.settings,
+    categories: messages.categories,
     ledger: messages.ledger,
   };
 }

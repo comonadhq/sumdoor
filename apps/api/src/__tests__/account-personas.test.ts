@@ -14,7 +14,6 @@ import {
 import { openDatabase } from "./harness";
 
 const database = openDatabase();
-const HOME = { homeCountry: "GB", baseCurrency: "GBP" };
 const FORBIDDEN = { code: "FORBIDDEN" };
 
 type Named = { readonly id: string; readonly name: string };
@@ -55,8 +54,9 @@ async function wallet(who: Person, name: string): Promise<string> {
 
 beforeAll(async () => {
   doors = await openFourDoors(database);
-  owner = await doors.mintPerson("persona-owner", HOME);
-  other = await doors.mintPerson("persona-other", HOME);
+  const home = { homeCountry: "GB", baseCurrency: "GBP" };
+  owner = await doors.mintPerson("persona-owner", home);
+  other = await doors.mintPerson("persona-other", home);
   ownerKey = await doors.mintKey(owner, ["all"]);
   otherKey = await doors.mintKey(other, ["all"]);
   readKey = await doors.mintKey(owner, ["read"]);

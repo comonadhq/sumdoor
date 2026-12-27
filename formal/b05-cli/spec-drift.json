@@ -11,5 +11,11 @@
     { "criterion": "B05-CLI-LOOPBACK", "controls": ["B05-CLI-LOOPBACK"] },
     { "criterion": "B05-MCP-CONTRACT", "controls": ["B05-MCP-CONTRACT"] }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "B08-S3-CLI-TABLE",
+      "kind": "shared",
+      "reason": "The B08/S3 proof in formal/b08-snapshots checks the CLI table for Daily balances."
+    }
+  ]
 }

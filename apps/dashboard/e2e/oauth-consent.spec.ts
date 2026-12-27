@@ -54,7 +54,9 @@ async function registerClient(
   name: string,
   scope = "all",
 ): Promise<string> {
+  const clientAddress = `2001:db8::${randomUUID().slice(0, 4)}`;
   const res = await request.post(new URL("/oauth/register", stack.api).href, {
+    headers: { "fly-client-ip": clientAddress },
     data: {
       client_name: name,
       redirect_uris: [CALLBACK_URI],
@@ -112,9 +114,10 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
   test("Allow pre-selects read, redirects with code, state and iss, and exchanges for a read-scoped token", async ({
     page,
     request,
+    mintedUser,
   }) => {
     const clientId = await registerClient(request, "E2E Claude Client");
-    await signInWithLink(stack, page, "owner@sumdoor.localhost");
+    await signInWithLink(stack, page, mintedUser.email);
 
     const landed: string[] = [];
     await page.route(`${CALLBACK_URI}**`, async (route) => {
@@ -158,7 +161,7 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
       headers: { authorization: `Bearer ${accessToken}` },
     });
     expect(profileRes.status()).toBe(200);
-    expect(await profileRes.json()).toMatchObject({ email: "owner@sumdoor.localhost" });
+    expect(await profileRes.json()).toMatchObject({ email: mintedUser.email });
 
     const writeRes = await request.patch(new URL("/v1/profile", stack.api).href, {
       headers: { authorization: `Bearer ${accessToken}` },
@@ -167,9 +170,13 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
     expect(writeRes.status()).toBe(403);
   });
 
-  test("Deny redirects with error=access_denied, state and iss", async ({ page, request }) => {
+  test("Deny redirects with error=access_denied, state and iss", async ({
+    page,
+    request,
+    mintedUser,
+  }) => {
     const clientId = await registerClient(request, "E2E Deny Client");
-    await signInWithLink(stack, page, "other@sumdoor.localhost");
+    await signInWithLink(stack, page, mintedUser.email);
 
     const landed: string[] = [];
     await page.route(`${CALLBACK_URI}**`, async (route) => {
@@ -192,9 +199,10 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
   test("unknown client and mismatched redirect render an error state and never navigate away", async ({
     page,
     request,
+    mintedUser,
   }) => {
     const clientId = await registerClient(request, "E2E Bad Redirect Client");
-    await signInWithLink(stack, page, "owner@sumdoor.localhost");
+    await signInWithLink(stack, page, mintedUser.email);
 
     await page.goto(authorizePath("sumdoor_client_does_not_exist"));
     await expect(

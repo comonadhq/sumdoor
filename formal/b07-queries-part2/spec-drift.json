@@ -66,6 +66,16 @@
       "control": "B07-S5-SPACE-ISOLATION",
       "kind": "shared",
       "reason": "The B07/S5 proof in formal/b07-transactions-queries links this control. This change adds B07/S6 update path and aggregate guard controls."
+    },
+    {
+      "control": "B08-S5-HELD-SPLITS",
+      "kind": "shared",
+      "reason": "The proof in formal/b08-needs-review links this control."
+    },
+    {
+      "control": "B07-S5-SEARCH-ISOLATION",
+      "kind": "shared",
+      "reason": "The proof in formal/b07-transactions-queries links this control."
     }
   ]
 }

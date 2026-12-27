@@ -63,6 +63,49 @@
     "scope": "accounts.read"
   },
   {
+    "operationId": "categories.create",
+    "command": "categories create",
+    "method": "POST",
+    "path": "/categories",
+    "scope": "categories.write"
+  },
+  {
+    "operationId": "categories.delete",
+    "command": "categories delete",
+    "method": "DELETE",
+    "path": "/categories/{id}",
+    "scope": "categories.write",
+    "confirm": true
+  },
+  {
+    "operationId": "categories.list",
+    "command": "categories list",
+    "method": "GET",
+    "path": "/categories",
+    "scope": "categories.read"
+  },
+  {
+    "operationId": "categories.update",
+    "command": "categories update",
+    "method": "PATCH",
+    "path": "/categories/{id}",
+    "scope": "categories.write"
+  },
+  {
+    "operationId": "fx.ratesConvert",
+    "command": "fx rates-convert",
+    "method": "GET",
+    "path": "/fx/convert",
+    "scope": "reports.read"
+  },
+  {
+    "operationId": "fx.ratesGet",
+    "command": "fx rates-get",
+    "method": "GET",
+    "path": "/fx/rates",
+    "scope": "reports.read"
+  },
+  {
     "operationId": "profile.get",
     "command": "profile get",
     "method": "GET",

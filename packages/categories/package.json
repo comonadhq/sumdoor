@@ -11,8 +11,12 @@
     "lint": "oxlint --deny-warnings .",
     "test": "bun test"
   },
+  "dependencies": {
+    "@sumdoor/db": "workspace:*"
+  },
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
-    "@types/bun": "catalog:"
+    "@types/bun": "catalog:",
+    "oxc-parser": "catalog:"
   }
 }
