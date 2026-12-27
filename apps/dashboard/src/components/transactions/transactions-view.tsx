@@ -220,8 +220,8 @@ export function TransactionsView({
   const chosen = views.find(({ id }) => id === params.view);
   const View = chosen?.component;
   const onUpdate = useCallback<SetTransactionsParams>(
-    (patch) => {
-      void setParams(patch, { history: "push" });
+    (patch, options) => {
+      void setParams(patch, { history: options?.history ?? "push" });
     },
     [setParams],
   );

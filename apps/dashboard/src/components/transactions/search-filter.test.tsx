@@ -12,7 +12,7 @@ import { TRPCProvider } from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
 import { TRANSACTION_PLACES } from "./registry";
-import { PeriodPopover, SearchFilter } from "./search-filter";
+import { createSearchCommitter, PeriodPopover, SearchFilter } from "./search-filter";
 
 const load = createLoader(TRANSACTIONS_PARAMS);
 
@@ -88,5 +88,82 @@ describe("PeriodPopover inverted period", () => {
     expect(
       [...validHtml.matchAll(/<input[^>]*type="date"[^>]*value="([^"]*)"/g)].map((m) => m[1]),
     ).toEqual(["2026-10-01", "2026-10-31"]);
+  });
+});
+
+describe("createSearchCommitter", () => {
+  test("uses history replace on debounced typing and history push on Enter or blur when changed", () => {
+    let committed: string | null = null;
+    const commits: { readonly next: string | null; readonly history: "push" | "replace" }[] = [];
+    const scheduled = new Map<number, () => void>();
+    let nextId = 1;
+
+    const committer = createSearchCommitter({
+      delayMs: 200,
+      schedule: (callback) => {
+        const id = nextId;
+        nextId += 1;
+        scheduled.set(id, callback);
+        return () => {
+          scheduled.delete(id);
+        };
+      },
+      getCommitted: () => committed,
+      onCommit: (next, history) => {
+        committed = next;
+        commits.push({ next, history });
+      },
+    });
+
+    const flushTimers = () => {
+      for (const [id, fn] of scheduled.entries()) {
+        scheduled.delete(id);
+        fn();
+      }
+    };
+
+    // Debounced typing with pauses replaces history instead of pushing multiple entries
+    committer.change("gre");
+    expect(commits).toEqual([]);
+    flushTimers();
+    expect(commits).toEqual([{ next: "gre", history: "replace" }]);
+
+    committer.change("green");
+    flushTimers();
+    expect(commits).toEqual([
+      { next: "gre", history: "replace" },
+      { next: "green", history: "replace" },
+    ]);
+
+    // Enter cancels pending debounce and pushes one history entry when changed
+    committer.change("greenfield");
+    expect(scheduled.size).toBe(1);
+    committer.commit("greenfield");
+    expect(scheduled.size).toBe(0);
+    expect(commits).toEqual([
+      { next: "gre", history: "replace" },
+      { next: "green", history: "replace" },
+      { next: "greenfield", history: "push" },
+    ]);
+
+    // Pressing Enter again with unchanged text commits nothing
+    committer.commit("greenfield");
+    expect(commits).toHaveLength(3);
+
+    // Blur cancels pending debounce and pushes one history entry when changed
+    committer.change("brightwater");
+    expect(scheduled.size).toBe(1);
+    committer.blur();
+    expect(scheduled.size).toBe(0);
+    expect(commits).toEqual([
+      { next: "gre", history: "replace" },
+      { next: "green", history: "replace" },
+      { next: "greenfield", history: "push" },
+      { next: "brightwater", history: "push" },
+    ]);
+
+    // Blur with no pending draft commits nothing
+    committer.blur();
+    expect(commits).toHaveLength(4);
   });
 });

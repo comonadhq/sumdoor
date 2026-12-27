@@ -10,15 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/
 import { RadioGroup, RadioGroupItem } from "@sumdoor/ui/components/radio-group";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
 
 import {
   isFiltered,
@@ -54,9 +46,97 @@ const KIND_MESSAGE_KEYS = {
   adjustment: "ledger.transactions.kind.adjustment",
 } as const satisfies Record<TransactionKindValue, MessageKey>;
 
+export type SearchHistoryMode = "push" | "replace";
+
+export type SetTransactionsParamsOptions = {
+  readonly history?: SearchHistoryMode;
+};
+
 export type SetTransactionsParams = (
   patch: Partial<{ [K in keyof TransactionsParams]: TransactionsParams[K] | null }>,
+  options?: SetTransactionsParamsOptions,
 ) => void;
+
+export type ScheduleTimer = (callback: () => void, ms: number) => () => void;
+
+const defaultSchedule: ScheduleTimer = (callback, ms) => {
+  const handle = setTimeout(callback, ms);
+  return () => clearTimeout(handle);
+};
+
+export type SearchCommitterOptions = {
+  readonly delayMs?: number;
+  readonly schedule?: ScheduleTimer;
+  readonly getCommitted?: () => string | null;
+  readonly onDraft?: (draft: string | null) => void;
+  readonly onCommit?: (next: string | null, history: SearchHistoryMode) => void;
+};
+
+export function createSearchCommitter(options: SearchCommitterOptions) {
+  const delayMs = options.delayMs ?? SEARCH_DEBOUNCE_MS;
+  const schedule = options.schedule ?? defaultSchedule;
+  let cancelTimer: (() => void) | null = null;
+  let draft: string | null = null;
+  let syncedCommitted: string | null = null;
+  let syncedCommit: ((next: string | null, history: SearchHistoryMode) => void) | undefined =
+    options.onCommit;
+
+  const clearPending = () => {
+    if (cancelTimer !== null) {
+      cancelTimer();
+      cancelTimer = null;
+    }
+  };
+
+  const currentCommitted = () =>
+    options.getCommitted === undefined ? syncedCommitted : options.getCommitted();
+
+  const flush = (raw: string, history: SearchHistoryMode) => {
+    clearPending();
+    const trimmed = raw.trim();
+    const next = trimmed.length === 0 ? null : trimmed;
+    draft = null;
+    options.onDraft?.(null);
+    if (currentCommitted() !== next) {
+      syncedCommit?.(next, history);
+    }
+  };
+
+  return {
+    sync(
+      committed: string | null,
+      onCommit: (next: string | null, history: SearchHistoryMode) => void,
+    ) {
+      syncedCommitted = committed;
+      syncedCommit = onCommit;
+    },
+    change(raw: string) {
+      draft = raw;
+      options.onDraft?.(raw);
+      clearPending();
+      cancelTimer = schedule(() => {
+        cancelTimer = null;
+        flush(raw, "replace");
+      }, delayMs);
+    },
+    commit(raw: string) {
+      flush(raw, "push");
+    },
+    blur() {
+      if (draft !== null) {
+        flush(draft, "push");
+      }
+    },
+    clear() {
+      clearPending();
+      draft = null;
+      options.onDraft?.(null);
+    },
+    dispose() {
+      clearPending();
+    },
+  };
+}
 
 type FilterChipAfter = Extract<TransactionPlaceRow, { readonly place: "filter_chip" }>["after"];
 
@@ -354,41 +434,22 @@ export function SearchFilter({
 
   const searchText = searchTextOf(params);
   const [draft, setDraft] = useState<string | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [committer] = useState(() => createSearchCommitter({ onDraft: setDraft }));
 
   useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-    };
-  }, []);
+    committer.sync(params.q ?? null, (next, history) => onUpdate({ q: next }, { history }));
+  }, [committer, onUpdate, params.q]);
+
+  useEffect(() => () => committer.dispose(), [committer]);
 
   const inputValue = draft ?? params.q ?? "";
 
   const commitSearch = (raw: string) => {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    const trimmed = raw.trim();
-    const next = trimmed.length === 0 ? null : trimmed;
-    setDraft(null);
-    if ((params.q ?? null) !== next) {
-      onUpdate({ q: next });
-    }
+    committer.commit(raw);
   };
 
   const handleSearchChange = (next: string) => {
-    setDraft(next);
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      const trimmed = next.trim();
-      const committed = trimmed.length === 0 ? null : trimmed;
-      setDraft(null);
-      if ((params.q ?? null) !== committed) {
-        onUpdate({ q: committed });
-      }
-    }, SEARCH_DEBOUNCE_MS);
+    committer.change(next);
   };
 
   const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -442,7 +503,7 @@ export function SearchFilter({
             onChange={(event) => handleSearchChange(event.target.value)}
             onKeyDown={handleSearchKeyDown}
             onBlur={() => {
-              if (draft !== null) commitSearch(draft);
+              committer.blur();
             }}
             placeholder={t("ledger.transactions.filter.searchPlaceholder")}
             aria-label={t("ledger.transactions.filter.searchAria")}
@@ -731,11 +792,7 @@ export function SearchFilter({
               variant="ghost"
               size="chip"
               onClick={() => {
-                if (timerRef.current !== null) {
-                  clearTimeout(timerRef.current);
-                  timerRef.current = null;
-                }
-                setDraft(null);
+                committer.clear();
                 onUpdate(NO_FILTERS);
               }}
             >
