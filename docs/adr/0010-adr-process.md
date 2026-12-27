@@ -492,6 +492,13 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/s0-621-runtime-deps/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-27, S0: Stack test ports (#579).**
+> `blockPorts` maps a `PortBlock` to the ordered list of its ports, including both ends, without I/O.
+> `tooling/stack/new.test.ts` is its compiled typed witness.
+> The function uses structural equality and introduces no custom composition, functor or monad.
+> `formal/s0-579-stack-test-ports/StackTestPorts.tla` and `formal/s0-579-stack-test-ports/StackTestPorts.cfg` check `BelowEphemeralRange`, `OutsideReservedBlocks` and `FailureSurfacesDiagnostics`.
+> `formal/s0-579-stack-test-ports/spec-drift.json` links the controls in both Stack test suites.
+
 > **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
 > Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.
 > `renderEnv` maps the example text, the lane, its ports and a key generator to `Rendered`.
@@ -905,6 +912,11 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `verifyWorkspaceRuntimeDeps` corresponds to `AdmitSafeRuntimeImport`, `AdmitNonRuntimeOrLocal`, `RejectDevOnlyImport`, `RejectUndeclaredImport`, `RejectUnresolvableDynamicImport`, and `RejectParseOrManifestFailure`, and preserves `DevOnlyRuntimeImportNeverAdmitted`, `UndeclaredRuntimeImportNeverAdmitted`, `UnresolvableDynamicImportNeverAdmitted`, `ParseFailureNeverAdmitted`, and `AdmittedRuntimeImportDeclared`.
 > `formal/s0-621-runtime-deps/RuntimeDeps.tla`, `formal/s0-621-runtime-deps/RuntimeDeps.cfg`, and `formal/s0-621-runtime-deps/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-27, S0: Stack test ports (#579).**
+> `Render` uses the blocks selected by `STACK_ARGS` in `tooling/stack/fixture.ts`.
+> `CheckRender` models the full result assertions in `tooling/stack/new.test.ts` and `tooling/stack/down.test.ts`.
+> `formal/s0-579-stack-test-ports/contract.md` states the bounds and the negative control under DZ-95.
 
 > **Note 2026-12-24, S0: an encryption key in each local stack `.env` (#572).**
 > Source: `formal/stack-encryption-key/contract.md` and `tooling/stack/render.ts`.

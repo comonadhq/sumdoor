@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-579-stack-test-ports/contract.md"],
+  "tests": ["tooling/stack/new.test.ts", "tooling/stack/down.test.ts"],
+  "links": [
+    {
+      "criterion": "TEST-PORT-RANGE",
+      "controls": ["TEST-PORT-RANGE"]
+    },
+    {
+      "criterion": "TEST-PORT-RESERVATIONS",
+      "controls": ["TEST-PORT-RESERVATIONS"]
+    },
+    {
+      "criterion": "RENDER-DIAGNOSTICS",
+      "controls": ["LANE-RENDER", "LANE-RERENDER", "DOWN-RENDER", "LISTENER-REFUSAL"]
+    }
+  ],
+  "exemptions": []
+}

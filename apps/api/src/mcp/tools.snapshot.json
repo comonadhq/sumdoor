@@ -2,7 +2,7 @@
   {
     "name": "profile_get",
     "title": "Read the profile",
-    "description": "Reads the User's name, locale, time zone and formats, and the Space's Base currency and home country.",
+    "description": "Reads the User's name, locale, time zone and formats, and the Space's home country, Base currency and any running or failed currency change.",
     "inputSchema": {
       "type": "object",
       "properties": {}
@@ -19,7 +19,7 @@
   {
     "name": "profile_update",
     "title": "Update the profile",
-    "description": "Updates the User's name, locale, time zone and formats, and the Space's home country and Base currency. The Base currency changes only while the Space has no Account.",
+    "description": "Updates the User's name, locale, time zone and formats, and the Space's home country and Base currency. With Accounts, a switch or a retry after failure asks for confirmation. Replay the same arguments with confirmToken to start the run.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -50,6 +50,14 @@
         "baseCurrency": {
           "type": "string",
           "pattern": "^[A-Z]{3}$"
+        },
+        "dryRun": {
+          "description": "Preview the effect without saving any field.",
+          "type": "boolean"
+        },
+        "confirmToken": {
+          "type": "string",
+          "description": "Signed confirmation token returned by a prior call to this tool."
         }
       },
       "additionalProperties": false
@@ -57,9 +65,9 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": false
     },
-    "confirm": false,
+    "confirm": true,
     "scope": "profile.write",
     "operationId": "profile.update"
   },
@@ -686,7 +694,7 @@
         },
         "confirmToken": {
           "type": "string",
-          "description": "Signed confirmation token returned by a prior call to this destructive tool."
+          "description": "Signed confirmation token returned by a prior call to this tool."
         }
       },
       "required": ["id"]
@@ -1158,7 +1166,7 @@
         },
         "confirmToken": {
           "type": "string",
-          "description": "Signed confirmation token returned by a prior call to this destructive tool."
+          "description": "Signed confirmation token returned by a prior call to this tool."
         }
       },
       "required": ["ids"],

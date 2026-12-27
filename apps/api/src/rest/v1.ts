@@ -4,7 +4,7 @@ import { Hono } from "hono";
 
 import { CONFIRM_TOKEN_HEADER, joinConfirmToken } from "../api/confirm";
 import { refusal } from "../api/errors";
-import { PATH_PARAM } from "../api/meta";
+import { canConfirm, PATH_PARAM } from "../api/meta";
 import type { Door } from "../api/registry";
 import { type RestInput, restInput, type RestParts } from "../api/translate";
 import { createContext, type EntryDoor } from "../trpc/context";
@@ -69,10 +69,9 @@ export function v1Routes(deps: {
           );
           return c.json(body, status);
         }
-        const input =
-          door.mcp?.confirm === true
-            ? joinConfirmToken(parsed.input, c.req.header(CONFIRM_TOKEN_HEADER))
-            : parsed.input;
+        const input = canConfirm(door.mcp)
+          ? joinConfirmToken(parsed.input, c.req.header(CONFIRM_TOKEN_HEADER))
+          : parsed.input;
         const output = await callTRPCProcedure({
           router: deps.router,
           path: door.path,

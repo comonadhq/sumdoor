@@ -189,7 +189,9 @@ export function errorShape(error: TRPCError, requestId: string) {
     code: TRPC_ERROR_CODES_BY_KEY[row.trpc],
     data: {
       ...bodyOf(door, requestId),
-      ...(door.code === "CONFIRM_REQUIRED" ? { confirmToken: door.confirmToken } : {}),
+      ...(door.code === "CONFIRM_REQUIRED"
+        ? { confirmToken: door.confirmToken, expiresAt: door.expiresAt }
+        : {}),
       httpStatus: row.status,
     },
   };

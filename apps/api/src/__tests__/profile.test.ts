@@ -115,7 +115,7 @@ describe("profile.get", () => {
         dateFormat: null,
         numberFormat: null,
         onboardedAt: await onboardedAtOf(OWNER_ID),
-        space: { id: owner.spaceId, baseCurrency: "GBP", homeCountry: "GB" },
+        space: { id: owner.spaceId, baseCurrency: "GBP", baseCurrencyRun: null, homeCountry: "GB" },
       },
     ]);
   });
@@ -181,7 +181,7 @@ describe("profile.update", () => {
     const later = await caller.profile.update({ homeCountry: "FR" });
     expect([later.onboardedAt, later.space]).toEqual([
       both.onboardedAt,
-      { id: freshPrincipal.spaceId, baseCurrency: "EUR", homeCountry: "FR" },
+      { id: freshPrincipal.spaceId, baseCurrency: "EUR", baseCurrencyRun: null, homeCountry: "FR" },
     ]);
   });
 });
@@ -284,9 +284,14 @@ describe("profile.update reads the Accounts of the Space through Ledger", () => 
     return [res.status, await res.json()];
   }
 
-  const lockedAnswer = (requestId: string) => [
-    409,
-    { error: "Conflict", code: "CONFLICT", reason: "base_currency_locked", requestId },
+  const confirmAnswer = (requestId: string) => [
+    412,
+    {
+      error: "Confirmation required",
+      code: "CONFIRM_REQUIRED",
+      reason: expect.any(String),
+      requestId,
+    },
   ];
 
   const storedProfile = async () => {
@@ -301,7 +306,7 @@ describe("profile.update reads the Accounts of the Space through Ledger", () => 
   beforeAll(async () => {
     jwtApp = createApp({
       database,
-      env: { SUPABASE_URL: jwks.supabaseUrl },
+      env: { SUPABASE_URL: jwks.supabaseUrl, SUMDOOR_ENCRYPTION_KEY: "profile-test-key" },
       router: appRouter,
     });
     const withAccount = await onboardedUser("neighbour");
@@ -320,14 +325,14 @@ describe("profile.update reads the Accounts of the Space through Ledger", () => 
     ["an active Account", true],
     ["only a disabled Account", false],
   ])(
-    "PATCH /v1/profile of a Space with %s refuses a new Base currency with 409 base_currency_locked and writes nothing [control:P-locked]",
+    "PATCH /v1/profile of a Space with %s asks for confirmation of a new Base currency and writes nothing [control:P-locked]",
     async (_case, enabled) => {
       const caller = callerOf(principal);
       const account = await caller.accounts.createManual(CHECKING);
       if (!enabled) await caller.accounts.update({ id: account.id, enabled });
 
       expect(await patch("req-locked", { baseCurrency: "USD", fullName: "Ada" })).toEqual(
-        lockedAnswer("req-locked"),
+        confirmAnswer("req-locked"),
       );
       expect(await storedProfile()).toEqual({ fullName: null, baseCurrency: "EUR" });
       expect(await activitiesOf("req-locked")).toBe(0);
@@ -335,9 +340,10 @@ describe("profile.update reads the Accounts of the Space through Ledger", () => 
   );
 
   test("a Space with no Account takes a new Base currency while another Space has one", async () => {
-    const [status] = await patch("req-open", { baseCurrency: "USD" });
-
-    expect(status).toBe(200);
+    expect(await patch("req-open", { baseCurrency: "USD" })).toMatchObject([
+      200,
+      { baseCurrencyRunId: null },
+    ]);
     expect(await storedProfile()).toEqual({ fullName: null, baseCurrency: "USD" });
     expect(await activitiesOf("req-open")).toBe(1);
   });
@@ -406,9 +412,22 @@ describe("profile.update reads the Accounts of the Space through Ledger", () => 
     ]);
   });
 
-  test("a new Base currency waits for an Account that another transaction creates, then is refused", async () => {
+  test("repair in the current Base currency waits for the Account insert too", async () => {
+    await asServiceRole(
+      database,
+      sql`insert into public.base_currency_runs
+      (space_id, from_currency, to_currency, status, finished_at)
+      values (${principal.spaceId}, 'EUR', 'USD', 'failed', now())`,
+    );
+    expect(await patchDuringAccountInsert({ baseCurrency: "EUR" }, 1)).toEqual(
+      confirmAnswer("req-race"),
+    );
+    expect(await activitiesOf("req-race")).toBe(0);
+  });
+
+  test("a new Base currency waits for an Account that another transaction creates, then asks for confirmation", async () => {
     expect(await patchDuringAccountInsert({ baseCurrency: "USD" }, 1)).toEqual(
-      lockedAnswer("req-race"),
+      confirmAnswer("req-race"),
     );
     expect(await storedProfile()).toEqual({ fullName: null, baseCurrency: "EUR" });
     expect(await activitiesOf("req-race")).toBe(0);

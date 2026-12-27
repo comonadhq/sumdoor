@@ -267,7 +267,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .option("--table", "Output formatted table")
     .option("--agent", "Agent mode (JSON output, no prompts, no spinners)")
     .option("--profile <name>", "Named profile from ~/.config/sumdoor/config.json")
-    .option("--yes", "Automatically confirm destructive operations")
+    .option("--yes", "Approve confirmation requests automatically")
     .option("--dry-run", "Preview mutations without applying changes")
     .option("--stdin", "Read structured command input JSON from stdin")
     .option("--api-url <url>", "Override Sumdoor API base URL")
@@ -470,27 +470,18 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
             "Provide at least one profile field flag or pass JSON with --stdin",
           );
         }
-        if (globals.dryRun === true) {
-          const dryData = await requestRestDoor({
-            apiUrl: resolveApiUrl(globals),
-            method: "PATCH",
-            path: "/profile",
-            token: "",
-            body: payload,
-            dryRun: true,
-            commandName: "profile update",
-            onCommandEvent,
-          });
-          print(dryData, globals);
-          return;
-        }
-        const { token, apiUrl } = await resolveAuthenticated(globals);
+        const canSwitch = payload.baseCurrency !== undefined;
+        const { token, apiUrl } =
+          globals.dryRun === true && !canSwitch
+            ? { token: "", apiUrl: resolveApiUrl(globals) }
+            : await resolveAuthenticated(globals);
         const data = await requestRestDoor({
           apiUrl,
           method: "PATCH",
           path: "/profile",
           token,
           body: payload,
+          confirm: canSwitch ? "conditional" : false,
           yes: globals.yes,
           dryRun: globals.dryRun,
           agent: globals.agent,
@@ -576,8 +567,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         const globals = readGlobalOptions(cmd);
         const fromStdin = globals.stdin === true ? await readStdinObject() : {};
         const request = doorRequest(door, flagInput(usage.flags, localOpts, fromStdin));
-        const staysOffline =
-          globals.dryRun === true && door.method !== "GET" && door.confirm !== true;
+        const staysOffline = globals.dryRun === true && door.method !== "GET" && !door.confirm;
         const { token, apiUrl } = staysOffline
           ? { token: "", apiUrl: resolveApiUrl(globals) }
           : await resolveAuthenticated(globals);

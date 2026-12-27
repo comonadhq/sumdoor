@@ -10,7 +10,7 @@ import {
 import { callTRPCProcedure } from "@trpc/server";
 
 import { joinConfirmToken, splitConfirmToken } from "../api/confirm";
-import { confirmRequiredOf } from "../api/errors";
+import { canConfirm } from "../api/meta";
 import type { Door } from "../api/registry";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import { type Today, today } from "../api/today";
@@ -21,7 +21,7 @@ import {
 } from "../services/access/read-contracts";
 import { createContext } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
-import { translateMcpError } from "./error-translation";
+import { translateMcpConfirmation, translateMcpError } from "./error-translation";
 import { sanitizeOutput, truncateListResponse } from "./limits";
 import { withResolvedAccount } from "./resolvers";
 
@@ -102,7 +102,7 @@ export type ApiMcpRuntime = {
 
 function rawInputOf(door: Door, args: unknown): unknown {
   if (door.input !== null) return args;
-  return door.mcp?.confirm === true
+  return canConfirm(door.mcp)
     ? joinConfirmToken(undefined, splitConfirmToken(args).token)
     : undefined;
 }
@@ -167,17 +167,7 @@ export function createApiMcpRuntime(deps: {
         try {
           output = await call;
         } catch (error) {
-          const required = confirmRequiredOf(error);
-          if (required === null) throw error;
-          const { reason: effect, ...token } = required;
-          return {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({ confirmationRequired: true, effect, ...token }),
-              },
-            ],
-          };
+          return translateMcpConfirmation(error);
         }
         const sanitized = sanitizeOutput(output ?? null, door.output);
         const bounded = truncateListResponse(sanitized);
