@@ -64,6 +64,7 @@ const STRICT_BOOLEAN = createParser({
 
 export const LIST_VIEW = "list";
 const MAX_SEARCH_LENGTH = 200;
+const MAX_FILTER_VALUES = 200;
 
 const PERIOD_PARAMS = { from: DAY, to: DAY };
 
@@ -87,8 +88,11 @@ export const TRANSACTIONS_PARAMS = {
 
 export type TransactionsParams = inferParserType<typeof TRANSACTIONS_PARAMS>;
 
-const listed = <T>(values: readonly T[] | null): T[] | undefined =>
-  values === null || values.length === 0 ? undefined : [...values];
+const listed = <T>(values: readonly T[] | null): T[] | undefined => {
+  if (values === null || values.length === 0) return undefined;
+  const unique = [...new Set(values)].slice(0, MAX_FILTER_VALUES);
+  return unique.length === 0 ? undefined : unique;
+};
 
 export function searchTextOf(params: Pick<TransactionsParams, "q">): string {
   return (params.q ?? "").trim().slice(0, MAX_SEARCH_LENGTH);

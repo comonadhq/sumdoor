@@ -425,12 +425,12 @@ export function SearchFilter({
     for (const account of accounts) {
       if (hasCurrency(account)) codes.add(account.currency);
     }
-    for (const code of params.currency ?? []) codes.add(code);
+    for (const code of query.currency ?? []) codes.add(code);
     if (codes.size === 0) {
       for (const { code } of optionsRead.data?.currencies ?? []) codes.add(code);
     }
     return [...codes].sort();
-  }, [accounts, optionsRead.data?.currencies, params.currency]);
+  }, [accounts, optionsRead.data?.currencies, query.currency]);
 
   const searchText = searchTextOf(params);
   const [draft, setDraft] = useState<string | null>(null);
@@ -532,89 +532,91 @@ export function SearchFilter({
         <FilterMenu
           filterKey="account"
           title={t("ledger.transactions.filter.account")}
-          count={params.account?.length ?? 0}
+          count={query.accountId?.length ?? 0}
         >
           <CheckboxOptions
             groupKey="account"
-            selected={params.account}
+            selected={query.accountId ?? null}
             emptyMessage={t("ledger.transactions.filter.noAccounts")}
             options={accounts.map(({ id, name }) => ({ value: id, content: name }))}
-            onToggle={(id) => onUpdate({ account: toggleValue(params.account, id) })}
+            onToggle={(id) => onUpdate({ account: toggleValue(query.accountId ?? null, id) })}
           />
         </FilterMenu>
 
         <FilterMenu
           filterKey="currency"
           title={t("ledger.transactions.filter.currency")}
-          count={params.currency?.length ?? 0}
+          count={query.currency?.length ?? 0}
         >
           <CheckboxOptions
             groupKey="currency"
-            selected={params.currency}
+            selected={query.currency ?? null}
             options={currencies.map((code) => ({ value: code, content: code }))}
-            onToggle={(code) => onUpdate({ currency: toggleValue(params.currency, code) })}
+            onToggle={(code) => onUpdate({ currency: toggleValue(query.currency ?? null, code) })}
           />
         </FilterMenu>
 
         <FilterMenu
           filterKey="flow_type"
           title={t("ledger.transactions.filter.flowType")}
-          count={params.flowType?.length ?? 0}
+          count={query.flowType?.length ?? 0}
         >
           <CheckboxOptions
             groupKey="flow-type"
-            selected={params.flowType}
+            selected={query.flowType ?? null}
             options={TRANSACTION_FLOW_TYPE_VALUES.map((flowType) => ({
               value: flowType,
               content: <FlowTypeWord flowType={flowType} />,
             }))}
-            onToggle={(flowType) => onUpdate({ flowType: toggleValue(params.flowType, flowType) })}
+            onToggle={(flowType) =>
+              onUpdate({ flowType: toggleValue(query.flowType ?? null, flowType) })
+            }
           />
         </FilterMenu>
 
         <FilterMenu
           filterKey="kind"
           title={t("ledger.transactions.filter.kind")}
-          count={params.kind?.length ?? 0}
+          count={query.kind?.length ?? 0}
         >
           <CheckboxOptions
             groupKey="kind"
-            selected={params.kind}
+            selected={query.kind ?? null}
             options={TRANSACTION_KIND_VALUES.map((kind) => ({
               value: kind,
               content: t(KIND_MESSAGE_KEYS[kind]),
             }))}
-            onToggle={(kind) => onUpdate({ kind: toggleValue(params.kind, kind) })}
+            onToggle={(kind) => onUpdate({ kind: toggleValue(query.kind ?? null, kind) })}
           />
         </FilterMenu>
 
         <FilterMenu
           filterKey="status"
           title={t("ledger.transactions.filter.status")}
-          count={params.status?.length ?? 0}
+          count={query.status?.length ?? 0}
         >
           <CheckboxOptions
             groupKey="status"
-            selected={params.status}
+            selected={query.status ?? null}
             options={TRANSACTION_STATUS_VALUES.map((status) => ({
               value: status,
               content: t(TRANSACTION_STATUS_MESSAGE_KEYS[status]),
             }))}
-            onToggle={(status) => onUpdate({ status: toggleValue(params.status, status) })}
+            onToggle={(status) => onUpdate({ status: toggleValue(query.status ?? null, status) })}
           />
         </FilterMenu>
 
         <FilterMenu
           filterKey="tag"
           title={t("ledger.transactions.filter.tag")}
-          count={params.tag?.length ?? 0}
+          count={query.tagId?.length ?? 0}
         >
           <CheckboxOptions
             groupKey="tag"
-            selected={params.tag}
+            selected={query.tagId ?? null}
             emptyMessage={t("ledger.transactions.filter.noTags")}
             options={tags.map(({ id, name }) => ({ value: id, content: name }))}
-            onToggle={(id) => onUpdate({ tag: toggleValue(params.tag, id) })}
+            onToggle={(id) => onUpdate({ tag: toggleValue(query.tagId ?? null, id) })}
           />
         </FilterMenu>
 
@@ -657,7 +659,7 @@ export function SearchFilter({
           ) : null}
           <FilterChipSlot after="period" places={places} placeProps={placeProps} />
 
-          {(params.account ?? []).map((id) => {
+          {(query.accountId ?? []).map((id) => {
             const name = accountNames.get(id) ?? t("ledger.transactions.filter.accountUnknown");
             return (
               <RemovableChip
@@ -666,25 +668,25 @@ export function SearchFilter({
                 valueKey={id}
                 text={name}
                 removeAria={t("ledger.transactions.filter.removeChip", { value: name })}
-                onRemove={() => onUpdate({ account: removeValue(params.account, id) })}
+                onRemove={() => onUpdate({ account: removeValue(query.accountId ?? null, id) })}
               />
             );
           })}
           <FilterChipSlot after="account" places={places} placeProps={placeProps} />
 
-          {(params.currency ?? []).map((code) => (
+          {(query.currency ?? []).map((code) => (
             <RemovableChip
               key={code}
               filterKey="currency"
               valueKey={code}
               text={code}
               removeAria={t("ledger.transactions.filter.removeChip", { value: code })}
-              onRemove={() => onUpdate({ currency: removeValue(params.currency, code) })}
+              onRemove={() => onUpdate({ currency: removeValue(query.currency ?? null, code) })}
             />
           ))}
           <FilterChipSlot after="currency" places={places} placeProps={placeProps} />
 
-          {(params.flowType ?? []).map((flowType) => (
+          {(query.flowType ?? []).map((flowType) => (
             <span
               key={flowType}
               data-slot="filter-chip"
@@ -701,7 +703,9 @@ export function SearchFilter({
                 aria-label={t("ledger.transactions.filter.removeChip", {
                   value: t(FLOW_TYPE_MESSAGE_KEYS[flowType]),
                 })}
-                onClick={() => onUpdate({ flowType: removeValue(params.flowType, flowType) })}
+                onClick={() =>
+                  onUpdate({ flowType: removeValue(query.flowType ?? null, flowType) })
+                }
               >
                 <XIcon aria-hidden="true" />
               </Button>
@@ -709,7 +713,7 @@ export function SearchFilter({
           ))}
           <FilterChipSlot after="flow_type" places={places} placeProps={placeProps} />
 
-          {(params.kind ?? []).map((kind) => {
+          {(query.kind ?? []).map((kind) => {
             const name = t(KIND_MESSAGE_KEYS[kind]);
             return (
               <RemovableChip
@@ -718,13 +722,13 @@ export function SearchFilter({
                 valueKey={kind}
                 text={name}
                 removeAria={t("ledger.transactions.filter.removeChip", { value: name })}
-                onRemove={() => onUpdate({ kind: removeValue(params.kind, kind) })}
+                onRemove={() => onUpdate({ kind: removeValue(query.kind ?? null, kind) })}
               />
             );
           })}
           <FilterChipSlot after="kind" places={places} placeProps={placeProps} />
 
-          {(params.status ?? []).map((status) => {
+          {(query.status ?? []).map((status) => {
             const name = t(TRANSACTION_STATUS_MESSAGE_KEYS[status]);
             return (
               <RemovableChip
@@ -733,13 +737,13 @@ export function SearchFilter({
                 valueKey={status}
                 text={name}
                 removeAria={t("ledger.transactions.filter.removeChip", { value: name })}
-                onRemove={() => onUpdate({ status: removeValue(params.status, status) })}
+                onRemove={() => onUpdate({ status: removeValue(query.status ?? null, status) })}
               />
             );
           })}
           <FilterChipSlot after="status" places={places} placeProps={placeProps} />
 
-          {(params.tag ?? []).map((id) => {
+          {(query.tagId ?? []).map((id) => {
             const name = tagNames.get(id) ?? t("ledger.transactions.filter.tagUnknown");
             return (
               <RemovableChip
@@ -748,7 +752,7 @@ export function SearchFilter({
                 valueKey={id}
                 text={name}
                 removeAria={t("ledger.transactions.filter.removeChip", { value: name })}
-                onRemove={() => onUpdate({ tag: removeValue(params.tag, id) })}
+                onRemove={() => onUpdate({ tag: removeValue(query.tagId ?? null, id) })}
               />
             );
           })}

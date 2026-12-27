@@ -49,3 +49,38 @@ test("[control:B09-S1-INVERTED-PERIOD] a period whose from comes after to leaves
   expect(JSON.stringify(query)).toBe("{}");
   expect(isFiltered(query)).toBe(false);
 });
+
+test("duplicate URL filter values are deduplicated in first-seen order", () => {
+  const second = "00000000-0000-4000-8002-000000000002";
+  const query = queryOf(
+    `account=${ACCOUNT},${second},${ACCOUNT}&currency=GBP,EUR,GBP&status=posted,pending,posted&kind=refund,refund,standard&flowType=income,refund,income&tag=${second},${ACCOUNT},${second}`,
+  );
+  expect(query).toEqual({
+    dateFrom: undefined,
+    dateTo: undefined,
+    accountId: [ACCOUNT, second],
+    currency: ["GBP", "EUR"],
+    status: ["posted", "pending"],
+    kind: ["refund", "standard"],
+    flowType: ["income", "refund"],
+    tagId: [second, ACCOUNT],
+    importBatchId: undefined,
+    synthetic: undefined,
+  });
+});
+
+test("URL array filters deduplicate before capping at 200 values to match the schema bound", () => {
+  const makeId = (n: number) => `00000000-0000-4000-8002-${String(n).padStart(12, "0")}`;
+  const manyUnique = Array.from({ length: 250 }, (_, index) => makeId(index + 1));
+  const capped = queryOf(`account=${manyUnique.join(",")}`);
+  expect(capped.accountId).toHaveLength(200);
+  expect(capped.accountId).toEqual(manyUnique.slice(0, 200));
+
+  const repeatedThenUnique = [
+    ...Array.from({ length: 210 }, () => makeId(1)),
+    makeId(2),
+    makeId(3),
+  ];
+  const dedupedFirst = queryOf(`tag=${repeatedThenUnique.join(",")}`);
+  expect(dedupedFirst.tagId).toEqual([makeId(1), makeId(2), makeId(3)]);
+});

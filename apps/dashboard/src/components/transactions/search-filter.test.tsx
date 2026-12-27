@@ -167,3 +167,13 @@ describe("createSearchCommitter", () => {
     expect(commits).toHaveLength(4);
   });
 });
+
+describe("SearchFilter deduplicated array chips", () => {
+  test("renders one chip and count 1 when the URL repeats a currency value", () => {
+    const html = renderSearchFilter("?currency=GBP,GBP");
+    const currencyButton =
+      html.match(/<button[^>]*data-filter-trigger="currency"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+    expect(currencyButton).toContain(">1<");
+    expect(html.split('data-filter-chip="currency"').length - 1).toBe(1);
+  });
+});
