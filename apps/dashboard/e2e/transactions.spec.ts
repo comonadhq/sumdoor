@@ -15,7 +15,12 @@ const OTHER = "other@sumdoor.localhost";
 const EMPTY = "empty@sumdoor.localhost";
 const MONTH = "from=2026-10-01&to=2026-10-31";
 const THREE_MONTHS = "from=2026-08-01&to=2026-10-31";
+const CHIPS_URL =
+  "from=2026-10-01&to=2026-10-31&account=00000000-0000-4000-8002-000000000001&currency=GBP&flowType=essential_regular";
+const SEARCH_URL = "from=2026-10-01&to=2026-10-31&q=GREENFIELD";
+const PARTIAL_URL = "from=2025-10-15&to=2025-11-15";
 const LIST_DOOR = /\/trpc\/transactions\.list\?/;
+const SEARCH_DOOR = /\/trpc\/transactions\.search\?/;
 const SCREENS = join(import.meta.dirname, "screens");
 const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
@@ -44,23 +49,84 @@ type Row = {
   readonly date?: string;
 };
 
-function addRows(userId: string, rows: readonly Row[], historyFrom = "2026-01-01"): void {
+function addRows(
+  userId: string,
+  rows: readonly Row[],
+  historyFrom: string | null = "2026-01-01",
+): void {
   const owner = z.uuid().parse(userId);
   const values = rows.map(
     ({ raw, display, amount, status = "posted", synthetic = false, date = "2026-10-05" }) =>
       `('${raw}', ${display === undefined ? "null" : `'${display}'`}, ${amount ?? "null"}::bigint, '${status}', ${synthetic}, date '${date}')`,
   );
+  const historyExpr = historyFrom === null ? "null" : `date '${historyFrom}'`;
   runPsql(
     stack.dbUrl,
     `WITH account AS (
        INSERT INTO public.accounts (space_id, name, kind, classification, currency, manual, history_complete_from)
-       SELECT id, 'Everyday', 'checking', 'asset', 'GBP', true, date '${historyFrom}'
+       SELECT id, 'Everyday', 'checking', 'asset', 'GBP', true, ${historyExpr}
        FROM public.spaces WHERE owner_id = '${owner}'::uuid RETURNING id, space_id
      )
      INSERT INTO public.transactions (space_id, account_id, currency, raw_description, display_name, amount_minor, status, synthetic, booked_date, category_id)
      SELECT a.space_id, a.id, 'GBP', r.*, (SELECT id FROM public.categories WHERE space_id IS NULL AND slug = 'groceries')
      FROM account a, (VALUES ${values.join(", ")}) r (raw, display, amount, status, synthetic, day);`,
   );
+}
+
+function addFilterFixtures(userId: string): {
+  readonly gbpAccountId: string;
+  readonly eurAccountId: string;
+  readonly tagId: string;
+  readonly importBatchId: string;
+} {
+  const owner = z.uuid().parse(userId);
+  const gbpAccountId = crypto.randomUUID();
+  const eurAccountId = crypto.randomUUID();
+  const tagId = crypto.randomUUID();
+  const importBatchId = crypto.randomUUID();
+  const rowGbpId = crypto.randomUUID();
+  const rowEurId = crypto.randomUUID();
+  const rowSynthId = crypto.randomUUID();
+
+  runPsql(
+    stack.dbUrl,
+    `WITH sp AS (SELECT id FROM public.spaces WHERE owner_id = '${owner}'::uuid),
+     acc AS (
+       INSERT INTO public.accounts (id, space_id, name, kind, classification, currency, manual, history_complete_from)
+       SELECT v.id::uuid, sp.id, v.name, 'checking', 'asset', v.currency, true, date '2026-01-01'
+       FROM sp, (VALUES
+         ('${gbpAccountId}', 'Main GBP', 'GBP'),
+         ('${eurAccountId}', 'Travel EUR', 'EUR')
+       ) v (id, name, currency)
+       RETURNING id, space_id
+     ),
+     tg AS (
+       INSERT INTO public.tags (id, space_id, name)
+       SELECT '${tagId}'::uuid, sp.id, 'Autumn trip' FROM sp
+       RETURNING id
+     ),
+     batch AS (
+       INSERT INTO public.import_batches (id, space_id, account_id, source, file_sha256, mapping, signage, row_count, status)
+       SELECT '${importBatchId}'::uuid, sp.id, '${gbpAccountId}'::uuid, 'csv', repeat('b', 64), '{}'::jsonb, 'outflow_negative', 1, 'completed'
+       FROM sp
+       RETURNING id
+     ),
+     txns AS (
+       INSERT INTO public.transactions (id, space_id, account_id, currency, raw_description, amount_minor, status, kind, flow_type, synthetic, import_batch_id, booked_date, category_id)
+       SELECT v.id::uuid, sp.id, v.account_id::uuid, v.currency, v.raw_desc, v.amount::bigint, v.status, v.kind, v.flow_type, v.synthetic, v.batch_id::uuid, v.booked_date::date,
+              (SELECT id FROM public.categories WHERE space_id IS NULL AND slug = 'groceries')
+       FROM sp, batch, (VALUES
+         ('${rowGbpId}', '${gbpAccountId}', 'GBP', 'BATCHED GROCERY', -1500, 'posted', 'standard', 'essential_regular', false, '${importBatchId}', '2026-10-12'),
+         ('${rowEurId}', '${eurAccountId}', 'EUR', 'TAGGED REFUND', 4200, 'pending', 'refund', 'refund', false, null, '2026-10-10'),
+         ('${rowSynthId}', '${gbpAccountId}', 'GBP', 'SYNTHETIC FEE', -250, 'posted', 'adjustment', 'fees_interest', true, null, '2026-09-18')
+       ) v (id, account_id, currency, raw_desc, amount, status, kind, flow_type, synthetic, batch_id, booked_date)
+       RETURNING id
+     )
+     INSERT INTO public.transaction_tags (space_id, transaction_id, tag_id)
+     SELECT sp.id, '${rowEurId}'::uuid, tg.id FROM sp, tg, txns LIMIT 1;`,
+  );
+
+  return { gbpAccountId, eurAccountId, tagId, importBatchId };
 }
 
 const tableOn = (page: Page) => page.locator('[data-table-id="transactions"]');
@@ -79,7 +145,7 @@ const headersOn = (page: Page) =>
     .locator("th")
     .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("data-column-id")));
 
-async function captureState(page: Page, state: "loading" | "error"): Promise<void> {
+async function captureNamed(page: Page, prefix: string): Promise<void> {
   mkdirSync(SCREENS, { recursive: true });
   const before = page.viewportSize() ?? { width: 1440, height: 900 };
   for (const theme of ["light", "dark"] as const) {
@@ -92,7 +158,7 @@ async function captureState(page: Page, state: "loading" | "error"): Promise<voi
     for (const width of [1440, 390] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.screenshot({
-        path: join(SCREENS, `transactions--state-${state}__${theme}__${width}.png`),
+        path: join(SCREENS, `${prefix}__${theme}__${width}.png`),
         animations: "disabled",
       });
     }
@@ -104,6 +170,10 @@ async function captureState(page: Page, state: "loading" | "error"): Promise<voi
     document.documentElement.style.colorScheme = "light";
   });
   await page.setViewportSize(before);
+}
+
+async function captureState(page: Page, state: "loading" | "error" | "updating"): Promise<void> {
+  await captureNamed(page, `transactions--state-${state}`);
 }
 
 const inkOf = (page: Page, text: string, column: string) =>
@@ -434,10 +504,243 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     await expect(rowsOn(page)).toHaveCount(3);
     expect(await shownIds(page)).toEqual(storedIds(OTHER, "1900-01-01", "2100-01-01"));
     expect((await shownIds(page)).filter((id) => owned.has(id))).toEqual([]);
+    await captureNamed(page, "transactions--as-other");
+  });
+
+  test("filter chips narrow the list, survive reload and back button, reuse FlowTypeChip, and show importBatch chip", async ({
+    page,
+    mintedUser,
+  }) => {
+    const { gbpAccountId, eurAccountId, tagId, importBatchId } = addFilterFixtures(mintedUser.id);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions");
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Account chip
+    await page.locator('[data-filter-trigger="account"]').click();
+    await page.getByRole("checkbox", { name: "Main GBP" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(new RegExp(`account=${gbpAccountId}`));
+    await expect(page.locator('[data-filter-chip="account"]')).toContainText("Main GBP");
+    await expect(rowsOn(page)).toHaveCount(2);
+    await page.reload();
+    await expect(page.locator('[data-filter-chip="account"]')).toContainText("Main GBP");
+    await expect(rowsOn(page)).toHaveCount(2);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Currency chip
+    await page.locator('[data-filter-trigger="currency"]').click();
+    await page.getByRole("checkbox", { name: "EUR" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/currency=EUR/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "TAGGED REFUND")).toBeVisible();
+    await page.locator('[data-filter-chip="currency"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Flow type chip (reusing B10 FlowTypeChip)
+    await page.locator('[data-filter-trigger="flow_type"]').click();
+    await page.getByRole("checkbox", { name: "Refund" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/flowType=refund/);
+    await expect(
+      page.locator('[data-filter-chip="flow_type"] [data-slot="flow-type-chip"]'),
+    ).toBeVisible();
+    await expect(rowsOn(page)).toHaveCount(1);
+    await page.locator('[data-filter-chip="flow_type"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Kind chip
+    await page.locator('[data-filter-trigger="kind"]').click();
+    await page.getByRole("checkbox", { name: "Adjustment" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/kind=adjustment/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "SYNTHETIC FEE")).toBeVisible();
+    await page.locator('[data-filter-chip="kind"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Status chip
+    await page.locator('[data-filter-trigger="status"]').click();
+    await page.getByRole("checkbox", { name: "Pending" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/status=pending/);
+    await expect(rowsOn(page)).toHaveCount(1);
+    await page.locator('[data-filter-chip="status"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Tag chip
+    await page.locator('[data-filter-trigger="tag"]').click();
+    await page.getByRole("checkbox", { name: "Autumn trip" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(new RegExp(`tag=${tagId}`));
+    await expect(page.locator('[data-filter-chip="tag"]')).toContainText("Autumn trip");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await page.locator('[data-filter-chip="tag"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Synthetic chip
+    await page.locator('[data-filter-trigger="synthetic"]').click();
+    await page.getByRole("radio", { name: "Added by Sumdoor", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/synthetic=true/);
+    await expect(page.locator('[data-filter-chip="synthetic"]')).toContainText("Added by Sumdoor");
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "SYNTHETIC FEE")).toBeVisible();
+    await page.locator('[data-filter-chip="synthetic"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Period chip
+    await page.locator('[data-filter-trigger="period"]').click();
+    await page.getByLabel("From date").fill("2026-10-01");
+    await page.getByLabel("To date").fill("2026-10-31");
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+    await expect(page.locator('[data-filter-chip="period"]')).toBeVisible();
+    await expect(rowsOn(page)).toHaveCount(2);
+    await page.locator('[data-filter-chip="period"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(3);
+
+    // Import batch chip (from URL, no picker)
+    let listRequestUrl = "";
+    page.on("request", (request) => {
+      if (LIST_DOOR.test(request.url())) listRequestUrl = request.url();
+    });
+    await page.goto(`/transactions?importBatch=${importBatchId}&account=${eurAccountId}`);
+    await expect(page.locator('[data-filter-chip="import_batch"]')).toContainText(
+      "From one import",
+    );
+    await expect(emptyOn(page, "no_match")).toBeVisible();
+    await page.locator('[data-filter-chip="account"]').getByRole("button").click();
+    await expect(rowsOn(page)).toHaveCount(1);
+    await expect(rowOf(page, "BATCHED GROCERY")).toBeVisible();
+    expect(decodeURIComponent(listRequestUrl)).toContain(importBatchId);
+    await page.locator('[data-filter-chip="import_batch"]').getByRole("button").click();
+    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(rowsOn(page)).toHaveCount(3);
+  });
+
+  test("search uses transactions_search for FTS and trigram fallback, and [ and ] step the period with kbd footer", async ({
+    page,
+  }) => {
+    await signInWithLink(stack, page, OWNER);
+    await page.goto("/transactions");
+    await expect(rowsOn(page).first()).toBeVisible();
+
+    const footer = page.locator('[data-slot="transactions-shortcuts"]');
+    await expect(footer).toContainText("[");
+    await expect(footer).toContainText("]");
+
+    // [ and ] start from the month of the newest loaded row (Oct 2026 -> Sep 2026 -> Oct 2026)
+    await page.keyboard.press("[");
+    await expect(page).toHaveURL(/from=2026-09-01&to=2026-09-30/);
+    await expect(page.locator('[data-filter-chip="period"]')).toBeVisible();
+    await page.keyboard.press("]");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+
+    // Focus inside search input blocks [ from stepping period and searches via transactions_search
+    const searchCalls: string[] = [];
+    page.on("request", (request) => {
+      if (SEARCH_DOOR.test(request.url())) searchCalls.push(request.url());
+    });
+    const searchInput = page.getByRole("searchbox", { name: "Search transactions" });
+    await searchInput.click();
+    await page.keyboard.type("[");
+    await expect(page).toHaveURL(/from=2026-10-01&to=2026-10-31/);
+
+    // FTS match
+    await searchInput.fill("GREENFIELD");
+    await searchInput.press("Enter");
+    await expect(page).toHaveURL(/q=GREENFIELD/);
+    await expect(page.locator('[data-filter-chip="search"]')).toContainText("GREENFIELD");
+    await expect(rowOf(page, "GREENFIELD GROCERS").first()).toBeVisible();
+    expect(searchCalls.length).toBeGreaterThan(0);
+    await page.reload();
+    await expect(page.locator('[data-filter-chip="search"]')).toContainText("GREENFIELD");
+    await expect(rowOf(page, "GREENFIELD GROCERS").first()).toBeVisible();
+
+    // Trigram fallback match
+    await searchInput.fill("BRIGHTWATE");
+    await searchInput.press("Enter");
+    await expect(page).toHaveURL(/q=BRIGHTWATE/);
+    await expect(rowOf(page, "BRIGHTWATER ENERGY").first()).toBeVisible();
+    await page.locator('[data-filter-chip="search"]').getByRole("button").click();
+    await expect(page).not.toHaveURL(/q=/);
+  });
+
+  test("partial history banners show dated and no_match variants, updating keeps rows at full contrast, and captures S2 states", async ({
+    page,
+  }) => {
+    // Seeded owner: dated partial banner over rows, and over no_match when wholly before 2025-11-01
+    await signInWithLink(stack, page, OWNER);
+    const banner = page.locator('[data-slot="partial-banner"]');
+    await page.goto(`/transactions?${PARTIAL_URL}`);
+    await expect(banner).toContainText("History before 1 Nov 2025 is incomplete");
+    await expect(rowsOn(page).first()).toBeVisible();
+    await captureNamed(page, "transactions--state-partial");
+
+    await page.goto("/transactions?from=2025-09-01&to=2025-09-30");
+    await expect(banner).toContainText("History before 1 Nov 2025 is incomplete");
+    await expect(emptyOn(page, "no_match")).toBeVisible();
+    await expect(emptyOn(page, "no_data")).toHaveCount(0);
+
+    // Captures for base, chips, search, no_match and updating state
+    await page.goto(`/transactions?${MONTH}`);
+    await expect(rowsOn(page).first()).toBeVisible();
+    await captureNamed(page, "transactions");
+
+    await page.goto(`/transactions?${CHIPS_URL}`);
+    await expect(page.locator('[data-slot="flow-type-chip"]')).toBeVisible();
+    await expect(rowsOn(page).first()).toBeVisible();
+    await captureNamed(page, "transactions--chips");
+
+    await page.goto(`/transactions?${SEARCH_URL}`);
+    await expect(page.locator('[data-filter-chip="search"]')).toContainText("GREENFIELD");
+    await expect(rowsOn(page).first()).toBeVisible();
+    await captureNamed(page, "transactions--search");
+
+    await page.goto(`/transactions?${MONTH}&status=${LEFT_OUT}`);
+    await expect(emptyOn(page, "no_match")).toBeVisible();
+    await captureNamed(page, "transactions--state-no-match");
+
+    // Updating state: hold next filter fetch after rows are loaded
+    await page.goto(`/transactions?${MONTH}`);
+    await expect(rowOf(page, "NORTHGATE STUDIO SALARY")).toBeVisible();
+    const held = Promise.withResolvers<void>();
+    await page.route(LIST_DOOR, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.continue();
+        return;
+      }
+      await held.promise;
+      await route.continue();
+    });
+    await page.keyboard.press("[");
+    await expect(page.locator('[data-slot="updating-indicator"]')).toContainText("Updating");
+    await expect(rowOf(page, "NORTHGATE STUDIO SALARY")).toBeVisible();
+    await captureState(page, "updating");
+    held.resolve();
+    await expect(page.locator('[data-slot="updating-indicator"]')).toHaveCount(0);
+    await page.unroute(LIST_DOOR);
+  });
+
+  test("an Account without history_complete_from shows the undated partial banner", async ({
+    page,
+    mintedUser,
+  }) => {
+    addRows(mintedUser.id, [{ raw: "UNDATED ROW", amount: -100 }], null);
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/transactions?${MONTH}`);
+    await expect(page.locator('[data-slot="partial-banner"]')).toContainText(
+      enGB.common.state.partial.historyUndated,
+    );
+    await expect(rowOf(page, "UNDATED ROW")).toBeVisible();
   });
 
   for (const theme of ["light", "dark"] as const) {
-    test(`axe finds nothing in the rows, the cards and the empty states in ${theme}`, async ({
+    test(`axe finds nothing in the rows, the cards, chips, search, partial and empty states in ${theme}`, async ({
       page,
       mintedUser,
     }) => {
@@ -456,6 +759,12 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
       for (const [width, path, ready] of [
         [1440, `/transactions?${MONTH}`, '[data-slot="data-table-row"]'],
         [390, `/transactions?${MONTH}`, '[data-slot="transaction-card"]'],
+        [
+          1440,
+          `/transactions?${MONTH}&currency=GBP&flowType=uncategorised`,
+          '[data-slot="flow-type-chip"]',
+        ],
+        [1440, `/transactions?${MONTH}&q=SHOP`, '[data-filter-chip="search"]'],
         [1440, `/transactions?status=${LEFT_OUT}`, '[data-variant="no_match"]'],
       ] as const) {
         await page.setViewportSize({ width, height: 900 });
