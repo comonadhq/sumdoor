@@ -59,7 +59,7 @@ const BALANCES = [
   [0, "£0.00", "£0.00"],
 ] as const;
 
-test("MoneyOrNa uses the balance sign for positive, negative and zero amounts", () => {
+test("MoneyOrNa uses the balance sign for every amount", () => {
   const amount = spyOn(amounts, "Amount");
   try {
     for (const [amountMinor, visible, spoken] of BALANCES) {
