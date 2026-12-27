@@ -144,11 +144,11 @@ Always migration → vocabulary → service → door → activity → job → UI
 | 11 Persona review | Walk the screens and the same reads on REST, MCP and CLI as owner / other user / scoped token / Platform Admin / `sumdoor_jobs` (where a job touches the table); a denied read never names the resource; ALLOW/DENY pairs attached the way screenshots are | `persona-review` |
 | 12 Docs | ADR stamp or `Landed:` line, brief session log (§8), pending fragment (§7), RUNBOOK/DEPLOYMENT section where an env or command changed, `AGENTS.md` only when a trap was measured | `adr-new` |
 
-Gates before hand-off, from the repo root, in this order (turbo caches a red lint; never chain them with `&&` — `tooling/gates.ts` runs them one by one):
+Gates before hand-off, from the repo root, in this order (never chain them with `&&` — `tooling/gates.ts` runs them one by one):
 
 ```sh
-biome format .                                   # read-only; fix only inside your own files
-bunx turbo lint --force                          # 0 cached
+bun fmt                                          # writes (bunfig.toml); commit format fixes only inside your own files
+bun run lint                                     # bun fmt --check + oxlint --deny-warnings . (.oxlintrc.json)
 bun run typecheck
 bun run test ; bun run seed                      # standing rule: a test run is followed by a re-seed (`;`, never `&&`)
 bun run build
@@ -199,7 +199,7 @@ The full checklists per kind are in [`../../REVIEW.md`](../../REVIEW.md).
 
 Tick every line in the PR's *Hand-off* section before `session handoff` marks it ready.
 
-- [ ] Gates in §4 green locally; `bunx turbo lint --force` shows 0 cached.
+- [ ] Gates in §4 green locally; `bun run lint` is green (`bun fmt --check` and `oxlint --deny-warnings .`).
 - [ ] Every new table: `space_id`, FORCE RLS, anon revokes, explicit grants, pgTAP persona matrix, a table comment ending with its retention clause (DZ-81); `private.*` with no `authenticated` grant; money in minor units.
 - [ ] Every new procedure on all four doors or on the portal-only list with a reason; OpenAPI + tool-inventory snapshots regenerated; `tooling/parity/doors.ts` clean.
 - [ ] Every mutation emits ≥ 1 audit-band activity after commit; destructive doors take a confirm token; the event is in [`domain/events.md`](./domain/events.md).

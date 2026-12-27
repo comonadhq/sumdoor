@@ -241,7 +241,21 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(await listFor(readOnlyKey)).toEqual(["profile_get", "profile_options"]);
     expect(await listFor(allKey)).toEqual(["profile_get", "profile_options", "profile_update"]);
     expect(await listFor(disabledUpdateKey)).toEqual(["profile_get", "profile_options"]);
-    expect(await listFor(ownerJwt)).toEqual(["profile_get", "profile_options", "profile_update"]);
+    expect(await listFor(ownerJwt)).toEqual([
+      "accounts_create_manual",
+      "accounts_get",
+      "accounts_list",
+      "accounts_update",
+      "categories_create",
+      "categories_delete",
+      "categories_list",
+      "categories_update",
+      "profile_get",
+      "profile_options",
+      "profile_update",
+      "wallets_list",
+      "wallets_upsert",
+    ]);
   });
 
   test("calling a scope-hidden, disabled, or unknown tool answers HTTP 403 and never 404", async () => {
@@ -507,7 +521,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(batchHidden.status).toBe(403);
   });
 
-  test("instruction context preserves baseCurrency when locale/timezone are null, formats date in User timezone, and enforces RLS", async () => {
+  test("[control:T31-MCP-ZONE] instruction context preserves baseCurrency when locale/timezone are null, formats date in User timezone, and enforces RLS", async () => {
     const dayIn = createToday({
       env: {},
       now: () => new Date("2026-11-25T00:30:00Z"),

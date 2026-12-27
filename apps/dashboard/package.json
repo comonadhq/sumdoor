@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@sumdoor/api": "workspace:*",
+    "@sumdoor/categories": "workspace:*",
     "@sumdoor/i18n": "workspace:*",
     "@sumdoor/permissions": "workspace:*",
     "@sumdoor/supabase": "workspace:*",

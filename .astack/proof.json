@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B12/S3 switch of the Base currency: the recompute run, its children, its state table and its read contracts",
-  "base": "86406ac7ae8e4cc35a9e71fafb717d28a01c9a8b",
+  "base": "52f8e7730b386494f979b2a6809c398de07b7664",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -344,12 +344,12 @@
       "modelRefs": ["SwitchOnlyAtEnd"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261225003000_base_currency_recompute.sql",
+      "path": "packages/supabase/supabase/migrations/20261227003000_base_currency_recompute.sql",
       "obligation": "B12-S3-START-RULE",
       "modelRefs": ["SwitchOnlyAtEnd"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261225003100_base_currency_run_progress.sql",
+      "path": "packages/supabase/supabase/migrations/20261227003100_base_currency_run_progress.sql",
       "obligation": "B12-S3-START-RULE",
       "modelRefs": ["SwitchOnlyAtEnd"]
     },

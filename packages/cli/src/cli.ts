@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 
-import { Command, CommanderError } from "commander";
+import { Command, CommanderError, Option } from "commander";
 
 import { ensureValidBearerToken, type FetchLike, normalizeBaseUrl, runLoopbackLogin } from "./auth";
+import { CLI_COMMANDS, type CliCommandEntry } from "./commands";
 import {
   DEFAULT_API_URL,
   getProfile,
@@ -13,9 +14,10 @@ import {
   resolveProfileName,
   updateCliConfigProfile,
 } from "./config";
+import { DOOR_USAGE, type DoorFlag, type DoorUsage, GROUP_DESCRIPTIONS } from "./door-usage";
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 import { type CliCommandEvent, requestRestDoor } from "./http";
-import { formatOutput, resolveOutputMode } from "./output";
+import { formatOutput, printableIndentedLines, resolveOutputMode } from "./output";
 
 export const CLI_VERSION = "0.1.0";
 
@@ -87,14 +89,74 @@ function readStringOpt(opts: Record<string, unknown>, key: string): string | und
   return typeof value === "string" ? value : undefined;
 }
 
-/** Builds the commander CLI program with all global flags, auth commands, and profile commands. */
+function optionsOf({ flag, description, takes }: DoorFlag): readonly Option[] {
+  switch (takes) {
+    case "text":
+      return [new Option(`--${flag} <value>`, description)];
+    case "boolean":
+      return [new Option(`--${flag} <value>`, description).choices(["true", "false"])];
+    case "text_or_null":
+      return [
+        new Option(`--${flag} <value>`, description),
+        new Option(`--no-${flag}`, `Clear --${flag}`),
+      ];
+    default: {
+      const unknownKind: never = takes;
+      return unknownKind;
+    }
+  }
+}
+
+function flagInput(
+  flags: readonly DoorFlag[],
+  opts: Record<string, unknown>,
+): Record<string, unknown> {
+  const input: Record<string, unknown> = {};
+  for (const { field, takes } of flags) {
+    const value = opts[field];
+    if (value === undefined) continue;
+    input[field] = value === false ? null : takes === "boolean" ? value === "true" : value;
+  }
+  return input;
+}
+
+const PATH_FIELD = /\{([^}]+)\}/g;
+
+function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unknown>>) {
+  const body = { ...input };
+  const path = door.path.replace(PATH_FIELD, (_match, field: string) => {
+    const value = body[field];
+    delete body[field];
+    if (typeof value !== "string" || value.trim() === "") {
+      throw new CliError(EXIT_CODES.USAGE, `Provide --${field}`);
+    }
+    return encodeURIComponent(value);
+  });
+  const isBare = Object.keys(body).length === 0;
+  if (door.method === "GET") {
+    const query = new URLSearchParams();
+    for (const [field, value] of Object.entries(body)) query.append(field, String(value));
+    return { path: isBare ? path : `${path}?${query}` };
+  }
+  if (isBare && door.method === "DELETE") return { path };
+  if (isBare) {
+    throw new CliError(
+      EXIT_CODES.USAGE,
+      "Provide at least one field flag or pass JSON with --stdin",
+    );
+  }
+  return { path, body };
+}
+
+/** Builds the commander CLI program with all global flags, auth commands, and one command per Door. */
 export function createCliProgram(io: CliRuntimeIo = {}): Command {
   const stdout = io.stdout ?? ((text: string) => process.stdout.write(text));
   const stderr = io.stderr ?? ((text: string) => process.stderr.write(text));
   const env = io.env ?? process.env;
   const isTTY = io.isTTY ?? process.stdout.isTTY;
   const readStdin = io.readStdin ?? readProcessStdin;
-  const confirmPrompt = io.confirmPrompt ?? promptTerminalConfirm;
+  const askToConfirm = io.confirmPrompt ?? promptTerminalConfirm;
+  const confirmPrompt = (effect: string) => askToConfirm(printableIndentedLines(effect));
   const configPath = resolveConfigPath(env);
 
   const print = (data: unknown, globals: GlobalOptions) => {
@@ -136,6 +198,27 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       now: io.now,
     });
     return { profile, profileName, token, apiUrl };
+  };
+
+  const readStdinObject = async (): Promise<Record<string, unknown>> => {
+    const raw = (await readStdin()).trim();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new CliError(EXIT_CODES.USAGE, "Input from --stdin is not valid JSON");
+    }
+    if (!isRecord(parsed)) {
+      throw new CliError(EXIT_CODES.USAGE, "Input from --stdin must be a JSON object");
+    }
+    const reserved = Object.keys(parsed).find(isReservedObjectKey);
+    if (reserved !== undefined) {
+      throw new CliError(
+        EXIT_CODES.USAGE,
+        `Input from --stdin contains reserved key "${reserved}"`,
+      );
+    }
+    return { ...parsed };
   };
 
   const program = new Command();
@@ -330,33 +413,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .action(async (localOpts: Record<string, unknown>, cmd: Command) => {
       await trackCommand("profile update", async (onCommandEvent) => {
         const globals = readGlobalOptions(cmd);
-        const payload: Record<string, unknown> = {};
-        if (globals.stdin === true) {
-          const raw = (await readStdin()).trim();
-          let parsed: unknown;
-          try {
-            parsed = JSON.parse(raw);
-          } catch {
-            throw new CliError(EXIT_CODES.USAGE, "Input from --stdin is not valid JSON");
-          }
-          if (!isRecord(parsed)) {
-            throw new CliError(EXIT_CODES.USAGE, "Input from --stdin must be a JSON object");
-          }
-          for (const [key, value] of Object.entries(parsed)) {
-            if (isReservedObjectKey(key)) {
-              throw new CliError(
-                EXIT_CODES.USAGE,
-                `Input from --stdin contains reserved key "${key}"`,
-              );
-            }
-            Object.defineProperty(payload, key, {
-              value,
-              enumerable: true,
-              configurable: true,
-              writable: true,
-            });
-          }
-        }
+        const payload = globals.stdin === true ? await readStdinObject() : {};
         const fieldMap: ReadonlyArray<readonly [string, string]> = [
           ["fullName", "fullName"],
           ["locale", "locale"],
@@ -409,6 +466,47 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       });
     });
 
+  const registerDoor = (door: CliCommandEntry, usage: DoorUsage) => {
+    const [noun = "", verb = ""] = door.command.split(" ");
+    const group =
+      program.commands.find((command) => command.name() === noun) ??
+      program.command(noun).description(GROUP_DESCRIPTIONS.get(noun) ?? "");
+    const command = group.command(verb).description(usage.description);
+    for (const option of usage.flags.flatMap(optionsOf)) command.addOption(option);
+    command.action(async (localOpts: Record<string, unknown>, cmd: Command) => {
+      await trackCommand(door.command, async (onCommandEvent) => {
+        const globals = readGlobalOptions(cmd);
+        const fromStdin = globals.stdin === true ? await readStdinObject() : {};
+        const request = doorRequest(door, { ...fromStdin, ...flagInput(usage.flags, localOpts) });
+        const staysOffline =
+          globals.dryRun === true && door.method !== "GET" && door.confirm !== true;
+        const { token, apiUrl } = staysOffline
+          ? { token: "", apiUrl: resolveApiUrl(globals) }
+          : await resolveAuthenticated(globals);
+        const data = await requestRestDoor({
+          apiUrl,
+          method: door.method,
+          ...request,
+          token,
+          confirm: door.confirm,
+          yes: globals.yes,
+          dryRun: globals.dryRun,
+          agent: globals.agent,
+          confirmPrompt,
+          fetch: io.fetch,
+          commandName: door.command,
+          onCommandEvent,
+        });
+        print(data, globals);
+      });
+    });
+  };
+
+  for (const door of CLI_COMMANDS) {
+    const usage = DOOR_USAGE.get(door.operationId);
+    if (usage !== undefined) registerDoor(door, usage);
+  }
+
   return program;
 }
 
@@ -430,11 +528,11 @@ export async function runCli(argv: readonly string[], io: CliRuntimeIo = {}): Pr
       if (error.requiredScope !== undefined) parts.push(`Required scope: ${error.requiredScope}`);
       if (error.hint !== undefined) parts.push(`Hint: ${error.hint}`);
       if (error.requestId !== undefined) parts.push(`Request ID: ${error.requestId}`);
-      stderr(`${parts.join("\n")}\n`);
+      stderr(`${parts.map(printableIndentedLines).join("\n")}\n`);
       return error.exitCode;
     }
     const message = error instanceof Error ? error.message : String(error);
-    stderr(`${message}\n`);
+    stderr(`${printableIndentedLines(message)}\n`);
     return EXIT_CODES.ERROR;
   }
 }

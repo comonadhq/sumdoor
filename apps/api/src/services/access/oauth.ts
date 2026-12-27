@@ -12,9 +12,9 @@ import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { emitCommitted } from "../../api/emit-committed";
+import { sqlstateOf } from "../../api/errors";
 import type { UserPrincipal } from "../../api/resolve-principal";
 import { asService, serviceContextStatement } from "../../api/roles";
-import { sqlstateOf } from "../../api/sqlstate";
 import { captureUnhandledException } from "../../instrument";
 import { isValidCodeChallenge, verifyPkceS256 } from "../../utils/pkce";
 import { assertEmittable, type DomainEvent, type EnvelopedEvents } from "../emission";
