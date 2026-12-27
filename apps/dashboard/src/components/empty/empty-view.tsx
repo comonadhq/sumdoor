@@ -12,7 +12,7 @@ import type { ReactElement } from "react";
 import { useSheet } from "../../hooks/use-sheet";
 import { useTRPC } from "../../trpc/client";
 import { LoadFailed } from "../accounts/load-failed";
-import { CSV_IMPORT_AVAILABLE } from "../add-data/registry";
+import { CSV_IMPORT_AVAILABLE } from "../get-started/csv-availability";
 
 type EmptyKeys = { readonly sentenceKey: MessageKey; readonly actionKey: MessageKey };
 type EmptyChoice = EmptyKeys & { readonly action: (text: string) => ReactElement };

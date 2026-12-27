@@ -7,13 +7,13 @@ import { createTRPCClient } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 
 import * as client from "../../trpc/client";
 import { createRefreshQueue } from "../../trpc/refresh-queue";
 import { OptionalStep } from "./optional-step";
 
-test("first data renders the bank detail from onboarding without a profile read", () => {
+test("first data renders the bank detail from onboarding without a profile read", async () => {
   const queryClient = new QueryClient();
   const trpcClient = createTRPCClient<AppRouter>({ links: [] });
   const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
@@ -29,7 +29,7 @@ test("first data renders the bank detail from onboarding without a profile read"
   });
   const refresh = spyOn(client, "useRouterRefresh").mockReturnValue(createRefreshQueue(() => {}));
   try {
-    const html = renderToStaticMarkup(
+    const stream = await renderToReadableStream(
       <NuqsTestingAdapter>
         <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
           <QueryClientProvider client={queryClient}>
@@ -40,6 +40,8 @@ test("first data renders the bank detail from onboarding without a profile read"
         </NextIntlClientProvider>
       </NuqsTestingAdapter>,
     );
+    await stream.allReady;
+    const html = await new Response(stream).text();
     expect(queryClient.getQueryState(trpc.profile.get.queryKey())).toBeUndefined();
     expect(html).toContain(detail);
   } finally {

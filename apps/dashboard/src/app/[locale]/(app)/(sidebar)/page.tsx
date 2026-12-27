@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Fragment } from "react";
+import { Suspense } from "react";
 
 import { AssistantInput } from "../../../../components/assistant-input";
 import { RealtimeBridge } from "../../../../components/realtime-bridge";
@@ -29,7 +29,9 @@ export default async function HomePage() {
         className="grid grid-cols-1 gap-4 md:grid-cols-12"
       >
         {CONDITIONAL_WIDGETS.filter((widget) => widget.defaultOn).map((widget) => (
-          <Fragment key={widget.id}>{widget.render()}</Fragment>
+          <Suspense key={widget.id} fallback={null}>
+            {widget.render()}
+          </Suspense>
         ))}
         {activeWidgets.map((widget) => (
           <WidgetSlot key={widget.id} widget={widget} />
