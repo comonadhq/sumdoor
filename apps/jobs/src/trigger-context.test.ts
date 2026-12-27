@@ -92,6 +92,10 @@ async function retryWhileLocked(lock: () => SQL): Promise<BlockedRetry> {
           }
         }),
       );
+      const snapshots = await tx.execute(
+        sql`select base_amount_minor from public.transactions where space_id = ${spaceId}`,
+      );
+      expect([...snapshots]).toEqual([{ base_amount_minor: null }]);
       return { raw, reported };
     });
   } finally {
@@ -115,7 +119,7 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
       ['update "transactions"', "-6382173", "GBP"],
     ],
     [
-      "the INSERT of an Activity after the commit",
+      "the INSERT of the snapshot's audit Activity",
       () => sql`lock table public.activities in share mode`,
       ['insert into "activities"', "-6382173", "base_amount_minor"],
     ],
@@ -307,7 +311,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     ["ambient", "run_t27_ambient"],
     ["explicit", "run_t27_explicit"],
   ] as const)(
-    "a Trigger %s run emits its events as sumdoor_jobs after commit, once across two attempts of one run, and none on rollback (T27)",
+    "a Trigger %s run commits its audit rows as sumdoor_jobs once across two attempts, with none on rollback (T27)",
     async (mode, correlationId) => {
       const url = new URL(testDatabaseUrl());
       const maintenance = createDatabase(

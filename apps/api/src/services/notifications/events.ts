@@ -271,28 +271,29 @@ export function assertEmittable(envelope: ActivityEnvelope, events: readonly Dom
   planActivities(envelope, events);
 }
 
-/** Writes all registered Activity rows for committed domain events into the caller's post-commit transaction (ADR 0006 D6, ADR 0019 D1). */
+/** Writes Activities in the caller's transaction. Jobs defer notices until their audit rows commit. */
 export async function emit(
   db: Db,
   envelope: ActivityEnvelope,
   events: readonly DomainEvent[],
+  deferNotice?: (notice: EmitNoticeInput) => void,
 ): Promise<readonly EmittedActivity[]> {
   const { actorId, planned } = planActivities(envelope, events);
   const results: EmittedActivity[] = [];
   for (const item of planned) {
     switch (item.spec.band) {
       case "notify": {
-        results.push(
-          await emitNotice(db, {
-            ...envelope,
-            type: item.spec.type,
-            priority: item.spec.priority,
-            dedupKey: item.dedupKey,
-            payload: item.payload,
-            undo: item.undo,
-            groupId: item.groupId,
-          }),
-        );
+        const notice: EmitNoticeInput = {
+          ...envelope,
+          type: item.spec.type,
+          priority: item.spec.priority,
+          dedupKey: item.dedupKey,
+          payload: item.payload,
+          undo: item.undo,
+          groupId: item.groupId,
+        };
+        if (deferNotice) deferNotice(notice);
+        else results.push(await emitNotice(db, notice));
         break;
       }
       case "audit": {

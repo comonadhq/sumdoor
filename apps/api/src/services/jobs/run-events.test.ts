@@ -83,7 +83,7 @@ const systemRow = (correlationId: string) => ({
   correlation_id: correlationId,
 });
 
-describe("a job run's events reach emit() after the body's transaction commits (T27)", () => {
+describe("a job commits audit Activities with its changes and writes notices afterwards (T27)", () => {
   test("an ambient run writes its row as the system through the job door, under the run's id", async () => {
     const receipt = await dispatcherFor({
       transactionMode: "ambient",
@@ -194,15 +194,45 @@ describe("a job run's events reach emit() after the body's transaction commits (
     expect(await rowsOf("phase-2")).toEqual([systemRow(correlationId)]);
   });
 
-  test("a run whose row Postgres refuses fails and writes no row of any Space", async () => {
+  test("a run whose audit row Postgres refuses rolls back its change and every Space's audit rows", async () => {
+    const before = await spaceName();
     const dispatcher = dispatcherFor({
       transactionMode: "ambient",
       run: async (_payload, ctx) => {
+        await ctx.db.execute(nameSpace("refused"));
         ctx.recordEvents(spaceId, [changed("refused")]);
         ctx.recordEvents(crypto.randomUUID(), [changed("refused")]);
       },
     });
     await expect(dispatcher.dispatchNow("test.run_events", { spaceId })).rejects.toThrow();
     expect(await rowsOf("refused")).toEqual([]);
+    expect(await spaceName()).toBe(before);
+  });
+
+  test("one event can commit its audit row with the change and its notice afterwards", async () => {
+    const receipt = await dispatcherFor({
+      transactionMode: "ambient",
+      run: async (_payload, ctx) => {
+        await ctx.db.execute(nameSpace("both"));
+        ctx.recordEvents(spaceId, [
+          {
+            event: "profile.base_currency_changed",
+            keyParts: [spaceId, "EUR"],
+            payload: { from: "GBP", to: "EUR" },
+          },
+        ]);
+      },
+    }).dispatchNow("test.run_events", { spaceId });
+
+    const rows = await asServiceRole(
+      database,
+      sql`select band, xmin = (select xmin from public.spaces where id = ${spaceId}) as same_tx
+        from public.activities where space_id = ${spaceId} and correlation_id = ${receipt.runId}
+        order by band`,
+    );
+    expect([...rows]).toEqual([
+      { band: "audit", same_tx: true },
+      { band: "notify", same_tx: false },
+    ]);
   });
 });
