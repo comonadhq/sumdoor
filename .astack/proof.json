@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B08/S1 Account and Wallet Doors, their audit rows and the emission module",
-  "base": "6fd1e12b32e2e95a73ceb5ad915f2d327460b2d2",
+  "base": "50c7198e98792a1cc4b0956b307474dac1218809",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -90,11 +90,6 @@
     },
     {
       "path": "docs/product/blocks/B08.md",
-      "obligation": "B08-S1-ACCOUNT-DOORS",
-      "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
-    },
-    {
-      "path": "docs/product/blocks/B10.md",
       "obligation": "B08-S1-ACCOUNT-DOORS",
       "modelRefs": ["RowsFixClassification", "EachCommitIsAudited"]
     },
