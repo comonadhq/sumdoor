@@ -277,10 +277,11 @@ export function defaultConsoleJobLogger(): JobLogger {
 export function createRecordedTransaction<Tx extends Db>(run: {
   readonly correlationId: string;
   readonly transact: <R>(work: (db: Tx) => Promise<R>) => Promise<R>;
-  readonly log?: Pick<JobLogger, "error">;
+  readonly log?: JobLogger;
   readonly triggerChildrenAndWait?: JobChildWaiter;
 }): RecordedTransaction<Tx> {
   const runtime = {
+    transact: run.transact,
     log: run.log ?? defaultConsoleJobLogger(),
     triggerChildrenAndWait:
       run.triggerChildrenAndWait ??

@@ -444,6 +444,21 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
         kind: "task",
         payload: ({ envelope }) => ({ spaceId: envelope.spaceId, date: "2026-10-31" }),
       });
+      const info = spyOn(logger, "info").mockImplementation(() => {});
+      const unregisterInline = registerActivityConsumer({
+        event: "profile.home_country_changed",
+        id: "test.trigger_role",
+        kind: "inline",
+        run: async ({ envelope }, runtime) => {
+          const [row] = await runtime.transact((db) =>
+            db.execute(sql`select current_user as role`),
+          );
+          runtime.log.info({
+            event: "test.trigger_role",
+            ids: { role: String(row?.role), correlationId: envelope.correlationId },
+          });
+        },
+      });
       const attempt = (spaceId: string, name: string, fail: boolean) => {
         const deps = {
           databaseUrl: url.toString(),
@@ -484,6 +499,10 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
           },
         });
         expect(children[1]).toEqual(children[0]);
+        expect(info.mock.calls).toEqual([
+          ["test.trigger_role", { role: "sumdoor_jobs", correlationId }],
+          ["test.trigger_role", { role: "sumdoor_jobs", correlationId }],
+        ]);
         const rows = await maintenance.execute(sql`select type, actor_kind, actor_id, door,
             correlation_id, payload from public.activities
           where space_id = ${spaceId} and type <> 'space_created'`);
@@ -498,6 +517,8 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
           },
         ]);
       } finally {
+        unregisterInline();
+        info.mockRestore();
         unregister();
         await maintenance.execute(sql`delete from auth.users where id = ${userId}`);
         await maintenance.$client.end({ timeout: 1 });

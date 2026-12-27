@@ -6,12 +6,13 @@ import type { ActivityBand, ActivityDoor } from "@sumdoor/db/vocabularies";
 import { sql } from "drizzle-orm";
 
 import { spaceOwnerId } from "../access/read-contracts";
-import type { JobChildWaiter, JobLogger } from "../jobs/context";
+import type { JobChildWaiter } from "../jobs/context";
 import type { DomainEvent, JsonObject } from "../ledger/events";
 import {
   type ActivityConsumer,
   type ActivitySpec,
   type AuditPriority,
+  type ConsumerInlineRuntime,
   type ConsumerInput,
   defaultActivityRegistry,
   type EventRegistration,
@@ -24,6 +25,7 @@ export type {
   ActivityConsumer,
   ActivitySpec,
   AuditPriority,
+  ConsumerInlineRuntime,
   ConsumerInput,
   DomainEvent,
   EventRegistration,
@@ -198,16 +200,18 @@ export class ActivityConsumerFailureError extends Error {
   }
 }
 
+type ConsumerRuntime = ConsumerInlineRuntime & { readonly triggerChildrenAndWait: JobChildWaiter };
+
 async function runConsumer(
   consumer: ActivityConsumer,
   input: ConsumerInput,
-  triggerChildrenAndWait: JobChildWaiter,
+  runtime: ConsumerRuntime,
 ): Promise<void> {
   switch (consumer.kind) {
     case "inline":
-      return consumer.run(input);
+      return consumer.run(input, { transact: runtime.transact, log: runtime.log });
     case "task": {
-      const summary = await triggerChildrenAndWait([
+      const summary = await runtime.triggerChildrenAndWait([
         {
           id: consumer.id,
           entityId: input.envelope.spaceId,
@@ -229,10 +233,7 @@ async function runConsumer(
 export async function dispatchConsumers(
   envelope: ActivityEnvelope,
   events: readonly DomainEvent[],
-  runtime: {
-    readonly triggerChildrenAndWait: JobChildWaiter;
-    readonly log: Pick<JobLogger, "error">;
-  },
+  runtime: ConsumerRuntime,
 ): Promise<readonly ConsumerFailure[]> {
   const failures: ConsumerFailure[] = [];
   for (const event of events) {
@@ -247,11 +248,7 @@ export async function dispatchConsumers(
     for (const consumer of consumers) {
       const idempotencyKey = `${consumer.id}:${envelope.spaceId}:${digest}`;
       try {
-        await runConsumer(
-          consumer,
-          { envelope, event, idempotencyKey },
-          runtime.triggerChildrenAndWait,
-        );
+        await runConsumer(consumer, { envelope, event, idempotencyKey }, runtime);
       } catch {
         const ids = {
           eventName: event.event,

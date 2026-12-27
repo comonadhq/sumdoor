@@ -1,3 +1,6 @@
+import type { Db } from "@sumdoor/db/queries/db";
+
+import type { JobLogger } from "../jobs/context";
 import type { ActivityEnvelope, DomainEvent } from "./events";
 
 // Source: ADR 0005 D4. Each position belongs to its task, regardless of module load order.
@@ -18,12 +21,20 @@ export type ConsumerInput = {
   readonly idempotencyKey: string;
 };
 
+export type ConsumerInlineRuntime = {
+  readonly transact: <R>(work: (db: Db) => Promise<R>) => Promise<R>;
+  readonly log: JobLogger;
+};
+
 export type ActivityConsumer = {
   readonly event: string;
   readonly id: string;
 } & (
   | { readonly kind: "task"; readonly payload: (input: ConsumerInput) => unknown }
-  | { readonly kind: "inline"; readonly run: (input: ConsumerInput) => Promise<void> }
+  | {
+      readonly kind: "inline";
+      readonly run: (input: ConsumerInput, runtime: ConsumerInlineRuntime) => Promise<void>;
+    }
 );
 
 export type NotifyPriority = 1 | 2 | 3;
@@ -100,8 +111,12 @@ export function createActivityRegistry(): ActivityRegistry {
       }
       handlers.set(id, consumer);
       consumers.set(event, handlers);
+      let registered = true;
       return () => {
-        if (handlers.get(id) === consumer) handlers.delete(id);
+        if (!registered) return;
+        registered = false;
+        handlers.delete(id);
+        if (handlers.size === 0) consumers.delete(event);
       };
     },
 

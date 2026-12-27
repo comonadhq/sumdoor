@@ -45,12 +45,14 @@ export async function emitCommitted(
   roleContext: SQL,
   emission: EnvelopedEvents,
 ): Promise<void> {
+  const transact = <R>(work: (db: Transaction) => Promise<R>) =>
+    database.transaction(async (db) => {
+      await db.execute(roleContext);
+      return work(db);
+    });
   let committed: readonly EnvelopedEvents[];
   try {
-    committed = await database.transaction(async (db) => {
-      await db.execute(roleContext);
-      return emitEach(db, emission);
-    });
+    committed = await transact((db) => emitEach(db, emission));
   } catch (error) {
     const sqlstate = sqlstateOf(error);
     const requestId = emission.envelope.correlationId;
@@ -72,6 +74,7 @@ export async function emitCommitted(
     let failures: readonly ConsumerFailure[];
     try {
       failures = await dispatchConsumers(envelope, events, {
+        transact,
         log: defaultConsoleJobLogger(),
         triggerChildrenAndWait: (children) =>
           jobDispatcherOf(database).triggerChildrenAndWait(children),

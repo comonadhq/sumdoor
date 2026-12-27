@@ -69,6 +69,25 @@ let other: Person;
 let admin: SpacePrincipal;
 let errorLog: Mock<typeof console.error>;
 
+const runtimeRequestId = crypto.randomUUID();
+const unregisterRuntime = registerActivityConsumer({
+  event: "profile.updated",
+  id: "test.visible_spaces",
+  kind: "inline",
+  run: async ({ envelope }, runtime) => {
+    if (envelope.correlationId !== runtimeRequestId) return;
+    const rows = await runtime.transact((db) =>
+      db.execute(sql`select current_user as role, auth.uid() as actor, id from public.spaces`),
+    );
+    for (const row of rows) {
+      runtime.log.info({
+        event: "test.visible_space",
+        ids: { role: String(row.role), actor: String(row.actor), spaceId: String(row.id) },
+      });
+    }
+  },
+});
+
 async function person(label: string): Promise<Person> {
   const user = await mintUser(`${label}-${crypto.randomUUID()}@sumdoor.localhost`);
   const spaceId = await spaceIdOf(database, user.id);
@@ -95,6 +114,7 @@ beforeAll(async () => {
   await onboard(other, "wiring-onboard-other");
 });
 afterAll(async () => {
+  unregisterRuntime();
   errorLog.mockRestore();
   await owner.user.drop();
   await other.user.drop();
@@ -316,6 +336,31 @@ const callAs = (principal: SpacePrincipal, requestId: string) =>
   fixture({ ...contextFor(database, principal), requestId } satisfies Context);
 
 describe("a mutation Door's events reach emit() after commit with the envelope (T27)", () => {
+  test("an inline consumer uses the Door's logger, role and Space claims", async () => {
+    const info = spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const response = await trpc(
+        owner.jwt,
+        "profile.update",
+        { fullName: "Logged" },
+        runtimeRequestId,
+      );
+      expect(response.status).toBe(200);
+      const lines = info.mock.calls
+        .map(([line]) => String(line))
+        .filter((line) => line.includes("test.visible_space"));
+      expect(lines.map((line): unknown => JSON.parse(line))).toEqual([
+        {
+          level: "info",
+          event: "test.visible_space",
+          ids: { role: "authenticated", actor: owner.user.id, spaceId: owner.spaceId },
+        },
+      ]);
+    } finally {
+      info.mockRestore();
+    }
+  });
+
   test("a failed consumer reaches Sentry with only IDs and the committed Door returns 200", async () => {
     const requestId = crypto.randomUUID();
     const capture = spyOn(Sentry, "captureException").mockImplementation(() => "event-id");

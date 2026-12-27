@@ -13,6 +13,9 @@ const envelope: ActivityEnvelope = {
   actorKind: "system",
 };
 const remove: (() => void)[] = [];
+const noTransaction = async () => {
+  throw new Error("unexpected transaction");
+};
 afterEach(() => {
   for (const unregister of remove.splice(0)) unregister();
 });
@@ -70,7 +73,8 @@ test.each([
       envelope,
       [{ event: "transaction.posted", keyParts: [key], payload }],
       {
-        log: { error: () => {} },
+        transact: noTransaction,
+        log: { info: () => {}, error: () => {} },
         triggerChildrenAndWait: async (children) => {
           expect(completed).toBe(calls.length);
           calls.push(children);
@@ -122,7 +126,8 @@ test("a failed child stops its chain before broadcast and the next event still r
       { event: "transaction.posted", keyParts: ["b"], payload: {} },
     ],
     {
-      log: { error: (line) => log.push(line) },
+      transact: noTransaction,
+      log: { info: () => {}, error: (line) => log.push(line) },
       triggerChildrenAndWait: async ([child]) => {
         if (!child) throw new Error("missing child");
         called.push(child.id);
@@ -174,7 +179,8 @@ test("independent consumers run in registration order and replay by the event ke
       { ...envelope, correlationId },
       [{ event, keyParts: ["space-1", "EUR"], payload: { to: "EUR", rowsRecomputed: 10 } }],
       {
-        log: { error: (line) => errors.push(line) },
+        transact: noTransaction,
+        log: { info: () => {}, error: (line) => errors.push(line) },
         triggerChildrenAndWait: async () => {
           throw new Error("unexpected task");
         },
@@ -195,6 +201,24 @@ test("independent consumers run in registration order and replay by the event ke
   expect(calls.slice(4)).not.toEqual(calls.slice(0, 2));
   expect(errors).toHaveLength(1);
   expect(JSON.stringify(errors)).not.toMatch(/private|EUR|rowsRecomputed/);
+});
+
+test("removing the last consumer leaves a fresh registration out of reach of the old remover", () => {
+  const registry = createActivityRegistry();
+  const consumer = {
+    event: "transaction.posted",
+    id: "broadcast",
+    kind: "inline",
+    run: async () => {},
+  } as const;
+  const removeFirst = registry.registerConsumer(consumer);
+  removeFirst();
+  expect(registry.consumersFor(consumer.event)).toEqual([]);
+  const removeSecond = registry.registerConsumer(consumer);
+  removeFirst();
+  expect(registry.consumersFor(consumer.event)).toEqual([consumer]);
+  removeSecond();
+  expect(registry.consumersFor(consumer.event)).toEqual([]);
 });
 
 test("registration refuses duplicate ids and unknown steps before the producer loads", () => {

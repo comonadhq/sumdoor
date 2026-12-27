@@ -33,12 +33,30 @@ let database: Database;
 let user: MintedUser;
 let spaceId: string;
 
+const unregisterRuntime = registerActivityConsumer({
+  event: "profile.updated",
+  id: "test.committed_activity",
+  kind: "inline",
+  run: async ({ envelope }, runtime) => {
+    const [row] = await runtime.transact((db) =>
+      db.execute(sql`
+      select current_user as role, correlation_id from public.activities
+      where space_id = ${envelope.spaceId} and correlation_id = ${envelope.correlationId}`),
+    );
+    runtime.log.info({
+      event: "test.committed_activity",
+      ids: { role: String(row?.role), correlationId: String(row?.correlation_id) },
+    });
+  },
+});
+
 beforeAll(async () => {
   database = openDatabase();
   user = await mintUser(`run-events-${crypto.randomUUID()}@sumdoor.localhost`);
   spaceId = await spaceIdOf(database, user.id);
 });
 afterAll(async () => {
+  unregisterRuntime();
   await user.drop();
   await database.$client.end();
 });
@@ -101,6 +119,25 @@ const systemRow = (correlationId: string) => ({
 });
 
 describe("a job commits audit Activities with its changes and writes notices afterwards (T27)", () => {
+  test("an inline consumer uses the job's logger and role to read committed rows", async () => {
+    const correlationId = crypto.randomUUID();
+    const logs: unknown[] = [];
+    const run = createRecordedTransaction<Transaction>({
+      correlationId,
+      transact: (work) => asService(database, "read write", work),
+      log: { info: (line) => logs.push(line), error: (line) => logs.push(line) },
+    });
+    await run(async (_db, recordEvents) => {
+      recordEvents(spaceId, [{ event: "profile.updated", keyParts: [spaceId], payload: {} }]);
+    });
+    expect(logs).toEqual([
+      {
+        event: "test.committed_activity",
+        ids: { role: "sumdoor_service", correlationId },
+      },
+    ]);
+  });
+
   test("a consumer sees committed changes and both bands once per event, never a rollback", async () => {
     const correlationId = crypto.randomUUID();
     const observed: unknown[] = [];
@@ -109,7 +146,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
     const run = createRecordedTransaction<Transaction>({
       correlationId,
       transact: (work) => asService(database, "read write", work),
-      log: { error: (entry) => errors.push(entry) },
+      log: { info: () => {}, error: (entry) => errors.push(entry) },
     });
     const unregister = registerActivityConsumer({
       event: "profile.base_currency_changed",
