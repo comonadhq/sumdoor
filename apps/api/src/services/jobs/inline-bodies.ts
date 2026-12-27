@@ -53,7 +53,14 @@ const LANE_A_INLINE_BODIES = {
 const LANE_B_INLINE_BODIES = {} as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
+import { run as runExport } from "../ledger/jobs/export";
+
 const LANE_C_INLINE_BODIES = {
+  "ledger.export": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runExport(TASK_PAYLOADS["ledger.export"].parse(payload), ctx),
+  },
   "ledger.retry_snapshots": {
     transactionMode: "explicit",
     run: (payload: unknown, ctx: ExplicitJobContext) =>

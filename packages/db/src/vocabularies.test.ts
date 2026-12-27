@@ -14,6 +14,7 @@ import type {
   baseCurrencyRuns,
   categories,
   categoryMappings,
+  exports,
   fxRates,
   importBatches,
   oauthClientsInPrivate,
@@ -63,6 +64,10 @@ import {
   type CostBasisMethod,
   type CREDENTIAL_PROVIDERS,
   type CredentialProvider,
+  type EXPORT_DELIMITERS,
+  type EXPORT_KINDS,
+  type ExportDelimiter,
+  type ExportKind,
   FLOW_TYPES,
   type FlowType,
   type FX_RATE_PROVIDERS,
@@ -714,6 +719,10 @@ type Static = [
   Held<Equal<typeof CATEGORY_MAPPING_MATCHES, readonly ["exact", "parent_only"]>>,
   Held<Equal<typeof WRAPPER_LIQUIDITIES, readonly ["instant", "notice", "locked"]>>,
   Held<Equal<typeof TAX_RULE_KINDS, readonly ["allowance", "attribution"]>>,
+  Held<Equal<typeof EXPORT_KINDS, readonly ["transactions", "space"]>>,
+  Held<Equal<typeof EXPORT_DELIMITERS, readonly ["comma", "semicolon", "tab"]>>,
+  Held<Equal<ExportKind, "transactions" | "space">>,
+  Held<Equal<ExportDelimiter, "comma" | "semicolon" | "tab">>,
   Held<Equal<typeof BASE_CURRENCY_RUN_STATUSES, readonly ["running", "completed", "failed"]>>,
   // each exported union: those values
   Held<Equal<SpacePlan, Plans>>,
@@ -792,6 +801,9 @@ type Static = [
   Held<Equal<(typeof categoryMappings.$inferSelect)["match"], "exact" | "parent_only">>,
   Held<Equal<(typeof accountWrappers.$inferSelect)["liquidity"], "instant" | "notice" | "locked">>,
   Held<Equal<(typeof taxRules.$inferSelect)["kind"], "allowance" | "attribution">>,
+  Held<Equal<(typeof exports.$inferSelect)["kind"], ExportKind>>,
+  Held<Equal<(typeof exports.$inferSelect)["delimiter"], ExportDelimiter>>,
+  Held<Equal<(typeof exports.$inferSelect)["status"], ImportBatchStatuses>>,
   Held<Equal<(typeof baseCurrencyRuns.$inferSelect)["status"], "running" | "completed" | "failed">>,
 ];
 /** Positive control: `Equal` tells a widened type from the union, so these two are `false`. */
@@ -800,9 +812,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 102;
+    const held: Static["length"] = 109;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([102, [false, false]]);
+    expect([held, widened]).toEqual([109, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -824,6 +836,9 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.categories.flow_type_default",
       "public.category_mappings.match",
       "public.category_mappings.provider",
+      "public.exports.delimiter",
+      "public.exports.kind",
+      "public.exports.status",
       "public.fx_rates.provider",
       "public.import_batches.signage",
       "public.import_batches.source",

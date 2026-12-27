@@ -589,6 +589,53 @@ export type Database = {
         }
         Relationships: []
       }
+      exports: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          delimiter: string
+          id: string
+          kind: string
+          path: string | null
+          row_count: number | null
+          space_id: string
+          status: string
+          transaction_ids: string[] | null
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          delimiter: string
+          id?: string
+          kind: string
+          path?: string | null
+          row_count?: number | null
+          space_id: string
+          status?: string
+          transaction_ids?: string[] | null
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          delimiter?: string
+          id?: string
+          kind?: string
+          path?: string | null
+          row_count?: number | null
+          space_id?: string
+          status?: string
+          transaction_ids?: string[] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exports_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fx_rates: {
         Row: {
           base: string

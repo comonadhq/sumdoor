@@ -16,6 +16,7 @@ export const LANE_C_TASK_IDS = [
   "ledger.retry_snapshots_space",
   "ledger.recompute_base",
   "ledger.recompute_base_account",
+  "ledger.export",
 ] as const;
 
 export const TASK_IDS = [

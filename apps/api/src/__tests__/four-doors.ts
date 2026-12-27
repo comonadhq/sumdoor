@@ -234,7 +234,12 @@ export async function openFourDoors(
     return { ok: false, refusal: { code, reason }, text: content.text, confirmToken };
   }
 
-  async function runCommand(bearer: string, argv: readonly string[], stdin = "") {
+  async function runCommand(
+    bearer: string,
+    argv: readonly string[],
+    stdin = "",
+    requestId?: string,
+  ) {
     const configPath = join(configDir, `${crypto.randomUUID()}.json`);
     writeCliConfig(configPath, {
       activeProfile: "default",
@@ -250,7 +255,9 @@ export async function openFourDoors(
       stdout: (text) => stdout.push(text),
       stderr: (text) => stderr.push(text),
       fetch: async (input, init) => {
-        const res = await app.request(String(input), init);
+        const headers = new Headers(init?.headers);
+        if (requestId !== undefined) headers.set("x-request-id", requestId);
+        const res = await app.request(String(input), { ...init, headers });
         if (!res.ok) refused.push(await res.clone().text());
         return res;
       },
@@ -266,6 +273,7 @@ export async function openFourDoors(
       call.bearer,
       ["--json", ...flags, ...stdin, ...entry.command.split(" ")],
       JSON.stringify(call.input),
+      call.requestId,
     );
     if (ran.exitCode === EXIT_CODES.OK) return { ok: true, data: JSON.parse(ran.stdout) };
     const [text] = ran.refused;

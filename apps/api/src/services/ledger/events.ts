@@ -61,6 +61,15 @@ export const LEDGER_LANE_C_EVENT_REGISTRATIONS = [
     includeCorrelationIdInKey: true,
     activities: [{ type: "base_currency_recomputed", band: "notify", priority: 2 }],
   },
+  {
+    event: "export.requested",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "export_requested", band: "audit", priority: 4 }],
+  },
+  {
+    event: "export.completed",
+    activities: [{ type: "export_completed", band: "notify", priority: 2 }],
+  },
 ] as const satisfies readonly EventRegistration<LaneCActivityType>[];
 
 registerActivityEvents(LANE_C_ACTIVITY_TYPES, LEDGER_LANE_C_EVENT_REGISTRATIONS);

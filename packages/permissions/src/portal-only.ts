@@ -34,6 +34,12 @@ export const PORTAL_ONLY = [
 
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D4) ═══════════════════════════════════ */
   {
+    procedure: "export.build",
+    kind: "portal_only",
+    reason: "jobs → API only",
+    lands: "B09",
+  },
+  {
     procedure: "onboarding.dismissChecklist",
     kind: "portal_only",
     reason: "a UI preference: it hides Home's Get started checklist (DZ-77)",

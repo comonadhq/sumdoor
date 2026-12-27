@@ -1,382 +1,328 @@
 {
   "version": 1,
-  "change": "B09/S8: Onboarding and empty states (#332)",
-  "base": "016f441f89bcf043849d4371bb20b5d0c7822458",
+  "change": "B09/S7 Export Transactions and read job status on four Doors (#331)",
+  "base": "ead24d8486d78042c2608232df7570dc9f2b1648",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/api/src/__tests__/onboarding.test.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/__tests__/export-doors.test.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/api/src/__tests__/profile.test.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/api/meta.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/index.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/api/src/services/access/onboarding.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/api/src/services/access/profile.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export-contract.test.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export-contract.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export-storage.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/job-status.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/export.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/api/src/trpc/routers/onboarding.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/trpc/routers/export.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/dashboard/e2e/onboarding.spec.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/trpc/routers/job.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/jobs/src/tasks/ledger/export.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "bun.lock",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--state-get_started__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "docs/PRIVACY.md",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--state-get_started__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-get_started__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-get_started__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/sign-in.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/page.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/onboarding/page.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/add-data/registry.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/empty/empty-view.test.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/empty/empty-view.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/checklist.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/csv-availability.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/csv-option.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/optional-step.test.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/optional-step.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/render.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/onboarding/registry.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/registry.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/widgets/registry.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/hooks/use-onboarding-step.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/trpc/links.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "ONBOARDING-DISMISS",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "docs/product/blocks/B09.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "docs/product/pending/alex-b09-s8-onboarding-empty-states.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/b09-onboarding/Onboarding.cfg",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "docs/product/pending/alex-b09-s7-export-task-doors.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/b09-onboarding/Onboarding.tla",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "formal/b09-s7-export-doors/ExportDoors.cfg",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/b09-onboarding/contract.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "formal/b09-s7-export-doors/ExportDoors.tla",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "formal/b09-onboarding/spec-drift.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "formal/b09-s7-export-doors/contract.md",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "formal/b09-s7-export-doors/spec-drift.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "packages/cli/src/commands.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "packages/cli/src/door-usage.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/onboarding.json",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "packages/db/src/queries/exports.test.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
-      "path": "packages/ledger/format.test.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "packages/db/src/queries/exports.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/queries/job-status.ts",
+      "obligation": "B09-S7-TIME",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/schema/exports.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B09-S7-NOTICE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "packages/permissions/src/portal-only.ts",
-      "obligation": "ONBOARDING-DISMISS",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261227163000_exports.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/14_exports.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/exports.test.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "B09-S7-STATE",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
+    },
+    {
+      "path": "tooling/parity/opt-outs.snapshot.json",
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     },
     {
       "path": "tooling/parity/report.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "B09-S7-ACCESS",
+      "modelRefs": ["PrivateLink", "BoundedLink", "OneNotice", "TerminalState"]
     }
   ],
   "domain": {
-    "context": "Access and tenancy",
+    "context": "Ledger \u2014 accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/access/onboarding.ts",
-      "symbol": "readOnboarding"
+      "path": "apps/api/src/services/ledger/export-contract.ts",
+      "symbol": "exportAvailability"
     },
-    "terms": [
-      "Space",
-      "User",
-      "Onboarding",
-      "Get started checklist",
-      "Account",
-      "AI client",
-      "Empty state",
-      "Door"
-    ],
+    "terms": ["Transaction", "Space"],
     "invariants": [
       {
-        "name": "RequiredOnly",
-        "modelRef": "RequiredOnly"
+        "name": "PrivateLink",
+        "modelRef": "PrivateLink"
       },
       {
-        "name": "DerivedSteps",
-        "modelRef": "DerivedSteps"
+        "name": "BoundedLink",
+        "modelRef": "BoundedLink"
       },
       {
-        "name": "CallerOnly",
-        "modelRef": "CallerOnly"
+        "name": "OneNotice",
+        "modelRef": "OneNotice"
       },
       {
-        "name": "Surface",
-        "modelRef": "Surface"
+        "name": "TerminalState",
+        "modelRef": "TerminalState"
       }
     ],
     "adrs": [
@@ -386,13 +332,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b09-onboarding/spec-drift.json",
-      "criteria": [
-        "ONBOARDING-READ",
-        "ONBOARDING-CLIENT",
-        "ONBOARDING-DISMISS",
-        "ONBOARDING-SURFACE"
-      ]
+      "matrix": "formal/b09-s7-export-doors/spec-drift.json",
+      "criteria": ["B09-S7-ACCESS", "B09-S7-TIME", "B09-S7-STATE", "B09-S7-NOTICE"]
     }
   },
   "category": {
@@ -401,160 +342,181 @@
     },
     "objects": [
       {
-        "name": "StepFacts",
+        "name": "ExportClock",
         "link": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "StepFacts"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "ExportClock"
         }
       },
       {
-        "name": "Progress",
+        "name": "Availability",
         "link": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "Progress"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "exportAvailability"
         }
       }
     ],
     "arrows": [
       {
-        "name": "progressOf",
-        "from": "StepFacts",
-        "to": "Progress",
+        "name": "exportAvailability",
+        "from": "ExportClock",
+        "to": "Availability",
         "link": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "progressOf"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "exportAvailability"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal progress has the same required completion flag and the same ordered step identifiers, requirements and states.",
+    "equality": "Two reads agree when both are absent or have the same status, expiry and duration in seconds.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "The time calculation defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/onboarding.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/export-contract.test.ts"
   },
   "abstraction": {
-    "hides": "Access derives the four step states from the profile, the Ledger Account count and the active client predicate.",
+    "hides": "The job owns its state transitions and the API owns the Vault paths, bytes and expiry calculation.",
     "callersKnow": [
-      "All four Doors return the same ordered steps.",
-      "Optional steps never gate access. Only the caller can dismiss the checklist."
+      "The caller gives the kind and id to job.status.",
+      "Only a completed export can return a link."
     ],
-    "deletionTest": "Without the shared projection, Home and the wizard could disagree after revocation or a first Account.",
+    "deletionTest": "Without the deadline in the read, a delayed sweep would let a caller renew an expired link.",
     "alternatives": [
       {
-        "name": "Persist each step",
-        "rejectedBecause": "An expired client or a revoked key would leave a stale result."
+        "name": "Store a link in the Activity",
+        "rejectedBecause": "The link would outlive its useful time and reach the notification system."
       },
       {
-        "name": "Count Transactions",
-        "rejectedBecause": "The first Account completes first data before any Transaction arrives."
+        "name": "Use object existence for status",
+        "rejectedBecause": "An interrupted job can leave a file behind before the final commit."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "progressOf"
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "requestExport"
+        },
+        "modelAction": "Request"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "startExport"
+        },
+        "modelAction": "Start"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/export.ts",
+          "symbol": "buildExport"
+        },
+        "modelAction": "Upload"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "completeExport"
+        },
+        "modelAction": "Complete"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/exports.ts",
+          "symbol": "failExport"
+        },
+        "modelAction": "Fail"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/jobs/export.ts",
+          "symbol": "run"
+        },
+        "modelAction": "Notify"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/job-status.ts",
+          "symbol": "readJob"
         },
         "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "readOnboarding"
-        },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "dismissChecklist"
-        },
-        "modelAction": "Dismiss"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/src/components/get-started/checklist.tsx",
-          "symbol": "Checklist"
-        },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/src/components/empty/empty-view.tsx",
-          "symbol": "EmptyView"
+          "path": "apps/api/src/services/ledger/export-contract.ts",
+          "symbol": "exportAvailability"
         },
         "modelAction": "Read"
       }
     ],
     "omitted": [
-      "The model represents the Account count as presence and the time of dismissal as membership of a set."
+      "Tests cover the SQL grants, file contents and exact times in seconds. The model represents visibility with two readers and an uploaded flag."
     ]
   },
   "model": {
-    "module": "formal/b09-onboarding/Onboarding.tla",
-    "config": "formal/b09-onboarding/Onboarding.cfg",
+    "module": "formal/b09-s7-export-doors/ExportDoors.tla",
+    "config": "formal/b09-s7-export-doors/ExportDoors.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Users, two caller kinds, four client states, eight combinations of required facts and Account presence and a repeated read."
+      "One job, two readers and ages of 0, 1, 144, 145, 167 and 168 hours. A link lasts at most 24 hours."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"],
+    "invariants": ["TypeOK", "PrivateLink", "BoundedLink", "OneNotice", "TerminalState"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b09-onboarding/Onboarding.tla",
-    "action": "Dismiss",
-    "original": "  /\\ dismissed' = dismissed \\cup {caller}",
-    "replacement": "  /\\ dismissed' = Users",
-    "defect": "Dismissing one checklist hides the checklist of the other User.",
+    "file": "formal/b09-s7-export-doors/ExportDoors.tla",
+    "action": "Read",
+    "original": "  /\\ ttl' = IF reader' = \"owner\" /\\ status = \"completed\" /\\ age < 168",
+    "replacement": "  /\\ ttl' = IF status = \"completed\" /\\ age < 168",
+    "defect": "A reader from another Space can receive a link.",
     "expect": {
       "kind": "invariant",
-      "name": "CallerOnly"
+      "name": "PrivateLink"
     }
   },
   "limits": [
-    "The model represents one caller per run and a fixed snapshot of the facts. Tests cover key revocation and renewal between reads.",
-    "The model omits transport encoding, locale formatting and the pixels of the rendered screens."
+    "The model assumes a committed request. It does not predict queue delays, delivery or the availability of Storage.",
+    "The model covers one export. The tests exercise multiple Spaces, the other job kinds and all four Doors."
   ]
 }
