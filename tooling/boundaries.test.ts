@@ -1884,7 +1884,58 @@ export type ServiceImportVerdict =
   | { readonly kind: "admitted"; readonly crossing: string | null }
   | { readonly kind: "breach"; readonly message: string };
 
-function moduleSpecifierNode(node: AstNode): unknown {
+function isImportMeta(node: unknown): boolean {
+  const object = unwrapExpression(node);
+  return (
+    isNode(object) && object.type === "MetaProperty" && identifierName(object.meta) === "import"
+  );
+}
+
+function isMetaRequire(node: AstNode): boolean {
+  return (
+    node.type === "MemberExpression" &&
+    isImportMeta(node.object) &&
+    propertyName(node.property, node.computed === true) === "require"
+  );
+}
+
+function indirectRequire(node: AstNode, context: WalkContext): boolean {
+  if (node.type === "Identifier")
+    return node.name === "require" && isValueIdentifierReference(context);
+  if (node.type === "MemberExpression") {
+    if (!isImportMeta(node.object) && !isGlobalContainerChain(node.object)) return false;
+    const key = propertyName(node.property, node.computed === true);
+    return key === "require" || key === null;
+  }
+  if (node.type !== "ObjectPattern" || !Array.isArray(node.properties)) return false;
+  const { parent } = context;
+  const value = parent?.type === "VariableDeclarator" ? parent.init : parent?.right;
+  if (!isImportMeta(value) && !isGlobalContainerChain(value)) return false;
+  return node.properties.some((prop) => {
+    if (!isNode(prop)) return true;
+    const key = propertyName(prop.key, prop.computed === true);
+    return key === "require" || key === null;
+  });
+}
+
+function exposesCreateRequire(node: AstNode, specifier: string | null): boolean {
+  if (specifier !== "node:module" && specifier !== "module") return false;
+  if (!Array.isArray(node.specifiers)) return true;
+  return node.specifiers.some((spec) => {
+    if (!isNode(spec)) return true;
+    const name = propertyName(spec.imported ?? spec.local, false);
+    return (
+      spec.type === "ImportNamespaceSpecifier" ||
+      spec.type === "ImportDefaultSpecifier" ||
+      name === "createRequire" ||
+      name === "Module" ||
+      name === "default"
+    );
+  });
+}
+
+function moduleSpecifierNode(node: AstNode, context: WalkContext, direct: Set<AstNode>): unknown {
+  if (!direct.has(node) && indirectRequire(node, context)) return null;
   switch (node.type) {
     case "ImportDeclaration":
     case "ExportNamedDeclaration":
@@ -1897,16 +1948,10 @@ function moduleSpecifierNode(node: AstNode): unknown {
       return node.expression;
     case "CallExpression": {
       const callee = unwrapExpression(node.callee);
-      const metaRequire =
-        isNode(callee) &&
-        callee.type === "MemberExpression" &&
-        isNode(callee.object) &&
-        callee.object.type === "MetaProperty" &&
-        identifierName(callee.object.meta) === "import" &&
-        propertyName(callee.property, callee.computed === true) === "require";
-      return (identifierName(callee) === "require" || metaRequire) && Array.isArray(node.arguments)
-        ? node.arguments[0]
-        : undefined;
+      if (!isNode(callee) || (identifierName(callee) !== "require" && !isMetaRequire(callee)))
+        return undefined;
+      direct.add(callee);
+      return Array.isArray(node.arguments) ? (node.arguments[0] ?? null) : null;
     }
     default:
       return undefined;
@@ -1934,10 +1979,12 @@ export function collectServiceImports(servicesDir: string): ServiceImport[] {
     const parsed = parseModule(filePath, readFileSync(filePath, "utf8"));
     if (parsed.errors.length > 0) throw new Error(`${file}: failed to parse service file`);
     const program = parsed.program;
-    walkAst(program, (node) => {
-      const source = moduleSpecifierNode(node);
+    const direct = new Set<AstNode>();
+    walkAst(program, (node, context) => {
+      const source = moduleSpecifierNode(node, context, direct);
       if (source === undefined) return;
-      const specifier = stringLiteralValue(source);
+      const literal = stringLiteralValue(source);
+      const specifier = exposesCreateRequire(node, literal) ? null : literal;
       const target = specifier === null ? null : serviceTarget(servicesDir, filePath, specifier);
       const edge = { file, specifier, fromDirectory, target };
       const module = specifier === null ? null : databaseModule(file, specifier, servicesDir);
@@ -1961,10 +2008,10 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
       ? admitted
       : { kind: "breach", message: `${file}: ${edge.database.name} is only for test fixtures` };
   }
-  if (SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS.has(fromDirectory)) return admitted;
   if (specifier === null) {
     return { kind: "breach", message: `${file}: a computed import path hides its context` };
   }
+  if (SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS.has(fromDirectory)) return admitted;
   if (file === `${EMISSION_HUB}.ts`) {
     return specifier.startsWith(".") &&
       target?.module === "events" &&
@@ -2864,6 +2911,43 @@ export const refs = [leak, x, y];`,
     expect(crossContextReport(planted).breaches).toEqual([
       "ledger/a.ts: default has no database owner",
       "ledger/b.ts: default has no database owner",
+    ]);
+  });
+
+  test("database loaders must expose a direct import path", () => {
+    const planted = plantFiles("sumdoor-boundary-loaders-", {
+      "ledger/a.ts": '(import.meta as any).require("@sumdoor/db").spaces;',
+      "ledger/b.ts": 'const req = require; req("@sumdoor/db").spaces;',
+      "ledger/c.ts": 'require.call(null, "@sumdoor/db").spaces;',
+      "ledger/d.ts":
+        'import { createRequire } from "node:module"; createRequire(import.meta.url)("@sumdoor/db").spaces;',
+      "ledger/e.ts": 'const req = import.meta.require; req("@sumdoor/db").spaces;',
+      "ledger/f.ts": 'require.apply(null, ["@sumdoor/db"]).spaces;',
+      "ledger/g.ts": 'globalThis.require("@sumdoor/db").spaces;',
+      "ledger/h.ts": 'globalThis["require"]("@sumdoor/db").spaces;',
+      "ledger/i.ts": 'const { require: r } = globalThis; r("@sumdoor/db").spaces;',
+      "ledger/j.ts":
+        'import * as m from "node:module"; m.createRequire(import.meta.url)("@sumdoor/db").spaces;',
+      "ledger/k.ts":
+        'const { createRequire: r } = require("node:module"); r(import.meta.url)("@sumdoor/db").spaces;',
+      "ledger/l.ts":
+        'import { createRequire as r } from "module"; r(import.meta.url)("@sumdoor/db").spaces;',
+      "ledger/m.ts": 'const { require: r } = import.meta; r("@sumdoor/db").spaces;',
+      "ledger/n.ts":
+        'const m = await import("module"); m.createRequire(import.meta.url)("@sumdoor/db").spaces;',
+      "ledger/o.ts": '(import.meta as any)["require"].call(null, "@sumdoor/db");',
+      "ledger/p.ts": 'import m from "module"; m.createRequire(import.meta.url)("@sumdoor/db");',
+      "ledger/ok.ts": `
+        import { isBuiltin } from "node:module";
+        (require as any)("@sumdoor/db").accounts;
+        ((import.meta as any).require)("@sumdoor/db").accounts;
+        const obj = { require: "value" }; void obj.require;`,
+    });
+    expect(crossContextReport(planted).breaches).toEqual([
+      "ledger/a.ts: Ledger imports spaces of Access",
+      ...[..."bcdefghijklmnop"].map(
+        (file) => `ledger/${file}.ts: a computed import path hides its context`,
+      ),
     ]);
   });
 
