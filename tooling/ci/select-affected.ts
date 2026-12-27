@@ -82,8 +82,10 @@ const SOURCE_EXTENSIONS = new Set([
   ".sh",
 ]);
 const CODE_ROOTS = ["apps/", "packages/", "tooling/"] as const;
+const MUTATION_GATE = "tooling/after-mutation-gate.test.ts";
 export const REPO_INVARIANT_TESTS = [
   "packages/ui/src/lib/raw-palette.test.ts",
+  MUTATION_GATE,
   "tooling/b03-preservation.test.ts",
   "tooling/boundaries.test.ts",
   "tooling/ci/deploy-filters.test.ts",
@@ -346,6 +348,13 @@ function addNonImportAffectedTests(
       if (allTestSet.has(t)) selected.add(t);
     }
     return;
+  }
+  if (
+    changedFile.startsWith("apps/api/src/trpc/routers/") &&
+    isSourceFile(changedFile) &&
+    allTestSet.has(MUTATION_GATE)
+  ) {
+    selected.add(MUTATION_GATE);
   }
   if (changedFile.startsWith("tooling/auth/fixtures/")) {
     if (allTestSet.has("tooling/auth/push-hosted-auth.test.ts")) {

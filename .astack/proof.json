@@ -1,79 +1,80 @@
 {
   "version": 1,
-  "change": "S0 Stack test ports and render diagnostics (#579)",
-  "base": "64567602c52e4849063e99f3d2d4da65b9014a4a",
+  "change": "S0 require an audit call on each path that can commit a Space mutation",
+  "base": "eef20b677997b8b483c4f4b864d5cf3057d69a25",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/ci-affected/spec-drift.json",
+      "obligation": "S553-CI",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/s0-553-after-mutation-gate/MutationAudit.cfg",
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/contract.md",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "formal/s0-579-stack-test-ports/spec-drift.json",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/s0-553-after-mutation-gate/contract.md",
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "formal/stack-encryption-key/spec-drift.json",
-      "obligation": "TEST-PORT-RESERVATIONS",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "formal/s0-553-after-mutation-gate/spec-drift.json",
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "tooling/stack/fixture.ts",
-      "obligation": "TEST-PORT-RANGE",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "tooling/after-mutation-gate.test.ts",
+      "obligation": "S553-CALL",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "TEST-PORT-RESERVATIONS",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "tooling/after-mutation-gate.ts",
+      "obligation": "S553-PATHS",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     },
     {
-      "path": "tooling/stack/down.test.ts",
-      "obligation": "RENDER-DIAGNOSTICS",
-      "modelRefs": ["BelowEphemeralRange", "OutsideReservedBlocks", "FailureSurfacesDiagnostics"]
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "S553-CI",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "S553-CI",
+      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/stack/fixture.ts",
-      "symbol": "stackRepo"
+      "path": "tooling/after-mutation-gate.ts",
+      "symbol": "inspectMutations"
     },
-    "terms": ["Stack", "Lane"],
+    "terms": ["Gate run", "Space", "Door", "Activity"],
     "invariants": [
       {
-        "name": "BelowEphemeralRange",
-        "modelRef": "BelowEphemeralRange"
+        "name": "EveryCommitAudited",
+        "modelRef": "EveryCommitAudited"
       },
       {
-        "name": "OutsideReservedBlocks",
-        "modelRef": "OutsideReservedBlocks"
-      },
-      {
-        "name": "FailureSurfacesDiagnostics",
-        "modelRef": "FailureSurfacesDiagnostics"
+        "name": "RejectionHasWitness",
+        "modelRef": "RejectionHasWitness"
       }
     ],
     "adrs": [
@@ -83,8 +84,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-579-stack-test-ports/spec-drift.json",
-      "criteria": ["TEST-PORT-RANGE", "TEST-PORT-RESERVATIONS", "RENDER-DIAGNOSTICS"]
+      "matrix": "formal/s0-553-after-mutation-gate/spec-drift.json",
+      "criteria": ["S553-SCAN", "S553-PATHS", "S553-CALL", "S553-CI"]
     }
   },
   "category": {
@@ -93,158 +94,137 @@
     },
     "objects": [
       {
-        "name": "PortBlock",
+        "name": "WorkspaceSourceFile",
         "link": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "PortBlock"
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "WorkspaceSourceFile"
         }
       },
       {
-        "name": "Ports",
+        "name": "MutationInspection",
         "link": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "blockPorts"
+          "path": "tooling/after-mutation-gate.ts",
+          "symbol": "MutationInspection"
         }
       }
     ],
     "arrows": [
       {
-        "name": "blockPorts",
-        "from": "PortBlock",
-        "to": "Ports",
+        "name": "inspectMutations",
+        "from": "WorkspaceSourceFile",
+        "to": "MutationInspection",
         "link": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "blockPorts"
+          "path": "tooling/after-mutation-gate.ts",
+          "symbol": "inspectMutations"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two enumerations are equal when they contain the same port numbers in the same order, including both ends of the block.",
+    "equality": "The same relative path and source text give the same ordered lists of checked Doors and violations.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The port enumeration defines no custom composition, functor or monad."
+        "reason": "inspectMutations defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/stack/new.test.ts"
+    "typedWitness": "tooling/after-mutation-gate.test.ts"
   },
   "abstraction": {
-    "hides": "The fixture supplies the lane arguments and the expected port map to both Stack test suites.",
+    "hides": "The gate follows local Space builders through aliases and static keys. A call to an audit helper counts only if its binding stays constant. The gate separates throws from normal returns under DS-281.",
     "callersKnow": [
-      "STACK_ARGS selects the same two blocks for the initial render, a forced render and the setup for stack:down.",
-      "A successful render with --no-start must match RENDERED on the exit code, stdout and stderr."
+      "Pass the path relative to apps/api/src and the source text as separate arguments.",
+      "Each result names the file and procedure. Violations name Space mutations with an uncovered path.",
+      "A parse error stops the gate. The unit pool runs the gate even for a router without importers."
     ],
-    "deletionTest": "Separate render arguments let the setup for stack:down keep the old base after stack:new moves to a new one.",
+    "deletionTest": "Without the gate a Space mutation can return after a write without a call to afterMutation.",
     "alternatives": [
       {
-        "name": "Keep 59920 as the Supabase base",
-        "rejectedBecause": "The default Linux ephemeral range includes that port. A listener can cause a refusal even with --force."
+        "name": "Search the source for the function name",
+        "rejectedBecause": "A string or a conditional call can contain the name without a call on every normal path."
       },
       {
-        "name": "Compare only the exit code",
-        "rejectedBecause": "Exit 2 alone does not identify which port has a listener."
+        "name": "Inspect only mounted routers",
+        "rejectedBecause": "An unmounted router can introduce an unaudited mutation before the application imports it."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/stack/fixture.ts",
-          "symbol": "STACK_ARGS"
+          "path": "tooling/after-mutation-gate.ts",
+          "symbol": "inspectMutations"
         },
-        "modelAction": "Render"
-      },
-      {
-        "concrete": {
-          "path": "tooling/stack/lanes.ts",
-          "symbol": "blockPorts"
-        },
-        "modelAction": "Render"
-      },
-      {
-        "concrete": {
-          "path": "tooling/stack/new.test.ts",
-          "symbol": "stackNew"
-        },
-        "modelAction": "CheckRender"
-      },
-      {
-        "concrete": {
-          "path": "tooling/stack/down.test.ts",
-          "symbol": "render"
-        },
-        "modelAction": "CheckRender"
+        "modelAction": "Decide"
       }
     ],
     "omitted": [
-      "The model represents stdout by a port map and stderr by the refusal reason and port. The tests compare the actual strings."
+      "The gate separates a read-only dry run at the start of a Door from the mutation paths in the model. Tests reject a write before or within the preview.",
+      "The tests cover parser errors, wrapped keys, local factories, getters, defaults, choices and assignments to names and properties.",
+      "The tests cover function scope, loop targets, local declarations and the paths of ES module and CommonJS imports.",
+      "The tests distinguish returned and awaited promises from detached calls in branches and sequences. They also cover generators and caught errors.",
+      "The file scan and unit selection tests cover unmounted routers across the JavaScript and TypeScript runtime extensions."
     ]
   },
   "model": {
-    "module": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
-    "config": "formal/s0-579-stack-test-ports/StackTestPorts.cfg",
+    "module": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
+    "config": "formal/s0-553-after-mutation-gate/MutationAudit.cfg",
     "dependencies": [],
     "bounds": [
-      "Three render callers, ten Supabase ports and four app ports. The two blocks must be disjoint. Either no port has a listener or one of the fourteen does."
+      "Two paths, three exits and four call forms per path, and an optional audit call after the branch."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "BelowEphemeralRange",
-      "OutsideReservedBlocks",
-      "FailureSurfacesDiagnostics"
-    ],
+    "invariants": ["TypeOK", "EveryCommitAudited", "RejectionHasWitness"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-579-stack-test-ports/StackTestPorts.tla",
-    "action": "CheckRender",
-    "original": "  /\\ observed' = Result(listener)",
-    "replacement": "  /\\ observed' = IF caller = \"down\" THEN [exitCode |-> Result(listener).exitCode] ELSE Result(listener)",
-    "defect": "The setup for stack:down compares only the exit code. A refusal hides both output streams and the port number.",
+    "file": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
+    "action": "Decide",
+    "original": "result \\in {\"throw\", \"recorded\"}",
+    "replacement": "result \\in {\"throw\", \"recorded\", \"missing\"}",
+    "defect": "A normal return before the call passes as if it rolled back the transaction.",
     "expect": {
       "kind": "invariant",
-      "name": "FailureSurfacesDiagnostics"
+      "name": "EveryCommitAudited"
     }
   },
   "limits": [
-    "The model uses the default Linux ephemeral range and the D63 reservations. An explicit listener can still occupy a test port.",
-    "The model covers one listener at a time. It does not start a Stack or model how Bun formats an assertion failure."
+    "The model checks a two-path decision. It abstracts parsing and the origin of each call.",
+    "The gate follows local helpers and builders with static keys. It does not infer dynamic keys, trace helpers across modules or prove the contents or delivery of events."
   ]
 }
