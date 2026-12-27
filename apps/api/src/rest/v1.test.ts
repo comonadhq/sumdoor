@@ -96,6 +96,25 @@ describe("/v1 query parameters with wrappers", () => {
   });
 });
 
+describe("/v1 numeric pipes with integer output", () => {
+  const amounts = {
+    number: z.number().pipe(z.int()),
+    coerced: z.coerce.number().pipe(z.int()),
+    preprocessed: z.preprocess(Number, z.number().pipe(z.int())),
+    wrapped: z.number().readonly().pipe(z.int().catch(0)).optional(),
+  };
+
+  for (const [name, amountMinor] of Object.entries(amounts)) {
+    const read = serveFigures(z.object({ amountMinor }));
+    test.each(["9007199254740990.6", "10.0", "0x10"])(`${name} refuses %s`, async (raw) => {
+      expect(await read(`amountMinor=${raw}`)).toMatchObject([400, { code: "BAD_REQUEST" }]);
+    });
+    test.each(["42", "-100"])(`${name} accepts %s`, async (raw) => {
+      expect(await read(`amountMinor=${raw}`)).toEqual([200, { amountMinor: Number(raw) }]);
+    });
+  }
+});
+
 describe("/v1 query parameters with transforms", () => {
   const read = serveFigures(
     z.object({

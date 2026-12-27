@@ -165,6 +165,17 @@ describe("wrapped REST inputs", () => {
     const cycle: z.ZodType = z.lazy(() => cycle);
     expect(() => objectShapeOf([cycle])).toThrow("its input is not a zod object");
   });
+
+  test("a transform on the input object keeps the original field schemas", () => {
+    const amount = z.number().pipe(z.int());
+    const input = z.object({ amounts: z.array(amount).transform((values) => values) });
+    const shape = objectShapeOf([input.transform((value) => value)]);
+    expect(shape === input).toBe(true);
+    const door = { ...doorAt("things.list"), input: shape };
+    expect(restInput(door, { ...NO_PARTS, query: { amounts: ["1", "10.0"] } })).toMatchObject({
+      ok: false,
+    });
+  });
 });
 
 describe("restInput with numbers and repeated parameters", () => {

@@ -7,10 +7,18 @@ import type { Door } from "./registry";
 
 type JsonSchema = { readonly [keyword: string]: unknown };
 
-function withoutWrappers(schema: unknown, seen = new Set<unknown>()): unknown {
-  if (seen.has(schema)) return schema;
-  seen.add(schema);
-  if (schema instanceof z.ZodPipe) return withoutWrappers(z.input(schema), seen);
+function withoutWrappers(schema: unknown, seen?: Set<unknown>): unknown {
+  if (schema instanceof z.ZodLazy) {
+    if (seen?.has(schema)) return schema;
+    return withoutWrappers(schema.unwrap(), new Set(seen).add(schema));
+  }
+  if (schema instanceof z.ZodPipe) {
+    if (schema.in instanceof z.ZodTransform) return withoutWrappers(schema.out, seen);
+    const input = withoutWrappers(schema.in, seen);
+    if (!(input instanceof z.ZodNumber) || input.isInt) return input;
+    const output = withoutWrappers(schema.out, seen);
+    return output instanceof z.ZodNumber && output.isInt ? output : input;
+  }
   if (schema instanceof z.ZodUnion) {
     const branches = schema.options.filter(
       (branch) => !(branch instanceof z.ZodNull || branch instanceof z.ZodUndefined),
@@ -25,8 +33,7 @@ function withoutWrappers(schema: unknown, seen = new Set<unknown>()): unknown {
     schema instanceof z.ZodCatch ||
     schema instanceof z.ZodReadonly ||
     schema instanceof z.ZodNonOptional ||
-    schema instanceof z.ZodExactOptional ||
-    schema instanceof z.ZodLazy
+    schema instanceof z.ZodExactOptional
   ) {
     return withoutWrappers(schema.unwrap(), seen);
   }
@@ -78,8 +85,7 @@ function decodeNumber(field: z.ZodNumber, key: string, raw: string): Decoded {
     : { ok: false, reason: `${key}: the value is not a decimal number` };
 }
 
-function decode(schema: unknown, key: string, raw: string): Decoded {
-  const field = withoutWrappers(schema);
+function decode(field: unknown, key: string, raw: string): Decoded {
   if (isJsonDocument(field)) {
     try {
       return { ok: true, value: JSON.parse(raw) };
@@ -102,9 +108,10 @@ function decodeQuery(schema: unknown, key: string, values: readonly string[]): D
       ? decode(field, key, raw)
       : { ok: false, reason: `${key}: the parameter is given more than once` };
   }
+  const element = withoutWrappers(field.element);
   const items: unknown[] = [];
   for (const raw of values) {
-    const item = decode(field.element, key, raw);
+    const item = decode(element, key, raw);
     if (!item.ok) return item;
     items.push(item.value);
   }
@@ -128,7 +135,7 @@ export function restInput(door: Door, parts: RestParts): RestInput {
   }
   const params: Record<string, unknown> = {};
   for (const [key, raw] of Object.entries(parts.params)) {
-    const decoded = decode(shape[key], key, raw);
+    const decoded = decode(withoutWrappers(shape[key]), key, raw);
     if (!decoded.ok) return decoded;
     params[key] = decoded.value;
   }
