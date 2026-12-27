@@ -1,10 +1,12 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 
+import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n";
+import * as browser from "@sumdoor/supabase/clients/browser";
 
 const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
-import { QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { createTRPCClient } from "@trpc/client";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
@@ -41,6 +43,7 @@ import {
 import type { Transaction, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
 import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
+import { TransactionFiles } from "./transaction-files";
 import { SheetSection } from "./transaction-sheet";
 import {
   type PreviewRow,
@@ -964,6 +967,66 @@ test("[control:B09-S5-COPY] the file name and action use the kind identifier", (
   expect(html).toContain('"Open invoice 2">Invoice 2');
   expect(html).toContain('"Open statement 3">Statement 3');
   expect(html).toContain('"Open file 4">File 4');
+});
+
+test("[control:B09-S5-FOCUS] the sheet refreshes a stale Attachment link when the tab regains focus", async () => {
+  const client = makeQueryClient();
+  const trpcClient = createTRPCClient<AppRouter>({ links: [] });
+  const path = "space/receipt.pdf";
+  const detail = {
+    ...transaction("t1"),
+    notes: null,
+    tags: [],
+    attachments: [{ id: "file", path, name: "receipt.pdf", kind: "receipt" as const }],
+    splits: [],
+    splitsStale: false,
+    flowTypeOverride: null,
+  };
+  const render = () =>
+    renderToStaticMarkup(
+      inCatalogue(
+        <QueryClientProvider client={client}>
+          <trpc.TRPCProvider trpcClient={trpcClient} queryClient={client}>
+            <TransactionFiles transaction={detail} />
+          </trpc.TRPCProvider>
+        </QueryClientProvider>,
+      ),
+    );
+  render();
+  const query = client.getQueryCache().find({ queryKey: ["transaction-attachment", path] });
+  if (!query) throw new Error("Missing Attachment query");
+  const observer = new QueryObserver(client, { ...query.options, queryKey: query.queryKey });
+  const original = { ...browser };
+  const createSignedUrl = mock()
+    .mockResolvedValueOnce({ data: { signedUrl: "https://example.com/first" }, error: null })
+    .mockResolvedValueOnce({ data: { signedUrl: "https://example.com/second" }, error: null });
+  await mock.module("@sumdoor/supabase/clients/browser", () => ({
+    createBrowserSupabase: () => ({ storage: { from: () => ({ createSignedUrl }) } }),
+  }));
+  client.mount();
+  try {
+    observer.subscribe(() => {});
+    await query.promise;
+    const refocus = async (minutes: number) => {
+      focusManager.setFocused(false);
+      setSystemTime(new Date(query.state.dataUpdatedAt + minutes * 60_000));
+      focusManager.setFocused(true);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      return {
+        calls: createSignedUrl.mock.calls.length,
+        href: render().match(/<a [^>]*href="([^"]+)"/)?.[1],
+      };
+    };
+    expect(await refocus(29)).toEqual({ calls: 1, href: "https://example.com/first" });
+    expect(await refocus(61)).toEqual({ calls: 2, href: "https://example.com/second" });
+  } finally {
+    observer.destroy();
+    client.unmount();
+    client.clear();
+    focusManager.setFocused(undefined);
+    setSystemTime();
+    await mock.module("@sumdoor/supabase/clients/browser", () => original);
+  }
 });
 
 test("[control:B09-S5-ROWS] the sheet shows each saved Split with its Category, amount, Flow type and note", () => {

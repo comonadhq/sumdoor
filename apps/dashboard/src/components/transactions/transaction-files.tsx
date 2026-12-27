@@ -34,7 +34,7 @@ function AttachmentLink({ file, index }: { readonly file: Attachment; readonly i
       if (error) throw error;
       return data.signedUrl;
     },
-    staleTime: "static",
+    staleTime: SIGNED_SECONDS * 500,
     refetchInterval: SIGNED_SECONDS * 500,
     retry: false,
   });
