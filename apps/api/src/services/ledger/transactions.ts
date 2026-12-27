@@ -214,7 +214,6 @@ export type TransactionsDeleted =
   | {
       readonly ok: true;
       readonly result: TransactionsDeleteResult;
-      readonly effect: string;
       readonly events: readonly DomainEvent[];
     }
   | Refused;
@@ -575,6 +574,8 @@ export async function deleteTransactions(
   db: Db,
   spaceId: string,
   input: TransactionsDeleteInput,
+  confirm: (effect: string) => void,
+  hooks: WriteHooks,
 ): Promise<TransactionsDeleted> {
   const uniqueIds = uniqueNormalizedIds(input.ids);
   const removed = await removeTransactions(db, spaceId, { ids: uniqueIds });
@@ -613,6 +614,8 @@ export async function deleteTransactions(
     });
   }
 
+  confirm(effect);
+  await triggerSnapshot(db, spaceId, hooks);
   const removedIds = removed.items.map((item) => item.transaction.id);
-  return { ok: true, result: { removedIds, count }, effect, events: removed.events };
+  return { ok: true, result: { removedIds, count }, events: removed.events };
 }

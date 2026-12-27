@@ -132,6 +132,28 @@ export const CLI_COMMANDS = [
     scope: "transactions.read",
   },
   {
+    operationId: "transactions.updateBulk",
+    command: "tx update-bulk",
+    method: "PATCH",
+    path: "/transactions/bulk",
+    scope: "transactions.write",
+  },
+  {
+    operationId: "transactions.exclude",
+    command: "tx exclude",
+    method: "POST",
+    path: "/transactions/exclude",
+    scope: "transactions.write",
+  },
+  {
+    operationId: "transactions.delete",
+    command: "tx delete",
+    method: "POST",
+    path: "/transactions/delete",
+    scope: "transactions.write",
+    confirm: true,
+  },
+  {
     operationId: "tags.list",
     command: "tags list",
     method: "GET",
