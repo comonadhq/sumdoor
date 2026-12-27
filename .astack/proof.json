@@ -1,456 +1,98 @@
 {
   "version": 1,
-  "change": "B10/S5 Category Doors, the Confirm token on four Doors, the read contracts, the coverage gate and the Flow type chip",
-  "base": "74ce266595f92d7ba2ee23ec1c75135ecebd9f85",
+  "change": "S0 move zod to @sumdoor/i18n runtime dependencies and gate production package imports",
+  "base": "fa28241d7ff6d74c4f4b05c1f3f6d1b6244ec041",
   "scope": [
     {
-      "path": "formal/b10-category-doors/*",
-      "obligation": "B10-S5-IN-USE",
+      "path": ".astack/proof.json",
+      "obligation": "S621-REAL-REPO",
       "modelRefs": [
-        "UsedCategoryStays",
-        "NoTokenForRefusedDelete",
-        "DeleteNeedsToken",
-        "EachCommitIsAudited",
-        "GlobalsKeepTheirWriters"
+        "DevOnlyRuntimeImportNeverAdmitted",
+        "UndeclaredRuntimeImportNeverAdmitted",
+        "ParseFailureNeverAdmitted",
+        "AdmittedRuntimeImportDeclared"
       ]
     },
     {
-      "path": ".astack/proof.json",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
+      "path": "formal/s0-621-runtime-deps/*",
+      "obligation": "S621-REAL-REPO",
+      "modelRefs": [
+        "DevOnlyRuntimeImportNeverAdmitted",
+        "UndeclaredRuntimeImportNeverAdmitted",
+        "ParseFailureNeverAdmitted",
+        "AdmittedRuntimeImportDeclared"
+      ]
     },
     {
-      "path": ".claude/skills/add-capability-all-doors/SKILL.md",
-      "obligation": "B10-S5-CONFIRM",
-      "modelRefs": ["DeleteNeedsToken"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/api/src/__tests__/bearer.test.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken"]
-    },
-    {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/api/confirm.test.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/api/confirm.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/api/translate.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/app.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/cors.test.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken"]
-    },
-    {
-      "path": "apps/api/src/cors.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken"]
-    },
-    {
-      "path": "apps/api/src/logger.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/mcp/confirm.test.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/mcp/guard.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/api/src/rest/router.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/rest/v1.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/category-doors.test.ts",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/category-personas.test.ts",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/category-undo.test.ts",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/events.test.ts",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/read-contracts.test.ts",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/categories.ts",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/category-row.ts",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/events.ts",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/read-contracts.ts",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatch.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "apps/api/src/trpc/context.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/categories.ts",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/design-system__dark__1440.png",
-      "obligation": "B10-S5-CHIP",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/design-system__dark__390.png",
-      "obligation": "B10-S5-CHIP",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/design-system__light__1440.png",
-      "obligation": "B10-S5-CHIP",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/design-system__light__390.png",
-      "obligation": "B10-S5-CHIP",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/dashboard/package.json",
-      "obligation": "B10-S5-CHIP",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/dashboard/src/components/categories/flow-type-chip.test.tsx",
-      "obligation": "B10-S5-CHIP",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/dashboard/src/components/categories/flow-type-chip.tsx",
-      "obligation": "B10-S5-CHIP",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/dashboard/src/components/categories/messages.ts",
-      "obligation": "B10-S5-CHIP",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "apps/dashboard/src/components/design-system/gallery-client.tsx",
-      "obligation": "B10-S5-CHIP",
-      "modelRefs": ["TypeOK"]
+      "path": "packages/i18n/package.json",
+      "obligation": "S621-REAL-REPO",
+      "modelRefs": ["DevOnlyRuntimeImportNeverAdmitted", "AdmittedRuntimeImportDeclared"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
+      "obligation": "S621-REAL-REPO",
+      "modelRefs": ["DevOnlyRuntimeImportNeverAdmitted", "AdmittedRuntimeImportDeclared"]
     },
     {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
+      "path": "tooling/runtime-deps.ts",
+      "obligation": "S621-REJECT-DEV-ONLY",
+      "modelRefs": [
+        "DevOnlyRuntimeImportNeverAdmitted",
+        "UndeclaredRuntimeImportNeverAdmitted",
+        "ParseFailureNeverAdmitted",
+        "AdmittedRuntimeImportDeclared"
+      ]
     },
     {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
+      "path": "tooling/runtime-deps.test.ts",
+      "obligation": "S621-REJECT-DEV-ONLY",
+      "modelRefs": [
+        "DevOnlyRuntimeImportNeverAdmitted",
+        "UndeclaredRuntimeImportNeverAdmitted",
+        "ParseFailureNeverAdmitted",
+        "AdmittedRuntimeImportDeclared"
+      ]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "S621-REAL-REPO",
+      "modelRefs": ["AdmittedRuntimeImportDeclared"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B10-S5-GLOBALS",
-      "modelRefs": ["GlobalsKeepTheirWriters"]
-    },
-    {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "docs/product/pending/alex-b10-s5-categories-doors.md",
-      "obligation": "B10-S5-IN-USE",
-      "modelRefs": ["UsedCategoryStays", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "formal/b05-mcp/contract.md",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "formal/b05-mcp/spec-drift.json",
-      "obligation": "B10-S5-CONFIRM-DOOR",
-      "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
-    },
-    {
-      "path": "formal/b07-derived-fingerprint/spec-drift.json",
-      "obligation": "B10-S5-GLOBALS",
-      "modelRefs": ["GlobalsKeepTheirWriters"]
-    },
-    {
-      "path": "formal/b07-invariants-seed/spec-drift.json",
-      "obligation": "B10-S5-GLOBALS",
-      "modelRefs": ["GlobalsKeepTheirWriters"]
-    },
-    {
-      "path": "formal/t27-emission-boundary/spec-drift.json",
-      "obligation": "B10-S5-GLOBALS",
-      "modelRefs": ["GlobalsKeepTheirWriters"]
-    },
-    {
-      "path": "packages/categories/map-coverage.test.ts",
-      "obligation": "B10-S5-MAP-COVERAGE",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/categories/src/index.ts",
-      "obligation": "B10-S5-MAP-COVERAGE",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/categories/turbo.json",
-      "obligation": "B10-S5-MAP-COVERAGE",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/cli/src/cli.ts",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/cli/src/http.ts",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/cli/src/output.ts",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/categories.json",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/i18n/src/catalogue.test.ts",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B10-S5-GLOBALS",
-      "modelRefs": ["GlobalsKeepTheirWriters"]
-    },
-    {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "B10-S5-AUDIT",
-      "modelRefs": ["EachCommitIsAudited"]
-    },
-    {
-      "path": "tooling/parity/doors.test.ts",
-      "obligation": "B10-S5-CONFIRM",
-      "modelRefs": ["DeleteNeedsToken"]
-    },
-    {
-      "path": "tooling/parity/doors.ts",
-      "obligation": "B10-S5-CONFIRM",
-      "modelRefs": ["DeleteNeedsToken"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B10-S5-READ-BACK",
-      "modelRefs": ["TypeOK"]
+      "obligation": "S621-REAL-REPO",
+      "modelRefs": [
+        "DevOnlyRuntimeImportNeverAdmitted",
+        "UndeclaredRuntimeImportNeverAdmitted",
+        "ParseFailureNeverAdmitted",
+        "AdmittedRuntimeImportDeclared"
+      ]
     }
   ],
   "domain": {
-    "context": "Enrichment — merchants, names, categories, rules",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/enrichment/categories.ts",
-      "symbol": "deleteCategory"
+      "path": "tooling/runtime-deps.ts",
+      "symbol": "verifyWorkspaceRuntimeDeps"
     },
-    "terms": [
-      "Category",
-      "Category mapping",
-      "Flow type",
-      "Door",
-      "Confirm token",
-      "Activity",
-      "Undo"
-    ],
+    "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "UsedCategoryStays",
-        "modelRef": "UsedCategoryStays"
+        "name": "DevOnlyRuntimeImportNeverAdmitted",
+        "modelRef": "DevOnlyRuntimeImportNeverAdmitted"
       },
       {
-        "name": "NoTokenForRefusedDelete",
-        "modelRef": "NoTokenForRefusedDelete"
+        "name": "UndeclaredRuntimeImportNeverAdmitted",
+        "modelRef": "UndeclaredRuntimeImportNeverAdmitted"
       },
       {
-        "name": "DeleteNeedsToken",
-        "modelRef": "DeleteNeedsToken"
+        "name": "ParseFailureNeverAdmitted",
+        "modelRef": "ParseFailureNeverAdmitted"
       },
       {
-        "name": "EachCommitIsAudited",
-        "modelRef": "EachCommitIsAudited"
-      },
-      {
-        "name": "GlobalsKeepTheirWriters",
-        "modelRef": "GlobalsKeepTheirWriters"
+        "name": "AdmittedRuntimeImportDeclared",
+        "modelRef": "AdmittedRuntimeImportDeclared"
       }
     ],
     "adrs": [
@@ -460,22 +102,13 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b10-category-doors/spec-drift.json",
+      "matrix": "formal/s0-621-runtime-deps/spec-drift.json",
       "criteria": [
-        "B10-S5-CONFIRM-DOOR",
-        "B10-S5-CONFIRM",
-        "B10-S5-IN-USE",
-        "B10-S5-AUDIT",
-        "B10-S5-UNDO",
-        "B10-S5-READ-BACK",
-        "B10-S5-LIST-REACH",
-        "B10-S5-ONE-400",
-        "B10-S5-ONE-403",
-        "B10-S5-MAPPING-COUNTRY",
-        "B10-S5-BY-IDS",
-        "B10-S5-MAP-COVERAGE",
-        "B10-S5-GLOBALS",
-        "B10-S5-CHIP"
+        "S621-REAL-REPO",
+        "S621-REJECT-DEV-ONLY",
+        "S621-REJECT-UNDECLARED",
+        "S621-ALLOW-NON-RUNTIME",
+        "S621-FAIL-CLOSED"
       ]
     }
   },
@@ -485,162 +118,174 @@
     },
     "objects": [
       {
-        "name": "ConfirmCall",
+        "name": "WorkspaceRuntimeInput",
         "link": {
-          "path": "apps/api/src/api/confirm.ts",
-          "symbol": "ConfirmCall"
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "WorkspaceRuntimeInput"
         }
       },
       {
-        "name": "Confirmation",
+        "name": "RuntimeDepsVerdict",
         "link": {
-          "path": "apps/api/src/api/confirm.ts",
-          "symbol": "Confirmation"
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "RuntimeDepsVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "openConfirmation",
-        "from": "ConfirmCall",
-        "to": "Confirmation",
+        "name": "verifyWorkspaceRuntimeDeps",
+        "from": "WorkspaceRuntimeInput",
+        "to": "RuntimeDepsVerdict",
         "link": {
-          "path": "apps/api/src/api/confirm.ts",
-          "symbol": "openConfirmation"
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "verifyWorkspaceRuntimeDeps"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two confirmations are equal when they refuse and admit the same calls.",
+    "equality": "Exact structural equality on RuntimeDepsVerdict and ordered RuntimeDepViolation entries.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "To open a confirmation is one pure step. It declares no custom composition, functor or monad."
+        "reason": "verifyWorkspaceRuntimeDeps declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "To open a confirmation is one pure step. It declares no custom composition, functor or monad."
+        "reason": "verifyWorkspaceRuntimeDeps declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "To open a confirmation is one pure step. It declares no custom composition, functor or monad."
+        "reason": "verifyWorkspaceRuntimeDeps declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "To open a confirmation is one pure step. It declares no custom composition, functor or monad."
+        "reason": "verifyWorkspaceRuntimeDeps declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "To open a confirmation is one pure step. It declares no custom composition, functor or monad."
+        "reason": "verifyWorkspaceRuntimeDeps declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "To open a confirmation is one pure step. It declares no custom composition, functor or monad."
+        "reason": "verifyWorkspaceRuntimeDeps declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "To open a confirmation is one pure step. It declares no custom composition, functor or monad."
+        "reason": "verifyWorkspaceRuntimeDeps declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "To open a confirmation is one pure step. It declares no custom composition, functor or monad."
+        "reason": "verifyWorkspaceRuntimeDeps declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/api/confirm.test.ts"
+    "typedWitness": "tooling/runtime-deps.test.ts"
   },
   "abstraction": {
-    "hides": "The bytes of the Confirm token, the place where each Door carries it, the savepoints, and the Postgres errors that mean a refusal.",
+    "hides": "AST parsing with oxc-parser, type-context tracking, package-name normalization, and workspace manifest reading behind verifyWorkspaceRuntimeDeps.",
     "callersKnow": [
-      "A Door with confirm calls ctx.confirmation.confirm(effect) after its write passed.",
-      "The first call rolls that write back, so a refusal of the write comes before a token.",
-      "An inverse operation returns events with a null undo, and T36 registers its handler."
+      "verifyWorkspaceRuntimeDeps admits a runtime import of an external package only when it is in dependencies or peerDependencies.",
+      "Runtime imports declared only in devDependencies fail with dev_dependency_only.",
+      "Undeclared runtime imports, including fumadocs-mdx:collections outside apps/docs, fail with undeclared_dependency.",
+      "Type-only imports, test and story files, relative paths, @/ aliases, Node/Bun built-ins, and fumadocs-mdx:collections in apps/docs are admitted.",
+      "Unparseable runtime source files fail closed with parse_error."
     ],
-    "deletionTest": "Without the middleware each Door mints and verifies its own token, and one that forgets to ask deletes at the first call.",
+    "deletionTest": "Without verifyWorkspaceRuntimeDeps a workspace can declare a runtime package in devDependencies and crash under bun install --production in Docker.",
     "alternatives": [
       {
-        "name": "Keep the token in the MCP server only",
-        "rejectedBecause": "tRPC, REST and the CLI then delete without a token. ADR 0006 D6 asks for it on each Door."
+        "name": "Fix only packages/i18n/package.json without a gate",
+        "rejectedBecause": "Another workspace could repeat the same devDependencies bug and crash production startup."
       },
       {
-        "name": "Look for the rows that use a Category before the delete",
-        "rejectedBecause": "Enrichment then reads Ledger tables, and a row can arrive between the look and the delete. The foreign keys already know."
+        "name": "Run a regex scan instead of oxc-parser AST parsing",
+        "rejectedBecause": "Regex matching misses mixed type and value specifiers, template dynamic imports, or comments and strings."
+      },
+      {
+        "name": "Allow devDependencies during Docker production install",
+        "rejectedBecause": "Shipping development tools into production images bloats containers and hides manifest errors."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/categories.ts",
-          "symbol": "deleteCategory"
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "verifyWorkspaceRuntimeDeps"
         },
-        "modelAction": "DeleteWithToken"
+        "modelAction": "AdmitSafeRuntimeImport"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/confirm.ts",
-          "symbol": "openConfirmation"
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "verifyWorkspaceRuntimeDeps"
         },
-        "modelAction": "AskForToken"
+        "modelAction": "AdmitNonRuntimeOrLocal"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/categories.ts",
-          "symbol": "undoCategoryDeleted"
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "verifyWorkspaceRuntimeDeps"
         },
-        "modelAction": "Restore"
+        "modelAction": "RejectDevOnlyImport"
       },
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "checkGlobalsWrittenByPlatformOrJobs"
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "verifyWorkspaceRuntimeDeps"
         },
-        "modelAction": "AdmitWrite"
+        "modelAction": "RejectUndeclaredImport"
+      },
+      {
+        "concrete": {
+          "path": "tooling/runtime-deps.ts",
+          "symbol": "verifyWorkspaceRuntimeDeps"
+        },
+        "modelAction": "RejectParseOrManifestFailure"
       }
     ],
     "omitted": [
-      "The signature, the expiry and the binding of a token. confirm.test.ts examines them.",
-      "The list, the names, the read contracts, the map and the chip. Their own tests examine them."
+      "The model abstracts AST extraction and manifest parsing to Boolean predicates. tooling/runtime-deps.test.ts proves the parser and filesystem scanner.",
+      "The model does not run turbo prune or bun install --production; production boot verification exercises the real pruned tree."
     ]
   },
   "model": {
-    "module": "formal/b10-category-doors/CategoryDoors.tla",
-    "config": "formal/b10-category-doors/CategoryDoors.cfg",
+    "module": "formal/s0-621-runtime-deps/RuntimeDeps.tla",
+    "config": "formal/s0-621-runtime-deps/RuntimeDeps.cfg",
     "dependencies": [],
     "bounds": [
-      "One Category, one token and at most four commits. Three writers and three sorts of row."
+      "One runtime-dependency verdict over file kind, import kind, package locality, declaration location, and parse validity."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "UsedCategoryStays",
-      "NoTokenForRefusedDelete",
-      "DeleteNeedsToken",
-      "EachCommitIsAudited",
-      "GlobalsKeepTheirWriters"
+      "DevOnlyRuntimeImportNeverAdmitted",
+      "UndeclaredRuntimeImportNeverAdmitted",
+      "ParseFailureNeverAdmitted",
+      "AdmittedRuntimeImportDeclared"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b10-category-doors/CategoryDoors.tla",
-    "action": "DeleteWithToken",
-    "original": "  /\\ ~used\n",
-    "replacement": "",
-    "defect": "A delete that ignores the rows that use the Category removes a Category which a Transaction still names.",
+    "file": "formal/s0-621-runtime-deps/RuntimeDeps.tla",
+    "action": "RejectDevOnlyImport",
+    "original": "  /\\ declaredDevOnly' = TRUE\n  /\\ admitted' = FALSE\n",
+    "replacement": "  /\\ declaredDevOnly' = TRUE\n  /\\ admitted' = TRUE\n",
+    "defect": "Admitting a runtime import whose package is only in devDependencies crashes production containers installed with --production.",
     "expect": {
       "kind": "invariant",
-      "name": "UsedCategoryStays"
+      "name": "DevOnlyRuntimeImportNeverAdmitted"
     }
   },
   "limits": [
-    "The finite model holds the token, the use, the commits, the audit rows and the writers. It runs no SQL and reads no TypeScript.",
-    "The Door tests, the service tests and boundaries.test.ts give the implementation evidence."
+    "The finite model checks the verdict invariants over Boolean flags. It does not execute TypeScript, oxc-parser, or bun install.",
+    "tooling/runtime-deps.test.ts gives the implementation evidence for real source files and planted repositories."
   ]
 }
