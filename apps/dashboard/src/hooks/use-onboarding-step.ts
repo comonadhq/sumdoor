@@ -22,6 +22,6 @@ export function useOnboardingStep(defaultStep: OnboardingStep) {
   return {
     step,
     setStep,
-    safeNext,
+    safeNext: safeNext ?? "/onboarding?step=first_data",
   };
 }

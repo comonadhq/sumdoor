@@ -266,4 +266,6 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     "categories.delete",
     { description: "Delete a Category that nothing uses", flags: [CATEGORY_ID] },
   ],
+  /* lane: C */
+  ["onboarding.get", { description: "Read onboarding progress", flags: [] }],
 ]);

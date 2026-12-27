@@ -6,6 +6,7 @@ import { accountsRouter } from "./accounts";
 import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
 import { fxRouter } from "./fx";
+import { onboardingRouter } from "./onboarding";
 import { profileRouter } from "./profile";
 import { reportsRouter } from "./reports";
 import { tagsRouter } from "./tags";
@@ -35,6 +36,8 @@ export const appRouter = router({
   fx: fxRouter,
   transactions: transactionsRouter,
   tags: tagsRouter,
+  /* lane: C */
+  onboarding: onboardingRouter,
 });
 
 export type AppRouter = typeof appRouter;

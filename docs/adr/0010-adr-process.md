@@ -633,6 +633,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `apps/dashboard/src/lib/search-params/transactions.test.ts` remains the compiled typed witness, and `formal/b09-transactions-table/spec-drift.json` links the B09/S2 controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-27, B09/S8: Onboarding progress.**
+> Source: B09/S8, #332 and `formal/b09-onboarding/contract.md`.
+> `progressOf` maps `StepFacts` to `Progress` with structural equality.
+> The typed witness in `apps/api/src/__tests__/onboarding.test.ts` covers all 16 combinations.
+> The function defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1022,6 +1028,14 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `readTransactions` and `readTransactionsSearch` correspond to `ReadList`, and preserve `NoFilterNeverPartial`, `UnknownAmountHidesBaseRate` and `MissingRateNeverReady`.
 > `TransactionsView` (with `SearchFilter` and `TableShortcutsFooter`) corresponds to `RenderSurface`, and preserves `PartialNeverNoData`.
 > `formal/b09-transactions-table/TransactionsList.tla`, `formal/b09-transactions-table/TransactionsList.cfg`, and `formal/b09-transactions-table/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-27, B09/S8: Onboarding and dismissal.**
+> Source: B09/S8, #332 and `formal/b09-onboarding/contract.md`.
+> `readOnboarding` and `progressOf` implement `Read`. The checklist and `EmptyView` use that result.
+> `dismissChecklist` implements `Dismiss`. Only the caller can change this preference.
+> `formal/b09-onboarding/Onboarding.tla` covers `RequiredOnly`, `DerivedSteps`, `CallerOnly` and `Surface`.
+> `formal/b09-onboarding/Onboarding.cfg` lists the invariants. `formal/b09-onboarding/spec-drift.json` links the tests.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.

@@ -266,7 +266,7 @@ describe("[control:B12-S4-PERSONAS] who can read a rate (REVIEW.md §2.2)", () =
         onEachDoor(refused),
       );
     }
-    expect(await doors.tools(bearer)).toEqual(["profile_get", "profile_options"]);
+    expect(await doors.tools(bearer)).toEqual(["profile_get", "profile_options", "onboarding_get"]);
   });
 
   test("DENY no bearer · 401 on tRPC, REST and MCP, and the CLI stops with the auth exit code", async () => {

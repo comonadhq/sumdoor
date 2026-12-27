@@ -5835,6 +5835,153 @@
           }
         }
       }
+    },
+    "/v1/onboarding": {
+      "get": {
+        "operationId": "onboarding.get",
+        "summary": "Read onboarding progress",
+        "x-sumdoor-scope": "profile.read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read onboarding progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "ready"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "requiredComplete": {
+                          "type": "boolean"
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "enum": ["home_country", "base_currency", "first_data", "ai_client"]
+                              },
+                              "required": {
+                                "type": "boolean"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": ["done", "todo"]
+                              }
+                            },
+                            "required": ["id", "required", "state"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "bankConnect": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "const": "ready"
+                                },
+                                "data": {
+                                  "type": "object",
+                                  "properties": {
+                                    "countries": {
+                                      "minItems": 1,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "defaultCountry": {
+                                      "type": ["string", "null"]
+                                    },
+                                    "defaultProvider": {
+                                      "type": ["string", "null"]
+                                    }
+                                  },
+                                  "required": ["countries", "defaultCountry", "defaultProvider"],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": ["state", "data"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "const": "not_enabled"
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "const": "provider_unsupported"
+                                },
+                                "detail": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["state", "reason"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "checklistDismissedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "requiredComplete",
+                        "steps",
+                        "bankConnect",
+                        "checklistDismissedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["state", "data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {

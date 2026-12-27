@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b09-onboarding/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/onboarding.test.ts",
+    "apps/dashboard/e2e/onboarding.spec.ts",
+    "apps/dashboard/src/components/empty/empty-view.test.tsx"
+  ],
+  "links": [
+    {
+      "criterion": "ONBOARDING-READ",
+      "controls": [
+        "ONBOARDING-READ",
+        "ONBOARDING-PROJECTION",
+        "ONBOARDING-DEFAULTS"
+      ]
+    },
+    {
+      "criterion": "ONBOARDING-CLIENT",
+      "controls": [
+        "ONBOARDING-CLIENT"
+      ]
+    },
+    {
+      "criterion": "ONBOARDING-DISMISS",
+      "controls": [
+        "ONBOARDING-DISMISS",
+        "ONBOARDING-PERSONAS"
+      ]
+    },
+    {
+      "criterion": "ONBOARDING-SURFACE",
+      "controls": [
+        "ONBOARDING-SURFACE",
+        "ONBOARDING-EMPTY-KEYS"
+      ]
+    }
+  ],
+  "exemptions": []
+}

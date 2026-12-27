@@ -1,80 +1,382 @@
 {
   "version": 1,
-  "change": "S0 require an audit call on each path that can commit a Space mutation",
-  "base": "eef20b677997b8b483c4f4b864d5cf3057d69a25",
+  "change": "B09/S8: Onboarding and empty states (#332)",
+  "base": "016f441f89bcf043849d4371bb20b5d0c7822458",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/__tests__/onboarding.test.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/__tests__/profile.test.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/services/access/onboarding.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/services/access/profile.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/onboarding.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/onboarding.spec.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-get_started__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-get_started__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-get_started__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-get_started__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__dark__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__dark__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__light__1440.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__light__390.png",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/e2e/sign-in.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/page.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/onboarding/page.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/add-data/registry.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/empty/empty-view.test.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/empty/empty-view.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/checklist.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/csv-availability.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/csv-option.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/optional-step.test.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/optional-step.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/render.tsx",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/onboarding/registry.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/registry.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/components/widgets/registry.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/hooks/use-onboarding-step.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/links.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "ONBOARDING-DISMISS",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/ci-affected/spec-drift.json",
-      "obligation": "S553-CI",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/s0-553-after-mutation-gate/MutationAudit.cfg",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "docs/product/pending/alex-b09-s8-onboarding-empty-states.md",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "formal/b09-onboarding/Onboarding.cfg",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/s0-553-after-mutation-gate/contract.md",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "formal/b09-onboarding/Onboarding.tla",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "formal/s0-553-after-mutation-gate/spec-drift.json",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "formal/b09-onboarding/contract.md",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "tooling/after-mutation-gate.test.ts",
-      "obligation": "S553-CALL",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "formal/b09-onboarding/spec-drift.json",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "tooling/after-mutation-gate.ts",
-      "obligation": "S553-PATHS",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "S553-CI",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "S553-CI",
-      "modelRefs": ["EveryCommitAudited", "RejectionHasWitness"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/onboarding.json",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "packages/ledger/format.test.ts",
+      "obligation": "ONBOARDING-SURFACE",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "ONBOARDING-DISMISS",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "ONBOARDING-READ",
+      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/after-mutation-gate.ts",
-      "symbol": "inspectMutations"
+      "path": "apps/api/src/services/access/onboarding.ts",
+      "symbol": "readOnboarding"
     },
-    "terms": ["Gate run", "Space", "Door", "Activity"],
+    "terms": [
+      "Space",
+      "User",
+      "Onboarding",
+      "Get started checklist",
+      "Account",
+      "AI client",
+      "Empty state",
+      "Door"
+    ],
     "invariants": [
       {
-        "name": "EveryCommitAudited",
-        "modelRef": "EveryCommitAudited"
+        "name": "RequiredOnly",
+        "modelRef": "RequiredOnly"
       },
       {
-        "name": "RejectionHasWitness",
-        "modelRef": "RejectionHasWitness"
+        "name": "DerivedSteps",
+        "modelRef": "DerivedSteps"
+      },
+      {
+        "name": "CallerOnly",
+        "modelRef": "CallerOnly"
+      },
+      {
+        "name": "Surface",
+        "modelRef": "Surface"
       }
     ],
     "adrs": [
@@ -84,8 +386,13 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-553-after-mutation-gate/spec-drift.json",
-      "criteria": ["S553-SCAN", "S553-PATHS", "S553-CALL", "S553-CI"]
+      "matrix": "formal/b09-onboarding/spec-drift.json",
+      "criteria": [
+        "ONBOARDING-READ",
+        "ONBOARDING-CLIENT",
+        "ONBOARDING-DISMISS",
+        "ONBOARDING-SURFACE"
+      ]
     }
   },
   "category": {
@@ -94,137 +401,160 @@
     },
     "objects": [
       {
-        "name": "WorkspaceSourceFile",
+        "name": "StepFacts",
         "link": {
-          "path": "tooling/runtime-deps.ts",
-          "symbol": "WorkspaceSourceFile"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "StepFacts"
         }
       },
       {
-        "name": "MutationInspection",
+        "name": "Progress",
         "link": {
-          "path": "tooling/after-mutation-gate.ts",
-          "symbol": "MutationInspection"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "Progress"
         }
       }
     ],
     "arrows": [
       {
-        "name": "inspectMutations",
-        "from": "WorkspaceSourceFile",
-        "to": "MutationInspection",
+        "name": "progressOf",
+        "from": "StepFacts",
+        "to": "Progress",
         "link": {
-          "path": "tooling/after-mutation-gate.ts",
-          "symbol": "inspectMutations"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "progressOf"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same relative path and source text give the same ordered lists of checked Doors and violations.",
+    "equality": "Equal progress has the same required completion flag and the same ordered step identifiers, requirements and states.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "inspectMutations defines no custom composition, functor or monad."
+        "reason": "The progress projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/after-mutation-gate.test.ts"
+    "typedWitness": "apps/api/src/__tests__/onboarding.test.ts"
   },
   "abstraction": {
-    "hides": "The gate follows local Space builders through aliases and static keys. A call to an audit helper counts only if its binding stays constant. The gate separates throws from normal returns under DS-281.",
+    "hides": "Access derives the four step states from the profile, the Ledger Account count and the active client predicate.",
     "callersKnow": [
-      "Pass the path relative to apps/api/src and the source text as separate arguments.",
-      "Each result names the file and procedure. Violations name Space mutations with an uncovered path.",
-      "A parse error stops the gate. The unit pool runs the gate even for a router without importers."
+      "All four Doors return the same ordered steps.",
+      "Optional steps never gate access. Only the caller can dismiss the checklist."
     ],
-    "deletionTest": "Without the gate a Space mutation can return after a write without a call to afterMutation.",
+    "deletionTest": "Without the shared projection, Home and the wizard could disagree after revocation or a first Account.",
     "alternatives": [
       {
-        "name": "Search the source for the function name",
-        "rejectedBecause": "A string or a conditional call can contain the name without a call on every normal path."
+        "name": "Persist each step",
+        "rejectedBecause": "An expired client or a revoked key would leave a stale result."
       },
       {
-        "name": "Inspect only mounted routers",
-        "rejectedBecause": "An unmounted router can introduce an unaudited mutation before the application imports it."
+        "name": "Count Transactions",
+        "rejectedBecause": "The first Account completes first data before any Transaction arrives."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/after-mutation-gate.ts",
-          "symbol": "inspectMutations"
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "progressOf"
         },
-        "modelAction": "Decide"
+        "modelAction": "Read"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "readOnboarding"
+        },
+        "modelAction": "Read"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/access/onboarding.ts",
+          "symbol": "dismissChecklist"
+        },
+        "modelAction": "Dismiss"
+      },
+      {
+        "concrete": {
+          "path": "apps/dashboard/src/components/get-started/checklist.tsx",
+          "symbol": "Checklist"
+        },
+        "modelAction": "Read"
+      },
+      {
+        "concrete": {
+          "path": "apps/dashboard/src/components/empty/empty-view.tsx",
+          "symbol": "EmptyView"
+        },
+        "modelAction": "Read"
       }
     ],
     "omitted": [
-      "The gate separates a read-only dry run at the start of a Door from the mutation paths in the model. Tests reject a write before or within the preview.",
-      "The tests cover parser errors, wrapped keys, local factories, getters, defaults, choices and assignments to names and properties.",
-      "The tests cover function scope, loop targets, local declarations and the paths of ES module and CommonJS imports.",
-      "The tests distinguish returned and awaited promises from detached calls in branches and sequences. They also cover generators and caught errors.",
-      "The file scan and unit selection tests cover unmounted routers across the JavaScript and TypeScript runtime extensions."
+      "The model represents the Account count as presence and the time of dismissal as membership of a set."
     ]
   },
   "model": {
-    "module": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
-    "config": "formal/s0-553-after-mutation-gate/MutationAudit.cfg",
+    "module": "formal/b09-onboarding/Onboarding.tla",
+    "config": "formal/b09-onboarding/Onboarding.cfg",
     "dependencies": [],
     "bounds": [
-      "Two paths, three exits and four call forms per path, and an optional audit call after the branch."
+      "Two Users, two caller kinds, four client states, eight combinations of required facts and Account presence and a repeated read."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "EveryCommitAudited", "RejectionHasWitness"],
+    "invariants": ["TypeOK", "RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-553-after-mutation-gate/MutationAudit.tla",
-    "action": "Decide",
-    "original": "result \\in {\"throw\", \"recorded\"}",
-    "replacement": "result \\in {\"throw\", \"recorded\", \"missing\"}",
-    "defect": "A normal return before the call passes as if it rolled back the transaction.",
+    "file": "formal/b09-onboarding/Onboarding.tla",
+    "action": "Dismiss",
+    "original": "  /\\ dismissed' = dismissed \\cup {caller}",
+    "replacement": "  /\\ dismissed' = Users",
+    "defect": "Dismissing one checklist hides the checklist of the other User.",
     "expect": {
       "kind": "invariant",
-      "name": "EveryCommitAudited"
+      "name": "CallerOnly"
     }
   },
   "limits": [
-    "The model checks a two-path decision. It abstracts parsing and the origin of each call.",
-    "The gate follows local helpers and builders with static keys. It does not infer dynamic keys, trace helpers across modules or prove the contents or delivery of events."
+    "The model represents one caller per run and a fixed snapshot of the facts. Tests cover key revocation and renewal between reads.",
+    "The model omits transport encoding, locale formatting and the pixels of the rendered screens."
   ]
 }

@@ -20,5 +20,17 @@ export const ADD_DATA_OPTIONS: readonly AddDataOption[] = [
   },
   /* lane: B */
   /* lane: C */
+  {
+    id: "csv_availability",
+    block: "B09",
+    title: "ledger.empty.transactions.action",
+    render: (() => {
+      let option: ReactNode;
+      return () =>
+        (option ??= import("../get-started/csv-option").then(({ CsvOption }) =>
+          createElement(CsvOption),
+        ));
+    })(),
+  },
   /* lane: spine */
 ];

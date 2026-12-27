@@ -7,7 +7,7 @@ import { z } from "zod";
 const LOCAL_API_URL = "http://localhost:3502";
 
 const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
-const API_URL =
+export const API_URL =
   configuredApiUrl === undefined || configuredApiUrl === "" ? LOCAL_API_URL : configuredApiUrl;
 
 const OPERATIONS = z.object({
