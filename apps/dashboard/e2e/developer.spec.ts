@@ -1,46 +1,12 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash } from "node:crypto";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
+import { generateTotpCode } from "@sumdoor/supabase/test/totp";
 import { z } from "zod";
 
 import { lane } from "./lane";
 import { runPsql, signInWithLink, test } from "./sign-in";
-
-const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-
-function decodeBase32(secret: string): Buffer {
-  const cleaned = secret.toUpperCase().replace(/[^A-Z2-7]/g, "");
-  let bits = 0;
-  let value = 0;
-  const bytes: number[] = [];
-  for (const ch of cleaned) {
-    const idx = BASE32_ALPHABET.indexOf(ch);
-    if (idx < 0) continue;
-    value = (value << 5) | idx;
-    bits += 5;
-    if (bits >= 8) {
-      bits -= 8;
-      bytes.push((value >>> bits) & 0xff);
-    }
-  }
-  return Buffer.from(bytes);
-}
-
-function generateTotpCode(secret: string, nowMs: number = Date.now()): string {
-  const key = decodeBase32(secret);
-  const counter = Math.floor(nowMs / 1000 / 30);
-  const buf = Buffer.alloc(8);
-  buf.writeBigUInt64BE(BigInt(counter), 0);
-  const digest = createHmac("sha1", key).update(buf).digest();
-  const offset = (digest.at(-1) ?? 0) & 0x0f;
-  const code =
-    (((digest[offset] ?? 0) & 0x7f) << 24) |
-    (((digest[offset + 1] ?? 0) & 0xff) << 16) |
-    (((digest[offset + 2] ?? 0) & 0xff) << 8) |
-    ((digest[offset + 3] ?? 0) & 0xff);
-  return String(code % 1_000_000).padStart(6, "0");
-}
 
 test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
   test("enrolls TOTP to AAL2 in-app, mints a show-once read-only key, answers /v1/profile, stores hash only, revokes to 401, and passes axe in both themes", async ({
@@ -63,7 +29,7 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
     expect(mfaDialogAxe.violations).toEqual([]);
 
     const totpSecret = await totpSecretInput.inputValue();
-    await page.locator("#developer-mfa-code").fill(generateTotpCode(totpSecret));
+    await page.locator("#developer-mfa-code").fill(generateTotpCode(totpSecret, Date.now()));
     await page.getByTestId("mfa-verify-submit").click();
 
     await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(0);
