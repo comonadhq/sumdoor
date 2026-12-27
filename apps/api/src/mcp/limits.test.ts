@@ -10,6 +10,13 @@ const EXPECTED_TRUNCATION_HINT =
 const EXPECTED_UNPAGED_TRUNCATION_HINT =
   "Result truncated to fit the MCP response limit. Narrow filters to retrieve fewer rows.";
 
+const EMPTY_PAGE_META = {
+  truncated: true,
+  hasNextPage: true,
+  returnedItems: 0,
+  hint: EXPECTED_TRUNCATION_HINT,
+};
+
 function oversizedItems() {
   return Array.from({ length: 400 }, (_, index) => ({
     id: `tx-${index}`,
@@ -57,6 +64,7 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
       summary: "y".repeat(30_000),
     });
     expect(JSON.stringify(siblingHuge).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+    expect(siblingHuge).not.toHaveProperty("nextCursor");
 
     const secondaryArrayHuge = truncateListResponse({
       items: [],
@@ -223,6 +231,64 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
 
     expect(truncated.data.items).toEqual(items.slice(0, truncated.meta.returnedItems));
     expect(JSON.stringify(truncated).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+  });
+
+  for (const nested of [false, true]) {
+    test(`truncateListResponse preserves a null nextCursor when even the empty ${nested ? "nested" : "top-level"} page is too large`, () => {
+      const summary = "s".repeat(MAX_LIST_RESPONSE_CHARS);
+      const page = { data: ["row"], nextCursor: "page-2", summary };
+      const input = nested ? { state: "ready", data: page } : page;
+      const truncated = truncateListResponse(input);
+      const empty = { data: [], nextCursor: null };
+      expect(truncated).toEqual({
+        ...(nested ? { state: "ready", data: empty } : empty),
+        meta: EMPTY_PAGE_META,
+      });
+      expect(JSON.stringify(truncated).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+      expect(page.nextCursor).toBe("page-2");
+      expect(page.data).toEqual(["row"]);
+    });
+  }
+
+  test("truncateListResponse keeps the partial state and both nextCursor keys when detail is too large", () => {
+    const input = {
+      state: "partial",
+      reason: "history_shallow",
+      detail: "d".repeat(MAX_LIST_RESPONSE_CHARS),
+      nextCursor: "page-2",
+      data: { accounts: ["row"], nextCursor: null },
+    };
+    expect(truncateListResponse(input)).toEqual({
+      state: "partial",
+      reason: "history_shallow",
+      nextCursor: null,
+      data: { accounts: [], nextCursor: null },
+      meta: EMPTY_PAGE_META,
+    });
+  });
+
+  test("truncateListResponse keeps nextCursor null even when the array key exceeds the limit", () => {
+    const key = "k".repeat(MAX_LIST_RESPONSE_CHARS);
+    const result = truncateListResponse({ [key]: ["row"], nextCursor: null });
+    expect(JSON.stringify(result).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+    expect(result).toEqual({
+      items: [],
+      nextCursor: null,
+      meta: EMPTY_PAGE_META,
+    });
+  });
+
+  test("truncateListResponse counts null in place of an empty nextCursor when fitting rows", () => {
+    const meta = { ...EMPTY_PAGE_META, returnedItems: 1 };
+    const length = JSON.stringify({ rows: [""], nextCursor: "", meta }).length;
+    const first = "x".repeat(MAX_LIST_RESPONSE_CHARS - length);
+    const page = { rows: [first, "y".repeat(500)], nextCursor: "" };
+    expect(truncateListResponse(page)).toEqual({
+      rows: [],
+      nextCursor: null,
+      meta: EMPTY_PAGE_META,
+    });
+    expect(page.nextCursor).toBe("");
   });
 
   test("truncateListResponse shortens a non-cursor list inside data without adding nextCursor", () => {
