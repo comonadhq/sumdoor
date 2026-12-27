@@ -1,4 +1,4 @@
-import { baseCurrencyRuns, spaces } from "@sumdoor/db";
+import { baseCurrencyRuns } from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
 import { type ChildOutcome, type ChildSpec, TASK_PAYLOADS } from "@sumdoor/jobs";
@@ -110,13 +110,7 @@ export async function insertInBase(
   });
 }
 
-export async function baseCurrencyOf(db: Db, spaceId: string): Promise<string | null | undefined> {
-  const [row] = await db
-    .select({ baseCurrency: spaces.baseCurrency })
-    .from(spaces)
-    .where(eq(spaces.id, spaceId));
-  return row?.baseCurrency;
-}
+export { storedBaseCurrencyCode as baseCurrencyOf } from "../../access/read-contracts";
 
 export async function storedRun(db: Db, runId: string) {
   const [row] = await db

@@ -13,6 +13,9 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { parseSync } from "oxc-parser";
 
+import dbPackage from "../packages/db/package.json";
+import { importTables } from "./stack/derive-schema";
+
 const REPO_ROOT = resolve(import.meta.dir, "..");
 const SCHEMA_DIR = join(REPO_ROOT, "packages/db/src/schema");
 const LEDGER_SRC_DIR = join(REPO_ROOT, "packages/ledger/src");
@@ -1511,6 +1514,286 @@ const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map(
   ["platform", "Platform"],
 ]);
 
+type DatabaseOwner = ServiceContext | "Connections" | "shared";
+const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
+  ["users", "Access"],
+  ["spaces", "Access"],
+  ["apiKeysInPrivate", "Access"],
+  ["oauthClientsInPrivate", "Access"],
+  ["oauthCodesInPrivate", "Access"],
+  ["oauthTokensInPrivate", "Access"],
+  ["providerCredentialsInPrivate", "Connections"],
+  ["saltedgeCustomersInPrivate", "Connections"],
+  ["categories", "Enrichment"],
+  ["categoryMappings", "Enrichment"],
+  ["accountBalancesDaily", "Ledger"],
+  ["accountIdentifiersInPrivate", "Ledger"],
+  ["accounts", "Ledger"],
+  ["attachments", "Ledger"],
+  ["baseCurrencyRuns", "Ledger"],
+  ["fxRates", "Ledger"],
+  ["importBatches", "Ledger"],
+  ["tags", "Ledger"],
+  ["transactionSplits", "Ledger"],
+  ["transactionTags", "Ledger"],
+  ["transactions", "Ledger"],
+  ["valuations", "Ledger"],
+  ["wallets", "Ledger"],
+  ["activities", "Notifications & Audit"],
+  ["accountKindLabels", "Platform"],
+  ["accountWrappers", "Platform"],
+  ["countries", "Platform"],
+  ["countryProfiles", "Platform"],
+  ["platformAdminInPrivate", "Platform"],
+  ["platformAuditInPrivate", "Platform"],
+  ["platformSettingsInPrivate", "Platform"],
+  ["taxRules", "Platform"],
+  ["currencies", "shared"],
+]);
+
+const QUERY_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
+  ["queries/db", "shared"],
+  ["queries/accounts", "Ledger"],
+  ["queries/attachments", "Ledger"],
+  ["queries/balances", "Ledger"],
+  ["queries/base_currency_runs", "Ledger"],
+  ["queries/base_currency_snapshots", "Ledger"],
+  ["queries/events", "Ledger"],
+  ["queries/fx_rates", "Ledger"],
+  ["queries/fx_snapshots", "Ledger"],
+  ["queries/import-batches", "Ledger"],
+  ["queries/space_base_currency", "Ledger"],
+  ["queries/splits", "Ledger"],
+  ["queries/tags", "Ledger"],
+  ["queries/transactions", "Ledger"],
+  ["queries/valuations", "Ledger"],
+  ["queries/wallets", "Ledger"],
+]);
+
+const DB_SRC_DIR = dirname(SCHEMA_DIR);
+const SHARED_MODULES = new Set(["client", "retry", "types", "vocabularies"]);
+const sourceStem = (path: string) => path.replace(/\.(?:[mc]?[jt]s|[jt]sx)$/, "");
+
+function databaseInventory(root: string) {
+  const unmapped: string[] = [];
+  const tables = new Map<string, string[]>();
+  const queries = new Set<string>();
+  const shared = new Set<string>();
+  for (const path of collectSourceFiles(root, { includeTests: false })) {
+    const module = sourceStem(relative(root, path));
+    const leaf = module.replace(/\/index$/, "");
+    if (module.startsWith("test/") || module === "supabase-ca") continue;
+    const parsed = parseModule(path, readFileSync(path, "utf8"));
+    if (parsed.errors.length > 0) throw new Error(`${path}: failed to parse database module`);
+    const exports = parsed.module.staticExports.flatMap((declaration) => declaration.entries);
+    if (module.startsWith("queries/")) {
+      queries.add(module);
+      const owner = QUERY_OWNERS.get(module);
+      if (!owner) unmapped.push(module);
+      if (owner !== "shared") continue;
+      for (const entry of exports) {
+        if (!entry.isType || entry.exportName.name !== "Db") {
+          unmapped.push(`${module}: ${entry.exportName.name ?? "*"}`);
+        }
+      }
+    } else if (module === "index" || module === "schema/index") {
+      for (const entry of exports) {
+        const source = entry.moduleRequest?.value.replace(/^\.\//, "");
+        if (
+          source &&
+          entry.importName.kind === "AllButDefault" &&
+          (module === "schema/index"
+            ? !source.includes("/")
+            : source === "schema" || SHARED_MODULES.has(source))
+        )
+          continue;
+        unmapped.push(`${module}: ${entry.exportName.name ?? "*"}`);
+      }
+    } else if (module.startsWith("schema/")) {
+      const names: string[] = [];
+      for (const entry of exports) {
+        const name = entry.exportName.name ?? "*";
+        if (module === "schema/private" && name === "privateSchema") continue;
+        if (!TABLE_OWNERS.has(name)) unmapped.push(`${module}: ${name}`);
+        names.push(name);
+      }
+      tables.set(module, names);
+    } else if (SHARED_MODULES.has(leaf)) {
+      for (const entry of exports) {
+        if (entry.exportName.name) shared.add(entry.exportName.name);
+      }
+    } else if (!module.startsWith("types/")) {
+      unmapped.push(module);
+    }
+  }
+  return { tables, queries, shared, unmapped };
+}
+
+const DATABASE = databaseInventory(DB_SRC_DIR);
+
+function databaseModule(file: string, specifier: string): string | null {
+  let path: string;
+  if (specifier === dbPackage.name) return "";
+  if (specifier.startsWith(`${dbPackage.name}/`)) {
+    path = specifier.slice(dbPackage.name.length + 1);
+  } else if (specifier.startsWith(".") || isAbsolute(specifier)) {
+    path = relative(dirname(DB_SRC_DIR), resolve(SERVICES_DIR, dirname(file), specifier));
+    if (path.startsWith("..")) return null;
+  } else return null;
+  return sourceStem(join(path || "index"))
+    .replace(/^src(?:\/|$)/, "")
+    .replace(/(?:^|\/)index$/, "");
+}
+
+function namespaceMembers(program: unknown, origin: AstNode): (string | null)[] {
+  const parents = new Map<AstNode, AstNode>();
+  const references = new Map<string, AstNode[]>();
+  const bindings = new Map<AstNode, Set<string>>();
+  walkAst(program, (node, context) => {
+    const { parent, parentKey, inBindingPattern } = context;
+    if (!parent) return;
+    parents.set(node, parent);
+    if (node.type !== "Identifier" || typeof node.name !== "string") return;
+    if (parent.type === "Property" && parentKey === "key" && !parent.computed) return;
+    if (parent.type === "AssignmentExpression" && parentKey === "left") return;
+    if (
+      (inBindingPattern && !context.inTypeContext) ||
+      parent.type === "ImportNamespaceSpecifier" ||
+      (parent.type === "TSImportEqualsDeclaration" && parentKey === "id")
+    ) {
+      let scope: AstNode | undefined = parent;
+      while (
+        scope &&
+        scope.type !== "Program" &&
+        scope.type !== "BlockStatement" &&
+        !Array.isArray(scope.params)
+      )
+        scope = parents.get(scope);
+      if (scope) {
+        const names = bindings.get(scope) ?? new Set<string>();
+        bindings.set(scope, names.add(node.name));
+      }
+    } else if (
+      isValueIdentifierReference(context) ||
+      (parent.type === "TSQualifiedName" && parentKey === "left") ||
+      (parent.type === "TSTypeQuery" && parentKey === "exprName") ||
+      (parent.type === "ExportSpecifier" && parentKey === "local")
+    ) {
+      const uses = references.get(node.name) ?? [];
+      uses.push(node);
+      references.set(node.name, uses);
+    }
+  });
+
+  function scopeOf(node: AstNode, name: string) {
+    for (let at = parents.get(node); at; at = parents.get(at)) {
+      if (bindings.get(at)?.has(name)) return at;
+    }
+  }
+
+  const seen = new Set<AstNode>();
+  function follow(binding: AstNode): (string | null)[] {
+    if (seen.has(binding)) return [];
+    seen.add(binding);
+    if (binding.type === "ObjectPattern" && Array.isArray(binding.properties)) {
+      return binding.properties.map((prop) =>
+        isNode(prop) ? propertyName(prop.key, prop.computed === true) : null,
+      );
+    }
+    const name = identifierName(binding);
+    if (name === null) return [null];
+    const scope = scopeOf(binding, name);
+    return (references.get(name) ?? []).flatMap((use) =>
+      scopeOf(use, name) === scope ? inspect(use) : [],
+    );
+  }
+
+  function inspect(node: AstNode): (string | null)[] {
+    const parent = parents.get(node);
+    if (!parent) return [null];
+    if (parent.type === "AwaitExpression" || unwrapExpression(parent) !== parent)
+      return inspect(parent);
+    if (parent.type === "MemberExpression" && parent.object === node) {
+      const key = propertyName(parent.property, parent.computed === true);
+      if (key === "then" && node.type === "ImportExpression") {
+        const call = parents.get(parent);
+        const callback =
+          call?.type === "CallExpression" && Array.isArray(call.arguments)
+            ? call.arguments[0]
+            : null;
+        const parameter =
+          isNode(callback) && Array.isArray(callback.params) ? callback.params[0] : null;
+        return isNode(parameter) ? follow(parameter) : [null];
+      }
+      return [key];
+    }
+    if (parent.type === "TSQualifiedName" && parent.left === node)
+      return [identifierName(parent.right)];
+    if (parent.type === "TSImportEqualsDeclaration" && isNode(parent.id)) return follow(parent.id);
+    if (parent.type === "VariableDeclarator" && parent.init === node && isNode(parent.id)) {
+      const declaration = parents.get(parent);
+      if (
+        declaration &&
+        parents.get(declaration)?.type === "ExportNamedDeclaration" &&
+        identifierName(parent.id)
+      )
+        return [null];
+      return follow(parent.id);
+    }
+    if (parent.type === "AssignmentExpression" && parent.right === node && isNode(parent.left))
+      return follow(parent.left);
+    return [null];
+  }
+
+  if (origin.type === "ImportNamespaceSpecifier" && isNode(origin.local))
+    return follow(origin.local);
+  return inspect(origin);
+}
+
+function importedMembers(program: unknown, node: AstNode): (string | null)[] {
+  if (node.type === "ImportDeclaration" || node.type === "ExportNamedDeclaration") {
+    if (!Array.isArray(node.specifiers)) return [null];
+    return node.specifiers
+      .filter(isNode)
+      .flatMap((spec) =>
+        spec.type === "ImportNamespaceSpecifier"
+          ? namespaceMembers(program, spec)
+          : [propertyName(spec.imported ?? spec.local, false)],
+      );
+  }
+  if (node.type === "TSImportType") {
+    let name = node.qualifier;
+    while (isNode(name) && name.type === "TSQualifiedName") name = name.left;
+    return [identifierName(name)];
+  }
+  if (node.type === "ExportAllDeclaration") return [null];
+  return namespaceMembers(program, node);
+}
+
+interface DatabaseTarget {
+  readonly name: string | null;
+  readonly owner: DatabaseOwner | undefined;
+}
+
+function databaseTargets(program: unknown, node: AstNode, module: string): DatabaseTarget[] {
+  if (module.startsWith("queries/")) return [{ name: module, owner: QUERY_OWNERS.get(module) }];
+  if (
+    SHARED_MODULES.has(module) ||
+    module === "supabase-ca" ||
+    module.startsWith("types/") ||
+    module.startsWith("test/")
+  )
+    return [];
+  const leaf = DATABASE.tables.get(module);
+  if (module !== "" && module !== "schema" && !leaf) return [{ name: module, owner: undefined }];
+  const members = importedMembers(program, node);
+  const names = leaf && (members.length === 0 || members.includes(null)) ? leaf : members;
+  return names.flatMap((name) => {
+    if (name && !TABLE_OWNERS.has(name) && module === "" && DATABASE.shared.has(name)) return [];
+    return [{ name, owner: name === null ? undefined : TABLE_OWNERS.get(name) }];
+  });
+}
+
 // Source: ADR 0005 D1, the job dispatcher.
 const SERVICE_DIRECTORIES_OUTSIDE_CONTEXTS: ReadonlySet<string> = new Set(["jobs"]);
 const SERVICE_CONTRACT_MODULES: ReadonlySet<string> = new Set(["read-contracts", "events"]);
@@ -1521,6 +1804,7 @@ export type ServiceImport = {
   readonly file: string;
   readonly specifier: string | null;
   readonly fromDirectory: string;
+  readonly database?: DatabaseTarget;
   readonly target: { readonly directory: string; readonly module: string } | null;
 };
 
@@ -1539,10 +1823,19 @@ function moduleSpecifierNode(node: AstNode): unknown {
       return node.source;
     case "TSExternalModuleReference":
       return node.expression;
-    case "CallExpression":
-      return identifierName(node.callee) === "require" && Array.isArray(node.arguments)
+    case "CallExpression": {
+      const callee = unwrapExpression(node.callee);
+      const metaRequire =
+        isNode(callee) &&
+        callee.type === "MemberExpression" &&
+        isNode(callee.object) &&
+        callee.object.type === "MetaProperty" &&
+        identifierName(callee.object.meta) === "import" &&
+        propertyName(callee.property, callee.computed === true) === "require";
+      return (identifierName(callee) === "require" || metaRequire) && Array.isArray(node.arguments)
         ? node.arguments[0]
         : undefined;
+    }
     default:
       return undefined;
   }
@@ -1557,7 +1850,7 @@ function serviceTarget(
     ? relative(servicesDir, resolve(dirname(filePath), specifier))
     : (/(?:^|\/)services\/(.+)$/.exec(specifier)?.[1] ?? "..");
   if (path === "" || path.startsWith("..")) return null;
-  const [directory = "", ...rest] = path.replace(/\.(?:[mc]?[jt]s|[jt]sx)$/, "").split("/");
+  const [directory = "", ...rest] = sourceStem(path).split("/");
   return { directory, module: rest.join("/") };
 }
 
@@ -1568,12 +1861,21 @@ export function collectServiceImports(servicesDir: string): ServiceImport[] {
     const [fromDirectory = ""] = file.split("/");
     const parsed = parseModule(filePath, readFileSync(filePath, "utf8"));
     if (parsed.errors.length > 0) throw new Error(`${file}: failed to parse service file`);
-    walkAst(parsed.program, (node) => {
+    const program = parsed.program;
+    walkAst(program, (node) => {
       const source = moduleSpecifierNode(node);
       if (source === undefined) return;
       const specifier = stringLiteralValue(source);
       const target = specifier === null ? null : serviceTarget(servicesDir, filePath, specifier);
-      imports.push({ file, specifier, fromDirectory, target });
+      const edge = { file, specifier, fromDirectory, target };
+      const module = specifier === null ? null : databaseModule(file, specifier);
+      if (module === null || file === `${EMISSION_HUB}.ts`) {
+        imports.push(edge);
+        return;
+      }
+      for (const database of databaseTargets(program, node, module)) {
+        imports.push({ ...edge, database });
+      }
     });
   }
   return imports;
@@ -1596,6 +1898,16 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
           message: `${file}: "${specifier}" is not the events.ts of a mapped context`,
         };
   }
+  const from = SERVICE_DIRECTORY_CONTEXTS.get(fromDirectory);
+  if (edge.database) {
+    const { name, owner } = edge.database;
+    if (!from)
+      return { kind: "breach", message: `${file}: services/${fromDirectory} names no context` };
+    if (!name) return { kind: "breach", message: `${file}: ${specifier} hides a database export` };
+    if (!owner) return { kind: "breach", message: `${file}: ${name} has no database owner` };
+    if (owner === "shared" || owner === from) return admitted;
+    return { kind: "breach", message: `${file}: ${from} imports ${name} of ${owner}` };
+  }
   if (target === null && specifier.startsWith("@sumdoor/api/")) {
     return {
       kind: "breach",
@@ -1609,7 +1921,6 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
   ) {
     return admitted;
   }
-  const from = SERVICE_DIRECTORY_CONTEXTS.get(fromDirectory);
   if (from !== undefined && target.directory === EMISSION_HUB && target.module === "") {
     return { kind: "admitted", crossing: `${file} -> ${EMISSION_HUB}` };
   }
@@ -2264,6 +2575,155 @@ export const refs = [leak, x, y];`,
 
     const resolved = Bun.resolveSync("@sumdoor/ledger/fingerprint", API_SRC_DIR);
     expect(resolved).toBe(join(LEDGER_SRC_DIR, "fingerprint.ts"));
+  });
+
+  test("[control:S551-OWNERS] every schema export and query module has an owner, even without a caller", async () => {
+    expect(DATABASE.unmapped).toEqual([]);
+    expect(DATABASE.queries).toEqual(new Set(QUERY_OWNERS.keys()));
+    const exported = await importTables(join(DB_SRC_DIR, "index.ts"));
+    expect(new Set(exported.keys())).toEqual(new Set(TABLE_OWNERS.keys()));
+    for (const [key, path] of Object.entries(dbPackage.exports)) {
+      const specifier = key.replace(/^\./, dbPackage.name);
+      expect(databaseModule("", specifier)).toBe(
+        databaseModule("", resolve(DB_SRC_DIR, "..", path)),
+      );
+    }
+    const root = plantFiles("sumdoor-boundary-new-db-", {
+      "schema/future.ts": 'export const newTable = pgTable("new_table", {});',
+      "schema/index.ts": 'export * from "./future";',
+      "queries/nested/future.ts": "export function readFuture() {}",
+      "queries/db.ts": "export type Db = object; export const hidden = () => 1;",
+      "index.ts": 'export { newTable as hidden } from "./schema";',
+    });
+    expect(databaseInventory(root).unmapped).toEqual([
+      "index: hidden",
+      "queries/db: hidden",
+      "queries/nested/future",
+      "schema/future: newTable",
+    ]);
+  });
+
+  test("[control:S551-TABLES] a table keeps its owner across imports, aliases, exports and type queries", () => {
+    const planted = plantFiles("sumdoor-boundary-tables-", {
+      "ledger/a.ts": 'import { spaces as local, type users } from "@sumdoor/db";',
+      "ledger/b.ts": 'export { categories as local } from "@sumdoor/db/schema/categories";',
+      "ledger/c.ts":
+        'import type { activities } from "../../../../../packages/db/src/schema/activities.js"; type Row = typeof activities.$inferSelect;',
+      "ledger/d.ts": 'type Row = typeof import("@sumdoor/db/schema").spaces.$inferSelect;',
+      "ledger/e.ts": 'import { accountKindLabels, countries } from "@sumdoor/db/schema";',
+      "ledger/f.ts": 'export * from "@sumdoor/db/schema/spaces";',
+      "ledger/g.ts": 'import { providerCredentialsInPrivate } from "@sumdoor/db/schema/private";',
+      "ledger/h.ts": 'import { categoryMappings } from "@sumdoor/db";',
+      "insights/i.ts": 'import { fxRates } from "@sumdoor/db";',
+    });
+    expect(crossContextReport(planted).breaches).toEqual([
+      "insights/i.ts: Insights imports fxRates of Ledger",
+      "ledger/a.ts: Ledger imports spaces of Access",
+      "ledger/a.ts: Ledger imports users of Access",
+      "ledger/b.ts: Ledger imports categories of Enrichment",
+      "ledger/c.ts: Ledger imports activities of Notifications & Audit",
+      "ledger/d.ts: Ledger imports spaces of Access",
+      "ledger/e.ts: Ledger imports accountKindLabels of Platform",
+      "ledger/e.ts: Ledger imports countries of Platform",
+      "ledger/f.ts: Ledger imports spaces of Access",
+      "ledger/g.ts: Ledger imports providerCredentialsInPrivate of Connections",
+      "ledger/h.ts: Ledger imports categoryMappings of Enrichment",
+    ]);
+  });
+
+  test("[control:S551-QUERIES] query modules keep their owner through every loader and the file path", () => {
+    const planted = plantFiles("sumdoor-boundary-queries-", {
+      "access/a.ts": 'import { listAccounts as list } from "@sumdoor/db/queries/accounts";',
+      "access/b.ts": 'export * from "@sumdoor/db/queries/transactions";',
+      "access/c.ts": 'const q = require("@sumdoor/db/queries/space_base_currency");',
+      "access/d.ts":
+        'const q = import("../../../../../packages/db/src/queries/import-batches.ts");',
+      "access/e.ts": 'import type { AccountRow } from "@sumdoor/db/queries/accounts";',
+      "access/f.ts": 'import q = require("@sumdoor/db/queries/fx_rates");',
+      "access/g.ts": 'import "@sumdoor/db/queries/future";',
+    });
+    expect(crossContextReport(planted).breaches).toEqual([
+      "access/a.ts: Access imports queries/accounts of Ledger",
+      "access/b.ts: Access imports queries/transactions of Ledger",
+      "access/c.ts: Access imports queries/space_base_currency of Ledger",
+      "access/d.ts: Access imports queries/import-batches of Ledger",
+      "access/e.ts: Access imports queries/accounts of Ledger",
+      "access/f.ts: Access imports queries/fx_rates of Ledger",
+      "access/g.ts: queries/future has no database owner",
+    ]);
+  });
+
+  test("[control:S551-NAMESPACES] the gate follows namespace aliases, keys and destructuring and refuses hidden names", () => {
+    const planted = plantFiles("sumdoor-boundary-namespaces-", {
+      "ledger/a.ts":
+        'import * as db from "@sumdoor/db"; const other = db; const { spaces: local } = other;',
+      "ledger/b.ts": 'const { users: local } = await import("@sumdoor/db/schema");',
+      "ledger/c.ts": 'const schema = require("@sumdoor/db"); const a = schema["spaces"];',
+      "ledger/d.ts": 'const user = (await import("@sumdoor/db")).users;',
+      "ledger/e.ts": 'import * as db from "@sumdoor/db"; const a = db.spaces.id;',
+      "ledger/f.ts": 'import db = require("@sumdoor/db"); let a; ({ users: a } = db);',
+      "ledger/g.ts":
+        'import type * as db from "@sumdoor/db"; type Row = typeof db.spaces.$inferSelect;',
+      "ledger/h.ts": 'import * as db from "@sumdoor/db"; const value = db[key];',
+      "ledger/i.ts": 'export * from "@sumdoor/db/schema";',
+      "ledger/j.ts": 'const { ...all } = require("@sumdoor/db");',
+      "ledger/k.ts": 'import * as db from "@sumdoor/db"; export const leak = () => db;',
+      "ledger/l.ts": 'export const leak = require("@sumdoor/db");',
+      "ledger/m.ts": 'import * as db from "@sumdoor/db"; type Row = (typeof db)["spaces"];',
+      "ledger/n.ts": 'const a = import.meta.require("@sumdoor/db").spaces;',
+      "ledger/o.ts": 'const db = await import("@sumdoor/db"); let alias; alias = db; alias.users;',
+      "ledger/p.ts": 'import("@sumdoor/db").then(({ spaces: local }) => local);',
+    });
+    expect(crossContextReport(planted).breaches).toEqual([
+      "ledger/a.ts: Ledger imports spaces of Access",
+      "ledger/b.ts: Ledger imports users of Access",
+      "ledger/c.ts: Ledger imports spaces of Access",
+      "ledger/d.ts: Ledger imports users of Access",
+      "ledger/e.ts: Ledger imports spaces of Access",
+      "ledger/f.ts: Ledger imports users of Access",
+      "ledger/g.ts: Ledger imports spaces of Access",
+      "ledger/h.ts: @sumdoor/db hides a database export",
+      "ledger/i.ts: @sumdoor/db/schema hides a database export",
+      "ledger/j.ts: @sumdoor/db hides a database export",
+      "ledger/k.ts: @sumdoor/db hides a database export",
+      "ledger/l.ts: @sumdoor/db hides a database export",
+      "ledger/m.ts: @sumdoor/db hides a database export",
+      "ledger/n.ts: Ledger imports spaces of Access",
+      "ledger/o.ts: Ledger imports users of Access",
+      "ledger/p.ts: Ledger imports spaces of Access",
+    ]);
+  });
+
+  test("[control:S551-ADMIT] the owner, shared currency reads, the query handle and published contracts pass", () => {
+    const planted = plantFiles("sumdoor-boundary-owner-", {
+      "ledger/a.ts": `import * as db from "@sumdoor/db";
+        import { listAccounts } from "@sumdoor/db/queries/accounts";
+        import type { Db } from "@sumdoor/db/queries/db";
+        import { spaceOwnerId } from "../access/read-contracts";
+        const alias = db; const { currencies, accounts: a } = alias;
+        const list = (await import("@sumdoor/db/schema")).transactions;
+        const query = import("@sumdoor/db").then(schema => schema.accounts);
+        function local(db: { spaces: string }) { return db.spaces; }`,
+      "fx/b.ts": 'export { fxRatesOn } from "@sumdoor/db/queries/fx_rates";',
+      "access/read-contracts.ts": 'import { spaces, users, type Database } from "@sumdoor/db";',
+      "notifications/c.ts": 'const { activities } = require("@sumdoor/db/schema");',
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: ["ledger/a.ts -> access/read-contracts"],
+      breaches: [],
+    });
+  });
+
+  test("[control:S551-CONTRACTS] Notifications reads Access and Access reads Platform through published contracts", () => {
+    const report = crossContextReport(SERVICES_DIR);
+    expect(report.breaches).toEqual([]);
+    expect(report.crossings).toEqual(
+      expect.arrayContaining([
+        "notifications/events.ts -> access/read-contracts",
+        "access/oauth.ts -> platform/read-contracts",
+        "access/profile.ts -> platform/read-contracts",
+      ]),
+    );
   });
 
   test("[control:B07-S8-CROSS-CONTEXT-TREE] cross-context-via-contracts-only is green on apps/api/src/services, and sees Ledger import the events of Notifications & Audit", () => {

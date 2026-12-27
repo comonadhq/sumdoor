@@ -109,11 +109,29 @@ The privacy sweep (`access.privacy_sweep` → `access.retention_apply {table}`, 
 | `routers-are-thin` | a router file imports only zod, the registry meta helpers and its own context's service; no SQL, no business logic | import graph + line-count heuristic | pending → B05 |
 | `descriptors-from-registry-only` | `packages/mcp` and `packages/cli` consume the registry's emitted JSON; no hand-written tool or command definitions | import graph + snapshot | pending → B05 |
 | `private-schema-only-privileged` | `private.*` is reached only from `privilegedProcedure` / `superAdminProcedure` services and SECURITY DEFINER functions; `sumdoor_jobs` never selects it directly | grep + pgTAP grants (B02) | pending → B05 |
-| `cross-context-via-contracts-only` | `services/<a>` imports `services/<b>` only through `services/<b>/read-contracts.ts` or `services/<b>/events.ts`; never its queries or tables. `services/emission.ts` is the central event-registration hub: it imports only the `events.ts` of a mapped context, never a `read-contracts.ts`, a service file or a file outside `services`, and each mapped context can import it (DS-284, DS-206) | import graph of `apps/api/src/services/**`: it checks service imports, and it does not check imports of `@sumdoor/db` tables or queries yet ([#551](https://github.com/comonadhq/sumdoor/issues/551)) | active · B07 |
+| `cross-context-via-contracts-only` | A service can import another context only through its `read-contracts.ts` or `events.ts`. This rule covers service modules, database tables and query modules. Each context can import `services/emission.ts`. That file can import only the `events.ts` of a mapped context (DS-284, DS-206). | The gate checks imports in `apps/api/src/services/**` against the owners of the service directories and database exports. See the scope below. | active · B07 |
 | `money-through-minor-units` | no `numeric(10,2)`, `parseFloat` or `Number(amount)` on money columns; `minorUnits()` is the only mapping | grep over `packages/db/src/schema` + schema-drift | active · B07 |
 | `events-are-catalogued` | every `emit('<x>.<y>')` string has a row in [`events.md`](./events.md) and an activity type in `vocabularies.ts` | `docs:check` | active · B07 |
 | `globals-written-by-platform-or-jobs` | writes to `merchants*`, `institutions`, `provider_routes`, `securities` and `security_prices` where `space_id is null`, `cost_basis_rules`, `price_sources`, `fx_rates`, `currencies`, `countries`, `country_profiles`, `account_kind_labels`, `account_wrappers`, `tax_rules`, `credit_market_rules`, `student_loan_plans`, `import_presets`, global `categories` and `category_mappings` live only in `services/platform/**` or a job body (`model.md` R8) | grep over the TypeScript under `apps/*/src` and `packages/*/src`, tests left out; a job body is a file under `services/<context>/jobs/`, and it writes only the globals `fx_rates`, `institutions` and `security_prices` (ADR 0005 D3); any other write to a table that also holds Space rows must name the Space (DS-251) | active · B10 |
 | `pure-packages-have-no-io` | `packages/{ledger,finance-math,recurring,matching,merchants,geo}` never import `@sumdoor/db` clients, `@sumdoor/supabase`, `fetch` wrappers or Provider SDKs | import graph | active for `packages/ledger` · B07; pending → B22b, B20, B21, B18, B28 |
+
+### Scope of the import rule
+
+The gate examines services, job bodies and test helpers. It skips test files and the dispatcher in `services/jobs` (ADR 0005 D1).
+
+The rule covers imports of types and values, exports from another module, `require` and dynamic imports.
+The gate follows aliases, as in `const { spaces: local } = db`. A computed path or a namespace that hides the export fails the check.
+The gate checks imports from `@sumdoor/db`, its subpaths and relative paths into `packages/db`. It does not parse SQL.
+
+Each table in `packages/db/src/schema` and each module in `packages/db/src/queries` needs an owner in `tooling/boundaries.test.ts`.
+Each query export has the owner of its module. Ledger owns the queries in `space_base_currency` for the switch in §1 (B12).
+
+All contexts can use the `Db` type in `queries/db` and read `currencies` (§2).
+A global table still needs a read contract for other contexts unless §2 lists its reads.
+Platform supplies country codes and market data. Enrichment supplies Categories and mappings. Other contexts must ask Ledger for FX rates.
+
+Notifications reads the Space owner through `spaceOwnerId` in Access. Access reads the OAuth audit record through `hasClientAuthorisation` in Platform.
+Both contracts use the transaction and role of the caller.
 
 ## 6. Lane reservations (D39, D63)
 

@@ -14,7 +14,7 @@ import {
 } from "../../__tests__/harness";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../../api/roles";
-import { baseCurrency, homeCountry, timeZone } from "./read-contracts";
+import { baseCurrency, homeCountry, spaceOwnerId, timeZone } from "./read-contracts";
 
 class RolledBack extends Error {}
 
@@ -117,4 +117,13 @@ describe("homeCountry", () => {
       await asUser(newcomer, (db) => homeCountry(db, owner.spaceId)),
     ]).toEqual(["GB", "GB", null, null]);
   });
+});
+
+test("[control:S551-OWNER-RLS] the caller can read the owner of a visible Space only", async () => {
+  expect([
+    await asUser(traveller, (db) => spaceOwnerId(db, traveller.spaceId)),
+    await asUser(owner, (db) => spaceOwnerId(db, traveller.spaceId)),
+    await asService(database, "read only", (db) => spaceOwnerId(db, traveller.spaceId)),
+    await asService(database, "read only", (db) => spaceOwnerId(db, crypto.randomUUID())),
+  ]).toEqual([traveller.userId, null, traveller.userId, null]);
 });

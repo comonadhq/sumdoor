@@ -1,382 +1,213 @@
 {
   "version": 1,
-  "change": "B09/S8: Onboarding and empty states (#332)",
-  "base": "016f441f89bcf043849d4371bb20b5d0c7822458",
+  "change": "S0 enforce the owners of tables and queries in API services (#551)",
+  "base": "ead24d8486d78042c2608232df7570dc9f2b1648",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/api/src/__tests__/onboarding.test.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/api/src/__tests__/profile.test.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/api/src/services/access/onboarding.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/access/oauth.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
       "path": "apps/api/src/services/access/profile.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/access/read-contracts.test.ts",
+      "obligation": "S551-SPACE",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "S551-SPACE",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/api/src/trpc/routers/onboarding.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/enrichment/categories.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/onboarding.spec.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "S551-SPACE",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-get_started__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-get_started__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-get_started__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-get_started__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-first_data__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-no_data__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__dark__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__dark__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__light__1440.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-none_yet__light__390.png",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/e2e/sign-in.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/page.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/onboarding/page.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/add-data/registry.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/empty/empty-view.test.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/empty/empty-view.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/checklist.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/csv-availability.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/csv-option.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/optional-step.test.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/optional-step.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/render.tsx",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/onboarding/registry.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/registry.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/components/widgets/registry.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/hooks/use-onboarding-step.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "apps/dashboard/src/trpc/links.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "ONBOARDING-DISMISS",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "apps/api/src/services/platform/read-contracts.ts",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "docs/product/blocks/B09.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "S551-CONTRACT",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b09-s8-onboarding-empty-states.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "formal/s0-551-db-context-boundaries/DatabaseImports.cfg",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/b09-onboarding/Onboarding.cfg",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "formal/s0-551-db-context-boundaries/DatabaseImports.tla",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/b09-onboarding/Onboarding.tla",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "formal/s0-551-db-context-boundaries/DatabaseImportsNegative.cfg",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/b09-onboarding/contract.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "formal/s0-551-db-context-boundaries/contract.md",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "formal/b09-onboarding/spec-drift.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "formal/s0-551-db-context-boundaries/spec-drift.json",
+      "obligation": "S551-MAP",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/onboarding.json",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "packages/ledger/format.test.ts",
-      "obligation": "ONBOARDING-SURFACE",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "packages/permissions/src/portal-only.ts",
-      "obligation": "ONBOARDING-DISMISS",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "ONBOARDING-READ",
-      "modelRefs": ["RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "S551-IMPORTS",
+      "modelRefs": [
+        "MappedOnly",
+        "ForeignReadsRefused",
+        "ContractsAdmitted",
+        "OwnerAndSharedAdmitted"
+      ]
     }
   ],
   "domain": {
-    "context": "Access and tenancy",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/access/onboarding.ts",
-      "symbol": "readOnboarding"
+      "path": "tooling/boundaries.test.ts",
+      "symbol": "judgeServiceImport"
     },
-    "terms": [
-      "Space",
-      "User",
-      "Onboarding",
-      "Get started checklist",
-      "Account",
-      "AI client",
-      "Empty state",
-      "Door"
-    ],
+    "terms": ["Gate run", "Space", "Account", "Activity"],
     "invariants": [
       {
-        "name": "RequiredOnly",
-        "modelRef": "RequiredOnly"
+        "name": "MappedOnly",
+        "modelRef": "MappedOnly"
       },
       {
-        "name": "DerivedSteps",
-        "modelRef": "DerivedSteps"
+        "name": "ForeignReadsRefused",
+        "modelRef": "ForeignReadsRefused"
       },
       {
-        "name": "CallerOnly",
-        "modelRef": "CallerOnly"
+        "name": "ContractsAdmitted",
+        "modelRef": "ContractsAdmitted"
       },
       {
-        "name": "Surface",
-        "modelRef": "Surface"
+        "name": "OwnerAndSharedAdmitted",
+        "modelRef": "OwnerAndSharedAdmitted"
       }
     ],
     "adrs": [
@@ -386,13 +217,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b09-onboarding/spec-drift.json",
-      "criteria": [
-        "ONBOARDING-READ",
-        "ONBOARDING-CLIENT",
-        "ONBOARDING-DISMISS",
-        "ONBOARDING-SURFACE"
-      ]
+      "matrix": "formal/s0-551-db-context-boundaries/spec-drift.json",
+      "criteria": ["S551-MAP", "S551-IMPORTS", "S551-CONTRACT", "S551-SPACE"]
     }
   },
   "category": {
@@ -401,160 +227,140 @@
     },
     "objects": [
       {
-        "name": "StepFacts",
+        "name": "ServiceImport",
         "link": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "StepFacts"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "ServiceImport"
         }
       },
       {
-        "name": "Progress",
+        "name": "ServiceImportVerdict",
         "link": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "Progress"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "ServiceImportVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "progressOf",
-        "from": "StepFacts",
-        "to": "Progress",
+        "name": "judgeServiceImport",
+        "from": "ServiceImport",
+        "to": "ServiceImportVerdict",
+        "effects": [],
         "link": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "progressOf"
-        },
-        "effects": []
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
+        }
       }
     ],
     "composites": [],
-    "equality": "Equal progress has the same required completion flag and the same ordered step identifiers, requirements and states.",
+    "equality": "The same import has the same verdict, crossing and diagnostic under the same ownership map.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The progress projection defines no custom composition, functor or monad."
+        "reason": "judgeServiceImport defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/onboarding.test.ts"
+    "typedWitness": "tooling/boundaries.test.ts"
   },
   "abstraction": {
-    "hides": "Access derives the four step states from the profile, the Ledger Account count and the active client predicate.",
+    "hides": "The scanner maps names, paths and aliases to the owner of a table or query module before it asks for a verdict.",
     "callersKnow": [
-      "All four Doors return the same ordered steps.",
-      "Optional steps never gate access. Only the caller can dismiss the checklist."
+      "Each import has a source file and a target. The database target carries the name and owner.",
+      "The gate reports a breach with its source file. A published service contract can cross contexts.",
+      "A missing owner or a hidden database name fails the gate."
     ],
-    "deletionTest": "Without the shared projection, Home and the wizard could disagree after revocation or a first Account.",
+    "deletionTest": "Without this check a service can bypass a published read contract with a direct table or query import.",
     "alternatives": [
       {
-        "name": "Persist each step",
-        "rejectedBecause": "An expired client or a revoked key would leave a stale result."
+        "name": "Check only paths between services",
+        "rejectedBecause": "The database package exposes tables and queries outside the service directories."
       },
       {
-        "name": "Count Transactions",
-        "rejectedBecause": "The first Account completes first data before any Transaction arrives."
+        "name": "Allow all global tables",
+        "rejectedBecause": "A global write rule cannot grant direct access to FX rates or Categories."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "progressOf"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "judgeServiceImport"
         },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "readOnboarding"
-        },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "dismissChecklist"
-        },
-        "modelAction": "Dismiss"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/src/components/get-started/checklist.tsx",
-          "symbol": "Checklist"
-        },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/src/components/empty/empty-view.tsx",
-          "symbol": "EmptyView"
-        },
-        "modelAction": "Read"
+        "modelAction": "Decide"
       }
     ],
     "omitted": [
-      "The model represents the Account count as presence and the time of dismissal as membership of a set."
+      "Parser and inventory tests cover every table, query module, namespace and package path in scope.",
+      "Service tests exercise the transaction role and the visibility of the Space owner."
     ]
   },
   "model": {
-    "module": "formal/b09-onboarding/Onboarding.tla",
-    "config": "formal/b09-onboarding/Onboarding.cfg",
+    "module": "formal/s0-551-db-context-boundaries/DatabaseImports.tla",
+    "config": "formal/s0-551-db-context-boundaries/DatabaseImports.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Users, two caller kinds, four client states, eight combinations of required facts and Account presence and a repeated read."
+      "Two representative contexts, four table names, three query modules and three service paths. Each run judges one import."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "RequiredOnly", "DerivedSteps", "CallerOnly", "Surface"],
+    "invariants": [
+      "TypeOK",
+      "MappedOnly",
+      "ForeignReadsRefused",
+      "ContractsAdmitted",
+      "OwnerAndSharedAdmitted"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b09-onboarding/Onboarding.tla",
-    "action": "Dismiss",
-    "original": "  /\\ dismissed' = dismissed \\cup {caller}",
-    "replacement": "  /\\ dismissed' = Users",
-    "defect": "Dismissing one checklist hides the checklist of the other User.",
+    "file": "formal/s0-551-db-context-boundaries/DatabaseImports.tla",
+    "action": "Decide",
+    "original": "\\/ AllowForeign)",
+    "replacement": "\\/ TRUE)",
+    "defect": "A service can import a foreign table or query module directly.",
     "expect": {
       "kind": "invariant",
-      "name": "CallerOnly"
+      "name": "ForeignReadsRefused"
     }
   },
   "limits": [
-    "The model represents one caller per run and a fixed snapshot of the facts. Tests cover key revocation and renewal between reads.",
-    "The model omits transport encoding, locale formatting and the pixels of the rendered screens."
+    "The model starts with a classified import. Tests cover the parser and the concrete ownership map.",
+    "The gate examines imports. It cannot infer table use from raw SQL or prove database permissions."
   ]
 }

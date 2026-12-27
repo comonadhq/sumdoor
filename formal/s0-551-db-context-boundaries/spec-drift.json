@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/s0-551-db-context-boundaries/contract.md"
+  ],
+  "tests": [
+    "tooling/boundaries.test.ts",
+    "apps/api/src/services/access/read-contracts.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "S551-MAP",
+      "controls": [
+        "S551-OWNERS",
+        "B07-S8-CROSS-CONTEXT-MAP"
+      ]
+    },
+    {
+      "criterion": "S551-IMPORTS",
+      "controls": [
+        "S551-TABLES",
+        "S551-QUERIES",
+        "S551-NAMESPACES",
+        "B07-S8-CROSS-CONTEXT-PLANTED",
+        "B07-S8-CROSS-CONTEXT-FORMS"
+      ]
+    },
+    {
+      "criterion": "S551-CONTRACT",
+      "controls": [
+        "S551-ADMIT",
+        "S551-CONTRACTS",
+        "B07-S8-CROSS-CONTEXT-TREE",
+        "B08-S2-KIND-CONTRACTS",
+        "B08-S4-INSIGHTS-CONTRACTS",
+        "T27-EMISSION-TREE",
+        "T27-EMISSION-ADMITTED",
+        "T27-EMISSION-REFUSED",
+        "T27-EMISSION-NARROW",
+        "B08-S1-EMISSION-MODULE",
+        "B12-S2-EMISSION-ENTRY"
+      ]
+    },
+    {
+      "criterion": "S551-SPACE",
+      "controls": [
+        "S551-CONTRACTS",
+        "S551-OWNER-RLS"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The same file covers money columns, pure packages and global writes. Those rules are unchanged."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "The same file covers money columns, pure packages and global writes. Those rules are unchanged."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The same file covers money columns, pure packages and global writes. Those rules are unchanged."
+    },
+    {
+      "control": "T31-USER-ZONE",
+      "kind": "shared",
+      "reason": "The Access tests also cover the time zone of the User."
+    },
+    {
+      "control": "T31-TIME-ZONE",
+      "kind": "shared",
+      "reason": "The Access tests also cover the time zone of the User."
+    }
+  ]
+}
