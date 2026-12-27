@@ -61,7 +61,7 @@ function staticName(key: Node, computed: boolean) {
 }
 
 interface Binding {
-  readonly value: Node;
+  readonly values: Node[];
   constant: boolean;
 }
 
@@ -70,12 +70,20 @@ interface Scope {
   readonly bindings: Map<string, Binding>;
 }
 
-function visitTargets(pattern: Node, visit: (id: Node & { type: "Identifier" }) => void) {
+type Identifier = Node & { type: "Identifier" };
+type Target = Identifier | (Node & { type: "MemberExpression" });
+
+function visitTargets(
+  pattern: Node,
+  visit: (target: Target, value?: Expression) => void,
+  value?: Expression,
+) {
   const inner = wrappedExpression(pattern);
-  if (inner) return visitTargets(inner, visit);
+  if (inner) return visitTargets(inner, visit, value);
   switch (pattern.type) {
     case "Identifier":
-      visit(pattern);
+    case "MemberExpression":
+      visit(pattern, value);
       return;
     case "AssignmentPattern":
       visitTargets(pattern.left, visit);
@@ -85,58 +93,66 @@ function visitTargets(pattern: Node, visit: (id: Node & { type: "Identifier" }) 
       return;
     case "ObjectPattern":
       for (const property of pattern.properties) {
-        visitTargets(property.type === "RestElement" ? property : property.value, visit);
+        if (property.type === "RestElement") {
+          visitTargets(property.argument, visit);
+          continue;
+        }
+        const { key, computed } = property;
+        const name = staticName(key, computed);
+        if (!value || name === undefined) {
+          visitTargets(property.value, visit);
+          continue;
+        }
+        visitTargets(property.value, visit, {
+          type: "MemberExpression",
+          object: value,
+          property: { type: "Identifier", name, start: key.start, end: key.end },
+          computed: false,
+          optional: false,
+          start: property.start,
+          end: property.end,
+        });
       }
       return;
     case "ArrayPattern":
-      for (const element of pattern.elements) {
-        if (element) visitTargets(element, visit);
+      for (const [index, element] of pattern.elements.entries()) {
+        if (!element) continue;
+        const part = value?.type === "ArrayExpression" ? value.elements[index] : undefined;
+        visitTargets(element, visit, part && part.type !== "SpreadElement" ? part : undefined);
       }
   }
 }
 
-function bind(scope: Scope, pattern: BindingPattern, value?: Node) {
-  visitTargets(pattern, (id) => {
-    scope.bindings.set(id.name, {
-      value: id === pattern && value ? value : id,
-      constant: !scope.bindings.has(id.name),
-    });
-  });
+function bind(scope: Scope, id: Identifier, value: Node = id) {
+  const binding = scope.bindings.get(id.name);
+  if (binding) {
+    binding.constant = false;
+    binding.values.push(value);
+  } else {
+    scope.bindings.set(id.name, { values: [value], constant: true });
+  }
 }
 
-function bindDeclaration(scope: Scope, pattern: BindingPattern, value: Expression | null) {
-  if (pattern.type !== "ObjectPattern" || !value) {
-    bind(scope, pattern, value ?? undefined);
-    return;
-  }
-  for (const property of pattern.properties) {
-    if (property.type === "RestElement") {
-      bind(scope, property.argument);
-      continue;
-    }
-    const { key, computed } = property;
-    const name = staticName(key, computed);
-    if (name === undefined) {
-      bind(scope, property.value);
-      continue;
-    }
-    bindDeclaration(scope, property.value, {
-      type: "MemberExpression",
-      object: value,
-      property: { type: "Identifier", name, start: key.start, end: key.end },
-      computed: false,
-      optional: false,
-      start: property.start,
-      end: property.end,
-    });
-  }
+function bindDeclaration(scope: Scope, pattern: BindingPattern, value?: Expression) {
+  visitTargets(
+    pattern,
+    (target, part) => {
+      if (target.type === "Identifier") bind(scope, target, part);
+    },
+    value,
+  );
 }
 
 function localBindings(tree: Node) {
   const scopes = new Map<Node, Scope>();
   const imports = new Map<Node, string>();
-  const writes: Node[] = [];
+  const writes: { target: Target; value?: Expression }[] = [];
+  const properties = new Map<Node, Map<string, Node[]>>();
   const calls: { call: CallExpression; owner: Node }[] = [];
+
+  function write(target: Target, value?: Expression) {
+    writes.push({ target, value });
+  }
 
   function index(node: Node, scope: Scope, owner?: Node, varScope = scope) {
     if (node.type === "FunctionDeclaration" && node.id) bind(scope, node.id, node);
@@ -145,8 +161,8 @@ function localBindings(tree: Node) {
       varScope = scope;
       if (node.type === "FunctionExpression" && node.id) bind(scope, node.id, node);
       for (const param of node.params) {
-        if (param.type === "RestElement") bind(scope, param.argument);
-        else if (param.type !== "TSParameterProperty") bind(scope, param);
+        if (param.type === "RestElement") bindDeclaration(scope, param.argument);
+        else if (param.type !== "TSParameterProperty") bindDeclaration(scope, param);
       }
     } else if (node.type === "StaticBlock" || node.type === "TSModuleDeclaration") {
       scope = { parent: scope, bindings: new Map() };
@@ -160,7 +176,7 @@ function localBindings(tree: Node) {
       node.type === "ForInStatement"
     ) {
       scope = { parent: scope, bindings: new Map() };
-      if (node.type === "CatchClause" && node.param) bind(scope, node.param);
+      if (node.type === "CatchClause" && node.param) bindDeclaration(scope, node.param);
     }
     if (node.type === "Identifier") scopes.set(node, scope);
     if (node.type === "ImportDeclaration" && node.importKind !== "type") {
@@ -173,50 +189,88 @@ function localBindings(tree: Node) {
     if (node.type === "VariableDeclaration") {
       const target = node.kind === "var" ? varScope : scope;
       for (const declaration of node.declarations) {
-        bindDeclaration(target, declaration.id, declaration.init);
+        bindDeclaration(target, declaration.id, declaration.init ?? undefined);
       }
     }
     if (node.type === "VariableDeclarator") owner = node.id;
-    if (
-      node.type === "AssignmentExpression" ||
-      node.type === "ForOfStatement" ||
-      node.type === "ForInStatement"
-    ) {
-      writes.push(node.left);
-    }
-    if (node.type === "UpdateExpression") writes.push(node.argument);
+    if (node.type === "AssignmentExpression") visitTargets(node.left, write, node.right);
+    if (node.type === "ForOfStatement" || node.type === "ForInStatement")
+      visitTargets(node.left, write);
+    if (node.type === "UpdateExpression") visitTargets(node.argument, write);
     if (node.type === "Property") owner = node.key;
     if (node.type === "CallExpression") calls.push({ call: node, owner: owner ?? node.callee });
     for (const child of children(node)) index(child, scope, owner, varScope);
   }
 
-  function bindingOf(id: Node & { type: "Identifier" }) {
+  function bindingOf(id: Identifier) {
     for (let scope = scopes.get(id); scope; scope = scope.parent) {
       const binding = scope.bindings.get(id.name);
       if (binding) return binding;
     }
   }
 
-  function resolve(node: Node, seen = new Set<Node>()): Node {
+  function resolveConstant(node: Node, seen = new Set<Node>()): Node {
     if (seen.has(node)) return node;
     seen.add(node);
     const inner = wrappedExpression(node);
-    if (inner) return resolve(inner, seen);
+    if (inner) return resolveConstant(inner, seen);
     if (node.type === "Identifier") {
       const binding = bindingOf(node);
-      if (binding?.constant) return resolve(binding.value, seen);
+      const value = binding?.values[0];
+      if (binding?.constant && value) return resolveConstant(value, seen);
     }
     return node;
   }
 
-  index(tree, { bindings: new Map() });
-  for (const write of writes) {
-    visitTargets(write, (id) => {
-      const binding = bindingOf(id);
-      if (binding) binding.constant = false;
-    });
+  function resolveBuilders(node: Node, seen = new Set<Node>()): Node[] {
+    if (seen.has(node)) return [];
+    const active = new Set(seen).add(node);
+    const follow = (value: Node) => resolveBuilders(value, active);
+    const inner = wrappedExpression(node);
+    if (inner) return follow(inner);
+    if (node.type === "Identifier") {
+      const binding = bindingOf(node);
+      if (binding)
+        return binding.values.flatMap((value) => (value === node ? [node] : follow(value)));
+    }
+    if (node.type !== "MemberExpression") return [node];
+    const name = staticName(node.property, node.computed);
+    if (name === undefined) return [node];
+    const values: Node[] = [];
+    for (const object of follow(node.object)) {
+      values.push(...(properties.get(object)?.get(name) ?? []));
+      if (object.type !== "ObjectExpression") continue;
+      for (const property of [...object.properties].reverse()) {
+        if (property.type === "SpreadElement") break;
+        const key = staticName(property.key, property.computed);
+        if (key === undefined) break;
+        if (key !== name) continue;
+        if (property.kind === "init") values.push(property.value);
+        break;
+      }
+    }
+    return [node, ...values.flatMap(follow)];
   }
-  return { resolve, bindingOf, imports, calls };
+
+  index(tree, { bindings: new Map() });
+  for (const { target, value } of writes) {
+    if (target.type !== "Identifier") continue;
+    const binding = bindingOf(target);
+    if (!binding) continue;
+    binding.constant = false;
+    if (value) binding.values.push(value);
+  }
+  for (const { target, value } of writes) {
+    if (target.type !== "MemberExpression" || !value) continue;
+    const name = staticName(target.property, target.computed);
+    if (name === undefined) continue;
+    for (const object of resolveBuilders(target.object)) {
+      const members = properties.get(object) ?? new Map<string, Node[]>();
+      members.set(name, [...(members.get(name) ?? []), value]);
+      properties.set(object, members);
+    }
+  }
+  return { resolveConstant, resolveBuilders, bindingOf, imports, calls };
 }
 
 type Outcome = "recorded" | "throw" | "missing" | "next";
@@ -308,58 +362,45 @@ export function inspectMutations(file: string, source: string): MutationInspecti
   const parsed = parseSync(file, source);
   if (parsed.errors.length)
     throw new Error(`${file}: ${parsed.errors.map((error) => error.message).join(", ")}`);
-  const { resolve, bindingOf, imports, calls } = localBindings(parsed.program);
+  const { resolveConstant, resolveBuilders, bindingOf, imports, calls } = localBindings(
+    parsed.program,
+  );
   const checked: string[] = [];
   const violations: string[] = [];
 
-  function importedName(node: Node) {
+  function importedName(node: Node, sources: (object: Node) => Node[]) {
     if (node.type === "ImportSpecifier")
       return node.imported.type === "Identifier" ? node.imported.name : node.imported.value;
     if (node.type === "Identifier" && !bindingOf(node)) return node.name;
     if (
       node.type === "MemberExpression" &&
-      resolve(node.object).type === "ImportNamespaceSpecifier"
+      sources(node.object).some((source) => source.type === "ImportNamespaceSpecifier")
     )
       return staticName(node.property, node.computed);
   }
 
   function isAfterMutation(node: Node) {
-    if (importedName(node) !== "afterMutation") return false;
-    const binding = node.type === "MemberExpression" ? resolve(node.object) : node;
+    const binding = node.type === "MemberExpression" ? resolveConstant(node.object) : node;
+    if (importedName(node, () => [binding]) !== "afterMutation") return false;
     const spec = imports.get(binding);
     if (!spec?.startsWith(".")) return false;
     return posix.join(posix.dirname(file), spec).replace(/\.ts$/, "") === "api/after-mutation";
   }
 
-  function resolveBuilder(expression: Node, seen = new Set<Node>()): Node {
-    const node = resolve(expression);
-    if (node.type !== "MemberExpression" || seen.has(node)) return node;
-    seen.add(node);
-    const name = staticName(node.property, node.computed);
-    if (name === undefined) return node;
-    const object = resolveBuilder(node.object, seen);
-    if (object.type !== "ObjectExpression") return node;
-    for (const property of [...object.properties].reverse()) {
-      if (property.type === "SpreadElement") break;
-      const key = staticName(property.key, property.computed);
-      if (key === undefined) break;
-      if (key === name)
-        return property.kind === "init" ? resolveBuilder(property.value, seen) : node;
-    }
-    return node;
+  function isSpace(expression: Node, seen = new Set<Node>()): boolean {
+    return resolveBuilders(expression).some((node) => spaceValue(node, seen));
   }
 
-  function isSpace(expression: Node, seen = new Set<Node>()): boolean {
-    const node = resolveBuilder(expression);
+  function spaceValue(node: Node, seen: Set<Node>): boolean {
     if (seen.has(node)) return false;
     seen.add(node);
-    const name = importedName(node);
+    const name = importedName(node, resolveBuilders);
     if (name === "spaceProcedure" || name === "rowScoped") return true;
     if (node.type === "MemberExpression") return isSpace(node.object, seen);
     if (node.type === "CallExpression") {
       if (isSpace(node.callee, seen)) return true;
       return (
-        !!functionBody(resolveBuilder(node.callee)) &&
+        resolveBuilders(node.callee).some(functionBody) &&
         node.arguments.some((argument) => isSpace(argument, seen))
       );
     }
@@ -381,7 +422,7 @@ export function inspectMutations(file: string, source: string): MutationInspecti
   }
 
   function invokes(expression: Node, observed: boolean, seen = new Set<Node>()): boolean {
-    const node = resolve(expression);
+    const node = resolveConstant(expression);
     if (isAfterMutation(node)) return true;
     if (isFunction(node) && node.async && !observed) return false;
     const body = functionBody(node);
@@ -422,13 +463,13 @@ export function inspectMutations(file: string, source: string): MutationInspecti
   }
 
   for (const { call, owner } of calls) {
-    const callee = resolveBuilder(call.callee);
-    if (
-      callee.type !== "MemberExpression" ||
-      staticName(callee.property, callee.computed) !== "mutation" ||
-      !isSpace(callee.object)
-    )
-      continue;
+    const mutation = resolveBuilders(call.callee).some(
+      (callee) =>
+        callee.type === "MemberExpression" &&
+        staticName(callee.property, callee.computed) === "mutation" &&
+        isSpace(callee.object),
+    );
+    if (!mutation) continue;
     const door = `${file}:${source.slice(owner.start, owner.end)}`;
     checked.push(door);
     const handler = call.arguments[0];

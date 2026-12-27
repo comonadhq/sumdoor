@@ -237,6 +237,50 @@ test.each([
   expect(inspectMutations(file, source)).toEqual({ checked: [door], violations: [door] });
 });
 
+function inspectCallee(setup: string, callee: string) {
+  const source = `${imports}
+    import * as init from "../init";
+    ${setup}
+    router({ change: ${callee}(({ ctx }) => save(ctx)) });
+  `;
+  return inspectMutations(file, source);
+}
+
+test.each([
+  [
+    "input",
+    "let write = spaceProcedure; if (strict) write = write.input(schema);",
+    "write.mutation",
+  ],
+  ["use", "let write = spaceProcedure; write = write.use(auth);", "write.mutation"],
+  ["late", "let write; write = spaceProcedure;", "write.mutation"],
+  [
+    "branch",
+    "let write = publicProcedure; if (isSpace) write = rowScoped(schema, spaceOf);",
+    "write.mutation",
+  ],
+  ["method", "let m = spaceProcedure.mutation; m = spaceProcedure.input(s).mutation;", "m"],
+  ["var", "var write = spaceProcedure; var write = write.use(auth);", "write.mutation"],
+  ["property", "const p = { sp: publicProcedure }; p.sp = spaceProcedure;", "p.sp.mutation"],
+  ["first", "let write = spaceProcedure; write = publicProcedure;", "write.mutation"],
+  ["alias", "const p = {}; const q = p; q.sp = spaceProcedure;", "p.sp.mutation"],
+  ["pattern", "let sp; ({ spaceProcedure: sp } = init);", "sp.mutation"],
+])("builder write: %s", (_, setup, callee) => {
+  const door = `${file}:change`;
+  expect(inspectCallee(setup, callee)).toEqual({ checked: [door], violations: [door] });
+});
+
+test("builder write: ignores other bindings and cycles without a Space builder", () => {
+  const setup = `
+    let write = publicProcedure;
+    write = write.use(auth);
+    const p = { sp: write };
+    p.other = spaceProcedure;
+    { let p = {}; p.sp = spaceProcedure; }
+  `;
+  expect(inspectCallee(setup, "p.sp.mutation")).toEqual({ checked: [], violations: [] });
+});
+
 test.each([
   ["", "(spaceProcedure.mutation)"],
   ["", "spaceProcedure.mutation!"],
@@ -253,13 +297,8 @@ test.each([
   ["const p = { [`sp`]: init['spaceProcedure'] };", 'p["sp"].mutation'],
   ["const p = init[`spaceProcedure`] || fallback;", "p.input(schema).mutation"],
 ])("[control:S553-CALLEE] follows the mutation in %s %s", (setup, callee) => {
-  const source = `${imports}
-    import * as init from "../init";
-    ${setup}
-    router({ change: ${callee}(({ ctx }) => save(ctx)) });
-  `;
   const door = `${file}:change`;
-  expect(inspectMutations(file, source)).toEqual({ checked: [door], violations: [door] });
+  expect(inspectCallee(setup, callee)).toEqual({ checked: [door], violations: [door] });
 });
 
 test("checks static audit keys against the import and skips other builders", () => {
