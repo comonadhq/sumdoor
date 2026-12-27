@@ -109,6 +109,51 @@ test.each([
   expect(inspectHandler(body)).toEqual({ checked: [`${file}:change`], violations: [] });
 });
 
+test.each([
+  "maybeFn?.(afterMutation(ctx, []));",
+  "obj?.method(afterMutation(ctx, []));",
+  "obj?.[afterMutation(ctx, [])];",
+  "afterMutation?.(ctx, []);",
+  "const { value = afterMutation(ctx, []) } = input;",
+  "const [value = afterMutation(ctx, [])] = input;",
+  "({ value = afterMutation(ctx, []) } = input);",
+  "const save = (x = afterMutation(ctx, [])) => x; save(input);",
+])("[control:S553-CONDITIONAL] rejects a call that can be skipped in %s", (body) => {
+  expect(inspectHandler(body).violations).toEqual([`${file}:change`]);
+});
+
+test.each([
+  "spaceProcedure!",
+  "(spaceProcedure as Builder)",
+  "(spaceProcedure satisfies Builder)",
+  "make(strict)",
+  "choose(kind)",
+  "attempt()",
+  "block()",
+])("[control:S553-BUILDER] follows the Space builder in %s", (builder) => {
+  const source = `${imports}
+    function make(strict: boolean) {
+      if (strict) return spaceProcedure.input(A);
+      else return spaceProcedure.input(B);
+    }
+    function choose(kind) {
+      switch (kind) { case 1: return rowScoped(schema, spaceOf); default: throw refusal(); }
+    }
+    function attempt() { try { return spaceProcedure; } catch { throw refusal(); } }
+    function block() { { return spaceProcedure; } }
+    function unrelated() {
+      function nested() { return spaceProcedure; }
+      return publicProcedure;
+    }
+    router({
+      other: unrelated().mutation(() => true),
+      change: ${builder}.mutation(() => true),
+    });
+  `;
+  const door = `${file}:change`;
+  expect(inspectMutations(file, source)).toEqual({ checked: [door], violations: [door] });
+});
+
 test("accepts a refusal before the call and follows a local helper to the renamed import", () => {
   const source = `
     import { router, spaceProcedure as space, rowScoped } from "../init";

@@ -113,6 +113,9 @@ function localBindings(tree: Node) {
     seen.add(node);
     if (
       node.type === "ParenthesizedExpression" ||
+      node.type === "TSNonNullExpression" ||
+      node.type === "TSInstantiationExpression" ||
+      node.type === "TSTypeAssertion" ||
       node.type === "TSAsExpression" ||
       node.type === "TSSatisfiesExpression"
     ) {
@@ -263,12 +266,14 @@ export function inspectMutations(file: string, source: string): MutationInspecti
     const body = functionBody(node);
     if (!body) return false;
     if (body.type !== "BlockStatement") return isSpace(body, seen);
-    return body.body.some(
-      (statement) =>
-        statement.type === "ReturnStatement" &&
-        statement.argument &&
-        isSpace(statement.argument, seen),
-    );
+    return returnsSpace(body, seen);
+  }
+
+  function returnsSpace(node: Node, seen: Set<Node>): boolean {
+    if (functionBody(node)) return false;
+    if (node.type === "ReturnStatement")
+      return node.argument !== null && isSpace(node.argument, seen);
+    return children(node).some((child) => returnsSpace(child, seen));
   }
 
   function invokes(expression: Node, seen = new Set<Node>()): boolean {
@@ -282,6 +287,12 @@ export function inspectMutations(file: string, source: string): MutationInspecti
   }
 
   function records(node: Node, seen: Set<Node>): boolean {
+    if (
+      node.type === "ChainExpression" ||
+      node.type === "AssignmentPattern" ||
+      ((node.type === "CallExpression" || node.type === "MemberExpression") && node.optional)
+    )
+      return false;
     if (node.type === "ConditionalExpression") {
       return (
         records(node.test, seen) ||
