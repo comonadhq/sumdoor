@@ -215,6 +215,10 @@ function findUnusedKeys(
 }
 
 describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", () => {
+  test("the Add data description omits wave and block codes", () => {
+    expect(enGB.shell.addData.body).not.toMatch(/\bW\d+\b|\bB\d+\b/i);
+  });
+
   test("locales.json satisfies manifest schema invariants and rejects planted invalid manifests", () => {
     expect(LOCALES_MANIFEST_SCHEMA.safeParse(manifestJson).success).toBe(true);
 
