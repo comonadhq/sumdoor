@@ -17,8 +17,13 @@ function holdsNextCursor(value: unknown): boolean {
   return isRecord(value.data) && Object.hasOwn(value.data, "nextCursor");
 }
 
-function truncationHint(value: unknown): string {
-  return holdsNextCursor(value) ? TRUNCATION_HINT_WITH_CURSOR : TRUNCATION_HINT_WITHOUT_CURSOR;
+function truncationMeta(value: unknown, returnedItems: number) {
+  return {
+    truncated: true,
+    hasNextPage: true,
+    returnedItems,
+    hint: holdsNextCursor(value) ? TRUNCATION_HINT_WITH_CURSOR : TRUNCATION_HINT_WITHOUT_CURSOR,
+  };
 }
 
 function unwrapSchema(schema: unknown): unknown {
@@ -142,34 +147,22 @@ function safeJsonLength(value: unknown): number | null {
 
 type NestedList = {
   readonly items: readonly unknown[];
-  readonly withItems: (items: readonly unknown[]) => Record<string, unknown>;
+  readonly key: string;
+  readonly parent: Record<string, unknown>;
 };
 
-function clearCursor(record: Record<string, unknown>): Record<string, unknown> {
-  return Object.hasOwn(record, "nextCursor") ? { ...record, nextCursor: null } : record;
+function clearedCursor(record: Record<string, unknown>) {
+  return Object.hasOwn(record, "nextCursor") ? { nextCursor: null } : {};
 }
 
-function listsOf(record: Record<string, unknown>): readonly NestedList[] {
-  const cleared = clearCursor(record);
-  return Object.entries(record).flatMap(([key, entry]) =>
-    Array.isArray(entry)
-      ? [{ items: entry, withItems: (items) => ({ ...cleared, [key]: items }) }]
-      : [],
+function listsOf(parent: Record<string, unknown>): readonly NestedList[] {
+  return Object.entries(parent).flatMap(([key, items]) =>
+    Array.isArray(items) ? [{ items, key, parent }] : [],
   );
 }
 
 function largestList(envelope: Record<string, unknown>): NestedList | null {
-  const { data } = envelope;
-  const clearedEnvelope = clearCursor(envelope);
-  const inData = isRecord(data)
-    ? listsOf(data).map(({ items, withItems }) => ({
-        items,
-        withItems: (kept: readonly unknown[]) => ({
-          ...clearedEnvelope,
-          data: withItems(kept),
-        }),
-      }))
-    : [];
+  const inData = isRecord(envelope.data) ? listsOf(envelope.data) : [];
   const sizeOf = ({ items }: NestedList) => safeJsonLength(items) ?? Number.MAX_SAFE_INTEGER;
   return [...listsOf(envelope), ...inData].reduce<NestedList | null>(
     (largest, list) => (largest === null || sizeOf(list) > sizeOf(largest) ? list : largest),
@@ -197,15 +190,30 @@ function fitPrefix<T>(
 }
 
 function emptyTruncatedEnvelope() {
-  return {
-    items: [],
-    meta: {
-      truncated: true,
-      hasNextPage: true,
-      returnedItems: 0,
-      hint: TRUNCATION_HINT_WITHOUT_CURSOR,
-    },
+  return { items: [], meta: truncationMeta(undefined, 0) };
+}
+
+function emptyTruncatedPage(value: Record<string, unknown>, list: NestedList, maxChars: number) {
+  if (!holdsNextCursor(value)) return emptyTruncatedEnvelope();
+
+  const meta = truncationMeta(value, 0);
+  const empty = (key: string) => {
+    const rows = { [key]: [], ...clearedCursor(list.parent) };
+    return list.parent === value
+      ? { ...rows, meta }
+      : { ...clearedCursor(value), data: rows, meta };
   };
+  const page = empty(list.key);
+  const candidates: Record<string, unknown>[] = [page, empty("items")];
+  if (value.state === "ready") candidates.unshift({ ...page, state: value.state });
+  if (value.state === "partial") {
+    candidates.unshift({ ...page, state: value.state, reason: value.reason });
+  }
+  for (const candidate of candidates) {
+    const length = safeJsonLength(candidate);
+    if (length !== null && length <= maxChars) return candidate;
+  }
+  return emptyTruncatedEnvelope();
 }
 
 // Source: ADR 0011 D5 (drop trailing list items until JSON fits 25,000 characters).
@@ -216,15 +224,9 @@ export function truncateListResponse(
   const initialLength = safeJsonLength(value);
   if (initialLength !== null && initialLength <= maxChars) return value;
   if (Array.isArray(value)) {
-    const hint = truncationHint(value);
     const build = (slice: readonly unknown[]) => ({
       items: slice,
-      meta: {
-        truncated: true,
-        hasNextPage: true,
-        returnedItems: slice.length,
-        hint,
-      },
+      meta: truncationMeta(value, slice.length),
     });
     const fitted = build(fitPrefix(value, build, maxChars));
     const fittedLen = safeJsonLength(fitted);
@@ -234,20 +236,17 @@ export function truncateListResponse(
     const list = largestList(value);
     if (list === null) return emptyTruncatedEnvelope();
     const existingMeta = isRecord(value.meta) ? value.meta : {};
-    const hint = truncationHint(value);
-    const build = (slice: readonly unknown[]) => ({
-      ...list.withItems(slice),
-      meta: {
-        ...existingMeta,
-        truncated: true,
-        hasNextPage: true,
-        returnedItems: slice.length,
-        hint,
-      },
-    });
+    const page = { ...list.parent, ...clearedCursor(list.parent) };
+    const build = (slice: readonly unknown[]) => {
+      const rows = { ...page, [list.key]: slice };
+      return {
+        ...(list.parent === value ? rows : { ...value, ...clearedCursor(value), data: rows }),
+        meta: { ...existingMeta, ...truncationMeta(value, slice.length) },
+      };
+    };
     const emptyLen = safeJsonLength(build([]));
     if (emptyLen === null || emptyLen > maxChars) {
-      return emptyTruncatedEnvelope();
+      return emptyTruncatedPage(value, list, maxChars);
     }
     return build(fitPrefix(list.items, build, maxChars));
   }
