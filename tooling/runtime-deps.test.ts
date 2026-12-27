@@ -45,6 +45,46 @@ function singleWorkspace(
   };
 }
 
+const LOAD_DEV = 'load("dev-only-pkg")';
+const DEV_ONLY = [["dev_dependency_only", "dev-only-pkg"]];
+
+function violationsForSource(
+  content: string,
+  overrides: Partial<Omit<WorkspaceRuntimeInput, "files">> = {},
+  fileName = "case.ts",
+): (string | undefined)[][] {
+  const workspace = singleWorkspace({
+    ...overrides,
+    files: [{ path: `packages/sample/src/${fileName}`, content }],
+  });
+  const verdict = verifyWorkspaceRuntimeDeps([workspace]);
+  return verdict.ok ? [] : verdict.violations.map((v) => [v.kind, v.packageName]);
+}
+
+function undeclaredAliasSpecifiers(
+  files: Readonly<Record<string, string>>,
+): (string | undefined)[] {
+  const verdict = checkRepositoryRuntimeDeps(
+    plantRepo({
+      "packages/app/package.json": JSON.stringify({ name: "@sumdoor/app", dependencies: {} }),
+      ...files,
+    }),
+  );
+  if (verdict.ok) return [];
+  expect(new Set(verdict.violations.map((v) => v.kind))).toEqual(
+    new Set(["undeclared_dependency"]),
+  );
+  return verdict.violations.map((v) => v.specifier);
+}
+
+function tsconfigText(config: {
+  readonly extends?: string | readonly string[];
+  readonly paths?: Readonly<Record<string, readonly string[]>> | null;
+}): string {
+  const compilerOptions = "paths" in config ? { paths: config.paths } : {};
+  return JSON.stringify({ extends: config.extends, compilerOptions });
+}
+
 describe("runtime dependencies on the real repository", () => {
   test("[control:S621-REAL-REPO] every non-test runtime import under apps/*/src and packages/*/src is declared in dependencies or peerDependencies", () => {
     const verdict = checkRepositoryRuntimeDeps(REPO_ROOT);
@@ -495,6 +535,430 @@ describe("runtime dependencies, planted negative controls", () => {
       ]);
     }
   });
+
+  test("[control:S621-BARE-BUILTIN-PREFIX] treats a dynamic prefix below a bare built-in name as an external package", () => {
+    const content = [
+      'export const a = async (part: string) => import("buffer/" + part);',
+      "export const b = (part: string) => require(`punycode/${part}`);",
+      'const base = "string_decoder/";',
+      "export const c = async (part: string) => import(base + part);",
+      'export const d = async () => import("buffer/index.js");',
+    ].join("\n");
+    expect(violationsForSource(content)).toEqual([
+      ["undeclared_dependency", "buffer"],
+      ["undeclared_dependency", "buffer"],
+      ["undeclared_dependency", "punycode"],
+      ["undeclared_dependency", "string_decoder"],
+    ]);
+    expect(
+      violationsForSource('export const a = async (part: string) => import("buffer/" + part);', {
+        manifest: { devDependencies: { buffer: "6.0.3" } },
+      }),
+    ).toEqual([["dev_dependency_only", "buffer"]]);
+
+    const queries = [
+      "export const a = async (part: string) => import(`buffer?${part}`);",
+      'export const b = async () => import("punycode?raw");',
+    ].join("\n");
+    expect(violationsForSource(queries)).toEqual([
+      ["undeclared_dependency", "punycode"],
+      ["undeclared_dependency", "buffer"],
+    ]);
+
+    const packages = { buffer: "6.0.3", punycode: "2.3.1", string_decoder: "1.3.0" };
+    expect(violationsForSource(content, { manifest: { dependencies: packages } })).toEqual([]);
+    expect(violationsForSource(content, { manifest: { peerDependencies: packages } })).toEqual([]);
+    expect(violationsForSource(queries, { manifest: { dependencies: packages } })).toEqual([]);
+
+    const builtins = [
+      'export const a = async (part: string) => import("node:fs/" + part);',
+      "export const b = async (part: string) => import(`node:${part}`);",
+      "export const c = (part: string) => require(`bun:${part}`);",
+      "export const e = async (part: string) => import(`node:fs?${part}`);",
+      'export const d = async () => [import("buffer"), import("fs/promises"), import("path/posix")];',
+    ].join("\n");
+    expect(violationsForSource(builtins)).toEqual([]);
+  });
+
+  test("[control:S621-DEV-IMPORT-META-DESTRUCTURE] tracks import.meta.require through every static destructuring key", () => {
+    const cases: readonly string[] = [
+      `const { "require": load } = import.meta; export const v = ${LOAD_DEV};`,
+      `const { ["require"]: load } = import.meta; export const v = ${LOAD_DEV};`,
+      `const { [\`require\`]: load } = import.meta; export const v = ${LOAD_DEV};`,
+      `const key = "require"; const { [key]: load } = import.meta; export const v = ${LOAD_DEV};`,
+      `const { require: load } = import.meta; export const v = ${LOAD_DEV};`,
+      `const { "require": load = null } = import.meta; export const v = ${LOAD_DEV};`,
+      `let { "require": load } = import.meta; export const v = ${LOAD_DEV};`,
+      `export function f() { if (true) { var { "require": load } = import.meta; } return ${LOAD_DEV}; }`,
+      'const key = process.env.KEY ? "require" : "url"; export const v = import.meta[key]("dev-only-pkg");',
+      `const meta = import.meta; const { "require": load } = meta; export const v = ${LOAD_DEV};`,
+      `export function f({ "require": load } = import.meta) { return ${LOAD_DEV}; }`,
+    ];
+    for (const content of cases) {
+      expect(violationsForSource(content), content).toEqual(DEV_ONLY);
+    }
+
+    const otherKeys = [
+      'const { "url": load, ["dir"]: other } = import.meta;',
+      'export const v = [load("dev-only-pkg"), other("dev-only-pkg")];',
+    ].join("\n");
+    expect(violationsForSource(otherKeys)).toEqual([]);
+  });
+
+  test("[control:S621-DEV-CREATE-REQUIRE] tracks createRequire from node:module and module as a runtime loader", () => {
+    const viaLoad = (setup: string): string => `${setup}\nexport const v = ${LOAD_DEV};`;
+    const cases: readonly string[] = [
+      'import { createRequire } from "node:module"; export const v = createRequire(import.meta.url)("dev-only-pkg");',
+      'import { createRequire } from "module"; export const v = createRequire(import.meta.url)?.("dev-only-pkg/sub");',
+      'import * as mod from "node:module"; export const v = mod.createRequire(import.meta.url)("dev-only-pkg");',
+      'import { createRequire } from "node:module"; const require = createRequire(import.meta.url); export const v = require("dev-only-pkg");',
+      'const { createRequire } = require("node:module"); export const v = createRequire(__filename)("dev-only-pkg");',
+      'import * as mod from "node:module"; export const v = (0, mod.createRequire)(import.meta.url)("dev-only-pkg");',
+      ...[
+        'import { createRequire } from "node:module"; const load = createRequire(import.meta.url);',
+        'import { createRequire } from "node:module"; let load = createRequire(import.meta.url);',
+        'import { createRequire } from "node:module"; var load = createRequire(import.meta.url);',
+        'import { createRequire } from "node:module"; const load = createRequire(import.meta.url) as (id: string) => unknown;',
+        'import { createRequire } from "node:module"; const first = createRequire(import.meta.url); const load = first;',
+        'import { createRequire as make } from "node:module"; const load = make(import.meta.url);',
+        'import { "createRequire" as make } from "module"; const load = make(import.meta.url);',
+        'import * as mod from "module"; const load = mod["createRequire"](import.meta.url);',
+        'import * as mod from "node:module"; const load = mod.default.createRequire(import.meta.url);',
+        'import Module from "node:module"; const load = Module.createRequire(import.meta.url);',
+        'import { default as Module } from "module"; const load = Module.createRequire(import.meta.url);',
+        'import { Module } from "node:module"; const load = Module.createRequire(import.meta.url);',
+        'import Module from "node:module"; const { createRequire: make } = Module; const load = make(import.meta.url);',
+        'import Module from "node:module"; const { "createRequire": make } = Module; const load = make(import.meta.url);',
+        'import * as mod from "node:module"; const { builtinModules, ...rest } = mod; const load = rest.createRequire(import.meta.url);',
+        'import mod = require("node:module"); const load = mod.createRequire(import.meta.url);',
+        'import mod = require("module"); import make = mod.createRequire; const load = make(import.meta.url);',
+        'const { createRequire } = await import("node:module"); const load = createRequire(import.meta.url);',
+        'const { default: { createRequire } } = await import("node:module"); const load = createRequire(import.meta.url);',
+        'const { createRequire } = import.meta.require("module"); const load = createRequire(import.meta.url);',
+        'import { createRequire } from "node:module"; const load = typeof require === "function" ? require : createRequire(import.meta.url);',
+        'import { createRequire } from "node:module"; const load = globalThis.load ?? createRequire(import.meta.url);',
+        'import { createRequire } from "node:module"; const load = createRequire(import.meta.url) ?? globalThis.load;',
+        'import { createRequire } from "node:module"; const load = process.env.LOAD ? createRequire(import.meta.url) : null;',
+        'import { createRequire } from "node:module"; const load = process.env.LOAD ? null : createRequire(import.meta.url);',
+        'const { createRequire } = await import(process.versions.bun ? "module" : "node:module"); const load = createRequire(import.meta.url);',
+      ].map(viaLoad),
+      `import { createRequire } from "node:module"; export function f(load = createRequire(import.meta.url)) { return ${LOAD_DEV}; }`,
+      `import { createRequire } from "node:module"; export function f(load = createRequire(import.meta.url)) { var load; return ${LOAD_DEV}; }`,
+      'import Module from "node:module"; export function f(make = Module) { var { createRequire: make } = Module; return make(import.meta.url)("dev-only-pkg"); }',
+      'import { createRequire } from "node:module"; export function f(load = createRequire) { var load = load("./base.cjs"); return load("dev-only-pkg"); }',
+      'import * as mod from "node:module"; const { helper: make = mod } = globalThis; export const v = make.createRequire(import.meta.url)("dev-only-pkg");',
+      `import { createRequire } from "node:module"; export function f() { try { var load = createRequire(import.meta.url); } catch {} return ${LOAD_DEV}; }`,
+      `import { createRequire } from "node:module"; export function f(k: number) { switch (k) { case 1: const req = createRequire("x"); var load = req; } return ${LOAD_DEV}; }`,
+      `export function f() { for (let req = require, i = 0; i < 1; i += 1) { var load = req; } return ${LOAD_DEV}; }`,
+      `export function f() { try { g(); } catch ({ req = require }: any) { var load = req; } return ${LOAD_DEV}; }`,
+      `export function f() { var load = require; function load() {} return ${LOAD_DEV}; }`,
+      'import * as mod from "node:module"; for (const _ of [1, 2]) { var a: any = b ?? mod; var b: any = a.createRequire; } a("./x.cjs")("dev-only-pkg");',
+    ];
+    for (const content of cases) {
+      expect(violationsForSource(content), content).toEqual(DEV_ONLY);
+    }
+
+    const importLoader = 'import { createRequire } from "node:module";';
+    const dynamicCases: readonly string[] = [
+      `${importLoader} export const f = (id: string) => createRequire(import.meta.url)(id);`,
+      `${importLoader} const load = createRequire(import.meta.url); export const f = (id: string) => load(id);`,
+      `${importLoader} const load = createRequire(import.meta.url); export const v = load();`,
+    ];
+    for (const content of dynamicCases) {
+      expect(violationsForSource(content), content).toEqual([["dynamic_specifier", undefined]]);
+    }
+  });
+
+  test("[control:S621-DEV-PARAM-DEFAULT] resolves a parameter default before later parameters and function-body bindings", () => {
+    const cases: readonly string[] = [
+      'export function f(x = require("dev-only-pkg")) { var require = (s: string) => s; return [x, require]; }',
+      'export function f(x = require("dev-only-pkg")) { if (x) { var require = (s: string) => s; } return [x, require]; }',
+      'export function f(x = require("dev-only-pkg")) { const require = (s: string) => s; return [x, require]; }',
+      'export function f(x = require("dev-only-pkg")) { function require(s: string) { return s; } return [x, require]; }',
+      'export function f(x = require("dev-only-pkg"), require = (s: string) => s) { return [x, require]; }',
+      'export const f = (x = require("dev-only-pkg"), require = (s: string) => s) => [x, require];',
+      'export const f = function (x = require("dev-only-pkg"), ...require: string[]) { return [x, require]; };',
+      'export function f({ x = require("dev-only-pkg"), require }: Shape) { return [x, require]; } interface Shape { x?: unknown; require: unknown }',
+      'export function f({ [require("dev-only-pkg")]: x, require }: Shape) { return [x, require]; } type Shape = Record<string, unknown>;',
+      'export function f([x = require("dev-only-pkg"), require]: unknown[]) { return [x, require]; }',
+      'export class A { m(x = require("dev-only-pkg"), require = 1) { return [x, require]; } }',
+      'export class A { constructor(private x = require("dev-only-pkg"), public require = 1) {} }',
+      'import { createRequire } from "node:module"; export function f(x = createRequire(import.meta.url)("dev-only-pkg")) { var createRequire = 1; return [x, createRequire]; }',
+      `import { createRequire } from "node:module"; export function f(load = createRequire(import.meta.url)) { var createRequire = 1; return [${LOAD_DEV}, createRequire]; }`,
+      `export function f(run = () => ${LOAD_DEV}, load = require) { return run(); }`,
+      'export function f(run = () => require("dev-only-pkg")) { var require = (s: string) => s; return [run(), require]; }',
+      'export class A { constructor(@Inject(require("dev-only-pkg")) private require: unknown) {} }',
+    ];
+    for (const content of cases) {
+      expect(violationsForSource(content), content).toEqual(DEV_ONLY);
+    }
+
+    const laterParameterCases: readonly string[] = [
+      'const id = "declared-pkg"; export function f(run = () => import(id), id = "dev-only-pkg") { return run(); }',
+      'const id = "declared-pkg"; export function f({ run = () => import(id), id }: any) { return run(); }',
+      'const id = "declared-pkg"; export const f = (run = () => import(id), ...id: string[]) => run();',
+      'const id = "declared-pkg"; export function f(C = class { go() { return import(id); } }, id = "x") { return new C().go(); }',
+      'const id = "declared-pkg"; export function f(C = class { v = import(id); }, id = "x") { return new C().v; }',
+      'const id = "declared-pkg"; export class A { constructor(public run = () => import(id), private id: string) {} }',
+      'export const f = (names: string[]) => { const [id = "declared-pkg"] = names; return import(id); };',
+    ];
+    for (const content of laterParameterCases) {
+      expect(violationsForSource(content), content).toEqual([["dynamic_specifier", undefined]]);
+    }
+  });
+
+  test("[control:S621-TSCONFIG-PATHS-REPLACED] rejects aliases that TypeScript drops when a later config replaces compilerOptions.paths", () => {
+    const base = tsconfigText({ paths: { "@base/*": ["./src/base/*"] } });
+    const other = tsconfigText({ paths: { "@other/*": ["./src/other/*"] } });
+    const source = [
+      'import { a } from "@base/a";',
+      'import { b } from "@other/b";',
+      'import { c } from "@own/c";',
+      "export const all = [a, b, c];",
+    ].join("\n");
+    const cases: readonly {
+      readonly name: string;
+      readonly files: Readonly<Record<string, string>>;
+      readonly rejected: readonly string[];
+    }[] = [
+      {
+        name: "child paths replace parent paths",
+        files: {
+          "tsconfig.json": tsconfigText({
+            extends: "./base.json",
+            paths: { "@own/*": ["./src/own/*"] },
+          }),
+        },
+        rejected: ["@base/a", "@other/b"],
+      },
+      {
+        name: "empty child paths clear parent paths",
+        files: { "tsconfig.json": tsconfigText({ extends: "./base.json", paths: {} }) },
+        rejected: ["@base/a", "@other/b", "@own/c"],
+      },
+      {
+        name: "null child paths clear parent paths",
+        files: { "tsconfig.json": tsconfigText({ extends: "./base.json", paths: null }) },
+        rejected: ["@base/a", "@other/b", "@own/c"],
+      },
+      {
+        name: "a middle config replaces the paths of its parent",
+        files: {
+          "middle.json": tsconfigText({ extends: "./base.json", paths: {} }),
+          "tsconfig.json": tsconfigText({ extends: "./middle.json" }),
+        },
+        rejected: ["@base/a", "@other/b", "@own/c"],
+      },
+      {
+        name: "a later extends entry replaces an earlier one",
+        files: { "tsconfig.json": tsconfigText({ extends: ["./base.json", "./other.json"] }) },
+        rejected: ["@base/a", "@own/c"],
+      },
+      {
+        name: "a later extends entry without paths keeps the earlier paths",
+        files: {
+          "plain.json": tsconfigText({}),
+          "tsconfig.json": tsconfigText({ extends: ["./base.json", "./plain.json"] }),
+        },
+        rejected: ["@other/b", "@own/c"],
+      },
+      {
+        name: "a later entry that reaches a shared parent again takes the paths of that parent",
+        files: {
+          "left.json": tsconfigText({ extends: "./base.json" }),
+          "right.json": tsconfigText({ extends: "./base.json" }),
+          "tsconfig.json": tsconfigText({
+            extends: ["./left.json", "./other.json", "./right.json"],
+          }),
+        },
+        rejected: ["@other/b", "@own/c"],
+      },
+      {
+        name: "an extends cycle stops and keeps the paths outside the cycle",
+        files: {
+          "left.json": tsconfigText({
+            extends: ["./tsconfig.json", "./right.json", "./base.json"],
+          }),
+          "right.json": tsconfigText({ extends: ["./tsconfig.json", "./left.json"] }),
+          "tsconfig.json": tsconfigText({ extends: "./left.json" }),
+        },
+        rejected: ["@other/b", "@own/c"],
+      },
+      {
+        name: "a deep diamond of configs reads each config once",
+        files: {
+          ...Object.fromEntries(
+            Array.from({ length: 40 }, (_, level) => [
+              `level-${level}.json`,
+              tsconfigText({ extends: [`./level-${level + 1}`, `./level-${level + 1}.json`] }),
+            ]),
+          ),
+          "level-40.json": base,
+          "tsconfig.json": tsconfigText({ extends: "./level-0.json" }),
+        },
+        rejected: ["@other/b", "@own/c"],
+      },
+      {
+        name: "a config with a byte order mark clears earlier paths",
+        files: {
+          "clear.json": `\uFEFF${tsconfigText({ paths: {} })}`,
+          "tsconfig.json": tsconfigText({ extends: ["./base.json", "./clear.json"] }),
+        },
+        rejected: ["@base/a", "@other/b", "@own/c"],
+      },
+      {
+        name: "a parent directory extends loads the tsconfig.json of that directory",
+        files: {
+          "../tsconfig.json": other,
+          "../../packages.json": base,
+          "tsconfig.json": tsconfigText({ extends: ["./base.json", ".."] }),
+        },
+        rejected: ["@base/a", "@own/c"],
+      },
+      {
+        name: "a relative extends of a directory does not load its tsconfig.json",
+        files: {
+          "nested/tsconfig.json": base,
+          "tsconfig.json": tsconfigText({ extends: "./nested" }),
+        },
+        rejected: ["@base/a", "@other/b", "@own/c"],
+      },
+    ];
+    for (const { name, files, rejected } of cases) {
+      const planted: Record<string, string> = {
+        "packages/app/base.json": base,
+        "packages/app/other.json": other,
+        "packages/app/src/index.ts": source,
+      };
+      for (const [file, text] of Object.entries(files)) {
+        planted[`packages/app/${file}`] = text;
+      }
+      expect(undeclaredAliasSpecifiers(planted), name).toEqual([...rejected]);
+    }
+  });
+
+  test("[control:S621-TSCONFIG-PACKAGE-EXTENDS] resolves a package extends with the lookup rules of TypeScript", () => {
+    const pathsFile = (alias: string): string =>
+      tsconfigText({ paths: { [`@${alias}/*`]: ["./src/*"] } });
+    const cases: readonly {
+      readonly name: string;
+      readonly extended: string;
+      readonly files: Readonly<Record<string, string>>;
+    }[] = [
+      {
+        name: "tsconfig field",
+        extended: "cfg",
+        files: {
+          "node_modules/cfg/package.json": JSON.stringify({ tsconfig: "configs/main" }),
+          "node_modules/cfg/configs/main.json": pathsFile("ok"),
+          "node_modules/cfg/tsconfig.json": pathsFile("wrong"),
+        },
+      },
+      {
+        name: "export conditions",
+        extended: "@scope/cfg/base.json",
+        files: {
+          "node_modules/@scope/cfg/package.json": JSON.stringify({
+            exports: {
+              "./base.json": {
+                bun: "./bun.json",
+                require: "./missing.json",
+                types: "./types.json",
+                default: "./base.json",
+              },
+            },
+          }),
+          "node_modules/@scope/cfg/types.json": pathsFile("ok"),
+          "node_modules/@scope/cfg/bun.json": pathsFile("wrong"),
+          "node_modules/@scope/cfg/base.json": pathsFile("wrong"),
+        },
+      },
+      {
+        name: "export pattern",
+        extended: "cfg/strict/base",
+        files: {
+          "node_modules/cfg/package.json": JSON.stringify({
+            exports: { "./strict/*": ["./dist/*.json"], "./*": "./*.json" },
+          }),
+          "node_modules/cfg/dist/base.json": pathsFile("ok"),
+          "node_modules/cfg/strict/base.json": pathsFile("wrong"),
+        },
+      },
+      {
+        name: "nearest copy without the config",
+        extended: "cfg/base.json",
+        files: {
+          "packages/app/node_modules/cfg/package.json": JSON.stringify({
+            exports: { "./other.json": "./base.json" },
+          }),
+          "packages/app/node_modules/cfg/base.json": pathsFile("wrong"),
+          "node_modules/cfg/package.json": JSON.stringify({ name: "cfg" }),
+          "node_modules/cfg/base.json": pathsFile("ok"),
+        },
+      },
+      {
+        name: "package with a built-in name",
+        extended: "util",
+        files: {
+          "node_modules/util/package.json": JSON.stringify({ exports: "./tsconfig.json" }),
+          "node_modules/util/tsconfig.json": pathsFile("ok"),
+        },
+      },
+      {
+        name: "self reference",
+        extended: "../cfg/bun.json",
+        files: {
+          "packages/cfg/package.json": JSON.stringify({
+            name: "@scope/cfg",
+            exports: { "./base.json": "./dist/base.json" },
+          }),
+          "packages/cfg/bun.json": tsconfigText({ extends: "@scope/cfg/base.json" }),
+          "packages/cfg/dist/base.json": pathsFile("ok"),
+        },
+      },
+      {
+        name: "self reference that does not export the config",
+        extended: "../cfg/bun.json",
+        files: {
+          "packages/cfg/package.json": JSON.stringify({ name: "cfg", exports: "./bun.json" }),
+          "packages/cfg/bun.json": tsconfigText({ extends: "cfg/base.json" }),
+          "packages/cfg/base.json": pathsFile("wrong"),
+          "node_modules/cfg/base.json": pathsFile("ok"),
+        },
+      },
+    ];
+    for (const { name, extended, files } of cases) {
+      const rejected = undeclaredAliasSpecifiers({
+        "packages/app/src/index.ts": 'export * from "@ok/a";\nexport * from "@wrong/b";\n',
+        "packages/app/tsconfig.json": tsconfigText({ extends: extended }),
+        ...files,
+      });
+      expect(rejected, name).toEqual(["@wrong/b"]);
+    }
+  });
+
+  test("[control:S621-TSCONFIG-ROOT-UNRELATED] rejects root tsconfig aliases that the workspace extends chain does not reach", () => {
+    const files = {
+      "tsconfig.json": tsconfigText({ paths: { "@root/*": ["./shared/*"] } }),
+      "packages/app/src/index.ts": 'export { a } from "@root/a";\n',
+    };
+    expect(undeclaredAliasSpecifiers(files)).toEqual(["@root/a"]);
+    expect(
+      undeclaredAliasSpecifiers({ ...files, "packages/app/tsconfig.json": tsconfigText({}) }),
+    ).toEqual(["@root/a"]);
+    expect(
+      undeclaredAliasSpecifiers({
+        ...files,
+        "packages/app/tsconfig.json": tsconfigText({ extends: "../../tsconfig.json", paths: {} }),
+      }),
+    ).toEqual(["@root/a"]);
+    expect(
+      undeclaredAliasSpecifiers({
+        ...files,
+        "packages/app/tsconfig.json": tsconfigText({ extends: "../../tsconfig.json" }),
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe("runtime dependencies, planted positive controls", () => {
@@ -670,7 +1134,39 @@ describe("runtime dependencies, planted positive controls", () => {
     }
   });
 
-  test("[control:S621-ALLOW-BARE-BUILTINS-AND-TSCONFIG-PATHS] admits bare Node built-ins and configured tsconfig paths aliases while rejecting unconfigured aliases", () => {
+  test("[control:S621-ALLOW-SHADOWED-CREATE-REQUIRE] ignores shadowed or unrelated createRequire bindings and defaults that read an earlier parameter", () => {
+    const importLoader = 'import { createRequire } from "node:module";';
+    const cases: readonly string[] = [
+      `${importLoader} export function f(createRequire: (u: string) => (s: string) => string) { return createRequire("x")("dev-only-pkg"); }`,
+      `${importLoader} export function f() { const createRequire = (u: string) => (s: string) => u + s; return createRequire("x")("dev-only-pkg"); }`,
+      `${importLoader} export function f() { const load = createRequire("x")("dev-only-pkg"); function createRequire(u: string) { return (s: string) => u + s; } return load; }`,
+      `${importLoader} const load = createRequire(import.meta.url); export function f(load: (s: string) => string) { return ${LOAD_DEV}; } export const v = load("declared-pkg");`,
+      'import * as mod from "node:module"; export function f(mod: { createRequire: (u: string) => (s: string) => string }) { return mod.createRequire("x")("dev-only-pkg"); }',
+      'import * as mod from "node:module"; export const v = mod.isBuiltin("dev-only-pkg");',
+      'import { createRequire } from "declared-pkg"; export const v = createRequire("x")("dev-only-pkg");',
+      'import { helper as createRequire } from "./local"; export const v = createRequire("x")("dev-only-pkg");',
+      'export const v = createRequire("x")("dev-only-pkg"); function createRequire(u: string) { return (s: string) => u + s; }',
+      `${importLoader} const load = createRequire(import.meta.url); export const v = [load("declared-pkg/sub"), load("peer-pkg"), load("node:fs"), load("fs"), load("./local.cjs")];`,
+      'export function f(require: (s: string) => string, x = require("dev-only-pkg")) { return x; }',
+      'export function f({ require, x = require("dev-only-pkg") }: { require: (s: string) => string; x?: string }) { return x; }',
+      'export const f = (require: (s: string) => string) => (x = require("dev-only-pkg")) => x;',
+      'export function f(x = 1) { var require = (s: string) => s; return [x, require("dev-only-pkg")]; }',
+      'export function f(x = 1) { if (x) { var require = (s: string) => s; } return require("dev-only-pkg"); }',
+      'export const f = function require(x = (require as unknown as (s: string) => string)("dev-only-pkg")) { return x; };',
+      'export function f() { { const require = (s: string) => s; var load = require; } return load("dev-only-pkg"); }',
+      'export function f(run = () => require("dev-only-pkg"), require = (s: string) => s) { return run(); }',
+      'export function f(k: number) { switch (k) { case 1: const require = (s: string) => s; var load = require; return load("dev-only-pkg"); } }',
+      'export function f(fns: ((s: string) => string)[]) { for (const require of fns) { var load = require; load("dev-only-pkg"); } }',
+      'export function f() { try { g(); } catch (require: any) { var load = require; load("dev-only-pkg"); } }',
+    ];
+    for (const content of cases) {
+      expect(violationsForSource(content), content).toEqual([]);
+    }
+  });
+
+  test("[control:S621-ALLOW-BARE-BUILTINS-AND-TSCONFIG-PATHS] admits bare Node built-ins and the tsconfig paths aliases that TypeScript keeps for the workspace", () => {
+    const manifest = (name: string): string =>
+      JSON.stringify({ name, dependencies: { "declared-pkg": "1.0.0" } });
     const okRoot = plantRepo({
       "tsconfig.json": `{
         // root alias config with JSONC comment and trailing comma
@@ -680,18 +1176,11 @@ describe("runtime dependencies, planted positive controls", () => {
           },
         },
       }`,
-      "packages/app-pkg/package.json": JSON.stringify({
-        name: "@sumdoor/app-pkg",
-        dependencies: { "declared-pkg": "1.0.0" },
-      }),
-      "packages/app-pkg/tsconfig.base.json": JSON.stringify({
-        compilerOptions: {
-          paths: {
-            "@base/*": ["./src/base/*"],
-          },
-        },
-      }),
-      "packages/app-pkg/tsconfig.json": `{
+      "node_modules/@scope/tsconfig/package.json": JSON.stringify({ name: "@scope/tsconfig" }),
+      "node_modules/@scope/tsconfig/base.json": tsconfigText({ paths: { "@pkg/*": ["./src/*"] } }),
+      "packages/own/package.json": manifest("@sumdoor/own"),
+      "packages/own/tsconfig.base.json": tsconfigText({ paths: { "@base/*": ["./src/base/*"] } }),
+      "packages/own/tsconfig.json": `{
         /* workspace alias config */
         "extends": "./tsconfig.base.json",
         "compilerOptions": {
@@ -701,42 +1190,35 @@ describe("runtime dependencies, planted positive controls", () => {
           },
         },
       }`,
-      "packages/app-pkg/src/index.ts": [
+      "packages/own/src/index.ts": [
         'import { readFile } from "fs/promises";',
         'import fs from "fs";',
         'import path from "path";',
         'import { a } from "~/lib/a";',
         'import { b } from "@/lib/b";',
-        'import { c } from "@root/c";',
-        'import { d } from "@base/d";',
         "export const dynAlias = async (name: string) => import(`~/chunks/${name}`);",
-        "export const all = [readFile, fs, path, a, b, c, d];",
+        "export const all = [readFile, fs, path, a, b];",
       ].join("\n"),
+      "packages/inherited/package.json": manifest("@sumdoor/inherited"),
+      "packages/inherited/tsconfig.base.json": tsconfigText({ extends: "../../tsconfig" }),
+      "packages/inherited/tsconfig.json": tsconfigText({ extends: "./tsconfig.base.json" }),
+      "packages/inherited/src/index.ts": 'export { c } from "@root/c";\n',
+      "packages/shared/package.json": manifest("@sumdoor/shared"),
+      "packages/shared/tsconfig.json": tsconfigText({ extends: "@scope/tsconfig/base.json" }),
+      "packages/shared/src/index.ts": 'export { d } from "@pkg/d";\n',
     });
     expect(checkRepositoryRuntimeDeps(okRoot)).toEqual({ ok: true });
 
-    const unconfiguredRoot = plantRepo({
-      "packages/plain/package.json": JSON.stringify({
-        name: "@sumdoor/plain",
-        dependencies: {},
+    expect(
+      undeclaredAliasSpecifiers({
+        "packages/app/tsconfig.json": tsconfigText({}),
+        "packages/app/src/index.ts": [
+          'import { a } from "~/lib/a";',
+          'import { b } from "@/lib/b";',
+          "export const all = [a, b];",
+        ].join("\n"),
       }),
-      "packages/plain/tsconfig.json": JSON.stringify({
-        compilerOptions: {},
-      }),
-      "packages/plain/src/index.ts": [
-        'import { a } from "~/lib/a";',
-        'import { b } from "@/lib/b";',
-        "export const all = [a, b];",
-      ].join("\n"),
-    });
-    const unconfiguredVerdict = checkRepositoryRuntimeDeps(unconfiguredRoot);
-    expect(unconfiguredVerdict.ok).toBe(false);
-    if (!unconfiguredVerdict.ok) {
-      expect(unconfiguredVerdict.violations.map((v) => [v.kind, v.specifier])).toEqual([
-        ["undeclared_dependency", "@/lib/b"],
-        ["undeclared_dependency", "~/lib/a"],
-      ]);
-    }
+    ).toEqual(["@/lib/b", "~/lib/a"]);
   });
 });
 

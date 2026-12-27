@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
@@ -50,7 +50,9 @@ export type RuntimeDepsVerdict =
   | { readonly ok: true }
   | { readonly ok: false; readonly violations: readonly RuntimeDepViolation[] };
 
-export type RuntimeLoaderKind = "import" | "require" | "import.meta.require";
+type RequireLoaderKind = "require" | "import.meta.require";
+
+export type RuntimeLoaderKind = "import" | RequireLoaderKind;
 
 export type RuntimeSpecifierEntry =
   | { readonly kind: "exact"; readonly value: string }
@@ -70,10 +72,38 @@ interface ExprResolution {
   readonly hasUnresolvable: boolean;
 }
 
-type Binding =
-  | { readonly kind: "const"; readonly init: unknown; readonly scope: Scope }
-  | { readonly kind: "loader"; readonly loader: "require" | "import.meta.require" }
-  | { readonly kind: "other" };
+type RuntimeValue = RequireLoaderKind | "createRequire" | "import.meta" | "node:module";
+
+type RuntimeValues = ReadonlySet<RuntimeValue>;
+
+interface RuntimeValueQuery {
+  readonly known: Map<Binding, Set<RuntimeValue>>;
+  readonly visited: Set<Binding>;
+  grew: boolean;
+}
+
+interface PropertyStep {
+  readonly key: unknown;
+  readonly computed: boolean;
+}
+
+interface ValueSource {
+  readonly init: unknown;
+  readonly path: readonly PropertyStep[];
+  readonly scope: Scope;
+}
+
+interface Binding {
+  readonly sources: readonly ValueSource[];
+  readonly constant: boolean;
+}
+
+interface PatternContext {
+  readonly target: Scope;
+  readonly lexical: Scope;
+  readonly constant: boolean;
+  readonly visitExpression?: (expression: unknown) => void;
+}
 
 interface Scope {
   readonly parent: Scope | null;
@@ -82,8 +112,15 @@ interface Scope {
 
 type AstNode = { readonly type?: unknown; readonly [key: string]: unknown };
 
-const OTHER_BINDING: Binding = { kind: "other" };
 const MAX_SPECIFIER_CANDIDATES = 32;
+const NO_RUNTIME_VALUES: RuntimeValues = new Set();
+const NODE_MODULE_SPECIFIERS = new Set(["module", "node:module"]);
+const NODE_MODULE_SELF_EXPORTS = new Set(["default", "Module"]);
+const TSCONFIG_EXPORT_CONDITIONS = new Set(["require", "types", "node", "default"]);
+const DEFAULT_EXPORT_STEP: PropertyStep = {
+  key: { type: "Identifier", name: "default" },
+  computed: false,
+};
 
 const WORKSPACE_GROUPS = ["apps", "packages"] as const;
 const WORKSPACE_SRC_PREFIX = /^(?:apps|packages)\/[^/]+\/src\//;
@@ -141,31 +178,61 @@ function lookupBinding(scope: Scope, name: string): Binding | undefined {
   return undefined;
 }
 
-function bindPattern(pattern: unknown, scope: Scope): void {
+function declareBinding(
+  scope: Scope,
+  name: string,
+  sources: readonly ValueSource[],
+  constant: boolean,
+): void {
+  const existing = scope.bindings.get(name);
+  scope.bindings.set(
+    name,
+    existing === undefined
+      ? { sources, constant }
+      : { sources: [...existing.sources, ...sources], constant: false },
+  );
+}
+
+function declareIdentifier(
+  id: unknown,
+  scope: Scope,
+  sources: readonly ValueSource[] = [],
+  constant = false,
+): void {
+  if (isNode(id) && id.type === "Identifier" && typeof id.name === "string") {
+    declareBinding(scope, id.name, sources, constant);
+  }
+}
+
+function bindPattern(
+  pattern: unknown,
+  sources: readonly ValueSource[],
+  context: PatternContext,
+): void {
   if (!isNode(pattern)) return;
   switch (pattern.type) {
     case "Identifier": {
-      if (typeof pattern.name === "string") {
-        scope.bindings.set(pattern.name, OTHER_BINDING);
-      }
+      declareIdentifier(pattern, context.target, sources, context.constant);
       break;
     }
     case "RestElement": {
-      bindPattern(pattern.argument, scope);
+      bindPattern(pattern.argument, [], context);
       break;
     }
     case "AssignmentPattern": {
-      bindPattern(pattern.left, scope);
+      context.visitExpression?.(pattern.right);
+      const fallback: ValueSource = { init: pattern.right, path: [], scope: context.lexical };
+      bindPattern(pattern.left, [...sources, fallback], { ...context, constant: false });
       break;
     }
     case "TSParameterProperty": {
-      bindPattern(pattern.parameter, scope);
+      bindPattern(pattern.parameter, sources, context);
       break;
     }
     case "ArrayPattern": {
       if (Array.isArray(pattern.elements)) {
         for (const element of pattern.elements) {
-          bindPattern(element, scope);
+          bindPattern(element, [], context);
         }
       }
       break;
@@ -175,9 +242,15 @@ function bindPattern(pattern: unknown, scope: Scope): void {
         for (const prop of pattern.properties) {
           if (!isNode(prop)) continue;
           if (prop.type === "RestElement") {
-            bindPattern(prop.argument, scope);
+            bindPattern(prop.argument, sources, { ...context, constant: false });
           } else if (prop.type === "Property") {
-            bindPattern(prop.value, scope);
+            const step: PropertyStep = { key: prop.key, computed: prop.computed === true };
+            if (step.computed) context.visitExpression?.(step.key);
+            const propertySources = sources.map((source) => ({
+              ...source,
+              path: [...source.path, step],
+            }));
+            bindPattern(prop.value, propertySources, context);
           }
         }
       }
@@ -185,6 +258,19 @@ function bindPattern(pattern: unknown, scope: Scope): void {
     }
     default:
       break;
+  }
+}
+
+function bindDeclarators(declaration: AstNode, target: Scope, lexical: Scope): void {
+  const decls = Array.isArray(declaration.declarations) ? declaration.declarations : [];
+  for (const decl of decls) {
+    if (!isNode(decl) || decl.type !== "VariableDeclarator") continue;
+    const hasInit = decl.init !== null && decl.init !== undefined;
+    bindPattern(decl.id, hasInit ? [{ init: decl.init, path: [], scope: lexical }] : [], {
+      target,
+      lexical,
+      constant: declaration.kind === "const" && hasInit,
+    });
   }
 }
 
@@ -213,9 +299,9 @@ function nextInTypeContext(parent: AstNode, key: string, parentInType: boolean):
   return false;
 }
 
-function hoistVars(node: unknown, targetScope: Scope): void {
+function hoistVars(node: unknown, targetScope: Scope, lexicalScope: Scope): void {
   if (Array.isArray(node)) {
-    for (const item of node) hoistVars(item, targetScope);
+    for (const item of node) hoistVars(item, targetScope, lexicalScope);
     return;
   }
   if (!isNode(node)) return;
@@ -223,90 +309,42 @@ function hoistVars(node: unknown, targetScope: Scope): void {
   const nodeType = typeof node.type === "string" ? node.type : "";
   if (VAR_SCOPE_BOUNDARIES.has(nodeType)) return;
   if (nodeType === "VariableDeclaration" && node.kind === "var") {
-    const decls = Array.isArray(node.declarations) ? node.declarations : [];
-    for (const decl of decls) {
-      if (isNode(decl) && decl.type === "VariableDeclarator") {
-        bindPattern(decl.id, targetScope);
-      }
-    }
+    bindDeclarators(node, targetScope, lexicalScope);
     return;
   }
+  const childScope = openLexicalScope(node, lexicalScope);
   for (const [key, child] of Object.entries(node)) {
     if (key === "type" || TYPE_CHILD_KEYS.has(key)) continue;
     if (typeof child === "object" && child !== null) {
       if (nodeType.startsWith("TS") && !isExecutableTsValueEdge(node, nodeType, key)) continue;
-      hoistVars(child, targetScope);
+      hoistVars(child, targetScope, childScope);
     }
   }
 }
 
-function collectDirectDeclaration(node: AstNode, scope: Scope, includeVar: boolean): void {
+function importSpecifierPath(spec: AstNode): readonly PropertyStep[] {
+  switch (spec.type) {
+    case "ImportSpecifier":
+      return [{ key: spec.imported, computed: false }];
+    case "ImportDefaultSpecifier":
+      return [DEFAULT_EXPORT_STEP];
+    default:
+      return [];
+  }
+}
+
+function collectDirectDeclaration(node: AstNode, scope: Scope): void {
   if (node.declare === true) return;
   switch (node.type) {
     case "VariableDeclaration": {
-      if (node.kind === "var" && !includeVar) return;
-      const isConst = node.kind === "const";
-      const decls = Array.isArray(node.declarations) ? node.declarations : [];
-      for (const decl of decls) {
-        if (!isNode(decl) || decl.type !== "VariableDeclarator") continue;
-        if (
-          isConst &&
-          isNode(decl.id) &&
-          decl.id.type === "Identifier" &&
-          typeof decl.id.name === "string" &&
-          decl.init !== null &&
-          decl.init !== undefined
-        ) {
-          if (!scope.bindings.has(decl.id.name)) {
-            scope.bindings.set(decl.id.name, { kind: "const", init: decl.init, scope });
-          } else {
-            scope.bindings.set(decl.id.name, OTHER_BINDING);
-          }
-        } else if (
-          isConst &&
-          isNode(decl.id) &&
-          decl.id.type === "ObjectPattern" &&
-          isImportMetaNode(decl.init)
-        ) {
-          bindPattern(decl.id, scope);
-          if (Array.isArray(decl.id.properties)) {
-            for (const prop of decl.id.properties) {
-              if (!isNode(prop) || prop.type !== "Property") continue;
-              const isRequireKey =
-                (prop.computed !== true &&
-                  isNode(prop.key) &&
-                  prop.key.type === "Identifier" &&
-                  prop.key.name === "require") ||
-                (prop.computed === true &&
-                  isNode(prop.key) &&
-                  prop.key.type === "Literal" &&
-                  prop.key.value === "require");
-              if (
-                isRequireKey &&
-                isNode(prop.value) &&
-                prop.value.type === "Identifier" &&
-                typeof prop.value.name === "string"
-              ) {
-                scope.bindings.set(prop.value.name, {
-                  kind: "loader",
-                  loader: "import.meta.require",
-                });
-              }
-            }
-          }
-        } else {
-          bindPattern(decl.id, scope);
-        }
-      }
+      if (node.kind !== "var") bindDeclarators(node, scope, scope);
       break;
     }
     case "FunctionDeclaration":
     case "ClassDeclaration":
     case "TSEnumDeclaration":
     case "TSModuleDeclaration": {
-      if (isNode(node.id) && node.id.type === "Identifier" && typeof node.id.name === "string") {
-        scope.bindings.set(node.id.name, OTHER_BINDING);
-      }
+      declareIdentifier(node.id, scope);
       break;
     }
     case "ImportDeclaration": {
@@ -314,27 +352,21 @@ function collectDirectDeclaration(node: AstNode, scope: Scope, includeVar: boole
       const specs = Array.isArray(node.specifiers) ? node.specifiers : [];
       for (const spec of specs) {
         if (!isNode(spec) || spec.importKind === "type") continue;
-        if (
-          isNode(spec.local) &&
-          spec.local.type === "Identifier" &&
-          typeof spec.local.name === "string"
-        ) {
-          scope.bindings.set(spec.local.name, OTHER_BINDING);
-        }
+        const source: ValueSource = { init: node, path: importSpecifierPath(spec), scope };
+        declareIdentifier(spec.local, scope, [source], true);
       }
       break;
     }
     case "TSImportEqualsDeclaration": {
       if (node.importKind === "type") return;
-      if (isNode(node.id) && node.id.type === "Identifier" && typeof node.id.name === "string") {
-        scope.bindings.set(node.id.name, OTHER_BINDING);
-      }
+      const source: ValueSource = { init: node.moduleReference, path: [], scope };
+      declareIdentifier(node.id, scope, [source], true);
       break;
     }
     case "ExportNamedDeclaration": {
       if (node.exportKind === "type") return;
       if (isNode(node.declaration)) {
-        collectDirectDeclaration(node.declaration, scope, includeVar);
+        collectDirectDeclaration(node.declaration, scope);
       }
       break;
     }
@@ -344,7 +376,7 @@ function collectDirectDeclaration(node: AstNode, scope: Scope, includeVar: boole
         (node.declaration.type === "FunctionDeclaration" ||
           node.declaration.type === "ClassDeclaration")
       ) {
-        collectDirectDeclaration(node.declaration, scope, includeVar);
+        collectDirectDeclaration(node.declaration, scope);
       }
       break;
     }
@@ -357,9 +389,44 @@ function collectStatementListBindings(statements: unknown, scope: Scope): void {
   if (!Array.isArray(statements)) return;
   for (const stmt of statements) {
     if (isNode(stmt)) {
-      collectDirectDeclaration(stmt, scope, false);
+      collectDirectDeclaration(stmt, scope);
     }
   }
+}
+
+function openLexicalScope(node: AstNode, parent: Scope): Scope {
+  const scope = createScope(parent);
+  switch (node.type) {
+    case "BlockStatement": {
+      collectStatementListBindings(node.body, scope);
+      return scope;
+    }
+    case "SwitchStatement": {
+      const cases = Array.isArray(node.cases) ? node.cases : [];
+      for (const switchCase of cases) {
+        if (isNode(switchCase)) collectStatementListBindings(switchCase.consequent, scope);
+      }
+      return scope;
+    }
+    case "ForStatement":
+    case "ForInStatement":
+    case "ForOfStatement": {
+      const head = node.type === "ForStatement" ? node.init : node.left;
+      if (isNode(head)) collectDirectDeclaration(head, scope);
+      return scope;
+    }
+    case "CatchClause": {
+      bindPattern(node.param, [], { target: scope, lexical: scope, constant: false });
+      return scope;
+    }
+    default:
+      return parent;
+  }
+}
+
+function declareVarScope(statements: unknown, scope: Scope): void {
+  hoistVars(statements, scope, scope);
+  collectStatementListBindings(statements, scope);
 }
 
 function unwrapExpression(node: unknown): unknown {
@@ -447,12 +514,14 @@ function resolveExpressionSpecifiers(
         return { candidates: [], hasUnresolvable: true };
       }
       const binding = lookupBinding(scope, unwrapped.name);
-      if (binding === undefined || binding.kind !== "const" || visiting.has(binding)) {
+      if (binding === undefined || !binding.constant || visiting.has(binding)) {
         return { candidates: [], hasUnresolvable: true };
       }
-      const nextVisiting = new Set(visiting);
-      nextVisiting.add(binding);
-      return resolveExpressionSpecifiers(binding.init, binding.scope, nextVisiting);
+      const [source] = binding.sources;
+      if (source === undefined || source.path.length > 0) {
+        return { candidates: [], hasUnresolvable: true };
+      }
+      return resolveExpressionSpecifiers(source.init, source.scope, new Set(visiting).add(binding));
     }
     case "TemplateLiteral": {
       const quasis = unwrapped.quasis;
@@ -540,53 +609,149 @@ function isImportMetaNode(node: unknown): boolean {
   );
 }
 
-function resolveRuntimeLoader(
-  calleeNode: unknown,
-  scope: Scope,
-  visiting: ReadonlySet<Binding>,
-): "require" | "import.meta.require" | null {
-  const callee = unwrapExpression(calleeNode);
-  if (!isNode(callee)) return null;
+function possibleStrings(node: unknown, scope: Scope): readonly string[] {
+  const { candidates } = resolveExpressionSpecifiers(node, scope, new Set());
+  return candidates.flatMap((candidate) => (candidate.kind === "exact" ? [candidate.value] : []));
+}
 
-  if (callee.type === "Identifier" && typeof callee.name === "string") {
-    const binding = lookupBinding(scope, callee.name);
-    if (binding === undefined) {
-      return callee.name === "require" ? "require" : null;
-    }
-    if (binding.kind === "loader") {
-      return binding.loader;
-    }
-    if (binding.kind === "const" && !visiting.has(binding)) {
-      const nextVisiting = new Set(visiting);
-      nextVisiting.add(binding);
-      return resolveRuntimeLoader(binding.init, binding.scope, nextVisiting);
-    }
-    return null;
-  }
+function possiblePropertyNames(step: PropertyStep, scope: Scope): readonly string[] {
+  if (step.computed) return possibleStrings(step.key, scope);
+  if (!isNode(step.key)) return [];
+  const name = step.key.type === "Identifier" ? step.key.name : step.key.value;
+  return typeof name === "string" ? [name] : [];
+}
 
-  if (callee.type === "MemberExpression" && isImportMetaNode(callee.object)) {
-    if (callee.computed !== true) {
-      if (
-        isNode(callee.property) &&
-        callee.property.type === "Identifier" &&
-        callee.property.name === "require"
-      ) {
-        return "import.meta.require";
-      }
+function readRuntimeProperty(owner: RuntimeValue, name: string): RuntimeValue | null {
+  switch (owner) {
+    case "import.meta":
+      return name === "require" ? "import.meta.require" : null;
+    case "node:module":
+      if (name === "createRequire") return "createRequire";
+      return NODE_MODULE_SELF_EXPORTS.has(name) ? "node:module" : null;
+    case "createRequire":
+    case "require":
+    case "import.meta.require":
       return null;
-    }
-    const propRes = resolveExpressionSpecifiers(callee.property, scope, new Set());
-    if (
-      !propRes.hasUnresolvable &&
-      propRes.candidates.length === 1 &&
-      propRes.candidates[0]?.kind === "exact" &&
-      propRes.candidates[0].value === "require"
-    ) {
-      return "import.meta.require";
+    default: {
+      const exhaustive: never = owner;
+      throw new Error(`Unhandled runtime value: ${String(exhaustive)}`);
     }
   }
+}
 
-  return null;
+function readRuntimeProperties(
+  owners: RuntimeValues,
+  step: PropertyStep,
+  scope: Scope,
+): RuntimeValues {
+  const values = new Set<RuntimeValue>();
+  if (owners.size === 0) return values;
+  for (const name of possiblePropertyNames(step, scope)) {
+    for (const owner of owners) {
+      const value = readRuntimeProperty(owner, name);
+      if (value !== null) values.add(value);
+    }
+  }
+  return values;
+}
+
+function isRequireLoader(value: RuntimeValue): value is RequireLoaderKind {
+  return value === "require" || value === "import.meta.require";
+}
+
+function evaluateBinding(binding: Binding, query: RuntimeValueQuery): RuntimeValues {
+  const values = query.known.get(binding) ?? new Set<RuntimeValue>();
+  if (query.visited.has(binding)) return values;
+  query.visited.add(binding);
+  query.known.set(binding, values);
+
+  const previousSize = values.size;
+  for (const source of binding.sources) {
+    let resolved = evaluateRuntimeValues(source.init, source.scope, query);
+    for (const step of source.path) {
+      resolved = readRuntimeProperties(resolved, step, source.scope);
+    }
+    for (const value of resolved) values.add(value);
+  }
+  if (values.size > previousSize) query.grew = true;
+  return values;
+}
+
+function evaluateCall(call: AstNode, scope: Scope, query: RuntimeValueQuery): RuntimeValues {
+  const callees = evaluateRuntimeValues(call.callee, scope, query);
+  const values = new Set<RuntimeValue>();
+  if (callees.has("createRequire")) values.add("require");
+  if ([...callees].some(isRequireLoader) && Array.isArray(call.arguments)) {
+    for (const value of nodeModuleFrom(call.arguments[0], scope)) values.add(value);
+  }
+  return values;
+}
+
+function nodeModuleFrom(source: unknown, scope: Scope): RuntimeValues {
+  return possibleStrings(source, scope).some((value) => NODE_MODULE_SPECIFIERS.has(value))
+    ? new Set(["node:module"])
+    : NO_RUNTIME_VALUES;
+}
+
+function evaluateRuntimeValues(
+  node: unknown,
+  scope: Scope,
+  query: RuntimeValueQuery,
+): RuntimeValues {
+  if (isImportMetaNode(node)) return new Set(["import.meta"]);
+  const value = unwrapExpression(node);
+  if (!isNode(value)) return NO_RUNTIME_VALUES;
+
+  const eitherOf = (left: unknown, right: unknown): RuntimeValues =>
+    new Set([
+      ...evaluateRuntimeValues(left, scope, query),
+      ...evaluateRuntimeValues(right, scope, query),
+    ]);
+
+  switch (value.type) {
+    case "Identifier": {
+      if (typeof value.name !== "string") return NO_RUNTIME_VALUES;
+      const binding = lookupBinding(scope, value.name);
+      if (binding !== undefined) return evaluateBinding(binding, query);
+      return value.name === "require" ? new Set(["require"]) : NO_RUNTIME_VALUES;
+    }
+    case "MemberExpression": {
+      const step: PropertyStep = { key: value.property, computed: value.computed === true };
+      return readRuntimeProperties(evaluateRuntimeValues(value.object, scope, query), step, scope);
+    }
+    case "TSQualifiedName": {
+      const step: PropertyStep = { key: value.right, computed: false };
+      return readRuntimeProperties(evaluateRuntimeValues(value.left, scope, query), step, scope);
+    }
+    case "CallExpression":
+      return evaluateCall(value, scope, query);
+    case "ImportDeclaration":
+    case "ImportExpression":
+      return nodeModuleFrom(value.source, scope);
+    case "TSExternalModuleReference":
+      return nodeModuleFrom(value.expression, scope);
+    case "AwaitExpression":
+      return evaluateRuntimeValues(value.argument, scope, query);
+    case "ConditionalExpression":
+      return eitherOf(value.consequent, value.alternate);
+    case "LogicalExpression":
+      return eitherOf(value.left, value.right);
+    case "SequenceExpression":
+      return Array.isArray(value.expressions)
+        ? evaluateRuntimeValues(value.expressions.at(-1), scope, query)
+        : NO_RUNTIME_VALUES;
+    default:
+      return NO_RUNTIME_VALUES;
+  }
+}
+
+function resolveRuntimeValues(node: unknown, scope: Scope): RuntimeValues {
+  const known = new Map<Binding, Set<RuntimeValue>>();
+  while (true) {
+    const query: RuntimeValueQuery = { known, visited: new Set(), grew: false };
+    const values = evaluateRuntimeValues(node, scope, query);
+    if (!query.grew) return values;
+  }
 }
 
 function parserLangForFile(filePath: string): "ts" | "tsx" | "js" | "jsx" {
@@ -667,6 +832,23 @@ export function extractRuntimeImportSpecifiers(
     }
   }
 
+  let parameterClosures: (() => void)[] | null = null;
+
+  function walkParameters(params: unknown, paramScope: Scope, inTypeContext: boolean): void {
+    const closures: (() => void)[] = [];
+    parameterClosures = closures;
+    for (const param of Array.isArray(params) ? params : []) {
+      bindPattern(param, [], {
+        target: paramScope,
+        lexical: paramScope,
+        constant: false,
+        visitExpression: (expression) => walkValue(expression, paramScope, inTypeContext),
+      });
+    }
+    parameterClosures = null;
+    for (const walkClosure of closures) walkClosure();
+  }
+
   function walkValue(value: unknown, scope: Scope, inTypeContext: boolean): void {
     if (Array.isArray(value)) {
       for (const item of value) {
@@ -724,8 +906,8 @@ export function extractRuntimeImportSpecifiers(
           break;
         }
         case "CallExpression": {
-          const loader = resolveRuntimeLoader(value.callee, scope, new Set());
-          if (loader !== null) {
+          const loader = [...resolveRuntimeValues(value.callee, scope)].find(isRequireLoader);
+          if (loader !== undefined) {
             if (Array.isArray(value.arguments) && value.arguments.length >= 1) {
               recordDynamicExpression(value.arguments[0], scope, loader);
             } else {
@@ -742,29 +924,23 @@ export function extractRuntimeImportSpecifiers(
     switch (value.type) {
       case "Program": {
         const programScope = createScope(null);
-        hoistVars(value.body, programScope);
-        collectStatementListBindings(value.body, programScope);
+        declareVarScope(value.body, programScope);
         walkChildren(value, programScope, inTypeContext);
         return;
       }
-      case "BlockStatement": {
-        const blockScope = createScope(scope);
-        collectStatementListBindings(value.body, blockScope);
-        walkChildren(value, blockScope, inTypeContext);
+      case "BlockStatement":
+      case "ForStatement":
+      case "ForInStatement":
+      case "ForOfStatement":
+      case "CatchClause": {
+        walkChildren(value, openLexicalScope(value, scope), inTypeContext);
         return;
       }
-      case "TSModuleBlock": {
-        const moduleScope = createScope(scope);
-        hoistVars(value.body, moduleScope);
-        collectStatementListBindings(value.body, moduleScope);
-        walkChildren(value, moduleScope, inTypeContext);
-        return;
-      }
+      case "TSModuleBlock":
       case "StaticBlock": {
-        const staticScope = createScope(scope);
-        hoistVars(value.body, staticScope);
-        collectStatementListBindings(value.body, staticScope);
-        walkChildren(value, staticScope, inTypeContext);
+        const varScope = createScope(scope);
+        declareVarScope(value.body, varScope);
+        walkChildren(value, varScope, inTypeContext);
         return;
       }
       case "SwitchStatement": {
@@ -773,59 +949,40 @@ export function extractRuntimeImportSpecifiers(
           scope,
           nextInTypeContext(value, "discriminant", inTypeContext),
         );
-        const switchScope = createScope(scope);
-        if (Array.isArray(value.cases)) {
-          for (const switchCase of value.cases) {
-            if (isNode(switchCase)) {
-              collectStatementListBindings(switchCase.consequent, switchScope);
-            }
-          }
-        }
+        const switchScope = openLexicalScope(value, scope);
         walkChildren(value, switchScope, inTypeContext, new Set(["discriminant"]));
-        return;
-      }
-      case "ForStatement": {
-        const forScope = createScope(scope);
-        if (isNode(value.init) && value.init.type === "VariableDeclaration") {
-          collectDirectDeclaration(value.init, forScope, false);
-        }
-        walkChildren(value, forScope, inTypeContext);
-        return;
-      }
-      case "ForInStatement":
-      case "ForOfStatement": {
-        const forScope = createScope(scope);
-        if (isNode(value.left) && value.left.type === "VariableDeclaration") {
-          collectDirectDeclaration(value.left, forScope, false);
-        }
-        walkChildren(value, forScope, inTypeContext);
-        return;
-      }
-      case "CatchClause": {
-        const catchScope = createScope(scope);
-        bindPattern(value.param, catchScope);
-        walkChildren(value, catchScope, inTypeContext);
         return;
       }
       case "FunctionDeclaration":
       case "FunctionExpression":
       case "ArrowFunctionExpression": {
-        const fnScope = createScope(scope);
-        if (
-          value.type === "FunctionExpression" &&
-          isNode(value.id) &&
-          value.id.type === "Identifier" &&
-          typeof value.id.name === "string"
-        ) {
-          fnScope.bindings.set(value.id.name, OTHER_BINDING);
+        if (parameterClosures !== null) {
+          parameterClosures.push(() => walkValue(value, scope, inTypeContext));
+          return;
         }
-        if (Array.isArray(value.params)) {
-          for (const param of value.params) {
-            bindPattern(param, fnScope);
-          }
+        const paramScope = createScope(scope);
+        if (value.type === "FunctionExpression") declareIdentifier(value.id, paramScope);
+        for (const param of Array.isArray(value.params) ? value.params : []) {
+          if (isNode(param)) walkValue(param.decorators, scope, inTypeContext);
         }
-        hoistVars(value.body, fnScope);
-        walkChildren(value, fnScope, inTypeContext);
+        walkParameters(value.params, paramScope, inTypeContext);
+
+        const bodyScope: Scope = { parent: paramScope, bindings: new Map(paramScope.bindings) };
+        const bodyInTypeContext = nextInTypeContext(value, "body", inTypeContext);
+        if (isNode(value.body) && value.body.type === "BlockStatement") {
+          declareVarScope(value.body.body, bodyScope);
+          walkChildren(value.body, bodyScope, bodyInTypeContext);
+        } else {
+          walkValue(value.body, bodyScope, bodyInTypeContext);
+        }
+        return;
+      }
+      case "ClassBody": {
+        if (parameterClosures !== null) {
+          parameterClosures.push(() => walkValue(value, scope, inTypeContext));
+          return;
+        }
+        walkChildren(value, scope, inTypeContext);
         return;
       }
       case "ClassDeclaration":
@@ -840,7 +997,7 @@ export function extractRuntimeImportSpecifiers(
           typeof value.id.name === "string"
         ) {
           classScope = createScope(scope);
-          classScope.bindings.set(value.id.name, OTHER_BINDING);
+          declareIdentifier(value.id, classScope);
         }
         walkChildren(value, classScope, inTypeContext, new Set(["decorators", "superClass"]));
         return;
@@ -882,9 +1039,12 @@ function isAllowedVirtualModulePrefix(workspaceDir: string, prefixValue: string)
   return allowed.some((prefix) => prefixValue.startsWith(`${prefix}/`));
 }
 
-function isBuiltinSpecifier(clean: string): boolean {
+function isBuiltinSpecifier(specifier: string): boolean {
   return (
-    clean.startsWith("node:") || clean === "bun" || clean.startsWith("bun:") || isBuiltin(clean)
+    specifier.startsWith("node:") ||
+    specifier === "bun" ||
+    specifier.startsWith("bun:") ||
+    isBuiltin(specifier)
   );
 }
 
@@ -937,17 +1097,17 @@ export function resolveExternalPackageName(
   specifier: string,
   pathAliases: readonly string[] = [],
 ): string | null {
+  const clean = stripQueryAndHash(specifier);
   if (
-    specifier === "." ||
-    specifier === ".." ||
+    clean === "." ||
+    clean === ".." ||
     specifier.startsWith("./") ||
     specifier.startsWith("../")
   ) {
     return null;
   }
 
-  const clean = stripQueryAndHash(specifier);
-  if (isBuiltinSpecifier(clean)) return null;
+  if (isBuiltinSpecifier(specifier)) return null;
   if (matchesPathAliasExact(clean, pathAliases)) return null;
   if (isAllowedVirtualModule(workspaceDir, clean)) return null;
 
@@ -973,11 +1133,10 @@ function resolveExternalPackagePrefix(
 ): PrefixResolution {
   const queryIndex = prefixValue.search(/[?#]/);
   if (queryIndex !== -1) {
-    const beforeQuery = prefixValue.slice(0, queryIndex);
-    if (beforeQuery.length === 0) return { resolved: false };
+    if (queryIndex === 0) return { resolved: false };
     return {
       resolved: true,
-      packageName: resolveExternalPackageName(workspaceDir, beforeQuery, pathAliases),
+      packageName: resolveExternalPackageName(workspaceDir, prefixValue, pathAliases),
     };
   }
 
@@ -1007,7 +1166,6 @@ function resolveExternalPackagePrefix(
   const parts = prefixValue.split("/");
   const first = parts[0] ?? "";
   if (parts.length >= 2 && first.length > 0) {
-    if (isBuiltin(first)) return { resolved: true, packageName: null };
     return { resolved: true, packageName: first };
   }
   return { resolved: false };
@@ -1236,93 +1394,153 @@ function isExistingFile(filePath: string): boolean {
   }
 }
 
-function resolveTsconfigExtendsTarget(
-  fromFile: string,
-  specifier: string,
-  root: string,
-  workspaceDir: string,
-): string | null {
-  const candidates: string[] = [];
-  if (specifier.startsWith(".") || specifier.startsWith("/")) {
-    const base = resolve(dirname(fromFile), specifier);
-    candidates.push(base, `${base}.json`, join(base, "tsconfig.json"));
-  } else {
-    const wsNodeModules = join(root, workspaceDir, "node_modules", specifier);
-    const rootNodeModules = join(root, "node_modules", specifier);
-    candidates.push(
-      wsNodeModules,
-      `${wsNodeModules}.json`,
-      join(wsNodeModules, "tsconfig.json"),
-      rootNodeModules,
-      `${rootNodeModules}.json`,
-      join(rootNodeModules, "tsconfig.json"),
+function readJsoncRecord(filePath: string): Record<string, unknown> | null {
+  if (!isExistingFile(filePath)) return null;
+  try {
+    const parsed: unknown = JSON.parse(
+      stripJsoncCommentsAndTrailingCommas(readFileSync(filePath, "utf8").replace(/^\uFEFF/, "")),
     );
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
   }
-  for (const candidate of candidates) {
-    if (isExistingFile(candidate)) return candidate;
+}
+
+function findTsconfigFile(targets: readonly string[]): string | null {
+  return targets.find((target) => target.endsWith(".json") && isExistingFile(target)) ?? null;
+}
+
+function resolveTsconfigDirectory(dir: string): string | null {
+  const targets: string[] = [];
+  const declared = readJsoncRecord(join(dir, "package.json"))?.tsconfig;
+  if (typeof declared === "string") {
+    const target = join(dir, declared);
+    targets.push(target, `${target}.json`, join(target, "tsconfig.json"));
+  }
+  return findTsconfigFile([...targets, join(dir, "tsconfig.json")]);
+}
+
+function listExportTargets(entry: unknown): readonly string[] {
+  if (typeof entry === "string") return entry.startsWith("./") ? [entry] : [];
+  if (Array.isArray(entry)) return entry.flatMap(listExportTargets);
+  if (!isRecord(entry)) return [];
+  return Object.entries(entry).flatMap(([condition, nested]) =>
+    TSCONFIG_EXPORT_CONDITIONS.has(condition) ? listExportTargets(nested) : [],
+  );
+}
+
+function resolveExportTargets(packageExports: unknown, subpath: string): readonly string[] {
+  const hasSubpaths =
+    isRecord(packageExports) && Object.keys(packageExports).some((key) => key.startsWith("."));
+  const table = hasSubpaths ? packageExports : { ".": packageExports };
+  if (Object.hasOwn(table, subpath)) return listExportTargets(table[subpath]);
+
+  let longestPrefix = "";
+  let targets: readonly string[] = [];
+  for (const [key, entry] of Object.entries(table)) {
+    const [prefix = "", suffix, extra] = key.split("*");
+    if (suffix === undefined || extra !== undefined) continue;
+    if (prefix.length <= longestPrefix.length) continue;
+    if (subpath.length <= prefix.length + suffix.length) continue;
+    if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
+    const matched = subpath.slice(prefix.length, subpath.length - suffix.length);
+    longestPrefix = prefix;
+    targets = listExportTargets(entry).map((target) => target.replaceAll("*", () => matched));
+  }
+  return targets;
+}
+
+function resolvePackageTsconfig(packageDir: string, subpath: string): string | null {
+  const packageExports = readJsoncRecord(join(packageDir, "package.json"))?.exports;
+  if (packageExports !== undefined && packageExports !== null) {
+    const targets = resolveExportTargets(packageExports, subpath === "" ? "." : `./${subpath}`);
+    return findTsconfigFile(targets.map((target) => join(packageDir, target)));
+  }
+  const entry = join(packageDir, subpath);
+  return findTsconfigFile([entry, `${entry}.json`]) ?? resolveTsconfigDirectory(entry);
+}
+
+function ancestorDirectories(startDir: string): readonly string[] {
+  const dirs = [startDir];
+  for (let dir = startDir; dirname(dir) !== dir; dir = dirname(dir)) dirs.push(dirname(dir));
+  return dirs;
+}
+
+function resolveTsconfigExtendsTarget(fromFile: string, specifier: string): string | null {
+  const fromDir = dirname(fromFile);
+  if (/^(?:\.{1,2})?\//.test(specifier)) {
+    const target = resolve(fromDir, specifier);
+    if (isExistingFile(target)) return target;
+    return target.endsWith(".json") ? null : findTsconfigFile([`${target}.json`]);
+  }
+  if (specifier === "." || specifier === "..") {
+    return resolveTsconfigDirectory(resolve(fromDir, specifier));
+  }
+
+  const segments = specifier.split("/");
+  const nameLength = specifier.startsWith("@") ? 2 : 1;
+  const packageName = segments.slice(0, nameLength).join("/");
+  const subpath = segments.slice(nameLength).join("/");
+  if (packageName === "") return null;
+
+  const ancestors = ancestorDirectories(fromDir);
+  const ownPackageDir = ancestors.find((dir) => isExistingFile(join(dir, "package.json")));
+  if (ownPackageDir !== undefined) {
+    const own = readJsoncRecord(join(ownPackageDir, "package.json"));
+    if (own?.name === packageName && own.exports !== undefined && own.exports !== null) {
+      const found = resolvePackageTsconfig(ownPackageDir, subpath);
+      if (found !== null) return found;
+    }
+  }
+  for (const dir of ancestors) {
+    const found = resolvePackageTsconfig(join(dir, "node_modules", packageName), subpath);
+    if (found !== null) return realpathSync(found);
   }
   return null;
 }
 
-function collectTsconfigPathAliases(
-  tsconfigPath: string,
-  root: string,
-  workspaceDir: string,
-  aliases: Set<string>,
-  visited: Set<string>,
-): void {
-  const resolvedPath = resolve(tsconfigPath);
-  if (visited.has(resolvedPath) || !isExistingFile(resolvedPath)) return;
-  visited.add(resolvedPath);
+function readEffectiveTsconfigPaths(configPath: string, results: Map<string, unknown>): unknown {
+  if (results.has(configPath)) return results.get(configPath);
+  results.set(configPath, undefined);
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripJsoncCommentsAndTrailingCommas(readFileSync(resolvedPath, "utf8")));
-  } catch {
-    return;
-  }
-  if (!isRecord(parsed)) return;
+  const config = readJsoncRecord(configPath);
+  if (config === null) return undefined;
 
-  const extendsList =
-    typeof parsed.extends === "string"
-      ? [parsed.extends]
-      : Array.isArray(parsed.extends)
-        ? parsed.extends.filter((item): item is string => typeof item === "string")
-        : [];
-  for (const ext of extendsList) {
-    const target = resolveTsconfigExtendsTarget(resolvedPath, ext, root, workspaceDir);
-    if (target !== null) {
-      collectTsconfigPathAliases(target, root, workspaceDir, aliases, visited);
+  let effective: unknown;
+  const { compilerOptions } = config;
+  if (isRecord(compilerOptions) && Object.hasOwn(compilerOptions, "paths")) {
+    effective = compilerOptions.paths;
+  } else {
+    const parents: readonly unknown[] = Array.isArray(config.extends)
+      ? config.extends
+      : [config.extends];
+    for (const parent of parents) {
+      if (typeof parent !== "string") continue;
+      const target = resolveTsconfigExtendsTarget(configPath, parent);
+      if (target === null) continue;
+      const inherited = readEffectiveTsconfigPaths(target, results);
+      if (inherited !== undefined) effective = inherited;
     }
   }
+  results.set(configPath, effective);
+  return effective;
+}
 
-  const compilerOptions = parsed.compilerOptions;
-  if (!isRecord(compilerOptions) || !isRecord(compilerOptions.paths)) return;
+function readWorkspacePathAliases(root: string, workspaceDir: string): readonly string[] {
+  const paths = readEffectiveTsconfigPaths(resolve(root, workspaceDir, "tsconfig.json"), new Map());
+  if (!isRecord(paths)) return [];
 
-  for (const [pattern, rawTargets] of Object.entries(compilerOptions.paths)) {
+  const aliases: string[] = [];
+  for (const [pattern, rawTargets] of Object.entries(paths)) {
     if (pattern.length === 0 || pattern.startsWith("*")) continue;
     if (!Array.isArray(rawTargets) || rawTargets.length === 0) continue;
     const allLocalStrings = rawTargets.every(
       (target) =>
         typeof target === "string" && target.length > 0 && !NODE_MODULES_TARGET.test(target),
     );
-    if (!allLocalStrings) continue;
-    aliases.add(pattern);
+    if (allLocalStrings) aliases.push(pattern);
   }
-}
-
-function readWorkspacePathAliases(root: string, workspaceDir: string): readonly string[] {
-  const aliases = new Set<string>();
-  const visited = new Set<string>();
-  collectTsconfigPathAliases(join(root, "tsconfig.json"), root, workspaceDir, aliases, visited);
-  collectTsconfigPathAliases(
-    join(root, workspaceDir, "tsconfig.json"),
-    root,
-    workspaceDir,
-    aliases,
-    visited,
-  );
-  return [...aliases].sort((a, b) => a.localeCompare(b));
+  return aliases.sort((a, b) => a.localeCompare(b));
 }
 
 function parseDependencyMap(

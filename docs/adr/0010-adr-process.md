@@ -483,7 +483,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/s0-615-ci-build-cache/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
-> **Note 2026-12-27, S0 — Move `zod` to `@sumdoor/i18n` dependencies and gate runtime package imports.**
+> **Note 2026-12-27, S0: Move `zod` to `@sumdoor/i18n` dependencies and verify runtime imports of packages.**
 > Source: #621 and `formal/s0-621-runtime-deps/contract.md`.
 > `verifyWorkspaceRuntimeDeps` maps `WorkspaceRuntimeInput` arrays to `RuntimeDepsVerdict` without I/O effects.
 > `tooling/runtime-deps.test.ts` is its compiled typed witness.
@@ -803,7 +803,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/s0-615-ci-build-cache/BuildCache.tla`, `formal/s0-615-ci-build-cache/BuildCache.cfg`, and `formal/s0-615-ci-build-cache/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
-> **Note 2026-12-27, S0 — Move `zod` to `@sumdoor/i18n` dependencies and gate runtime package imports.**
+> **Note 2026-12-27, S0: Move `zod` to `@sumdoor/i18n` dependencies and verify runtime imports of packages.**
 > Source: #621 and `formal/s0-621-runtime-deps/contract.md`.
 > `verifyWorkspaceRuntimeDeps` corresponds to `AdmitSafeRuntimeImport`, `AdmitNonRuntimeOrLocal`, `RejectDevOnlyImport`, `RejectUndeclaredImport`, `RejectUnresolvableDynamicImport`, and `RejectParseOrManifestFailure`, and preserves `DevOnlyRuntimeImportNeverAdmitted`, `UndeclaredRuntimeImportNeverAdmitted`, `UnresolvableDynamicImportNeverAdmitted`, `ParseFailureNeverAdmitted`, and `AdmittedRuntimeImportDeclared`.
 > `formal/s0-621-runtime-deps/RuntimeDeps.tla`, `formal/s0-621-runtime-deps/RuntimeDeps.cfg`, and `formal/s0-621-runtime-deps/spec-drift.json` record the finite correspondence and controls.
