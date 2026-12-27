@@ -1,223 +1,198 @@
 {
   "version": 1,
-  "change": "S0 enforce the owners of tables and queries in API services (#551)",
-  "base": "e91d95bb8983625c25975d98f4e87a65b14fedb5",
+  "change": "S0 Local TOTP for Platform Admin sessions at AAL2 (#453)",
+  "base": "e8918cf7da6e571884cbd741d7ad4f15d4ef2e44",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S551-IMPORTS",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "obligation": "S551-CONTRACT",
+      "path": "apps/api/src/__tests__/local-totp.test.ts",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "apps/api/src/services/access/profile.ts",
-      "obligation": "S551-CONTRACT",
+      "path": "apps/api/src/__tests__/local-totp.ts",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "S551-SPACE",
-      "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
-      ]
+      "path": "apps/dashboard/e2e/developer.spec.ts",
+      "obligation": "T45-VERIFY",
+      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "S551-SPACE",
+      "path": "docs/RUNBOOK.md",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/categories.ts",
-      "obligation": "S551-CONTRACT",
-      "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
-      "obligation": "S551-CONTRACT",
-      "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "S551-CONTRACT",
-      "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "S551-SPACE",
-      "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/platform/read-contracts.test.ts",
-      "obligation": "S551-CONTRACT",
-      "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/platform/read-contracts.ts",
-      "obligation": "S551-CONTRACT",
-      "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S551-IMPORTS",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "S551-CONTRACT",
+      "path": "docs/product/blocks/B16.md",
+      "obligation": "T45-DOOR",
+      "modelRefs": ["RequiresAal2", "RequiresGovernance", "AdmitsAdmin"]
+    },
+    {
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "T45-DOOR",
+      "modelRefs": ["RequiresAal2", "RequiresGovernance", "AdmitsAdmin"]
+    },
+    {
+      "path": "docs/product/decision-log.md",
+      "obligation": "T45-VERIFY",
+      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
+    },
+    {
+      "path": "docs/product/pending/alex-s0-453-t45-local-totp-aal2.md",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "formal/s0-551-db-context-boundaries/DatabaseImports.cfg",
-      "obligation": "S551-IMPORTS",
+      "path": "docs/product/programme.md",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "formal/s0-551-db-context-boundaries/DatabaseImports.tla",
-      "obligation": "S551-IMPORTS",
+      "path": "formal/s0-453-t45-local-totp/LocalTotp.cfg",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "formal/s0-551-db-context-boundaries/DatabaseImportsNegative.cfg",
-      "obligation": "S551-IMPORTS",
+      "path": "formal/s0-453-t45-local-totp/LocalTotp.tla",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "formal/s0-551-db-context-boundaries/contract.md",
-      "obligation": "S551-IMPORTS",
+      "path": "formal/s0-453-t45-local-totp/LocalTotpNegative.cfg",
+      "obligation": "T45-DOOR",
+      "modelRefs": ["RequiresAal2"]
+    },
+    {
+      "path": "formal/s0-453-t45-local-totp/contract.md",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "formal/s0-551-db-context-boundaries/spec-drift.json",
-      "obligation": "S551-MAP",
+      "path": "formal/s0-453-t45-local-totp/spec-drift.json",
+      "obligation": "T45-DOOR",
       "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
+        "VerifiedOnly",
+        "EnabledReachesAal2",
+        "RequiresAal2",
+        "RequiresGovernance",
+        "AdmitsAdmin"
       ]
     },
     {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "S551-IMPORTS",
-      "modelRefs": [
-        "MappedOnly",
-        "ForeignReadsRefused",
-        "ContractsAdmitted",
-        "OwnerAndSharedAdmitted"
-      ]
+      "path": "packages/supabase/package.json",
+      "obligation": "T45-VERIFY",
+      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
+    },
+    {
+      "path": "packages/supabase/src/test/totp.ts",
+      "obligation": "T45-VERIFY",
+      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
+    },
+    {
+      "path": "tooling/supabase-config.test.ts",
+      "obligation": "T45-CONFIG",
+      "modelRefs": ["VerifiedOnly", "EnabledReachesAal2"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/boundaries.test.ts",
-      "symbol": "judgeServiceImport"
+      "path": "apps/api/src/__tests__/local-totp.ts",
+      "symbol": "withLocalTotpUser"
     },
-    "terms": ["Gate run", "Space", "Account", "Activity"],
+    "terms": ["User", "Platform Admin"],
     "invariants": [
       {
-        "name": "MappedOnly",
-        "modelRef": "MappedOnly"
+        "name": "VerifiedOnly",
+        "modelRef": "VerifiedOnly"
       },
       {
-        "name": "ForeignReadsRefused",
-        "modelRef": "ForeignReadsRefused"
+        "name": "EnabledReachesAal2",
+        "modelRef": "EnabledReachesAal2"
       },
       {
-        "name": "ContractsAdmitted",
-        "modelRef": "ContractsAdmitted"
+        "name": "RequiresAal2",
+        "modelRef": "RequiresAal2"
       },
       {
-        "name": "OwnerAndSharedAdmitted",
-        "modelRef": "OwnerAndSharedAdmitted"
+        "name": "RequiresGovernance",
+        "modelRef": "RequiresGovernance"
+      },
+      {
+        "name": "AdmitsAdmin",
+        "modelRef": "AdmitsAdmin"
       }
     ],
     "adrs": [
@@ -227,8 +202,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-551-db-context-boundaries/spec-drift.json",
-      "criteria": ["S551-MAP", "S551-IMPORTS", "S551-CONTRACT", "S551-SPACE"]
+      "matrix": "formal/s0-453-t45-local-totp/spec-drift.json",
+      "criteria": ["T45-CONFIG", "T45-VERIFY", "T45-DOOR"]
     }
   },
   "category": {
@@ -237,146 +212,160 @@
     },
     "objects": [
       {
-        "name": "ServiceImport",
+        "name": "SecretAndTime",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "ServiceImport"
+          "path": "packages/supabase/src/test/totp.ts",
+          "symbol": "generateTotpCode"
         }
       },
       {
-        "name": "ServiceImportVerdict",
+        "name": "SixDigits",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "ServiceImportVerdict"
+          "path": "packages/supabase/src/test/totp.ts",
+          "symbol": "generateTotpCode"
         }
       }
     ],
     "arrows": [
       {
-        "name": "judgeServiceImport",
-        "from": "ServiceImport",
-        "to": "ServiceImportVerdict",
-        "effects": [],
+        "name": "generateTotpCode",
+        "from": "SecretAndTime",
+        "to": "SixDigits",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
-        }
+          "path": "packages/supabase/src/test/totp.ts",
+          "symbol": "generateTotpCode"
+        },
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same import has the same verdict, crossing and diagnostic under the same ownership map.",
+    "equality": "Two codes agree when all six digits match in order.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport defines no custom composition, functor or monad."
+        "reason": "The code generator defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport defines no custom composition, functor or monad."
+        "reason": "The code generator defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport defines no custom composition, functor or monad."
+        "reason": "The code generator defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "judgeServiceImport defines no custom composition, functor or monad."
+        "reason": "The code generator defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "judgeServiceImport defines no custom composition, functor or monad."
+        "reason": "The code generator defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "judgeServiceImport defines no custom composition, functor or monad."
+        "reason": "The code generator defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "judgeServiceImport defines no custom composition, functor or monad."
+        "reason": "The code generator defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "judgeServiceImport defines no custom composition, functor or monad."
+        "reason": "The code generator defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/boundaries.test.ts"
+    "typedWitness": "apps/api/src/__tests__/local-totp.test.ts"
   },
   "abstraction": {
-    "hides": "The scanner maps names, paths and aliases to the owner of a table or query module before it asks for a verdict.",
+    "hides": "The local fixture manages sign-in, the TOTP challenge and the lifetime of the User.",
     "callersKnow": [
-      "Each import has a source file and a target. The database target carries the name and owner.",
-      "The gate reports a breach with its source file. A published service contract can cross contexts.",
-      "A missing owner or a hidden database name fails the gate."
+      "The caller chooses a User with or without governance.",
+      "The original token stays at AAL1. The caller uses the token from enrolTotp for AAL2."
     ],
-    "deletionTest": "Without this check a service can bypass a published read contract with a direct table or query import.",
+    "deletionTest": "Without the fixture each test would mint a User, grant a capability, verify a factor and remove the User itself.",
     "alternatives": [
       {
-        "name": "Check only paths between services",
-        "rejectedBecause": "The database package exposes tables and queries outside the service directories."
+        "name": "Seed a shared factor",
+        "rejectedBecause": "The seed would contain a shared secret and tests would change a common persona."
       },
       {
-        "name": "Allow all global tables",
-        "rejectedBecause": "A global write rule cannot grant direct access to FX rates or Categories."
+        "name": "Sign a synthetic AAL2 token",
+        "rejectedBecause": "A fabricated claim cannot detect disabled TOTP enrolment or verification."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "judgeServiceImport"
+          "path": "packages/supabase/src/test/totp.ts",
+          "symbol": "signInLocalFixture"
         },
-        "modelAction": "Decide"
+        "modelAction": "SignIn"
+      },
+      {
+        "concrete": {
+          "path": "packages/supabase/src/test/totp.ts",
+          "symbol": "enrolTotp"
+        },
+        "modelAction": "Enrol"
+      },
+      {
+        "concrete": {
+          "path": "packages/supabase/src/test/totp.ts",
+          "symbol": "generateTotpCode"
+        },
+        "modelAction": "Verify"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/__tests__/local-totp.test.ts",
+          "symbol": "governance"
+        },
+        "modelAction": "CallDoor"
       }
     ],
     "omitted": [
-      "Inventory tests cover table and query ownership.",
-      "S551-LOADERS checks CommonJS module.require calls, indirect loaders and reads of import.meta across JavaScript and TypeScript services.",
-      "S551-LOADERS distinguishes local bindings from top-level var declarations and conditional functions that can leave loader names intact.",
-      "S551-LOADERS rejects reads of the CommonJS wrapper arguments through top-level code and arrows. Functions and methods retain their own arguments.",
-      "S551-ASSIGNMENTS checks compound reads and assignments to external bindings.",
-      "S551-SCOPES checks which names are visible in generic constraints, defaults, signatures and function bodies.",
-      "S551-PATHS checks query strings, fragments, file URLs and symbolic links to source files and directories.",
-      "Service tests exercise the transaction role and the visibility of the Space owner."
+      "The model treats a valid code as an input. The tests use RFC 6238 examples and live local Auth."
     ]
   },
   "model": {
-    "module": "formal/s0-551-db-context-boundaries/DatabaseImports.tla",
-    "config": "formal/s0-551-db-context-boundaries/DatabaseImports.cfg",
+    "module": "formal/s0-453-t45-local-totp/LocalTotp.tla",
+    "config": "formal/s0-453-t45-local-totp/LocalTotp.cfg",
     "dependencies": [],
     "bounds": [
-      "Two representative contexts, four table names, three query modules and three service paths. Each run judges one import."
+      "One User, two capability states, two independent TOTP switches, one factor and the original or new token."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "MappedOnly",
-      "ForeignReadsRefused",
-      "ContractsAdmitted",
-      "OwnerAndSharedAdmitted"
+      "VerifiedOnly",
+      "EnabledReachesAal2",
+      "RequiresAal2",
+      "RequiresGovernance",
+      "AdmitsAdmin"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-551-db-context-boundaries/DatabaseImports.tla",
-    "action": "Decide",
-    "original": "\\/ AllowForeign)",
-    "replacement": "\\/ TRUE)",
-    "defect": "A service can import a foreign table or query module directly.",
+    "file": "formal/s0-453-t45-local-totp/LocalTotp.tla",
+    "action": "CallDoor",
+    "original": "  /\\ LET allowed == governance /\\ (token' = \"aal2\" \\/ ~RequireAal2)",
+    "replacement": "  /\\ LET allowed == governance /\\ (token' = \"aal2\" \\/ TRUE)",
+    "defect": "The Door admits a Platform Admin who presents the AAL1 token.",
     "expect": {
       "kind": "invariant",
-      "name": "ForeignReadsRefused"
+      "name": "RequiresAal2"
     }
   },
   "limits": [
-    "The model starts with a classified import. Tests cover the parser and the concrete ownership map.",
-    "The gate examines imports. It cannot infer table use from raw SQL or prove database permissions."
+    "The model covers the local governance query. It does not exercise hosted Auth, token expiry or a browser session.",
+    "The code generator and the JWT signature checks run in the tests, outside the model."
   ]
 }

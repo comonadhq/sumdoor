@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-453-t45-local-totp/contract.md"],
+  "tests": ["tooling/supabase-config.test.ts", "apps/api/src/__tests__/local-totp.test.ts"],
+  "links": [
+    { "criterion": "T45-CONFIG", "controls": ["T45-config"] },
+    { "criterion": "T45-VERIFY", "controls": ["T45-code", "T45-padding", "T45-admin"] },
+    { "criterion": "T45-DOOR", "controls": ["T45-admin", "T45-user"] }
+  ],
+  "exemptions": []
+}

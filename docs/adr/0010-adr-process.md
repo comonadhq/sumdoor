@@ -664,6 +664,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `tooling/boundaries.test.ts` is the compiled typed witness.
 > The function uses structural equality. It defines no custom composition, functor or monad.
 
+> **Note 2026-12-27, S0, local TOTP (#453).**
+> Source: `formal/s0-453-t45-local-totp/contract.md` and RFC 6238.
+> `generateTotpCode` maps a Base32 secret and a time in milliseconds to a six-digit string without I/O.
+> Two codes agree when all six digits match. The function defines no custom composition, functor or monad.
+> `apps/api/src/__tests__/local-totp.test.ts` supplies the typed witness.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1101,6 +1107,14 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `judgeServiceImport` corresponds to `Decide` in `formal/s0-551-db-context-boundaries/DatabaseImports.tla`.
 > `formal/s0-551-db-context-boundaries/DatabaseImports.cfg` lists `MappedOnly`, `ForeignReadsRefused`, `ContractsAdmitted` and `OwnerAndSharedAdmitted`.
 > `formal/s0-551-db-context-boundaries/spec-drift.json` links the tests. ADR 0010 D4 governs the proof record.
+
+> **Note 2026-12-27, S0, local TOTP (#453).**
+> `signInLocalFixture` corresponds to `SignIn`, and `enrolTotp` corresponds to `Enrol` and `Verify` (DS-314).
+> In `CallDoor`, the User can present either token to `superAdminProcedure`.
+>
+> `formal/s0-453-t45-local-totp/LocalTotp.tla` and `formal/s0-453-t45-local-totp/LocalTotp.cfg` check `VerifiedOnly`, `EnabledReachesAal2`, `RequiresAal2`, `RequiresGovernance` and `AdmitsAdmin`.
+> `LocalTotpNegative.cfg` omits the AAL2 check and violates `RequiresAal2`.
+> `formal/s0-453-t45-local-totp/spec-drift.json` links the tests to the criteria.
 
 #### Verification
 
