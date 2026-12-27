@@ -6,11 +6,14 @@ import type { SQL } from "drizzle-orm";
 import { captureUnhandledException } from "../instrument";
 import {
   type ActivityEnvelope,
+  dispatchConsumers,
   type DomainEvent,
   emit,
   type EmittedActivity,
   type EnvelopedEvents,
 } from "../services/emission";
+import { defaultConsoleJobLogger } from "../services/jobs/context";
+import { jobDispatcherOf } from "../services/jobs/dispatcher-of";
 import type { Transaction } from "../trpc/context";
 import { sqlstateOf } from "./errors";
 
@@ -19,14 +22,19 @@ export type EmitAfterCommit = (envelope: ActivityEnvelope, events: readonly Doma
 const isUnwrittenAudit = ({ band, written }: EmittedActivity) => band === "audit" && !written;
 
 // Source: DS-281. The caller chooses the request id, so a repeat of it is a new command here.
-async function emitEach(db: Transaction, { envelope, events }: EnvelopedEvents): Promise<void> {
+async function emitEach(db: Transaction, { envelope, events }: EnvelopedEvents) {
+  const recorded: EnvelopedEvents[] = [];
   for (const event of events) {
     const activities = await emit(db, envelope, [event]);
+    let effective = envelope;
     if (activities.some(isUnwrittenAudit)) {
       const correlationId = `${envelope.correlationId}:${randomUUID()}`;
-      await emit(db, { ...envelope, correlationId }, [event]);
+      effective = { ...envelope, correlationId };
+      await emit(db, effective, [event]);
     }
+    recorded.push({ envelope: effective, events: [event] });
   }
+  return recorded;
 }
 
 // Source: ADR 0006 D6; DS-281. The change is committed, so a failure is reported and never thrown.
@@ -35,10 +43,11 @@ export async function emitCommitted(
   roleContext: SQL,
   emission: EnvelopedEvents,
 ): Promise<void> {
+  let committed: readonly EnvelopedEvents[];
   try {
-    await database.transaction(async (db) => {
+    committed = await database.transaction(async (db) => {
       await db.execute(roleContext);
-      await emitEach(db, emission);
+      return emitEach(db, emission);
     });
   } catch (error) {
     const sqlstate = sqlstateOf(error);
@@ -54,5 +63,13 @@ export async function emitCommitted(
       }),
     );
     captureUnhandledException(error, { requestId, sqlstate });
+    committed = [emission];
+  }
+  for (const { envelope, events } of committed) {
+    await dispatchConsumers(envelope, events, {
+      log: defaultConsoleJobLogger(),
+      triggerChildrenAndWait: (children) =>
+        jobDispatcherOf(database).triggerChildrenAndWait(children),
+    });
   }
 }

@@ -15,6 +15,7 @@ import {
 import { asService } from "../../api/roles";
 import type { Transaction } from "../../trpc/context";
 import type { DomainEvent } from "../emission";
+import { registerActivityConsumer } from "../notifications/events";
 import { createRecordedTransaction } from "./context";
 import { createJobDispatcher } from "./dispatch";
 import type { InlineBodyEntry } from "./inline-bodies";
@@ -93,6 +94,61 @@ const systemRow = (correlationId: string) => ({
 });
 
 describe("a job commits audit Activities with its changes and writes notices afterwards (T27)", () => {
+  test("a consumer sees committed changes and both bands once per event, never a rollback", async () => {
+    const correlationId = crypto.randomUUID();
+    const observed: unknown[] = [];
+    const keys: string[] = [];
+    const errors: unknown[] = [];
+    const run = createRecordedTransaction<Transaction>({
+      correlationId,
+      transact: (work) => asService(database, "read write", work),
+      log: { error: (entry) => errors.push(entry) },
+    });
+    const unregister = registerActivityConsumer({
+      event: "profile.base_currency_changed",
+      id: "test.rebuild",
+      kind: "inline",
+      run: async ({ idempotencyKey }) => {
+        keys.push(idempotencyKey);
+        observed.push([await spaceName(), (await rowsOf("CAD")).map((row) => row.band).sort()]);
+        if (keys.length === 1) throw new Error("private failure");
+      },
+    });
+    const attempt = (rollback: boolean) =>
+      run(async (db, recordEvents) => {
+        await db.execute(nameSpace("consumer"));
+        recordEvents(spaceId, [baseCurrencyChanged("CAD")]);
+        if (rollback) throw new Error("rollback");
+        return "committed";
+      });
+    try {
+      await expect(attempt(true)).rejects.toThrow("rollback");
+      expect(keys).toEqual([]);
+      expect(await attempt(false)).toBe("committed");
+      expect(observed).toEqual([["consumer", ["audit", "notify"]]]);
+      expect(errors).toEqual([
+        {
+          event: "activity_consumer_failed",
+          ids: {
+            eventName: "profile.base_currency_changed",
+            consumerId: "test.rebuild",
+            spaceId,
+            correlationId,
+            idempotencyKey: keys[0],
+          },
+        },
+      ]);
+      expect(await spaceName()).toBe("consumer");
+      expect(await attempt(false)).toBe("committed");
+      expect(keys).toHaveLength(2);
+      expect(keys[1]).toBe(keys[0]);
+      expect(errors).toHaveLength(1);
+      expect(await rowsOf("CAD")).toHaveLength(2);
+    } finally {
+      unregister();
+    }
+  });
+
   test("an ambient run writes its row as the system through the job door, under the run's id", async () => {
     const receipt = await dispatcherFor({
       transactionMode: "ambient",
@@ -151,6 +207,62 @@ describe("a job commits audit Activities with its changes and writes notices aft
     }
     expect(await rowsOf("repeated")).toEqual([]);
     expect(await spaceName()).toBe(before);
+  });
+
+  test("the same posted key runs a child once per Space across job retries", async () => {
+    const second = await mintUser(`run-events-second-${crypto.randomUUID()}@sumdoor.localhost`);
+    const unregister = registerActivityConsumer({
+      event: "transaction.posted",
+      id: "ledger.enrich",
+      kind: "task",
+      payload: ({ envelope }) => ({ spaceId: envelope.spaceId }),
+    });
+    try {
+      const secondSpace = await spaceIdOf(database, second.id);
+      const calls: string[] = [];
+      const descriptor = {
+        payload: PAYLOAD,
+        routed: true,
+        transactionMode: "ambient",
+        usesDb: true,
+      } as const;
+      const dispatcher = createJobDispatcher({
+        database,
+        env: { NODE_ENV: "test" },
+        descriptors: {
+          "test.load": { ...descriptor, id: "test.load" },
+          "ledger.enrich": { ...descriptor, id: "ledger.enrich" },
+        },
+        bodies: {
+          "test.load": {
+            transactionMode: "ambient",
+            run: async (_payload, ctx) => {
+              for (const space of [spaceId, secondSpace]) {
+                ctx.recordEvents(space, [
+                  {
+                    event: "transaction.posted",
+                    keyParts: ["same-batch"],
+                    payload: { importBatchId: "same-batch" },
+                  },
+                ]);
+              }
+            },
+          },
+          "ledger.enrich": {
+            transactionMode: "ambient",
+            run: async (payload) => {
+              calls.push(PAYLOAD.parse(payload).spaceId);
+            },
+          },
+        },
+      });
+      await dispatcher.dispatchNow("test.load", { spaceId });
+      await dispatcher.dispatchNow("test.load", { spaceId });
+      expect(calls).toEqual([spaceId, secondSpace]);
+    } finally {
+      unregister();
+      await second.drop();
+    }
   });
 
   test("one key recorded for two Spaces writes one row in each", async () => {

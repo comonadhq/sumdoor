@@ -84,9 +84,12 @@ export function createTriggerInternalApiCaller(deps: {
 function jobTransaction(
   database: TriggerDatabase,
   correlationId: string,
+  waiter: TriggerBatchWaiter,
 ): RecordedTransaction<TriggerTransaction> {
   return createRecordedTransaction({
     correlationId,
+    log: createTriggerJobLogger(),
+    triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children, waiter),
     transact: (work) => database.transaction(work),
   });
 }
@@ -119,6 +122,7 @@ export async function runTriggerAmbientBody<Output>(
     return await jobTransaction(
       database,
       deps.correlationId,
+      waiter,
     )((db, recordEvents) =>
       body({
         db,
@@ -178,13 +182,16 @@ export async function runTriggerExplicitBody<Output>(
     readonly internalApiKey: string;
     readonly signal: AbortSignal;
     readonly fetch?: FetchLike;
+    readonly batchWaiter?: TriggerBatchWaiter;
   },
   body: (ctx: ExplicitJobContext<TriggerTransaction>) => Promise<Output>,
 ): Promise<Output> {
   const database = createTriggerJobDatabase(deps.databaseUrl);
+  const waiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
   const ctx = createTriggerExplicitContext<TriggerTransaction>({
     correlationId: deps.correlationId,
-    runTransaction: jobTransaction(database, deps.correlationId),
+    runTransaction: jobTransaction(database, deps.correlationId, waiter),
+    batchWaiter: waiter,
     withSessionLock: jobSessionLock(database, "sumdoor_jobs", deps.signal),
     apiInternalUrl: deps.apiInternalUrl,
     internalApiKey: deps.internalApiKey,

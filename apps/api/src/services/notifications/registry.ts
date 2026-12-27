@@ -1,3 +1,31 @@
+import type { ActivityEnvelope, DomainEvent } from "./events";
+
+// Source: ADR 0005 D4. Each position belongs to its task, regardless of module load order.
+export const POSTED_EVENT = "transaction.posted";
+const POSTED_STEPS = [
+  "ledger.enrich",
+  "ledger.detect_transfers",
+  "ledger.detect_duplicates",
+  "recurring.detect",
+  "inbox.match",
+  "analytics.rollup",
+  "broadcast",
+];
+
+export type ConsumerInput = {
+  readonly envelope: ActivityEnvelope;
+  readonly event: DomainEvent;
+  readonly idempotencyKey: string;
+};
+
+export type ActivityConsumer = {
+  readonly event: string;
+  readonly id: string;
+} & (
+  | { readonly kind: "task"; readonly payload: (input: ConsumerInput) => unknown }
+  | { readonly kind: "inline"; readonly run: (input: ConsumerInput) => Promise<void> }
+);
+
 export type NotifyPriority = 1 | 2 | 3;
 export type AuditPriority = 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
@@ -26,6 +54,8 @@ export type RegisteredEvent = {
 };
 
 export type ActivityRegistry = {
+  readonly registerConsumer: (consumer: ActivityConsumer) => () => void;
+  readonly consumersFor: (event: string) => readonly ActivityConsumer[];
   readonly register: <const T extends readonly [string, ...string[]]>(
     activityTypes: T,
     registrations: readonly EventRegistration<T[number]>[],
@@ -53,8 +83,34 @@ function isValidPriority(spec: ActivitySpec): boolean {
 /** Creates an in-process activity handler registry mapping domain events to Activity specs (ADR 0019 D1). */
 export function createActivityRegistry(): ActivityRegistry {
   const entries = new Map<string, RegisteredEvent>();
+  const consumers = new Map<string, Map<string, ActivityConsumer>>();
 
   return {
+    registerConsumer(consumer) {
+      const { event, id } = consumer;
+      if (!event || event !== event.trim() || !id || id !== id.trim()) {
+        throw new Error("activity registry: consumer event and id must be non-empty and trimmed");
+      }
+      if (event === POSTED_EVENT && !POSTED_STEPS.includes(id)) {
+        throw new Error(`activity registry: unknown step "${id}" for ${event}`);
+      }
+      const handlers = consumers.get(event) ?? new Map<string, ActivityConsumer>();
+      if (handlers.has(id)) {
+        throw new Error(`activity registry: consumer "${id}" already registered for ${event}`);
+      }
+      handlers.set(id, consumer);
+      consumers.set(event, handlers);
+      return () => {
+        if (handlers.get(id) === consumer) handlers.delete(id);
+      };
+    },
+
+    consumersFor(event) {
+      const handlers = consumers.get(event);
+      if (!handlers) return [];
+      if (event !== POSTED_EVENT) return [...handlers.values()];
+      return POSTED_STEPS.flatMap((id) => handlers.get(id) ?? []);
+    },
     register<const T extends readonly [string, ...string[]]>(
       activityTypes: T,
       registrations: readonly EventRegistration<T[number]>[],

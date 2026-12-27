@@ -11,6 +11,7 @@ import type { Transaction } from "../../trpc/context";
 import {
   type ActivityEnvelope,
   assertEmittable,
+  dispatchConsumers,
   type DomainEvent,
   emit,
   emitNotice,
@@ -274,9 +275,19 @@ export function defaultConsoleJobLogger(): JobLogger {
 export function createRecordedTransaction<Tx extends Db>(run: {
   readonly correlationId: string;
   readonly transact: <R>(work: (db: Tx) => Promise<R>) => Promise<R>;
+  readonly log?: Pick<JobLogger, "error">;
+  readonly triggerChildrenAndWait?: JobChildWaiter;
 }): RecordedTransaction<Tx> {
+  const runtime = {
+    log: run.log ?? defaultConsoleJobLogger(),
+    triggerChildrenAndWait:
+      run.triggerChildrenAndWait ??
+      (async () => {
+        throw new Error("Child tasks unavailable");
+      }),
+  };
   return async (work) => {
-    const { output, notices } = await run.transact(async (db) => {
+    const { output, notices, recorded } = await run.transact(async (db) => {
       const recorded: EnvelopedEvents[] = [];
       const output = await work(db, (spaceId, events) => {
         const envelope: ActivityEnvelope = {
@@ -293,12 +304,18 @@ export function createRecordedTransaction<Tx extends Db>(run: {
       for (const { envelope, events } of recorded) {
         await emit(db, envelope, events, (notice) => notices.push(notice));
       }
-      return { output, notices };
+      return { output, notices, recorded };
     });
-    if (notices.length > 0) {
-      await run.transact(async (db) => {
-        for (const notice of notices) await emitNotice(db, notice);
-      });
+    try {
+      if (notices.length > 0) {
+        await run.transact(async (db) => {
+          for (const notice of notices) await emitNotice(db, notice);
+        });
+      }
+    } finally {
+      for (const { envelope, events } of recorded) {
+        await dispatchConsumers(envelope, events, runtime);
+      }
     }
     return output;
   };
@@ -363,9 +380,13 @@ export function createGuardedExplicitContext<Tx>(deps: {
 function inlineTransaction(deps: {
   readonly database: Database;
   readonly correlationId: string;
+  readonly log: JobLogger;
+  readonly triggerChildrenAndWait: JobChildWaiter;
 }): RecordedTransaction<Transaction> {
   return createRecordedTransaction({
     correlationId: deps.correlationId,
+    log: deps.log,
+    triggerChildrenAndWait: deps.triggerChildrenAndWait,
     transact: (work) => asService(deps.database, "read write", work),
   });
 }

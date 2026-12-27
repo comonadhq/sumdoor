@@ -8,6 +8,7 @@ export {
   type ActivityActor,
   type ActivityEnvelope,
   assertEmittable,
+  dispatchConsumers,
   type DomainEvent,
   emit,
   emitNotice,

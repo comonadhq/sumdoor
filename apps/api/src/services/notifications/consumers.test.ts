@@ -1,0 +1,218 @@
+import { afterEach, expect, test } from "bun:test";
+
+import type { ChildSpec } from "@sumdoor/jobs";
+
+import { type ActivityEnvelope, dispatchConsumers } from "../emission";
+import { registerActivityConsumer } from "./events";
+import { createActivityRegistry, defaultActivityRegistry } from "./registry";
+
+const envelope: ActivityEnvelope = {
+  spaceId: "space-1",
+  correlationId: "run-1",
+  door: "job",
+  actorKind: "system",
+};
+const remove: (() => void)[] = [];
+afterEach(() => {
+  for (const unregister of remove.splice(0)) unregister();
+});
+
+test("the Activity registry starts without consumers", () => {
+  expect(
+    defaultActivityRegistry
+      .list()
+      .flatMap(({ event }) => defaultActivityRegistry.consumersFor(event)),
+  ).toEqual([]);
+});
+
+const steps = [
+  "ledger.enrich",
+  "ledger.detect_transfers",
+  "ledger.detect_duplicates",
+  "recurring.detect",
+  "inbox.match",
+  "analytics.rollup",
+  "broadcast",
+];
+
+test.each([
+  {
+    source: "Import",
+    field: "importBatchId",
+    key: "batch-1",
+    digest: "d9374a7297c473afb6339b915b927d49e55bfbf2df41aabd501412f517306517",
+    expected: steps,
+  },
+  {
+    source: "Sync",
+    field: "syncRunId",
+    key: "sync-1",
+    digest: "58821f76733f638e5751a687baaa63eb439b9aa5fe90279bd32cf1ac90e41b8b",
+    expected: ["ledger.detect_transfers", "inbox.match", "analytics.rollup", "broadcast"],
+  },
+])(
+  "$source waits for each registered transaction.posted task in D4 order",
+  async ({ field, key, digest, expected }) => {
+    const payload = { [field]: key };
+    for (const id of [...expected].reverse()) {
+      remove.push(
+        registerActivityConsumer({
+          event: "transaction.posted",
+          id,
+          kind: "task",
+          payload: ({ event }) => event.payload,
+        }),
+      );
+    }
+    const calls: (readonly ChildSpec[])[] = [];
+    let completed = 0;
+    const failures = await dispatchConsumers(
+      envelope,
+      [{ event: "transaction.posted", keyParts: [key], payload }],
+      {
+        log: { error: () => {} },
+        triggerChildrenAndWait: async (children) => {
+          expect(completed).toBe(calls.length);
+          calls.push(children);
+          await Promise.resolve();
+          completed += 1;
+          return {
+            outcomes: children.map(({ entityId }) => ({
+              entityId,
+              ok: true,
+              output: null,
+              runId: "child",
+            })),
+            failedEntityIds: [],
+          };
+        },
+      },
+    );
+    expect(failures).toEqual([]);
+    expect(calls).toEqual(
+      expected.map((id) => [
+        {
+          id,
+          payload,
+          entityId: "space-1",
+          idempotencyKey: `${id}:space-1:${digest}`,
+        },
+      ]),
+    );
+  },
+);
+
+test("a failed child stops its chain before broadcast and the next event still runs", async () => {
+  const log: unknown[] = [];
+  const called: string[] = [];
+  for (const id of ["ledger.enrich", "broadcast"]) {
+    remove.push(
+      registerActivityConsumer({
+        event: "transaction.posted",
+        id,
+        kind: "task",
+        payload: () => ({}),
+      }),
+    );
+  }
+  const failures = await dispatchConsumers(
+    envelope,
+    [
+      { event: "transaction.posted", keyParts: ["a"], payload: {} },
+      { event: "transaction.posted", keyParts: ["b"], payload: {} },
+    ],
+    {
+      log: { error: (line) => log.push(line) },
+      triggerChildrenAndWait: async ([child]) => {
+        if (!child) throw new Error("missing child");
+        called.push(child.id);
+        const entityId = child.entityId;
+        if (called.length === 1)
+          return {
+            outcomes: [{ entityId, ok: false, error: "private failure" }],
+            failedEntityIds: [entityId],
+          };
+        return {
+          outcomes: [{ entityId, ok: true, runId: "child", output: null }],
+          failedEntityIds: [],
+        };
+      },
+    },
+  );
+  expect(called).toEqual(["ledger.enrich", "ledger.enrich", "broadcast"]);
+  expect(failures).toEqual([
+    {
+      eventName: "transaction.posted",
+      consumerId: "ledger.enrich",
+      spaceId: "space-1",
+      correlationId: "run-1",
+      idempotencyKey: expect.stringMatching(/^ledger\.enrich:space-1:[a-f0-9]{64}$/),
+    },
+  ]);
+  expect(log).toEqual([{ event: "activity_consumer_failed", ids: failures[0] }]);
+});
+
+test("independent consumers run in registration order and replay by the event key", async () => {
+  const calls: string[] = [];
+  const errors: unknown[] = [];
+  const event = "base_currency.recomputed";
+  for (const id of ["ledger.detect_transfers", "analytics.rollup"]) {
+    remove.push(
+      registerActivityConsumer({
+        event,
+        id,
+        kind: "inline",
+        run: async ({ idempotencyKey }) => {
+          calls.push(idempotencyKey);
+          if (calls.length === 1) throw new Error("private failure");
+        },
+      }),
+    );
+  }
+  const dispatch = (correlationId: string) =>
+    dispatchConsumers(
+      { ...envelope, correlationId },
+      [{ event, keyParts: ["space-1", "EUR"], payload: { to: "EUR", rowsRecomputed: 10 } }],
+      {
+        log: { error: (line) => errors.push(line) },
+        triggerChildrenAndWait: async () => {
+          throw new Error("unexpected task");
+        },
+      },
+    );
+  expect(await dispatch("first")).toHaveLength(1);
+  expect(await dispatch("first")).toEqual([]);
+  expect(await dispatch("switch-back")).toEqual([]);
+  expect(calls.map((key) => key.split(":")[0])).toEqual([
+    "ledger.detect_transfers",
+    "analytics.rollup",
+    "ledger.detect_transfers",
+    "analytics.rollup",
+    "ledger.detect_transfers",
+    "analytics.rollup",
+  ]);
+  expect(calls.slice(2, 4)).toEqual(calls.slice(0, 2));
+  expect(calls.slice(4)).not.toEqual(calls.slice(0, 2));
+  expect(errors).toHaveLength(1);
+  expect(JSON.stringify(errors)).not.toMatch(/private|EUR|rowsRecomputed/);
+});
+
+test("registration refuses duplicate ids and unknown steps before the producer loads", () => {
+  const registry = createActivityRegistry();
+  const consumer = {
+    event: "transaction.posted",
+    id: "inbox.match",
+    kind: "task",
+    payload: () => ({}),
+  } as const;
+  registry.registerConsumer(consumer);
+  expect(() => registry.registerConsumer(consumer)).toThrow("already registered");
+  expect(() => registry.registerConsumer({ ...consumer, id: "inbox.typo" })).toThrow(
+    "unknown step",
+  );
+  expect(() => registry.registerConsumer({ ...consumer, event: "" })).toThrow("event");
+  expect(() => registry.registerConsumer({ ...consumer, event: "import.undone", id: " " })).toThrow(
+    "id",
+  );
+  expect(registry.consumersFor("transaction.posted")).toEqual([consumer]);
+});
