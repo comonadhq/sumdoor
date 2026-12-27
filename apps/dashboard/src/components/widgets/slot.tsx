@@ -1,8 +1,8 @@
-"use client";
-
+import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { cn } from "@sumdoor/ui/lib/utils";
-import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 
 import type { WidgetDefinition, WidgetSpan } from "./registry";
 
@@ -12,8 +12,8 @@ const SPAN_CLASS: Readonly<Record<WidgetSpan, string>> = {
   12: "md:col-span-12",
 };
 
-export function WidgetSlot({ widget }: { readonly widget: WidgetDefinition }) {
-  const t = useTranslations();
+export async function WidgetSlot({ widget }: { readonly widget: WidgetDefinition }) {
+  const t = await getTranslations();
 
   return (
     <article
@@ -33,7 +33,9 @@ export function WidgetSlot({ widget }: { readonly widget: WidgetDefinition }) {
       </header>
 
       {widget.render !== null ? (
-        widget.render()
+        <Suspense fallback={<Skeleton className="mt-4 min-h-0 flex-1" />}>
+          {widget.render()}
+        </Suspense>
       ) : (
         <p className="text-xs text-muted-foreground">
           {t("shell.home.widgets.landsIn", { block: widget.block })}

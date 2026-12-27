@@ -1,4 +1,4 @@
-import { asc, eq, type SQL, sql } from "drizzle-orm";
+import { asc, eq, isNotNull, or, type SQL, sql } from "drizzle-orm";
 
 import { accountBalancesDaily, accounts, transactions, valuations, wallets } from "../schema";
 import { safeIntegerFromDriver } from "../types";
@@ -10,6 +10,7 @@ import {
 } from "../vocabularies";
 import type { Db } from "./db";
 import type { DomainEvent, JsonObject, JsonValue } from "./events";
+import { visibleTransactionsWhere } from "./transactions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -217,6 +218,97 @@ export async function getAccountById(
     .where(combineAnd([eq(accounts.spaceId, validSpaceId), eq(accounts.id, validAccountId)]))
     .limit(1);
   return row ?? null;
+}
+
+/** Reads which Space owns an Account, for the row check of a service role; an unknown id gives null. */
+export async function getAccountSpaceId(db: Db, accountId: string): Promise<string | null> {
+  const validAccountId = assertUuid(accountId, "invalid_account_id", "accountId");
+  const [row] = await db
+    .select({ spaceId: accounts.spaceId })
+    .from(accounts)
+    .where(eq(accounts.id, validAccountId))
+    .limit(1);
+  return row?.spaceId ?? null;
+}
+
+/** Reads one Account under a lock that also holds back a concurrent insert of a row that names it. */
+export async function lockAccount(
+  tx: Db,
+  spaceId: string,
+  accountId: string,
+): Promise<AccountRow | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validAccountId = assertUuid(accountId, "invalid_account_id", "accountId");
+  const [row] = await tx
+    .select()
+    .from(accounts)
+    .where(combineAnd([eq(accounts.spaceId, validSpaceId), eq(accounts.id, validAccountId)]))
+    .for("update")
+    .limit(1);
+  return row ?? null;
+}
+
+export type LinkCandidate = {
+  readonly accountId: string;
+  readonly connectionId: string | null;
+  readonly walletInstitutionId: string | null;
+  readonly providerAccountId: string | null;
+  readonly persistentAccountId: string | null;
+  readonly mask: string | null;
+  readonly currency: string;
+  readonly kind: AccountKind;
+  readonly classification: AccountClassification;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly manual: boolean;
+  readonly syncFromDateDefault: string | null;
+};
+
+/** Lists every Account of one Space with its identity columns and the day after its latest visible Transaction that an Import or a Provider gave. */
+export async function listLinkCandidates(
+  db: Db,
+  spaceId: string,
+): Promise<readonly LinkCandidate[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const fed = db
+    .select({
+      accountId: transactions.accountId,
+      nextDate: sql<string | null>`(max(${transactions.bookedDate}) + 1)::text`.as("next_date"),
+    })
+    .from(transactions)
+    .where(
+      combineAnd([
+        eq(transactions.spaceId, validSpaceId),
+        visibleTransactionsWhere(),
+        sql`${or(isNotNull(transactions.importBatchId), isNotNull(transactions.providerTxnId))}`,
+      ]),
+    )
+    .groupBy(transactions.accountId)
+    .as("fed");
+  return db
+    .select({
+      accountId: accounts.id,
+      connectionId: accounts.connectionId,
+      walletInstitutionId: wallets.institutionId,
+      providerAccountId: accounts.providerAccountId,
+      persistentAccountId: accounts.persistentAccountId,
+      mask: accounts.mask,
+      currency: accounts.currency,
+      kind: accounts.kind,
+      classification: accounts.classification,
+      name: accounts.name,
+      enabled: accounts.enabled,
+      manual: accounts.manual,
+      syncFromDateDefault: fed.nextDate,
+    })
+    .from(accounts)
+    .leftJoin(
+      wallets,
+      combineAnd([eq(wallets.spaceId, accounts.spaceId), eq(wallets.id, accounts.walletId)]),
+    )
+    .leftJoin(fed, eq(fed.accountId, accounts.id))
+    .where(eq(accounts.spaceId, validSpaceId))
+    .orderBy(sql`lower(${accounts.name}) asc`, asc(accounts.id));
 }
 
 /** Counts every Account of one Space (enabled and disabled) inside the safe-integer guard. */

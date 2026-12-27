@@ -1523,9 +1523,9 @@ describe("forbidden-words", () => {
     );
   });
 
-  test("the glossary table reads as its 24 rows, and the team and Item rows with their words, case, scope and exemptions", () => {
+  test("[control:S612-RULE-SPLIT] the glossary table reads as its 25 rows, and the team, internal, excluded and Item rows with their words, case, scope and exemptions", () => {
     const glossary = tree.docs.get(GLOSSARY) ?? "";
-    expect(RULES.length).toBe(24);
+    expect(RULES.length).toBe(25);
     expect(RULES[0]).toEqual({
       line: rowOf(glossary, "| `team`"),
       words: [
@@ -1548,6 +1548,54 @@ describe("forbidden-words", () => {
       scope: "all",
       exempt: ["packages/banking/src/providers/**", "ADR 0008"],
     });
+    expect(ruleOf("internal")).toEqual({
+      line: rowOf(glossary, "| `internal`"),
+      words: [
+        { text: "internal", caseSensitive: false },
+        { text: "internal transfer", caseSensitive: false },
+      ],
+      instead: "Transfer, `kind=transfer`",
+      scope: "all",
+      exempt: [],
+    });
+    expect(ruleOf("excluded")).toEqual({
+      line: rowOf(glossary, "| `excluded`"),
+      words: [{ text: "excluded", caseSensitive: false }],
+      instead: "Transfer, `kind=transfer`",
+      scope: "all",
+      exempt: ["packages/i18n/messages/en-GB/status/a.json"],
+    });
+  });
+
+  test("[control:S612-STATUS-A-EXCLUDED] Lane A status catalogue may hold Excluded", () => {
+    expect(
+      words({
+        "packages/i18n/messages/en-GB/status/a.json": '{ "chip": "Excluded" }\n',
+      }),
+    ).toEqual([]);
+  });
+
+  test.each([
+    "packages/i18n/messages/en-GB/ledger.json",
+    "packages/i18n/messages/en-GB/status/b.json",
+    "packages/i18n/messages/en-GB/status/c.json",
+    "packages/i18n/messages/en-GB/status/spine.json",
+    "packages/i18n/messages/en-GB/common/a.json",
+  ])("[control:S612-LEDGER-EXCLUDED] another UI catalogue with Excluded reds: %s", (catalogue) => {
+    expect(words({ [catalogue]: '{ "chip": "Excluded" }\n' })).toEqual([
+      forbidden(catalogue, 1, "Excluded"),
+    ]);
+  });
+
+  test("[control:S612-DOCS-EXCLUDED] a docs file with excluded reds", () => {
+    expect(words({ [NOTES]: "an excluded row\n" })).toEqual([forbidden(NOTES, 1, "excluded")]);
+  });
+
+  test("[control:S612-STATUS-A-INTERNAL] Lane A status catalogue with internal still reds", () => {
+    const catalogue = "packages/i18n/messages/en-GB/status/a.json";
+    expect(words({ [catalogue]: '{ "chip": "internal" }\n' })).toEqual([
+      forbidden(catalogue, 1, "internal"),
+    ]);
   });
 
   test.each(RULES.map((rule) => [rule.line, rule.scope, rule] as const))(
@@ -2169,6 +2217,10 @@ describe("events-are-catalogued", () => {
 
   test("context-map.md §5 leaving events-are-catalogued pending or wrong block reds", () => {
     const contextMap = realInput.docs.get("docs/product/domain/context-map.md") ?? "";
+    const row = contextMap
+      .split("\n")
+      .findIndex((line) => line.startsWith("| `events-are-catalogued` |"));
+    const where = `docs/product/domain/context-map.md:${row + 1}`;
     const pendingProblems = checkEventsCatalogued(
       withPlanted({
         docs: {
@@ -2180,7 +2232,7 @@ describe("events-are-catalogued", () => {
       }),
     );
     expect(pendingProblems).toEqual([
-      'docs/product/domain/context-map.md:113: events-are-catalogued Status is "pending → B07"; expected "active · B07"',
+      `${where}: events-are-catalogued Status is "pending → B07"; expected "active · B07"`,
     ]);
 
     const wrongBlockProblems = checkEventsCatalogued(
@@ -2194,7 +2246,7 @@ describe("events-are-catalogued", () => {
       }),
     );
     expect(wrongBlockProblems).toEqual([
-      'docs/product/domain/context-map.md:113: events-are-catalogued Status is "active · B99"; expected "active · B07"',
+      `${where}: events-are-catalogued Status is "active · B99"; expected "active · B07"`,
     ]);
   });
 
@@ -2473,14 +2525,14 @@ describe("events-are-catalogued", () => {
       'docs/product/domain/events.md:77: "account-created" in Activity column is not a valid snake_case activity type',
     );
 
-    const dupVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_B_ACTIVITY_TYPES = ["wallet_created", "orphan_only_in_vocab"] as const;\n`;
+    const dupVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_Z_ACTIVITY_TYPES = ["wallet_created", "orphan_only_in_vocab"] as const;\n`;
     const edgeProblems = checkEventsCatalogued(
       withPlanted({
         vocabulariesSource: dupVocab,
         sources: {
           "apps/api/src/services/emptyctx/events.ts": "export const ready = true;\n",
           "apps/api/src/services/ledger/edge.ts": [
-            'import { LANE_A_ACTIVITY_TYPES, LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { LANE_A_ACTIVITY_TYPES, LANE_Z_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
             'import { emitNotice, registerActivityEvents } from "../notifications/events";',
             "const cycleA = [...cycleB];",
             "const cycleB = [...cycleA];",
@@ -2490,7 +2542,7 @@ describe("events-are-catalogued", () => {
             '  { event: "account.created", activities: [,] },',
             '  { event: "merchant.taken_down", activities: [{ type: "platform_audit", band: "audit", priority: 4 }] },',
             "]);",
-            "registerActivityEvents(LANE_B_ACTIVITY_TYPES, [",
+            "registerActivityEvents(LANE_Z_ACTIVITY_TYPES, [",
             '  { event: "account.created", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
             "]);",
             'emitNotice(db, { ...env, type: "orphan_only_in_vocab", priority: 2, dedupKey: "k", payload: {} });',
@@ -2505,7 +2557,7 @@ describe("events-are-catalogued", () => {
       'apps/api/src/services/ledger/edge.ts:8: activity spec for "account.created" must be an object literal',
       'apps/api/src/services/ledger/edge.ts:9: activity type "platform_audit" for "merchant.taken_down" is listed in no activity-type tuple in packages/db/src/vocabularies.ts',
       'apps/api/src/services/ledger/edge.ts:9: event "merchant.taken_down" registers activity "platform_audit", but docs/product/domain/events.md:56 marks it as writing no Activity row',
-      'apps/api/src/services/ledger/edge.ts:12: activity type "account_created" for "account.created" is not in LANE_B_ACTIVITY_TYPES of packages/db/src/vocabularies.ts',
+      'apps/api/src/services/ledger/edge.ts:12: activity type "account_created" for "account.created" is not in LANE_Z_ACTIVITY_TYPES of packages/db/src/vocabularies.ts',
       'apps/api/src/services/ledger/edge.ts:14: emitNotice() activity type "orphan_only_in_vocab" is not listed in docs/product/domain/events.md §2',
     ]);
   });
@@ -2542,15 +2594,15 @@ describe("events-are-catalogued", () => {
       ),
     ).toBe(true);
 
-    const slashVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_B_ACTIVITY_TYPES = ["merchant_rejected", "merchant_retired", "undo"] as const;\n`;
+    const slashVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_Z_ACTIVITY_TYPES = ["merchant_rejected", "merchant_retired", "undo"] as const;\n`;
     const slashOk = checkEventsCatalogued(
       withPlanted({
         vocabulariesSource: slashVocab,
         sources: {
           "apps/api/src/services/platform/events.ts": [
-            'import { LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { LANE_Z_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
             'import { registerActivityEvents } from "../notifications/events";',
-            "registerActivityEvents(LANE_B_ACTIVITY_TYPES, [",
+            "registerActivityEvents(LANE_Z_ACTIVITY_TYPES, [",
             '  { event: "merchant.rejected", activities: [{ type: "merchant_rejected", band: "notify", priority: 3 }] },',
             '  { event: "merchant.retired", activities: [{ type: "merchant_retired", band: "audit", priority: 4 }] },',
             "]);",
@@ -2565,10 +2617,10 @@ describe("events-are-catalogued", () => {
         vocabulariesSource: slashVocab,
         sources: {
           "apps/api/src/services/ledger/dyn.ts": [
-            'import { LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { LANE_Z_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
             'import { registerActivityEvents } from "../notifications/events";',
             'const mod = require("../notifications/events");',
-            "registerActivityEvents(LANE_B_ACTIVITY_TYPES, [",
+            "registerActivityEvents(LANE_Z_ACTIVITY_TYPES, [",
             "  notAnObject,",
             '  { event: dynEvent, activities: [{ type: "merchant_rejected", band: "notify", priority: 3 }] },',
             '  { event: "merchant.rejected", activities: [] },',

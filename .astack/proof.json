@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B12/S4 Doors fx_rates_get and fx_rates_convert: the read contracts of a rate and of a conversion, the four Doors, the attribution and the named tests",
-  "base": "a5e0d4c1be443953c5fbe4d58d8be4a6f7ea3dc2",
+  "base": "4026b2e181afc2e24e375990a74f3d6a34ade62f",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -14,19 +14,9 @@
       ]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B12-S4-READ-BACK",
-      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
-    },
-    {
       "path": "NOTICE.md",
       "obligation": "B12-S4-ATTRIBUTION",
       "modelRefs": ["NoFigureWithoutRate"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B12-S4-READ-BACK",
-      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
     },
     {
       "path": "apps/api/src/__snapshots__/openapi.json",
@@ -82,11 +72,6 @@
       "path": "apps/api/src/trpc/routers/fx.ts",
       "obligation": "B12-S4-PERSONAS",
       "modelRefs": ["ScopeBeforeRate"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B12-S4-READ-BACK",
-      "modelRefs": ["NoFigureWithoutRate", "NoRateAfterItsDay"]
     },
     {
       "path": "docs/RUNBOOK.md",

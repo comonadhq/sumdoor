@@ -121,7 +121,7 @@ describe("[control:B12-S3-ROW-LOCK] a writer changes the amount and the date bet
   const changed = { amountMinor: -2000, effectiveDate: "2026-10-29" };
 
   test("the child keeps its row lock, so the writer waits and the last transaction converts the new values", async () => {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "GBP", async (space) => {
       const id = await insertInBase(owner, space);
       let writer: Promise<void> = Promise.resolve();
       const ctx = jobContext("run_row_lock", {
@@ -145,7 +145,7 @@ describe("[control:B12-S3-ROW-LOCK] a writer changes the amount and the date bet
   });
 
   test("a planted child that reads with no lock leaves the snapshot of the earlier amount and date", async () => {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "GBP", async (space) => {
       const id = await insertInBase(owner, space);
       const unlockedChild: ChildBody = async ({ runId, accountId }, ctx) => {
         await ctx.withTransaction(async (db) => {
@@ -190,7 +190,7 @@ describe("[control:B12-S3-SPACE-LOCK] a writer that commits beside the last tran
   };
 
   test("a writer that starts before it and commits after it waits for it, and its row takes the new currency", async () => {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "GBP", async (space) => {
       const { spaceId } = space;
       let writer: Promise<string> = Promise.resolve("");
       const ctx = jobContext("run_last_transaction", {
@@ -208,7 +208,7 @@ describe("[control:B12-S3-SPACE-LOCK] a writer that commits beside the last tran
   });
 
   test("a planted writer that reads the Base currency with no lock leaves its row in the earlier currency", async () => {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "GBP", async (space) => {
       const { spaceId } = space;
       const switchHasEnded = Promise.withResolvers<void>();
       const writerHasRead = Promise.withResolvers<void>();
@@ -232,7 +232,7 @@ describe("[control:B12-S3-SPACE-LOCK] a writer that commits beside the last tran
   });
 
   test("a writer that holds the earlier currency first makes it wait, and its row is converted", async () => {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "GBP", async (space) => {
       const { spaceId } = space;
       const childrenHaveEnded = Promise.withResolvers<void>();
       const writerHolds = Promise.withResolvers<void>();
@@ -269,7 +269,7 @@ describe("[control:B12-S3-RUN-LOCK] an open chunk holds its run", () => {
   async function whileChunkIsOpen(
     work: (run: { spaceId: string; runId: string }, holder: number) => Promise<void>,
   ) {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "GBP", async (space) => {
       await insertInBase(owner, space);
       const payload = switchOf(space.spaceId, GBP_TO_EUR);
       let paused = false;
@@ -323,7 +323,7 @@ describe("[control:B12-S3-RETRY-BESIDE] a retry of blocked rows and a recompute 
   ];
 
   test("a child that holds the rows makes the retry wait, and both end with the new snapshots", async () => {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "EUR", async (space) => {
       const ids = await blockedRows(space);
       let retry: Promise<unknown> = Promise.resolve();
       let paused = false;
@@ -349,11 +349,11 @@ describe("[control:B12-S3-RETRY-BESIDE] a retry of blocked rows and a recompute 
         await storedSnapshot(owner, ids[0] ?? ""),
         await storedSnapshot(owner, ids[1] ?? ""),
       ]).toEqual(inEuroAccount);
-    }, "EUR");
+    });
   });
 
   test("a retry that holds the rows makes the recompute wait, and the recompute converts what it filled", async () => {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "EUR", async (space) => {
       const ids = await blockedRows(space);
       let recompute: Promise<unknown> = Promise.resolve();
       let transactionsDone = 0;
@@ -381,7 +381,7 @@ describe("[control:B12-S3-RETRY-BESIDE] a retry of blocked rows and a recompute 
         await storedSnapshot(owner, ids[0] ?? ""),
         await storedSnapshot(owner, ids[1] ?? ""),
       ]).toEqual(inEuroAccount);
-    }, "EUR");
+    });
   });
 });
 
@@ -396,7 +396,7 @@ describe("[control:B12-S3-ONE-ACTIVITY] the Activity of a run (ADR 0019 D3)", ()
   });
 
   test("each switch leaves one, also back to an earlier currency, a redelivery leaves none, and no row leaves one", async () => {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "GBP", async (space) => {
       const { spaceId } = space;
       await insertInBase(owner, space);
       await insertInBase(owner, space, { bookedDate: "2026-10-29" });
@@ -415,7 +415,7 @@ describe("[control:B12-S3-ONE-ACTIVITY] the Activity of a run (ADR 0019 D3)", ()
   });
 
   test("through the dispatcher the run is inline, and a second dispatch with the same key starts no run", async () => {
-    await withCommittedSpace(async (space) => {
+    await withCommittedSpace("GBP", "GBP", async (space) => {
       const id = await insertInBase(owner, space);
       const before = (await activityTypes(space.spaceId)).length;
       const dispatcher = createJobDispatcher({

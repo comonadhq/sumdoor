@@ -28,8 +28,9 @@ export type RecomputeStores = {
   readonly jobs: Database;
   readonly jobContext: (correlationId: string, options?: RunOptions) => ExplicitJobContext;
   readonly withCommittedSpace: (
+    baseCurrency: string,
+    accountCurrency: string,
     run: (space: MintedAccount) => Promise<void>,
-    currency?: string,
   ) => Promise<void>;
   readonly close: () => Promise<void>;
 };
@@ -64,10 +65,13 @@ export function openRecomputeStores(connections: number): RecomputeStores {
   }
 
   async function withCommittedSpace(
+    baseCurrency: string,
+    accountCurrency: string,
     run: (space: MintedAccount) => Promise<void>,
-    currency = "GBP",
   ): Promise<void> {
-    const space = await owner.transaction((tx) => mintSpaceWithAccount(tx, "GBP", currency));
+    const space = await owner.transaction((tx) =>
+      mintSpaceWithAccount(tx, baseCurrency, accountCurrency),
+    );
     try {
       await run(space);
     } finally {

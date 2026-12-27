@@ -16,7 +16,7 @@ export type FxStore = {
 
 export type FxStores = {
   readonly withRolledBack: (run: (tx: Transaction) => Promise<void>) => Promise<void>;
-  readonly withEmptyStore: (
+  readonly withStore: (
     role: "sumdoor_jobs" | "sumdoor_service",
     run: (store: FxStore) => Promise<void>,
   ) => Promise<void>;
@@ -67,9 +67,8 @@ export function openFxStores(): FxStores {
 
   return {
     withRolledBack,
-    withEmptyStore: (role, run) =>
+    withStore: (role, run) =>
       withRolledBack(async (tx) => {
-        await tx.execute(sql`delete from public.fx_rates`);
         const logs: JobLogEntry[] = [];
         const triggered: unknown[][] = [];
         await run({
