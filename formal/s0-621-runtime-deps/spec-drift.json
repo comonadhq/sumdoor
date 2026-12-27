@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-621-runtime-deps/contract.md"],
+  "tests": ["tooling/runtime-deps.test.ts"],
+  "links": [
+    {
+      "criterion": "S621-REAL-REPO",
+      "controls": ["S621-REAL-REPO", "S621-I18N-ZOD-DEP"]
+    },
+    {
+      "criterion": "S621-REJECT-DEV-ONLY",
+      "controls": [
+        "S621-DEV-STATIC",
+        "S621-DEV-SIDE-EFFECT",
+        "S621-DEV-DYNAMIC",
+        "S621-DEV-REEXPORT",
+        "S621-DEV-STAR-REEXPORT",
+        "S621-DEV-SUBPATH",
+        "S621-DEV-SCOPED",
+        "S621-DEV-REQUIRE",
+        "S621-DEV-CONST-BINDING",
+        "S621-DEV-TEMPLATE-SUBPATH",
+        "S621-DEV-IMPORT-META-REQUIRE",
+        "S621-DEV-IMPORT-META-DESTRUCTURE",
+        "S621-DEV-CREATE-REQUIRE",
+        "S621-DEV-PARAM-DEFAULT",
+        "S621-COMMONJS-FILES"
+      ]
+    },
+    {
+      "criterion": "S621-REJECT-UNDECLARED",
+      "controls": [
+        "S621-UNDECLARED",
+        "S621-VIRTUAL-WRONG-WS",
+        "S621-BARE-BUILTIN-PREFIX",
+        "S621-TSCONFIG-PATHS-REPLACED",
+        "S621-TSCONFIG-PACKAGE-EXTENDS",
+        "S621-TSCONFIG-ROOT-UNRELATED"
+      ]
+    },
+    {
+      "criterion": "S621-REJECT-DYNAMIC",
+      "controls": ["S621-DYNAMIC-UNRESOLVABLE"]
+    },
+    {
+      "criterion": "S621-ALLOW-NON-RUNTIME",
+      "controls": [
+        "S621-ALLOW-TYPE-ONLY",
+        "S621-ALLOW-TEST-FILES",
+        "S621-ALLOW-PEER-AND-BUILTINS",
+        "S621-ALLOW-DOCS-VIRTUAL",
+        "S621-ALLOW-SHADOWED-REQUIRE",
+        "S621-ALLOW-SHADOWED-CREATE-REQUIRE",
+        "S621-ALLOW-BARE-BUILTINS-AND-TSCONFIG-PATHS"
+      ]
+    },
+    {
+      "criterion": "S621-FAIL-CLOSED",
+      "controls": [
+        "S621-PARSE-ERROR",
+        "S621-INVALID-MANIFEST",
+        "S621-MISSING-MANIFEST",
+        "S621-FS-PLANTED"
+      ]
+    }
+  ],
+  "exemptions": []
+}

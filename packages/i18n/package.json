@@ -18,12 +18,12 @@
   },
   "dependencies": {
     "@sumdoor/permissions": "workspace:*",
-    "use-intl": "catalog:"
+    "use-intl": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
-    "oxc-parser": "catalog:",
-    "zod": "catalog:"
+    "oxc-parser": "catalog:"
   }
 }
