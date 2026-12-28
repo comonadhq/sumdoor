@@ -28,6 +28,7 @@ import type {
   platformAdminInPrivate,
   platformAuditInPrivate,
   providerCredentialsInPrivate,
+  providerWebhooksInPrivate,
   spaces,
   taxRules,
   transactions,
@@ -120,6 +121,8 @@ import {
   type OAuthRegistrationKind,
   type PLATFORM_CAPABILITIES,
   type PlatformCapability,
+  type PROVIDER_WEBHOOK_SENDERS,
+  type ProviderWebhookSender,
   type SPACE_PLANS,
   type SpacePlan,
   type TAX_RULE_KINDS,
@@ -679,6 +682,7 @@ type Static = [
   Held<Equal<typeof OAUTH_REGISTRATION_KINDS, readonly ["dcr", "cimd", "static"]>>,
   Held<Equal<typeof OAUTH_CODE_CHALLENGE_METHODS, readonly ["S256"]>>,
   Held<Equal<typeof CREDENTIAL_PROVIDERS, readonly ["saltedge", "plaid"]>>,
+  Held<Equal<typeof PROVIDER_WEBHOOK_SENDERS, readonly ["saltedge", "plaid", "resend"]>>,
   Held<Equal<typeof FX_RATE_PROVIDERS, readonly ["ecb", "ecb-carry"]>>,
   Held<
     Equal<
@@ -862,6 +866,7 @@ type Static = [
   Held<Equal<OAuthRegistrationKind, "dcr" | "cimd" | "static">>,
   Held<Equal<OAuthCodeChallengeMethod, "S256">>,
   Held<Equal<CredentialProvider, "saltedge" | "plaid">>,
+  Held<Equal<ProviderWebhookSender, "saltedge" | "plaid" | "resend">>,
   Held<Equal<FxRateProvider, "ecb" | "ecb-carry">>,
   Held<Equal<AccountKind, AccountKinds>>,
   Held<Equal<AccountClassification, "asset" | "liability">>,
@@ -935,6 +940,7 @@ type Static = [
   >,
   Held<Equal<(typeof oauthCodesInPrivate.$inferSelect)["codeChallengeMethod"], "S256">>,
   Held<Equal<(typeof providerCredentialsInPrivate.$inferSelect)["provider"], "saltedge" | "plaid">>,
+  Held<Equal<(typeof providerWebhooksInPrivate.$inferSelect)["provider"], ProviderWebhookSender>>,
   Held<Equal<(typeof fxRates.$inferSelect)["provider"], "ecb" | "ecb-carry">>,
   Held<Equal<(typeof accounts.$inferSelect)["kind"], AccountKinds>>,
   Held<Equal<(typeof accounts.$inferSelect)["classification"], "asset" | "liability">>,
@@ -1014,15 +1020,16 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 162;
+    const held: Static["length"] = 165;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([162, [false, false]]);
+    expect([held, widened]).toEqual([165, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
       "private.platform_admin.capabilities",
       "private.platform_audit.capability",
       "private.provider_credentials.provider",
+      "private.provider_webhooks.provider",
       "public.account_balances_daily.source",
       "public.account_wrappers.liquidity",
       "public.accounts.classification",

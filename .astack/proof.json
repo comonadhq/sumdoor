@@ -1,259 +1,144 @@
 {
   "version": 1,
-  "change": "S0 — Preserve the B03 dependency checks after DZ-104 (#391)",
-  "base": "186dd00074325ea68a6de2a8a017208c2e2fef0d",
+  "change": "S0 — Shared provider_webhooks callback store for B19/S2 and B13/S4",
+  "base": "9932669054330c1d36281dbec754518dcd999967",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
     },
     {
-      "path": "AGENTS.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "apps/api/src/services/connections/__tests__/write-contracts.test.ts",
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+    },
+    {
+      "path": "apps/api/src/services/connections/read-contracts.ts",
+      "obligation": "CALLBACK-LOOKUP",
+      "modelRefs": ["ServiceOnly", "ResendOnly"]
+    },
+    {
+      "path": "apps/api/src/services/connections/write-contracts.ts",
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["ServiceOnly", "StoreOnce"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly"]
+    },
+    {
+      "path": "docs/adr/0008-providers-behind-banking-interface-v2-salt-edge-partner-primary-plaid-sandbox-first.md",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly", "StoreOnce"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
     },
     {
-      "path": "docs/product/README.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "docs/product/blocks/B13.md",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly", "StoreOnce"]
     },
     {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/blocks/B11.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/blocks/B14.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/blocks/B16b.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/blocks/B18.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/blocks/B20.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/blocks/B21.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/blocks/B22b.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/blocks/B31.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/blocks/B31b.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/decision-log.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "docs/product/blocks/B19.md",
+      "obligation": "CALLBACK-LOOKUP",
+      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
     },
     {
       "path": "docs/product/domain/context-map.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly"]
     },
     {
-      "path": "docs/product/domain/model.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "docs/product/pending/alex-s0-provider-webhooks.md",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
     },
     {
-      "path": "docs/product/glossary.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "formal/s0-provider-webhooks/Callbacks.cfg",
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s1-presets-parser.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "formal/s0-provider-webhooks/Callbacks.tla",
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s2-model-mapping.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "formal/s0-provider-webhooks/contract.md",
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s3-import-pipeline.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "formal/s0-provider-webhooks/spec-drift.json",
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s3b-import-flow.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/db/src/schema/private.ts",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly", "StoreOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s4-import-undo.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["StoreOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s5-import-proof.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "CALLBACK-ONCE",
+      "modelRefs": ["StoreOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b14-s1-transfer-pairs.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/supabase/supabase/migrations/20261228220000_provider_webhooks.sql",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly", "StoreOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b16b-s1-notification-core.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/supabase/supabase/schemas/22_provider_webhooks.sql",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly", "StoreOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b16b-s2-email-channel.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s1-merchant-schema.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/supabase/supabase/tests/provider_webhooks.test.sql",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly", "StoreOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s2-merchants-resolution.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s3-enrichment-job.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s4-logos-and-uploads.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s5-merchant-corrections.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s6-merchant-governance.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s7-merchant-doors.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-652-jpeg-exif-orientation.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-b11-board-precheck.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-p10-sankey-balancing-proof.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-p8-transfer-dedup-goldens.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-t10-anonymiser.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/programme.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/sessions.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "formal/s0-board-fold-dz104/Preservation.cfg",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "formal/s0-board-fold-dz104/Preservation.tla",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "formal/s0-board-fold-dz104/contract.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "formal/s0-board-fold-dz104/spec-drift.json",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "tooling/b03-preservation.test.ts",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "CALLBACK-ACCESS",
+      "modelRefs": ["ServiceOnly", "StoreOnce"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Connections",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/b03-preservation.test.ts",
-      "symbol": "outsideAmended"
+      "path": "apps/api/src/services/connections/write-contracts.ts",
+      "symbol": "storeProviderCallback"
     },
-    "terms": ["Block", "Session", "Dependency mirror", "Transaction"],
+    "terms": ["Provider webhook", "Provider", "Connection", "Inbox address"],
     "invariants": [
       {
-        "name": "DomainPreserved",
-        "modelRef": "DomainPreserved"
+        "name": "ServiceOnly",
+        "modelRef": "ServiceOnly"
       },
       {
-        "name": "DependenciesPreserved",
-        "modelRef": "DependenciesPreserved"
+        "name": "StoreOnce",
+        "modelRef": "StoreOnce"
       },
       {
-        "name": "AmendmentsAccepted",
-        "modelRef": "AmendmentsAccepted"
+        "name": "ResendOnly",
+        "modelRef": "ResendOnly"
       }
     ],
     "adrs": [
@@ -263,8 +148,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-board-fold-dz104/spec-drift.json",
-      "criteria": ["B03-domain", "DZ-104"]
+      "matrix": "formal/s0-provider-webhooks/spec-drift.json",
+      "criteria": ["CALLBACK-ACCESS", "CALLBACK-ONCE", "CALLBACK-LOOKUP"]
     }
   },
   "category": {
@@ -273,142 +158,144 @@
     },
     "objects": [
       {
-        "name": "DependencyRows",
+        "name": "VerifiedSenderKey",
         "link": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "outsideAmended"
+          "path": "apps/api/src/services/connections/write-contracts.ts",
+          "symbol": "providerCallbackKey"
         }
       },
       {
-        "name": "ProtectedRows",
+        "name": "IdempotencyKey",
         "link": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "outsideAmended"
+          "path": "apps/api/src/services/connections/write-contracts.ts",
+          "symbol": "providerCallbackKey"
         }
       }
     ],
     "arrows": [
       {
-        "name": "outsideAmended",
-        "from": "DependencyRows",
-        "to": "ProtectedRows",
+        "name": "providerCallbackKey",
+        "from": "VerifiedSenderKey",
+        "to": "IdempotencyKey",
         "link": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "outsideAmended"
+          "path": "apps/api/src/services/connections/write-contracts.ts",
+          "symbol": "providerCallbackKey"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The retained rows have the same block identifiers and dependencies in the same order.",
+    "equality": "Two valid inputs give the same key exactly when their sender and sender key match.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "Key construction defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "Key construction defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "Key construction defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "Key construction defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "Key construction defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "Key construction defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "Key construction defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "Key construction defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/b03-preservation.test.ts"
+    "typedWitness": "apps/api/src/services/connections/__tests__/write-contracts.test.ts"
   },
   "abstraction": {
-    "hides": "The filter selects the dependency rows that must match the B03 baseline.",
+    "hides": "Connections owns the sender prefix, the primary key conflict and the Resend payload lookup.",
     "callersKnow": [
-      "DZ-104 adds B31b and makes B22b depend on B20.",
-      "The four checks on decisions and status identifiers apply to every change."
+      "Verify the callback before the call and supply a service transaction.",
+      "Commit before dispatch. A repeat leaves the first callback intact.",
+      "Use the Resend email ID for recovery. The message ID identifies the delivery."
     ],
-    "deletionTest": "Removing the filter rejects the new B31b row and the B20 dependency of B22b.",
+    "deletionTest": "Without the contracts each caller would need the private table layout and conflict rule.",
     "alternatives": [
       {
-        "name": "Replace the B03 baseline",
-        "rejectedBecause": "A new baseline could absorb unrelated changes to protected dependencies."
+        "name": "Separate Inbox callback table",
+        "rejectedBecause": "A second table would duplicate the sender key rule and the retention policy."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "outsideAmended"
+          "path": "apps/api/src/services/connections/write-contracts.ts",
+          "symbol": "storeProviderCallback"
         },
-        "modelAction": "Compare"
+        "modelAction": "Store"
       },
       {
         "concrete": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "row"
+          "path": "apps/api/src/services/connections/write-contracts.ts",
+          "symbol": "providerCallbackKey"
         },
-        "modelAction": "Compare"
+        "modelAction": "Store"
       },
       {
         "concrete": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "neutral"
+          "path": "apps/api/src/services/connections/read-contracts.ts",
+          "symbol": "resendCallbackByEmailId"
         },
-        "modelAction": "Compare"
+        "modelAction": "Read"
       }
     ],
     "omitted": [
-      "The test reads the real rows from Git and the current tree. The model uses the results of those comparisons."
+      "Source tests enforce the ownership rules. Database tests check the exact DDL, grants and role switches.",
+      "The caller verifies the signature. Dispatch, processing and erasure belong to later sessions."
     ]
   },
   "model": {
-    "module": "formal/s0-board-fold-dz104/Preservation.tla",
-    "config": "formal/s0-board-fold-dz104/Preservation.cfg",
+    "module": "formal/s0-provider-webhooks/Callbacks.tla",
+    "config": "formal/s0-provider-webhooks/Callbacks.cfg",
     "dependencies": [],
     "bounds": [
-      "Every subset of six block classes and every subset of the four independent check failures."
+      "Six synthetic callbacks, three senders, three sender keys, three lookup IDs and five runtime roles."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "DomainPreserved", "DependenciesPreserved", "AmendmentsAccepted"],
+    "invariants": ["TypeOK", "ServiceOnly", "StoreOnce", "ResendOnly"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-board-fold-dz104/Preservation.tla",
-    "action": "Compare",
-    "original": "  /\\ LET amended == Prior \\cup {\"B22b\", \"B31b\"}",
-    "replacement": "  /\\ LET amended == Prior \\cup {\"B22b\", \"B31b\", \"B22\"}",
-    "defect": "The filter also accepts a dependency change to B22.",
+    "file": "formal/s0-provider-webhooks/Callbacks.tla",
+    "action": "Store",
+    "original": "  /\\ LET duplicate == \\E j \\in rows : Key(j) = Key(i)",
+    "replacement": "  /\\ LET duplicate == \\E j \\in rows : SenderKey[j] = SenderKey[i]",
+    "defect": "A key used by another sender incorrectly suppresses the first delivery.",
     "expect": {
       "kind": "invariant",
-      "name": "DependenciesPreserved"
+      "name": "StoreOnce"
     }
   },
   "limits": [
-    "B04 and B13 represent the earlier exceptions. B22 and one other class represent all protected blocks.",
-    "The model checks the preservation rule. The forecast and documentation tests check the dependency graph and the ledger."
+    "One atomic insert represents the outcome after PostgreSQL arbitrates a key conflict. Integration tests exercise the two database transactions.",
+    "Receipt times and sender keys use integer ranks. Distinct bodies stand for immutable payloads. A rollback or invalid input leaves no committed row."
   ]
 }
