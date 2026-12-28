@@ -1,157 +1,143 @@
 {
   "version": 1,
-  "change": "T42 Inbox address reservation (#392)",
-  "base": "5e17322f731e943a40b1566cf77aad15e359c1e1",
+  "change": "P8 Transfer and duplicate scorer goldens (#170)",
+  "base": "284db26ea29277f3ac4cffcc044fac5df5484929",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "obligation": "P8-PAIR",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "apps/api/src/services/access/inbox-address-reservations.test.ts",
-      "obligation": "T42-RACE",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
-    },
-    {
-      "path": "apps/api/src/services/access/write-contracts.ts",
-      "obligation": "T42-PRIVACY",
-      "modelRefs": ["Exclusive", "Atomic", "PrivateEvents"]
+      "path": "bun.lock",
+      "obligation": "P8-PURE",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "obligation": "P8-PAIR",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "docs/product/pending/alex-s0-p8-transfer-dedup-goldens.md",
+      "obligation": "P8-GOLDENS",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg",
+      "obligation": "P8-GOLDENS",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "formal/s0-t42-inbox-address-reservation/Reservation.cfg",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla",
+      "obligation": "P8-GOLDENS",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "formal/s0-p8-transfer-dedup-goldens/contract.md",
+      "obligation": "P8-GOLDENS",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "formal/s0-t42-inbox-address-reservation/contract.md",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "formal/s0-p8-transfer-dedup-goldens/spec-drift.json",
+      "obligation": "P8-GOLDENS",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "formal/s0-t42-inbox-address-reservation/spec-drift.json",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "packages/ledger/goldens/transfers/goldens.json",
+      "obligation": "P8-GOLDENS",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "packages/db/src/schema/private.ts",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "packages/ledger/goldens/transfers/thresholds.json",
+      "obligation": "P8-GOLDENS",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228130000_inbox_address_reservations.sql",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "packages/ledger/package.json",
+      "obligation": "P8-PURE",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/04_spaces.sql",
-      "obligation": "T42-ATOMIC",
-      "modelRefs": ["Atomic", "Bounded"]
+      "path": "packages/ledger/src/candidates.ts",
+      "obligation": "P8-PAIR",
+      "modelRefs": ["Admissible", "DuplicateScope"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/09_realtime.sql",
-      "obligation": "T42-PRIVACY",
-      "modelRefs": ["PrivateEvents"]
+      "path": "packages/ledger/src/transfers.test.ts",
+      "obligation": "P8-SPREAD",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/92_space_created.sql",
-      "obligation": "T42-PRIVACY",
-      "modelRefs": ["PrivateEvents"]
+      "path": "packages/ledger/src/transfers.ts",
+      "obligation": "P8-UNIQUE",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/94_inbox_address_reservations.sql",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "packages/matching/goldens/dedup/goldens.json",
+      "obligation": "P8-GOLDENS",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "packages/supabase/supabase/tests/inbox_address_reservations.test.sql",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "packages/matching/goldens/dedup/thresholds.json",
+      "obligation": "P8-GOLDENS",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "packages/supabase/supabase/tests/personas.test.sql",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "packages/matching/package.json",
+      "obligation": "P8-PURE",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "packages/matching/src/dedup.test.ts",
+      "obligation": "P8-DEDUP",
+      "modelRefs": ["DuplicateScope"]
     },
     {
-      "path": "packages/supabase/supabase/tests/spaces.test.sql",
-      "obligation": "T42-ATOMIC",
-      "modelRefs": ["Atomic", "Bounded"]
+      "path": "packages/matching/src/dedup.ts",
+      "obligation": "P8-DEDUP",
+      "modelRefs": ["DuplicateScope"]
     },
     {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "packages/matching/src/index.ts",
+      "obligation": "P8-DEDUP",
+      "modelRefs": ["DuplicateScope"]
     },
     {
-      "path": "tooling/stack/schema-drift.fixture.ts",
-      "obligation": "T42-RACE",
-      "modelRefs": ["Bounded"]
+      "path": "packages/matching/src/purity.test.ts",
+      "obligation": "P8-PURE",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Permanent", "PrivateEvents"]
+      "path": "packages/matching/tsconfig.json",
+      "obligation": "P8-PURE",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     }
   ],
   "domain": {
-    "context": "Access and tenancy",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/access/write-contracts.ts",
-      "symbol": "rotateInboxAddress"
+      "path": "packages/ledger/src/transfers.ts",
+      "symbol": "scoreTransferCandidates"
     },
-    "terms": ["Space", "Inbox address", "Activity"],
+    "terms": ["Space", "Account", "Transaction", "Transfer", "Duplicate candidate"],
     "invariants": [
       {
-        "name": "Exclusive",
-        "modelRef": "Exclusive"
+        "name": "Admissible",
+        "modelRef": "Admissible"
       },
       {
-        "name": "Permanent",
-        "modelRef": "Permanent"
+        "name": "UniqueBest",
+        "modelRef": "UniqueBest"
       },
       {
-        "name": "Atomic",
-        "modelRef": "Atomic"
+        "name": "BoundedCost",
+        "modelRef": "BoundedCost"
       },
       {
-        "name": "Bounded",
-        "modelRef": "Bounded"
-      },
-      {
-        "name": "PrivateEvents",
-        "modelRef": "PrivateEvents"
+        "name": "DuplicateScope",
+        "modelRef": "DuplicateScope"
       }
     ],
     "adrs": [
@@ -161,8 +147,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-t42-inbox-address-reservation/spec-drift.json",
-      "criteria": ["T42-ACCESS", "T42-PERMANENT", "T42-ATOMIC", "T42-RACE", "T42-PRIVACY"]
+      "matrix": "formal/s0-p8-transfer-dedup-goldens/spec-drift.json",
+      "criteria": ["P8-PAIR", "P8-UNIQUE", "P8-SPREAD", "P8-DEDUP", "P8-GOLDENS", "P8-PURE"]
     }
   },
   "category": {
@@ -171,141 +157,148 @@
     },
     "objects": [
       {
-        "name": "SpaceAndTime",
+        "name": "TransferPair",
         "link": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotationEvent"
+          "path": "packages/ledger/src/transfers.ts",
+          "symbol": "TransferPair"
         }
       },
       {
-        "name": "RotationEvent",
+        "name": "TransferVerdict",
         "link": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotationEvent"
+          "path": "packages/ledger/src/transfers.ts",
+          "symbol": "TransferVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "rotationEvent",
-        "from": "SpaceAndTime",
-        "to": "RotationEvent",
+        "name": "scoreTransferCandidates",
+        "from": "TransferPair",
+        "to": "TransferVerdict",
         "link": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotationEvent"
+          "path": "packages/ledger/src/transfers.ts",
+          "symbol": "scoreTransferCandidates"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal Space IDs and timestamps give identical event names, keys and payloads.",
+    "equality": "Reversing all pairs and their legs preserves ordered IDs, verdicts, scores, kinds, evidence and spreads.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The pure scorers define no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The pure scorers define no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The pure scorers define no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The pure scorers define no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The pure scorers define no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The pure scorers define no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The pure scorers define no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The pure scorers define no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/access/inbox-address-reservations.test.ts"
+    "typedWitness": "packages/ledger/src/transfers.test.ts"
   },
   "abstraction": {
-    "hides": "The Access contracts reserve, assign and read the current address. Only the allocator handles the digest.",
+    "hides": "Canonical pair keys, competing scores on both sides, signed minor units, dated rates and word trigram sets.",
     "callersKnow": [
-      "The caller supplies a Space ID and a transaction with the required role.",
-      "Return the address and emit the event only after commit."
+      "Supply every competing pair, the outflow mid rates, real fee rows and remembered keys.",
+      "Duplicate results are for review. No scorer writes a Transaction."
     ],
-    "deletionTest": "Without the allocator each caller must coordinate collisions with current and retired addresses.",
+    "deletionTest": "Without the scorer, each caller would have to break ties and check the date and amount windows again.",
     "alternatives": [
       {
-        "name": "Current slug uniqueness",
-        "rejectedBecause": "A retired address would be free again."
+        "name": "Greedy matching",
+        "rejectedBecause": "A later candidate can tie an earlier match on either side."
       },
       {
-        "name": "Keep historical owners",
-        "rejectedBecause": "A reservation needs no link to a Space."
+        "name": "Use each leg snapshot",
+        "rejectedBecause": "Different rate dates distort the spread."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotateInboxAddress"
+          "path": "packages/ledger/src/transfers.ts",
+          "symbol": "scoreTransferCandidates"
         },
-        "modelAction": "Commit"
+        "modelAction": "Rank"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotationEvent"
+          "path": "packages/ledger/src/transfers.ts",
+          "symbol": "deriveFxSpreadMinor"
         },
-        "modelAction": "Commit"
+        "modelAction": "Convert"
+      },
+      {
+        "concrete": {
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "scoreDuplicateCandidate"
+        },
+        "modelAction": "Review"
       }
     ],
     "omitted": [
-      "Database tests cover actual digest bytes, grants, trigger redaction and index waits.",
-      "The model maps each digest to one integer. PostgreSQL enforces the key."
+      "The tests supply concrete calendar days, decimal rates, bank signals, fee IDs and trigram inputs."
     ]
   },
   "model": {
-    "module": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
-    "config": "formal/s0-t42-inbox-address-reservation/Reservation.cfg",
+    "module": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla",
+    "config": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces, three possible digests, one initial reservation, one rotation and one sign-up, each with up to three draws."
+      "Three pairs, two competing sides, scores of 0, 89, 90 and 100, all refusal sets.",
+      "Two converted debits, seven credits, two fees, missing rates and originals.",
+      "Five duplicate flags, days 0, 3 and 4, similarities 59, 60 and 100."
     ],
     "fairness": [],
-    "invariants": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"],
+    "invariants": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
-    "action": "Reserve",
-    "original": "  /\\ candidate[p] \\notin {candidate[q] : q \\in Held}",
-    "replacement": "  /\\ TRUE",
-    "defect": "Two transactions can hold the same digest before either commits.",
+    "file": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla",
+    "action": "Rank",
+    "original": "      linked == {p \\in allowed : scores[p] >= 90 /\\ best(p)}",
+    "replacement": "      linked == {p \\in allowed : scores[p] >= 90}",
+    "defect": "Removing the unique best test lets competing pairs share a leg.",
     "expect": {
       "kind": "invariant",
-      "name": "Exclusive"
+      "name": "UniqueBest"
     }
   },
   "limits": [
-    "The model treats a private index insert as an exclusive hold until the transaction ends.",
-    "The history sequence is a proof witness. The database stores only the digest.",
-    "Event time is an ordinal. Tests check timestamps and the exact event shape."
+    "Zero represents an ineligible pair. The model starts with converted amounts and scores.",
+    "Bun tests cover monetary rounding, eligibility, date arithmetic, corpus labels and input order. The model cannot establish precision on unseen data."
   ]
 }

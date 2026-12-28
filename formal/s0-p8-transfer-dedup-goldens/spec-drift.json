@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-p8-transfer-dedup-goldens/contract.md"],
+  "tests": ["packages/ledger/src/transfers.test.ts", "packages/matching/src/dedup.test.ts", "packages/matching/src/purity.test.ts"],
+  "links": [
+    {"criterion":"P8-PAIR","controls":["P8-PAIR"]},
+    {"criterion":"P8-UNIQUE","controls":["P8-UNIQUE"]},
+    {"criterion":"P8-SPREAD","controls":["P8-SPREAD"]},
+    {"criterion":"P8-DEDUP","controls":["P8-DEDUP"]},
+    {"criterion":"P8-GOLDENS","controls":["P8-GOLDENS","P8-DUPLICATES"]},
+    {"criterion":"P8-PURE","controls":["P8-PURE"]}
+  ],
+  "exemptions": []
+}

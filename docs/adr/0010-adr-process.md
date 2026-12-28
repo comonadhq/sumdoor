@@ -95,6 +95,9 @@ It does not prove the truth of those external checks or the complete ADR status 
 For T42 (#392), `formal/s0-t42-inbox-address-reservation/Reservation.tla` and `formal/s0-t42-inbox-address-reservation/Reservation.cfg` check `Exclusive`, `Permanent`, `Atomic`, `Bounded` and `PrivateEvents`.
 `formal/s0-t42-inbox-address-reservation/spec-drift.json` links the controls.
 
+For P8 (#170), `formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla` and `formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg` test `Admissible`, `UniqueBest`, `BoundedCost` and `DuplicateScope`.
+The control list is in `formal/s0-p8-transfer-dedup-goldens/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -710,6 +713,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares the event name, key and payload. The function defines no custom composition, functor or monad.
 > The typed witness in `apps/api/src/services/access/inbox-address-reservations.test.ts` compares the complete event.
 
+> **P8 Transfer and duplicate candidates (#170), 2026-12-28**
+> `scoreTransferCandidates` maps a set of `TransferPair` values to ordered `TransferVerdict` values.
+> `packages/ledger/src/transfers.test.ts` compares the complete results after reversal.
+> The function defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1195,6 +1203,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > ADR 0031 governs `formal/s0-t42-inbox-address-reservation/contract.md`.
 > `Reserve` represents `private.allocate_inbox_slug`. `Commit` represents the transaction that calls `rotateInboxAddress` or `private.handle_new_user`.
 > `rotationEvent` supplies the rotation key and payload. The mutation permits two holders of one digest and violates `Exclusive`.
+
+> **P8 Transfer and duplicate candidates (#170), 2026-12-28**
+> `Rank` represents `scoreTransferCandidates`. `Convert` represents `deriveFxSpreadMinor` after conversion at the outflow date.
+> `Review` represents `scoreDuplicateCandidate`. The mutation permits a tie and violates `UniqueBest`.
+> See `formal/s0-p8-transfer-dedup-goldens/contract.md` for the criteria.
 
 #### Verification
 
