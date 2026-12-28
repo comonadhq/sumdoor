@@ -389,6 +389,30 @@ test("[control:B16B-SLOT] an expired export never reserves the last email slot",
   }
 });
 
+test("Sentry preserves the email cap error name and only the delivery and Space IDs", async () => {
+  const id = await enqueue();
+  await asServiceRole(
+    database,
+    sql`insert into public.notification_deliveries(space_id,channel,status,sent_at,finished_at)
+    select ${spaceId},'email','sent',now(),now() from generate_series(1,10)`,
+  );
+  const capture = spyOn(Sentry, "captureException").mockImplementation(() => "event-id");
+  try {
+    await attempt(id);
+    expect(await state(id)).toMatchObject({ status: "skipped", reason: "cap", attempts: 0 });
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls[0]).toEqual([
+      expect.objectContaining({
+        name: "EmailDeliveryCapError",
+        message: "Unhandled internal error",
+      }),
+      { tags: { requestId: id, spaceId } },
+    ]);
+  } finally {
+    capture.mockRestore();
+  }
+});
+
 test("[control:B16B-RACE] concurrent dispatchers claim once and reserve only one remaining slot", async () => {
   const other = openDatabase();
   const a = await enqueue();

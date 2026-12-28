@@ -16,6 +16,10 @@ import { readNotificationPreferences, timeZone } from "../access/read-contracts"
 import { dueEmailLeader, MAX_ATTEMPTS } from "./jobs";
 import { type EmailConfig, type Outcome, stale, transmit } from "./transport";
 
+class EmailDeliveryCapError extends Error {
+  override readonly name = "EmailDeliveryCapError";
+}
+
 const exportPayload = z.object({
   jobId: z.uuid(),
   signedUrlExpiresAt: z.iso.datetime({ offset: true }).optional(),
@@ -225,7 +229,10 @@ export async function send(
   if (!work) return;
   if (work.outcome) {
     if (work.outcome.reason === "cap")
-      captureUnhandledException(new Error("Email delivery cap"), { requestId: deliveryId });
+      captureUnhandledException(new EmailDeliveryCapError(), {
+        requestId: deliveryId,
+        spaceId: work.spaceId,
+      });
     return;
   }
   const { attempt, mail } = work;
