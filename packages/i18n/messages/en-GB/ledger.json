@@ -1,9 +1,4 @@
 {
-  "transfer": {
-    "unlink": "Unlink the two transactions.",
-    "restore": "Restore the transfer between these accounts.",
-    "reopen": "Return this suggested transfer to review."
-  },
   "accounts": {
     "column": {
       "balance": "Balance",
@@ -334,6 +329,11 @@
     "undoPostedEffect": "Remove transaction {id} from every list?",
     "unnamed": "Transaction without a description",
     "views": "Views of your transactions"
+  },
+  "transfer": {
+    "reopen": "Return this suggested transfer to review.",
+    "restore": "Restore the transfer between these accounts.",
+    "unlink": "Unlink the two transactions."
   },
   "valuation": {
     "amountHint": "Enter the amount you owe as a positive number.",
