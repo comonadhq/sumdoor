@@ -85,13 +85,20 @@ export interface Run {
 }
 
 const ENCRYPTION_KEY = /^SUMDOOR_ENCRYPTION_KEY=([0-9a-f]{64})$/gm;
+const EMAIL_LINK_SECRET = /^SUMDOOR_EMAIL_LINK_SECRET=([0-9a-f]{64})$/gm;
 
 export function encryptionKeys(envFile: string): string[] {
   return [...readFileSync(envFile, "utf8").matchAll(ENCRYPTION_KEY)].map(([, key = ""]) => key);
 }
 
+export function emailLinkSecrets(envFile: string): string[] {
+  return [...readFileSync(envFile, "utf8").matchAll(EMAIL_LINK_SECRET)].map(([, key = ""]) => key);
+}
+
 export function maskedEnv(envFile: string): string {
-  return readFileSync(envFile, "utf8").replace(ENCRYPTION_KEY, "SUMDOOR_ENCRYPTION_KEY=<64 hex>");
+  return readFileSync(envFile, "utf8")
+    .replace(ENCRYPTION_KEY, "SUMDOOR_ENCRYPTION_KEY=<64 hex>")
+    .replace(EMAIL_LINK_SECRET, "SUMDOOR_EMAIL_LINK_SECRET=<64 hex>");
 }
 
 function write(path: string, text: string): void {
