@@ -1,3 +1,4 @@
+import { snapshotAtPurchaseRate } from "./fx";
 import { allocate, roundHalfEven } from "./money";
 import { assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
 import type { SankeyQuery, SankeyRow, SankeySplit, SankeyTransfer } from "./sankey-contract";
@@ -112,6 +113,38 @@ export function splitAmounts(row: SankeyRow, value: number): SplitAmount[] | nul
     parts.map((part) => Math.abs(part.amountMinor)),
   );
   return parts.map((part, index) => ({ part, value: amounts[index] ?? 0 }));
+}
+
+export function refundValue(
+  row: SankeyRow,
+  purchase: SankeyRow,
+  base: SankeyQuery["baseCurrency"],
+) {
+  if (row.currency !== purchase.currency)
+    return row.snapshot.baseCurrency === base.code ? row.snapshot.baseAmountMinor : null;
+  if (purchase.snapshot.baseCurrency !== base.code) return null;
+  return snapshotAtPurchaseRate({
+    amountMinor: row.amountMinor,
+    currency: { code: row.currency, exponent: row.exponent },
+    base,
+    purchase: { ...purchase.snapshot, currency: purchase.currency },
+  }).baseAmountMinor;
+}
+
+export function refundSplits(remaining: SplitAmount[], amount: number) {
+  const weights = remaining.map((split) => split.value);
+  const absorbed = Math.min(
+    amount,
+    weights.reduce((sum, value) => sum + value, 0),
+  );
+  if (!absorbed) return { parts: [], excess: amount };
+  const step = allocate(absorbed, weights);
+  const parts = remaining.map((split, index) => {
+    const value = step[index] ?? 0;
+    split.value -= value;
+    return { part: split.part, value };
+  });
+  return { parts, excess: amount - absorbed };
 }
 
 interface SplitBalance {

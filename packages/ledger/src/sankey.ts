@@ -1,5 +1,4 @@
 import { calendarDay, isVisibleRow } from "./candidates";
-import { snapshotAtPurchaseRate } from "./fx";
 import { assertExponent, assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
 import {
   cashShares,
@@ -8,6 +7,8 @@ import {
   isCardSpend,
   isRefund,
   pairedRows,
+  refundSplits,
+  refundValue,
   splitAmounts,
 } from "./sankey-basis";
 import {
@@ -241,58 +242,76 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
       if (classOf(leg) === "debt") trackedLoans.add(leg.accountId);
     }
   }
+  const refunds = new Map<SankeyRow, SankeyRow[]>();
   for (const row of rows.values()) {
     if (
-      !inPeriod(row.effectiveDate) ||
+      row.effectiveDate > period.to ||
       hidden(row) ||
       legs.has(row.id) ||
       row.flowType === "transfer"
     )
       continue;
     if (basis === "cash" && (isCardSpend(row) || isCardRefund(row))) continue;
+    const refund = isRefund(row);
+    if (refund && row.purchaseId) {
+      const purchase = rows.get(row.purchaseId);
+      if (!purchase || hidden(purchase) || legs.has(purchase.id)) {
+        if (inPeriod(row.effectiveDate)) missing(row);
+        continue;
+      }
+      if (!inPeriod(row.effectiveDate) && !purchase.splits?.length) continue;
+      const group = refunds.get(purchase);
+      if (group) group.push(row);
+      else refunds.set(purchase, [row]);
+      continue;
+    }
+    if (!inPeriod(row.effectiveDate)) continue;
     if (row.snapshot.baseCurrency !== baseCurrency.code) {
       missing(row);
       continue;
     }
     const value = row.snapshot.baseAmountMinor;
-    const refund = isRefund(row);
-    if (refund && row.purchaseId) {
-      const purchase = rows.get(row.purchaseId);
-      if (
-        !purchase ||
-        hidden(purchase) ||
-        legs.has(purchase.id) ||
-        (purchase.currency === row.currency && purchase.snapshot.baseCurrency !== baseCurrency.code)
-      ) {
-        missing(row);
-        continue;
-      }
-      const converted =
-        row.currency !== purchase.currency
-          ? value
-          : snapshotAtPurchaseRate({
-              amountMinor: row.amountMinor,
-              currency: { code: row.currency, exponent: row.exponent },
-              base: baseCurrency,
-              purchase: { ...purchase.snapshot, currency: purchase.currency },
-            }).baseAmountMinor;
+    const interest =
+      row.kind === "loan_interest" ||
+      (row.flowType === "fees_interest" && classOf(row) === "debt" && !fees.has(row.id));
+    if (interest && trackedLoans.has(row.accountId)) {
+      const adjustment = allocationClass(row, value, [row.id]);
+      if (adjustment) allocations.push(adjustment);
+    }
+    add(row, value, [row.id], refund, fees.has(row.id) || interest);
+    counted.add(row.id);
+  }
+  for (const [purchase, credits] of refunds) {
+    if (!credits.some((row) => inPeriod(row.effectiveDate))) continue;
+    const remaining =
+      purchase.snapshot.baseCurrency === baseCurrency.code
+        ? splitAmounts(purchase, -purchase.snapshot.baseAmountMinor)
+        : null;
+    credits.sort((a, b) => {
+      const left = a.effectiveDate + a.id;
+      const right = b.effectiveDate + b.id;
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+    for (const row of credits) {
+      const current = inPeriod(row.effectiveDate);
+      const converted = refundValue(row, purchase, baseCurrency);
       if (converted === null) {
         missing(row);
         continue;
       }
-      refundFxDelta += BigInt(value) - BigInt(converted);
-      add(purchase, converted, [purchase.id, row.id], true);
-    } else {
-      const interest =
-        row.kind === "loan_interest" ||
-        (row.flowType === "fees_interest" && classOf(row) === "debt" && !fees.has(row.id));
-      if (interest && trackedLoans.has(row.accountId)) {
-        const adjustment = allocationClass(row, value, [row.id]);
-        if (adjustment) allocations.push(adjustment);
+      const reversal = remaining ? refundSplits(remaining, converted) : null;
+      if (!current) continue;
+      if (row.snapshot.baseCurrency !== baseCurrency.code) {
+        missing(row);
+        continue;
       }
-      add(row, value, [row.id], refund, fees.has(row.id) || interest);
+      const ids = [purchase.id, row.id];
+      refundFxDelta += BigInt(row.snapshot.baseAmountMinor) - BigInt(converted);
+      add(purchase, converted, ids, true, false, reversal?.parts);
+      if (reversal?.excess)
+        allocations.push({ band: "refunds", amount: BigInt(reversal.excess), ids });
+      counted.add(row.id);
     }
-    counted.add(row.id);
   }
   if (basis === "cash") {
     const { shares, gaps } = cashShares(query, rows, legs, pairs);

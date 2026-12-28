@@ -192,6 +192,60 @@ test("[control:P10-REFUND] a cross-Account refund reuses the purchase rate and e
   checkGraph(report);
 });
 
+describe("P2-A successive refunds of a split purchase", () => {
+  const purchase = row("purchase", -2, {
+    splits: [
+      { id: "a", amountMinor: -1, categoryId: "bill", flowType: "essential_regular" },
+      { id: "b", amountMinor: -1, categoryId: "food", flowType: "discretionary_irregular" },
+    ],
+  });
+  const refund = { kind: "refund", purchaseId: purchase.id } as const;
+  const first = row("r1", 1, { ...refund, effectiveDate: january.to });
+  const second = row("r2", 1, { ...refund, effectiveDate: february.from });
+
+  test("two refunds of one unit exhaust both Splits in one period", () => {
+    const report = projectSankeyReport(
+      query([{ ...second, effectiveDate: january.to }, purchase, first]),
+    );
+    expect(report.summary).toMatchObject({
+      spendMinor: 0,
+      refundsMinor: 0,
+      bands: { essential_regular: 0, discretionary_irregular: 0 },
+    });
+    expect(report.nodes).toEqual([]);
+    checkGraph(report);
+  });
+
+  test("the February refund uses the Split left after January", () => {
+    const rows = [second, purchase, first];
+    const jan = projectSankeyReport(query(rows));
+    expect(jan.summary?.bands).toMatchObject({ essential_regular: 0, discretionary_irregular: 1 });
+    const feb = projectSankeyReport(
+      query([...rows, row("food", -1, { effectiveDate: february.to })], { period: february }),
+    );
+    expect(feb.summary).toMatchObject({ spendMinor: 0, refundsMinor: 0 });
+    expect(feb.coverage.countedRows).toBe(2);
+    const both = projectSankeyReport(query(rows, { period: { ...january, to: february.to } }));
+    expect(both.summary).toMatchObject({ spendMinor: 0, refundsMinor: 0 });
+    for (const report of [jan, feb, both]) checkGraph(report);
+  });
+
+  test("the excess goes to Refunds after the last Split", () => {
+    const extra = row("r3", 1, { ...refund, effectiveDate: second.effectiveDate });
+    const report = projectSankeyReport(
+      query([extra, second, purchase, first, row("food", -1)], {
+        period: { ...january, to: february.to },
+      }),
+    );
+    expect(report.summary).toMatchObject({ spendMinor: 1, refundsMinor: 1, incomeMinor: 0 });
+    expect(report.links.find((link) => link.source === "source:refunds")?.amountMinor).toBe(1);
+    expect(
+      report.links.find((link) => link.source === "band:discretionary_irregular")?.transactionIds,
+    ).toEqual(["food", "purchase", "r2"]);
+    checkGraph(report);
+  });
+});
+
 test("[control:P10-SPLIT] stable split remainder, invalid signs and missing snapshots", () => {
   const first = {
     id: "a",

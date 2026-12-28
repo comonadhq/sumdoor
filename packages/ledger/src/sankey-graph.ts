@@ -6,12 +6,14 @@ interface Amount {
   ids: string[];
 }
 
-export interface Allocation extends Amount {
+interface Categorised extends Amount {
   band: Band | "income";
   category: string;
   merchant: string | null;
   allocationClass?: boolean;
 }
+
+export type Allocation = Categorised | (Amount & { band: "refunds" });
 
 interface Part extends Amount {
   key: string;
@@ -44,7 +46,7 @@ function combine(key: string, parts: Amount[]): Part {
   return { key, amount: total(parts), ids: ids(parts) };
 }
 
-function merchantParts(rows: Allocation[], cap: number) {
+function merchantParts(rows: Categorised[], cap: number) {
   const merchants = [...group(rows, (r) => r.merchant ?? "unresolved")].map(([key, items]) =>
     combine(key, items),
   );
@@ -91,7 +93,8 @@ export function balancePeriod(
   refundFxDelta: bigint,
   cap = Number.MAX_SAFE_INTEGER,
 ) {
-  const income = entries.filter((row) => row.band === "income");
+  const categorised = entries.filter((row) => row.band !== "refunds");
+  const income = categorised.filter((row) => row.band === "income");
   const sources: Part[] = [];
   const reversals: Amount[] = [];
   for (const [key, rows] of group(income, (r) => r.category)) {
@@ -100,11 +103,11 @@ export function balancePeriod(
     if (part.amount < 0n) reversals.push({ amount: -part.amount, ids: part.ids });
   }
   sources.sort(byKey);
-  const refunds: Amount[] = [];
+  const refunds: Amount[] = entries.filter((row) => row.band === "refunds");
   const withdrawals: Amount[] = [];
-  const positive: Allocation[] = [];
+  const positive: Categorised[] = [];
   const groups = group(
-    entries.filter((r) => r.band !== "income"),
+    categorised.filter((r) => r.band !== "income"),
     (r) => JSON.stringify([r.band, r.category, r.merchant]),
   );
   for (const rows of groups.values()) {
