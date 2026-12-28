@@ -97,7 +97,7 @@ function attachmentStorage() {
         chunks.push(part.value);
       }
     },
-    async store(path: string, file: NonNullable<ReturnType<typeof checkAttachment>>) {
+    async store(path: string, file: NonNullable<Awaited<ReturnType<typeof checkAttachment>>>) {
       const response = await request(path, {
         method: "POST",
         headers: { "content-type": file.mediaType },
@@ -136,7 +136,7 @@ export async function attachTransaction(
   if (!storage) return refused({ code: "SERVICE_UNAVAILABLE" });
   const bytes = uploadPath === undefined ? inline : await storage.read(uploadPath);
   if (!bytes) return invalidPath;
-  const file = checkAttachment(bytes);
+  const file = await checkAttachment(bytes);
   if (!file) {
     if (uploadPath !== undefined) await storage.remove(uploadPath);
     const source = uploadPath === undefined ? "file" : "uploadPath";
