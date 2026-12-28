@@ -8,7 +8,7 @@ import {
   isRefund,
   pairedRows,
   refundSplits,
-  refundValue,
+  refundValues,
   splitAmounts,
 } from "./sankey-basis";
 import {
@@ -219,7 +219,9 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     ids: string[],
     refund = false,
     parts = splitAmounts(row, value),
+    excess = 0,
   ) {
+    if (excess) allocations.push({ band: "refunds", amount: BigInt(excess), ids });
     if (!parts && row.splits?.length) unavailable.add(row.id);
     for (const share of parts ?? [{ part: row, value }]) {
       const item = allocation(row, share.part, share.value, ids, refund);
@@ -287,6 +289,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
   for (const [purchase, credits] of refunds) {
     if (!credits.some((row) => inPeriod(row.effectiveDate))) continue;
     const remaining = refundableAmounts(purchase, baseCurrency.code);
+    const refundValue = refundValues(purchase, baseCurrency);
     credits.sort((a, b) => {
       const left = a.effectiveDate + a.id;
       const right = b.effectiveDate + b.id;
@@ -294,7 +297,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     });
     for (const row of credits) {
       const current = inPeriod(row.effectiveDate);
-      const converted = refundValue(row, purchase, baseCurrency);
+      const converted = refundValue(row);
       if (converted === null) {
         missing(row);
         continue;
@@ -307,9 +310,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
       }
       const ids = [purchase.id, row.id];
       refundFxDelta += converted.fxDelta;
-      add(purchase, converted.value, ids, true, reversal?.parts);
-      if (reversal?.excess)
-        allocations.push({ band: "refunds", amount: BigInt(reversal.excess), ids });
+      add(purchase, converted.value, ids, true, reversal?.parts, reversal?.excess);
       counted.add(row.id);
     }
   }
@@ -323,8 +324,8 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     }
     for (const { row, paymentId, settled } of cash.shares) {
       counted.add(row.id);
-      const { value, parts } = settled;
-      add(row, value, [row.id, paymentId], value > 0, parts);
+      const { value, parts, excess } = settled;
+      add(row, value, [row.id, paymentId], value > 0, parts, excess);
     }
   }
   if (unavailable.size) reasons.add("split_unavailable");

@@ -115,23 +115,31 @@ export function splitAmounts(row: SankeyRow, value: number): SplitAmount[] | nul
   return parts.map((part, index) => ({ part, value: amounts[index] ?? 0 }));
 }
 
-export function refundValue(
-  row: SankeyRow,
-  purchase: SankeyRow,
-  base: SankeyQuery["baseCurrency"],
-) {
-  const snapshot = row.snapshot.baseCurrency === base.code ? row.snapshot.baseAmountMinor : null;
-  if (row.currency !== purchase.currency)
-    return snapshot === null ? null : { value: snapshot, fxDelta: 0n };
-  if (purchase.snapshot.baseCurrency !== base.code) return null;
-  const value = snapshotAtPurchaseRate({
-    amountMinor: row.amountMinor,
-    currency: { code: row.currency, exponent: row.exponent },
-    base,
-    purchase: { ...purchase.snapshot, currency: purchase.currency },
-  }).baseAmountMinor;
-  if (value === null) return null;
-  return { value, fxDelta: snapshot === null ? null : BigInt(snapshot) - BigInt(value) };
+export function refundValues(purchase: SankeyRow, base: SankeyQuery["baseCurrency"]) {
+  let credited = 0n;
+  let creditedBase = 0;
+  return (row: SankeyRow, unpaid?: { amount: number; base: number }) => {
+    const snapshot = row.snapshot.baseCurrency === base.code ? row.snapshot.baseAmountMinor : null;
+    if (row.currency !== purchase.currency)
+      return snapshot === null ? null : { value: snapshot, fxDelta: 0n };
+    if (purchase.snapshot.baseCurrency !== base.code) return null;
+    credited += BigInt(row.amountMinor);
+    const cumulative = snapshotAtPurchaseRate({
+      amountMinor: safe(credited),
+      currency: { code: row.currency, exponent: row.exponent },
+      base,
+      purchase: { ...purchase.snapshot, currency: purchase.currency },
+    }).baseAmountMinor;
+    if (cumulative === null) return null;
+    let value = Math.max(0, cumulative - creditedBase);
+    if (unpaid) {
+      if (row.amountMinor === unpaid.amount) value = unpaid.base;
+      else if (row.amountMinor < unpaid.amount) value = Math.min(value, unpaid.base);
+      else value = Math.max(value, unpaid.base);
+    }
+    creditedBase += value;
+    return { value, fxDelta: snapshot === null ? null : BigInt(snapshot) - BigInt(value) };
+  };
 }
 
 export function refundSplits(remaining: SplitAmount[], amount: number) {
@@ -157,6 +165,7 @@ interface SplitBalance {
 }
 
 function paySplits(splits: SplitBalance[], amount: number, paidToDate: number | null) {
+  if (!amount) return [];
   const cumulative = splits.length === 2 && paidToDate !== null;
   const amounts = cumulative
     ? allocate(
@@ -195,37 +204,45 @@ function creditSplits(splits: SplitBalance[], absorbed: number, refund: number) 
   });
 }
 
-function cardBalance(row: SankeyRow, baseCurrency: string) {
+function cardBalance(row: SankeyRow, baseCurrency: SankeyQuery["baseCurrency"]) {
   const total = -row.amountMinor;
-  let principal = total;
-  let paid = 0;
-  const base = row.snapshot.baseCurrency === baseCurrency ? -row.snapshot.baseAmountMinor : null;
+  const base =
+    row.snapshot.baseCurrency === baseCurrency.code ? -row.snapshot.baseAmountMinor : null;
   const targets = base === null ? null : splitAmounts(row, base);
   const splits = targets?.map(({ part, value }) => ({ part, unpaid: value, paid: 0 }));
+  const refundValue = refundValues(row, baseCurrency);
+  let principal = total;
+  let paid = 0;
+  let paidBase = 0;
+  let unpaidBase = base;
+  const unpaid = () => principal - paid;
 
-  function settle(amount: number) {
-    const previousPaid = paid;
-    const previousPrincipal = principal;
-    if (amount > 0) paid += amount;
-    else {
-      principal = Math.max(0, principal + amount);
-      paid = Math.min(paid, principal);
-    }
-    if (base === null) return previousPaid === paid ? undefined : null;
-    const prorate = (n: number) => safe(roundHalfEven(BigInt(n) * BigInt(base), BigInt(total)));
-    const nextBase = prorate(paid);
-    const value = prorate(previousPaid) - nextBase;
-    let parts: SplitAmount[] | null = splits ? [] : null;
-    if (splits && amount < 0) {
-      const credit = prorate(previousPrincipal) - prorate(principal);
-      parts = creditSplits(splits, credit - value, value);
-    } else if (splits && value < 0) {
-      parts = paySplits(splits, -value, principal === total ? nextBase : null);
-    }
-    if (previousPaid === paid) return undefined;
-    return { value, parts };
+  function pay(amount: number) {
+    paid += amount;
+    if (base === null || unpaidBase === null) return null;
+    const target = safe(roundHalfEven(BigInt(paid) * BigInt(base), BigInt(total)));
+    const step = paid === principal ? unpaidBase : Math.min(unpaidBase, target - paidBase);
+    unpaidBase -= step;
+    paidBase += step;
+    const parts = splits ? paySplits(splits, step, principal === total ? paidBase : null) : null;
+    return { value: -step, parts };
   }
-  return { unpaid: () => principal - paid, settle };
+
+  function credit(source: SankeyRow) {
+    const balance = unpaid();
+    principal = Math.max(0, principal - source.amountMinor);
+    paid = Math.min(paid, principal);
+    if (unpaidBase === null) return null;
+    const refund = refundValue(source, { amount: balance, base: unpaidBase });
+    if (!refund) return null;
+    const absorbed = Math.min(unpaidBase, refund.value);
+    const value = Math.min(paidBase, refund.value - absorbed);
+    unpaidBase -= absorbed;
+    paidBase -= value;
+    const parts = splits ? creditSplits(splits, absorbed, value) : null;
+    return { value, parts, excess: refund.value - absorbed - value, fxDelta: refund.fxDelta };
+  }
+  return { unpaid, pay, credit };
 }
 
 export function cashShares(
@@ -281,30 +298,16 @@ export function cashShares(
   const shares: {
     row: SankeyRow;
     paymentId: string;
-    settled: { value: number; parts: SplitAmount[] | null };
+    settled: { value: number; parts: SplitAmount[] | null; excess?: number };
   }[] = [];
   const balances = new Map<string, ReturnType<typeof cardBalance>>();
   function balanceFor(row: SankeyRow) {
     let balance = balances.get(row.id);
     if (!balance) {
-      balance = cardBalance(row, query.baseCurrency.code);
+      balance = cardBalance(row, query.baseCurrency);
       balances.set(row.id, balance);
     }
     return balance;
-  }
-  function settle(row: SankeyRow, amount: number, source: SankeyRow) {
-    const settled = balanceFor(row).settle(amount);
-    if (source.effectiveDate < query.period.from) return;
-    if (isCardRefund(source)) {
-      const refund = refundValue(source, row, query.baseCurrency);
-      if (!refund || refund.fxDelta === null) {
-        missingRates.push(refund ? source : row);
-        return;
-      }
-      refundFxDelta += refund.fxDelta;
-    }
-    if (settled === null) missingRates.push(row);
-    else if (settled) shares.push({ row, paymentId: source.id, settled });
   }
   for (const event of events) {
     if (event.date > query.period.to) break;
@@ -324,7 +327,15 @@ export function cashShares(
         purchase.currency !== credit.currency
       )
         throw new RangeError("invalid credited purchase");
-      settle(purchase, -credit.amountMinor, credit);
+      const settled = balanceFor(purchase).credit(credit);
+      if (event.date < query.period.from) continue;
+      if (!settled || settled.fxDelta === null) {
+        missingRates.push(settled ? credit : purchase);
+        continue;
+      }
+      refundFxDelta += settled.fxDelta;
+      if (settled.value || settled.excess)
+        shares.push({ row: purchase, paymentId: credit.id, settled });
       continue;
     }
     const { pair } = event;
@@ -346,7 +357,11 @@ export function cashShares(
     const parts = allocate(Math.min(safe(balance), payment), weights);
     for (const [i, row] of purchases.entries()) {
       const amount = parts[i];
-      if (amount) settle(row, amount, out);
+      if (!amount) continue;
+      const settled = balanceFor(row).pay(amount);
+      if (!current) continue;
+      if (!settled) missingRates.push(row);
+      else shares.push({ row, paymentId: out.id, settled });
     }
   }
   return { gaps, shares, missingRates, refundFxDelta };

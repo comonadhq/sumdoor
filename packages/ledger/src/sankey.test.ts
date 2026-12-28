@@ -1150,6 +1150,104 @@ describe("P2-C card credit FX on cash basis", () => {
   });
 });
 
+describe("P2-2 half-even card credits", () => {
+  const purchase = row("purchase", -100, {
+    ...card,
+    currency: "EUR",
+    snapshot: {
+      baseCurrency: "GBP",
+      baseAmountMinor: -75,
+      fxRate: "0.75",
+      fxRateDate: january.from,
+    },
+  });
+  const credits = [february, march].map(({ from }) =>
+    row("refund-" + from, 50, {
+      ...cardRefund,
+      currency: "EUR",
+      effectiveDate: from,
+      snapshot: { baseCurrency: "GBP", baseAmountMinor: 40, fxRate: "0.80", fxRateDate: from },
+    }),
+  );
+  function report(paid: number, period: typeof january, basis: SankeyQuery["basis"]) {
+    const result = projectSankeyReport(
+      query([...credits, purchase, ...cardPayment(paid, "EUR")], {
+        basis,
+        period,
+        transfers: [payment],
+        statements: [{ paymentId: "payment", purchaseIds: [purchase.id] }],
+      }),
+    );
+    checkGraph(result);
+    return result.summary;
+  }
+
+  test("the first half reverses 38 and leaves 2 in FX on both bases", () => {
+    for (const basis of ["accrual", "cash"] as const) {
+      expect(report(100, february, basis)).toMatchObject({
+        refundsMinor: 38,
+        refundFxDeltaMinor: 2,
+      });
+    }
+  });
+
+  test.each(["cash", "accrual"] as const)("the second half exhausts 75 on %s", (basis) => {
+    expect(report(100, march, basis)).toMatchObject({ refundsMinor: 37, refundFxDeltaMinor: 3 });
+    expect(report(100, { ...february, to: march.to }, basis)).toMatchObject({
+      refundsMinor: 75,
+      refundFxDeltaMinor: 5,
+    });
+  });
+
+  test("a payment of 75 leaves 19 unpaid and the first credit reverses another 19", () => {
+    expect(report(75, january, "cash")?.spendMinor).toBe(56);
+    expect(report(75, february, "cash")).toMatchObject({ refundsMinor: 19, refundFxDeltaMinor: 2 });
+    for (const basis of ["cash", "accrual"] as const) {
+      expect(report(75, { ...january, to: february.to }, basis)).toMatchObject({
+        spendMinor: 37,
+        refundFxDeltaMinor: 2,
+      });
+      expect(report(75, { ...january, to: march.to }, basis)).toMatchObject({
+        spendMinor: 0,
+        refundsMinor: 0,
+        refundFxDeltaMinor: 5,
+      });
+    }
+  });
+
+  test("a credit that clears the unpaid half absorbs exactly the 37 still due", () => {
+    expect(report(50, january, "cash")?.spendMinor).toBe(38);
+    expect(report(50, february, "cash")).toMatchObject({ refundsMinor: 0, refundFxDeltaMinor: 3 });
+    expect(report(50, march, "cash")).toMatchObject({ refundsMinor: 38, refundFxDeltaMinor: 2 });
+  });
+
+  test("the excess of a rounded card credit goes to Refunds", () => {
+    const extra = row("extra", 50, {
+      ...cardRefund,
+      currency: "EUR",
+      effectiveDate: march.to,
+      snapshot: { baseCurrency: "GBP", baseAmountMinor: 40, fxRate: "0.80", fxRateDate: march.to },
+    });
+    const rows = [purchase, ...cardPayment(100, "EUR"), ...credits, extra, row("other", -100)];
+    for (const basis of ["cash", "accrual"] as const) {
+      const result = projectSankeyReport(
+        query(rows, {
+          basis,
+          period: { ...january, to: march.to },
+          transfers: [payment],
+          statements: [{ paymentId: "payment", purchaseIds: [purchase.id] }],
+        }),
+      );
+      expect(result.summary).toMatchObject({
+        spendMinor: 100,
+        refundsMinor: 37,
+        refundFxDeltaMinor: 8,
+      });
+      checkGraph(result);
+    }
+  });
+});
+
 test("C1 the unpaid half of a foreign purchase leaves no rounding residue", () => {
   const fx = { baseCurrency: "GBP", fxRate: "0.75", fxRateDate: january.from };
   const rows = [
