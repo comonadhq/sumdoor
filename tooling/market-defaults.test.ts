@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { gitEnv } from "./never-name";
 
@@ -11,6 +11,7 @@ const BASELINE = "tooling/market-defaults.baseline.txt";
 
 // Source: ADR 0012 D1; docs/product/blocks/B10.md, Contracts › Reference files and the generator.
 const EXEMPT = [
+  "packages/*/goldens/**",
   "packages/supabase/supabase/seed/**",
   "packages/e2e/fixtures/**",
   "packages/i18n/locales.json",
@@ -54,13 +55,14 @@ function violations(root: string): string[] {
   return files;
 }
 
-function planted(source: string, baseline = ""): string[] {
+function planted(source: string, { path = "tooling/new.ts", baseline = "" } = {}): string[] {
   const root = mkdtempSync(join(tmpdir(), "market-defaults-"));
   try {
     execFileSync("git", ["init", "--quiet"], { cwd: root, env: gitEnv() });
     mkdirSync(join(root, "tooling"));
     writeFileSync(join(root, BASELINE), baseline);
-    writeFileSync(join(root, "tooling/new.ts"), source);
+    mkdirSync(join(root, dirname(path)), { recursive: true });
+    writeFileSync(join(root, path), source);
     return violations(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -82,8 +84,29 @@ describe("[control:B10-S2-MARKET-LITERALS] market defaults", () => {
 
   test("[control:S546-BASELINE] a stale or matching baseline line always fails the gate", () => {
     const line = "tooling/new.ts #546\n";
-    expect(planted("", line)).toEqual([BASELINE]);
-    expect(planted(TAX_YEAR, line)).toEqual(["tooling/new.ts", BASELINE]);
+    expect(planted("", { baseline: line })).toEqual([BASELINE]);
+    expect(planted(TAX_YEAR, { baseline: line })).toEqual(["tooling/new.ts", BASELINE]);
+  });
+
+  test("the goldens exemption applies only at the package root", () => {
+    const path = "packages/import/goldens/monzo.rows.json";
+    expect(scanned(path)).toBe(false);
+    expect(planted(JSON.stringify([{ currency: DEFAULTS[0] }]), { path })).toEqual([]);
+    expect(scanned("packages/import/goldens/monzo.csv")).toBe(false);
+    expect(scanned("packages/ledger/goldens/nested/rows.json")).toBe(false);
+    expect(scanned("apps/api/goldens/monzo.csv")).toBe(true);
+    expect(scanned("tooling/goldens/bad.ts")).toBe(true);
+    expect(scanned("packages/a/b/goldens/bad.ts")).toBe(true);
+    expect(scanned("packages/import/goldens.ts")).toBe(true);
+    expect(scanned("packages/import/index.ts")).toBe(true);
+    expect(scanned("packages/import/src/monzo.csv")).toBe(true);
+    expect(scanned("packages/import/src/goldens/parser.ts")).toBe(true);
+    expect(scanned("packages/import/src/parser.ts")).toBe(true);
+  });
+
+  test.each([...DEFAULTS, TAX_YEAR])("the import parser fails the gate on '%s'", (literal) => {
+    const path = "packages/import/src/parser.ts";
+    expect(planted(`const market = '${literal}';`, { path })).toEqual([path]);
   });
 
   test.each([...QUOTED, TAX_YEAR])("planted: %s reds in code", (literal) => {

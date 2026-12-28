@@ -676,6 +676,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares the bytes and each summary field. The function defines no custom composition, functor or monad.
 > `tooling/fixtures/anonymise.test.ts` supplies the typed witness.
 
+> **Note 2026-12-28, S0, B11 package goldens (#334).**
+> `scanned` maps a path to a Boolean without I/O. Equality compares the Boolean values.
+> The function defines no custom composition, functor or monad.
+> `tooling/market-defaults.test.ts` supplies the typed witness.
+
 > **Note 2026-12-28, B18/S1, Merchant ownership (#430).**
 > B18/S1 and `formal/b18-s1-merchant-schema/contract.md` define which writes require Platform.
 > In `tooling/boundaries.test.ts`, `globalWriteProblem` takes a table and a write statement. It returns a reason or null.
@@ -1132,6 +1137,12 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `anonymiseCsv` implements `Transform`. In `main`, `Write` creates a new file and `Report` prints the summary after the write.
 > `formal/s0-t10-anonymiser/Anonymise.tla` and `formal/s0-t10-anonymiser/Anonymise.cfg` check `PrivateMasked`, `KeptIntact`, `NewFileOnly` and `CountsOnly`.
 > `formal/s0-t10-anonymiser/spec-drift.json` links the controls. The negative control copies a private cell and violates `PrivateMasked`.
+
+> **Note 2026-12-28, S0, B11 package goldens (#334).**
+> ADR 0012 D1 and DS-319 govern the exemption in `formal/s0-b11-board-precheck/contract.md`.
+> `Check` represents `scanned`, `literalsIn` and `violations` in `tooling/market-defaults.test.ts`.
+> `formal/s0-b11-board-precheck/PackageGoldens.tla` and `formal/s0-b11-board-precheck/PackageGoldens.cfg` check `GoldensExempt`, `SourceGated` and `ScanPreserved`.
+> `formal/s0-b11-board-precheck/spec-drift.json` links the tests. The negative control skips `src` and violates `SourceGated`.
 
 > **Note 2026-12-28, B18/S1, Merchant ownership (#430).**
 > `globalWriteProblem` implements `Decide`. The model also maps `approvedMerchantsByIds` to `Read` and `renderDerived` to `Render`.
