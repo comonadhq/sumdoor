@@ -16,7 +16,6 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { useTRPC } from "../../trpc/client";
-import { calendarDate } from "../accounts/history-start";
 import { LoadFailed } from "../accounts/load-failed";
 import { BatchStatus } from "./batch-status";
 import type { Batch, Kept } from "./contract";
@@ -63,7 +62,15 @@ function Review({ rows }: { readonly rows: Kept }) {
   );
 }
 
-function BatchRow({ batch, locale }: { readonly batch: Batch; readonly locale: string }) {
+function BatchRow({
+  batch,
+  locale,
+  timeZone,
+}: {
+  readonly batch: Batch;
+  readonly locale: string;
+  readonly timeZone: string;
+}) {
   const t = useTranslations("imports");
   const trpc = useTRPC();
   const client = useQueryClient();
@@ -110,7 +117,11 @@ function BatchRow({ batch, locale }: { readonly batch: Batch; readonly locale: s
             <BatchStatus state={state} />
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground tabular-nums">
-            <time dateTime={created_at}>{calendarDate(created_at.slice(0, 10), locale)}</time>
+            <time dateTime={created_at}>
+              {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
+                new Date(created_at),
+              )}
+            </time>
             <span>{account.currency}</span>
             <span>{t("history.count", { count: batch.row_count })}</span>
             {batch.invalid_row_count > 0 && (
@@ -191,7 +202,12 @@ export function BatchList({ spaceId }: { readonly spaceId: string }) {
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border bg-card">
           {history.data.data.map((batch) => (
-            <BatchRow key={batch.id} batch={batch} locale={profile.data?.locale ?? locale} />
+            <BatchRow
+              key={batch.id}
+              batch={batch}
+              locale={profile.data?.locale ?? locale}
+              timeZone={profile.data?.timezone ?? "UTC"}
+            />
           ))}
         </ul>
       )}

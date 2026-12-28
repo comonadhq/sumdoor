@@ -55,21 +55,23 @@ function flowElement(
   );
 }
 
+const profile = {
+  id: "user",
+  email: null,
+  fullName: null,
+  locale: "en-GB",
+  timezone: null,
+  numberFormat: null,
+  dateFormat: null,
+  onboardedAt: null,
+  space: { id: "space", homeCountry: "IE", baseCurrency: "EUR", baseCurrencyRun: null },
+};
+
 function renderPreview(...previews: Partial<Preview>[]) {
   const queryClient = new QueryClient();
   const trpcClient = createTRPCClient<AppRouter>({ links: [] });
   const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
-  queryClient.setQueryData(trpc.profile.get.queryKey(), {
-    id: "user",
-    email: null,
-    fullName: null,
-    locale: "en-GB",
-    timezone: null,
-    numberFormat: null,
-    dateFormat: null,
-    onboardedAt: null,
-    space: { id: "space", homeCountry: "IE", baseCurrency: "EUR", baseCurrencyRun: null },
-  });
+  queryClient.setQueryData(trpc.profile.get.queryKey(), profile);
   queryClient.setQueryData(trpc.profile.options.queryKey(), {
     countries: [],
     currencies: [{ code: "EUR", exponent: 2 }],
@@ -304,7 +306,7 @@ async function updateHistory(action: () => void) {
   });
 }
 
-function batchHistory() {
+function batchHistory(timezone: string | null = null) {
   const dom = createTestDom();
   const container = dom.doc.createElement("div");
   dom.doc.body?.appendChild(container);
@@ -314,6 +316,7 @@ function batchHistory() {
   });
   const trpcClient = createTRPCClient<AppRouter>({ links: [] });
   const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
+  queryClient.setQueryData(trpc.profile.get.queryKey(), { ...profile, timezone });
   const subscription = spyOn(realtime, "useImportRealtime").mockImplementation(() => {});
   const refresh = (undone_at: string | null) =>
     queryClient.setQueryData(trpc.imports.list.queryKey({}), () => ({
@@ -345,9 +348,14 @@ function batchHistory() {
   }
   const click = (name: string) =>
     button(name).dispatchEvent(new DomEvent("click", { bubbles: true }));
+  const render = () =>
+    act(async () =>
+      root.render(flowElement("", queryClient, trpcClient, <BatchList spaceId="space" />)),
+    );
   const dialog = () => container.querySelector('[role="dialog"]');
   return {
     container,
+    render,
     dialog,
     button,
     click,
@@ -355,9 +363,7 @@ function batchHistory() {
     response,
     refresh,
     async open() {
-      await act(async () =>
-        root.render(flowElement("", queryClient, trpcClient, <BatchList spaceId="space" />)),
-      );
+      await render();
       await updateHistory(() => click("Undo"));
       expect(dialog()?.textContent).toContain("Remove untouched rows");
     },
@@ -429,6 +435,18 @@ test("batch history confirms a double click once and links to the kept transacti
     expect(
       view.container.querySelector('[href="/transactions?sheet=transaction&id=' + keptId + '"]'),
     ).not.toBeNull();
+  } finally {
+    await view.close();
+  }
+});
+
+test("batch history uses the profile time zone for the creation date", async () => {
+  const view = batchHistory("Asia/Tokyo");
+  try {
+    await view.render();
+    const time = view.container.querySelector("time");
+    expect(time?.textContent).toBe("31 Oct 2026");
+    expect(time?.getAttribute("datetime")).toBe("2026-10-30T23:30:00.000Z");
   } finally {
     await view.close();
   }
