@@ -12561,6 +12561,721 @@
           }
         }
       }
+    },
+    "/v1/merchants/review/queue": {
+      "get": {
+        "operationId": "merchants.reviewQueue",
+        "summary": "Review Merchant submissions, the directory or the private decision log",
+        "x-sumdoor-scope": "merchants.admin",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "submissions",
+              "type": "string",
+              "enum": ["submissions", "directory", "audit", "access"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review Merchant submissions, the directory or the private decision log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "spaceCount": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 3,
+                                "maximum": 9007199254740991
+                              }
+                            ]
+                          },
+                          "proposals": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "submissionId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                },
+                                "merchantId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["new", "correction"]
+                                },
+                                "submitted": {
+                                  "type": "object",
+                                  "properties": {
+                                    "proposedName": {
+                                      "type": "string"
+                                    },
+                                    "descriptor": {
+                                      "type": "string"
+                                    },
+                                    "domain": {
+                                      "type": ["string", "null"]
+                                    }
+                                  },
+                                  "required": ["proposedName", "descriptor", "domain"],
+                                  "additionalProperties": false
+                                },
+                                "dedupHits": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "canonicalName": {
+                                        "type": "string"
+                                      },
+                                      "status": {
+                                        "type": "string",
+                                        "enum": ["pending", "approved", "rejected", "retired"]
+                                      }
+                                    },
+                                    "required": ["id", "canonicalName", "status"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "submissionId",
+                                "merchantId",
+                                "kind",
+                                "submitted",
+                                "dedupHits"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": ["spaceCount", "proposals"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "directory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "canonicalName": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["pending", "approved", "rejected", "retired"]
+                          },
+                          "domain": {
+                            "type": ["string", "null"]
+                          },
+                          "takedown": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["id", "canonicalName", "status", "domain", "takedown"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "audit": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "door": {
+                            "type": "string",
+                            "enum": [
+                              "merchants.approve",
+                              "merchants.reject",
+                              "merchants.update",
+                              "merchants.retire",
+                              "merchants.takedown"
+                            ]
+                          },
+                          "targetId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "lifted": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["id", "door", "targetId", "at", "lifted"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["groups", "directory", "audit"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/merchants/approve": {
+      "post": {
+        "operationId": "merchants.approve",
+        "summary": "Publish a Merchant name and global alias",
+        "x-sumdoor-scope": "merchants.admin",
+        "parameters": [
+          {
+            "name": "Sumdoor-Confirm-Token",
+            "in": "header",
+            "required": false,
+            "description": "The Confirm token that the first call answered with status 412.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "submissionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "canonicalName": {
+                    "type": "string"
+                  },
+                  "aliasKind": {
+                    "type": "string",
+                    "enum": ["exact", "normalized", "regex", "prefix", "provider_entity"]
+                  },
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": ["submissionId", "canonicalName", "aliasKind", "pattern"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Publish a Merchant name and global alias",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "submissionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "merchantId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["approved", "rejected"]
+                    }
+                  },
+                  "required": ["submissionId", "status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
+            "$ref": "#/components/responses/ConfirmRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/merchants/reject": {
+      "post": {
+        "operationId": "merchants.reject",
+        "summary": "Decline a Merchant submission",
+        "x-sumdoor-scope": "merchants.admin",
+        "parameters": [
+          {
+            "name": "Sumdoor-Confirm-Token",
+            "in": "header",
+            "required": false,
+            "description": "The Confirm token that the first call answered with status 412.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "submissionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  }
+                },
+                "required": ["submissionId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decline a Merchant submission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "submissionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "merchantId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["approved", "rejected"]
+                    }
+                  },
+                  "required": ["submissionId", "status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
+            "$ref": "#/components/responses/ConfirmRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/merchants/update": {
+      "post": {
+        "operationId": "merchants.update",
+        "summary": "Update a public name or licensed logo",
+        "x-sumdoor-scope": "merchants.admin",
+        "parameters": [
+          {
+            "name": "Sumdoor-Confirm-Token",
+            "in": "header",
+            "required": false,
+            "description": "The Confirm token that the first call answered with status 412.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "merchantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "canonicalName": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string",
+                    "maxLength": 1398104,
+                    "contentEncoding": "base64"
+                  },
+                  "uploadPath": {
+                    "type": "string"
+                  },
+                  "permission": {
+                    "type": "string",
+                    "enum": ["brand_kit", "written_permission"]
+                  },
+                  "sourceUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "termsUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                },
+                "required": ["merchantId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Update a public name or licensed logo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "merchantId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["approved", "retired"]
+                    },
+                    "takedown": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["merchantId", "status", "takedown"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
+            "$ref": "#/components/responses/ConfirmRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/merchants/retire": {
+      "post": {
+        "operationId": "merchants.retire",
+        "summary": "Retire an invalid Merchant or erase its public details",
+        "x-sumdoor-scope": "merchants.admin",
+        "parameters": [
+          {
+            "name": "Sumdoor-Confirm-Token",
+            "in": "header",
+            "required": false,
+            "description": "The Confirm token that the first call answered with status 412.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "merchantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": ["invalid", "erasure"]
+                  }
+                },
+                "required": ["merchantId", "reason"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Retire an invalid Merchant or erase its public details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "merchantId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["approved", "retired"]
+                    },
+                    "takedown": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["merchantId", "status", "takedown"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
+            "$ref": "#/components/responses/ConfirmRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/merchants/takedown": {
+      "post": {
+        "operationId": "merchants.takedown",
+        "summary": "Hide Merchant logos or lift a takedown",
+        "x-sumdoor-scope": "merchants.admin",
+        "parameters": [
+          {
+            "name": "Sumdoor-Confirm-Token",
+            "in": "header",
+            "required": false,
+            "description": "The Confirm token that the first call answered with status 412.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "merchantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "lifted": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["merchantId", "lifted"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hide Merchant logos or lift a takedown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "merchantId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["approved", "retired"]
+                    },
+                    "takedown": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["merchantId", "status", "takedown"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
+            "$ref": "#/components/responses/ConfirmRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {

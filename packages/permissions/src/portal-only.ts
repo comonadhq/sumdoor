@@ -41,6 +41,12 @@ export const PORTAL_ONLY = [
 
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D4) ═══════════════════════════════════ */
   {
+    procedure: "merchants.resolutionSource",
+    kind: "portal_only",
+    reason: "jobs → API only",
+    lands: "B18",
+  },
+  {
     procedure: "merchants.candidates",
     kind: "portal_only",
     reason: "jobs → API only",
