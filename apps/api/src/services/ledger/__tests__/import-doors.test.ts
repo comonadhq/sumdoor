@@ -807,3 +807,22 @@ test("manual mappings cannot add preset fields or unknown keys", async () => {
     }
   }
 });
+
+test("[control:B11-NUL] a NUL in a header or row refuses the import before any write", async () => {
+  const before = await objects();
+  const count = () => db`select count(*) from import_batches where space_id=${owner.spaceId}`;
+  const prior = await count();
+  for (const name of ["Me\0mo", "Memo"]) {
+    const file = fileOf(
+      `Day,${name},Amount,Unit\n2026-01-01,${name === "Memo" ? "Te\0a" : "Tea"},1,EUR`,
+    );
+    const response = await ownerRest("create", {
+      ...one(file),
+      mapping: { ...mapping, description: name },
+    });
+    expect(response).toMatchObject({ status: 400 });
+    expect(refusalOf(response)).toEqual({ code: "BAD_REQUEST", reason: "unreadable_file" });
+    expect(await objects()).toEqual(before);
+    expect(await count()).toEqual(prior);
+  }
+});

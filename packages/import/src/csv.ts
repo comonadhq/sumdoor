@@ -35,6 +35,12 @@ function detectEncoding(bytes: Uint8Array): Encoding {
   }
 }
 
+function decodeCsv(bytes: Uint8Array, encoding: Encoding) {
+  const text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  if (text.includes("\0")) throw new Error("Invalid CSV");
+  return text;
+}
+
 function* records(text: string, separator: string): Generator<CsvRecord, boolean> {
   let cells: string[] = [];
   let line = 1;
@@ -97,7 +103,7 @@ export function readCsv(
   const encoding = replay?.encoding ?? detectEncoding(bytes);
   let text: string;
   try {
-    text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+    text = decodeCsv(bytes, encoding);
   } catch {
     return { kind: "refused", reason: "unreadable_file" };
   }
@@ -164,7 +170,7 @@ export function* replayCsv(
 ): Generator<CsvFile> {
   if (!Number.isSafeInteger(chunkSize) || chunkSize < 1)
     throw new RangeError("Invalid CSV chunk size");
-  const text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  const text = decodeCsv(bytes, encoding);
   const stream = records(text, separators[delimiter]);
   let header: string[] | undefined;
   let chunk: CsvRecord[] = [];
