@@ -384,6 +384,11 @@
       "modelRefs": ["Disclosed", "Quota", "Protected"]
     },
     {
+      "path": "packages/merchants/src/__tests__/resolve.test.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
       "path": "packages/merchants/src/governance.test.ts",
       "obligation": "B18-SUBMISSION",
       "modelRefs": ["Disclosed", "Quota", "Protected"]

@@ -5,13 +5,15 @@ import type { Db } from "@sumdoor/db/queries/db";
 import {
   accounts,
   activities,
+  importBatches,
   merchantAliases,
   merchants,
   merchantSubmissions,
   spaceMerchantOverrides,
+  spaces,
   transactions,
 } from "@sumdoor/db/schema";
-import { LOGO_UPLOAD_MAX_BYTES } from "@sumdoor/merchants";
+import { LOGO_UPLOAD_MAX_BYTES, NORMALIZED_CONFIDENCE } from "@sumdoor/merchants";
 import { createClient } from "@supabase/supabase-js";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -28,6 +30,7 @@ import {
 import { contextFor, loginAs, openDatabase, userPrincipal } from "../../../__tests__/harness";
 import { afterMutation } from "../../../api/after-mutation";
 import { createCallerFactory, router, spaceProcedure } from "../../../trpc/init";
+import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { assignRows } from "../../ledger/merchant-patches";
 import { assignMerchant } from "../merchants";
 import { overrideMerchant } from "../overrides";
@@ -139,7 +142,11 @@ afterAll(async () => {
   await api.$client.end();
   await admin.$client.end();
 });
-async function payment(rawDescription: string, lockedFields: string[] = []) {
+async function payment(
+  rawDescription: string,
+  lockedFields: string[] = [],
+  importBatchId?: string,
+) {
   const id = crypto.randomUUID();
   await admin.insert(transactions).values({
     id,
@@ -152,7 +159,8 @@ async function payment(rawDescription: string, lockedFields: string[] = []) {
     status: "posted",
     amountMinor: -101,
     bookedDate: "2026-10-30",
-    manual: true,
+    manual: !importBatchId,
+    importBatchId,
   });
   return id;
 }
@@ -732,6 +740,73 @@ const undo = (id: string, door: DoorName = "rest") =>
     input: { id },
     requestId: crypto.randomUUID(),
   });
+
+for (const provider of ["csv", "manual"] as const) {
+  test(`a Space correction remembers a foreign Merchant for later ${provider} payments until Undo`, async () => {
+    const { spaceId } = owner;
+    const pattern = `harbour kiosk ${provider}`;
+    const nextPayment = async () => {
+      if (provider === "manual") return { transactionId: await payment(pattern) };
+      const importBatchId = crypto.randomUUID();
+      await admin.insert(importBatches).values({
+        spaceId,
+        accountId,
+        id: importBatchId,
+        source: "csv",
+        fileSha256: "1".repeat(64),
+        status: "completed",
+        signage: "outflow_negative",
+      });
+      return { transactionId: await payment(pattern, [], importBatchId), importBatchId };
+    };
+    const enrichNext = async () => {
+      const { transactionId, importBatchId } = await nextPayment();
+      const source = importBatchId ? { importBatchId } : { transactionId };
+      await jobDispatcherOf(api).dispatchNow("ledger.enrich", { spaceId, ...source });
+      const [row] = await admin
+        .select({
+          merchantId: transactions.merchantId,
+          merchantSource: transactions.merchantSource,
+          countryCode: transactions.countryCode,
+          countrySource: transactions.countrySource,
+          countryConfidence: transactions.countryConfidence,
+        })
+        .from(transactions)
+        .where(eq(transactions.id, transactionId));
+      return row;
+    };
+    await admin.update(spaces).set({ homeCountry: "GB" }).where(eq(spaces.id, spaceId));
+    try {
+      const { transactionId } = await nextPayment();
+      expect(await countryOf(transactionId)).toMatchObject({
+        countryCode: null,
+        countrySource: null,
+      });
+      const { event } = await assign(transactionId, merchantId, false, "trpc");
+      expect(await aliasesFor(pattern)).toMatchObject([{ merchantId, provider, country: "GB" }]);
+      expect(await enrichNext()).toMatchObject({
+        merchantId,
+        merchantSource: "normalized",
+        countryCode: "IE",
+        countrySource: "merchant",
+        countryConfidence: NORMALIZED_CONFIDENCE,
+      });
+      dataOf(await undo(event.id, "trpc"));
+      expect(await aliasesFor(pattern)).toEqual([]);
+      expect(await enrichNext()).toMatchObject({
+        merchantId: null,
+        merchantSource: "descriptor",
+        countryCode: null,
+        countrySource: null,
+      });
+    } finally {
+      await admin
+        .update(spaces)
+        .set({ homeCountry: home.homeCountry })
+        .where(eq(spaces.id, spaceId));
+    }
+  });
+}
 
 for (const [pattern, repeatSecond, reuse] of [
   ["deadlock cafe", false, false],
