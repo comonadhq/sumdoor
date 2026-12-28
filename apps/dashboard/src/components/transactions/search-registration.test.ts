@@ -4,22 +4,29 @@ import { join } from "node:path";
 
 test("[control:B09-S6-REGISTRATION] TypeScript rejects swapped search results and shortcuts", async () => {
   const registry = await Bun.file(join(import.meta.dir, "../search/registry.ts")).text();
-  const swapped = registry
-    .replace("../transactions/global-results", "./src/components/transactions/shortcuts-help")
-    .replace("../transactions/shortcuts-help", "./src/components/transactions/global-results");
   const dashboard = join(import.meta.dir, "../../..");
-  const probe = join(dashboard, `search-${crypto.randomUUID()}.ts`);
-  try {
-    await Bun.write(probe, swapped);
-    const result = Bun.spawnSync([process.execPath, "check", "--no-pretty", probe], {
+  const probe = `search-${crypto.randomUUID()}.ts`;
+  const path = join(dashboard, probe);
+  const check = async (source: string) => {
+    await Bun.write(path, source.replaceAll("../transactions/", "./src/components/transactions/"));
+    return Bun.spawnSync([process.execPath, "check", "--no-pretty", "-p", "tsconfig.json", probe], {
       cwd: dashboard,
     });
-    const errors = result.stdout.toString() + result.stderr.toString();
+  };
+  try {
+    expect((await check(registry)).exitCode).toBe(0);
+    const swapped = registry.replace(/global-results|shortcuts-help/g, (name) =>
+      name === "global-results" ? "shortcuts-help" : "global-results",
+    );
+    const result = await check(swapped);
     expect(result.exitCode).toBe(1);
-    expect(errors.match(/TS2322/g) ?? []).toHaveLength(2);
-    expect(errors).toContain("ResultSourceProps");
-    expect(errors).toContain("CommandPageProps");
+    const errors = result.stdout.toString() + result.stderr.toString();
+    const diagnostics = errors.split("\n").filter((line) => line.startsWith(`${probe}(`));
+    expect(diagnostics).toEqual([
+      expect.stringMatching(/error TS2322: .*kind: "results".*CommandPageProps/),
+      expect.stringMatching(/error TS2322: .*kind: "page".*ResultSourceProps/),
+    ]);
   } finally {
-    rmSync(probe, { force: true });
+    rmSync(path, { force: true });
   }
-});
+}, 30_000);
