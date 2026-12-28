@@ -2,6 +2,12 @@
 
 Stack lane: `c`
 
+## programme.md §5
+
+| Block | Status |
+|---|---|
+| B18 | in progress (S2) — [#670](https://github.com/comonadhq/sumdoor/pull/670) |
+
 ## decision-log.md
 
 | # | Decision | Date | Decided by | Recorded in | Lands |
