@@ -115,7 +115,7 @@
 
 | Term | Identifier | Meaning | Aliases to avoid |
 |---|---|---|---|
-| **Recurring series** | `recurring_series` | Detected or declared cadence keyed on Merchant or name key and direction (Account is an attribute); `status` early_detection \| mature \| tombstoned \| muted; mature needs ≥3 occurrences, 2 for annual (I8). | "subscription" (an `importance` value), "schedule", "standing order" (importance `transfer`) |
+| **Recurring series** | `recurring_series` | Detected or declared cadence grouped by direction and Merchant or name key. A monthly obligation can use its target Account as the key (DZ-104). The paying Account remains an attribute. `status` early_detection \| mature \| tombstoned \| muted; mature needs ≥3 occurrences, 2 for annual (I8). | "subscription" (an `importance` value), "schedule", "standing order" (importance `transfer`) |
 | **Importance** | `recurring_series.importance` | `essential \| subscription \| income \| transfer \| other`; `transfer` marks standing orders — on the calendar, outside committed spend. | "priority", "regular important" in code |
 | **Recurring event** | `recurring_events` | amount_changed \| account_changed \| missed \| resumed on a series — a price rise is never "cancelled". | "alert", "tombstone" |
 | **Bill occurrence** | `bill_occurrences` | One expected instance on a date (`source` series \| invoice \| manual \| card_due \| loan_payment) linked to the satisfying Transaction; `status` expected \| overdue \| paid \| paid_different \| late \| missed \| skipped; an `overdue` occurrence stays in committed spend until it is paid or skipped (B20, [R11](https://github.com/comonadhq/sumdoor/blob/research/community-wishlists/docs/research/community-wishlists.md)). | "due", "event", "bill" alone |
