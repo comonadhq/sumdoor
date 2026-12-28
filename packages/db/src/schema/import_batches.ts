@@ -32,4 +32,5 @@ export const importBatches = pgTable("import_batches", {
   undoneAt: timestamp("undone_at", { withTimezone: true, mode: "string" }),
   supersededFromDate: date("superseded_from_date"),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }),
 });

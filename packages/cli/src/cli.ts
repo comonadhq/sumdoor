@@ -116,7 +116,8 @@ function optionsOf(command: Command, { flag, description, takes }: DoorFlag): re
   }
 }
 
-function flagValue({ takes }: DoorFlag, value: unknown): unknown {
+function flagValue({ takes, parse }: DoorFlag, value: unknown): unknown {
+  if (parse && typeof value === "string") return parse(value);
   if (value === false) return null;
   if (takes === "boolean") return value === "true";
   return value;
@@ -176,7 +177,8 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
   }
   const isBare = Object.keys(body).length === 0;
   if (isBare && door.method === "DELETE") return { path };
-  if (isBare && door.operationId === "activities.undo") return { path, body };
+  if (isBare && (door.operationId === "activities.undo" || door.operationId === "imports.confirm"))
+    return { path, body };
   if (isBare) {
     throw new CliError(
       EXIT_CODES.USAGE,
@@ -574,7 +576,10 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       await trackCommand(door.command, async (onCommandEvent) => {
         const globals = readGlobalOptions(cmd);
         const fromStdin = globals.stdin === true ? await readStdinObject() : {};
-        const request = doorRequest(door, flagInput(usage.flags, localOpts, fromStdin));
+        const input = flagInput(usage.flags, localOpts, fromStdin);
+        if (globals.dryRun && door.command.startsWith("import ") && "file" in input)
+          input.file = "[redacted]";
+        const request = doorRequest(door, input);
         const staysOffline = globals.dryRun === true && door.method !== "GET" && !door.confirm;
         const { token, apiUrl } = staysOffline
           ? { token: "", apiUrl: resolveApiUrl(globals) }

@@ -189,6 +189,73 @@ function fitPrefix<T>(
   return items.slice(0, low);
 }
 
+const importPreview = z.looseObject({
+  data: z.looseObject({ rows: z.array(z.unknown()), invalid: z.array(z.unknown()) }),
+});
+const batchPreviews = z.array(z.looseObject({ preview: importPreview }));
+
+function previewPrefix(preview: z.output<typeof importPreview>, length: number) {
+  const { data } = preview;
+  return {
+    ...preview,
+    data: { ...data, rows: data.rows.slice(0, length), invalid: data.invalid.slice(0, length) },
+  };
+}
+
+function fitBatchPreviews(value: Record<string, unknown>, maxChars: number) {
+  const result = batchPreviews.safeParse(value.batches);
+  if (!result.success || !result.data.length) return null;
+  const batches = result.data;
+  let longest: readonly unknown[] = [];
+  for (const {
+    preview: { data },
+  } of batches) {
+    for (const list of [data.rows, data.invalid]) if (list.length > longest.length) longest = list;
+  }
+  const meta = {
+    ...(isRecord(value.meta) ? value.meta : {}),
+    ...truncationMeta(value, batches.length),
+  };
+  const build = (prefix: readonly unknown[]) => ({
+    ...value,
+    batches: batches.map((batch) => ({
+      ...batch,
+      preview: previewPrefix(batch.preview, prefix.length),
+    })),
+    meta,
+  });
+  const empty = build([]);
+  const length = safeJsonLength(empty);
+  if (length === null || length > maxChars) {
+    return truncateListResponse(
+      {
+        ...value,
+        meta,
+        batches: batches.map(({ preview: _preview, ...batch }) => batch),
+      },
+      maxChars,
+    );
+  }
+  return build(fitPrefix(longest, build, maxChars));
+}
+
+function fitStandalonePreview(value: Record<string, unknown>, maxChars: number) {
+  const result = importPreview.safeParse(value);
+  if (!result.success) return null;
+  const { data: preview } = result;
+  const { rows, invalid } = preview.data;
+  const longest = rows.length >= invalid.length ? rows : invalid;
+  const existingMeta = isRecord(value.meta) ? value.meta : {};
+  const build = (prefix: readonly unknown[]) => {
+    const fitted = previewPrefix(preview, prefix.length);
+    const returned = fitted.data.rows.length + fitted.data.invalid.length;
+    return { ...fitted, meta: { ...existingMeta, ...truncationMeta(value, returned) } };
+  };
+  const length = safeJsonLength(build([]));
+  if (length === null || length > maxChars) return emptyTruncatedEnvelope();
+  return build(fitPrefix(longest, build, maxChars));
+}
+
 function emptyTruncatedEnvelope() {
   return { items: [], meta: truncationMeta(undefined, 0) };
 }
@@ -233,6 +300,10 @@ export function truncateListResponse(
     return fittedLen !== null && fittedLen <= maxChars ? fitted : emptyTruncatedEnvelope();
   }
   if (isRecord(value)) {
+    const batches = fitBatchPreviews(value, maxChars);
+    if (batches) return batches;
+    const preview = fitStandalonePreview(value, maxChars);
+    if (preview) return preview;
     const list = largestList(value);
     if (list === null) return emptyTruncatedEnvelope();
     const existingMeta = isRecord(value.meta) ? value.meta : {};

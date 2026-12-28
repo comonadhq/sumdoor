@@ -1,7 +1,9 @@
-export { readCsv, type CsvFile, type CsvRecord } from "./csv";
+export { readCsv, replayCsv, type CsvFile, type CsvRecord } from "./csv";
 export {
+  batchMapping,
   batchMappingSchema,
   callerMappingSchema,
+  definedMapping,
   mappingAnswerSchema,
   presetMappingSchema,
   transactionPresetSchema,

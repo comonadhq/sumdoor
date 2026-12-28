@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "P10 Sankey allocation on three months (#172)",
-  "base": "c241edf77d47c5f1a487abaa6dcb07e3a139d2af",
+  "base": "d0e2231ed47e47dbfc639fd2e67226ccc50b68db",
   "scope": [
     {
       "path": ".astack/proof.json",

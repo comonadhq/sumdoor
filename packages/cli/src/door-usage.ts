@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
+
+import { CliError, EXIT_CODES } from "./errors";
+
 export type DoorFlag = Readonly<{
   readonly field: string;
   readonly flag: string;
   readonly description: string;
   readonly takes: "text" | "text_list" | "boolean" | "text_or_null" | "integer";
+  readonly parse?: (value: string) => unknown;
   readonly within?: string;
 }>;
 
@@ -41,6 +46,32 @@ const ACCOUNT_ID = text("id", "id", "Account id");
 const KIND = text("kind", "kind", "Account kind, for example checking, savings or cash");
 const CLASSIFICATION = text("classification", "classification", "asset or liability");
 
+const csvFile: DoorFlag = {
+  ...text("file", "file", "Path to the CSV file"),
+  parse(path) {
+    try {
+      return readFileSync(path).toString("base64");
+    } catch {
+      throw new CliError(EXIT_CODES.USAGE, "Cannot read the CSV file");
+    }
+  },
+};
+function importJson(field: string, description: string): DoorFlag {
+  return {
+    ...text(field, field, description),
+    parse(value) {
+      try {
+        return JSON.parse(value);
+      } catch {
+        throw new CliError(EXIT_CODES.USAGE, `Provide valid JSON for --${field}`);
+      }
+    },
+  };
+}
+const csvMapping = importJson("mapping", "JSON column mapping");
+const csvSignage = text("signage", "signage", "outflow_negative or outflow_positive");
+const csvBatch = [text("id", "id", "Import batch id"), csvMapping, csvSignage];
+
 const CATEGORY_ID = text("id", "id", "Category id");
 const CATEGORY_NAME = text("name", "name", "Category name");
 const CATEGORY_DETAILS = [
@@ -58,6 +89,7 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
+  ["import", "Map, upload, preview and confirm a CSV"],
   ["categories", "List the Category tree and change your own Categories"],
   ["tx", "Read, search and change your Transactions"],
   ["export", "Export Transactions to a zip"],
@@ -359,6 +391,24 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       }),
     },
   ],
+  [
+    "imports.proposeMapping",
+    { description: "Check a CSV mapping and currencies", flags: [csvFile, csvMapping] },
+  ],
+  [
+    "imports.create",
+    {
+      description: "Upload a CSV and preview each batch",
+      flags: [
+        csvFile,
+        csvMapping,
+        csvSignage,
+        importJson("targets", "JSON array of currency and accountId pairs"),
+      ],
+    },
+  ],
+  ["imports.preview", { description: "Preview an Import batch", flags: csvBatch }],
+  ["imports.confirm", { description: "Confirm an Import batch", flags: csvBatch }],
   [
     "categories.list",
     {

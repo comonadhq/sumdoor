@@ -8,7 +8,7 @@ export const LANE_A_TASK_IDS = [
 ] as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
-export const LANE_B_TASK_IDS = [] as const;
+export const LANE_B_TASK_IDS = ["ledger.import_csv"] as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
 export const LANE_C_TASK_IDS = [

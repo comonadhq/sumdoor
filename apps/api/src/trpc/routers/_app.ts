@@ -8,6 +8,7 @@ import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
 import { exportRouter } from "./export";
 import { fxRouter } from "./fx";
+import { importsRouter } from "./imports";
 import { jobRouter } from "./job";
 import { merchantsRouter } from "./merchants";
 import { onboardingRouter } from "./onboarding";
@@ -45,6 +46,8 @@ export const appRouter = router({
   activities: activitiesRouter,
   export: exportRouter,
   job: jobRouter,
+  /* lane: B */
+  imports: importsRouter,
   /* lane: C */
   onboarding: onboardingRouter,
   merchants: merchantsRouter,
