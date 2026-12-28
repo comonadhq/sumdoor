@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 grant usage on schema extensions to sumdoor_api;
 
-select plan(96);
+select plan(98);
 
 create function pg_temp.tx(n integer) returns uuid language sql immutable as $$
   select ('00000000-0000-4000-8141-' || lpad(n::text, 12, '0'))::uuid
@@ -62,9 +62,9 @@ select results_eq(
 create function pg_temp.link(candidate integer, with_fee boolean) returns void language plpgsql as $$
 begin
   insert into public.transfers (id, space_id, outflow_txn_id, inflow_txn_id, kind, status, score,
-                                evidence, fee_txn_ids, fx_rate_date)
+                                evidence, fee_txn_ids, fx_rate_date, updated_at)
   select pair_id, space_id, outflow, inflow, 'transfer', 'confirmed', 0, '{"own_account":true}',
-         case when with_fee then array[fee] else '{}'::uuid[] end, date '2025-11-02'
+         case when with_fee then array[fee] else '{}'::uuid[] end, date '2025-11-02', timestamptz '2025-01-01T00:00:00Z'
   from fixture where n = candidate;
   update public.transactions t set transfer_id = f.pair_id, kind = 'transfer'
   from fixture f where f.n = candidate and t.space_id = f.space_id and t.id in (f.outflow, f.inflow);
@@ -94,10 +94,14 @@ select is((select count(*) from public.transactions where transfer_id is not nul
 select is_empty('select * from public.transfers', 'failed links leave no pair');
 
 select lives_ok('select pg_temp.link(1, false)', 'service links both legs at score 0');
-insert into public.transfer_suggestions (space_id, a_id, b_id, kind, status, score)
-select space_id, outflow, inflow, 'transfer', 'open', 0 from fixture where n = 1;
+insert into public.transfer_suggestions (space_id, a_id, b_id, kind, status, score, updated_at)
+select space_id, outflow, inflow, 'transfer', 'open', 0, timestamptz '2025-01-01T00:00:00Z' from fixture where n = 1;
 update public.transfer_suggestions set score = 1;
 update public.transfers set score = 1, status = 'auto';
+select cmp_ok((select updated_at from public.transfers), '>', timestamptz '2025-01-01T00:00:00Z',
+  'updating the pair advances updated_at');
+select cmp_ok((select updated_at from public.transfer_suggestions), '>', timestamptz '2025-01-01T00:00:00Z',
+  'updating the suggestion advances updated_at');
 select results_eq($$ select t.score, s.score from public.transfers t join public.transfer_suggestions s using (space_id) $$,
   $$ values (1::numeric, 1::numeric) $$, '[control:B14-REVIEW] service can write scores 0 and 1 in both tables');
 

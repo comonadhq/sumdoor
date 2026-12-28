@@ -22,6 +22,10 @@ create unique index transfer_suggestions_open_key on public.transfer_suggestions
 create index transfer_suggestions_space_a_idx on public.transfer_suggestions (space_id, a_id);
 create index transfer_suggestions_space_b_idx on public.transfer_suggestions (space_id, b_id);
 
+create trigger transfer_suggestions_set_updated_at
+  before update on public.transfer_suggestions
+  for each row execute function util.set_updated_at();
+
 comment on table public.transfer_suggestions is
   'Candidate pairs and their review outcomes (ADR 0015 D3). retention: {"rules":[{"keep":"space_life","action":"delete"}],"export":true}';
 comment on column public.transfer_suggestions.id is 'the suggestion to review';

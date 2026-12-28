@@ -48,6 +48,10 @@ create table public.transfers (
 create index transfers_fx_spread_currency_idx on public.transfers (fx_spread_currency);
 create index transfers_fee_txn_ids_idx on public.transfers using gin (fee_txn_ids);
 
+create trigger transfers_set_updated_at
+  before update on public.transfers
+  for each row execute function util.set_updated_at();
+
 comment on table public.transfers is
   'Paired Ledger movements with their linked costs (ADR 0015 D1, D4). retention: {"rules":[{"keep":"space_life","action":"delete"}],"export":true}';
 comment on column public.transfers.id is 'the Transfer that both legs reference';
