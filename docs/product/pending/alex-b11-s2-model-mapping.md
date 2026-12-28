@@ -12,4 +12,4 @@ Stack lane: `b`
 
 | # | Decision | Date | Decided by | Recorded in | Lands |
 |---|---|---|---|---|---|
-| DS-257 | **CSV mapping requests.** The API sends the header and at most two sample rows. The request uses `[email]` for email addresses in both. Only the sample rows replace digits with `0`. The request keeps up to 80 characters per cell after these changes. Under DS-290, `bun test` runs the five synthetic examples through `fakeProvider`. | 2026-12-28 | session B11/S2 | `packages/import/src/mapping-request.ts` and `packages/import/goldens` | B11/S2 |
+| DS-257 | **CSV mapping requests.** The API sends the header and at most two sample rows. The request uses `[email]` for email addresses in both. Only the sample rows replace digits with `0`. The request keeps up to 80 characters per cell after these changes. The API stops the Gateway call after 8 seconds so it can return 503 before Bun closes an idle connection at 10 seconds. Under DS-290, `bun test` runs the five synthetic examples through `fakeProvider`. | 2026-12-28 | session B11/S2 | `packages/import/src/mapping-request.ts`, `packages/import/goldens` and `apps/api/src/api/extraction.ts` | B11/S2 |

@@ -12,6 +12,7 @@ export const extractionEnv = z.object({
 export function createExtractionProvider(
   env: z.input<typeof extractionEnv>,
   fetch?: typeof globalThis.fetch,
+  timeoutMs = 8_000,
 ): ExtractionProvider | null {
   const config = extractionEnv.parse(env);
   if (!config.AI_GATEWAY_API_KEY) {
@@ -21,6 +22,7 @@ export function createExtractionProvider(
     apiKey: config.AI_GATEWAY_API_KEY,
     models: { fast: config.SUMDOOR_MODEL_FAST || "anthropic/claude-haiku-5.5" },
     fetch,
+    timeoutMs,
   });
 }
 

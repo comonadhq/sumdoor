@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { mappingAnswerSchema } from "@sumdoor/import";
 
+import { proposeMapping } from "../services/ledger/import-mapping";
 import { createExtractionProvider, extractionEnv } from "./extraction";
 
 test("[control:B11-BOOT] production boots and names the missing Gateway key", () => {
@@ -73,6 +74,30 @@ test.each([undefined, "anthropic/claude-sonnet-5.5"])(
     ]);
   },
 );
+
+test("a stalled Gateway request aborts and returns 503 for model mapping", async () => {
+  let aborted = false;
+  const stalled = (_: unknown, { signal }: RequestInit = {}) =>
+    new Promise<Response>((_, reject) => {
+      signal?.addEventListener("abort", () => {
+        aborted = true;
+        reject(signal.reason);
+      });
+    });
+  const provider = createExtractionProvider(
+    { NODE_ENV: "production", AI_GATEWAY_API_KEY: crypto.randomUUID() },
+    Object.assign(stalled, { preconnect: () => undefined }),
+    50,
+  );
+  const file = new TextEncoder().encode("Day,Memo,Total,Code\n2026-01-02,Tea,-1.70,EUR");
+  const result = await proposeMapping(file, {
+    currencies: new Map([["EUR", 2]]),
+    presets: [],
+    provider,
+  });
+  expect(aborted).toBe(true);
+  expect(result).toEqual({ kind: "refused", reason: "unavailable", status: 503 });
+}, 1000);
 
 test("[control:B11-ENV] Fly documents every extraction variable and keeps the credential out of its manifest", async () => {
   const docs = await Bun.file(join(import.meta.dir, "../../../../docs/DEPLOYMENT.md")).text();
