@@ -979,6 +979,106 @@ test("rejection restores the name without unlocking the assigned Merchant", asyn
   });
 }, 20000);
 
+async function rejectSubmission(submissionId: string) {
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    dataOf(
+      await doors.confirmed("trpc", {
+        bearer: await enrolTotp(),
+        procedure: "merchants.reject",
+        input: { submissionId },
+      }),
+    );
+  });
+}
+
+test("submission rejection restores each matching legacy name in the submitting Space", async () => {
+  const proposedName = "Legacy Proposal";
+  const submissionId = await submitForReview(proposedName, null);
+  await admin.insert(activities).values({
+    spaceId: owner.spaceId,
+    actorKind: "user",
+    actorId: owner.user.id,
+    door: "trpc",
+    type: "merchant_submitted",
+    band: "audit",
+    priority: 4,
+    dedupKey: submissionId,
+    correlationId: crypto.randomUUID(),
+    payload: { submissionId, dedupHits: [] },
+  });
+  const merchantId = await approvedMerchant("Public Name");
+  const privateId = await approvedMerchant("Directory Name");
+  await admin.insert(spaceMerchantOverrides).values({
+    spaceId: owner.spaceId,
+    merchantId: privateId,
+    displayName: "Private Name",
+  });
+  const unlocked = await payment(owner, "Juniper Books");
+  const foreign = await payment(other, "Foreign Books");
+  await admin
+    .update(transactions)
+    .set({ displayName: proposedName })
+    .where(inArray(transactions.id, [unlocked, foreign]));
+  const locked = async (raw: string, merchantId: string | null, protectName = false) => {
+    const id = await payment(owner, raw);
+    await admin
+      .update(transactions)
+      .set({
+        displayName: proposedName,
+        merchantId,
+        merchantSource: merchantId ? "user" : null,
+        lockedFields: protectName ? ["merchant_id", "display_name"] : ["merchant_id"],
+      })
+      .where(eq(transactions.id, id));
+    return id;
+  };
+  const assigned = await locked("Bookshop", merchantId);
+  const overridden = await locked("Station", privateId);
+  const descriptor = await locked("Birch Books", null);
+  const protectedId = await locked("Protected", merchantId, true);
+  await rejectSubmission(submissionId);
+  const names = async () =>
+    Promise.all(
+      [unlocked, assigned, overridden, descriptor, protectedId, foreign].map(
+        async (id) => (await read(id))?.displayName,
+      ),
+    );
+  const restored = [
+    "Juniper Books",
+    "Public Name",
+    "Private Name",
+    "Birch Books",
+    proposedName,
+    proposedName,
+  ];
+  expect(await names()).toEqual(restored);
+  expect(await read(assigned)).toMatchObject({ merchantId, lockedFields: ["merchant_id"] });
+  expect(await callInline(db, DECISION_PROCEDURE, { submissionId })).toEqual({
+    kind: "rejected",
+    spaceId: owner.spaceId,
+    proposedName,
+  });
+  const before = await activityIds();
+  await jobDispatcherOf(db).dispatchNow("merchants.re_resolve", { submissionId });
+  expect(await names()).toEqual(restored);
+  expect(await activityIds()).toEqual(before);
+}, 20000);
+
+test("submission rejection with a Transaction ID leaves the same name on an unrelated row", async () => {
+  const proposedName = "Shared Proposal";
+  const submitted = await payment(third, "Cypress Books");
+  const unrelated = await payment(third, "Other Store");
+  await admin
+    .update(transactions)
+    .set({ displayName: proposedName })
+    .where(eq(transactions.id, unrelated));
+  const submissionId = await submission(third, submitted, proposedName);
+  expect((await read(submitted))?.displayName).toBe(proposedName);
+  await rejectSubmission(submissionId);
+  expect((await read(submitted))?.displayName).toBe("Cypress Books");
+  expect((await read(unrelated))?.displayName).toBe(proposedName);
+}, 20000);
+
 async function hitsFor(bearer: string, submissionId: string) {
   const queue = REVIEWED.parse(
     dataOf(

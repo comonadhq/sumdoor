@@ -55,30 +55,38 @@ async function changesFor(
   const changes: Change[] = [];
   const defaults = new Map<string, string | null>();
   const followers: EnrichmentRow[] = [];
-  const [submitted] = rows;
-  if (source.kind === "rejected" && submitted?.lockedFields.includes("merchant_id")) {
-    if (submitted.lockedFields.includes("display_name")) return { changes, defaults, followers };
-    const { merchantId, rawDescription } = submitted;
-    const current = merchantId
-      ? resolutionSource.parse(await ctx.callApi(DECISION_PROCEDURE, { merchantId }))
-      : null;
-    const fallback =
-      current?.kind === "updated"
-        ? current.canonicalName
-        : normaliseDescriptor(rawDescription ?? "").tidyDescriptor || null;
-    return { changes, defaults, followers: [submitted], fallback };
-  }
-  const targets = rows.filter((row) => {
+  const fallbacks = new Map<string, string | null>();
+  const canonicalNames = new Map<string, string | null>();
+  const targets: EnrichmentRow[] = [];
+  for (const row of rows) {
+    if (source.kind === "rejected" && row.lockedFields.includes("merchant_id")) {
+      if (row.lockedFields.includes("display_name")) continue;
+      const { merchantId, rawDescription } = row;
+      if (merchantId && !canonicalNames.has(merchantId)) {
+        ctx.signal.throwIfAborted();
+        const current = resolutionSource.parse(
+          await ctx.callApi(DECISION_PROCEDURE, { merchantId }),
+        );
+        canonicalNames.set(merchantId, current.kind === "updated" ? current.canonicalName : null);
+      }
+      const canonical = merchantId && canonicalNames.get(merchantId);
+      fallbacks.set(
+        row.id,
+        canonical ?? (normaliseDescriptor(rawDescription ?? "").tidyDescriptor || null),
+      );
+      followers.push(row);
+      continue;
+    }
     if (
       (source.kind === "updated" || source.kind === "approved") &&
       row.merchantId === source.merchantId
     ) {
       if (!row.lockedFields.includes("display_name") && row.displayName !== source.canonicalName)
         followers.push(row);
-      return false;
+      continue;
     }
-    return !MERCHANT_COLUMNS.some((key) => row.lockedFields.includes(key));
-  });
+    if (!MERCHANT_COLUMNS.some((key) => row.lockedFields.includes(key))) targets.push(row);
+  }
   for (let i = 0; i < targets.length; i += ENRICHMENT_BATCH_SIZE) {
     ctx.signal.throwIfAborted();
     const slice = targets.slice(i, i + ENRICHMENT_BATCH_SIZE);
@@ -115,7 +123,7 @@ async function changesFor(
       });
     }
   }
-  return { changes, defaults, followers };
+  return { changes, defaults, followers, fallbacks };
 }
 
 export async function reResolve(
@@ -142,7 +150,7 @@ export async function reResolve(
         country: await homeCountry(db, spaceId),
       }));
       if (!rows.length) break;
-      const { changes, defaults, followers, fallback } = await changesFor(
+      const { changes, defaults, followers, fallbacks } = await changesFor(
         ctx,
         spaceId,
         source,
@@ -181,10 +189,13 @@ export async function reResolve(
                 },
               };
             });
-            if (source.kind === "rejected" && fallback !== undefined) {
+            if (source.kind === "rejected") {
               for (const expected of followers) {
                 const name = expected.merchantId ? names.get(expected.merchantId) : null;
-                patches.push({ expected, patch: { displayName: name ?? fallback } });
+                patches.push({
+                  expected,
+                  patch: { displayName: name ?? fallbacks.get(expected.id) ?? null },
+                });
               }
             } else if (source.kind === "approved" || source.kind === "updated") {
               if (!names.get(source.merchantId))

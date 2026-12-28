@@ -340,7 +340,7 @@ export const resolutionSource = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("rejected"),
     spaceId: z.guid(),
-    transactionId: z.guid(),
+    transactionId: z.guid().optional(),
     proposedName: z.string(),
   }),
   z.object({ kind: z.literal("retired"), merchantId: z.guid() }),
@@ -370,12 +370,11 @@ export async function resolutionSourceFor(
     if (!row || row.status === "open") return { kind: "skip" };
     if (row.status === "rejected") {
       const transactionId = await submittedTransaction(db, row.spaceId, input.submissionId);
-      if (!transactionId) return { kind: "skip" };
       return {
         kind: "rejected",
         spaceId: row.spaceId,
         proposedName: row.proposedName,
-        transactionId,
+        ...(transactionId ? { transactionId } : {}),
       };
     }
     merchantId = row.merchantId ?? undefined;
