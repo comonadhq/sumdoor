@@ -1,259 +1,734 @@
 {
   "version": 1,
-  "change": "S0 — Preserve the B03 dependency checks after DZ-104 (#391)",
-  "base": "186dd00074325ea68a6de2a8a017208c2e2fef0d",
+  "change": "B14/S3 — Detection preserves legs and publishes Ledger reads (#395)",
+  "base": "9932669054330c1d36281dbec754518dcd999967",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "AGENTS.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "apps/api/package.json",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/system-category.test.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/read-contracts.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/jobs/run-events.test.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-undo.test.ts",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/recompute-commits.ts",
+      "obligation": "B14-RATES",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
+      "obligation": "B14-RATES",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
+      "obligation": "B14-RATES",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/transfers.test.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.test.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-contract.ts",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/detect-transfers.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/retry-snapshots.ts",
+      "obligation": "B14-RATES",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B14-READ",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/snapshot-trigger.ts",
+      "obligation": "B14-MOVE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "B14-MOVE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transfers.ts",
+      "obligation": "B14-MOVE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/notifications/consumers.test.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/dashboard/e2e/import.spec.ts",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-kept-transfer__dark__1440.png",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-kept-transfer__dark__390.png",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-kept-transfer__light__1440.png",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-kept-transfer__light__390.png",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/batch-list.tsx",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/jobs/src/tasks/ledger/detect-transfers.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/README.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/blocks/B11.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
       "path": "docs/product/blocks/B14.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/blocks/B16b.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/blocks/B18.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "docs/product/pending/alex-b14-s3-transfer-detection.md",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/blocks/B20.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "formal/b14-s3-transfer-detection/Detection.cfg",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/blocks/B21.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "formal/b14-s3-transfer-detection/Detection.tla",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/blocks/B22b.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "formal/b14-s3-transfer-detection/contract.md",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/blocks/B31.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "formal/b14-s3-transfer-detection/spec-drift.json",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/blocks/B31b.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "packages/db/src/queries/imports.ts",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/decision-log.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B14-MOVE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/db/src/queries/transfers.ts",
+      "obligation": "B14-MOVE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/domain/model.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/glossary.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/i18n/messages/en-GB/imports.json",
+      "obligation": "B14-UNDO",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b11-s1-presets-parser.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b11-s2-model-mapping.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b11-s3-import-pipeline.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b11-s3b-import-flow.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b11-s4-import-undo.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B14-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b11-s5-import-proof.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b14-s1-transfer-pairs.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b16b-s1-notification-core.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b16b-s2-email-channel.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s1-merchant-schema.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s2-merchants-resolution.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s3-enrichment-job.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s4-logos-and-uploads.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s5-merchant-corrections.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s6-merchant-governance.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b18-s7-merchant-doors.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-652-jpeg-exif-orientation.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-b11-board-precheck.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-p10-sankey-balancing-proof.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-p8-transfer-dedup-goldens.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-s0-t10-anonymiser.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved", "DependenciesPreserved"]
-    },
-    {
-      "path": "docs/product/programme.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "docs/product/sessions.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "formal/s0-board-fold-dz104/Preservation.cfg",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "formal/s0-board-fold-dz104/Preservation.tla",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "formal/s0-board-fold-dz104/contract.md",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "formal/s0-board-fold-dz104/spec-drift.json",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
-    },
-    {
-      "path": "tooling/b03-preservation.test.ts",
-      "obligation": "DZ-104",
-      "modelRefs": ["DependenciesPreserved", "AmendmentsAccepted"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B14-READ",
+      "modelRefs": [
+        "TypeOK",
+        "ExactLinks",
+        "Canonical",
+        "KeptLeg",
+        "BalanceDelivery",
+        "SpreadOwnership",
+        "ReplaySafe"
+      ]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/b03-preservation.test.ts",
-      "symbol": "outsideAmended"
+      "path": "apps/api/src/services/ledger/transfers.ts",
+      "symbol": "detectTransfers"
     },
-    "terms": ["Block", "Session", "Dependency mirror", "Transaction"],
+    "terms": ["Space", "Account", "Transaction", "Transfer"],
     "invariants": [
       {
-        "name": "DomainPreserved",
-        "modelRef": "DomainPreserved"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "DependenciesPreserved",
-        "modelRef": "DependenciesPreserved"
+        "name": "ExactLinks",
+        "modelRef": "ExactLinks"
       },
       {
-        "name": "AmendmentsAccepted",
-        "modelRef": "AmendmentsAccepted"
+        "name": "Canonical",
+        "modelRef": "Canonical"
+      },
+      {
+        "name": "KeptLeg",
+        "modelRef": "KeptLeg"
+      },
+      {
+        "name": "BalanceDelivery",
+        "modelRef": "BalanceDelivery"
+      },
+      {
+        "name": "SpreadOwnership",
+        "modelRef": "SpreadOwnership"
+      },
+      {
+        "name": "ReplaySafe",
+        "modelRef": "ReplaySafe"
       }
     ],
     "adrs": [
@@ -263,8 +738,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-board-fold-dz104/spec-drift.json",
-      "criteria": ["B03-domain", "DZ-104"]
+      "matrix": "formal/b14-s3-transfer-detection/spec-drift.json",
+      "criteria": ["B14-LINK", "B14-MOVE", "B14-READ", "B14-RATES", "B14-UNDO"]
     }
   },
   "category": {
@@ -273,142 +748,176 @@
     },
     "objects": [
       {
-        "name": "DependencyRows",
+        "name": "LedgerRow",
         "link": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "outsideAmended"
+          "path": "apps/api/src/services/ledger/read-contracts.ts",
+          "symbol": "snapshotOf"
         }
       },
       {
-        "name": "ProtectedRows",
+        "name": "GuardedSnapshot",
         "link": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "outsideAmended"
+          "path": "apps/api/src/services/ledger/read-contracts.ts",
+          "symbol": "snapshotOf"
         }
       }
     ],
     "arrows": [
       {
-        "name": "outsideAmended",
-        "from": "DependencyRows",
-        "to": "ProtectedRows",
+        "name": "snapshotOf",
         "link": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "outsideAmended"
+          "path": "apps/api/src/services/ledger/read-contracts.ts",
+          "symbol": "snapshotOf"
         },
-        "effects": []
+        "effects": [],
+        "from": "LedgerRow",
+        "to": "GuardedSnapshot"
       }
     ],
     "composites": [],
-    "equality": "The retained rows have the same block identifiers and dependencies in the same order.",
+    "equality": "The four snapshot fields on the same Ledger row yield the same complete or absent value.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "The snapshot projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "The snapshot projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "The snapshot projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "The snapshot projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "The snapshot projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "The snapshot projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "The snapshot projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The dependency filter defines no custom composition, functor or monad."
+        "reason": "The snapshot projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/b03-preservation.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/read-contracts.ts"
   },
   "abstraction": {
-    "hides": "The filter selects the dependency rows that must match the B03 baseline.",
+    "hides": "The detector locks canonical rows, applies scoring and writes the pair and both references in one transaction. The child dispatch follows the commit.",
     "callersKnow": [
-      "DZ-104 adds B31b and makes B22b depend on B20.",
-      "The four checks on decisions and status identifiers apply to every change."
+      "Use one Space and one source ID or a switch target.",
+      "Pass the caller's transaction and Space to Ledger reads."
     ],
-    "deletionTest": "Removing the filter rejects the new B31b row and the B20 dependency of B22b.",
+    "deletionTest": "Removing a back reference lets Import undo remove a linked leg.",
     "alternatives": [
       {
-        "name": "Replace the B03 baseline",
-        "rejectedBecause": "A new baseline could absorb unrelated changes to protected dependencies."
+        "name": "Rebuild inside the currency switch",
+        "rejectedBecause": "A rate correction can follow a completed switch."
+      },
+      {
+        "name": "Dispatch a snapshot before commit",
+        "rejectedBecause": "A child can read an incomplete pair or follow a rollback."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "outsideAmended"
+          "path": "apps/api/src/services/ledger/transfers.ts",
+          "symbol": "storePair"
         },
-        "modelAction": "Compare"
+        "modelAction": "Link"
       },
       {
         "concrete": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "row"
+          "path": "apps/api/src/services/ledger/transfers.ts",
+          "symbol": "moveCanonical"
         },
-        "modelAction": "Compare"
+        "modelAction": "Move"
       },
       {
         "concrete": {
-          "path": "tooling/b03-preservation.test.ts",
-          "symbol": "neutral"
+          "path": "apps/api/src/services/ledger/transfers.ts",
+          "symbol": "detach"
         },
-        "modelAction": "Compare"
+        "modelAction": "Detach"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "markImportRows"
+        },
+        "modelAction": "UndoImport"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/jobs/detect-transfers.ts",
+          "symbol": "run"
+        },
+        "modelAction": "Deliver"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transfers.ts",
+          "symbol": "rebuildSpreads"
+        },
+        "modelAction": "Rebuild"
       }
     ],
     "omitted": [
-      "The test reads the real rows from Git and the current tree. The model uses the results of those comparisons."
+      "The rate and currency inputs can change independently. Tests cover the publication date, rounding, fee membership and service roles."
     ]
   },
   "model": {
-    "module": "formal/s0-board-fold-dz104/Preservation.tla",
-    "config": "formal/s0-board-fold-dz104/Preservation.cfg",
+    "module": "formal/b14-s3-transfer-detection/Detection.tla",
+    "config": "formal/b14-s3-transfer-detection/Detection.cfg",
     "dependencies": [],
     "bounds": [
-      "Every subset of six block classes and every subset of the four independent check failures."
+      "One Space, one debit and a credit that can move from a mirror to a posted ID.",
+      "Two currencies and two rate versions. A flag records a redundant spread write."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "DomainPreserved", "DependenciesPreserved", "AmendmentsAccepted"],
+    "invariants": [
+      "TypeOK",
+      "ExactLinks",
+      "Canonical",
+      "KeptLeg",
+      "BalanceDelivery",
+      "SpreadOwnership",
+      "ReplaySafe"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-board-fold-dz104/Preservation.tla",
-    "action": "Compare",
-    "original": "  /\\ LET amended == Prior \\cup {\"B22b\", \"B31b\"}",
-    "replacement": "  /\\ LET amended == Prior \\cup {\"B22b\", \"B31b\", \"B22\"}",
-    "defect": "The filter also accepts a dependency change to B22.",
+    "file": "formal/b14-s3-transfer-detection/Detection.tla",
+    "action": "Link",
+    "original": "  /\\ linked' = TRUE /\\ pointers' = Legs",
+    "replacement": "  /\\ linked' = TRUE /\\ pointers' = {\"debit\"}",
+    "defect": "A missing credit pointer leaves one linked leg without its Transfer ID.",
     "expect": {
       "kind": "invariant",
-      "name": "DependenciesPreserved"
+      "name": "ExactLinks"
     }
   },
   "limits": [
-    "B04 and B13 represent the earlier exceptions. B22 and one other class represent all protected blocks.",
-    "The model checks the preservation rule. The forecast and documentation tests check the dependency graph and the ledger."
+    "The model checks atomic commits and retries. Integration tests exercise two competing workers and a failed dispatch.",
+    "The model abstracts money as a rate version. Ledger tests compare the spread and the stored row before and after replay."
   ]
 }

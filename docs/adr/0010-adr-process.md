@@ -110,6 +110,9 @@ The tests link to the criteria in `formal/b16b-s2-email-channel/spec-drift.json`
 For B14/S1 (#393), `formal/b14-s1-transfer-pairs/TransferPairs.tla` and `formal/b14-s1-transfer-pairs/TransferPairs.cfg` check `TypeOK`, `SameSpace`, `ExactLinks`, `CanonicalLegs` and `SingleFee`.
 The criteria and tests are in `formal/b14-s1-transfer-pairs/spec-drift.json`.
 
+For B14/S3 (#395), `formal/b14-s3-transfer-detection/Detection.tla` and `formal/b14-s3-transfer-detection/Detection.cfg` check `TypeOK`, `ExactLinks`, `Canonical`, `KeptLeg`, `BalanceDelivery`, `SpreadOwnership` and `ReplaySafe`.
+The criteria and tests are in `formal/b14-s3-transfer-detection/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -789,6 +792,10 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares block identifiers and parsed dependencies in order. The filter defines no custom composition, functor or monad.
 > `tooling/b03-preservation.test.ts` supplies the typed witness.
 
+> **B14/S3 Detection (#395), 2026-12-28**
+> In `apps/api/src/services/ledger/read-contracts.ts`, `snapshotOf` maps a Ledger row to a complete or absent snapshot.
+> Equal snapshot fields give equal results. The typed projection defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1347,6 +1354,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Compare` models the dependency filter `outsideAmended` and the four independent checks in `tooling/b03-preservation.test.ts`.
 > `formal/s0-board-fold-dz104/Preservation.tla` and `formal/s0-board-fold-dz104/Preservation.cfg` check `DomainPreserved`, `DependenciesPreserved` and `AmendmentsAccepted`.
 > `formal/s0-board-fold-dz104/spec-drift.json` links both criteria to `B03-domain`. Exempting B22 as well as B22b and B31b violates `DependenciesPreserved`.
+
+> **B14/S3 Detection (#395), 2026-12-28**
+> `Link` and §Detach` model both pointers. `Move` carries the pair or refusal to the canonical ID. `UndoImport` protects the linked leg.
+> §Deliver` represents the balance child after commit. `Rebuild` requires an active target and a changed spread.
+> Omitting the credit pointer violates `ExactLinks`. See `formal/b14-s3-transfer-detection/contract.md` for the bounds.
 
 #### Verification
 

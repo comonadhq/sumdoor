@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b14-s3-transfer-detection/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/ledger/__tests__/transfers.test.ts",
+    "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
+    "apps/api/src/services/ledger/__tests__/import-undo.test.ts",
+    "apps/api/src/services/ledger/events.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B14-LINK",
+      "controls": [
+        "B14-LINK",
+        "B14-CASH",
+        "B14-PAYLOAD"
+      ]
+    },
+    {
+      "criterion": "B14-MOVE",
+      "controls": [
+        "B14-CANONICAL",
+        "B14-MOVE",
+        "B14-MIRROR"
+      ]
+    },
+    {
+      "criterion": "B14-READ",
+      "controls": [
+        "B14-READ"
+      ]
+    },
+    {
+      "criterion": "B14-RATES",
+      "controls": [
+        "B14-RATES"
+      ]
+    },
+    {
+      "criterion": "B14-UNDO",
+      "controls": [
+        "B14-UNDO"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B12-S2-HIDDEN-ROWS",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B12-S2-SPACE-ISOLATION",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B12-S2-UNCONVERTIBLE-ROW",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B12-S2-STALE-READ",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B12-S2-JOB-EVENTS",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B11-REVIEW",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B11-ACCESS",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B11-STATE",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B11-RESTORE",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B11-PARTITION",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B07-S7-REGISTRY-CATALOGUE",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B08-S5-POSTED-ONCE",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B07-S7-ROLLBACK-ZERO-AUDIT",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B07-S7-JOINED-COMMAND",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B07-S7-DEDUP-CORRELATION",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    },
+    {
+      "control": "B07-S7-LOCKED-FIELDS-AUDIT",
+      "kind": "regression",
+      "reason": "Existing Ledger control for the surrounding write or retry path."
+    }
+  ]
+}
