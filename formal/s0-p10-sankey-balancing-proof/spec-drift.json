@@ -31,7 +31,8 @@
       "controls": [
         "P10-REFUND",
         "P10-UNSPLIT",
-        "P10-ROUND"
+        "P10-ROUND",
+        "P10-MIXED"
       ]
     },
     {

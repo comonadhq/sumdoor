@@ -249,6 +249,11 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     }
   }
   const refunds = new Map<SankeyRow, SankeyRow[]>();
+  const cardCredits: { credit: SankeyRow; purchase: SankeyRow }[] = [];
+  function statementGap(id: string) {
+    reasons.add("statement_gap");
+    omitted.add(id);
+  }
   for (const row of rows.values()) {
     if (
       row.effectiveDate > period.to ||
@@ -257,12 +262,20 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
       row.flowType === "transfer"
     )
       continue;
-    if (basis === "cash" && (isCardSpend(row) || isCardRefund(row))) continue;
+    if (basis === "cash" && isCardSpend(row)) continue;
     const refund = isRefund(row);
-    if (refund && row.purchaseId) {
-      const purchase = rows.get(row.purchaseId);
+    const cardCredit = basis === "cash" && isCardRefund(row);
+    if (refund && (row.purchaseId || cardCredit)) {
+      const purchase = row.purchaseId && rows.get(row.purchaseId);
       if (!purchase || hidden(purchase) || legs.has(purchase.id)) {
-        if (inPeriod(row.effectiveDate)) missing(row);
+        if (inPeriod(row.effectiveDate)) {
+          if (cardCredit) statementGap(row.id);
+          else missing(row);
+        }
+        continue;
+      }
+      if (basis === "cash" && isCardSpend(purchase)) {
+        cardCredits.push({ credit: row, purchase });
         continue;
       }
       const group = refunds.get(purchase);
@@ -298,11 +311,15 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     for (const row of credits) {
       const current = inPeriod(row.effectiveDate);
       const converted = refundValue(row);
+      const reversal = remaining && converted ? refundSplits(remaining, converted.value) : null;
+      if (basis === "cash" && isCardRefund(row)) {
+        if (current) statementGap(row.id);
+        continue;
+      }
       if (converted === null) {
         missing(row);
         continue;
       }
-      const reversal = remaining ? refundSplits(remaining, converted.value) : null;
       if (!current) continue;
       if (converted.fxDelta === null) {
         missing(row);
@@ -315,15 +332,12 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     }
   }
   if (basis === "cash") {
-    const cash = cashShares(query, rows, legs, pairs);
+    const cash = cashShares(query, rows, legs, pairs, cardCredits);
     refundFxDelta += cash.refundFxDelta;
     for (const row of cash.missingRates) missing(row);
-    for (const id of cash.gaps) {
-      reasons.add("statement_gap");
-      omitted.add(id);
-    }
-    for (const { row, paymentId, settled } of cash.shares) {
-      counted.add(row.id);
+    for (const id of cash.gaps) statementGap(id);
+    for (const { row, paymentId, countedId, settled } of cash.shares) {
+      counted.add(countedId);
       const { value, parts, excess } = settled;
       add(row, value, [row.id, paymentId], value > 0, parts, excess);
     }

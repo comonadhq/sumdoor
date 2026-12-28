@@ -1019,6 +1019,150 @@ describe("P2-cross [control:P10-CROSS-CARD] a refund on another card", () => {
   });
 });
 
+describe("H5-I1 mixed refunds on a card purchase", () => {
+  const period = { from: january.from, to: february.to };
+  const purchase = row("p1", -100, card);
+  const other = row("p2", -100, card);
+  const match = { kind: "refund", purchaseId: purchase.id } as const;
+  function paidQuery(purchases: SankeyRow[], credits: SankeyRow[], paid: number) {
+    return query([...credits, ...purchases, ...cardPayment(paid, purchases[0]?.currency)], {
+      basis: "cash",
+      period,
+      transfers: [payment],
+      statements: [{ paymentId: "payment", purchaseIds: purchases.map((p) => p.id) }],
+    });
+  }
+
+  function compare(input: SankeyQuery, spendMinor: number, refundsMinor: number, fx = 0) {
+    for (const basis of ["accrual", "cash"] as const) {
+      const report = projectSankeyReport({ ...input, basis });
+      expect(report.coverage.status).toBe("complete");
+      expect(report.summary).toMatchObject({ spendMinor, refundsMinor, refundFxDeltaMinor: fx });
+      checkGraph(report);
+    }
+  }
+
+  for (const first of ["card", "checking"]) {
+    function mixed(amount: number, changes: Partial<SankeyRow> = {}) {
+      const attrs = { ...match, ...changes };
+      return [
+        row("checking", amount, {
+          ...attrs,
+          effectiveDate: first === "checking" ? february.from : february.to,
+        }),
+        row("credit", amount, {
+          ...card,
+          ...attrs,
+          effectiveDate: first === "card" ? february.from : february.to,
+        }),
+      ];
+    }
+
+    test(`[control:P10-MIXED] ${first} first keeps the other purchase intact`, () => {
+      const input = paidQuery([purchase, other], mixed(75), 200);
+      compare(input, 100, 50);
+      const refund = projectSankeyReport(input).links.find(
+        (link) => link.source === "source:refunds",
+      );
+      expect(refund?.transactionIds).toContain(first === "card" ? "checking" : "credit");
+    });
+
+    test(`${first} first rounds the two EUR refunds together`, () => {
+      const euro = row("pFx", -100, {
+        ...card,
+        currency: "EUR",
+        snapshot: {
+          baseCurrency: "GBP",
+          baseAmountMinor: -75,
+          fxRate: "0.75",
+          fxRateDate: january.from,
+        },
+      });
+      const credits = mixed(50, {
+        currency: "EUR",
+        purchaseId: euro.id,
+        snapshot: {
+          baseCurrency: "GBP",
+          baseAmountMinor: 40,
+          fxRate: "0.80",
+          fxRateDate: february.from,
+        },
+      });
+      const input = paidQuery([euro], credits, 100);
+      compare(input, 0, 0, 5);
+      const last = projectSankeyReport({ ...input, period: { ...february, from: february.to } });
+      expect(last.summary).toMatchObject({ refundsMinor: 37, refundFxDeltaMinor: 3 });
+      checkGraph(last);
+    });
+
+    test(`${first} first reverses each Split once`, () => {
+      const split = row("p1", -2, {
+        ...card,
+        splits: [
+          { id: "a", amountMinor: -1, categoryId: "bill", flowType: "essential_regular" },
+          { id: "b", amountMinor: -1, categoryId: "food", flowType: "discretionary_irregular" },
+        ],
+      });
+      compare(paidQuery([split], mixed(1), 2), 0, 0);
+    });
+  }
+
+  test("a checking refund after partial payment leaves the unpaid principal for the card credit", () => {
+    const credits = [
+      row("credit", 75, { ...card, ...match, effectiveDate: february.to }),
+      row("checking", 50, { ...match, effectiveDate: february.from }),
+    ];
+    const input = paidQuery([purchase, other], credits, 120);
+    const cash = projectSankeyReport(input);
+    expect(cash.summary).toMatchObject({ spendMinor: 60, refundsMinor: 25 });
+    expect(cash.coverage.status).toBe("complete");
+    checkGraph(cash);
+    const last = projectSankeyReport({ ...input, period: { ...february, from: february.to } });
+    expect(last.summary).toMatchObject({ spendMinor: 0, refundsMinor: 35 });
+    checkGraph(last);
+  });
+
+  test("a checking refund before payment leaves the card balance payable", () => {
+    const credits = [
+      row("checking", 75, { ...match, effectiveDate: "2026-01-15" }),
+      row("credit", 50, { ...card, ...match, effectiveDate: february.from }),
+    ];
+    compare(paidQuery([purchase, other], credits, 200), 100, 25);
+  });
+
+  test("a card credit cancels debt already refunded to checking without reducing other spend", () => {
+    const credits = [
+      row("checking", 75, { ...match, effectiveDate: february.from }),
+      row("credit", 75, { ...card, ...match, effectiveDate: february.to }),
+    ];
+    const input = paidQuery([purchase, other], credits, 120);
+    const cash = projectSankeyReport(input);
+    expect(cash.summary).toMatchObject({ spendMinor: 60, refundsMinor: 50 });
+    checkGraph(cash);
+    const last = projectSankeyReport({ ...input, period: { ...february, from: february.to } });
+    expect(last.summary).toMatchObject({ spendMinor: 0, refundsMinor: 35 });
+    checkGraph(last);
+  });
+
+  test.each(["checking", "card"])(
+    "a credit on another card uses the %s purchase cap once",
+    (kind) => {
+      const credits = [
+        row("checking", 75, { ...match, effectiveDate: february.to }),
+        row("credit", 50, { ...card, ...match, accountId: "card-b", effectiveDate: february.from }),
+      ];
+      const input =
+        kind === "card"
+          ? paidQuery([purchase, other], credits, 200)
+          : query([row("p1", -100), row("p2", -100), ...credits], { period, basis: "cash" });
+      const report = projectSankeyReport(input);
+      expect(report.coverage).toMatchObject({ reasons: ["statement_gap"], omittedRows: 1 });
+      expect(report.summary).toMatchObject({ spendMinor: 150, refundsMinor: 25 });
+      checkGraph(report);
+    },
+  );
+});
+
 describe("P2-D stored Flow types for fees and loan interest", () => {
   const loan = { accountKind: "loan", accountId: "loan" };
   const interest = { ...loan, kind: "loan_interest", flowType: "fees_interest" } as const;
