@@ -20,12 +20,15 @@ afterEach(() => {
   for (const unregister of remove.splice(0)) unregister();
 });
 
-test("the Activity registry starts without consumers", () => {
+test("the Activity registry has the two Enrichment consumers", () => {
   expect(
     defaultActivityRegistry
       .list()
-      .flatMap(({ event }) => defaultActivityRegistry.consumersFor(event)),
-  ).toEqual([]);
+      .flatMap(({ event }) => defaultActivityRegistry.consumersFor(event))
+      .filter((c) => c.id === "ledger.enrich")
+      .map((c) => c.event)
+      .sort(),
+  ).toEqual(["category.updated", "transaction.posted"]);
 });
 
 const steps = [
@@ -51,13 +54,20 @@ test.each([
     field: "syncRunId",
     key: "sync-1",
     digest: "58821f76733f638e5751a687baaa63eb439b9aa5fe90279bd32cf1ac90e41b8b",
-    expected: ["ledger.detect_transfers", "inbox.match", "analytics.rollup", "broadcast"],
+    expected: [
+      "ledger.enrich",
+      "ledger.detect_transfers",
+      "inbox.match",
+      "analytics.rollup",
+      "broadcast",
+    ],
   },
 ])(
   "$source waits for each registered transaction.posted task in D4 order",
   async ({ field, key, digest, expected }) => {
     const payload = { [field]: key };
     for (const id of [...expected].reverse()) {
+      if (id === "ledger.enrich") continue;
       remove.push(
         registerActivityConsumer({
           event: "transaction.posted",
@@ -97,7 +107,7 @@ test.each([
       expected.map((id) => [
         {
           id,
-          payload,
+          payload: id === "ledger.enrich" ? { spaceId: envelope.spaceId, ...payload } : payload,
           entityId: "space-1",
           idempotencyKey: `${id}:space-1:${digest}`,
         },
@@ -109,7 +119,7 @@ test.each([
 test("a failed child stops its chain before broadcast and the next event still runs", async () => {
   const log: unknown[] = [];
   const called: string[] = [];
-  for (const id of ["ledger.enrich", "broadcast"]) {
+  for (const id of ["broadcast"]) {
     remove.push(
       registerActivityConsumer({
         event: "transaction.posted",
@@ -122,8 +132,8 @@ test("a failed child stops its chain before broadcast and the next event still r
   const failures = await dispatchConsumers(
     envelope,
     [
-      { event: "transaction.posted", keyParts: ["a"], payload: {} },
-      { event: "transaction.posted", keyParts: ["b"], payload: {} },
+      { event: "transaction.posted", keyParts: ["a"], payload: { transactionId: "a" } },
+      { event: "transaction.posted", keyParts: ["b"], payload: { transactionId: "b" } },
     ],
     {
       transact: noTransaction,
