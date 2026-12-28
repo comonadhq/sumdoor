@@ -64,7 +64,7 @@ begin
   insert into public.transfers (id, space_id, outflow_txn_id, inflow_txn_id, kind, status, score,
                                 evidence, fee_txn_ids, fx_rate_date)
   select pair_id, space_id, outflow, inflow, 'transfer', 'confirmed', 0, '{"own_account":true}',
-         case when with_fee then array[fee] else '{}'::uuid[] end, date '2026-10-31'
+         case when with_fee then array[fee] else '{}'::uuid[] end, date '2025-11-02'
   from fixture where n = candidate;
   update public.transactions t set transfer_id = f.pair_id, kind = 'transfer'
   from fixture f where f.n = candidate and t.space_id = f.space_id and t.id in (f.outflow, f.inflow);
@@ -168,7 +168,7 @@ select throws_ok(format('update public.transfers set %s where outflow_txn_id = p
   '23514', null, 'I2: pair refuses ' || change)
 from (values
   ('inflow_txn_id = outflow_txn_id'), ('inflow_txn_id = pg_temp.tx(6)'),
-  ($$kind = 'cc_payment'$$), ($$fx_rate_date = date '2026-10-30'$$),
+  ($$kind = 'cc_payment'$$), ($$fx_rate_date = date '2025-11-01'$$),
   ('fx_spread_minor = 100'), ($$fx_spread_currency = 'GBP'$$)
 ) invalid(change);
 
@@ -178,7 +178,7 @@ from (values
   (1, 'amount_minor = 1'), (2, 'amount_minor = -1'), (1, 'amount_minor = 0'), (2, 'amount_minor = 0'),
   (1, $$amount_minor = null, status = 'needs_review'$$), (2, $$amount_minor = null, status = 'needs_review'$$),
   (1, 'account_id = (select account_id from public.transactions where id = pg_temp.tx(2))'),
-  (2, 'transfer_id = null'), (1, $$kind = 'cc_payment'$$), (1, $$authorized_date = date '2026-10-30'$$),
+  (2, 'transfer_id = null'), (1, $$kind = 'cc_payment'$$), (1, $$authorized_date = date '2025-11-01'$$),
   (1, 'merged_into_id = pg_temp.tx(4)'), (2, 'superseded_by_id = pg_temp.tx(5)'), (2, 'removed_at = now()'),
   (6, 'transfer_id = (select pair_id from fixture where n = 1)')
 ) invalid(n, change);

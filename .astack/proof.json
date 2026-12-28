@@ -9,6 +9,11 @@
       "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
+      "path": "apps/api/src/services/ledger/__tests__/seed-daily-balances.test.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
       "path": "docs/PRIVACY.md",
       "obligation": "B14-SPACE",
       "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
@@ -59,6 +64,11 @@
       "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
+      "path": "packages/db/src/queries/transactions.timing.test.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
       "path": "packages/db/src/schema/index.ts",
       "obligation": "B14-PAIR",
       "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
@@ -75,6 +85,11 @@
     },
     {
       "path": "packages/db/src/schema/transfers.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
       "obligation": "B14-PAIR",
       "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },

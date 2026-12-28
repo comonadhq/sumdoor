@@ -464,19 +464,19 @@ do $transfer_candidates$
 declare
   owner_space uuid;
   other_space uuid;
-  fixture_date date := date '2026-10-31';
+  fixture_date date := date '2025-11-02';
 begin
   select id into strict owner_space from public.spaces where owner_id = '00000000-0000-4000-8000-000000000001';
   select id into strict other_space from public.spaces where owner_id = '00000000-0000-4000-8000-000000000002';
 
   insert into public.accounts (id, space_id, name, kind, classification, currency, current_minor, manual, history_complete_from)
   select ('00000000-0000-4000-8140-' || lpad(a.n::text, 12, '0'))::uuid,
-         a.space_id, a.name, 'checking', 'asset', a.currency, a.balance, true, fixture_date
+         a.space_id, a.name, 'checking', 'asset', a.currency, a.balance, true, date '2025-11-01'
   from (values
-    (1, owner_space, 'Transfer source', 'GBP', 6586),
+    (1, owner_space, 'Transfer source', 'GBP', 6108),
     (2, owner_space, 'Transfer destination', 'GBP', 5000),
     (3, owner_space, 'Transfer EUR', 'EUR', 10000),
-    (4, owner_space, 'Transfer USD', 'USD', 11172),
+    (4, owner_space, 'Transfer USD', 'USD', 11554),
     (101, other_space, 'Transfer source', 'EUR', 4900),
     (102, other_space, 'Transfer destination', 'EUR', 5000)
   ) a(n, space_id, name, currency, balance)
@@ -496,9 +496,9 @@ begin
     (1, 1, -5000, 'posted', null, -5000, 'GBP', 1),
     (2, 2, 5000, 'posted', null, 5000, 'GBP', 1),
     (3, 1, -38, 'posted', 'fixture-fee-3', -38, 'GBP', 1),
-    (4, 1, -8376, 'posted', null, -8376, 'GBP', 1),
-    (5, 3, 10000, 'posted', null, 8338, 'GBP', 0.8338000000),
-    (6, 4, 11172, 'needs_review', null, 8338, 'GBP', 0.7463301110),
+    (4, 1, -8854, 'posted', null, -8854, 'GBP', 1),
+    (5, 3, 10000, 'posted', null, 8816, 'GBP', 0.8816000000),
+    (6, 4, 11554, 'needs_review', null, 8816, 'GBP', 0.7630257919),
     (101, 101, -5000, 'posted', null, -5000, 'EUR', 1),
     (102, 102, 5000, 'posted', null, 5000, 'EUR', 1),
     (103, 101, -100, 'posted', 'fixture-fee-103', -100, 'EUR', 1)
@@ -507,9 +507,18 @@ begin
   on conflict do nothing;
 
   insert into public.account_balances_daily (space_id, account_id, date, balance_minor, currency, source)
-  select space_id, id, fixture_date, current_minor, currency, 'reverse_derived'
-  from public.accounts
-  where space_id in (owner_space, other_space) and id::text like '00000000-0000-4000-8140-%'
+  select a.space_id, a.id, d.day::date,
+         case when d.day < fixture_date then a.current_minor - coalesce(posted.amount, 0) else a.current_minor end,
+         a.currency, 'reverse_derived'
+  from public.accounts a
+  left join (
+    select space_id, account_id, sum(amount_minor) as amount
+    from public.transactions
+    where id::text like '00000000-0000-4000-8141-%' and status = 'posted'
+    group by space_id, account_id
+  ) posted on (posted.space_id = a.space_id and posted.account_id = a.id)
+  cross join lateral generate_series(a.history_complete_from, date '2026-10-31', interval '1 day') d(day)
+  where a.space_id in (owner_space, other_space) and a.id::text like '00000000-0000-4000-8140-%'
   on conflict do nothing;
 end
 $transfer_candidates$;

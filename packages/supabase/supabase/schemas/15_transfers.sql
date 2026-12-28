@@ -123,7 +123,7 @@ begin
 
     if not exists (
       select 1 from public.transactions o
-      join public.transactions i on i.space_id = o.space_id and i.id = pair.inflow_txn_id
+      join public.transactions i on (i.space_id = o.space_id and i.id = pair.inflow_txn_id)
       where o.space_id = pair.space_id and o.id = pair.outflow_txn_id
         and o.transfer_id = pair.id and i.transfer_id = pair.id
         and o.kind = pair.kind and i.kind = pair.kind

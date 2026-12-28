@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await Promise.all([first.end(), second.end()]);
+  await Promise.all([first?.end(), second?.end()]);
 });
 
 async function link(
