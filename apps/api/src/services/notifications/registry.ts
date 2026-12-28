@@ -96,7 +96,7 @@ function isValidPriority(spec: ActivitySpec): boolean {
 /** Creates an in-process activity handler registry mapping domain events to Activity specs (ADR 0019 D1). */
 export function createActivityRegistry(): ActivityRegistry {
   const entries = new Map<string, RegisteredEvent>();
-  const handlers = new Map<string, UndoHandler>();
+  const handlers = new Map<string, { event: string; handler: UndoHandler }>();
   const consumers = new Map<string, Map<string, ActivityConsumer>>();
 
   return {
@@ -194,14 +194,14 @@ export function createActivityRegistry(): ActivityRegistry {
         });
       }
 
-      const additions = new Map<string, UndoHandler>();
-      for (const { activities, handler } of registrations) {
+      const additions = new Map<string, { event: string; handler: UndoHandler }>();
+      for (const { event, activities, handler } of registrations) {
         if (!handler) continue;
         const [spec] = activities;
         if (activities.length !== 1 || handlers.has(spec.type) || additions.has(spec.type)) {
           throw new Error("activity registry: one handler per activity type");
         }
-        additions.set(spec.type, handler);
+        additions.set(spec.type, { event, handler });
       }
       for (const [type, handler] of additions) handlers.set(type, handler);
       for (const [eventName, normalized] of pending) {
@@ -210,7 +210,7 @@ export function createActivityRegistry(): ActivityRegistry {
     },
 
     handlerFor(type) {
-      return handlers.get(type);
+      return handlers.get(type)?.handler;
     },
 
     get(event: string): RegisteredEvent | undefined {
@@ -226,7 +226,8 @@ export function createActivityRegistry(): ActivityRegistry {
     },
 
     unregister(event: string): boolean {
-      for (const spec of entries.get(event)?.activities ?? []) handlers.delete(spec.type);
+      for (const spec of entries.get(event)?.activities ?? [])
+        if (handlers.get(spec.type)?.event === event) handlers.delete(spec.type);
       return entries.delete(event);
     },
   };

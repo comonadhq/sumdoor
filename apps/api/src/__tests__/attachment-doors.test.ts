@@ -433,10 +433,11 @@ test("[control:B09-S6-VAULT] undo of attach keeps the file until confirmed, roll
   const replay = { ...call, confirmToken: ask.confirmToken };
   try {
     delete process.env.SUPABASE_SECRET_KEY;
-    expect(await doors.call("rest", replay)).toMatchObject({
-      status: 503,
-      refusal: { code: "SERVICE_UNAVAILABLE" },
-    });
+    for (const request of [call, replay])
+      expect(await doors.call("rest", request)).toMatchObject({
+        status: 503,
+        refusal: { code: "SERVICE_UNAVAILABLE" },
+      });
   } finally {
     process.env.SUPABASE_SECRET_KEY = stack.SUPABASE_SECRET_KEY;
   }

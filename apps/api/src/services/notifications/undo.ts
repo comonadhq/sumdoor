@@ -13,7 +13,7 @@ export const UNDO_INPUT = z.strictObject({ id: z.guid() });
 export const UNDONE = z.object({ id: z.guid(), type: z.string() });
 export const spaceOfActivity = activitySpaceId;
 
-function conflict(reason: "already_undone" | "not_undoable" | "undo_stale"): never {
+function conflict(reason: "already_undone" | "not_undoable"): never {
   throw doorError({ code: "CONFLICT", reason });
 }
 
@@ -34,9 +34,7 @@ export async function undoActivity(
   const change = handler.prepare(source);
   if (!change) conflict("not_undoable");
   if (!(await reserveUndo(db, spaceId, source.id))) conflict("already_undone");
-  if (!(await change.check(db, spaceId))) conflict("undo_stale");
-  confirm(change.effect());
-  const written = await change.inverse(db, spaceId, hooks);
+  const written = await change(db, spaceId, hooks, confirm);
   if (!written.ok) throw doorError(written.refusal);
   const event: DomainEvent = {
     event: "activity.undone",

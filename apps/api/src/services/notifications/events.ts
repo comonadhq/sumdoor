@@ -184,31 +184,44 @@ type InverseResult =
   | { ok: true; events: readonly (DomainEvent & { undo: null })[] }
   | { ok: false; refusal: DoorError };
 
+type ConfirmUndo = (effect: string) => void;
+
 export interface UndoHandler {
   readonly requiredScope: Scope;
-  readonly prepare: (source: unknown) => null | {
-    check: (db: Db, spaceId: string) => Promise<boolean>;
-    effect: () => string;
-    inverse: (db: Db, spaceId: string, hooks: UndoHooks) => Promise<InverseResult>;
-  };
+  readonly prepare: (
+    source: unknown,
+  ) =>
+    | null
+    | ((db: Db, spaceId: string, hooks: UndoHooks, confirm: ConfirmUndo) => Promise<InverseResult>);
 }
 
-export function defineUndo<T>(handler: {
+export function defineUndo<T, P>(handler: {
   requiredScope: Scope;
   schema: z.ZodType<T>;
   effect: (change: T) => string;
-  check: (db: Db, spaceId: string, change: T) => Promise<boolean>;
-  inverse: (db: Db, spaceId: string, change: T, hooks: UndoHooks) => Promise<InverseResult>;
+  check: (
+    db: Db,
+    spaceId: string,
+    change: T,
+  ) => Promise<{ ok: true; prepared: P } | { ok: false; refusal: DoorError }>;
+  inverse: (
+    db: Db,
+    spaceId: string,
+    change: T,
+    hooks: UndoHooks,
+    prepared: P,
+  ) => Promise<InverseResult>;
 }): UndoHandler {
   return {
     requiredScope: handler.requiredScope,
     prepare(source) {
       const parsed = handler.schema.safeParse(source);
       if (!parsed.success) return null;
-      return {
-        check: (db, spaceId) => handler.check(db, spaceId, parsed.data),
-        effect: () => handler.effect(parsed.data),
-        inverse: (db, spaceId, hooks) => handler.inverse(db, spaceId, parsed.data, hooks),
+      return async (db, spaceId, hooks, confirm) => {
+        const checked = await handler.check(db, spaceId, parsed.data);
+        if (!checked.ok) return checked;
+        confirm(handler.effect(parsed.data));
+        return handler.inverse(db, spaceId, parsed.data, hooks, checked.prepared);
       };
     },
   };

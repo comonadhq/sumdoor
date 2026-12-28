@@ -291,6 +291,38 @@ test("missing and foreign ids, both scopes and stale edits fail before confirmat
   expect((await readBack(id)).notes).toBe("two");
 });
 
+test("unhandled and service-only changes refuse undo before confirmation", async () => {
+  for (const type of ["account_updated", "transaction_updated"]) {
+    const id = crypto.randomUUID();
+    const transactionId = await insert();
+    await asService(database, "read write", (db) =>
+      db.insert(activities).values({
+        id,
+        spaceId: person.spaceId,
+        type,
+        band: "audit",
+        priority: 4,
+        actorKind: "system",
+        payload: { transactionId, lockedFields: [], diff: [] },
+        undo: {
+          op: "transaction.revert",
+          transactionId,
+          columns: { before: { fx_rate: null }, after: { fx_rate: "1.25" } },
+        },
+        dedupKey: id,
+        correlationId: id,
+      }),
+    );
+    const call = undo(id);
+    expect(await doors.call("rest", call)).toMatchObject({
+      status: 409,
+      refusal: { code: "CONFLICT", reason: "not_undoable" },
+    });
+    expect(await receipts(id)).toEqual([]);
+    expect(await audit(call.requestId)).toEqual([]);
+  }
+});
+
 test("[control:B09-S6-WAITING] W1 exceptions can only shrink and a planted reversible type fails preflight", () => {
   const registry = defaultActivityRegistry;
   const registered = new Set(

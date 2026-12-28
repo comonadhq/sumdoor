@@ -150,23 +150,44 @@ export async function detachTransaction(
   const parent = await lockVisibleTransactionsByIds(db, spaceId, [id]);
   if (!parent.ok) return refused({ code: "FORBIDDEN" });
   const [row] = parent.rows;
-  const file = await getAttachmentById(db, spaceId, attachmentId, { lock: true });
-  if (!file || file.transactionId !== row.id || !childOf(file.path, `${spaceId}/attachments/`))
-    return refused({ code: "FORBIDDEN" });
-  const storage = attachmentStorage();
-  if (!storage) return refused({ code: "SERVICE_UNAVAILABLE" });
+  const removal = await prepareAttachmentRemoval(db, spaceId, row.id, attachmentId);
+  if (!removal.ok) return removal;
   confirm(
     t("transactions.files.effect", {
-      kind: file.kind,
+      kind: removal.file.kind,
       transaction: row.displayName ?? row.rawDescription ?? row.id,
     }),
   );
-  await storage.remove(file.path);
-  const removed = await deleteAttachment(db, spaceId, file.id, { transactionId: row.id });
-  if (!removed) throw new Error("missing locked Attachment");
+  return removal.remove();
+}
+
+export async function prepareAttachmentRemoval(
+  db: Db,
+  spaceId: string,
+  transactionId: string,
+  attachmentId: string,
+) {
+  const file = await getAttachmentById(db, spaceId, attachmentId, { lock: true });
+  if (
+    !file ||
+    file.transactionId !== transactionId ||
+    !childOf(file.path, `${spaceId}/attachments/`)
+  )
+    return refused({ code: "FORBIDDEN" });
+  const storage = attachmentStorage();
+  if (!storage) return refused({ code: "SERVICE_UNAVAILABLE" });
   return {
     ok: true as const,
-    events: removed.events,
-    result: { transactionId: row.id, attachmentId: file.id },
+    file,
+    async remove() {
+      await storage.remove(file.path);
+      const removed = await deleteAttachment(db, spaceId, file.id, { transactionId });
+      if (!removed) throw new Error("missing locked Attachment");
+      return {
+        ok: true as const,
+        events: removed.events,
+        result: { transactionId, attachmentId: file.id },
+      };
+    },
   };
 }

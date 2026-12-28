@@ -7,7 +7,6 @@ import {
   listAccounts,
   lockAccount,
 } from "@sumdoor/db/queries/accounts";
-import { getAttachmentById } from "@sumdoor/db/queries/attachments";
 import type { Db } from "@sumdoor/db/queries/db";
 import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
 import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
@@ -58,7 +57,7 @@ import { categoriesByIds, type ResolvedCategory } from "../enrichment/read-contr
 import { LEDGER_DATE, LEDGER_NAME, MONEY, type Refused, refused, UNDO_STALE } from "./accounts";
 import { snapshotBase } from "./fx";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
-import { detachTransaction } from "./transaction-attachments";
+import { prepareAttachmentRemoval } from "./transaction-attachments";
 
 const ABSENT_AMOUNT = z.enum(["needs_review", "missing_rate", "no_original_amount"]);
 
@@ -1081,16 +1080,19 @@ export async function checkTransactionUndo(
     id,
     restoreValues(columns?.after, payload.lockedFields),
   );
-  if (!row) return false;
+  if (!row) return UNDO_STALE;
   if (attachments) {
     const [expected] = attachments.remove;
-    const file = await getAttachmentById(db, spaceId, expected.id, { lock: true });
-    return file?.transactionId === id && file.path === expected.path && file.kind === expected.kind;
+    const removal = await prepareAttachmentRemoval(db, spaceId, id, expected.id);
+    if (!removal.ok) return removal.refusal.code === "FORBIDDEN" ? UNDO_STALE : removal;
+    if (removal.file.path !== expected.path || removal.file.kind !== expected.kind)
+      return UNDO_STALE;
+    return { ok: true as const, prepared: removal.remove };
   }
   if (splits) {
     const rows = await listSplitsByTransaction(db, spaceId, id);
     const current = SPLIT_SNAPSHOTS.parse(rows);
-    if (!isDeepStrictEqual(current, splits.after)) return false;
+    if (!isDeepStrictEqual(current, splits.after)) return UNDO_STALE;
   }
   if (tags) {
     const expected =
@@ -1099,9 +1101,9 @@ export async function checkTransactionUndo(
         : TAG_IDS.safeParse(payload.diff.find(({ field }) => field === "tags")?.new).data;
     const current = await listTagsForTransaction(db, spaceId, id);
     if (!expected || !isDeepStrictEqual(new Set(current.map((tag) => tag.id)), new Set(expected)))
-      return false;
+      return UNDO_STALE;
   }
-  return true;
+  return { ok: true as const, prepared: null };
 }
 
 export async function revertTransaction(
@@ -1109,14 +1111,11 @@ export async function revertTransaction(
   spaceId: string,
   { undo, payload }: TransactionUndo,
   hooks: WriteHooks,
+  removeFile: (() => Promise<unknown>) | null,
 ) {
-  const { transactionId: id, columns, splits, tags, attachments } = undo;
+  const { transactionId: id, columns, splits, tags } = undo;
   const before = restoreValues(columns?.before, payload.lockedFields);
-  if (attachments) {
-    const [file] = attachments.remove;
-    const answer = await detachTransaction(db, spaceId, { id, attachmentId: file.id }, () => {});
-    if (!answer.ok) return answer;
-  }
+  if (removeFile) await removeFile();
   if (columns) {
     const row = await restoreTransaction(
       db,
