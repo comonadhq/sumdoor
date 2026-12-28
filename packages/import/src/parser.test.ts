@@ -87,6 +87,34 @@ test("caller choices settle ambiguous cells without claiming a preset", () => {
   });
 });
 
+test("[control:B11-ORIGINAL] the original amount can set the decimal mark for integer amounts", () => {
+  const result = parse(
+    "D|Text|A|C|Value|Code\n2026-01-01|Tea|-2000|JPY|-12,50|EUR",
+    { ...columns, original_amount: "Value", original_currency: "Code" },
+    "outflow_negative",
+  );
+  expect(result).toMatchObject({
+    kind: "preview",
+    choices: [],
+    mapping: { decimal_separator: "comma" },
+    rows: [{ amountMinor: -2000, originalAmountMinor: -1250, originalCurrency: "EUR" }],
+  });
+});
+
+test("[control:B11-BALANCE] the balance can distinguish grouping from a decimal mark", () => {
+  const result = parse(
+    "D|Text|A|C|B\n2026-01-01|Rent|1,234|EUR|5,000.00",
+    { ...columns, balance: "B" },
+    "outflow_negative",
+  );
+  expect(result).toMatchObject({
+    kind: "preview",
+    choices: [],
+    mapping: { decimal_separator: "point" },
+    rows: [{ amountMinor: 123400 }],
+  });
+});
+
 test("balance movements determine sign and order independently per currency, or leave a choice", () => {
   const header = "D,Text,A,C,B\n";
   const rows = [

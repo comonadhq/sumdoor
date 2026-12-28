@@ -201,7 +201,9 @@ export function parseImport(file: CsvFile, options: Options) {
   const order = mapping.date_format ?? inferDateFormat(candidates.map((r) => r.date));
   const mark =
     mapping.decimal_separator ??
-    inferDecimal(candidates.flatMap((r) => [r.out, r.incoming, r.fee]));
+    inferDecimal(
+      candidates.flatMap((r) => [r.out, r.incoming, r.fee, r.balance, r.originalAmount]),
+    );
   const given = options.signage ?? preset?.signage;
   const detected = mapping.balance && mark ? inferBalance(candidates, mark, given) : undefined;
   const signage = given ?? detected?.signage;
