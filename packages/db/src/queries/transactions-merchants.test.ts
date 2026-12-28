@@ -144,3 +144,50 @@ test("[control:B18-WRITE] Ledger locks visible rows, checks the original inputs 
     });
   });
 });
+
+test("a stale proposal leaves the entire Merchant batch unchanged", async () => {
+  const {
+    owner: { spaceId },
+  } = await helper.seededPersonas();
+  await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+    const [account] = await db
+      .select()
+      .from(accounts)
+      .where(eq(accounts.spaceId, spaceId))
+      .limit(1);
+    if (!account) throw new Error("missing Account");
+    const [fresh, stale] = await db
+      .insert(transactions)
+      .values(
+        ["Birch", "Cedar"].map((rawDescription) => ({
+          spaceId,
+          accountId: account.id,
+          currency: account.currency,
+          rawDescription,
+          amountMinor: -5,
+          bookedDate: "2026-12-01",
+          status: "posted" as const,
+        })),
+      )
+      .returning();
+    if (!fresh || !stale) throw new Error("missing Transactions");
+    const proposal = {
+      patch: {
+        displayName: "New name",
+        merchantId: null,
+        merchantConfidence: null,
+        merchantSource: "descriptor" as const,
+      },
+      flowFor: () => "essential_regular" as const,
+    };
+    const result = await applyMerchantProposals(db, spaceId, [
+      { ...proposal, expected: fresh },
+      { ...proposal, expected: { ...stale, rawDescription: "Previous description" } },
+    ]);
+    const [stored] = await db.select().from(transactions).where(eq(transactions.id, fresh.id));
+    expect({ result, stored }).toMatchObject({
+      result: { ok: true, staleIds: [stale.id], changed: [], events: [] },
+      stored: fresh,
+    });
+  });
+});

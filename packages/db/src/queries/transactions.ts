@@ -2395,15 +2395,9 @@ export async function applyMerchantProposals(
     const skippedLockedFields = new Map<string, readonly LockableTransactionColumn[]>();
     const events: DomainEvent[] = [];
     const staleIds: string[] = [];
-    if (!locked.ok)
-      return {
-        ok: false as const,
-        missingIds: locked.missingIds,
-        staleIds,
-        changed,
-        skippedLockedFields,
-        events,
-      };
+    const batch = { staleIds, changed, skippedLockedFields, events };
+    if (!locked.ok) return { ok: false as const, missingIds: locked.missingIds, ...batch };
+    const ready: { row: TransactionRow; proposal: MerchantProposal }[] = [];
     for (const row of locked.rows) {
       const proposal = byId.get(row.id);
       if (!proposal) throw new TransactionsQueryError("invalid_ids", "missing proposal");
@@ -2413,10 +2407,12 @@ export async function applyMerchantProposals(
         row.merchantSource !== null
       )
         continue;
-      if (!sameInputs(row, proposal.expected)) {
-        staleIds.push(row.id);
-        continue;
-      }
+      if (!sameInputs(row, proposal.expected)) staleIds.push(row.id);
+      else ready.push({ row, proposal });
+    }
+    const outcome = { ok: true as const, missingIds: locked.missingIds, ...batch };
+    if (staleIds.length) return outcome;
+    for (const { row, proposal } of ready) {
       const { patch, flowFor } = proposal;
       const category =
         row.lockedFields.includes("category_id") || patch.categoryId === undefined
@@ -2439,13 +2435,6 @@ export async function applyMerchantProposals(
         for (const event of result.events) events.push({ ...event, undo: null });
       }
     }
-    return {
-      ok: true as const,
-      missingIds: locked.missingIds,
-      staleIds,
-      changed,
-      skippedLockedFields,
-      events,
-    };
+    return outcome;
   });
 }
