@@ -14,7 +14,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 
-select plan(20);
+select plan(22);
 
 create function pg_temp.clause(rel regclass) returns jsonb language sql as $$
   select substring(obj_description(rel, 'pg_class') from 'retention: (\{.*\})\s*$')::jsonb
@@ -218,6 +218,12 @@ select is(pg_temp.clause('public.merchant_submissions'),
 select is(pg_temp.clause('public.space_merchant_overrides'),
   '{"rules":[{"keep":"space_life","action":"delete","objects":"logo_path"}],"export":true}',
   'space_merchant_overrides: remove the private Vault object before erasure');
+
+select is(pg_temp.clause('public.notification_settings'),
+  '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}', 'export sparse settings for the life of the Space');
+select is(pg_temp.clause('public.notification_deliveries'),
+  '{"rules":[{"keep":"P90D","from":"finished_at","where":{"status":["combined","sent","skipped","failed"]},"action":"delete"}],"export":false}',
+  'only terminal deliveries expire, 90 days from their finish');
 
 -- Planted controls: each refused, named by table.
 create table public.retention_probe_none (id integer);

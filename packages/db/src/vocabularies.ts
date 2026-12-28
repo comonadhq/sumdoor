@@ -364,6 +364,45 @@ export type ImportPresetTarget = (typeof IMPORT_PRESET_TARGETS)[number];
 
 vocabulary(IMPORT_BATCH_SIGNAGES, "public.import_presets.signage");
 
+export const NOTIFICATION_CHANNELS = vocabulary(
+  ["email", "push"],
+  "public.notification_settings.channel",
+  "public.notification_deliveries.channel",
+);
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+export const DELIVERY_STATUSES = vocabulary(
+  ["pending", "held", "sending", "combined", "sent", "skipped", "failed"],
+  "public.notification_deliveries.status",
+);
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+
+export const DELIVERY_REASONS = vocabulary(
+  [
+    "quiet_hours",
+    "combine_wait",
+    "setting_off",
+    "paused",
+    "cap",
+    "resolved",
+    "suppressed",
+    "no_device",
+    "push_gone",
+    "idempotency_conflict",
+    "stale",
+    "provider_4xx",
+    "provider_5xx",
+  ],
+  "public.notification_deliveries.reason",
+);
+export type DeliveryReason = (typeof DELIVERY_REASONS)[number];
+
+export const DELIVERY_DETAILS = vocabulary(
+  ["minimal", "full"],
+  "public.notification_deliveries.detail",
+);
+export type DeliveryDetail = (typeof DELIVERY_DETAILS)[number];
+
 /* ═══ Lane C — FX, merchants, inbox & agentic ═══════════════════════════════════════════════ */
 
 /** States of a base-currency recompute run (ADR 0012 D2). */

@@ -77,6 +77,8 @@ select set_eq(
     'exports.exports_space_id_fkey → spaces:cascade',
     'import_batches.import_batches_space_id_fkey → spaces:cascade',
     'base_currency_runs.base_currency_runs_space_id_fkey → spaces:cascade',
+    'notification_settings.notification_settings_space_id_fkey → spaces:cascade',
+    'notification_deliveries.notification_deliveries_space_id_fkey → spaces:cascade',
     'activities.activities_space_id_fkey → spaces:cascade',
     'activities.activities_user_id_fkey → users:cascade'
   ],

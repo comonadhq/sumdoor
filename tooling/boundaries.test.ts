@@ -1551,6 +1551,8 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["wallets", "Ledger"],
   ["activities", "Notifications & Audit"],
   ["activityUndoReceipts", "Notifications & Audit"],
+  ["notificationSettings", "Notifications & Audit"],
+  ["notificationDeliveries", "Notifications & Audit"],
   ["accountKindLabels", "Platform"],
   ["accountWrappers", "Platform"],
   ["countries", "Platform"],
