@@ -164,6 +164,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
 | `NODE_ENV` | Yes (`production`) | No | No | `fly.toml [env]` | controls Sentry and the CORS floor. For authentication, see DS-3 | B04 |
+| `FLY_APP_NAME` | No | No | No | Fly sets this at runtime | In production mode without a Gateway key, only staging and preview apps replay CSV goldens (DS-257). If the name is missing or unknown, requests that need the model get 503. | B11 |
 | `PORT` | Yes (`3502`) | No | No | `fly.toml [env]` | Bun `export default { port, fetch }`; the same `3502` locally (D63) and on Fly | B01 (`apps/api` reads it) · B04 (`fly.toml`) |
 | `SUMDOOR_BUILD_SHA` | No (`dev` when unset) | No | No | Docker build arg (`--build-arg SUMDOOR_BUILD_SHA=<sha>`) | git SHA returned by `GET /health` and Sentry release tag | B04 |
 | `DATABASE_URL` | Yes (DS-11). The import also throws on a value that is not a Postgres URL (`packages/db/src/client.test.ts` › `refuses a DATABASE_URL that is %s`) | Yes | No | Fly secret: the Supabase **direct** connection URL as `sumdoor_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |

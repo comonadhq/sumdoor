@@ -371,7 +371,7 @@
       }
     ],
     "omitted": [
-      "Inputs summarise the header comparison, the schema checks, provider availability and build checks. Tests exercise each concrete rule.",
+      "Inputs summarise the header comparison, the schema checks, provider availability and build checks. The missing_key input means no provider was available at boot. B11-DEPLOYMENT checks which Fly apps replay goldens without a key.",
       "The model bounds the sample count. Tests inspect email replacement, digit masks, cell length and the retention option.",
       "Batch eligibility represents the Space, status, source, file and undo checks. Database tests exercise role changes, reject invalid input before SQL and read back both fields."
     ]

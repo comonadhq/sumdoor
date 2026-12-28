@@ -23,9 +23,39 @@ test("[control:B11-BOOT] production boots and names the missing Gateway key", ()
   expect(output).toContain('"event":"missing_env","variable":"AI_GATEWAY_API_KEY"');
 });
 
-test.each([undefined, "anthropic/claude-sonnet-5.5"])(
-  "the Gateway uses the configured fast role (%s) and retains nothing",
-  async (model) => {
+const goldenFile = new TextEncoder().encode("Booked,Memo,Total (EUR)\n2026-01-10,Book,-7.90");
+const mappingOptions = { currencies: new Map([["EUR", 2]]), presets: [] };
+
+test.each(["sumdoor-api-pr-preview", "sumdoor-api-pr-672", "sumdoor-api-staging"])(
+  "[control:B11-DEPLOYMENT] %s replays the golden without a Gateway key",
+  async (appName) => {
+    const provider = createExtractionProvider({ NODE_ENV: "production", FLY_APP_NAME: appName });
+    expect(await proposeMapping(goldenFile, { ...mappingOptions, provider })).toMatchObject({
+      kind: "ready",
+      source: "model",
+      mapping: { date: "Booked", description: "Memo", amount: "Total (EUR)", currency_code: "EUR" },
+    });
+  },
+);
+
+for (const appName of ["sumdoor-api", undefined, "sumdoor-api-pr-", "sumdoor-api-staging-extra"]) {
+  test(`production mode refuses keyless mapping for ${appName ?? "an unset app name"}`, async () => {
+    const provider = createExtractionProvider({ NODE_ENV: "production", FLY_APP_NAME: appName });
+    expect(provider).toBeNull();
+    expect(await proposeMapping(goldenFile, { ...mappingOptions, provider })).toEqual({
+      kind: "refused",
+      reason: "unavailable",
+      status: 503,
+    });
+  });
+}
+
+test.each([
+  ["sumdoor-api", undefined],
+  ["sumdoor-api-pr-672", "anthropic/claude-sonnet-5.5"],
+] as const)(
+  "with a key, %s uses the Gateway fast role and retains nothing",
+  async (appName, model) => {
     const calls: { id: string | null; body: unknown }[] = [];
     const stub = async (_: unknown, init: RequestInit = {}) => {
       calls.push({
@@ -47,6 +77,7 @@ test.each([undefined, "anthropic/claude-sonnet-5.5"])(
     const provider = createExtractionProvider(
       {
         NODE_ENV: "production",
+        FLY_APP_NAME: appName,
         SUMDOOR_MODEL_FAST: model,
         AI_GATEWAY_API_KEY: crypto.randomUUID(),
       },

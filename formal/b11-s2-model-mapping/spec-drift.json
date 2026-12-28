@@ -15,7 +15,7 @@
     { "criterion": "B11-REQUEST", "controls": ["B11-MASK", "B11-ROUTE"] },
     {
       "criterion": "B11-SOURCE",
-      "controls": ["B11-ANSWER", "B11-ROUTE", "B11-BOOT", "B11-ENV", "B11-INFER", "B11-REFUSE", "B11-REPLAY"]
+      "controls": ["B11-ANSWER", "B11-ROUTE", "B11-BOOT", "B11-ENV", "B11-DEPLOYMENT", "B11-INFER", "B11-REFUSE", "B11-REPLAY"]
     },
     { "criterion": "B11-WRITE", "controls": ["B11-STORE", "B11-INFER"] }
   ],
