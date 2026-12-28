@@ -1,3 +1,4 @@
+-- Context: Notifications & Audit · Block: B09/S6 · Band: 85–89
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;

@@ -1,3 +1,4 @@
+-- Context: Notifications & Audit · Block: B09/S6 · Band: 85–89
 create table public.activity_undo_receipts (
   space_id uuid not null,
   activity_id uuid not null,

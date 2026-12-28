@@ -1,4 +1,5 @@
 -- stack lane: a
+-- Context: Notifications & Audit · Block: B09/S6 · Band: 85–89 · Hand-written from schemas/86_activity_undo_receipts.sql
 create table public.activity_undo_receipts (
   space_id uuid not null,
   activity_id uuid not null,
