@@ -12,6 +12,7 @@
 		"apps/api/src/services/ledger/__tests__/transactions.test.ts",
 		"apps/api/src/services/notifications/__tests__/undo.test.ts",
 		"apps/dashboard/e2e/search.spec.ts",
+		"apps/dashboard/src/components/transactions/search-registration.test.ts",
 		"apps/dashboard/src/components/transactions/transactions-table.test.tsx",
 		"apps/dashboard/src/lib/search-params/transactions.test.ts",
 		"packages/db/src/queries/accounts.test.ts",
@@ -140,7 +141,8 @@
 			"controls": [
 				"B09-S6-SEARCH",
 				"B09-S6-ACCOUNT",
-				"B09-S6-CMDK"
+				"B09-S6-CMDK",
+				"B09-S6-REGISTRATION"
 			]
 		},
 		{

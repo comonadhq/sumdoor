@@ -179,6 +179,11 @@
       "modelRefs": ["AccountScope"]
     },
     {
+      "path": "apps/dashboard/src/components/transactions/search-registration.test.ts",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
+    },
+    {
       "path": "apps/dashboard/src/components/transactions/shortcuts-help.tsx",
       "obligation": "B09-S6-SEARCH",
       "modelRefs": ["AccountScope"]
@@ -688,7 +693,8 @@
       "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts.",
       "ReadDetail uses the list visibility and money states. Edit models a combined patch as separate field edits. The four Door tests cover atomicity, refusal bytes, real values, Tag creation, scopes and undo. Browser tests cover the URL, focus, both pickers and lazy loading.",
       "The model abstracts each Vault operation to its completed outcome. Storage tests cover insert and cleanup failures, the path, bytes, metadata, isolation and removal order. The four Door tests cover Category precedence, Split amounts and balance updates. The REST tests cover the 200 Split maximum and lock order.",
-      "The model represents a mismatch in a field or lock as drift. The Door tests exercise the SQL predicate, scopes, confirmation, Vault, balance updates, process exit and retry."
+      "The model represents a mismatch in a field or lock as drift. The Door tests exercise the SQL predicate, scopes, confirmation, Vault, balance updates, process exit and retry.",
+      "The undo tests delete a previous Category before confirmation and during the inverse. Both cases leave no receipt. The search tests cover NUL bytes, spaces and a combining accent. The browser test verifies the profile date format. The registration test swaps the two components and requires two type errors."
     ]
   },
   "model": {
