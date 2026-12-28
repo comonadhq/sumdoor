@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S5 Merchant correction and submission preserve consent (#434)",
-  "base": "c02b042df13f314ea03a358b9075967a7acf1b70",
+  "base": "d4401ff3e1c7b702e89f9251f74801a757e55652",
   "scope": [
     {
       "path": ".astack/proof.json",
