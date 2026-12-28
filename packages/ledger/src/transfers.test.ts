@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { pairKey } from "./candidates";
+import { dayGap, pairKey } from "./candidates";
 import { MoneyError } from "./money/errors";
 import {
   AUTO_LINK_THRESHOLD,
@@ -180,6 +180,21 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
         reason: "ineligible",
       });
     }
+  });
+
+  test.each(["2024-02-30", "2024-2-29", "2024-03-00", "2024-03-01-extra"])(
+    "dayGap rejects the invalid date %s",
+    (effectiveDate) => {
+      expect(
+        dayGap({ ...debit, effectiveDate }, { ...credit, effectiveDate: "2024-03-01" }),
+      ).toBeNaN();
+    },
+  );
+
+  test("a Transfer cannot use a date that rolls into the next month", () => {
+    const a = { ...debit, effectiveDate: "2024-02-30" };
+    const b = { ...credit, effectiveDate: "2024-03-01" };
+    expect(verdict({ a, b })).toMatchObject({ status: "refused", reason: "window" });
   });
 
   test("inclusive day limits span leap day and missing Institution IDs do not prove equality", () => {

@@ -1,4 +1,4 @@
-import { epochDayOf } from "./fx/calendar";
+import { epochDayOf, isoDateOf } from "./fx/calendar";
 
 export interface CandidateRow {
   readonly id: string;
@@ -29,8 +29,14 @@ export function isCandidate(row: CandidateRow): boolean {
   return !row.synthetic && isVisibleRow(row) && Number.isSafeInteger(row.amountMinor);
 }
 
+function calendarDay(isoDate: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return NaN;
+  const day = epochDayOf(isoDate);
+  return isoDateOf(day) === isoDate ? day : NaN;
+}
+
 export function dayGap(a: CandidateRow, b: CandidateRow): number {
-  return Math.abs(epochDayOf(a.effectiveDate) - epochDayOf(b.effectiveDate));
+  return Math.abs(calendarDay(a.effectiveDate) - calendarDay(b.effectiveDate));
 }
 
 export type PairIds = readonly [string, string];

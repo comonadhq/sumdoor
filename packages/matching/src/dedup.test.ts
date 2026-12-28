@@ -40,6 +40,13 @@ describe("[control:P8-DEDUP] duplicate proposals", () => {
     expect(scoreDuplicateCandidate(first, { ...third, effectiveDate: "2024-03-02" })).toBeNull();
   });
 
+  test("an impossible date cannot put a pair inside the duplicate window", () => {
+    const a = { ...first, effectiveDate: "2024-02-30" };
+    const b = { ...second, effectiveDate: "2024-03-01" };
+    expect(scoreDuplicateCandidate(a, b)).toBeNull();
+    expect(scoreDuplicateCandidate(b, a)).toBeNull();
+  });
+
   test("tier 5 uses word trigrams, with equality at three of five and no rounding up", () => {
     const a = { ...first, description: "ab" };
     const b = { ...second, description: "AB X", effectiveDate: "2024-03-01" };
