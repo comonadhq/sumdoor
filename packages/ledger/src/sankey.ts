@@ -299,33 +299,32 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
         missing(row);
         continue;
       }
-      const reversal = remaining ? refundSplits(remaining, converted) : null;
+      const reversal = remaining ? refundSplits(remaining, converted.value) : null;
       if (!current) continue;
-      if (row.snapshot.baseCurrency !== baseCurrency.code) {
+      if (converted.fxDelta === null) {
         missing(row);
         continue;
       }
       const ids = [purchase.id, row.id];
-      refundFxDelta += BigInt(row.snapshot.baseAmountMinor) - BigInt(converted);
-      add(purchase, converted, ids, true, false, reversal?.parts);
+      refundFxDelta += converted.fxDelta;
+      add(purchase, converted.value, ids, true, false, reversal?.parts);
       if (reversal?.excess)
         allocations.push({ band: "refunds", amount: BigInt(reversal.excess), ids });
       counted.add(row.id);
     }
   }
   if (basis === "cash") {
-    const { shares, gaps } = cashShares(query, rows, legs, pairs);
-    for (const id of gaps) {
+    const cash = cashShares(query, rows, legs, pairs);
+    refundFxDelta += cash.refundFxDelta;
+    for (const row of cash.missingRates) missing(row);
+    for (const id of cash.gaps) {
       reasons.add("statement_gap");
       omitted.add(id);
     }
-    for (const { row, paymentId, settled } of shares) {
-      if (!settled) missing(row);
-      else {
-        counted.add(row.id);
-        const { value, parts } = settled;
-        add(row, value, [row.id, paymentId], value > 0, fees.has(row.id), parts);
-      }
+    for (const { row, paymentId, settled } of cash.shares) {
+      counted.add(row.id);
+      const { value, parts } = settled;
+      add(row, value, [row.id, paymentId], value > 0, fees.has(row.id), parts);
     }
   }
   if (unavailable.size) reasons.add("split_unavailable");

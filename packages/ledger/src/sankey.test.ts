@@ -958,6 +958,102 @@ function cardPayment(amount: number, currency = "GBP") {
   ];
 }
 
+describe("P2-C card credit FX on cash basis", () => {
+  const purchase = row("purchase", -100, {
+    ...card,
+    currency: "EUR",
+    snapshot: {
+      baseCurrency: "GBP",
+      baseAmountMinor: -75,
+      fxRate: "0.75",
+      fxRateDate: january.from,
+    },
+  });
+  const credit = row("refund", 40, {
+    ...cardRefund,
+    currency: "EUR",
+    effectiveDate: february.from,
+    snapshot: {
+      baseCurrency: "GBP",
+      baseAmountMinor: 34,
+      fxRate: "0.85",
+      fxRateDate: february.from,
+    },
+  });
+  const facts = {
+    basis: "cash" as const,
+    transfers: [payment],
+    statements: [{ paymentId: "payment", purchaseIds: [purchase.id] }],
+  };
+  const paid = [purchase, ...cardPayment(100, "EUR")];
+
+  test("a refund of 34 reverses 30 and reports 4 outside cash flow", () => {
+    const rows = [...paid, credit];
+    const report = projectSankeyReport(query(rows, { ...facts, period: february }));
+    expect(report.summary).toMatchObject({
+      incomeMinor: 0,
+      spendMinor: 0,
+      refundsMinor: 30,
+      keptInAccountsMinor: 30,
+      sourcesMinor: 30,
+      sinksMinor: 30,
+      refundFxDeltaMinor: 4,
+    });
+    checkGraph(report);
+    const both = projectSankeyReport(
+      query(rows, { ...facts, period: { ...january, to: february.to } }),
+    );
+    expect(both.summary).toMatchObject({
+      spendMinor: 45,
+      incomeMinor: 0,
+      refundsMinor: 0,
+      refundFxDeltaMinor: 4,
+    });
+    checkGraph(both);
+    for (const period of [january, march]) {
+      expect(
+        projectSankeyReport(query(rows, { ...facts, period })).summary?.refundFxDeltaMinor,
+      ).toBe(0);
+    }
+  });
+
+  test("the FX difference uses the whole credit even when it reduces unpaid principal", () => {
+    const rows = [
+      purchase,
+      ...cardPayment(80, "EUR"),
+      {
+        ...credit,
+        snapshot: {
+          baseCurrency: "GBP",
+          baseAmountMinor: 28,
+          fxRate: "0.7",
+          fxRateDate: february.from,
+        },
+      },
+    ];
+    const report = projectSankeyReport(query(rows, { ...facts, period: february }));
+    expect(report.summary).toMatchObject({ refundsMinor: 15, refundFxDeltaMinor: -2 });
+    checkGraph(report);
+  });
+
+  test("a missing credit snapshot leaves a gap without a fabricated FX difference", () => {
+    const rows = [...paid, { ...credit, snapshot: ABSENT_FX_SNAPSHOT }];
+    const report = projectSankeyReport(query(rows, { ...facts, period: february }));
+    expect(report.coverage).toMatchObject({
+      status: "not_available",
+      reasons: ["missing_rate"],
+      omittedRows: 1,
+    });
+    expect(report.summary).toBeNull();
+    const both = projectSankeyReport(
+      query(rows, { ...facts, period: { ...january, to: february.to } }),
+    );
+    expect(both.coverage.status).toBe("partial");
+    expect(both.summary).toMatchObject({ spendMinor: 75, refundFxDeltaMinor: 0 });
+    checkGraph(both);
+  });
+});
+
 test("C1 the unpaid half of a foreign purchase leaves no rounding residue", () => {
   const fx = { baseCurrency: "GBP", fxRate: "0.75", fxRateDate: january.from };
   const rows = [

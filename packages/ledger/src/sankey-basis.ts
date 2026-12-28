@@ -120,15 +120,18 @@ export function refundValue(
   purchase: SankeyRow,
   base: SankeyQuery["baseCurrency"],
 ) {
+  const snapshot = row.snapshot.baseCurrency === base.code ? row.snapshot.baseAmountMinor : null;
   if (row.currency !== purchase.currency)
-    return row.snapshot.baseCurrency === base.code ? row.snapshot.baseAmountMinor : null;
+    return snapshot === null ? null : { value: snapshot, fxDelta: 0n };
   if (purchase.snapshot.baseCurrency !== base.code) return null;
-  return snapshotAtPurchaseRate({
+  const value = snapshotAtPurchaseRate({
     amountMinor: row.amountMinor,
     currency: { code: row.currency, exponent: row.exponent },
     base,
     purchase: { ...purchase.snapshot, currency: purchase.currency },
   }).baseAmountMinor;
+  if (value === null) return null;
+  return { value, fxDelta: snapshot === null ? null : BigInt(snapshot) - BigInt(value) };
 }
 
 export function refundSplits(remaining: SplitAmount[], amount: number) {
@@ -273,10 +276,12 @@ export function cashShares(
     if (out.effectiveDate >= query.period.from) gaps.add(out.id);
     else lastGapByCard.set(incoming.accountId, out.effectiveDate);
   }
+  let refundFxDelta = 0n;
+  const missingRates: SankeyRow[] = [];
   const shares: {
     row: SankeyRow;
     paymentId: string;
-    settled: { value: number; parts: SplitAmount[] | null } | null;
+    settled: { value: number; parts: SplitAmount[] | null };
   }[] = [];
   const balances = new Map<string, ReturnType<typeof cardBalance>>();
   function balanceFor(row: SankeyRow) {
@@ -287,10 +292,19 @@ export function cashShares(
     }
     return balance;
   }
-  function settle(row: SankeyRow, amount: number, paymentId: string, date: string) {
+  function settle(row: SankeyRow, amount: number, source: SankeyRow) {
     const settled = balanceFor(row).settle(amount);
-    if (date >= query.period.from && settled !== undefined)
-      shares.push({ row, paymentId, settled });
+    if (source.effectiveDate < query.period.from) return;
+    if (isCardRefund(source)) {
+      const refund = refundValue(source, row, query.baseCurrency);
+      if (!refund || refund.fxDelta === null) {
+        missingRates.push(refund ? source : row);
+        return;
+      }
+      refundFxDelta += refund.fxDelta;
+    }
+    if (settled === null) missingRates.push(row);
+    else if (settled) shares.push({ row, paymentId: source.id, settled });
   }
   for (const event of events) {
     if (event.date > query.period.to) break;
@@ -310,7 +324,7 @@ export function cashShares(
         purchase.currency !== credit.currency
       )
         throw new RangeError("invalid credited purchase");
-      settle(purchase, -credit.amountMinor, credit.id, event.date);
+      settle(purchase, -credit.amountMinor, credit);
       continue;
     }
     const { pair } = event;
@@ -332,8 +346,8 @@ export function cashShares(
     const parts = allocate(Math.min(safe(balance), payment), weights);
     for (const [i, row] of purchases.entries()) {
       const amount = parts[i];
-      if (amount) settle(row, amount, out.id, out.effectiveDate);
+      if (amount) settle(row, amount, out);
     }
   }
-  return { gaps, shares };
+  return { gaps, shares, missingRates, refundFxDelta };
 }
