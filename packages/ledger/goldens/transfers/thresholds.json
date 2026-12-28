@@ -1,0 +1,18 @@
+{
+  "windows": {
+    "same_institution": 1,
+    "domestic": 3,
+    "cross_currency_or_international": 7
+  },
+  "floorsMinor": {
+    "GBP": 100,
+    "EUR": 100,
+    "USD": 100,
+    "CAD": 100,
+    "JPY": 100
+  },
+  "fxTolerancePercent": 3,
+  "autoLink": 0.9,
+  "minPrecision": 0.95,
+  "minRecall": 0.95
+}

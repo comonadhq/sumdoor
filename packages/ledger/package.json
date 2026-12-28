@@ -7,9 +7,11 @@
     "./accounts": "./src/accounts.ts",
     "./balances": "./src/balances.ts",
     "./balances-fixtures": "./src/balances-fixtures.ts",
+    "./candidates": "./src/candidates.ts",
     "./fingerprint": "./src/fingerprint.ts",
     "./fx": "./src/fx/index.ts",
-    "./money": "./src/money/index.ts"
+    "./money": "./src/money/index.ts",
+    "./transfers": "./src/transfers.ts"
   },
   "scripts": {
     "typecheck": "bun check",
@@ -18,6 +20,7 @@
   },
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
-    "@types/bun": "catalog:"
+    "@types/bun": "catalog:",
+    "zod": "catalog:"
   }
 }

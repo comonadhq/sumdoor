@@ -95,6 +95,9 @@ It does not prove the truth of those external checks or the complete ADR status 
 For T42 (#392), `formal/s0-t42-inbox-address-reservation/Reservation.tla` and `formal/s0-t42-inbox-address-reservation/Reservation.cfg` check `Exclusive`, `Permanent`, `Atomic`, `Bounded` and `PrivateEvents`.
 `formal/s0-t42-inbox-address-reservation/spec-drift.json` links the controls.
 
+For P8 (#170), `formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla` and `formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg` test `Admissible`, `UniqueBest`, `BoundedCost` and `DuplicateScope`.
+The control list is in `formal/s0-p8-transfer-dedup-goldens/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -715,6 +718,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares each list in order. The function defines no custom composition, functor or monad.
 > The typed witness in `packages/db/src/queries/transactions-merchants.test.ts` locks each part of both evidence groups.
 
+> **P8 Transfer and duplicate candidates (#170), 2026-12-28**
+> `scoreTransferCandidates` maps a set of `TransferPair` values to ordered `TransferVerdict` values.
+> `packages/ledger/src/transfers.test.ts` compares the complete results after reversal.
+> The function defines no custom composition, functor or monad.
+
 > **B18/S4 Merchant logos (#433), 2026-12-28**
 > In `apps/api/src/services/enrichment/logos.ts`, `privateLogoPath` maps a Space ID and Merchant ID to one Vault path.
 > Equal ID pairs give the same path. The helper defines no custom composition, functor or monad.
@@ -1210,6 +1218,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Match` represents `modelNames`. `Commit` represents `planTransactionUpdateColumns`, `applyMerchantProposals` and `commitPage`.
 > `formal/b18-s3-enrichment-job/Enrichment.tla` and `formal/b18-s3-enrichment-job/Enrichment.cfg` check `MatchedById`, `Protected`, `Scoped`, `Complete` and `SingleAudit`.
 > `formal/b18-s3-enrichment-job/spec-drift.json` links the tests. The mutation accepts a repeated answer and violates `MatchedById`.
+
+> **P8 Transfer and duplicate candidates (#170), 2026-12-28**
+> `Rank` represents `scoreTransferCandidates`. `Convert` represents `deriveFxSpreadMinor` after conversion at the outflow date.
+> `Review` represents `scoreDuplicateCandidate`. The mutation permits a tie and violates `UniqueBest`.
+> See `formal/s0-p8-transfer-dedup-goldens/contract.md` for the criteria.
 
 > **B18/S4 Merchant logos (#433), 2026-12-28**
 > `Sign` and `Resolve` represent `resolveLogos`. `Render` and `Fail` represent `LogoImg`.

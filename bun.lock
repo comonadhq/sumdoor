@@ -277,6 +277,7 @@
       "devDependencies": {
         "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
+        "zod": "catalog:",
       },
     },
     "packages/llm": {
@@ -290,6 +291,19 @@
       "devDependencies": {
         "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
+      },
+    },
+    "packages/matching": {
+      "name": "@sumdoor/matching",
+      "version": "0.0.0",
+      "dependencies": {
+        "@sumdoor/ledger": "workspace:*",
+      },
+      "devDependencies": {
+        "@sumdoor/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxc-parser": "catalog:",
+        "zod": "catalog:",
       },
     },
     "packages/mcp": {
@@ -1118,6 +1132,8 @@
     "@sumdoor/ledger": ["@sumdoor/ledger@workspace:packages/ledger"],
 
     "@sumdoor/llm": ["@sumdoor/llm@workspace:packages/llm"],
+
+    "@sumdoor/matching": ["@sumdoor/matching@workspace:packages/matching"],
 
     "@sumdoor/mcp": ["@sumdoor/mcp@workspace:packages/mcp"],
 

@@ -356,6 +356,16 @@ function addNonImportAffectedTests(
   ) {
     selected.add(MUTATION_GATE);
   }
+  const isImportHistory =
+    changedFile.startsWith("packages/import/goldens/") && changedFile.endsWith(".rows.json");
+  for (const [prefix, suite] of [
+    ["packages/ledger/goldens/", "packages/ledger/src/transfers.test.ts"],
+    ["packages/matching/goldens/", "packages/matching/src/dedup.test.ts"],
+  ] as const) {
+    if ((isImportHistory || changedFile.startsWith(prefix)) && allTestSet.has(suite)) {
+      selected.add(suite);
+    }
+  }
   if (changedFile.startsWith("tooling/auth/fixtures/")) {
     if (allTestSet.has("tooling/auth/push-hosted-auth.test.ts")) {
       selected.add("tooling/auth/push-hosted-auth.test.ts");
@@ -464,14 +474,11 @@ function addInvariantTests(
       selected.add("packages/ui/src/styles/classes.test.ts");
     }
   }
-  if (changedFiles.some((file) => file.startsWith("packages/categories/src/"))) {
-    if (allTestSet.has("packages/categories/src/purity.test.ts")) {
-      selected.add("packages/categories/src/purity.test.ts");
-    }
-  }
-  if (changedFiles.some((file) => file.startsWith("packages/llm/src/"))) {
-    if (allTestSet.has("packages/llm/src/purity.test.ts")) {
-      selected.add("packages/llm/src/purity.test.ts");
+  for (const name of ["categories", "llm", "matching"]) {
+    const src = `packages/${name}/src/`;
+    const purity = `${src}purity.test.ts`;
+    if (allTestSet.has(purity) && changedFiles.some((file) => file.startsWith(src))) {
+      selected.add(purity);
     }
   }
   if (changedFiles.some((file) => file.startsWith("apps/jobs/src/tasks/"))) {
