@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 
+import * as Sentry from "@sentry/bun";
 import type { Database } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 
@@ -80,6 +81,32 @@ async function audits() {
 
 const unsubscribe = "List-Unsubscribe=One-Click";
 const undo = "action=undo";
+
+test("one click and Undo are inert after Space erasure", async () => {
+  const token = signSubscription(secret, space, ["export_completed"]);
+  const request = route();
+  const maintenance = openDatabase(loginAs("postgres", "postgres"));
+  try {
+    const removed = await maintenance.execute(
+      sql`delete from public.spaces where id=${space} returning id`,
+    );
+    expect(removed).toHaveLength(1);
+  } finally {
+    await maintenance.$client.end();
+  }
+  const baseline = await settings();
+  const capture = spyOn(Sentry, "captureException").mockImplementation(() => "event-id");
+  try {
+    const disable = await request(token, unsubscribe);
+    const restore = await request(token, undo);
+    expect([disable.status, restore.status]).toEqual([200, 200]);
+    expect(capture).not.toHaveBeenCalled();
+    expect(await settings()).toEqual(baseline);
+    expect(await audits()).toEqual([]);
+  } finally {
+    capture.mockRestore();
+  }
+});
 
 test("[control:B16B-UNDO] GET is inert, one click and Undo affect only the signed email cell and audit each change once", async () => {
   const token = signSubscription(secret, space, ["export_completed"]);

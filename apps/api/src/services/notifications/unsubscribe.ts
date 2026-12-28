@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Transaction } from "../../trpc/context";
+import { lockSpaceForNotificationChange } from "../access/read-contracts";
 import { emit } from "./events";
 
 const payloadSchema = z.strictObject({
@@ -63,6 +64,7 @@ export async function applyEmailAction(
   { spaceId, types }: Subscription,
   action: EmailAction,
 ) {
+  if (!(await lockSpaceForNotificationChange(db, spaceId))) return;
   const correlationId = crypto.randomUUID();
   const channel = "email";
   for (const type of types) {
