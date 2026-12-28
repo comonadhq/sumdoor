@@ -43,12 +43,12 @@ export async function renderNoticeEmail(input: NoticeEmailInput, messages?: Mess
   const html = await render(
     <Layout preview={preview}>
       <h1>{t("notifications.email.heading")}</h1>
-      {input.notices.map((notice) => {
+      {input.notices.map((notice, index) => {
         const row = requireDefinition(notice.type);
         if (row.class !== kind) throw new Error("Mixed email classes");
         const url = new URL(actionPath(notice), input.appUrl).href;
         return (
-          <section key={url}>
+          <section key={`${notice.type}:${notice.jobId ?? index}`}>
             <h2>{t(row.copyKey.title, params)}</h2>
             <p>{t(row.copyKey.body, params)}</p>
             <p>
