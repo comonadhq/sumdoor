@@ -9,7 +9,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 
-select plan(5);
+select plan(6);
 
 create function pg_temp.purpose_gaps() returns setof text language sql as $$
   select n.nspname || '.' || c.relname || '.' || a.attname
@@ -32,6 +32,11 @@ select cmp_ok(
      and not c.relispartition),
   '>=', 100, 'the walk covers the B02 tables: at least 100 columns'
 );
+
+select is((select count(*) from pg_attribute
+  where attrelid in ('public.notification_settings'::regclass, 'public.notification_deliveries'::regclass)
+    and attnum > 0 and not attisdropped and col_description(attrelid, attnum) is not null),
+  20::bigint, 'all four settings and sixteen delivery columns have a purpose');
 
 -- Planted controls.
 create table public.purpose_probe (id integer primary key, note text);

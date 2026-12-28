@@ -1003,6 +1003,114 @@ export type Database = {
           },
         ]
       }
+      notification_deliveries: {
+        Row: {
+          activity_id: string | null
+          attempts: number
+          channel: string
+          combine_key: string | null
+          combined_into_id: string | null
+          created_at: string
+          detail: string
+          finished_at: string | null
+          first_attempt_at: string | null
+          id: string
+          provider_message_id: string | null
+          reason: string | null
+          scheduled_for: string
+          sent_at: string | null
+          space_id: string
+          status: string
+        }
+        Insert: {
+          activity_id?: string | null
+          attempts?: number
+          channel: string
+          combine_key?: string | null
+          combined_into_id?: string | null
+          created_at?: string
+          detail?: string
+          finished_at?: string | null
+          first_attempt_at?: string | null
+          id?: string
+          provider_message_id?: string | null
+          reason?: string | null
+          scheduled_for?: string
+          sent_at?: string | null
+          space_id: string
+          status: string
+        }
+        Update: {
+          activity_id?: string | null
+          attempts?: number
+          channel?: string
+          combine_key?: string | null
+          combined_into_id?: string | null
+          created_at?: string
+          detail?: string
+          finished_at?: string | null
+          first_attempt_at?: string | null
+          id?: string
+          provider_message_id?: string | null
+          reason?: string | null
+          scheduled_for?: string
+          sent_at?: string | null
+          space_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_deliveries_space_id_activity_id_fkey"
+            columns: ["space_id", "activity_id"]
+            isOneToOne: false
+            referencedRelation: "activities"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "notification_deliveries_space_id_channel_combined_into_id_fkey"
+            columns: ["space_id", "channel", "combined_into_id"]
+            isOneToOne: false
+            referencedRelation: "notification_deliveries"
+            referencedColumns: ["space_id", "channel", "id"]
+          },
+          {
+            foreignKeyName: "notification_deliveries_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_settings: {
+        Row: {
+          channel: string
+          enabled: boolean
+          space_id: string
+          type: string
+        }
+        Insert: {
+          channel: string
+          enabled: boolean
+          space_id: string
+          type: string
+        }
+        Update: {
+          channel?: string
+          enabled?: boolean
+          space_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_settings_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       space_merchant_overrides: {
         Row: {
           created_at: string

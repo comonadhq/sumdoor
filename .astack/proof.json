@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B11/S4 — Undo and restore an Import batch (#338)",
-  "base": "e54e4ce676903a6c89ece5a247cddba7ee5282ab",
+  "base": "13993ad6353a33b99a653b413a56c5c60d353f83",
   "scope": [
     {
       "path": ".astack/proof.json",

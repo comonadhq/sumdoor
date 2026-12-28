@@ -21,6 +21,8 @@ import type {
   merchantAliases,
   merchants,
   merchantSubmissions,
+  notificationDeliveries,
+  notificationSettings,
   oauthClientsInPrivate,
   oauthCodesInPrivate,
   platformAdminInPrivate,
@@ -68,6 +70,9 @@ import {
   type CostBasisMethod,
   type CREDENTIAL_PROVIDERS,
   type CredentialProvider,
+  type DeliveryDetail,
+  type DeliveryReason,
+  type DeliveryStatus,
   type EXPORT_DELIMITERS,
   type EXPORT_KINDS,
   type ExportDelimiter,
@@ -106,6 +111,7 @@ import {
   type MerchantStatus,
   type MerchantSubmissionKind,
   type MerchantSubmissionStatus,
+  type NotificationChannel,
   type OAUTH_CODE_CHALLENGE_METHODS,
   type OAUTH_REGISTRATION_KINDS,
   type OAuthCodeChallengeMethod,
@@ -608,6 +614,37 @@ type ActivityStatuses = "unread" | "read";
 type CategoryMappingProviders =
   "plaid_pfc_v2" | "saltedge_v6" | "mcc" | "ofx" | "monarch" | "lunchmoney" | "ynab";
 
+type ActivityTypesByLane = [
+  Held<
+    Equal<
+      typeof LANE_B_ACTIVITY_TYPES,
+      readonly [
+        "category_created",
+        "category_updated",
+        "category_deleted",
+        "import_created",
+        "import_requested",
+        "import_completed",
+        "import_undone",
+        "import_restored",
+      ]
+    >
+  >,
+  Held<
+    Equal<
+      typeof LANE_C_ACTIVITY_TYPES,
+      readonly [
+        "base_currency_recomputed",
+        "export_requested",
+        "export_completed",
+        "transactions_enriched",
+        "merchant_submitted",
+        "merchant_assigned",
+      ]
+    >
+  >,
+];
+
 /**
  * The types, checked when this file is compiled (`bun run typecheck`) and not when it runs. A tuple,
  * a union or a derived column that widened to `string` — the `const` dropped from
@@ -722,34 +759,7 @@ type Static = [
   Held<Equal<typeof IMPORT_BATCH_SOURCES, readonly ["csv", "ofx", "qif", "preset"]>>,
   Held<Equal<typeof IMPORT_BATCH_SIGNAGES, readonly ["outflow_negative", "outflow_positive"]>>,
   Held<Equal<typeof IMPORT_BATCH_STATUSES, readonly ["pending", "running", "completed", "failed"]>>,
-  Held<
-    Equal<
-      typeof LANE_B_ACTIVITY_TYPES,
-      readonly [
-        "category_created",
-        "category_updated",
-        "category_deleted",
-        "import_created",
-        "import_requested",
-        "import_completed",
-        "import_undone",
-        "import_restored",
-      ]
-    >
-  >,
-  Held<
-    Equal<
-      typeof LANE_C_ACTIVITY_TYPES,
-      readonly [
-        "base_currency_recomputed",
-        "export_requested",
-        "export_completed",
-        "transactions_enriched",
-        "merchant_submitted",
-        "merchant_assigned",
-      ]
-    >
-  >,
+  ActivityTypesByLane,
   Held<Equal<typeof ACTIVITY_BANDS, readonly ["notify", "audit"]>>,
   Held<Equal<typeof ACTIVITY_ACTOR_KINDS, readonly ["user", "agent", "platform", "system"]>>,
   Held<
@@ -931,6 +941,11 @@ type Static = [
   Held<
     Equal<(typeof importPresets.$inferSelect)["decimalSeparator"], ImportPresetDecimalSeparator>
   >,
+  Held<Equal<(typeof notificationSettings.$inferSelect)["channel"], NotificationChannel>>,
+  Held<Equal<(typeof notificationDeliveries.$inferSelect)["channel"], NotificationChannel>>,
+  Held<Equal<(typeof notificationDeliveries.$inferSelect)["status"], DeliveryStatus>>,
+  Held<Equal<(typeof notificationDeliveries.$inferSelect)["reason"], DeliveryReason | null>>,
+  Held<Equal<(typeof notificationDeliveries.$inferSelect)["detail"], DeliveryDetail>>,
   Held<Equal<(typeof importPresets.$inferSelect)["target"], ImportPresetTarget>>,
   Held<Equal<(typeof activities.$inferSelect)["band"], ActivityBands>>,
   Held<Equal<(typeof activities.$inferSelect)["actorKind"], ActivityActorKinds>>,
@@ -953,9 +968,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 148;
+    const held: Static["length"] = 152;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([148, [false, false]]);
+    expect([held, widened]).toEqual([152, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -996,6 +1011,11 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.merchant_submissions.status",
       "public.merchants.logo_source",
       "public.merchants.status",
+      "public.notification_deliveries.channel",
+      "public.notification_deliveries.detail",
+      "public.notification_deliveries.reason",
+      "public.notification_deliveries.status",
+      "public.notification_settings.channel",
       "public.spaces.plan",
       "public.tax_rules.kind",
       "public.transaction_splits.flow_type",

@@ -1,5 +1,6 @@
 import { currencies, type Database, spaces, users } from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
+import { notificationPreferences } from "@sumdoor/notifications/policy";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -81,6 +82,17 @@ export async function spaceOwnerId(db: Db, spaceId: string): Promise<string | nu
     .where(eq(spaces.id, spaceId))
     .limit(1);
   return space?.ownerId ?? null;
+}
+
+export async function readNotificationPreferences(db: Db, spaceId: string) {
+  const [row] = await db
+    .select({
+      preferences: sql<unknown>`coalesce(nullif(${spaces.settings} -> 'notifications', 'null'::jsonb), '{}'::jsonb)`,
+    })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId));
+  if (row === undefined) return null;
+  return notificationPreferences.parse(row.preferences);
 }
 
 export async function storedBaseCurrencyCode(

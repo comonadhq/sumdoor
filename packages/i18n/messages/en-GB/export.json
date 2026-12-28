@@ -16,6 +16,15 @@
   "filterDetail": "The ZIP file will include all transactions that match your filters, with CSV and JSON files and any attachments.",
   "loadError": "We couldn’t check the status of your export.",
   "nothing": "No transactions match these filters. Change the filters and try again.",
+  "notice": {
+    "completed": {
+      "action": "Open export",
+      "body": "Open Sumdoor to download your export.",
+      "preview": "Open Sumdoor to download your export.",
+      "subject": "Your export is ready",
+      "title": "Your export is ready"
+    }
+  },
   "pending": "Queued",
   "pendingDetail": "Your export is in the queue. You can close this panel while you wait.",
   "restart": "Start a new export",

@@ -60,7 +60,8 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `attachments` | `space_life`, delete with `objects` = `path` · export | B07/S3 |
 | `activity_undo_receipts` | `space_life` · export; erased with the source Activity when the Space leaves | B09/S6 |
 | `activities` | notify band: P90D from `created_at`, delete; audit band: `space_life` · export | B07/S3 |
-| `notification_deliveries` | P90D after a terminal status, delete · no export | B16/S9 |
+| `notification_settings` | `space_life`, delete · export | B16b/S1 |
+| `notification_deliveries` | P90D from `finished_at` for combined, sent, skipped or failed deliveries, delete · no export. Expiry of the Activity clears only `activity_id`. | B16b/S1 |
 | `push_devices` | delete once `revoked_at` is set (unsubscribe or expiry) · no export | B29/S7 |
 | `insights` | P24M from `created_at`, delete · export | B29/S6 |
 | `provider_webhooks` | processed: P30D from `processed_at`; unprocessed: P90D from `received_at`; delete · no export (B13/S4 lands P90D from `received_at`; B17/S1 refines) | B13/S4, B17/S1 |

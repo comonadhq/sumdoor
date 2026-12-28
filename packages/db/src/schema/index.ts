@@ -14,6 +14,8 @@ export * from "./markets";
 export * from "./merchant_aliases";
 export * from "./merchant_submissions";
 export * from "./merchants";
+export * from "./notification_deliveries";
+export * from "./notification_settings";
 export * from "./private";
 export * from "./space_merchant_overrides";
 export * from "./spaces";

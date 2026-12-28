@@ -1551,6 +1551,8 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["wallets", "Ledger"],
   ["activities", "Notifications & Audit"],
   ["activityUndoReceipts", "Notifications & Audit"],
+  ["notificationSettings", "Notifications & Audit"],
+  ["notificationDeliveries", "Notifications & Audit"],
   ["accountKindLabels", "Platform"],
   ["accountWrappers", "Platform"],
   ["countries", "Platform"],
@@ -2564,6 +2566,10 @@ export const q = (db: Db) => db.insert(map).values([]);`,
     expect(readFileSync(CONTEXT_MAP, "utf8")).toMatch(
       /\| `pure-packages-have-no-io` \|[^\n]*active for [^;\n]*`packages\/matching` · P8/,
     );
+  });
+
+  test("[control:B16b-PURE] pure-packages-have-no-io covers packages/notifications", () => {
+    expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/notifications/src"))).toEqual([]);
   });
 
   test("[control:B18-PURE] pure-packages-have-no-io covers packages/merchants", () => {

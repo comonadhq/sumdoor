@@ -1,0 +1,24 @@
+{
+  "name": "@sumdoor/notifications",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./registry": "./src/registry.ts",
+    "./policy": "./src/policy.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@sumdoor/tsconfig": "workspace:*",
+    "@types/bun": "catalog:"
+  },
+  "dependencies": {
+    "@sumdoor/i18n": "workspace:*",
+    "@sumdoor/permissions": "workspace:*",
+    "zod": "catalog:"
+  }
+}
