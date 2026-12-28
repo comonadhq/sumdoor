@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B16b/S2 email channel and core notices (#659)",
-  "base": "f05d0ace8d1d16cf333de45a5e9c5d56f0d47f32",
+  "base": "6f1f77e974bb5728c9a16bc6d4db2d0340c58238",
   "scope": [
     {
       "path": ".astack/proof.json",
