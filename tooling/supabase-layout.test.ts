@@ -344,6 +344,7 @@ function checkMirrored(root: string, problems: string[]): void {
 // declared in another order, and check 1 gives no statement for any of them.
 // Every schema file that holds a statement is claimed by such a header (B02's session log,
 // S2 → S3), so a migration that loses its header reds instead of leaving its schema file unchecked.
+const IMPORT_START_MIGRATION = "20261228142000_import_started_at.sql";
 const INBOX_MIGRATION = "20261228130000_inbox_address_reservations.sql";
 const RENAME_MIGRATION = "20261201000000_rename_to_sumdoor.sql";
 const COMMENT_TARGET = /^(comment on (?:schema|table|column|function) [^\s]+)\s+is\s+/i;
@@ -459,6 +460,12 @@ function checkHandWritten(root: string, problems: string[]): void {
   const statements = (path: string): string[] =>
     sqlStatements(readFileSync(path, "utf8")).map((statement) => statement.replace(/\s+/g, " "));
   const overlay = renameMigrationOverlay(dir, statements);
+  const importStart = join(dir, IMPORT_START_MIGRATION);
+  const columnGrants =
+    existsSync(importStart) &&
+    statements(importStart).includes(
+      "revoke insert, update on table public.import_batches from authenticated",
+    );
   const inboxPath = join(dir, INBOX_MIGRATION);
   const inbox = inboxAmendments(existsSync(inboxPath) ? statements(inboxPath) : [], problems);
   const claimed = new Set<string>();
@@ -487,6 +494,16 @@ function checkHandWritten(root: string, problems: string[]): void {
         : statements(join(dir, name)).flatMap((stmt) => {
             const current =
               name < RENAME_MIGRATION ? projectPreRenameStatement(stmt, overlay) : stmt;
+            if (
+              columnGrants &&
+              name === "20261129000100_import_batches.sql" &&
+              current ===
+                "grant select, insert, update on table public.import_batches to authenticated, sumdoor_service, sumdoor_jobs"
+            )
+              return [
+                "grant select on table public.import_batches to authenticated",
+                "grant select, insert, update on table public.import_batches to sumdoor_service, sumdoor_jobs",
+              ];
             if (name < INBOX_MIGRATION && SPACE_SERVICE_UPDATE.test(current))
               return inbox.spaceUpdates;
             for (const [target, replacement] of inbox.replacements) {
@@ -598,6 +615,23 @@ describe("supabase layout", () => {
   });
 
   const reds: [string, string, (source: string) => string, string][] = [
+    [
+      "[control:B11-LAYOUT] the caller keeps table writes after the import start column arrives",
+      `supabase/migrations/${IMPORT_START_MIGRATION}`,
+      (s) =>
+        s.replace("revoke insert, update on table public.import_batches from authenticated;", ""),
+      "20261129000100_import_batches.sql: statement",
+    ],
+    [
+      "the import schema restores table writes for the caller",
+      "supabase/schemas/18_import_batches.sql",
+      (s) =>
+        s.replace(
+          "grant select on table public.import_batches",
+          "grant select, update on table public.import_batches",
+        ),
+      "20261129000100_import_batches.sql: statement",
+    ],
     [
       "[control:T42-LAYOUT] creation trigger differs from its replacement",
       `supabase/migrations/${INBOX_MIGRATION}`,

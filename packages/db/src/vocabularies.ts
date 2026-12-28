@@ -299,6 +299,9 @@ export const LANE_B_ACTIVITY_TYPES = [
   "category_created",
   "category_updated",
   "category_deleted",
+  "import_created",
+  "import_requested",
+  "import_completed",
 ] as const;
 export type LaneBActivityType = (typeof LANE_B_ACTIVITY_TYPES)[number];
 

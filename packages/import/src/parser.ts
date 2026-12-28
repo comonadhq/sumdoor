@@ -9,6 +9,7 @@ import {
   type Currencies,
   type DateFormat,
   type DecimalSeparator,
+  definedMapping,
   type Signage,
   signages,
 } from "./mapping";
@@ -184,10 +185,7 @@ export function parseImport(file: CsvFile, options: Options) {
     decimal_separator: options.mapping?.decimal_separator ?? preset?.decimalSeparator,
   });
   if (!parsed.success) return { kind: "refused", reason: "invalid_mapping" } as const;
-  const mapping = parsed.data;
-  if (mapping.preset === undefined) delete mapping.preset;
-  if (mapping.date_format === undefined) delete mapping.date_format;
-  if (mapping.decimal_separator === undefined) delete mapping.decimal_separator;
+  const mapping = definedMapping(parsed.data);
   const indices = new Map(file.header.map((name, index) => [name.trim(), index]));
   const candidates: Candidate[] = [];
   const omitted: { line: number; reason: CurrencyReason }[] = [];

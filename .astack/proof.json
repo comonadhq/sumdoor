@@ -1,217 +1,393 @@
 {
   "version": 1,
-  "change": "B18/S4 Merchant logos respect takedowns, Space ownership and upload bounds (#433)",
-  "base": "e252f8fd487baee372e52b3c9fb79f1bc464ac25",
+  "change": "B11/S3 CSV import pipeline (#336)",
+  "base": "c241edf77d47c5f1a487abaa6dcb07e3a139d2af",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
-    },
-    {
-      "path": "NOTICE.md",
-      "obligation": "B18-UPLOAD",
-      "modelRefs": ["Bounded"]
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
       "path": "apps/api/package.json",
-      "obligation": "B18-UPLOAD",
-      "modelRefs": ["Bounded"]
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/logo-upload-hygiene.test.ts",
-      "obligation": "B18-UPLOAD",
-      "modelRefs": ["Bounded"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts",
-      "obligation": "B18-PRIVATE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly"]
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "apps/api/src/services/enrichment/env.ts",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
     },
     {
-      "path": "apps/api/src/services/enrichment/logo-upload.ts",
-      "obligation": "B18-UPLOAD",
-      "modelRefs": ["Bounded"]
+      "path": "apps/api/src/instrument.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "apps/api/src/services/enrichment/logos.ts",
-      "obligation": "B18-PRIVATE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly"]
+      "path": "apps/api/src/logger.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "apps/api/src/services/ledger/attachment-file.ts",
-      "obligation": "B18-UPLOAD",
-      "modelRefs": ["Bounded"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "apps/api/src/utils/image-file.ts",
-      "obligation": "B18-UPLOAD",
-      "modelRefs": ["Bounded"]
+      "path": "apps/api/src/mcp/limits.test.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "apps/dashboard/e2e/design-gallery.spec.ts",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "apps/api/src/mcp/limits.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/design-system__dark__1440.png",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/design-system__dark__390.png",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "apps/api/src/rest/routers/mcp.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/design-system__light__1440.png",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "apps/api/src/services/enrichment/__tests__/events.test.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/design-system__light__390.png",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "apps/api/src/services/jobs/dispatcher-of.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/logo-fixtures.ts",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "B18-UPLOAD",
-      "modelRefs": ["Bounded"]
+      "path": "apps/api/src/services/ledger/__tests__/import-context.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-doors.test.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-job.test.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-mapping.test.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-storage.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-contract.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-mapping.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-storage.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/job-status.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/imports.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/ledger/import-csv.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/ledger/import-csv.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
       "path": "docs/DEPLOYMENT.md",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
-      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+      "path": "docs/product/blocks/B11.md",
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
-      "path": "docs/product/blocks/B18.md",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s4-logos-and-uploads.md",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+      "path": "docs/product/pending/alex-b11-s3-import-pipeline.md",
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
-      "path": "formal/b18-s4-logos-and-uploads/LogoPolicy.cfg",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+      "path": "formal/b11-s3-import-pipeline/Import.cfg",
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
-      "path": "formal/b18-s4-logos-and-uploads/LogoPolicy.tla",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+      "path": "formal/b11-s3-import-pipeline/Import.tla",
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
-      "path": "formal/b18-s4-logos-and-uploads/contract.md",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+      "path": "formal/b11-s3-import-pipeline/contract.md",
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
-      "path": "formal/b18-s4-logos-and-uploads/spec-drift.json",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+      "path": "formal/b11-s3-import-pipeline/spec-drift.json",
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/ui/c.json",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "packages/cli/src/cli.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "packages/merchants/src/governance.ts",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["BrowserOnly", "Bounded"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "packages/merchants/src/index.ts",
-      "obligation": "B18-SOURCE",
-      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
-      "path": "packages/ui/package.json",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "packages/db/src/queries/import-batches.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
-      "path": "packages/ui/src/components/logo-img.test.tsx",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "packages/db/src/queries/imports.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
-      "path": "packages/ui/src/components/logo-img.tsx",
-      "obligation": "B18-DISPLAY",
-      "modelRefs": ["Takedown", "BrowserOnly"]
+      "path": "packages/db/src/queries/imports.ts",
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
-      "path": "tooling/licenses.test.ts",
-      "obligation": "B18-UPLOAD",
-      "modelRefs": ["Bounded"]
+      "path": "packages/db/src/queries/transactions.insert.test.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
+    },
+    {
+      "path": "packages/db/src/schema/import_batches.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
+    },
+    {
+      "path": "packages/import/src/csv.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/import/src/csv.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/import/src/index.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/import/src/mapping.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "packages/import/src/parser.test.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "packages/import/src/parser.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228142000_import_started_at.sql",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/18_import_batches.sql",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/19_import_started_at.sql",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/b.sql",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/import_batches.test.sql",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/import_started_at.test.sql",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     }
   ],
   "domain": {
-    "context": "Enrichment — merchants, names, categories, rules",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/enrichment/logos.ts",
-      "symbol": "resolveLogos"
+      "path": "packages/import/src/csv.ts",
+      "symbol": "replayCsv"
     },
-    "terms": ["Merchant", "Space", "Transaction"],
+    "terms": ["Import batch", "Transaction", "Account"],
     "invariants": [
       {
-        "name": "Takedown",
-        "modelRef": "Takedown"
+        "name": "TargetScope",
+        "modelRef": "TargetScope"
       },
       {
-        "name": "SpaceOnly",
-        "modelRef": "SpaceOnly"
+        "name": "OrderedReads",
+        "modelRef": "OrderedReads"
       },
       {
-        "name": "Ordered",
-        "modelRef": "Ordered"
+        "name": "AtomicLoad",
+        "modelRef": "AtomicLoad"
       },
       {
-        "name": "BrowserOnly",
-        "modelRef": "BrowserOnly"
-      },
-      {
-        "name": "Bounded",
-        "modelRef": "Bounded"
+        "name": "AtMostOnce",
+        "modelRef": "AtMostOnce"
       }
     ],
     "adrs": [
@@ -221,8 +397,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b18-s4-logos-and-uploads/spec-drift.json",
-      "criteria": ["B18-SOURCE", "B18-PRIVATE", "B18-DISPLAY", "B18-UPLOAD"]
+      "matrix": "formal/b11-s3-import-pipeline/spec-drift.json",
+      "criteria": ["B11-TARGET", "B11-ORDER", "B11-LOAD", "B11-ONCE"]
     }
   },
   "category": {
@@ -231,169 +407,189 @@
     },
     "objects": [
       {
-        "name": "SpaceAndMerchant",
+        "name": "BufferedCsv",
         "link": {
-          "path": "apps/api/src/services/enrichment/logos.ts",
-          "symbol": "privateLogoPath"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "replayCsv"
         }
       },
       {
-        "name": "VaultPath",
+        "name": "RecordChunks",
         "link": {
-          "path": "apps/api/src/services/enrichment/logos.ts",
-          "symbol": "privateLogoPath"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "replayCsv"
         }
       }
     ],
     "arrows": [
       {
-        "name": "privateLogoPath",
-        "from": "SpaceAndMerchant",
-        "to": "VaultPath",
+        "name": "replayCsv",
+        "from": "BufferedCsv",
+        "to": "RecordChunks",
         "link": {
-          "path": "apps/api/src/services/enrichment/logos.ts",
-          "symbol": "privateLogoPath"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "replayCsv"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same Space ID and Merchant ID give the same Vault path.",
+    "equality": "Equal bytes, format and chunk size yield the same ordered records with the same line numbers.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The path function defines no custom composition, functor or monad."
+        "reason": "CSV replay defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The path function defines no custom composition, functor or monad."
+        "reason": "CSV replay defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The path function defines no custom composition, functor or monad."
+        "reason": "CSV replay defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The path function defines no custom composition, functor or monad."
+        "reason": "CSV replay defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The path function defines no custom composition, functor or monad."
+        "reason": "CSV replay defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The path function defines no custom composition, functor or monad."
+        "reason": "CSV replay defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The path function defines no custom composition, functor or monad."
+        "reason": "CSV replay defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The path function defines no custom composition, functor or monad."
+        "reason": "CSV replay defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/import-job.test.ts"
   },
   "abstraction": {
-    "hides": "The resolver checks takedown and Space ownership before it signs distinct paths and selects each logo.",
+    "hides": "A batch owns a private file. Loading commits at most once for an Account and hash, even if workers overlap.",
     "callersKnow": [
-      "Each row carries its own Plaid source and approved Merchant.",
-      "The caller supplies the current Space ID and Storage client.",
-      "The browser alone constructs the hotlink. An image error shows initials."
+      "Supply the mapping, file bytes and one choice per currency.",
+      "Confirm a pending batch and read its state through preview."
     ],
-    "deletionTest": "Each caller would repeat the path check and could sign a private path before checking takedown.",
+    "deletionTest": "Without serialization at commit, two pending batches can each pass the initial duplicate check and post twice.",
     "alternatives": [
       {
-        "name": "Sign every private path first",
-        "rejectedBecause": "Storage would issue a URL during a takedown."
+        "name": "Hold the load lock during file reads",
+        "rejectedBecause": "Waiting callbacks can exhaust the API pool needed for the next range."
       },
       {
-        "name": "Probe the hotlink on Fly",
-        "rejectedBecause": "The server would disclose the Merchant domain to a third party."
+        "name": "Commit one chunk at a time",
+        "rejectedBecause": "A failed batch would leave visible Transactions."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/logos.ts",
-          "symbol": "resolveLogos"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "create"
         },
-        "modelAction": "Sign"
+        "modelAction": "Create"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/logos.ts",
-          "symbol": "resolveLogos"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "confirm"
         },
-        "modelAction": "Resolve"
+        "modelAction": "Confirm"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/components/logo-img.tsx",
-          "symbol": "LogoImg"
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "startImport"
         },
-        "modelAction": "Render"
+        "modelAction": "Start"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/components/logo-img.tsx",
-          "symbol": "ImageSource"
+          "path": "apps/api/src/services/ledger/import-storage.ts",
+          "symbol": "readFile"
+        },
+        "modelAction": "ReadRange"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
+          "symbol": "bufferFile"
+        },
+        "modelAction": "ReadRange"
+      },
+      {
+        "concrete": {
+          "path": "packages/import/src/csv.ts",
+          "symbol": "replayCsv"
+        },
+        "modelAction": "Commit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
+          "symbol": "load"
+        },
+        "modelAction": "Commit"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "failImport"
         },
         "modelAction": "Fail"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/logo-upload.ts",
-          "symbol": "inspectLogo"
+          "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
+          "symbol": "endUnfinishedRun"
         },
-        "modelAction": "Check"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/enrichment/logo-upload.ts",
-          "symbol": "processLogoUpload"
-        },
-        "modelAction": "Convert"
+        "modelAction": "Fail"
       }
     ],
     "omitted": [
-      "The tests check batching, byte formats, orientation and the dimensions of the output.",
-      "The browser tests cover the URL and image load errors."
+      "Eligibility summarises authorization, mapping, sign, currency and file checks. Controls exercise them at the Doors.",
+      "A committed batch represents all its valid rows and its event registrations. The tests check FX, counts, balances, invalid rows and delivery.",
+      "The model treats each callback as atomic. Role tests and concurrent loads check the actual locks and rollback."
     ]
   },
   "model": {
-    "module": "formal/b18-s4-logos-and-uploads/LogoPolicy.tla",
-    "config": "formal/b18-s4-logos-and-uploads/LogoPolicy.cfg",
+    "module": "formal/b11-s3-import-pipeline/Import.tla",
+    "config": "formal/b11-s3-import-pipeline/Import.cfg",
     "dependencies": [],
     "bounds": [
-      "One row, three path cases, five switches, four upload checks and at most one failed image."
+      "Two batches for one Account and file hash. Each needs two ranges before one atomic commit."
     ],
     "fairness": [],
-    "invariants": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"],
+    "invariants": ["TypeOK", "TargetScope", "OrderedReads", "AtomicLoad", "AtMostOnce"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b18-s4-logos-and-uploads/LogoPolicy.tla",
-    "action": "Sign",
-    "original": "  /\\ requested' = (~down /\\ path = \"own\")",
-    "replacement": "  /\\ requested' = (path = \"own\")",
-    "defect": "Storage signs the private path during a takedown.",
+    "file": "formal/b11-s3-import-pipeline/Import.tla",
+    "action": "Commit",
+    "original": "  /\\ posted = {}",
+    "replacement": "  /\\ TRUE",
+    "defect": "A second load ignores the completed batch for the same Account and hash.",
     "expect": {
       "kind": "invariant",
-      "name": "Takedown"
+      "name": "AtMostOnce"
     }
   },
   "limits": [
-    "The model represents an eligible Plaid URL and a valid domain and client ID with separate switches.",
-    "The model checks admission to decode. Tests check the codecs and metadata removal."
+    "No liveness claim. The model omits undo, process memory, provider behavior and storage failures. Tests cover range cuts, capacity, cleanup and stale reads."
   ]
 }

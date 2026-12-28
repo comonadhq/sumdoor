@@ -226,7 +226,7 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
       env: undefined,
       headers: scrubHeaders(next.request.headers),
       query_string: undefined,
-      data: scrubSentryValue(next.request.data),
+      data: typeof next.request.data === "string" ? undefined : scrubSentryValue(next.request.data),
     };
   }
   if (next.contexts !== undefined) {

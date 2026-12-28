@@ -155,7 +155,9 @@ const LANE_A_TASK_PAYLOADS = {
 } as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1, D2) ═══════════════════════════════════════ */
-const LANE_B_TASK_PAYLOADS = {} as const;
+const LANE_B_TASK_PAYLOADS = {
+  "ledger.import_csv": z.strictObject({ importBatchId: jobUuid() }),
+} as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1, D2) ══════════════════════════════ */
 const enrichmentSource = {

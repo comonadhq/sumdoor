@@ -2,10 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { eq, getTableColumns, inArray, sql } from "drizzle-orm";
 
-import { accounts, activities, importBatches, transactions } from "../schema";
+import { accounts, activities, transactions } from "../schema";
 import { openOwnerTestDb, type OwnerTestDb } from "../test/owner";
 import { inRole, type SeededPersonas } from "../test/roles";
 import type { Db } from "./db";
+import { createImportBatch } from "./import-batches";
 import {
   insertTransactions,
   listTransactions,
@@ -150,14 +151,12 @@ describe("the one insert of Transactions", () => {
     async (role) => {
       await as(role, async ({ tx, spaceId, mine }) => {
         const importBatchId = crypto.randomUUID();
-        await tx.insert(importBatches).values({
+        await createImportBatch(tx, spaceId, {
           id: importBatchId,
-          spaceId,
           accountId: mine,
           source: "csv",
           fileSha256: FINGERPRINT,
           signage: "outflow_negative",
-          rowCount: 1,
           status: "completed",
         });
         const [kept = ""] = await insertTransactions(tx, spaceId, [{ ...STATED, accountId: mine }]);

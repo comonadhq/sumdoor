@@ -728,6 +728,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal ID pairs give the same path. The helper defines no custom composition, functor or monad.
 > The typed witness in `apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts` compares the paths that Storage signs with the expected paths.
 
+> **Note 2026-12-28, B11/S3, CSV import (#336).**
+> `replayCsv` takes file bytes, the stored format and a chunk size. It yields records in file order.
+> Equality compares each record and its line number. The function defines no custom composition, functor or monad.
+> `apps/api/src/services/ledger/__tests__/import-job.test.ts` compares the chunks with the preview.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1229,6 +1234,16 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Check` and `Convert` represent `inspectLogo` and `processLogoUpload`.
 > `formal/b18-s4-logos-and-uploads/LogoPolicy.tla` and `formal/b18-s4-logos-and-uploads/LogoPolicy.cfg` check `Takedown`, `SpaceOnly`, `Ordered`, `BrowserOnly` and `Bounded`.
 > `formal/b18-s4-logos-and-uploads/spec-drift.json` links the tests. The mutation signs a private path during a takedown.
+
+> **Note 2026-12-28, B11/S3, CSV import (#336).**
+> ADR 0010 D4 governs `formal/b11-s3-import-pipeline/contract.md`.
+> `Create` and `Confirm` represent `create` and `confirm`. `Start` represents `startImport`.
+
+> `ReadRange` represents `readFile` and `bufferFile`. `Commit` represents `replayCsv` and `load`.
+> `Fail` represents `endUnfinishedRun` and `failImport`.
+
+> `formal/b11-s3-import-pipeline/Import.tla` and `formal/b11-s3-import-pipeline/Import.cfg` check `TargetScope`, `OrderedReads`, `AtomicLoad` and `AtMostOnce`.
+> `formal/b11-s3-import-pipeline/spec-drift.json` links the tests. Removing the check at commit violates `AtMostOnce`.
 
 #### Verification
 

@@ -6,6 +6,8 @@ const REDACTED = "[REDACTED]";
 
 // Source: B04/S1 (DZ-81: no email, amount, account identifier, credential, or client IP in logs).
 export const LOG_REDACT_PATHS: readonly string[] = [
+  "file",
+  "*.file",
   "email",
   "*.email",
   "authorization",
@@ -89,7 +91,7 @@ const IPV6_PATTERN =
   /(?:\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,7}:[0-9a-f:]*(?=\s|$|[^\w:])|::(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}\b)/gi;
 
 const SENSITIVE_KEY_PATTERN =
-  /^(?:email|authorization|cookie|set-cookie|token|apikey|api_key|accesstoken|access_token|refreshtoken|refresh_token|password|secret|amount|.*_minor|.*minor|balance|iban|accountnumber|account_number|sortcode|sort_code|ip|clientip|client_ip|remoteaddress|remote_addr|fly-client-ip|x-forwarded-for|x-real-ip|x-internal-key|x-api-key)$/i;
+  /^(?:file|email|authorization|cookie|set-cookie|token|apikey|api_key|accesstoken|access_token|refreshtoken|refresh_token|password|secret|amount|.*_minor|.*minor|balance|iban|accountnumber|account_number|sortcode|sort_code|ip|clientip|client_ip|remoteaddress|remote_addr|fly-client-ip|x-forwarded-for|x-real-ip|x-internal-key|x-api-key)$/i;
 
 export function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEY_PATTERN.test(key);

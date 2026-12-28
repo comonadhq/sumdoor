@@ -5,7 +5,13 @@ import { openOwnerTestDb } from "../test/owner";
 import { inRole, openRoleTestDb } from "../test/roles";
 import { createAccount } from "./accounts";
 import { createImportBatch, getImportBatchById, updateImportBatch } from "./import-batches";
-import { listTransactionPresets, storeImportMapping } from "./imports";
+import {
+  failImport,
+  listTransactionPresets,
+  lockImport,
+  startImport,
+  storeImportMapping,
+} from "./imports";
 
 test("the query excludes trades and hands the service the unparsed JSON value", async () => {
   const helper = await openOwnerTestDb();
@@ -180,6 +186,44 @@ test("invalid mapping writes fail before SQL", async () => {
       }
     });
     expect(statements).toBe(0);
+  } finally {
+    await helper.close();
+  }
+});
+
+test("[control:B11-START] the first start alone stamps the batch and failure preserves that time", async () => {
+  const helper = await openRoleTestDb();
+  try {
+    const { owner } = await helper.seededPersonas();
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { account } = await createAccount(tx, owner.spaceId, {
+        name: "CSV start",
+        kind: "checking",
+        classification: "asset",
+        currency: "EUR",
+        manual: false,
+      });
+      const id = crypto.randomUUID();
+      await createImportBatch(tx, owner.spaceId, {
+        accountId: account.id,
+        id,
+        filePath: owner.spaceId + "/imports/" + id + ".csv",
+        source: "csv",
+        fileSha256: "e".repeat(64),
+        signage: "outflow_positive",
+      });
+      expect((await lockImport(tx, id))?.status).toBe("pending");
+      const started = await startImport(tx, id);
+      expect(started?.startedAt).toBeString();
+      expect(await startImport(tx, id)).toBeUndefined();
+      await failImport(tx, id);
+      expect(await startImport(tx, id)).toBeUndefined();
+      expect(await lockImport(tx, id)).toMatchObject({
+        status: "failed",
+        rowCount: 0,
+        startedAt: started?.startedAt,
+      });
+    });
   } finally {
     await helper.close();
   }
