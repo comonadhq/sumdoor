@@ -464,6 +464,25 @@ describe("affected test selection", () => {
     if (verdict.mode === "affected") expect(verdict.unitFiles).toContain(suite);
   });
 
+  test.each([
+    "packages/ledger/goldens/sankey/goldens.json",
+    "packages/ledger/goldens/transfers/goldens.json",
+    "packages/import/goldens/monzo.rows.json",
+    "packages/import/goldens/revolut.rows.json",
+  ])("[control:P10-CI] %s selects the Sankey replay", (changed) => {
+    const verdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: [changed],
+      allTestFiles: discoverRunnableTestFiles(ROOT),
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: new Map(),
+      workspacePackages: discoverWorkspacePackages(ROOT),
+    });
+    expect(verdict.mode).toBe("affected");
+    if (verdict.mode === "affected")
+      expect(verdict.unitFiles).toContain("packages/ledger/src/sankey.test.ts");
+  });
+
   test("selects the purity test of packages/categories for a change to any of its source files", () => {
     const purityTest = "packages/categories/src/purity.test.ts";
     const allTestFiles = discoverRunnableTestFiles(ROOT);

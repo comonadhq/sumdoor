@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S5 Merchant correction and submission preserve consent (#434)",
-  "base": "d0e2231ed47e47dbfc639fd2e67226ccc50b68db",
+  "base": "c02b042df13f314ea03a358b9075967a7acf1b70",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -69,6 +69,11 @@
       "modelRefs": ["Quota"]
     },
     {
+      "path": "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
       "path": "apps/api/src/services/enrichment/aliases.ts",
       "obligation": "B18-CORRECTION",
       "modelRefs": ["Assignment", "Protected"]
@@ -82,6 +87,11 @@
       "path": "apps/api/src/services/enrichment/events.ts",
       "obligation": "B18-SUBMISSION",
       "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/logos.ts",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
     },
     {
       "path": "apps/api/src/services/enrichment/merchants.ts",
@@ -394,6 +404,21 @@
       "modelRefs": ["Assignment", "Protected"]
     },
     {
+      "path": "packages/supabase/supabase/migrations/20261228173000_version_private_merchant_logos.sql",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/38_space_merchant_overrides.sql",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/merchants.test.sql",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
       "path": "tooling/parity/report.md",
       "obligation": "B18-SUBMISSION",
       "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
@@ -525,7 +550,7 @@
     "typedWitness": "packages/merchants/src/governance.test.ts"
   },
   "abstraction": {
-    "hides": "Enrichment serialises Space changes. Ledger protects the values and locks. Storage keeps a backup until commit.",
+    "hides": "Enrichment serialises Space changes and records the order of alias writes. Ledger protects the values and locks. Each private upload has a separate path.",
     "callersKnow": [
       "A Merchant correction is private to the Space.",
       "The caller consents to a specific proposal.",
@@ -573,7 +598,7 @@
       }
     ],
     "omitted": [
-      "The tests cover SQL windows, duplicate ranking, stale rows, image formats and exact bytes after rollback.",
+      "The tests cover SQL windows, duplicate ranking, private name search, country evidence, delayed Activities and the exact logo bytes after rollback.",
       "Browser tests cover the disclosure, keyboard controls, signed links and both themes."
     ]
   },
@@ -602,6 +627,6 @@
   "limits": [
     "The model represents the weekly window and pause by an eligibility flag. It serialises the two requests in both orders.",
     "The model represents assignment and a successful Undo for one row. Tests exercise similar rows and stale Undo.",
-    "The model assumes that Storage completes cleanup and restoration."
+    "The model assumes that Storage completes cleanup. The tests cover a replacement that commits before rollback removes an earlier upload."
   ]
 }

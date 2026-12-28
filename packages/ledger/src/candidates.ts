@@ -29,7 +29,7 @@ export function isCandidate(row: CandidateRow): boolean {
   return !row.synthetic && isVisibleRow(row) && Number.isSafeInteger(row.amountMinor);
 }
 
-function calendarDay(isoDate: string): number {
+export function calendarDay(isoDate: string): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return NaN;
   const day = epochDayOf(isoDate);
   return isoDateOf(day) === isoDate ? day : NaN;
