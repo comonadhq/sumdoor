@@ -6,6 +6,7 @@ import { resourceCatalog } from "@trigger.dev/core/v3";
 import { enrichTask } from "./enrichment/enrich";
 import { fxDailyTask } from "./fx/daily";
 import { exportTask } from "./ledger/export";
+import { importCsvTask } from "./ledger/import-csv";
 import { recomputeBaseTask } from "./ledger/recompute-base";
 import { recomputeBaseAccountTask } from "./ledger/recompute-base-account";
 import { retrySnapshotsTask } from "./ledger/retry-snapshots";
@@ -34,6 +35,7 @@ test("each registered task id has one Trigger task that carries it (ADR 0005 D1)
     fxDailyTask,
     snapshotBalancesTask,
     snapshotBalancesDailyTask,
+    importCsvTask,
     retrySnapshotsTask,
     retrySnapshotsSpaceTask,
     recomputeBaseTask,

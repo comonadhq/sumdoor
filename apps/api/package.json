@@ -16,6 +16,7 @@
     "./jobs/enrichment": "./src/services/jobs/enrichment.ts",
     "./jobs/export": "./src/services/ledger/jobs/export.ts",
     "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts",
+    "./jobs/import-csv": "./src/services/ledger/jobs/import-csv.ts",
     "./jobs/recompute-base": "./src/services/ledger/jobs/recompute-base.ts",
     "./jobs/recompute-base-account": "./src/services/ledger/jobs/recompute-base-account.ts",
     "./jobs/retry-snapshots": "./src/services/ledger/jobs/retry-snapshots.ts",

@@ -499,19 +499,16 @@ export async function createImportBatch(
       return null;
     }
 
-    const baseValues = {
-      spaceId: validSpaceId,
-      accountId: validAccountId,
-      source: validSource,
-      filePath: validFilePath,
-      fileSha256: validFileSha256,
-      mapping: validMapping,
-      signage: validSignage,
-      status: validStatus,
-    };
-    const values = validId === undefined ? baseValues : { id: validId, ...baseValues };
-    const [created] = await tx.insert(importBatches).values(values).returning();
-    if (created === undefined) {
+    const id = validId ?? crypto.randomUUID();
+    await tx.execute(sql`
+      insert into ${importBatches}
+        (id, space_id, account_id, source, file_path, file_sha256, mapping, signage, status)
+      values
+        (${id}, ${validSpaceId}, ${validAccountId}, ${validSource}, ${validFilePath},
+         ${validFileSha256}, ${JSON.stringify(validMapping)}::jsonb, ${validSignage}, ${validStatus})
+    `);
+    const created = await getImportBatchById(tx, validSpaceId, id);
+    if (created === null) {
       throw new Error("import batches query: expected inserted import batch row");
     }
     return created;

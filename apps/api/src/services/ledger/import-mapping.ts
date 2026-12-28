@@ -1,7 +1,10 @@
+import { isDeepStrictEqual } from "node:util";
+
 import {
   callerMappingSchema,
   type Columns,
   type Currencies,
+  definedMapping,
   mappingAnswerSchema,
   mappingRequest,
   parseImport,
@@ -20,6 +23,19 @@ interface MappingOptions {
   provider?: ExtractionProvider | null;
 }
 
+export function matchesPreset(preset: TransactionPreset, columns: unknown) {
+  if (!columns || typeof columns !== "object" || Array.isArray(columns)) return false;
+  const { header: _header, ...expected } = preset.mapping;
+  const defaults = {
+    date_format: preset.dateFormat,
+    decimal_separator: preset.decimalSeparator,
+  };
+  return isDeepStrictEqual(
+    { ...defaults, ...expected },
+    { ...defaults, ...definedMapping(columns) },
+  );
+}
+
 const unavailable = { kind: "refused", reason: "unavailable", status: 503 } as const;
 
 export async function proposeMapping(bytes: Uint8Array, options: MappingOptions) {
@@ -28,7 +44,7 @@ export async function proposeMapping(bytes: Uint8Array, options: MappingOptions)
   if (file.kind === "refused") return file;
   const { header, preset } = file;
   let mapping: Columns | undefined;
-  if (options.mapping !== undefined) {
+  if (options.mapping !== undefined && !(preset && matchesPreset(preset, options.mapping))) {
     const result = callerMappingSchema(header, currencies).safeParse(options.mapping);
     if (!result.success) return { kind: "refused", reason: "invalid_mapping" } as const;
     mapping = result.data;

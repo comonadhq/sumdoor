@@ -711,6 +711,7 @@ export type Database = {
           signage: string
           source: string
           space_id: string
+          started_at: string | null
           status: string
           superseded_from_date: string | null
           undone_at: string | null
@@ -727,6 +728,7 @@ export type Database = {
           signage: string
           source: string
           space_id: string
+          started_at?: string | null
           status: string
           superseded_from_date?: string | null
           undone_at?: string | null
@@ -743,6 +745,7 @@ export type Database = {
           signage?: string
           source?: string
           space_id?: string
+          started_at?: string | null
           status?: string
           superseded_from_date?: string | null
           undone_at?: string | null

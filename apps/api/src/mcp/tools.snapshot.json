@@ -1729,6 +1729,507 @@
     "operationId": "job.status"
   },
   {
+    "name": "imports_propose_mapping",
+    "title": "Propose a CSV mapping",
+    "description": "Send a base64 CSV file up to 5 MiB to identify columns and currencies. Pass a mapping to check it without calling the model.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "maxLength": 6990508
+        },
+        "mapping": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "counterparty": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount_out": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount_in": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fee": {
+              "type": "string",
+              "minLength": 1
+            },
+            "balance": {
+              "type": "string",
+              "minLength": 1
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original_amount": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original_currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1
+            },
+            "state_completed": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "currency_code": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "header_line": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "delimiter": {
+              "type": "string",
+              "enum": ["comma", "semicolon", "tab", "pipe"]
+            },
+            "encoding": {
+              "type": "string",
+              "enum": ["utf-8", "utf-16le", "utf-16be", "windows-1252"]
+            },
+            "date_format": {
+              "type": "string",
+              "enum": ["dmy", "mdy", "ymd"]
+            },
+            "decimal_separator": {
+              "type": "string",
+              "enum": ["point", "comma"]
+            },
+            "preset": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+            }
+          },
+          "required": ["date", "description"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["file"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.read",
+    "operationId": "imports.proposeMapping"
+  },
+  {
+    "name": "imports_create",
+    "title": "Create CSV batches",
+    "description": "Upload the base64 CSV and mapping. Name one Account per currency or use a null accountId to skip that currency. Inspect each preview before confirming.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "maxLength": 6990508
+        },
+        "mapping": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "counterparty": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount_out": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount_in": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fee": {
+              "type": "string",
+              "minLength": 1
+            },
+            "balance": {
+              "type": "string",
+              "minLength": 1
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original_amount": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original_currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1
+            },
+            "state_completed": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "currency_code": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "header_line": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "delimiter": {
+              "type": "string",
+              "enum": ["comma", "semicolon", "tab", "pipe"]
+            },
+            "encoding": {
+              "type": "string",
+              "enum": ["utf-8", "utf-16le", "utf-16be", "windows-1252"]
+            },
+            "date_format": {
+              "type": "string",
+              "enum": ["dmy", "mdy", "ymd"]
+            },
+            "decimal_separator": {
+              "type": "string",
+              "enum": ["point", "comma"]
+            },
+            "preset": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+            }
+          },
+          "required": ["date", "description"],
+          "additionalProperties": false
+        },
+        "signage": {
+          "type": "string",
+          "enum": ["outflow_negative", "outflow_positive"]
+        },
+        "targets": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "accountId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["currency", "accountId"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["file", "mapping", "targets"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "imports.create"
+  },
+  {
+    "name": "imports_preview",
+    "title": "Preview a CSV batch",
+    "description": "Check rows, invalid lines, repeats and batch status. Try a mapping or sign without saving changes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "mapping": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "counterparty": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount_out": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount_in": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fee": {
+              "type": "string",
+              "minLength": 1
+            },
+            "balance": {
+              "type": "string",
+              "minLength": 1
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original_amount": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original_currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1
+            },
+            "state_completed": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "currency_code": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "header_line": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "delimiter": {
+              "type": "string",
+              "enum": ["comma", "semicolon", "tab", "pipe"]
+            },
+            "encoding": {
+              "type": "string",
+              "enum": ["utf-8", "utf-16le", "utf-16be", "windows-1252"]
+            },
+            "date_format": {
+              "type": "string",
+              "enum": ["dmy", "mdy", "ymd"]
+            },
+            "decimal_separator": {
+              "type": "string",
+              "enum": ["point", "comma"]
+            },
+            "preset": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+            }
+          },
+          "required": ["date", "description"],
+          "additionalProperties": false
+        },
+        "signage": {
+          "type": "string",
+          "enum": ["outflow_negative", "outflow_positive"]
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.read",
+    "operationId": "imports.preview"
+  },
+  {
+    "name": "imports_confirm",
+    "title": "Confirm a CSV batch",
+    "description": "Accept the mapping and start the import. Supply signage and any date or decimal choices the preview needs. Check progress with imports_preview.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "mapping": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "counterparty": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount_out": {
+              "type": "string",
+              "minLength": 1
+            },
+            "amount_in": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fee": {
+              "type": "string",
+              "minLength": 1
+            },
+            "balance": {
+              "type": "string",
+              "minLength": 1
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original_amount": {
+              "type": "string",
+              "minLength": 1
+            },
+            "original_currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1
+            },
+            "state_completed": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "currency_code": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "header_line": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "delimiter": {
+              "type": "string",
+              "enum": ["comma", "semicolon", "tab", "pipe"]
+            },
+            "encoding": {
+              "type": "string",
+              "enum": ["utf-8", "utf-16le", "utf-16be", "windows-1252"]
+            },
+            "date_format": {
+              "type": "string",
+              "enum": ["dmy", "mdy", "ymd"]
+            },
+            "decimal_separator": {
+              "type": "string",
+              "enum": ["point", "comma"]
+            },
+            "preset": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+            }
+          },
+          "required": ["date", "description"],
+          "additionalProperties": false
+        },
+        "signage": {
+          "type": "string",
+          "enum": ["outflow_negative", "outflow_positive"]
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "imports.confirm"
+  },
+  {
     "name": "onboarding_get",
     "title": "Read onboarding progress",
     "description": "Lists required and optional setup steps, bank connection availability and checklist dismissal. Use before setup to see which steps remain.",

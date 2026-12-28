@@ -2,6 +2,7 @@ import type { Database } from "@sumdoor/db";
 
 import { CANDIDATE_PROCEDURE, candidateInput } from "../enrichment/read-contracts";
 import { EXPORT_PROCEDURE } from "../ledger/export-contract";
+import { RANGE_INPUT, READ_FILE } from "../ledger/import-contract";
 import { createJobDispatcher } from "./dispatch";
 
 type JobDispatcher = ReturnType<typeof createJobDispatcher>;
@@ -37,6 +38,10 @@ export async function callInline(database: Database, procedure: string, input: u
     case EXPORT_PROCEDURE: {
       const { exportRouter, BUILD } = await import("../../trpc/routers/export");
       return exportRouter.createCaller(context).build(BUILD.parse(input));
+    }
+    case READ_FILE: {
+      const { importsRouter } = await import("../../trpc/routers/imports");
+      return importsRouter.createCaller(context).readFile(RANGE_INPUT.parse(input));
     }
     case CANDIDATE_PROCEDURE: {
       const { merchantsRouter } = await import("../../trpc/routers/merchants");

@@ -114,6 +114,27 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
 
 registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS);
 
+import { LANE_B_ACTIVITY_TYPES, type LaneBActivityType } from "@sumdoor/db/vocabularies";
+
+export const LEDGER_LANE_B_EVENT_REGISTRATIONS = [
+  {
+    event: "import.created",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "import_created", band: "audit", priority: 4 }],
+  },
+  {
+    event: "import.requested",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "import_requested", band: "audit", priority: 4 }],
+  },
+  {
+    event: "import.completed",
+    activities: [{ type: "import_completed", band: "notify", priority: 3 }],
+  },
+] as const satisfies readonly EventRegistration<LaneBActivityType>[];
+
+registerActivityEvents(LANE_B_ACTIVITY_TYPES, LEDGER_LANE_B_EVENT_REGISTRATIONS);
+
 /** Lane C Ledger domain events registered in the in-process activity handler registry (ADR 0019 D1). */
 export const LEDGER_LANE_C_EVENT_REGISTRATIONS = [
   {

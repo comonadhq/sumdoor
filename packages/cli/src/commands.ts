@@ -253,6 +253,34 @@ export const CLI_COMMANDS = [
     confirm: true,
   },
 
+  {
+    operationId: "imports.proposeMapping",
+    command: "import propose-mapping",
+    method: "POST",
+    path: "/imports/mapping",
+    scope: "transactions.read",
+  },
+  {
+    operationId: "imports.create",
+    command: "import create",
+    method: "POST",
+    path: "/imports",
+    scope: "transactions.write",
+  },
+  {
+    operationId: "imports.preview",
+    command: "import preview",
+    method: "GET",
+    path: "/imports/{id}/preview",
+    scope: "transactions.read",
+  },
+  {
+    operationId: "imports.confirm",
+    command: "import confirm",
+    method: "POST",
+    path: "/imports/{id}/confirm",
+    scope: "transactions.write",
+  },
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D8) ═════════════════════════════════ */
   {
     operationId: "merchants.search",

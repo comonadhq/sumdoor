@@ -12,9 +12,9 @@ select columns_are(
   'public', 'import_batches',
   array[
     'id', 'space_id', 'account_id', 'source', 'file_path', 'file_sha256', 'mapping', 'signage',
-    'row_count', 'invalid_rows', 'status', 'undone_at', 'superseded_from_date', 'created_at'
+    'row_count', 'invalid_rows', 'status', 'undone_at', 'superseded_from_date', 'created_at', 'started_at'
   ],
-  'import_batches has the exact 14 columns of its contract'
+  'import_batches has the exact 15 columns of its contract'
 );
 select col_is_pk('public', 'import_batches', array['id'], 'import_batches primary key is (id)');
 select ok(
@@ -41,7 +41,8 @@ select results_eq(
     ('status', 'the state of the load, written by the job that runs it and shown while it runs'),
     ('undone_at', 'when the load was undone (I19)'),
     ('superseded_from_date', 'the cut from which the first sync of a Connection supersedes the rows of the load (I18)'),
-    ('created_at', 'when the load was made; the 90 days before the file is removed run from it')
+    ('created_at', 'when the load was made; the 90 days before the file is removed run from it'),
+    ('started_at', 'when the job first took the batch, so a read can recognise a running import that outlived its task')
   $$,
   'import_batches: every column comment matches its contract purpose word for word'
 );

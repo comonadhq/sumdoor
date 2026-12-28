@@ -374,8 +374,8 @@ describe("transactions.list", () => {
       completeFrom: "2025-11-01",
     } as const;
     expect(states).toEqual([
-      [partial, 2],
-      [{ state: "ready" }, 2],
+      [partial, 3],
+      [{ state: "ready" }, 3],
       [{ state: "ready" }, 5],
       [partial, 0],
       [{ state: "empty" }, 0],
