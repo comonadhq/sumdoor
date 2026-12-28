@@ -20,7 +20,7 @@ Verified today:
 | On a slug collision, `private.handle_new_user()` retries `util.generate_inbox()` twice, then raises `unique_violation` | `packages/supabase/supabase/schemas/04_spaces.sql:116-128`, DS-78 | The allocator keeps the three attempts and error `23505`. |
 | The owner gets `42501` on updates to `inbox_slug` and `inbox_slug_rotated_at` | `packages/supabase/supabase/tests/personas.test.sql:40-43`, DS-74 | Only a service transaction can rotate the address. |
 | The test lets `sumdoor_service` rotate the slug with `util.generate_inbox()` | `packages/supabase/supabase/tests/personas.test.sql:192-196` | Rotation must use the shared allocator. |
-| The sign-up trigger puts `inboxSlug` in the `space_created` Activity | `packages/supabase/supabase/schemas/92_space_created.sql:13-14`, `packages/supabase/supabase/tests/spaces.test.sql:214-223` | T42 must change the payload and its test. |
+| `private.spaces_created_activity()` (`AFTER INSERT ON public.spaces`) puts `inboxSlug` in the `space_created` Activity | `packages/supabase/supabase/schemas/92_space_created.sql:13-14`, `92_space_created.sql:25-27`, `packages/supabase/supabase/tests/spaces.test.sql:214-223` | T42 must change the payload and its test. |
 
 The owner chose permanent reservation (DS-187). The reservation must carry no Space, email, sender, message, date or address text.
 
