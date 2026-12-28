@@ -124,6 +124,18 @@ function cashInCurrency(account: CashAccount, leg: TransferLeg): boolean {
   );
 }
 
+function cashAccountIds(
+  accounts: readonly CashAccount[],
+  sourceAccountId: string,
+  target: TransferLeg,
+) {
+  const ids = new Set<string>();
+  for (const account of accounts) {
+    if (account.id !== sourceAccountId && cashInCurrency(account, target)) ids.add(account.id);
+  }
+  return [...ids].sort();
+}
+
 export function planCashWithdrawal(
   outflow: TransferLeg,
   accounts: readonly CashAccount[],
@@ -138,11 +150,7 @@ export function planCashWithdrawal(
     outflow.amountMinor >= 0
   )
     return { action: "none" } as const;
-  const ids = new Set<string>();
-  for (const account of accounts) {
-    if (cashInCurrency(account, outflow) && account.id !== outflow.accountId) ids.add(account.id);
-  }
-  const choices = [...ids].sort();
+  const choices = cashAccountIds(accounts, outflow.accountId, outflow);
   const [only] = choices;
   if (!only) {
     if (!categoryId?.trim()) throw new RangeError("missing system Cash category");
@@ -454,13 +462,16 @@ interface ScoringContext {
   readonly rejected: ReadonlySet<string>;
   readonly used: ReadonlySet<string>;
   readonly batch?: TransferBatch;
-  readonly cash?: ReadonlyMap<string, CashPlan>;
+}
+
+interface ScoredCandidate extends Scored {
+  readonly cashChoices?: string[];
 }
 
 function scorePair(
   pair: TransferPair,
   { rejected, used, batch }: ScoringContext,
-): Refused | Scored {
+): Refused | ScoredCandidate {
   const { a, b } = pair;
   const [aId, bId] = orderedIds(a.id, b.id);
   const refuse = (reason: Refusal): Refused => ({ aId, bId, status: "refused", reason });
@@ -485,15 +496,14 @@ function scorePair(
 
   const kind = classifyTransferKind(outflow, inflow);
   if (kind === "standard") return refuse("no_cash_account");
-  if (
-    isAtm(outflow) &&
-    batch &&
-    !batch.cashAccounts.some(
-      (account) => account.id === inflow.accountId && cashInCurrency(account, inflow),
-    )
-  )
-    return refuse("no_cash_account");
+  let cashChoices: string[] | undefined;
+  if (kind === "cash_withdrawal" && batch) {
+    const ids = cashAccountIds(batch.cashAccounts, outflow.accountId, inflow);
+    if (!ids.includes(inflow.accountId)) return refuse("no_cash_account");
+    if (ids.length > 1) cashChoices = ids;
+  }
   return {
+    ...(cashChoices && { cashChoices }),
     outflowId: outflow.id,
     inflowId: inflow.id,
     kind,
@@ -563,8 +573,9 @@ export function scoreTransfers(input: TransferBatch) {
     plan(b);
   }
   for (const outflow of input.unmatchedOutflows ?? []) plan(outflow);
-  const verdicts = rankPairs(input.pairs, { rejected, used, cash, batch: input });
-  for (const verdict of verdicts) {
+  const ranked = rankPairs(input.pairs, { rejected, used, batch: input });
+  const verdicts: TransferVerdict[] = [];
+  for (const verdict of ranked) {
     if (verdict.status === "refused") {
       if (verdict.reason === "rejected") {
         suppressRejectedMirror(verdict.aId, verdict.bId);
@@ -573,9 +584,14 @@ export function scoreTransfers(input: TransferBatch) {
         cash.delete(verdict.aId);
         cash.delete(verdict.bId);
       }
-    } else if (cash.get(verdict.outflowId)?.action !== "choose") {
-      cash.delete(verdict.outflowId);
+      verdicts.push(verdict);
+      continue;
     }
+    const { cashChoices, ...decision } = verdict;
+    verdicts.push(decision);
+    if (!cash.has(verdict.outflowId)) continue;
+    if (cashChoices) cash.set(verdict.outflowId, { action: "choose", accountIds: cashChoices });
+    else cash.delete(verdict.outflowId);
   }
   const withdrawals = [...cash]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -625,7 +641,7 @@ function samePairSnapshot(left: TransferPair, right: TransferPair): boolean {
 }
 
 interface PairAssessment {
-  readonly result: Refused | Scored;
+  readonly result: Refused | ScoredCandidate;
   readonly disputedFees?: ReadonlySet<string>;
 }
 
@@ -665,7 +681,7 @@ function assessPair(
   };
 }
 
-function rankPairs(pairs: readonly TransferPair[], context: ScoringContext): TransferVerdict[] {
+function rankPairs(pairs: readonly TransferPair[], context: ScoringContext) {
   const groups = new Map<string, [TransferPair, ...TransferPair[]]>();
   for (const pair of pairs) {
     const key = pairKey(pair.a.id, pair.b.id);
@@ -695,7 +711,7 @@ function rankPairs(pairs: readonly TransferPair[], context: ScoringContext): Tra
       if ("status" in result) return result;
       const uniqueBest =
         !disputedFees &&
-        context.cash?.get(result.outflowId)?.action !== "choose" &&
+        !result.cashChoices &&
         pairRows(result).every((id) => {
           const top = best.get(id);
           return !disputed.has(id) && top?.unique && top.score === result.score;

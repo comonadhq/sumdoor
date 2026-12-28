@@ -772,6 +772,55 @@ describe("Transfer detection across both candidate sets", () => {
   const real = { ...credit, accountId: cash.id, accountKind: cash.kind };
   const withdrawal = { ...input, pairs: [], unmatchedOutflows: [atm] };
 
+  test("an ATM payment to a loan has the same Kind with or without cash Accounts", () => {
+    for (const accountKind of ["loan", "mortgage"]) {
+      const loan = { ...credit, accountKind };
+      const pair = { a: atm, b: loan };
+      expect(classifyTransferKind(atm, loan)).toBe("loan_payment");
+      const verdicts = scoreTransferCandidates([pair]);
+      expect(verdicts).toMatchObject([{ status: "auto", kind: "loan_payment" }]);
+      for (const cashAccounts of [[], [cash], [cash, { ...cash, id: "travel" }]]) {
+        expect(scoreTransfers({ ...withdrawal, pairs: [pair], cashAccounts })).toEqual({
+          verdicts,
+          withdrawals: [],
+        });
+      }
+    }
+  });
+
+  const euros = { ...cash, id: "euros", currency: "EUR" };
+  const euroPair = {
+    ...conversion,
+    a: atm,
+    b: { ...conversion.b, accountId: euros.id, accountKind: "cash" },
+  };
+
+  test("a unique EUR cash leg links even with two GBP cash Accounts", () => {
+    const cashAccounts = [cash, { ...cash, id: "local" }, euros];
+    const result = scoreTransfers({ ...input, pairs: [euroPair], cashAccounts });
+    expect(result).toMatchObject({
+      verdicts: [{ status: "auto", kind: "cash_withdrawal" }],
+      withdrawals: [],
+    });
+    expect(result.verdicts).toEqual(scoreTransferCandidates([euroPair]));
+  });
+
+  test("an ambiguous EUR cash leg offers both EUR Accounts for a GBP debit", () => {
+    const cashAccounts = [cash, { ...euros, id: "travel" }, euros];
+    const result = scoreTransfers({ ...input, pairs: [euroPair], cashAccounts });
+    expect(result).toMatchObject({
+      verdicts: [{ status: "suggested", reason: "ambiguous", kind: "cash_withdrawal" }],
+      withdrawals: [{ action: "choose", outflowId: atm.id, accountIds: ["euros", "travel"] }],
+    });
+    expect(
+      scoreTransfers({
+        ...input,
+        pairs: [reverse(euroPair)],
+        cashAccounts: cashAccounts.reverse(),
+      }),
+    ).toEqual(result);
+  });
+
   const checking = { ...credit, id: "checking-in", accountKind: "checking" };
   const rejectedChecking = {
     ...input,
