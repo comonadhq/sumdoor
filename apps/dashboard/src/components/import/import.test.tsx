@@ -1,0 +1,82 @@
+import { expect, test } from "bun:test";
+
+import type { AppRouter } from "@sumdoor/api/trpc";
+import { enGB, selectClientMessages } from "@sumdoor/i18n";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createTRPCClient } from "@trpc/client";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
+import { NextIntlClientProvider } from "next-intl";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { TRPCProvider } from "../../trpc/client";
+import type { Preview } from "./contract";
+import { ImportFlow } from "./import-flow";
+
+const batch = "10000000-0000-4000-8000-000000000001";
+
+const mapping = {
+  date: "Date",
+  description: "Description",
+  amount: "Amount",
+  currency: "Currency",
+  header_line: 1,
+  delimiter: "comma",
+  encoding: "utf-8",
+} satisfies Preview["mapping"];
+
+function renderPreview(data: Partial<Preview>) {
+  const queryClient = new QueryClient();
+  const trpcClient = createTRPCClient<AppRouter>({ links: [] });
+  const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
+  queryClient.setQueryData(trpc.profile.get.queryKey(), {
+    id: "user",
+    email: null,
+    fullName: null,
+    locale: "en-GB",
+    timezone: null,
+    numberFormat: null,
+    dateFormat: null,
+    onboardedAt: null,
+    space: { id: "space", homeCountry: "IE", baseCurrency: "EUR", baseCurrencyRun: null },
+  });
+  queryClient.setQueryData(trpc.profile.options.queryKey(), {
+    countries: [],
+    currencies: [{ code: "EUR", exponent: 2 }],
+  });
+  queryClient.setQueryData(trpc.imports.preview.queryKey({ id: batch }), {
+    state: "ready",
+    data: {
+      status: "pending",
+      row_count: 0,
+      invalid_row_count: 0,
+      source: "caller",
+      mapping,
+      signage: "outflow_negative",
+      signageNeedsChoice: false,
+      choices: [],
+      rows: [],
+      invalid: [],
+      omitted: [],
+      duplicateCount: 0,
+      ...data,
+    },
+  });
+  return renderToStaticMarkup(
+    <NuqsTestingAdapter searchParams={"?batch=" + batch}>
+      <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
+        <QueryClientProvider client={queryClient}>
+          <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+            <ImportFlow spaceId="space" />
+          </TRPCProvider>
+        </QueryClientProvider>
+      </NextIntlClientProvider>
+    </NuqsTestingAdapter>,
+  );
+}
+
+test("a pending import shows a warning chip", () => {
+  const html = renderPreview({ status: "pending" });
+  expect(html).toContain("Pending");
+  expect(html).toContain("text-warning-ink");
+});

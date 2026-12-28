@@ -1,3 +1,4 @@
+import type { MessageKey } from "@sumdoor/i18n";
 import { Button } from "@sumdoor/ui/components/button";
 import {
   Dialog,
@@ -8,7 +9,7 @@ import {
   DialogTitle,
 } from "@sumdoor/ui/components/dialog";
 import { Skeleton } from "@sumdoor/ui/components/skeleton";
-import { StatusChip } from "@sumdoor/ui/components/status-chip";
+import { StatusChip, type StatusChipProps } from "@sumdoor/ui/components/status-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@sumdoor/ui/components/tabs";
 import { cn, focusRing } from "@sumdoor/ui/lib/utils";
 import { useMutation, useQueries } from "@tanstack/react-query";
@@ -28,11 +29,11 @@ import { errorKey, ImportError } from "./refusal";
 import { useImportRealtime } from "./use-realtime";
 
 const status = {
-  pending: ["imports.status.pending", "neutral"],
+  pending: ["imports.status.pending", "warning"],
   running: ["imports.status.running", "info"],
   completed: ["imports.status.completed", "positive"],
   failed: ["imports.status.failed", "danger"],
-} as const satisfies Record<Preview["status"], readonly [string, string]>;
+} as const satisfies Record<Preview["status"], readonly [MessageKey, StatusChipProps["variant"]]>;
 const invalid = {
   date_missing: "imports.invalid.dateMissing",
   date_unreadable: "imports.invalid.dateUnreadable",
