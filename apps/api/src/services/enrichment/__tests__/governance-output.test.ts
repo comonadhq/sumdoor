@@ -63,6 +63,45 @@ test("[control:B18-GUESS] only canonical evidence leaves the resolver, including
   });
 });
 
+test("[control:B18-SEARCH] approved names and private names match without accents", async () => {
+  const roles = await openRoleTestDb();
+  try {
+    await roles.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+      const id = crypto.randomUUID();
+      await db
+        .insert(merchants)
+        .values({ id, slug: id, canonicalName: "Café Lumière", status: "approved" });
+      const find = (query: string) => searchMerchants(db, owner, { query, limit: 5 });
+      expect(await find("cafe")).toContainEqual(
+        expect.objectContaining({ id, canonicalName: "Café Lumière" }),
+      );
+      expect(await find(" Morning café ")).toMatchObject([
+        { id: cafe, displayName: "Morning cafe" },
+      ]);
+      expect(await searchMerchants(db, other, { query: "Morning café", limit: 5 })).toEqual([]);
+    });
+  } finally {
+    await roles.close();
+  }
+});
+
+test.each([
+  [" Blue Tit ", 1, [cafe]],
+  ["   ", 1, []],
+  ["\u0301", 1, []],
+  ["", 1, []],
+  ["Blue Tit", 0, []],
+  ["Blue Tit", -1, []],
+] as const)(
+  "[control:B18-SEARCH] direct query '%s' with limit %i",
+  async (query, limit, expected) => {
+    await asService(api, "read only", async (db) => {
+      const hits = await searchMerchants(db, owner, { query, limit });
+      expect(hits.map(({ id }) => id)).toEqual([...expected]);
+    });
+  },
+);
+
 test.each([
   ["csv", "BLUE TIT CAFE"],
   ["csv", "Blue Tit"],

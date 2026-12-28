@@ -336,15 +336,18 @@ export async function matchingPrivateNames(
 export async function searchMerchants(
   db: Db,
   spaceId: string,
-  { query, limit }: { query: string; limit: number },
+  { query: rawQuery, limit }: { query: string; limit: number },
 ) {
+  const query = rawQuery.trim();
+  if (!query || !Number.isSafeInteger(limit) || limit <= 0) return [];
+  const term = sql`nullif(btrim(lower(util.immutable_unaccent(${query}))), '')`;
   const overrides = await db
     .select({ id: spaceMerchantOverrides.merchantId })
     .from(spaceMerchantOverrides)
     .where(
       and(
         eq(spaceMerchantOverrides.spaceId, spaceId),
-        sql`strpos(lower(${spaceMerchantOverrides.displayName}),lower(${query})) > 0`,
+        sql`strpos(lower(util.immutable_unaccent(${spaceMerchantOverrides.displayName})), ${term}) > 0`,
       ),
     );
   const ids = await approvedSearch(
