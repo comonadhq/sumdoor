@@ -784,6 +784,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal times and histories give the same result. The function defines no custom composition, functor or monad.
 > The typed witness in `packages/merchants/src/governance.test.ts` checks the rejection window and pause expiry.
 
+> **S0 — Programme preservation after DZ-104 (#391), 2026-12-28**
+> For fixed block briefs, `outsideAmended` maps the programme to its ordered list of protected dependency rows.
+> Equality compares block identifiers and parsed dependencies in order. The filter defines no custom composition, functor or monad.
+> `tooling/b03-preservation.test.ts` supplies the typed witness.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1337,6 +1342,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Submit` represents the Space lock and quota decision in `submitMerchant`. `Discover` and `Read` represent `registerIdResource`. `Review` represents `superAdminProcedure` and confirmation.
 > `formal/b18-s7-merchant-doors/MerchantDoors.tla` and `formal/b18-s7-merchant-doors/MerchantDoors.cfg` check `Quota`, `Scoped`, `Private` and `Governance`.
 > `formal/b18-s7-merchant-doors/spec-drift.json` links the tests. A second call that uses the first count violates `Quota`.
+
+> **S0 — Programme preservation after DZ-104 (#391), 2026-12-28**
+> `Compare` models the dependency filter `outsideAmended` and the four independent checks in `tooling/b03-preservation.test.ts`.
+> `formal/s0-board-fold-dz104/Preservation.tla` and `formal/s0-board-fold-dz104/Preservation.cfg` check `DomainPreserved`, `DependenciesPreserved` and `AmendmentsAccepted`.
+> `formal/s0-board-fold-dz104/spec-drift.json` links both criteria to `B03-domain`. Exempting B22 as well as B22b and B31b violates `DependenciesPreserved`.
 
 #### Verification
 
