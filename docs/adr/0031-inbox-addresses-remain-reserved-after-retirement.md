@@ -5,22 +5,23 @@
 - **Deciders:** Alex (owner)
 - **Implements:** D68, DZ-81, DS-74, DS-78, DS-187
 - **Builds on:** 0009 (private functions and grants), 0010 (decision process), 0022 (purpose and retention)
+- **Landed:** in part · B19 — T42 (#392) implements §D1 and §D2 and the Access contracts and event fields of §D3. B19/S6–S8 cover the UI, Doors and notice under §D4.
 - **Context:** `Access` · `Inbox & Documents`
 
 ## Context
 
 **What:** Sumdoor never reassigns a retired Inbox address. **Why:** The unique constraint covers only current slugs. If a new Space gets a retired slug, it can receive mail for the previous owner. **How:** One allocator reserves a hash of each slug in the same transaction that assigns the address.
 
-Verified today:
+Before T42, the following rules applied.
 
 | Fact | Where | Consequence |
 |---|---|---|
 | `spaces_inbox_slug_key` enforces `unique (inbox_slug)` on current rows | `packages/supabase/supabase/schemas/04_spaces.sql:30` | The constraint alone permits reuse after retirement. |
 | `spaces_inbox_slug_check` requires `^[0-9a-hjkmnp-tv-z]{10}$` | `packages/supabase/supabase/schemas/04_spaces.sql:31` | The allocator keeps this grammar. |
-| On a slug collision, `private.handle_new_user()` retries `util.generate_inbox()` twice, then raises `unique_violation` | `packages/supabase/supabase/schemas/04_spaces.sql:116-128`, DS-78 | The allocator keeps the three attempts and error `23505`. |
-| The owner gets `42501` on updates to `inbox_slug` and `inbox_slug_rotated_at` | `packages/supabase/supabase/tests/personas.test.sql:40-43`, DS-74 | Only a service transaction can rotate the address. |
-| The test lets `sumdoor_service` rotate the slug with `util.generate_inbox()` | `packages/supabase/supabase/tests/personas.test.sql:192-196` | Rotation must use the shared allocator. |
-| `private.spaces_created_activity()` (`AFTER INSERT ON public.spaces`) puts `inboxSlug` in the `space_created` Activity | `packages/supabase/supabase/schemas/92_space_created.sql:13-14`, `92_space_created.sql:25-27`, `packages/supabase/supabase/tests/spaces.test.sql:214-223` | T42 must change the payload and its test. |
+| On a slug collision, `private.handle_new_user()` retried `util.generate_inbox()` twice, then raised `unique_violation` | `packages/supabase/supabase/schemas/04_spaces.sql:116-128`, DS-78 | The allocator keeps the three attempts and error `23505`. |
+| The owner got `42501` on updates to `inbox_slug` and `inbox_slug_rotated_at` | `packages/supabase/supabase/tests/personas.test.sql:40-43`, DS-74 | Only a service transaction can rotate the address. |
+| The test let `sumdoor_service` rotate the slug with `util.generate_inbox()` | `packages/supabase/supabase/tests/personas.test.sql:192-196` | Rotation must use the shared allocator. |
+| `private.spaces_created_activity()` (`AFTER INSERT ON public.spaces`) put `inboxSlug` in the `space_created` Activity | `packages/supabase/supabase/schemas/92_space_created.sql:13-14`, `92_space_created.sql:25-27`, `packages/supabase/supabase/tests/spaces.test.sql:214-223` | T42 must change the payload and its test. |
 
 The owner chose permanent reservation (DS-187). The reservation must carry no Space, email, sender, message, date or address text.
 
@@ -58,10 +59,15 @@ The table has `FORCE ROW LEVEL SECURITY` and no User policy.
 By default, `private` grants table privileges to `sumdoor_service`, which has `BYPASSRLS`.
 The T42 migration removes all runtime grants on this table with `REVOKE ALL ON TABLE private.inbox_address_reservations FROM public, anon, authenticated, sumdoor_api, sumdoor_service, sumdoor_jobs`.
 
-Like `private.record_platform_operation()`, the allocator is a `SECURITY DEFINER` function that `postgres` owns.
-Both the allocator and the sign-up trigger set a fixed `search_path` of `''` and name their dependencies explicitly.
-Only `sumdoor_service` receives the runtime `EXECUTE` grant. It can reserve a slug only through the allocator.
-The sign-up trigger `private.handle_new_user()` calls the allocator under its own authority.
+Only `private.handle_new_user()` and `private.rotate_inbox_slug(uuid)` call `private.allocate_inbox_slug()`.
+The role `postgres` owns all three functions. Each uses `SECURITY DEFINER` and an empty `search_path`.
+No runtime role can call the allocator directly.
+
+Only `sumdoor_service` can call `private.rotate_inbox_slug(uuid)` at runtime.
+The function locks the Space before it draws a slug.
+A null or unknown Space ID returns no rows and reserves nothing.
+The first rotation uses the transaction time. Each later rotation advances the timestamp by at least one microsecond.
+The event key preserves all six fractional digits.
 
 ### D3 — Only the current Inbox address routes mail
 
@@ -92,15 +98,19 @@ The ADR remains Proposed until every decision has code and tests on `main`.
 
 - Sign-up and rotation share one rule for permanent reservation.
 - Each committed allocation adds one hash. A hash collision can block a free slug.
-- Runtime roles cannot delete reservations. All runtime writes must go through the allocator.
+- Runtime roles cannot delete reservations or update `spaces.inbox_slug` or `spaces.inbox_slug_rotated_at` directly.
 - The T42 migration uses the `ops` minute range. It creates the table and revokes the default `private` table grants to `sumdoor_service`.
   Before it enables the allocator, the migration backfills the SHA-256 hash of each existing `public.spaces.inbox_slug`.
-  It creates the allocator, grants `EXECUTE` to `sumdoor_service` and changes `private.handle_new_user()` to call it.
+  It revokes direct updates to both Inbox columns and grants `sumdoor_service` permission to call the rotation function.
   It changes `private.spaces_created_activity()` to omit `inboxSlug` from the `space_created` Activity.
-- T42 adds `packages/supabase/supabase/tests/inbox-address-reservations.test.sql` for grants, forced RLS, backfill, sign-up, concurrent calls, collisions, exhaustion with `23505` and rollback.
+  The migration also reserves slugs from earlier creation Activities and private Space broadcasts before it removes those fields.
+  Sumdoor cannot recover earlier addresses that left no record.
+  New broadcasts omit both slug values.
+- T42 adds `packages/supabase/supabase/tests/inbox_address_reservations.test.sql` for grants, forced RLS, backfill, sign-up, collisions, exhaustion with `23505` and rollback.
+  `apps/api/src/services/access/inbox-address-reservations.test.ts` checks concurrent calls on two connections.
 - In `personas_private.test.sql`, T42 adds the table to the matrix with no runtime grants.
   Even `sumdoor_service` must get `42501` on a direct read.
-  The function matrix lists only `sumdoor_service` for the allocator.
+  The function matrix lists no runtime role for the allocator. It lists only `sumdoor_service` for rotation.
 - T42 updates `spaces.test.sql` to reject `inboxSlug` and its hash in the `space_created` Activity.
   T42 must prove that no retained event or Activity links a reservation to a Space.
 - B19/S7 tests rotation, refusal of retired addresses and Undo on all four Doors.

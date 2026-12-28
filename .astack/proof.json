@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S3 Enrichment commits id-matched protected updates (#432)",
-  "base": "5e17322f731e943a40b1566cf77aad15e359c1e1",
+  "base": "284db26ea29277f3ac4cffcc044fac5df5484929",
   "scope": [
     {
       "path": ".astack/proof.json",
