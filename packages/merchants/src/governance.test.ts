@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { registrableDomain, validProposedName } from "./governance";
+import { registrableDomain, submissionQuota, validProposedName } from "./governance";
 
 test("[control:B18-PLAIN] only plain NFC Merchant names of 1 to 80 characters reach review", () => {
   expect(validProposedName("Café & Co")).toBe(true);
@@ -37,4 +37,21 @@ test("[control:B18-PSL] domains use the Public Suffix List and ASCII labels", ()
     "example.invalid",
   ])
     expect(registrableDomain(host)).toBeUndefined();
+});
+
+test("[control:B18-REOPEN] a later isolated rejection cannot extend an earlier pause", () => {
+  const day = 86_400;
+  const history = {
+    now: 60 * day,
+    open: 9,
+    submitted: [],
+    rejected: [2, 4, 31, 50].map((n) => n * day),
+  };
+  expect(submissionQuota(history)).toEqual({
+    reason: "rejections_pause",
+    count: 3,
+    reopensAt: 61 * day,
+  });
+  expect(submissionQuota({ ...history, now: 61 * day })).toBeNull();
+  expect(submissionQuota({ ...history, rejected: [day, 4 * day, 31 * day] })).toBeNull();
 });

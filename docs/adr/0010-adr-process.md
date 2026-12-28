@@ -779,6 +779,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > In `tooling/boundaries.test.ts`, `databaseTargets` maps schema imports to names and owners. Equal inputs give the same ordered results.
 > The typed witness checks that every schema export has one owner. The lookup defines no custom composition, functor or monad.
 
+> **B18/S7 Merchant Doors (#436), 2026-12-28**
+> In `packages/merchants/src/governance.ts`, `submissionQuota` maps a `SubmissionHistory` to a refusal or permission to submit.
+> Equal times and histories give the same result. The function defines no custom composition, functor or monad.
+> The typed witness in `packages/merchants/src/governance.test.ts` checks the rejection window and pause expiry.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1327,6 +1332,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Link` and `Unlink` change the pair and both pointers in one commit. `Invalidate` and `RemoveFee` model the changes that `transfer_pair_guard` checks on the Transaction side.
 > `Review` uses an ordered key for both suggestions and refusals. The mutation permits a missing pointer and violates `ExactLinks`.
 > See `formal/b14-s1-transfer-pairs/contract.md` for the SQL checks and the two concurrent writers.
+
+> **B18/S7 Merchant Doors (#436), 2026-12-28**
+> `Submit` represents the Space lock and quota decision in `submitMerchant`. `Discover` and `Read` represent `registerIdResource`. `Review` represents `superAdminProcedure` and confirmation.
+> `formal/b18-s7-merchant-doors/MerchantDoors.tla` and `formal/b18-s7-merchant-doors/MerchantDoors.cfg` check `Quota`, `Scoped`, `Private` and `Governance`.
+> `formal/b18-s7-merchant-doors/spec-drift.json` links the tests. A second call that uses the first count violates `Quota`.
 
 #### Verification
 

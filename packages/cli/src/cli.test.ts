@@ -1497,3 +1497,34 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     });
   }, 30_000);
 });
+
+test("[control:B18-HELP] Merchant help includes the Scope, flags and confirmation steps for each command", async () => {
+  for (const [verb, flag] of [
+    ["get", "id"],
+    ["search", "query"],
+    ["assign", "apply-to-similar"],
+    ["submit", "consent"],
+    ["override", "upload-path"],
+    ["review-queue", "view"],
+    ["approve", "alias-kind"],
+    ["reject", "submission-id"],
+    ["update", "terms-url"],
+    ["retire", "reason"],
+    ["takedown", "lifted"],
+  ] as const) {
+    const output: string[] = [];
+    const exit = await runCli(["node", "sumdoor", "merchants", verb, "--help"], {
+      stdout: (text) => output.push(text),
+    });
+    expect(exit).toBe(EXIT_CODES.OK);
+    const help = output.join("").replace(/\s+/g, " ");
+    const entry = CLI_COMMANDS.find((row) => row.command === `merchants ${verb}`);
+    if (!entry) throw new Error(`Missing Merchant command ${verb}`);
+    expect(help).toContain(entry.scope);
+    expect(help).toContain(`--${flag}`);
+    const admin = entry.scope === "merchants.admin";
+    expect(help.includes("AAL2")).toBe(admin);
+    for (const option of ["--dry-run", "--yes"])
+      expect(help.includes(option)).toBe(admin && entry.method === "POST");
+  }
+});

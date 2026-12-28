@@ -1,10 +1,17 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
 import { accounts, merchants, merchantSubmissions, transactions } from "@sumdoor/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { DOORS, type FourDoors, openFourDoors, type Person } from "../../../__tests__/four-doors";
+import {
+  dataOf,
+  DOORS,
+  type FourDoors,
+  openFourDoors,
+  type Person,
+  refusalOf,
+} from "../../../__tests__/four-doors";
 import { loginAs, openDatabase } from "../../../__tests__/harness";
 
 const api = openDatabase(),
@@ -18,9 +25,13 @@ beforeAll(async () => {
   person = await doors.mintPerson("quota", { homeCountry: "IE", baseCurrency: "EUR" });
   const accountId = crypto.randomUUID(),
     spaceId = person.spaceId;
-  await admin
-    .insert(merchants)
-    .values({ id: merchantId, canonicalName: "Example", slug: merchantId, status: "approved" });
+  await admin.insert(merchants).values({
+    id: merchantId,
+    canonicalName: "Example",
+    domain: "xn--bcher-kva.de",
+    slug: merchantId,
+    status: "approved",
+  });
   await admin.insert(accounts).values({
     id: accountId,
     spaceId,
@@ -49,7 +60,7 @@ afterAll(async () => {
   await api.$client.end();
   await admin.$client.end();
 });
-async function seed(days: number[], status: "open" | "rejected" | "approved") {
+async function seed(days: readonly number[], status: "open" | "rejected" | "approved") {
   const spaceId = person.spaceId;
   await admin.delete(merchantSubmissions).where(eq(merchantSubmissions.spaceId, spaceId));
   await admin.insert(merchantSubmissions).values(
@@ -74,7 +85,50 @@ const body = z.object({
   code: z.literal("RATE_LIMITED"),
   reason: z.string(),
 });
-test("[control:B18-QUOTA] two simultaneous proposals share the final place and all Doors report the same refusal", async () => {
+const trpcError = z.object({ error: z.object({ json: z.object({ data: body }) }) });
+const day = 86400;
+const submitArgs = [
+  "merchants",
+  "submit",
+  "--transaction-id",
+  input.transactionId,
+  "--proposed-name",
+  input.proposedName,
+  "--consent",
+  "true",
+];
+
+async function refusals(reason: string, retryAfterSeconds: number, sentence: string) {
+  const call = { procedure, input, bearer: person.jwt };
+  const results = await Promise.all(
+    DOORS.map(async (door) => {
+      if (door === "cli") {
+        const cli = await doors.cli(person.jwt, ["--json", ...submitArgs]);
+        expect(cli.exitCode).toBe(1);
+        expect(cli.stdout).toBe("");
+        return body.parse(JSON.parse(cli.stderr));
+      }
+      const answer = await doors.call(door, call);
+      if (answer.ok) throw new Error("Unexpected submission");
+      const parsed: unknown = JSON.parse(answer.text);
+      const result = door === "trpc" ? trpcError.parse(parsed).error.json.data : body.parse(parsed);
+      if (door !== "mcp") {
+        expect(answer.status).toBe(429);
+        expect(answer.retryAfter).toBe(String(result.retryAfterSeconds));
+      }
+      return result;
+    }),
+  );
+  for (const result of results) {
+    expect(result).toEqual({ code: "RATE_LIMITED", reason, retryAfterSeconds, error: sentence });
+  }
+}
+
+function reopen(days: number) {
+  return new Date(Date.now() + days * day * 1000).toISOString().slice(0, 10);
+}
+
+test("[control:B18-QUOTA] concurrent submissions share the last open place", async () => {
   await seed(
     Array.from({ length: 9 }, () => 1),
     "open",
@@ -82,28 +136,12 @@ test("[control:B18-QUOTA] two simultaneous proposals share the final place and a
   const call = { procedure, input, bearer: person.jwt };
   const pair = await Promise.all([doors.call("rest", call), doors.call("trpc", call)]);
   expect(pair.filter((a) => a.ok)).toHaveLength(1);
-  for (const door of DOORS) {
-    const answer = await doors.call(door, call);
-    if (answer.ok) throw new Error("Unexpected submission");
-    const parsed = JSON.parse(answer.text);
-    const result = body.parse(door === "trpc" ? parsed.error.json.data : parsed);
-    expect(result.reason).toBe("open_submissions");
-    expect(result.error).toMatch(/10 open submissions.*\d{4}-\d{2}-\d{2}/);
-    if (door === "rest" || door === "trpc") {
-      expect(answer.status).toBe(429);
-      expect(answer.retryAfter).toBe(String(result.retryAfterSeconds));
-    }
-  }
-  const cli = await doors.cli(person.jwt, [
-    "merchants",
-    "submit",
-    "--transaction-id",
-    input.transactionId,
-    "--proposed-name",
-    "North Market",
-    "--consent",
-    "true",
-  ]);
+  expect(pair.find((a) => !a.ok)).toMatchObject({
+    status: 429,
+    retryAfter: "86400",
+    refusal: { code: "RATE_LIMITED", reason: "open_submissions" },
+  });
+  const cli = await doors.cli(person.jwt, submitArgs);
   expect(cli.exitCode).toBe(1);
   for (const part of [
     "10 open submissions",
@@ -113,23 +151,120 @@ test("[control:B18-QUOTA] two simultaneous proposals share the final place and a
   ])
     expect(cli.stderr).toContain(part);
 });
-test("[control:B18-WINDOW] rolling week and pause use the deciding dates even after the first rejection leaves the window", async () => {
-  const call = { procedure, input, bearer: person.jwt };
-  for (const { days, reason, remaining } of [
-    {
-      days: Array.from({ length: 20 }, (_, i) => (i === 0 ? 6 : 1)),
-      reason: "weekly_submissions",
-      remaining: 1,
-    },
-    { days: [35, 26, 10], reason: "rejections_pause", remaining: 20 },
-  ]) {
-    await seed(days, reason === "weekly_submissions" ? "approved" : "rejected");
-    const answer = await doors.call("rest", call);
-    if (answer.ok) throw new Error("Unexpected submission");
-    const result = body.parse(JSON.parse(answer.text));
-    expect(result.reason).toBe(reason);
-    expect(result.retryAfterSeconds).toBeCloseTo(remaining * 86400, -1);
+
+test("[control:B18-WINDOW] each Door reports the count, date and delay at and above each threshold", async () => {
+  for (const count of [10, 11]) {
+    await seed(
+      Array.from({ length: count }, () => 9),
+      "open",
+    );
+    await refusals(
+      "open_submissions",
+      day,
+      `You have ${count} open submissions, so try again on ${reopen(1)} or when a reviewer decides one.`,
+    );
   }
-  await seed([56, 48, 31], "rejected");
-  expect((await doors.call("rest", call)).ok).toBe(true);
+  for (const count of [20, 21]) {
+    await seed(
+      Array.from({ length: count }, (_, i) => (i === 0 ? 6 : 5)),
+      "approved",
+    );
+    const days = count - 19;
+    await refusals(
+      "weekly_submissions",
+      days * day,
+      `You sent ${count} submissions in seven days, so submissions reopen on ${reopen(days)}.`,
+    );
+  }
+  for (const days of [
+    [35, 26, 10],
+    [27, 24, 19, 10],
+  ]) {
+    await seed(days, "rejected");
+    await refusals(
+      "rejections_pause",
+      20 * day,
+      `A reviewer declined ${days.length} submissions in 30 days, so submissions reopen on ${reopen(20)}.`,
+    );
+  }
+});
+
+test("a full week ages out and the pause expires 30 days after the deciding rejection", async () => {
+  for (const [days, status] of [
+    [[7, ...Array.from({ length: 19 }, () => 1)], "approved"],
+    [[20, 1], "rejected"],
+    [[32, 16, 1], "rejected"],
+    [[56, 48, 30], "rejected"],
+  ] as const) {
+    await seed(days, status);
+    expect((await doors.call("rest", { procedure, input, bearer: person.jwt })).ok).toBe(true);
+  }
+});
+
+test("[control:B18-VALIDATION] normalise plain names and registrable domains locally and show only approved matches", async () => {
+  await admin.delete(merchantSubmissions).where(eq(merchantSubmissions.spaceId, person.spaceId));
+  const bearer = await doors.mintKey(person, ["merchants.write"]);
+  const domain = "xn--bcher-kva.de";
+  const ids = (["pending", "rejected", "retired"] as const).map((status) => ({
+    id: crypto.randomUUID(),
+    slug: crypto.randomUUID(),
+    canonicalName: "Private",
+    status,
+    domain,
+  }));
+  await admin.insert(merchants).values(ids);
+  const network = spyOn(globalThis, "fetch").mockRejectedValue(
+    new Error("Unexpected network request"),
+  );
+  try {
+    for (const door of DOORS) {
+      const submit = (proposal: Record<string, unknown>) =>
+        doors.call(door, {
+          procedure,
+          bearer,
+          input: { ...input, ...proposal },
+          requestId: crypto.randomUUID(),
+        });
+      for (const proposedName of [
+        "A\u0001B",
+        "A\u202eB",
+        "A\u2066B",
+        "https://example.org",
+        "mailto:review",
+        "example.org",
+      ]) {
+        expect(refusalOf(await submit({ proposedName })).code).toBe("BAD_REQUEST");
+      }
+      for (const domain of [
+        "co.uk",
+        "github.io",
+        "example.invalid",
+        "https://example.org",
+        "127.0.0.1",
+      ]) {
+        expect(refusalOf(await submit({ domain })).code).toBe("BAD_REQUEST");
+      }
+      const result = dataOf(
+        await submit({ proposedName: "Cafe\u0301", domain: "www.shop.Bücher.de" }),
+      );
+      expect(result).toMatchObject({
+        displayName: "Café",
+        dedupHits: [{ id: merchantId, canonicalName: "Example" }],
+      });
+    }
+    expect(network).not.toHaveBeenCalled();
+    const rows = await admin
+      .select({ name: merchantSubmissions.proposedName, domain: merchantSubmissions.domain })
+      .from(merchantSubmissions)
+      .where(eq(merchantSubmissions.spaceId, person.spaceId));
+    expect(rows).toEqual(DOORS.map(() => ({ name: "Café", domain })));
+  } finally {
+    network.mockRestore();
+    await admin.delete(merchants).where(
+      inArray(
+        merchants.id,
+        ids.map((row) => row.id),
+      ),
+    );
+  }
 });
