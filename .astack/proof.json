@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B16b/S2 email channel and core notices (#659)",
-  "base": "13993ad6353a33b99a653b413a56c5c60d353f83",
+  "base": "f05d0ace8d1d16cf333de45a5e9c5d56f0d47f32",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -24,9 +24,19 @@
       "modelRefs": ["CommittedSend", "TerminalTime"]
     },
     {
+      "path": "apps/api/src/__tests__/bearer.test.ts",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
       "path": "apps/api/src/app.ts",
       "obligation": "B16B-SEND",
       "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/instrument.ts",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["SingleClaim", "TerminalTime", "BeforeDeadline"]
     },
     {
       "path": "apps/api/src/routes/email-unsubscribe.test.ts",
@@ -35,6 +45,11 @@
     },
     {
       "path": "apps/api/src/routes/email-unsubscribe.ts",
+      "obligation": "B16B-OPT",
+      "modelRefs": ["FrozenGroup", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.ts",
       "obligation": "B16B-OPT",
       "modelRefs": ["FrozenGroup", "TerminalTime"]
     },
@@ -299,6 +314,16 @@
       "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
+      "path": "tooling/stack/fixture.ts",
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
+    },
+    {
       "path": "tooling/stack/render.test.ts",
       "obligation": "B16B-LOCAL",
       "modelRefs": ["CommittedSend", "TerminalTime"]
@@ -474,6 +499,13 @@
           "symbol": "claim"
         },
         "modelAction": "Claim"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/send.ts",
+          "symbol": "evaluate"
+        },
+        "modelAction": "Decline"
       },
       {
         "concrete": {

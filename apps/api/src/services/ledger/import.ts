@@ -4,17 +4,22 @@ import type { DomainEvent } from "@sumdoor/db/queries/events";
 import {
   createImportBatch,
   findCompletedImportBatchBySha256,
+  getImportBatchById,
   type ImportBatchRow,
 } from "@sumdoor/db/queries/import-batches";
 import {
+  claimImportUndo,
   countImportRepeats,
   csvBatch,
   importCurrencies,
+  importHistory,
   listTransactionPresets,
   lockImport,
+  markImportRows,
   serializeImport,
   storeImportMapping,
 } from "@sumdoor/db/queries/imports";
+import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import {
   batchMapping,
   callerMappingSchema,
@@ -39,14 +44,21 @@ import {
   type CREATE,
   FILE_BYTES,
   fileHash,
+  type IMPORT_UNDONE,
+  type IMPORTS_READ,
   importStatus,
   MAX_CSV_BASE64_LENGTH,
   type PREVIEW,
   type PROPOSE,
+  REVIEWED_ROW,
 } from "./import-contract";
 import { matchesPreset, proposeMapping as propose } from "./import-mapping";
 import { downloadImport, importPath, uploadImport } from "./import-storage";
+import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
+export { importSpace } from "@sumdoor/db/queries/imports";
+
+const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "imports" });
 const storedMapping = batchMapping.extend({ signage_pending: z.literal(true).optional() });
 
 type Input = z.output<typeof BATCH>;
@@ -296,5 +308,69 @@ export async function confirm(db: Db, spaceId: string, input: Input) {
     id: batch.id,
     event: eventOf("import.requested", batch),
     idempotencyKey: `ledger.import_csv:${batch.id}:${batch.fileSha256}`,
+  };
+}
+
+export async function listImports(db: Db, spaceId: string): Promise<z.output<typeof IMPORTS_READ>> {
+  const batches = await importHistory(db, spaceId);
+  if (batches.length === 0) return { state: "empty" };
+  return {
+    state: "ready",
+    data: batches.map(({ startedAt, status, undoneAt, createdAt, ...batch }) => ({
+      ...batch,
+      status: importStatus({ status, startedAt }),
+      undone_at: undoneAt === null ? null : new Date(undoneAt).toISOString(),
+      created_at: new Date(createdAt).toISOString(),
+    })),
+  };
+}
+
+export function reviewImportRows(rows: readonly unknown[]) {
+  const softDeletedIds: string[] = [];
+  const keptForReview: z.output<typeof IMPORT_UNDONE>["keptForReview"] = [];
+  for (const row of rows) {
+    const { id, reason } = REVIEWED_ROW.parse(row);
+    if (reason === null) softDeletedIds.push(id);
+    else keptForReview.push({ id, reason });
+  }
+  return { softDeletedIds, keptForReview };
+}
+
+export async function undoImport(
+  db: Db,
+  spaceId: string,
+  id: string,
+  confirmEffect: (effect: string) => void,
+  hooks: WriteHooks,
+) {
+  const batch = await getImportBatchById(db, spaceId, id);
+  if (!batch) throw forbidden();
+  if (batch.undoneAt !== null) throw conflict("already_undone");
+  if (batch.status !== "completed") throw conflict("import_not_completed");
+  confirmEffect(t("undo.effect"));
+  const undoneAt = new Date(Date.now()).toISOString();
+  if (!(await claimImportUndo(db, spaceId, batch.id, undoneAt))) throw conflict("already_undone");
+
+  const rows = await markImportRows(db, spaceId, batch.id, undoneAt);
+  const { softDeletedIds, keptForReview } = reviewImportRows(rows);
+  await triggerSnapshot(db, spaceId, hooks);
+  const event: DomainEvent = {
+    event: "import.undone",
+    keyParts: [batch.id],
+    payload: {
+      importBatchId: batch.id,
+      softDeletedIds,
+      keptForReviewIds: keptForReview.map((row) => row.id),
+    },
+    undo: {
+      op: "import.restore",
+      importBatchId: batch.id,
+      undoneAt,
+      transactionIds: softDeletedIds,
+    },
+  };
+  return {
+    result: { id: batch.id, undone_at: undoneAt, softDeletedIds, keptForReview },
+    events: [event],
   };
 }

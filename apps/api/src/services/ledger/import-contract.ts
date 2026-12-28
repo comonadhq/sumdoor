@@ -102,3 +102,61 @@ export const CREATED = z.object({
     z.object({ id: z.guid(), accountId: z.guid(), currency: z.string(), preview: PREVIEW }),
   ),
 });
+
+export const IMPORTS_READ = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("empty") }),
+  z.object({
+    state: z.literal("ready"),
+    data: z.array(
+      z.object({
+        id: z.guid(),
+        account: z.object({ id: z.guid(), name: z.string(), currency: z.string() }),
+        status: z.enum(IMPORT_BATCH_STATUSES),
+        row_count: z.int().nonnegative(),
+        invalid_row_count: z.int().nonnegative(),
+        undone_at: z.iso.datetime().nullable(),
+        created_at: z.iso.datetime(),
+      }),
+    ),
+  }),
+]);
+
+export const UNDO_IMPORT = z.strictObject({ id: z.guid() });
+const reason = z.enum([
+  "locked_fields",
+  "flow_type_override",
+  "notes",
+  "tags",
+  "attachments",
+  "splits",
+  "merged_into_id",
+  "canonical",
+]);
+export const REVIEWED_ROW = z.object({ id: z.guid(), reason: reason.nullable() });
+export const IMPORT_UNDONE = z.object({
+  id: z.guid(),
+  undone_at: z.iso.datetime({ precision: 3 }),
+  softDeletedIds: z.array(z.guid()),
+  keptForReview: z.array(z.object({ id: z.guid(), reason })),
+});
+
+export const IMPORT_UNDO = z
+  .object({
+    undo: z.strictObject({
+      op: z.literal("import.restore"),
+      importBatchId: z.guid(),
+      undoneAt: IMPORT_UNDONE.shape.undone_at,
+      transactionIds: IMPORT_UNDONE.shape.softDeletedIds,
+    }),
+    payload: z.object({
+      importBatchId: z.guid(),
+      softDeletedIds: IMPORT_UNDONE.shape.softDeletedIds,
+      keptForReviewIds: z.array(z.guid()),
+    }),
+  })
+  .refine(
+    ({ undo, payload }) =>
+      undo.importBatchId === payload.importBatchId &&
+      undo.transactionIds.length === payload.softDeletedIds.length &&
+      undo.transactionIds.every((id, index) => id === payload.softDeletedIds[index]),
+  );

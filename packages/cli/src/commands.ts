@@ -254,6 +254,21 @@ export const CLI_COMMANDS = [
   },
 
   {
+    operationId: "imports.list",
+    command: "import list",
+    method: "GET",
+    path: "/imports",
+    scope: "transactions.read",
+  },
+  {
+    operationId: "imports.undo",
+    command: "import undo",
+    method: "POST",
+    path: "/imports/{id}/undo",
+    scope: "transactions.write",
+    confirm: true,
+  },
+  {
     operationId: "imports.proposeMapping",
     command: "import propose-mapping",
     method: "POST",

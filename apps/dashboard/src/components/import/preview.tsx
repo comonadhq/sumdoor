@@ -1,4 +1,3 @@
-import type { MessageKey } from "@sumdoor/i18n";
 import { Button } from "@sumdoor/ui/components/button";
 import {
   Dialog,
@@ -9,7 +8,6 @@ import {
   DialogTitle,
 } from "@sumdoor/ui/components/dialog";
 import { Skeleton } from "@sumdoor/ui/components/skeleton";
-import { StatusChip, type StatusChipProps } from "@sumdoor/ui/components/status-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@sumdoor/ui/components/tabs";
 import { cn, focusRing } from "@sumdoor/ui/lib/utils";
 import { useMutation, useQueries } from "@tanstack/react-query";
@@ -23,17 +21,12 @@ import { useTRPC } from "../../trpc/client";
 import { LoadFailed } from "../accounts/load-failed";
 import { type MoneyFormat, useMoneyFormat } from "../accounts/use-money-format";
 import { type PreviewRow, TransactionsTable } from "../transactions/transactions-table";
+import { BatchStatus } from "./batch-status";
 import { Choices, needsChoice, signs } from "./choices";
 import type { BatchInput, Preview } from "./contract";
 import { errorKey, ImportError } from "./refusal";
 import { useImportRealtime } from "./use-realtime";
 
-const status = {
-  pending: ["imports.status.pending", "warning"],
-  running: ["imports.status.running", "info"],
-  completed: ["imports.status.completed", "positive"],
-  failed: ["imports.status.failed", "danger"],
-} as const satisfies Record<Preview["status"], readonly [MessageKey, StatusChipProps["variant"]]>;
 const invalid = {
   date_missing: "imports.invalid.dateMissing",
   date_unreadable: "imports.invalid.dateUnreadable",
@@ -105,7 +98,6 @@ function Batch({
   readonly index: number;
 }) {
   const t = useTranslations();
-  const [key, variant] = status[data.status];
   const currency = data.rows[0]?.currency;
   return (
     <section className="space-y-4">
@@ -116,7 +108,7 @@ function Batch({
             : t("imports.preview.batch", { index })}
         </h2>
         <span role="status">
-          <StatusChip variant={variant} word={t(key)} />
+          <BatchStatus state={data.status} />
         </span>
       </div>
       {data.status === "completed" && (

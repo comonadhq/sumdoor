@@ -3,6 +3,8 @@ import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 
 type Inputs = inferRouterInputs<AppRouter>["imports"];
 type Outputs = inferRouterOutputs<AppRouter>["imports"];
+export type Batch = Extract<Outputs["list"], { state: "ready" }>["data"][number];
+export type Kept = Outputs["undo"]["keptForReview"];
 export type Mapping = Inputs["create"]["mapping"];
 export type Proposal = Extract<Outputs["proposeMapping"], { state: "ready" }>["data"];
 export type Preview = Outputs["preview"]["data"];

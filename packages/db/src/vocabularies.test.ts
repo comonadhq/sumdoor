@@ -620,6 +620,38 @@ type ActivityStatuses = "unread" | "read";
 type CategoryMappingProviders =
   "plaid_pfc_v2" | "saltedge_v6" | "mcc" | "ofx" | "monarch" | "lunchmoney" | "ynab";
 
+type ActivityTypesByLane = [
+  Held<
+    Equal<
+      typeof LANE_B_ACTIVITY_TYPES,
+      readonly [
+        "category_created",
+        "category_updated",
+        "category_deleted",
+        "import_created",
+        "import_requested",
+        "import_completed",
+        "import_undone",
+        "import_restored",
+        "notification_settings_changed",
+      ]
+    >
+  >,
+  Held<
+    Equal<
+      typeof LANE_C_ACTIVITY_TYPES,
+      readonly [
+        "base_currency_recomputed",
+        "export_requested",
+        "export_completed",
+        "transactions_enriched",
+        "merchant_submitted",
+        "merchant_assigned",
+      ]
+    >
+  >,
+];
+
 /**
  * The types, checked when this file is compiled (`bun run typecheck`) and not when it runs. A tuple,
  * a union or a derived column that widened to `string` — the `const` dropped from
@@ -734,19 +766,7 @@ type Static = [
   Held<Equal<typeof IMPORT_BATCH_SOURCES, readonly ["csv", "ofx", "qif", "preset"]>>,
   Held<Equal<typeof IMPORT_BATCH_SIGNAGES, readonly ["outflow_negative", "outflow_positive"]>>,
   Held<Equal<typeof IMPORT_BATCH_STATUSES, readonly ["pending", "running", "completed", "failed"]>>,
-  Held<
-    Equal<
-      typeof LANE_C_ACTIVITY_TYPES,
-      readonly [
-        "base_currency_recomputed",
-        "export_requested",
-        "export_completed",
-        "transactions_enriched",
-        "merchant_submitted",
-        "merchant_assigned",
-      ]
-    >
-  >,
+  ActivityTypesByLane,
   Held<Equal<typeof ACTIVITY_BANDS, readonly ["notify", "audit"]>>,
   Held<Equal<typeof ACTIVITY_ACTOR_KINDS, readonly ["user", "agent", "platform", "system"]>>,
   Held<

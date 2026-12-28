@@ -1729,6 +1729,53 @@
     "operationId": "job.status"
   },
   {
+    "name": "imports_list",
+    "title": "List Import batches",
+    "description": "List all batches in the Space, newest first, with the Account, status, row counts and undo time.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.read",
+    "operationId": "imports.list"
+  },
+  {
+    "name": "imports_undo",
+    "title": "Undo an Import batch",
+    "description": "Undo a completed batch. Repeat with the confirmToken to remove untouched rows and list the rows kept for review with their reasons.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "confirmToken": {
+          "type": "string",
+          "description": "Signed confirmation token returned by a prior call to this tool."
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    },
+    "confirm": true,
+    "scope": "transactions.write",
+    "operationId": "imports.undo"
+  },
+  {
     "name": "imports_propose_mapping",
     "title": "Propose a CSV mapping",
     "description": "Send a base64 CSV file up to 5 MiB to identify columns and currencies. Pass a mapping to check it without calling the model.",

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b11-s4-import-undo/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/ledger/__tests__/import-undo.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B11-ACCESS",
+      "controls": [
+        "B11-ACCESS"
+      ]
+    },
+    {
+      "criterion": "B11-STATE",
+      "controls": [
+        "B11-STATE"
+      ]
+    },
+    {
+      "criterion": "B11-REVIEW",
+      "controls": [
+        "B11-REVIEW",
+        "B11-PARTITION"
+      ]
+    },
+    {
+      "criterion": "B11-RESTORE",
+      "controls": [
+        "B11-RESTORE"
+      ]
+    }
+  ]
+}
