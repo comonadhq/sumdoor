@@ -98,7 +98,7 @@ jobs:
               - 'apps/api/src/*.ts'
               - 'apps/api/src/api/**'
               - 'apps/api/src/services/**'
-              - 'apps/api/src/utils/image-file.ts'
+              - 'apps/api/src/utils/*.ts'
               - 'packages/cache/**'
               - 'packages/categories/**'
               - 'packages/cli/**'
