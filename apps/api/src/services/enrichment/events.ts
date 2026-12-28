@@ -87,7 +87,9 @@ registerActivityConsumer({
   kind: "task",
   payload({ envelope: { spaceId }, event: { payload } }) {
     const { importBatchId, syncRunId } = payload;
-    if (importBatchId !== undefined && syncRunId !== undefined)
+    if (
+      [importBatchId, syncRunId, payload.transactionId].filter((id) => id !== undefined).length > 1
+    )
       throw new Error("ambiguous posted Transaction source");
     if (importBatchId !== undefined)
       return { spaceId, importBatchId: z.string().parse(importBatchId) };

@@ -250,3 +250,27 @@ test("registration refuses duplicate ids and unknown steps before the producer l
   );
   expect(registry.consumersFor("transaction.posted")).toEqual([consumer]);
 });
+
+test.each(["importBatchId", "syncRunId"])(
+  "ledger.enrich refuses %s alongside a scalar transactionId before dispatch",
+  async (source) => {
+    const calls: (readonly ChildSpec[])[] = [];
+    const payload = { [source]: "batch", transactionId: "row" };
+    const failures = await dispatchConsumers(
+      envelope,
+      [{ event: "transaction.posted", keyParts: ["row"], payload }],
+      {
+        transact: noTransaction,
+        log: { info: () => {}, error: () => {} },
+        triggerChildrenAndWait: async (children) => {
+          calls.push(children);
+          return { outcomes: [], failedEntityIds: [] };
+        },
+      },
+    );
+    expect(calls).toEqual([]);
+    expect(failures).toMatchObject([
+      { consumerId: "ledger.enrich", eventName: "transaction.posted" },
+    ]);
+  },
+);
