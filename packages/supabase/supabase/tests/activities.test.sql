@@ -366,7 +366,7 @@ select throws_ok(
   '42501', null, 'service_role cannot delete audit-band row while its Space exists (42501)'
 );
 select throws_ok(
-  $$ truncate table public.activities $$,
+  $$ truncate table public.activities, public.activity_undo_receipts $$,
   '42501', null, 'service_role cannot TRUNCATE activities (42501)'
 );
 select lives_ok(
@@ -392,7 +392,7 @@ select throws_ok(
   '42501', null, 'table owner cannot delete audit-band row while its Space exists (42501)'
 );
 select throws_ok(
-  $$ truncate table public.activities $$,
+  $$ truncate table public.activities, public.activity_undo_receipts $$,
   '42501', null, 'table owner cannot TRUNCATE activities (42501)'
 );
 select throws_ok(

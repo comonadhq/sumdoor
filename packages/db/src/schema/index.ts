@@ -1,6 +1,7 @@
 // Derived by `bun run schema:derive`: every derived schema file (ADR 0003 D5).
 export * from "./accounts";
 export * from "./activities";
+export * from "./activity_undo_receipts";
 export * from "./balances";
 export * from "./base_currency_recompute";
 export * from "./categories";
