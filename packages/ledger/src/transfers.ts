@@ -74,15 +74,13 @@ export function classifyTransferKind(
 ): TransferKind | "standard" {
   if (!inflow) return "standard";
   const to = inflow.accountKind;
-  if (isAtm(outflow)) {
-    return to === "cash" && outflow.currency === inflow.currency ? "cash_withdrawal" : "standard";
-  }
+  const destination = inflow.classification ?? defaultClassification(to);
+  if (outflow.accountKind === "credit_card" && destination === "asset") return "cash_advance";
+  if (isAtm(outflow)) return to === "cash" ? "cash_withdrawal" : "standard";
   if (to === "loan" || to === "mortgage") return "loan_payment";
   const source = outflow.classification ?? defaultClassification(outflow.accountKind);
-  const destination = inflow.classification ?? defaultClassification(to);
   if (source === "liability" && destination === "liability") return "balance_transfer";
   if (source === "asset" && to === "credit_card") return "cc_payment";
-  if (outflow.accountKind === "credit_card" && destination === "asset") return "cash_advance";
   return "transfer";
 }
 
@@ -100,13 +98,12 @@ export function planCashWithdrawal(
   categoryId: string,
 ) {
   if (
-    !isCandidate(outflow) ||
+    !eligible(outflow) ||
     !isAtm(outflow) ||
-    outflow.transferId ||
     outflow.amountMinor === null ||
     outflow.amountMinor >= 0
   )
-    return null;
+    return { action: "none" } as const;
   const choices = accounts.filter(
     (account) =>
       account.kind === "cash" &&

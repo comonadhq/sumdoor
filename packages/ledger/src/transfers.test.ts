@@ -98,6 +98,30 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
     expect(classifyTransferKind(debit, credit)).toBe("transfer");
   });
 
+  test("a credit card ATM debit to cash is a cash advance", () => {
+    const card = { ...debit, accountKind: "credit_card", transactionCode: "atm" };
+    expect(classifyTransferKind(card, { ...credit, accountKind: "cash" })).toBe("cash_advance");
+  });
+
+  test("an ATM debit can have a real cash leg in another currency", () => {
+    const a = { ...debit, method: "card_atm" };
+    const b = { ...conversion.b, accountKind: "cash" };
+    expect(classifyTransferKind(a, b)).toBe("cash_withdrawal");
+    expect(verdict({ ...conversion, a, b })).toMatchObject({
+      kind: "cash_withdrawal",
+      status: "auto",
+      evidence: { amount: "within_fx_tolerance" },
+    });
+  });
+
+  test.each([{ mode: "fee" }, { method: "fee" }, { kind: "refund" }])(
+    "the cash plan ignores ATM rows with %o",
+    (change) => {
+      const atm = { ...debit, transactionCode: "atm", ...change };
+      expect(planCashWithdrawal(atm, [], "cash-id")).toEqual({ action: "none" });
+    },
+  );
+
   test("the cash plan only considers manual Accounts in the same Space and currency", () => {
     const atm = { ...debit, method: "card_atm" };
     const cash = {
