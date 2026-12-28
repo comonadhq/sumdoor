@@ -182,16 +182,24 @@ export async function moveRejections(db: Db, spaceId: string, from: string, to: 
     )
     .orderBy(asc(rejectedTransfers.id))
     .for("update");
+  if (!rows.length) return;
+  const [active] = await transferPairs(
+    db,
+    spaceId,
+    or(eq(transfers.outflowTxnId, to), eq(transfers.inflowTxnId, to)),
+  );
+  const counterpart = active?.outflowTxnId === to ? active.inflowTxnId : active?.outflowTxnId;
   const peer = (row: (typeof rows)[number], id: string) => (row.aId === id ? row.bId : row.aId);
   const remembered = new Set(
     rows.filter((r) => r.aId === to || r.bId === to).map((r) => peer(r, to)),
   );
   for (const row of rows) {
-    if (row.aId !== from && row.bId !== from) continue;
-    const other = peer(row, from);
+    const moving = row.aId === from || row.bId === from;
+    const other = peer(row, moving ? from : to);
     const where = and(eq(rejectedTransfers.spaceId, spaceId), eq(rejectedTransfers.id, row.id));
-    if (other === to || remembered.has(other)) await db.delete(rejectedTransfers).where(where);
-    else
+    if (other === counterpart || other === to || (moving && remembered.has(other)))
+      await db.delete(rejectedTransfers).where(where);
+    else if (moving)
       await db
         .update(rejectedTransfers)
         .set(other < to ? { aId: other, bId: to } : { aId: to, bId: other })

@@ -431,7 +431,7 @@ export async function moveCanonical(
     prior.accountId !== next.accountId ||
     prior.currency !== next.currency ||
     next.synthetic ||
-    next.transferId ||
+    (pairs.length > 0 && next.transferId) ||
     (prior.transferId !== null && !pairs.some((pair) => pair.id === prior.transferId)) ||
     (change === "supersession" && (prior.status !== "pending" || next.status !== "posted")) ||
     (change === "mirror" &&

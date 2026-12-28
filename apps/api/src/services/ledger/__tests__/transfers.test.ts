@@ -478,3 +478,52 @@ test.each(["reject", "undo unlink"])(
     });
   },
 );
+
+test.each(["its counterpart", "another row"])(
+  "Merge into a linked leg when the refusal names %s",
+  async (name) => {
+    const samePeer = name === "its counterpart";
+    await rollback.withRolledBack(async (db) => {
+      const legs = await pairFixture(db);
+      const { spaceId, source, target, outflowId, inflowId } = legs;
+      const from = await insertInBase(db, source);
+      const peer = samePeer ? inflowId : await insertInBase(db, target, { amountMinor: 1000 });
+      await linkPair(db, spaceId, { outflowId: from, inflowId: peer });
+      const refused = await onlyPair(db, spaceId);
+      await reject(db, spaceId, { transferId: refused.id }, hooks);
+      await linkPair(db, spaceId, legs);
+      const active = await onlyPair(db, spaceId);
+      await moveCanonical(db, spaceId, from, outflowId, "merge");
+      expect(await onlyPair(db, spaceId)).toEqual(active);
+      const rows = await db
+        .select()
+        .from(rejectedTransfers)
+        .where(eq(rejectedTransfers.spaceId, spaceId));
+      expect(rows.map(({ aId, bId }) => [aId, bId])).toEqual(
+        samePeer ? [] : [[outflowId, peer].sort()],
+      );
+      expect(await budgetRows(db, spaceId, { transactionIds: [from, outflowId] })).toMatchObject([
+        { id: outflowId, transferId: active.id },
+      ]);
+      await db.execute(sql`set constraints all immediate`);
+    });
+  },
+);
+
+test("Merge a linked leg into a row that refused its counterpart", async () => {
+  await rollback.withRolledBack(async (db) => {
+    const legs = await pairFixture(db);
+    const { spaceId, source, outflowId, inflowId } = legs;
+    const to = await insertInBase(db, source);
+    await linkPair(db, spaceId, { outflowId: to, inflowId });
+    const refused = await onlyPair(db, spaceId);
+    await reject(db, spaceId, { transferId: refused.id }, hooks);
+    await linkPair(db, spaceId, legs);
+    await moveCanonical(db, spaceId, outflowId, to, "merge");
+    expect(await onlyPair(db, spaceId)).toMatchObject({ outflowTxnId: to, inflowTxnId: inflowId });
+    expect(
+      await db.select().from(rejectedTransfers).where(eq(rejectedTransfers.spaceId, spaceId)),
+    ).toEqual([]);
+    await db.execute(sql`set constraints all immediate`);
+  });
+});
