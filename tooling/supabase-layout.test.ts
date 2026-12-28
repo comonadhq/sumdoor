@@ -416,6 +416,15 @@ function inboxAmendments(statements: string[], problems: string[]) {
       continue;
     }
     if (statement.startsWith("do $backfill$ ")) {
+      if (
+        !statement.includes(
+          "perform set_config('lock_timeout', '5s', true); lock table auth.users, public.spaces in share row exclusive mode;",
+        )
+      ) {
+        problems.push(
+          `${INBOX_MIGRATION}: set a local five-second timeout before the backfill lock`,
+        );
+      }
       backfills++;
       continue;
     }
@@ -600,6 +609,12 @@ describe("supabase layout", () => {
       `supabase/migrations/${INBOX_MIGRATION}`,
       (s) => s.replace("revoke update on table public.spaces from sumdoor_service;", ""),
       "20261009100400_users_spaces.sql: statement",
+    ],
+    [
+      "the backfill waits indefinitely for a lock",
+      `supabase/migrations/${INBOX_MIGRATION}`,
+      (s) => s.replace("perform set_config('lock_timeout', '5s', true);", ""),
+      "set a local five-second timeout before the backfill lock",
     ],
     [
       "allocator installed without its backfill",

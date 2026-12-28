@@ -20,6 +20,7 @@ revoke all on table private.inbox_address_reservations
 -- The migration transaction drains sign-ups before it reads current and retired slugs.
 do $backfill$
 begin
+  perform set_config('lock_timeout', '5s', true);
   lock table auth.users, public.spaces in share row exclusive mode;
   alter table public.activities disable trigger activities_append_only;
   alter table public.activities disable trigger activities_broadcast;
