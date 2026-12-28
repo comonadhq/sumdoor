@@ -1,8 +1,8 @@
 const PROCESSOR =
-  /^(?:(?:sq|tst|paypal|pp|crv|iz|zettle_?|sumup|stripe|shopify|google|uber|deliveroo) *\* *|sp (?:\* *)?|apple\.com\/bill[ *]+|(?:amzn mktp|amazon mktplace)(?: uk)?[ *]+)/i;
+  /^(?:(?:sq|tst|paypal|pp|crv|iz|zettle_?|sumup|stripe|shopify|google|uber|deliveroo) ?\* ?|sp (?:\* ?)?|apple\.com\/bill[ *]+|(?:amzn mktp|amazon mktplace)(?: uk)?[ *]+)/i;
 const MARKETPLACE = /^(?:amzn mktp|amazon mktplace)(?: uk)?$/i;
-const REFERENCE = /(?: *\* *| ref[.: ]+)(?:(?=[a-z0-9]*\d)[a-z0-9]{6,}|[a-f]{8,})$/i;
-const BRANCH = /(?: *#\d+| (?:store|no\.?) *#?\d+| \d{3,}| (?=[a-f\d]*\d)[a-f\d]{8,})$/i;
+const REFERENCE = /(?: ?\* ?| ref(?:[.:] ?| ))(?:(?=[a-z0-9]*\d)[a-z0-9]{6,}|[a-f]{8,})$/i;
+const BRANCH = /(?: ?#\d+| (?:store|no\.?) ?#?\d+| \d{3,}| (?=[a-f\d]*\d)[a-f\d]{8,})$/i;
 const PLACE =
   / (?:(?:dalston )?london(?: gb| gbr| uk)?|new york(?: ny| us| usa)?|dublin(?: ie| irl)?|paris(?: fr)?|berlin(?: de)?|amsterdam(?: nl)?|madrid(?: es)?|rome(?: it)?|toronto(?: on| ca)?|gb|gbr|uk|usa|irl|ie)$/i;
 const LEGAL_SUFFIX = /,? (?:ltd|limited|plc|llc|inc|gmbh|sarl|srl|bv)\.?$/i;
@@ -24,17 +24,19 @@ export function matchingKey(text: string): string {
     .trim();
 }
 
+const MAX_TIDY_PASSES = 8;
+
 function tidy(text: string): string {
   let name = text;
-  while (name) {
+  for (let pass = 0; pass < MAX_TIDY_PASSES; pass++) {
     if (/^(?:amzn|amazon) /i.test(name) && MARKETPLACE.test(name.replace(REFERENCE, "")))
       return "Amazon";
-    if (/^uber *\* *trip(?: help\.uber\.com)?$/i.test(name)) return name.slice(0, 4);
+    if (/^uber ?\* ?trip(?: help\.uber\.com)?$/i.test(name)) return name.slice(0, 4);
     const withoutProcessor = name.replace(PROCESSOR, "");
     if (!withoutProcessor || withoutProcessor === name) break;
     name = withoutProcessor;
   }
-  while (name) {
+  for (let pass = 0; pass < MAX_TIDY_PASSES; pass++) {
     const base = name.replace(REFERENCE, "");
     const withoutPlace = base.replace(PLACE, "");
     const shorter = (/(?:^| )(?:for|of|in|de)$/i.test(withoutPlace) ? base : withoutPlace)
