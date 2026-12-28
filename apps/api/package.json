@@ -50,6 +50,7 @@
     "@sumdoor/llm": "workspace:*",
     "@sumdoor/mcp": "workspace:*",
     "@sumdoor/merchants": "workspace:*",
+    "@sumdoor/notifications": "workspace:*",
     "@sumdoor/permissions": "workspace:*",
     "@sumdoor/supabase": "workspace:*",
     "@supabase/supabase-js": "2.117.3",

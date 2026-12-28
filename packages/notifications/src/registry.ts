@@ -1,0 +1,193 @@
+import type { MessageKey } from "@sumdoor/i18n";
+import type { Scope } from "@sumdoor/permissions/scopes";
+
+export type NotificationDefinition = {
+  readonly type: string;
+  readonly event: string;
+  readonly priority: 1 | 2 | 3;
+  readonly asynchronous?: boolean;
+  readonly class: "service" | "security" | "legal";
+  readonly email: "on" | "off" | "locked_on" | "never";
+  readonly push: "on" | "off" | "never";
+  readonly combine: {
+    readonly key: (payload: Readonly<Record<string, unknown>>) => string;
+    readonly wait: number;
+  } | null;
+  readonly digestSlot: string | null;
+  readonly copyKey: {
+    readonly title: MessageKey;
+    readonly body: MessageKey;
+    readonly action: MessageKey;
+    readonly subject?: MessageKey;
+    readonly preview?: MessageKey;
+  };
+  readonly entityScope: Scope;
+  readonly stillRelevant?: (facts: Readonly<Record<string, unknown>>) => boolean;
+};
+
+export function notificationMatrix(
+  rows: readonly NotificationDefinition[],
+): ReadonlyMap<string, NotificationDefinition> {
+  const byType = new Map<string, NotificationDefinition>();
+  for (const row of rows) {
+    if (byType.has(row.type)) throw new Error(`duplicate notification: ${row.type}`);
+    if ((row.class !== "service") !== (row.email === "locked_on"))
+      throw new Error(`invalid lock: ${row.type}`);
+    if (row.class === "legal" && (row.combine !== null || row.push !== "off" || row.priority !== 1))
+      throw new Error(`invalid legal notice: ${row.type}`);
+    if (row.email !== "never" && (!row.copyKey.subject || !row.copyKey.preview))
+      throw new Error(`missing email copy: ${row.type}`);
+    byType.set(row.type, row);
+  }
+  return byType;
+}
+
+export function requireDefinition(type: string): NotificationDefinition {
+  const row = NOTIFICATION_DEFINITIONS.get(type);
+  if (!row) throw new Error(`missing notification definition: ${type}`);
+  return row;
+}
+
+export const NOTIFICATION_DEFINITIONS = notificationMatrix([
+  {
+    type: "base_currency_changed",
+    event: "profile.base_currency_changed",
+    priority: 2,
+    class: "service",
+    email: "never",
+    push: "never",
+    combine: null,
+    digestSlot: null,
+    entityScope: "profile.read",
+    copyKey: {
+      title: "settings.notice.baseCurrencyChanged.title",
+      body: "settings.notice.baseCurrencyChanged.body",
+      action: "settings.notice.baseCurrencyChanged.action",
+    },
+  },
+  {
+    type: "api_key_created",
+    event: "api_key.created",
+    priority: 2,
+    class: "security",
+    email: "locked_on",
+    push: "off",
+    combine: null,
+    digestSlot: null,
+    entityScope: "profile.read",
+    copyKey: {
+      title: "settings.notice.apiKeyCreated.title",
+      body: "settings.notice.apiKeyCreated.body",
+      action: "settings.notice.apiKeyCreated.action",
+      subject: "settings.notice.apiKeyCreated.subject",
+      preview: "settings.notice.apiKeyCreated.preview",
+    },
+  },
+  {
+    type: "oauth_client_authorised",
+    event: "oauth.client_authorised",
+    priority: 2,
+    class: "security",
+    email: "locked_on",
+    push: "off",
+    combine: null,
+    digestSlot: null,
+    entityScope: "profile.read",
+    copyKey: {
+      title: "settings.notice.oauthClientAuthorised.title",
+      body: "settings.notice.oauthClientAuthorised.body",
+      action: "settings.notice.oauthClientAuthorised.action",
+      subject: "settings.notice.oauthClientAuthorised.subject",
+      preview: "settings.notice.oauthClientAuthorised.preview",
+    },
+  },
+  {
+    type: "export_completed",
+    asynchronous: true,
+    event: "export.completed",
+    priority: 2,
+    class: "service",
+    email: "on",
+    push: "off",
+    combine: null,
+    digestSlot: null,
+    entityScope: "transactions.read",
+    copyKey: {
+      title: "export.notice.completed.title",
+      body: "export.notice.completed.body",
+      action: "export.notice.completed.action",
+      subject: "export.notice.completed.subject",
+      preview: "export.notice.completed.preview",
+    },
+  },
+  {
+    type: "base_currency_recomputed",
+    asynchronous: true,
+    event: "base_currency.recomputed",
+    priority: 2,
+    class: "service",
+    email: "off",
+    push: "off",
+    combine: null,
+    digestSlot: null,
+    entityScope: "profile.read",
+    copyKey: {
+      title: "fx.notice.baseCurrencyRecomputed.title",
+      body: "fx.notice.baseCurrencyRecomputed.body",
+      action: "fx.notice.baseCurrencyRecomputed.action",
+      subject: "fx.notice.baseCurrencyRecomputed.subject",
+      preview: "fx.notice.baseCurrencyRecomputed.preview",
+    },
+  },
+  {
+    type: "import_completed",
+    asynchronous: true,
+    event: "import.completed",
+    priority: 3,
+    class: "service",
+    email: "never",
+    push: "never",
+    combine: null,
+    digestSlot: null,
+    entityScope: "transactions.read",
+    copyKey: {
+      title: "imports.notice.completed.title",
+      body: "imports.notice.completed.body",
+      action: "imports.notice.completed.action",
+    },
+  },
+  {
+    type: "merchant_approved",
+    asynchronous: true,
+    event: "merchant.approved",
+    priority: 3,
+    class: "service",
+    email: "never",
+    push: "never",
+    combine: null,
+    digestSlot: null,
+    entityScope: "merchants.read",
+    copyKey: {
+      title: "ui.governance.decisions.approve",
+      body: "ui.governance.approvedNotice",
+      action: "ui.governance.manage",
+    },
+  },
+  {
+    type: "merchant_rejected",
+    asynchronous: true,
+    event: "merchant.rejected",
+    priority: 3,
+    class: "service",
+    email: "never",
+    push: "never",
+    combine: null,
+    digestSlot: null,
+    entityScope: "merchants.read",
+    copyKey: {
+      title: "ui.governance.decisions.reject",
+      body: "ui.governance.rejectedNotice",
+      action: "ui.governance.manage",
+    },
+  },
+]);

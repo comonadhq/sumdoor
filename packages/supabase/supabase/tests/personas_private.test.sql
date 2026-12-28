@@ -335,6 +335,7 @@ select results_eq(
             ('private.categories_lineage()', ''),
             ('private.categories_slug()', ''),
             ('private.category_mappings_lineage()', ''),
+            ('private.enqueue_deliveries(uuid,uuid,text,text,text,text,timestamp with time zone,text)', 'authenticated,sumdoor_jobs,sumdoor_service'),
             ('private.guard_platform_admin()', ''),
             ('private.handle_new_user()', ''),
             ('private.has_platform_capability(text)', 'authenticated,sumdoor_service'),
@@ -354,7 +355,8 @@ select results_eq(
             ('private.transaction_splits_category_lineage()', ''),
             ('private.transaction_splits_sum_guard()', ''),
             ('private.transactions_category_lineage()', ''),
-            ('private.transactions_unknown_amount_guard()', '') $$,
+            ('private.transactions_unknown_amount_guard()', ''),
+            ('private.user_email(uuid)', 'sumdoor_service') $$,
   'proacl: every private function names, beside its owner, exactly the roles its migration grants'
 );
 

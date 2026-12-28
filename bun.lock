@@ -31,6 +31,7 @@
         "@sumdoor/llm": "workspace:*",
         "@sumdoor/mcp": "workspace:*",
         "@sumdoor/merchants": "workspace:*",
+        "@sumdoor/notifications": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
         "@sumdoor/supabase": "workspace:*",
         "@supabase/supabase-js": "2.117.3",
@@ -323,6 +324,19 @@
       "version": "0.0.0",
       "dependencies": {
         "tldts": "7.6.10",
+      },
+      "devDependencies": {
+        "@sumdoor/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+      },
+    },
+    "packages/notifications": {
+      "name": "@sumdoor/notifications",
+      "version": "0.0.0",
+      "dependencies": {
+        "@sumdoor/i18n": "workspace:*",
+        "@sumdoor/permissions": "workspace:*",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@sumdoor/tsconfig": "workspace:*",
@@ -1141,6 +1155,8 @@
     "@sumdoor/mcp": ["@sumdoor/mcp@workspace:packages/mcp"],
 
     "@sumdoor/merchants": ["@sumdoor/merchants@workspace:packages/merchants"],
+
+    "@sumdoor/notifications": ["@sumdoor/notifications@workspace:packages/notifications"],
 
     "@sumdoor/permissions": ["@sumdoor/permissions@workspace:packages/permissions"],
 

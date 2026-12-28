@@ -134,6 +134,27 @@
   },
   "heading": "Settings",
   "navAria": "Settings sections",
+  "notice": {
+    "apiKeyCreated": {
+      "action": "Review API keys",
+      "body": "If you did not create this key, revoke it in Settings.",
+      "preview": "If you did not create this key, revoke it in Settings.",
+      "subject": "A new API key was created",
+      "title": "A new API key was created"
+    },
+    "baseCurrencyChanged": {
+      "action": "Open settings",
+      "body": "You can check the new currency in Settings.",
+      "title": "Your base currency changed"
+    },
+    "oauthClientAuthorised": {
+      "action": "Review app access",
+      "body": "If you did not authorise this app, revoke its access in Settings.",
+      "preview": "If you did not authorise this app, revoke its access in Settings.",
+      "subject": "An app was authorised",
+      "title": "An app was authorised"
+    }
+  },
   "notifications": {
     "body": "Notification channel preferences land in B29/S1.",
     "heading": "Notifications"
