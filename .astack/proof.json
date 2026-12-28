@@ -1,449 +1,78 @@
 {
   "version": 1,
-  "change": "B09/S6 Global search and shortcuts help, scope checks and one durable receipt for each Transaction inverse",
-  "base": "b1449758e3fb520144e9532c3f4d984897291a71",
+  "change": "S0 T10 anonymiser (#134)",
+  "base": "677e58ed810f9deb69f75972901e695d69ada8f2",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
+      "obligation": "T10-PRIVACY",
+      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "T10-PRIVACY",
+      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
     },
     {
-      "path": "apps/api/src/__tests__/attachment-doors.test.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
+      "path": "docs/product/pending/alex-s0-t10-anonymiser.md",
+      "obligation": "T10-PRIVACY",
+      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
+      "path": "formal/s0-t10-anonymiser/Anonymise.cfg",
+      "obligation": "T10-FILES",
+      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
+      "path": "formal/s0-t10-anonymiser/Anonymise.tla",
+      "obligation": "T10-FILES",
+      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/search.test.ts",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
+      "path": "formal/s0-t10-anonymiser/contract.md",
+      "obligation": "T10-PRIVACY",
+      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
     },
     {
-      "path": "apps/api/src/services/ledger/accounts.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
+      "path": "formal/s0-t10-anonymiser/spec-drift.json",
+      "obligation": "T10-FORMAT",
+      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
     },
     {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
+      "path": "tooling/fixtures/anonymise.test.ts",
+      "obligation": "T10-FORMAT",
+      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
     },
     {
-      "path": "apps/api/src/services/ledger/search.ts",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transaction-attachments.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/__tests__/undo-process.ts",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/__tests__/undo.test.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.test.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/registry.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/undo.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/activities.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/search.ts",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-search_results--as-other__dark__1440.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-search_results--as-other__dark__390.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-search_results--as-other__light__1440.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-search_results--as-other__light__390.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-search_results__dark__1440.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-search_results__dark__390.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-search_results__light__1440.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-search_results__light__390.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-shortcuts_help__dark__1440.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-shortcuts_help__dark__390.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-shortcuts_help__light__1440.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-shortcuts_help__light__390.png",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/e2e/search.spec.ts",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/src/components/search/registry.ts",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/global-results.tsx",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/search-registration.test.ts",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/shortcuts-help.tsx",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/shortcuts.tsx",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "docs/product/blocks/B09.md",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "docs/product/blocks/B12.md",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "docs/product/pending/alex-b09-s6-cmdk-search-undo.md",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "formal/b09-transactions-table/TransactionsList.cfg",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "formal/b09-transactions-table/TransactionsList.tla",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "formal/b09-transactions-table/contract.md",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "formal/b09-transactions-table/spec-drift.json",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "packages/cli/src/cli.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "packages/db/src/queries/accounts.test.ts",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "B09-S6-SEARCH",
-      "modelRefs": ["AccountScope"]
-    },
-    {
-      "path": "packages/db/src/queries/activity-undo.test.ts",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/db/src/queries/activity-undo.ts",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/db/src/schema/activity_undo_receipts.ts",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "packages/permissions/src/scopes.ts",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228001000_activity_undo_receipts.sql",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/86_activity_undo_receipts.sql",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/activities.test.sql",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/activity_undo_receipts.test.sql",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B09-S6-RECEIPT",
-      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B09-S6-UNDO",
-      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
+      "path": "tooling/fixtures/anonymise.ts",
+      "obligation": "T10-PRIVACY",
+      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "symbol": "revertTransaction"
+      "path": "tooling/fixtures/anonymise.ts",
+      "symbol": "anonymiseCsv"
     },
-    "terms": [
-      "Space",
-      "Account",
-      "Transaction",
-      "Tag",
-      "History complete from",
-      "Needs review",
-      "Nice name",
-      "Category",
-      "Empty state",
-      "Locked fields",
-      "Confirm token",
-      "Split",
-      "Attachment",
-      "Activity",
-      "Scope",
-      "Wallet"
-    ],
+    "terms": ["Import batch", "Transaction"],
     "invariants": [
       {
-        "name": "NoFilterNeverPartial",
-        "modelRef": "NoFilterNeverPartial"
+        "name": "PrivateMasked",
+        "modelRef": "PrivateMasked"
       },
       {
-        "name": "PartialNeverNoData",
-        "modelRef": "PartialNeverNoData"
+        "name": "KeptIntact",
+        "modelRef": "KeptIntact"
       },
       {
-        "name": "UnknownAmountHidesBaseRate",
-        "modelRef": "UnknownAmountHidesBaseRate"
+        "name": "NewFileOnly",
+        "modelRef": "NewFileOnly"
       },
       {
-        "name": "MissingRateNeverReady",
-        "modelRef": "MissingRateNeverReady"
-      },
-      {
-        "name": "OnlyEditedFieldsLock",
-        "modelRef": "OnlyEditedFieldsLock"
-      },
-      {
-        "name": "SheetHasVisibleRow",
-        "modelRef": "SheetHasVisibleRow"
-      },
-      {
-        "name": "I1_splits_sum_to_parent",
-        "modelRef": "I1_splits_sum_to_parent"
-      },
-      {
-        "name": "SaveClearsStale",
-        "modelRef": "SaveClearsStale"
-      },
-      {
-        "name": "OverrideReachesEverySplit",
-        "modelRef": "OverrideReachesEverySplit"
-      },
-      {
-        "name": "ManualCreateOnly",
-        "modelRef": "ManualCreateOnly"
-      },
-      {
-        "name": "VaultMatchesRow",
-        "modelRef": "VaultMatchesRow"
-      },
-      {
-        "name": "UndoAtMostOnce",
-        "modelRef": "UndoAtMostOnce"
-      },
-      {
-        "name": "NoStaleUndo",
-        "modelRef": "NoStaleUndo"
-      },
-      {
-        "name": "AuditRequiresReceipt",
-        "modelRef": "AuditRequiresReceipt"
-      },
-      {
-        "name": "AccountScope",
-        "modelRef": "AccountScope"
+        "name": "CountsOnly",
+        "modelRef": "CountsOnly"
       }
     ],
     "adrs": [
@@ -453,23 +82,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b09-transactions-table/spec-drift.json",
-      "criteria": [
-        "B09-S1-COVERAGE",
-        "B09-S1-MONEY-STATES",
-        "B09-S1-DOORS",
-        "B09-S1-SEED",
-        "B09-S1-SURFACE",
-        "B09-S4-DETAIL",
-        "B09-S4-EDIT",
-        "B09-S4-SHEET",
-        "B09-S5-SPLIT",
-        "B09-S5-CREATE",
-        "B09-S5-VAULT",
-        "B09-S6-SEARCH",
-        "B09-S6-UNDO",
-        "B09-S6-RECEIPT"
-      ]
+      "matrix": "formal/s0-t10-anonymiser/spec-drift.json",
+      "criteria": ["T10-PRIVACY", "T10-FORMAT", "T10-FILES"]
     }
   },
   "category": {
@@ -478,272 +92,149 @@
     },
     "objects": [
       {
-        "name": "TransactionsParams",
+        "name": "StatementAndOptions",
         "link": {
-          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-          "symbol": "TransactionsParams"
+          "path": "tooling/fixtures/anonymise.ts",
+          "symbol": "anonymiseCsv"
         }
       },
       {
-        "name": "TransactionsQuery",
+        "name": "CopyAndSummary",
         "link": {
-          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-          "symbol": "TransactionsQuery"
+          "path": "tooling/fixtures/anonymise.ts",
+          "symbol": "anonymiseCsv"
         }
       }
     ],
     "arrows": [
       {
-        "name": "transactionsQuery",
-        "from": "TransactionsParams",
-        "to": "TransactionsQuery",
+        "name": "anonymiseCsv",
+        "from": "StatementAndOptions",
+        "to": "CopyAndSummary",
         "link": {
-          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-          "symbol": "transactionsQuery"
+          "path": "tooling/fixtures/anonymise.ts",
+          "symbol": "anonymiseCsv"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on the query, coverage state, absent-money figures and rendered surface state.",
+    "equality": "For the same bytes, options and key the copy bytes and every summary field must match.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
+        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
+        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
+        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
+        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
+        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
+        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
+        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "transactionsQuery, coverageOf, stepPeriod and isRemovableTransaction declare no custom composition, functor, or monad."
+        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
+    "typedWitness": "tooling/fixtures/anonymise.test.ts"
   },
   "abstraction": {
-    "hides": "The Ledger and Activity services apply search Scopes, check the previous write and reserve one receipt before the inverse.",
+    "hides": "The parser preserves field spelling and record boundaries while the tool masks unselected values.",
     "callersKnow": [
-      "A query with no date filter never answers partial.",
-      "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
-      "A partial answer with zero rows renders no_match under the banner and never no_data.",
-      "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, SearchFilter reflects URL filters as removable chips, and bulk actions honour the 200-row ceiling and Confirm token protocol.",
-      "The sheet reads a visible Transaction. An edit locks the named Category, override and notes. Tags and the derived Flow type add no lock.",
-      "A Split save replaces all lines. An override applies to each line until cleared.",
-      "A manual Account takes a posted Transaction in its own currency.",
-      "The browser signs uploads and reads files. When the tab regains focus, the browser refreshes signed links that are at least 30 minutes old. The attach and detach Doors return ids.",
-      "A search returns Accounts only with accounts.read. A query has no date filter.",
-      "The receipt commits with the inverse. A restart can interrupt audit delivery. A retry sees already_undone."
+      "The owner selects a header, safe columns and a new output path.",
+      "The CLI combines all --keep lists and exact --keep-col names into one list that replaces the profile defaults.",
+      "A stable key groups equal values in the same column across runs."
     ],
-    "deletionTest": "Without the services, each Door would have to serialize the inverse, restore field locks and check both Scopes.",
+    "deletionTest": "Without this tool the owner would have to redact cells and check the file format by hand before sharing each fixture.",
     "alternatives": [
       {
-        "name": "Return JSON null or 0 for missing base or held amounts",
-        "rejectedBecause": "A reader cannot tell a missing FX rate or held row from a real zero or distinguish the reason."
+        "name": "Remove columns",
+        "rejectedBecause": "The header and the positions of the bank fields would change."
       },
       {
-        "name": "Hard-delete Transaction rows in transactions_delete or mint Confirm tokens before refusal checks",
-        "rejectedBecause": "G20 interim soft removal preserves every row via removed_at with undo, and refusing 403/409 before minting prevents an effect sentence from promising a removal its replay refuses."
-      },
-      {
-        "name": "Use audit delivery as the completion check",
-        "rejectedBecause": "A request can reach the server after the inverse commits and before the audit event arrives."
+        "name": "Use one constant for all private cells",
+        "rejectedBecause": "Different counterparties would collapse into a single group."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "readTransactions"
+          "path": "tooling/fixtures/anonymise.ts",
+          "symbol": "anonymiseCsv"
         },
-        "modelAction": "ReadList"
+        "modelAction": "Transform"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "readTransactionsSearch"
+          "path": "tooling/fixtures/anonymise.ts",
+          "symbol": "main"
         },
-        "modelAction": "ReadList"
+        "modelAction": "Write"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
-          "symbol": "TransactionsView"
+          "path": "tooling/fixtures/anonymise.ts",
+          "symbol": "main"
         },
-        "modelAction": "RenderSurface"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "getTransaction"
-        },
-        "modelAction": "ReadDetail"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "updateTransaction"
-        },
-        "modelAction": "Edit"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "splitTransaction"
-        },
-        "modelAction": "SaveSplits"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "createTransaction"
-        },
-        "modelAction": "Create"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "updateTransaction"
-        },
-        "modelAction": "SetOverride"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/transaction-attachments.ts",
-          "symbol": "attachTransaction"
-        },
-        "modelAction": "Attach"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/transaction-attachments.ts",
-          "symbol": "detachTransaction"
-        },
-        "modelAction": "Detach"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/search.ts",
-          "symbol": "globalSearch"
-        },
-        "modelAction": "Search"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/activity-undo.ts",
-          "symbol": "reserveUndo"
-        },
-        "modelAction": "Reserve"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "revertTransaction"
-        },
-        "modelAction": "CommitInverse"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/undo.ts",
-          "symbol": "undoActivity"
-        },
-        "modelAction": "CommitInverse"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/events.ts",
-          "symbol": "emit"
-        },
-        "modelAction": "EmitAudit"
+        "modelAction": "Report"
       }
     ],
     "omitted": [
-      "The model omits time and tab focus. B09-S5-FOCUS in transactions-table.test.tsx verifies the signed link before and after expiry.",
-      "Bulk Category/Tag updates, Flow type derivation, I5 locked_fields, concurrent-edit lock union, I13 audit Activities, exclude/restore balance read-back, G20 soft removal and Confirm token refusal-before-mint order are verified by transaction-doors.test.ts, packages/db/src/queries/transactions.test.ts and packages/db/src/queries/tags.test.ts.",
-      "Category seed derivation is verified by seeded-flow-types.test.ts.",
-      "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts.",
-      "ReadDetail uses the list visibility and money states. Edit models a combined patch as separate field edits. The four Door tests cover atomicity, refusal bytes, real values, Tag creation, scopes and undo. Browser tests cover the URL, focus, both pickers and lazy loading.",
-      "The model abstracts each Vault operation to its completed outcome. Storage tests cover insert and cleanup failures, the path, bytes, metadata, isolation and removal order. The four Door tests cover Category precedence, Split amounts and balance updates. The REST tests cover the 200 Split maximum and lock order.",
-      "The model represents a mismatch in a field or lock as drift. The Door tests exercise the SQL predicate, scopes, confirmation, Vault, balance updates, process exit and retry.",
-      "The undo tests delete a previous Category before confirmation and during the inverse. Both cases leave no receipt. The deploy filter test lists the API modules in the Trigger bundle. The list includes sqlstate.ts and omits errors.ts.",
-      "The Account query test expects no matches when accent removal leaves only a space, including a space from a NUL byte. The browser test verifies the profile date format.",
-      "The registration test compiles the original registry, then swaps the components. It requires one TS2322 diagnostic per registration and ignores duplicate GitHub annotations."
+      "The model takes validity as input. CLI tests cover decimal header lines, repeated options and names with commas.",
+      "Tests cover HMAC grouping, individual encodings, quoting, the profile lists and currency counts.",
+      "The existing destination class covers directories and dangling symbolic links. File tests also cover hard and symbolic links to the source."
     ]
   },
   "model": {
-    "module": "formal/b09-transactions-table/TransactionsList.tla",
-    "config": "formal/b09-transactions-table/TransactionsList.cfg",
+    "module": "formal/s0-t10-anonymiser/Anonymise.tla",
+    "config": "formal/s0-t10-anonymiser/Anonymise.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate.",
-      "One visible or absent Transaction. Four editable fields. Any ordering of edits on the same row.",
-      "A parent amount of -3 with six empty, single, invalid and balanced drafts. Two Flow type signs and one override. Manual Account eligibility and four possible creation lock sets. One upload with two possible insert outcomes and two confirmation states.",
-      "One Activity, two callers and a single receipt. Drift represents changes to fields or locks. One Account can match with or without the read Scope."
+      "One representative part of a file, five classes of content, two validity states and three destination classes."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "NoFilterNeverPartial",
-      "PartialNeverNoData",
-      "UnknownAmountHidesBaseRate",
-      "MissingRateNeverReady",
-      "OnlyEditedFieldsLock",
-      "SheetHasVisibleRow",
-      "I1_splits_sum_to_parent",
-      "SaveClearsStale",
-      "OverrideReachesEverySplit",
-      "ManualCreateOnly",
-      "VaultMatchesRow",
-      "UndoAtMostOnce",
-      "NoStaleUndo",
-      "AuditRequiresReceipt",
-      "AccountScope"
-    ],
+    "invariants": ["TypeOK", "PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b09-transactions-table/TransactionsList.tla",
-    "action": "Reserve",
-    "original": "  /\\ ~receipt",
-    "replacement": "  /\\ TRUE",
-    "defect": "A second caller can run the inverse after the first caller commits.",
+    "file": "formal/s0-t10-anonymiser/Anonymise.tla",
+    "action": "Transform",
+    "original": "                [] part = \"private\" -> \"pseudonym\"",
+    "replacement": "                [] part = \"private\" -> \"original\"",
+    "defect": "A private value reaches the copy in plain text.",
     "expect": {
       "kind": "invariant",
-      "name": "UndoAtMostOnce"
+      "name": "PrivateMasked"
     }
   },
   "limits": [
-    "The model checks visibility, money states and lock union on a representative row with no initial locks.",
-    "Integration tests exercise SQL, known and unknown Category ids, concurrent writes, audit payloads, isolation and the four Door transports.",
-    "The receipt covers the database commit. The model makes no guarantee about delivery after a crash or rollback of an external Storage request."
+    "The model assumes the owner selects a safe header and keep list. It checks the disposition of one part at a time.",
+    "The write models exclusive file creation. It omits disk errors after creation and interruption of the process."
   ]
 }

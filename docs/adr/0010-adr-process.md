@@ -670,6 +670,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Two codes agree when all six digits match. The function defines no custom composition, functor or monad.
 > `apps/api/src/__tests__/local-totp.test.ts` supplies the typed witness.
 
+> **Note 2026-12-28, S0, T10 anonymiser (#134).**
+> Source: B11 Open question 9 and `formal/s0-t10-anonymiser/contract.md`.
+> `anonymiseCsv` maps the input bytes, options and key to copy bytes and a summary without I/O.
+> Equality compares the bytes and each summary field. The function defines no custom composition, functor or monad.
+> `tooling/fixtures/anonymise.test.ts` supplies the typed witness.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1115,6 +1121,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `formal/s0-453-t45-local-totp/LocalTotp.tla` and `formal/s0-453-t45-local-totp/LocalTotp.cfg` check `VerifiedOnly`, `EnabledReachesAal2`, `RequiresAal2`, `RequiresGovernance` and `AdmitsAdmin`.
 > `LocalTotpNegative.cfg` omits the AAL2 check and violates `RequiresAal2`.
 > `formal/s0-453-t45-local-totp/spec-drift.json` links the tests to the criteria.
+
+> **Note 2026-12-28, S0, T10 anonymiser (#134).**
+> `anonymiseCsv` implements `Transform`. In `main`, `Write` creates a new file and `Report` prints the summary after the write.
+> `formal/s0-t10-anonymiser/Anonymise.tla` and `formal/s0-t10-anonymiser/Anonymise.cfg` check `PrivateMasked`, `KeptIntact`, `NewFileOnly` and `CountsOnly`.
+> `formal/s0-t10-anonymiser/spec-drift.json` links the controls. The negative control copies a private cell and violates `PrivateMasked`.
 
 #### Verification
 
