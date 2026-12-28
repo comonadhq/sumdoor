@@ -94,6 +94,10 @@ test("[control:B16B-TIME] release follows local 07:00 through both repeated hour
   expect(quietUntil(Date.parse("2026-03-28T22:00Z"), "Europe/London", prefs.quiet_hours)).toBe(
     Date.parse("2026-03-29T06:00Z"),
   );
+  const secondFold = Date.parse("2026-10-25T01:15:00Z");
+  expect(quietUntil(secondFold, "Europe/London", { start: "22:00", end: "01:30" })).toBe(
+    Date.parse("2026-10-25T01:30:00Z"),
+  );
   expect(quietUntil(now, "UTC", { start: "20:00", end: "21:30" })).toBe(now + hour / 2);
 });
 

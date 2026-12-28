@@ -72,7 +72,7 @@ begin
   if (caller = 'authenticated' and not exists (
     select 1 from private.space_ids_for_user() s where s = p_space_id
   )) or not exists (
-    select 1 from public.activities a join public.spaces s on s.id = a.space_id and s.owner_id = a.user_id
+    select 1 from public.activities a join public.spaces s on (s.id = a.space_id and s.owner_id = a.user_id)
     where a.space_id = p_space_id and a.id = p_activity_id and a.band = 'notify'
   ) then
     raise exception 'Notice is not accessible' using errcode = '42501';
@@ -109,7 +109,7 @@ grant execute on function private.enqueue_deliveries(uuid, uuid, text, text, tex
 create function private.user_email(space_id uuid) returns text
 language sql stable security definer set search_path = ''
 as $$
-  select u.email from public.spaces s join public.users u on u.id = s.owner_id where s.id = $1
+  select u.email from public.spaces s join public.users u on (u.id = s.owner_id) where s.id = $1
 $$;
 
 revoke all on function private.user_email(uuid) from public;

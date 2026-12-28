@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b16b-s1-notification-core/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/notifications/__tests__/emit-notice-deliveries.test.ts",
+    "packages/notifications/src/policy.test.ts",
+    "packages/supabase/supabase/tests/notifications.test.sql"
+  ],
+  "links": [
+    {
+      "criterion": "B16B-MATRIX",
+      "controls": [
+        "B16B-MATRIX",
+        "B16B-MISSING"
+      ]
+    },
+    {
+      "criterion": "B16B-ATOMIC",
+      "controls": [
+        "B16B-ATOMIC",
+        "B16B-REPLAY"
+      ]
+    },
+    {
+      "criterion": "B16B-GROUP",
+      "controls": [
+        "B16B-GROUP"
+      ]
+    },
+    {
+      "criterion": "B16B-SPACE",
+      "controls": [
+        "B16B-SPACE"
+      ]
+    },
+    {
+      "criterion": "B16B-RETENTION",
+      "controls": [
+        "B16B-RETENTION"
+      ]
+    },
+    {
+      "criterion": "B16B-POLICY",
+      "controls": [
+        "B16B-TIME",
+        "B16B-CAP"
+      ]
+    }
+  ]
+}

@@ -116,6 +116,12 @@ test("[control:B16B-REPLAY] replay cannot enqueue twice or backfill a newly enab
   );
   await write(notice("three"));
   expect(await totals()).toEqual({ notices: 3, deliveries: 4, audits: 0 });
+  await asServiceRole(
+    database,
+    sql`delete from public.notification_settings where space_id=${spaceId} and channel='push'`,
+  );
+  expect((await write(notice("four"))).written).toBe(true);
+  expect(await totals()).toEqual({ notices: 4, deliveries: 4, audits: 0 });
 });
 
 test("[control:B16B-GROUP] concurrent notices elect one open leader and a claim freezes its group", async () => {

@@ -1,118 +1,299 @@
 {
   "version": 1,
-  "change": "P10 Sankey allocation on three months (#172)",
-  "base": "d0e2231ed47e47dbfc639fd2e67226ccc50b68db",
+  "change": "B16b/S1 notification core, data and policy (#658)",
+  "base": "c02b042df13f314ea03a358b9075967a7acf1b70",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": ".claude/skills/new-activity-type/SKILL.md",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/__tests__/emit-notice-deliveries.test.ts",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/events.test.ts",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B16B-RETENTION",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "docs/product/pending/alex-s0-p10-sankey-balancing-proof.md",
-      "obligation": "P10-GOLDENS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/blocks/B16b.md",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/contract.md",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/domain/model.md",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "packages/ledger/goldens/sankey/goldens.json",
-      "obligation": "P10-GOLDENS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/pending/alex-b16b-s1-notification-core.md",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b16b-s1-notification-core/Outbox.cfg",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "packages/ledger/src/candidates.ts",
-      "obligation": "P10-ROWS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b16b-s1-notification-core/Outbox.tla",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "packages/ledger/src/sankey-basis.ts",
-      "obligation": "P10-CASH",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b16b-s1-notification-core/contract.md",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "packages/ledger/src/sankey-contract.ts",
-      "obligation": "P10-COVERAGE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b16b-s1-notification-core/spec-drift.json",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "packages/ledger/src/sankey-graph.ts",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "packages/ledger/src/sankey.test.ts",
-      "obligation": "P10-GOLDENS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/db/src/schema/notification_deliveries.ts",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "packages/ledger/src/sankey.ts",
-      "obligation": "P10-REFUND",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/db/src/schema/notification_settings.ts",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "P10-CI",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "P10-CI",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/export.json",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/fx.json",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/imports.json",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/settings.json",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/i18n/src/catalogue.test.ts",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/i18n/src/namespaces.ts",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/notifications/package.json",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/notifications/src/policy.test.ts",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/notifications/src/policy.ts",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/notifications/src/registry.test.ts",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/notifications/src/registry.ts",
+      "obligation": "B16B-MATRIX",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/notifications/tsconfig.json",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228152000_notification_settings.sql",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228152100_notification_deliveries.sql",
+      "obligation": "B16B-GROUP",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/87_notification_settings.sql",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/88_notification_deliveries.sql",
+      "obligation": "B16B-GROUP",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/b.sql",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/activities.test.sql",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/notifications.test.sql",
+      "obligation": "B16B-ATOMIC",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/purpose.test.sql",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/retention.test.sql",
+      "obligation": "B16B-RETENTION",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Notifications and audit",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/sankey.ts",
-      "symbol": "projectSankeyReport"
+      "path": "apps/api/src/services/notifications/events.ts",
+      "symbol": "emitNotice"
     },
-    "terms": ["Space", "Account", "Transaction", "Transfer", "Split", "Flow type", "Merchant"],
+    "terms": [
+      "Space",
+      "Activity",
+      "Notification matrix",
+      "Notification setting",
+      "Notification delivery",
+      "Quiet hours"
+    ],
     "invariants": [
       {
-        "name": "GlobalBalance",
-        "modelRef": "GlobalBalance"
+        "name": "AtomicNotice",
+        "modelRef": "AtomicNotice"
       },
       {
-        "name": "Conservation",
-        "modelRef": "Conservation"
+        "name": "CommitOrder",
+        "modelRef": "CommitOrder"
       },
       {
-        "name": "PositiveWidths",
-        "modelRef": "PositiveWidths"
+        "name": "SingleLeader",
+        "modelRef": "SingleLeader"
       },
       {
-        "name": "Acyclic",
-        "modelRef": "Acyclic"
+        "name": "SpaceChannel",
+        "modelRef": "SpaceChannel"
+      },
+      {
+        "name": "TerminalTime",
+        "modelRef": "TerminalTime"
       }
     ],
     "adrs": [
@@ -122,20 +303,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
+      "matrix": "formal/b16b-s1-notification-core/spec-drift.json",
       "criteria": [
-        "P10-ROWS",
-        "P10-SPLIT",
-        "P10-NET",
-        "P10-REFUND",
-        "P10-FX",
-        "P10-CASH",
-        "P10-STATEMENT",
-        "P10-COVERAGE",
-        "P10-RANGE",
-        "P10-BALANCE",
-        "P10-GOLDENS",
-        "P10-CI"
+        "B16B-MATRIX",
+        "B16B-ATOMIC",
+        "B16B-GROUP",
+        "B16B-SPACE",
+        "B16B-RETENTION",
+        "B16B-POLICY"
       ]
     }
   },
@@ -145,142 +320,149 @@
     },
     "objects": [
       {
-        "name": "SankeyQuery",
+        "name": "DeliveryContext",
         "link": {
-          "path": "packages/ledger/src/sankey-contract.ts",
-          "symbol": "SankeyQuery"
+          "path": "packages/notifications/src/policy.ts",
+          "symbol": "DeliveryContext"
         }
       },
       {
-        "name": "SankeyReport",
+        "name": "DeliveryPlan",
         "link": {
-          "path": "packages/ledger/src/sankey-contract.ts",
-          "symbol": "SankeyReport"
+          "path": "packages/notifications/src/policy.ts",
+          "symbol": "DeliveryPlan"
         }
       }
     ],
     "arrows": [
       {
-        "name": "projectSankeyReport",
-        "from": "SankeyQuery",
-        "to": "SankeyReport",
+        "name": "deliveryPlans",
+        "from": "DeliveryContext",
+        "to": "DeliveryPlan",
         "link": {
-          "path": "packages/ledger/src/sankey.ts",
-          "symbol": "projectSankeyReport"
+          "path": "packages/notifications/src/policy.ts",
+          "symbol": "deliveryPlans"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Reversing canonical rows and Transfer pairs preserves the complete report, including ordered drill IDs.",
+    "equality": "For a fixed matrix row, the same preferences and instant yield the same ordered set of delivery plans.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The policy projects data and defines no composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The policy projects data and defines no composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The policy projects data and defines no composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The policy projects data and defines no composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The policy projects data and defines no composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The policy projects data and defines no composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The policy projects data and defines no composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The policy projects data and defines no composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/sankey.test.ts"
+    "typedWitness": "packages/notifications/src/policy.test.ts"
   },
   "abstraction": {
-    "hides": "Split weights, purchase snapshots, class, band, Category and Merchant nets, residuals and directed widths.",
+    "hides": "Sparse defaults, lock rules, local time conversion, channel selection, deduplication and leader election.",
     "callersKnow": [
-      "Supply one Space, an inclusive period, the basis, snapshots, pairs and explicit Statement links.",
-      "Keep the coverage state and the estimate separate from cash flow."
+      "Supply the original event key and a transaction under the producer role.",
+      "Commit the notice before dispatch to consumers."
     ],
-    "deletionTest": "Each renderer would have to net the rows and balance the period again.",
+    "deletionTest": "Every producer would have to agree on the quiet interval, release time and which rows to insert.",
     "alternatives": [
       {
-        "name": "Add monthly residuals",
-        "rejectedBecause": "A deficit in one month can cancel a surplus in another."
+        "name": "Enqueue from the later consumer",
+        "rejectedBecause": "A failure would leave a committed notice without its eligible deliveries."
       },
       {
-        "name": "Use payment amounts as expenses",
-        "rejectedBecause": "The purchase and its payment would count twice."
+        "name": "Find a leader without a lock",
+        "rejectedBecause": "Another transaction could freeze it before the follower joins."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ledger/src/sankey.ts",
-          "symbol": "projectSankeyReport"
+          "path": "apps/api/src/services/notifications/events.ts",
+          "symbol": "emitNotice"
         },
-        "modelAction": "Balance"
+        "modelAction": "Enqueue"
       },
       {
         "concrete": {
-          "path": "packages/ledger/src/sankey-graph.ts",
-          "symbol": "balancePeriod"
+          "path": "packages/notifications/src/policy.ts",
+          "symbol": "deliveryPlans"
         },
-        "modelAction": "Balance"
+        "modelAction": "Enqueue"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/events.ts",
+          "symbol": "dispatchConsumers"
+        },
+        "modelAction": "Dispatch"
       }
     ],
     "omitted": [
-      "Bun tests supply dates, multiple bands and classes, cash links, snapshots, coverage, amounts and row IDs.",
-      "Bun tests check cumulative refund values, paid and unpaid shares and Statement gaps across periods.",
-      "Tests cover the shared refund amount across Accounts, FX rounding, Split balances and the parent amount when Splits are invalid."
+      "Replay and rollback are stuttering steps. The API tests observe both on real transactions.",
+      "Policy tests select the eligible set and check DST and caps. Database tests cover actual roles and expiry timestamps.",
+      "Freeze and Finish represent the contract for S2. No transport runs in S1."
     ]
   },
   "model": {
-    "module": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
-    "config": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
+    "module": "formal/b16b-s1-notification-core/Outbox.tla",
+    "config": "formal/b16b-s1-notification-core/Outbox.cfg",
     "dependencies": [],
     "bounds": [
-      "Income from 0 to 2, reversals from 0 to 1, spend and refunds from 0 to 3, one signed class net from -2 to 2 and a top Merchant from 0 to 3.",
-      "Three sources, four bands, two Categories and two Merchant leaves."
+      "Three job notices across two Spaces. One shared combine key, one email channel for all three notices and a push channel for the second.",
+      "A terminal time is either the combination instant or the later completion instant."
     ],
     "fairness": [],
-    "invariants": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"],
+    "invariants": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
-    "action": "Balance",
-    "original": "      deficit == Pos(cost - source)",
-    "replacement": "      deficit == 0",
-    "defect": "A missing deficit source leaves the sinks larger than the sources.",
+    "file": "formal/b16b-s1-notification-core/Outbox.tla",
+    "action": "Enqueue",
+    "original": "  /\\ deliveries' = deliveries \\cup add",
+    "replacement": "  /\\ deliveries' = deliveries",
+    "defect": "Committing without the outbox loses the delivery on replay.",
     "expect": {
       "kind": "invariant",
-      "name": "GlobalBalance"
+      "name": "AtomicNotice"
     }
   },
   "limits": [
-    "The model abstracts each input to a period total. It checks the layout of those totals and the residual.",
-    "The test labels and rates illustrate the contract. They cannot establish the actual card statements or historical exchange rates."
+    "This bounded model checks committed outbox states, not scheduling fairness or network behavior.",
+    "PostgreSQL tests exercise the actual constraints. The model represents a failed transaction as no change."
   ]
 }
