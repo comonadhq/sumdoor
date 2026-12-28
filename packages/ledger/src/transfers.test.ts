@@ -300,6 +300,22 @@ describe("[control:P8-SPREAD] I2_transfer_legs_and_derived_spread", () => {
     expect(deriveFxSpreadMinor({ ...conversion, fx })).toBe(198);
   });
 
+  test.each([
+    { originalAmountMinor: NaN },
+    { originalAmountMinor: 0 },
+    { originalAmountMinor: 10.5 },
+    { originalAmountMinor: Number.MAX_SAFE_INTEGER + 1 },
+    { originalCurrency: "   " },
+    { originalCurrency: "XXX" },
+    { originalCurrency: "gbp" },
+  ])("an invalid original on either leg leaves no spread %o", (change) => {
+    for (const leg of ["a", "b"] as const) {
+      const pair = { ...conversion, [leg]: { ...conversion[leg], ...change } };
+      expect(deriveFxSpreadMinor(pair)).toBeNull();
+      expect(verdict(pair)).toMatchObject({ status: "auto", fxSpreadMinor: null });
+    }
+  });
+
   test("missing leg, original, fee rate or outflow rate never produces a cost", () => {
     const missing = [
       { ...conversion, a: { ...conversion.a, amountMinor: null } },

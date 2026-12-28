@@ -172,6 +172,16 @@ function convertedLegs(outflow: TransferLeg, inflow: TransferLeg, fx: TransferFx
   return { out: BigInt(out), delta: BigInt(out) - BigInt(incoming) };
 }
 
+function hasValidOriginal({ originalAmountMinor, originalCurrency }: TransferLeg): boolean {
+  return (
+    Number.isSafeInteger(originalAmountMinor) &&
+    originalAmountMinor !== 0 &&
+    typeof originalCurrency === "string" &&
+    /^[A-Z]{3}$/.test(originalCurrency) &&
+    originalCurrency !== "XXX"
+  );
+}
+
 function spread(
   delta: bigint,
   outflow: TransferLeg,
@@ -179,13 +189,7 @@ function spread(
   fees: readonly TransferFee[],
   fx: TransferFx,
 ): number | null {
-  if (
-    !outflow.originalCurrency ||
-    !inflow.originalCurrency ||
-    outflow.originalAmountMinor == null ||
-    inflow.originalAmountMinor == null
-  )
-    return null;
+  if (!hasValidOriginal(outflow) || !hasValidOriginal(inflow)) return null;
   let residual = delta;
   for (const fee of fees) {
     const amount = baseMagnitude(fee, fx, outflow.effectiveDate);
