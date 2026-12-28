@@ -161,9 +161,11 @@ export async function approvedCandidates(
 }
 
 export async function approvedSearch(db: Db, query: string, privateIds: string[], limit: number) {
-  const term = sql`nullif(btrim(lower(util.immutable_unaccent(${query}))), '')`;
+  if (!Number.isSafeInteger(limit) || limit <= 0) return [];
+  const trimmed = query.trim();
+  const term = sql`nullif(btrim(lower(util.immutable_unaccent(${trimmed}))), '')`;
   const matches =
-    query.trim() === ""
+    trimmed === ""
       ? undefined
       : or(
           sql`strpos(lower(util.immutable_unaccent(${merchants.canonicalName})), ${term}) > 0`,
