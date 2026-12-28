@@ -409,7 +409,7 @@
       "modelRefs": ["Private"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/38_space_merchant_overrides.sql",
+      "path": "packages/supabase/supabase/schemas/38_space_merchant_overrides_logo_versions.sql",
       "obligation": "B18-VAULT-UPLOAD",
       "modelRefs": ["Private"]
     },
