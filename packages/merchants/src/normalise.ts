@@ -1,6 +1,6 @@
 const PROCESSOR =
-  /^(?:(?:sq|tst|paypal|pp|crv|iz|zettle_?|sumup|stripe|shopify|google|uber|deliveroo) ?\* ?|sp (?:\* ?)?|apple\.com\/bill[ *]+|(?:amzn mktp|amazon mktplace)(?: uk)?[ *]+)/i;
-const MARKETPLACE = /^(?:amzn mktp|amazon mktplace)(?: uk)?$/i;
+  /^(?:(?:sq|tst|paypal|pp|crv|iz|zettle_?|sumup|stripe|shopify|google|uber|deliveroo) ?\* ?|sp (?:\* ?)?|apple\.com\/bill[ *]+)/i;
+const MARKETPLACE = /^(?:amzn mktp|amazon mktplace)(?: [a-z]{2})?(?=[ *]|$)/i;
 const REFERENCE = /(?: ?\* ?| ref(?:[.:] ?| ))(?:(?=[a-z0-9]*\d)[a-z0-9]{6,}|[a-f]{8,})$/i;
 const BRANCH = /(?: ?#\d+| (?:store|no\.?) ?#?\d+| \d{3,}| (?=[a-f\d]*\d)[a-f\d]{8,})$/i;
 const PLACE =
@@ -29,10 +29,12 @@ const MAX_TIDY_PASSES = 8;
 function tidy(text: string): string {
   let name = text;
   for (let pass = 0; pass < MAX_TIDY_PASSES; pass++) {
-    if (/^(?:amzn|amazon) /i.test(name) && MARKETPLACE.test(name.replace(REFERENCE, "")))
-      return "Amazon";
+    const market = MARKETPLACE.exec(name)?.[0];
+    if (market && name.replace(REFERENCE, "") === market) return "Amazon";
     if (/^uber ?\* ?trip(?: help\.uber\.com)?$/i.test(name)) return name.slice(0, 4);
-    const withoutProcessor = name.replace(PROCESSOR, "");
+    const withoutProcessor = market
+      ? name.slice(market.length).replace(/^[ *]+/, "")
+      : name.replace(PROCESSOR, "");
     if (!withoutProcessor || withoutProcessor === name) break;
     name = withoutProcessor;
   }

@@ -43,3 +43,16 @@ for (const [label, raw] of [
     expect(result.rawDescriptor).toBe(raw);
   });
 }
+
+for (const market of ["US", "DE", "FR", "CA", "NL", "ES", "IT", "IE"]) {
+  test(`[control:B18-MARKET] Amazon accepts the ${market} marketplace code`, () => {
+    expect(normaliseDescriptor(`AMZN Mktp ${market}*1A2B3C4D5`).tidyDescriptor).toBe("Amazon");
+  });
+}
+
+test("a marketplace keeps the seller name when present", () => {
+  expect(normaliseDescriptor("AMZN Mktp US").tidyDescriptor).toBe("Amazon");
+  expect(normaliseDescriptor("AMZN Mktp US *BAY BOOKS").tidyDescriptor).toBe("BAY BOOKS");
+  expect(normaliseDescriptor("AMAZON MKTPLACE FR *BAY BOOKS").tidyDescriptor).toBe("BAY BOOKS");
+  expect(normaliseDescriptor("AMZN Mktp BOOKS").tidyDescriptor).toBe("BOOKS");
+});
