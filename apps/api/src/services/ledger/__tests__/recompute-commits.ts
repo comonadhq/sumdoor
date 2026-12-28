@@ -47,7 +47,11 @@ export function openRecomputeStores(connections: number): RecomputeStores {
     ): ExplicitJobContext =>
       createGuardedExplicitContext<Transaction>({
         correlationId,
-        runTransaction: createRecordedTransaction({ correlationId, transact: runWork }),
+        runTransaction: createRecordedTransaction({
+          correlationId,
+          transact: runWork,
+          triggerChildrenAndWait,
+        }),
         callApi: async () => null,
         log: { info: () => {}, error: () => {} },
         signal: new AbortController().signal,

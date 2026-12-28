@@ -267,3 +267,24 @@ test("[control:B18-SCALARS] enrichment has exactly one source and keeps the Spac
   );
   expect(result.failedEntityIds).toEqual([]);
 });
+
+test("ledger.detect_transfers accepts one posted source or a Base currency rebuild", () => {
+  const schema = TASK_PAYLOADS["ledger.detect_transfers"];
+  const spaceId = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  for (const key of ["transactionId", "importBatchId", "syncRunId"]) {
+    const input = { spaceId, [key]: id };
+    expect(schema.parse(input)).toEqual(input);
+    expect(schema.safeParse({ ...input, to: "EUR" }).success).toBe(false);
+    expect(schema.safeParse({ ...input, [key]: [id] }).success).toBe(false);
+  }
+  expect(schema.parse({ spaceId, to: "EUR" })).toEqual({ spaceId, to: "EUR" });
+  for (const extra of [
+    {},
+    { to: "gbp" },
+    { transactionId: id, importBatchId: id },
+    { postedIds: [id] },
+    { to: "GBP", source: { transactionId: id } },
+  ])
+    expect(schema.safeParse({ spaceId, ...extra }).success).toBe(false);
+});

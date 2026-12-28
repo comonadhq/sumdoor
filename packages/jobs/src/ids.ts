@@ -5,6 +5,7 @@ export const SPINE_TASK_IDS = ["fx.daily"] as const;
 export const LANE_A_TASK_IDS = [
   "ledger.snapshot_balances",
   "ledger.snapshot_balances_daily",
+  "ledger.detect_transfers",
 ] as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */

@@ -33,6 +33,15 @@ import { approvedCandidates, approvedMerchantsByIds } from "../platform/read-con
 import { CATEGORY_COLUMNS, categoryName, shownColour } from "./category-row";
 import { resolveLogos } from "./logos";
 
+export async function systemCategoryBySlug(db: Db, slug: string) {
+  const [row] = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(isNull(categories.spaceId), eq(categories.system, true), eq(categories.slug, slug)));
+  if (!row) throw new Error("Missing global system Category: " + slug);
+  return row.id;
+}
+
 export type CategoryMapping = {
   readonly categoryId: string;
   readonly match: CategoryMappingMatch;

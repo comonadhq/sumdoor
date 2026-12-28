@@ -129,6 +129,7 @@ const reason = z.enum([
   "tags",
   "attachments",
   "splits",
+  "transfer_id",
   "merged_into_id",
   "canonical",
 ]);

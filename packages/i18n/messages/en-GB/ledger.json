@@ -1,4 +1,9 @@
 {
+  "transfer": {
+    "unlink": "Unlink the two transactions.",
+    "restore": "Restore the transfer between these accounts.",
+    "reopen": "Return this suggested transfer to review."
+  },
   "accounts": {
     "column": {
       "balance": "Balance",

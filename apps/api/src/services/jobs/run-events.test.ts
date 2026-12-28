@@ -295,38 +295,26 @@ describe("a job commits audit Activities with its changes and writes notices aft
       },
     });
     const attempt = () => dispatcher.dispatchNow("test.load", { spaceId }, options);
-    const unregister = ["ledger.detect_transfers"].map((id) =>
-      registerActivityConsumer({
-        event: "transaction.posted",
-        id,
-        kind: "task",
-        payload: ({ envelope }) => ({ spaceId: envelope.spaceId }),
-      }),
-    );
-    try {
-      await expect(attempt()).rejects.toMatchObject({
-        name: "ActivityConsumerFailureError",
-        failures: [
-          {
-            consumerId: "ledger.detect_transfers",
-            event: "transaction.posted",
-            spaceId,
-            correlationId: `inline:${options.idempotencyKey}`,
-            idempotencyKey: expect.stringMatching(/^ledger\.detect_transfers:.*:[a-f0-9]{64}$/),
-          },
-        ],
-      });
-      expect(await spaceName()).toBe("retry");
-      const rows = await rowsOf("CHF");
-      expect(rows.map(({ band }) => band).sort()).toEqual(["audit", "notify"]);
-      expect(calls).toEqual(["enrich", "detect"]);
-      expect((await attempt()).deduplicated).toBe(false);
-      expect((await attempt()).deduplicated).toBe(true);
-      expect(calls).toEqual(["enrich", "detect", "detect"]);
-      expect(await rowsOf("CHF")).toEqual(rows);
-    } finally {
-      for (const remove of unregister) remove();
-    }
+    await expect(attempt()).rejects.toMatchObject({
+      name: "ActivityConsumerFailureError",
+      failures: [
+        {
+          consumerId: "ledger.detect_transfers",
+          event: "transaction.posted",
+          spaceId,
+          correlationId: `inline:${options.idempotencyKey}`,
+          idempotencyKey: expect.stringMatching(/^ledger\.detect_transfers:.*:[a-f0-9]{64}$/),
+        },
+      ],
+    });
+    expect(await spaceName()).toBe("retry");
+    const rows = await rowsOf("CHF");
+    expect(rows.map(({ band }) => band).sort()).toEqual(["audit", "notify"]);
+    expect(calls).toEqual(["enrich", "detect"]);
+    expect((await attempt()).deduplicated).toBe(false);
+    expect((await attempt()).deduplicated).toBe(true);
+    expect(calls).toEqual(["enrich", "detect", "detect"]);
+    expect(await rowsOf("CHF")).toEqual(rows);
   });
 
   test("the same posted key runs a child once per Space across job retries", async () => {
@@ -340,6 +328,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
         descriptors: {
           "test.load": { ...ambientTask, id: "test.load" },
           "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
+          "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
         },
         bodies: {
           "test.load": {
@@ -356,6 +345,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
               }
             },
           },
+          "ledger.detect_transfers": {
+            transactionMode: "ambient",
+            run: async (payload) => {
+              calls.push("detect:" + PAYLOAD.parse(payload).spaceId);
+            },
+          },
           "ledger.enrich": {
             transactionMode: "ambient",
             run: async (payload) => {
@@ -366,7 +361,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
       });
       await dispatcher.dispatchNow("test.load", { spaceId });
       await dispatcher.dispatchNow("test.load", { spaceId });
-      expect(calls).toEqual([spaceId, secondSpace]);
+      expect(calls).toEqual([spaceId, "detect:" + spaceId, secondSpace, "detect:" + secondSpace]);
     } finally {
       await second.drop();
     }

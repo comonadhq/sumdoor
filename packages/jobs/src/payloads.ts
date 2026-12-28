@@ -146,7 +146,19 @@ const SPINE_TASK_PAYLOADS = {
 } as const;
 
 /* ═══ Lane A — ledger & rhythm (ADR 0005 D1, D2) ═════════════════════════════════════════════ */
+const postedSource = {
+  transactionId: jobUuid().optional(),
+  importBatchId: jobUuid().optional(),
+  syncRunId: jobUuid().optional(),
+};
 const LANE_A_TASK_PAYLOADS = {
+  "ledger.detect_transfers": z
+    .strictObject({ spaceId: jobUuid(), ...postedSource, to: jobCurrencyCode().optional() })
+    .refine(
+      ({ to, transactionId, importBatchId, syncRunId }) =>
+        [to, transactionId, importBatchId, syncRunId].filter((value) => value !== undefined)
+          .length === 1,
+    ),
   "ledger.snapshot_balances": z.object({
     spaceId: jobUuid(),
     date: jobIsoDate(),
@@ -162,11 +174,6 @@ const LANE_B_TASK_PAYLOADS = {
 } as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1, D2) ══════════════════════════════ */
-const enrichmentSource = {
-  transactionId: jobUuid().optional(),
-  importBatchId: jobUuid().optional(),
-  syncRunId: jobUuid().optional(),
-};
 function oneSource(value: {
   transactionId?: string | undefined;
   importBatchId?: string | undefined;
@@ -179,7 +186,7 @@ function oneSource(value: {
 }
 
 export const enrichmentRun = z
-  .strictObject({ scope: jobCursor(), ...enrichmentSource })
+  .strictObject({ scope: jobCursor(), ...postedSource })
   .refine(oneSource)
   .refine(({ scope }) => /^[0-9a-f]{64}$/.test(scope));
 export type EnrichmentRun = z.infer<typeof enrichmentRun>;
@@ -190,7 +197,7 @@ const LANE_C_TASK_PAYLOADS = {
     .refine(
       ({ merchantId, submissionId }) => (merchantId === undefined) !== (submissionId === undefined),
     ),
-  "ledger.enrich": z.strictObject({ spaceId: jobUuid(), ...enrichmentSource }).refine(oneSource),
+  "ledger.enrich": z.strictObject({ spaceId: jobUuid(), ...postedSource }).refine(oneSource),
   "ledger.export": z.strictObject({ exportId: jobUuid() }),
   "ledger.retry_snapshots": z.object({
     date: jobIsoDate(),

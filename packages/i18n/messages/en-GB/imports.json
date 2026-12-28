@@ -178,6 +178,7 @@
       "notes": "Note",
       "override": "Flow type override",
       "splits": "Splits",
+      "transfer": "Linked transfer",
       "tags": "Tags"
     },
     "restoreEffect": "This will bring back transactions removed by this import undo.",

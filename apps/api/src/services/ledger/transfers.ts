@@ -1,0 +1,937 @@
+import { getAccountById } from "@sumdoor/db/queries/accounts";
+import type { Db } from "@sumdoor/db/queries/db";
+import type { DomainEvent } from "@sumdoor/db/queries/events";
+import { insertTransactions } from "@sumdoor/db/queries/transactions";
+import {
+  closeSuggestions,
+  detectionRows,
+  hasMirrorChange,
+  type Leg,
+  manualCashAccounts,
+  matchingMirrors,
+  moveRejections,
+  type Pair,
+  type PostedSource,
+  transferPairs,
+  transferRows,
+} from "@sumdoor/db/queries/transfers";
+import {
+  rejectedTransfers as refusals,
+  transactions as t,
+  transfers as p,
+  transferSuggestions as suggestions,
+} from "@sumdoor/db/schema";
+import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
+import { dayGap, isCandidate, isVisibleRow, orderedIds, pairKey } from "@sumdoor/ledger/candidates";
+import { fingerprint } from "@sumdoor/ledger/fingerprint";
+import type { DatedRate, MoneyCurrency } from "@sumdoor/ledger/fx";
+import {
+  AUTO_LINK_THRESHOLD,
+  classifyTransferKind,
+  deriveFxSpreadMinor,
+  scoreTransfers,
+  TRANSFER_WINDOWS,
+  type TransferKind,
+  type TransferPair,
+  type TransferVerdict,
+} from "@sumdoor/ledger/transfers";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { categoriesByIds, systemCategoryBySlug } from "../enrichment/read-contracts";
+import { lookupRate } from "../fx/rate-read";
+import { holdBaseCurrency, snapshotBase } from "./fx";
+import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
+import { derivedFlow } from "./transactions";
+
+const evidenceSchema = z.record(z.string(), z.literal(true));
+type Legs = ReadonlyMap<string, Leg>;
+type Base = MoneyCurrency | null;
+const byId = (rows: Leg[]) => new Map(rows.map((row) => [row.id, row]));
+const legWhere = (spaceId: string, id: string) => and(eq(t.spaceId, spaceId), eq(t.id, id));
+const pairWhere = (spaceId: string, id: string) => and(eq(p.spaceId, spaceId), eq(p.id, id));
+const pairIds = (pair: Pair) => [pair.outflowTxnId, pair.inflowTxnId, ...pair.feeTxnIds];
+
+function hasAmount(row: Leg): row is Leg & { amountMinor: number } {
+  return row.amountMinor !== null;
+}
+
+function requireLeg(rows: Legs, id: string) {
+  const row = rows.get(id);
+  if (!row || !isVisibleRow(row) || !hasAmount(row)) throw new Error("Transfer leg unavailable");
+  return row;
+}
+
+function datedPairs(db: Db, base: Base) {
+  const cache = new Map<string, DatedRate | null>();
+  return async (a: Leg, b: Leg, fees: Leg[]): Promise<TransferPair> => {
+    if (!base || a.currency === b.currency) return { a, b, fees };
+    const rates = new Map<string, DatedRate>();
+    const date = a.effectiveDate;
+    for (const { currency } of [a, b, ...fees]) {
+      if (currency === base.code) continue;
+      const key = currency + date;
+      if (!cache.has(key))
+        cache.set(key, await lookupRate(db, { base: currency, quote: base.code, date }));
+      const rate = cache.get(key);
+      if (rate && rate.rateDate <= date) rates.set(currency, { rate: rate.rate, rateDate: date });
+    }
+    return { a, b, fees, fx: { base, rates } };
+  };
+}
+
+type RateReader = ReturnType<typeof datedPairs>;
+async function spread(
+  rate: RateReader,
+  rows: Legs,
+  outflowId: string,
+  inflowId: string,
+  feeTxnIds: readonly string[],
+) {
+  const pair = await rate(
+    requireLeg(rows, outflowId),
+    requireLeg(rows, inflowId),
+    feeTxnIds.map((id) => requireLeg(rows, id)),
+  );
+  const fxSpreadMinor = deriveFxSpreadMinor(pair);
+  return {
+    fxSpreadMinor,
+    fxSpreadCurrency: fxSpreadMinor === null ? null : (pair.fx?.base.code ?? null),
+  };
+}
+
+async function lockedPairs(db: Db, spaceId: string, ids: string[], extra: string[] = []) {
+  const filter = inArray(p.id, ids);
+  const before = await transferPairs(db, spaceId, filter);
+  const rows = byId(
+    await transferRows(db, spaceId, inArray(t.id, [...before.flatMap(pairIds), ...extra]), true),
+  );
+  const pairs = await transferPairs(db, spaceId, filter, true);
+  for (const pair of pairs) for (const id of pairIds(pair)) requireLeg(rows, id);
+  return { pairs, rows };
+}
+
+export async function rebuildSpreads(db: Db, spaceId: string, to: string) {
+  const base = await holdBaseCurrency(db, spaceId);
+  if (base?.code !== to) return 0;
+  const conversions = await transferPairs(
+    db,
+    spaceId,
+    sql`exists (
+    select from public.transactions o join public.transactions i on i.space_id=o.space_id
+    where o.space_id=${p.spaceId} and o.id=${p.outflowTxnId} and i.id=${p.inflowTxnId} and i.currency<>o.currency)`,
+  );
+  const { pairs, rows } = await lockedPairs(
+    db,
+    spaceId,
+    conversions.map((pair) => pair.id),
+  );
+  const rate = datedPairs(db, base);
+  let changed = 0;
+  for (const pair of pairs) {
+    const update = await spread(rate, rows, pair.outflowTxnId, pair.inflowTxnId, pair.feeTxnIds);
+    if (
+      update.fxSpreadMinor === pair.fxSpreadMinor &&
+      update.fxSpreadCurrency === pair.fxSpreadCurrency
+    )
+      continue;
+    await db.update(p).set(update).where(pairWhere(spaceId, pair.id));
+    changed++;
+  }
+  return changed;
+}
+
+function checkFees(rows: Legs, ids: readonly string[]) {
+  if (new Set(ids).size !== ids.length) throw new Error("Repeated Transfer fee");
+  for (const id of ids) {
+    const fee = requireLeg(rows, id);
+    if (
+      !isCandidate(fee) ||
+      fee.manual ||
+      !fee.providerTxnId?.trim() ||
+      fee.transferId ||
+      fee.flowType !== "fees_interest" ||
+      (fee.mode !== "fee" && fee.method !== "fee") ||
+      fee.amountMinor >= 0
+    )
+      throw new Error("Invalid Transfer fee");
+  }
+}
+
+export async function setTransferFees(db: Db, spaceId: string, id: string, feeTxnIds: string[]) {
+  const base = await holdBaseCurrency(db, spaceId);
+  const {
+    pairs: [pair],
+    rows,
+  } = await lockedPairs(db, spaceId, [id], feeTxnIds);
+  if (!pair) throw new Error("Transfer unavailable");
+  checkFees(rows, feeTxnIds);
+  const values = await spread(
+    datedPairs(db, base),
+    rows,
+    pair.outflowTxnId,
+    pair.inflowTxnId,
+    feeTxnIds,
+  );
+  if (
+    pair.feeTxnIds.join() !== feeTxnIds.join() ||
+    values.fxSpreadMinor !== pair.fxSpreadMinor ||
+    values.fxSpreadCurrency !== pair.fxSpreadCurrency
+  )
+    await db
+      .update(p)
+      .set({ ...values, feeTxnIds })
+      .where(pairWhere(spaceId, id));
+}
+
+function linkEvent(pair: Pair): DomainEvent {
+  const {
+    id: transferId,
+    kind,
+    outflowTxnId: outflowId,
+    inflowTxnId: inflowId,
+    feeTxnIds,
+    fxSpreadMinor,
+    status,
+  } = pair;
+  return {
+    event: "transfer.linked",
+    keyParts: [transferId],
+    payload: {
+      transferId,
+      kind,
+      outflowId,
+      inflowId,
+      feeTxnIds,
+      ...(fxSpreadMinor === null ? {} : { fxSpreadMinor }),
+      status,
+    },
+    undo: { op: "unlink", transferId, outflowId, inflowId, feeTxnIds },
+  };
+}
+
+async function writeLeg(
+  db: Db,
+  row: Leg,
+  kind: TransferKind | "standard",
+  transferId: string | null,
+  remove = false,
+) {
+  if (row.lockedFields.includes("kind") && row.kind !== kind)
+    throw new Error("Locked Transaction kind");
+  let flowType = row.flowType;
+  if (!row.lockedFields.includes("flow_type")) {
+    const [category] =
+      kind === "standard" && row.categoryId
+        ? await categoriesByIds(db, row.spaceId, [row.categoryId])
+        : [];
+    flowType = derivedFlow({ ...row, kind }, category?.flowTypeDefault ?? null);
+  }
+  await db
+    .update(t)
+    .set({ transferId, kind, flowType, ...(remove ? { removedAt: sql`now()` } : {}) })
+    .where(legWhere(row.spaceId, row.id));
+}
+
+type Link = {
+  outflowId: string;
+  inflowId: string;
+  feeTxnIds: readonly string[];
+  kind: TransferKind;
+  score: string;
+  evidence: Readonly<Record<string, true>>;
+  status: "auto" | "confirmed";
+  fxSpreadMinor: number | null;
+  fxSpreadCurrency: string | null;
+};
+
+async function storePair(db: Db, spaceId: string, rows: Legs, input: Link) {
+  const { outflowId, inflowId, kind, score, status, evidence, fxSpreadMinor, fxSpreadCurrency } =
+    input;
+  const out = requireLeg(rows, outflowId);
+  const incoming = requireLeg(rows, inflowId);
+  if (
+    out.accountId === incoming.accountId ||
+    out.transferId ||
+    incoming.transferId ||
+    (out.synthetic && incoming.synthetic) ||
+    out.amountMinor >= 0 ||
+    incoming.amountMinor <= 0
+  )
+    throw new Error("Invalid Transfer legs");
+  checkFees(rows, input.feeTxnIds);
+  const [aId, bId] = orderedIds(outflowId, inflowId);
+  const [pair] = await db
+    .insert(p)
+    .values({
+      spaceId,
+      outflowTxnId: outflowId,
+      inflowTxnId: inflowId,
+      kind,
+      score,
+      status,
+      evidence,
+      fxSpreadMinor,
+      fxSpreadCurrency,
+      fxRateDate: out.effectiveDate,
+      feeTxnIds: [...input.feeTxnIds],
+    })
+    .returning();
+  if (!pair) throw new Error("Transfer insert failed");
+  for (const leg of [out, incoming]) await writeLeg(db, leg, kind, pair.id);
+  await db
+    .update(suggestions)
+    .set({ status: "accepted" })
+    .where(
+      and(
+        eq(suggestions.spaceId, spaceId),
+        eq(suggestions.aId, aId),
+        eq(suggestions.bId, bId),
+        eq(suggestions.status, "open"),
+      ),
+    );
+  await closeSuggestions(db, spaceId, aId, bId);
+  return linkEvent(pair);
+}
+
+type Confirmation = { outflowId: string; inflowId: string; feeTxnIds?: readonly string[] };
+export async function linkPair(
+  db: Db,
+  spaceId: string,
+  { outflowId, inflowId, feeTxnIds = [] }: Confirmation,
+) {
+  const base = await holdBaseCurrency(db, spaceId);
+  const rows = byId(
+    await transferRows(db, spaceId, inArray(t.id, [outflowId, inflowId, ...feeTxnIds]), true),
+  );
+  const out = requireLeg(rows, outflowId),
+    incoming = requireLeg(rows, inflowId);
+  const kind = classifyTransferKind(out, incoming);
+  if (kind === "standard") throw new Error("Invalid Transfer destination");
+  const [aId, bId] = orderedIds(outflowId, inflowId);
+  const [proposal] = await db
+    .select()
+    .from(suggestions)
+    .where(
+      and(
+        eq(suggestions.spaceId, spaceId),
+        eq(suggestions.aId, aId),
+        eq(suggestions.bId, bId),
+        eq(suggestions.status, "open"),
+      ),
+    );
+  const values = await spread(datedPairs(db, base), rows, outflowId, inflowId, feeTxnIds);
+  return storePair(db, spaceId, rows, {
+    outflowId,
+    inflowId,
+    feeTxnIds,
+    kind,
+    ...values,
+    status: "confirmed",
+    score: proposal?.score ?? "1.0000",
+    evidence: evidenceSchema.parse(proposal?.evidence ?? {}),
+  });
+}
+
+async function mirror(db: Db, spaceId: string, leg: Leg, accountId: string, amountMinor: number) {
+  const account = await getAccountById(db, spaceId, accountId);
+  if (
+    !account ||
+    !account.enabled ||
+    (!account.manual && account.connectionId !== null) ||
+    accountId === leg.accountId ||
+    !Number.isSafeInteger(amountMinor) ||
+    leg.amountMinor === null ||
+    Math.sign(amountMinor) !== -Math.sign(leg.amountMinor)
+  )
+    throw new Error("Invalid mirror Account or amount");
+  const { currency } = account;
+  const bookedDate = leg.effectiveDate;
+  const snapshot = await snapshotBase(db, spaceId, {
+    amountMinor,
+    currency,
+    bookedDate,
+    authorizedDate: null,
+  });
+  const [id] = await insertTransactions(db, spaceId, [
+    {
+      accountId,
+      amountMinor,
+      currency,
+      bookedDate,
+      synthetic: true,
+      providerTxnId: null,
+      status: "posted",
+      rawDescription: leg.rawDescription,
+      fingerprint: fingerprint({
+        accountId,
+        amountMinor,
+        currency,
+        description: leg.rawDescription,
+      }),
+      ...snapshot,
+    },
+  ]);
+  if (!id) throw new Error("Missing mirror");
+  return amountMinor > 0
+    ? { outflowId: leg.id, inflowId: id }
+    : { inflowId: leg.id, outflowId: id };
+}
+
+export async function linkMirror(
+  db: Db,
+  spaceId: string,
+  input: { transactionId: string; accountId: string; amountMinor: number },
+  hooks: WriteHooks,
+) {
+  await holdBaseCurrency(db, spaceId);
+  const [leg] = await transferRows(db, spaceId, eq(t.id, input.transactionId), true);
+  if (!leg || !isCandidate(leg) || leg.transferId) throw new Error("Unavailable mirror source");
+  const ids = await mirror(db, spaceId, leg, input.accountId, input.amountMinor);
+  const event = await linkPair(db, spaceId, ids);
+  await triggerSnapshot(db, spaceId, hooks);
+  return event;
+}
+
+type Move = "supersession" | "relink" | "merge" | "mirror";
+export async function moveCanonical(
+  db: Db,
+  spaceId: string,
+  from: string,
+  to: string,
+  change: Move,
+) {
+  const base = await holdBaseCurrency(db, spaceId);
+  const affected = await transferPairs(
+    db,
+    spaceId,
+    or(
+      eq(p.outflowTxnId, from),
+      eq(p.inflowTxnId, from),
+      sql`${p.feeTxnIds} @> array[${from}::uuid]`,
+    ),
+  );
+  const { rows, pairs } = await lockedPairs(
+    db,
+    spaceId,
+    affected.map((row) => row.id),
+    [from, to],
+  );
+  const prior = requireLeg(rows, from),
+    next = requireLeg(rows, to);
+  if (
+    from === to ||
+    prior.accountId !== next.accountId ||
+    prior.currency !== next.currency ||
+    next.synthetic ||
+    next.transferId ||
+    (prior.transferId !== null && !pairs.some((pair) => pair.id === prior.transferId)) ||
+    (change === "supersession" && (prior.status !== "pending" || next.status !== "posted")) ||
+    (change === "mirror" &&
+      (!prior.synthetic ||
+        prior.fingerprint === null ||
+        prior.fingerprint !== next.fingerprint ||
+        prior.amountMinor !== next.amountMinor ||
+        !prior.transferId))
+  )
+    throw new Error("Inconsistent canonical move");
+  const rate = datedPairs(db, base);
+  const replace = (id: string) => (id === from ? to : id);
+  for (const pair of pairs) {
+    const outflowTxnId = replace(pair.outflowTxnId),
+      inflowTxnId = replace(pair.inflowTxnId);
+    const out = requireLeg(rows, outflowTxnId),
+      incoming = requireLeg(rows, inflowTxnId);
+    if (out.amountMinor >= 0 || incoming.amountMinor <= 0 || out.accountId === incoming.accountId)
+      throw new Error("Inconsistent Transfer reassignment");
+    const feeTxnIds = pair.feeTxnIds.map(replace);
+    checkFees(rows, feeTxnIds);
+    const values = await spread(rate, rows, outflowTxnId, inflowTxnId, feeTxnIds);
+    await db
+      .update(p)
+      .set({ outflowTxnId, inflowTxnId, feeTxnIds, fxRateDate: out.effectiveDate, ...values })
+      .where(pairWhere(spaceId, pair.id));
+    if (prior.transferId) await writeLeg(db, next, pair.kind, pair.id);
+  }
+  await db
+    .update(t)
+    .set({
+      transferId: null,
+      ...(change === "supersession" ? { supersededById: to } : { mergedIntoId: to }),
+    })
+    .where(legWhere(spaceId, from));
+  await moveRejections(db, spaceId, from, to);
+  await db
+    .update(suggestions)
+    .set({ status: "rejected" })
+    .where(
+      and(
+        eq(suggestions.spaceId, spaceId),
+        eq(suggestions.status, "open"),
+        or(eq(suggestions.aId, from), eq(suggestions.bId, from)),
+      ),
+    );
+}
+
+async function replaceMirrors(db: Db, spaceId: string, source: PostedSource) {
+  const matches = await matchingMirrors(db, spaceId, source);
+  const seen = new Set<string>(),
+    ambiguous = new Set<string>();
+  for (const { mirrorId, realId } of matches) {
+    for (const id of [mirrorId, realId]) {
+      if (seen.has(id)) ambiguous.add(id);
+      seen.add(id);
+    }
+  }
+  let replaced = 0;
+  for (const { mirrorId, realId } of matches) {
+    if (ambiguous.has(mirrorId) || ambiguous.has(realId)) continue;
+    await moveCanonical(db, spaceId, mirrorId, realId, "mirror");
+    replaced++;
+  }
+  return replaced;
+}
+
+type Suggestion = Extract<TransferVerdict, { status: "suggested" }>;
+async function suggest(
+  db: Db,
+  spaceId: string,
+  input: Suggestion,
+): Promise<DomainEvent | undefined> {
+  const { kind, score, evidence } = input;
+  const [aId, bId] = orderedIds(input.outflowId, input.inflowId);
+  const [row] = await db
+    .insert(suggestions)
+    .values({ spaceId, kind, score, evidence, aId, bId, status: "open" })
+    .onConflictDoNothing()
+    .returning({ suggestionId: suggestions.id });
+  if (row)
+    return {
+      event: "transfer.suggested",
+      keyParts: [aId, bId],
+      payload: { ...row, aId, bId, kind, score, evidence },
+      undo: null,
+    };
+}
+
+const windowDays = TRANSFER_WINDOWS.cross_currency_or_international;
+async function competingPairs(rows: Leg[], rate: RateReader, usedFees: Set<string>) {
+  const available = rows
+    .filter(hasAmount)
+    .filter((row) => isCandidate(row) && !row.transferId && !row.lockedFields.includes("kind"));
+  if (new Set(available.map((row) => row.accountId)).size < 2) return [];
+  const fees = available.filter(
+    (row) =>
+      !usedFees.has(row.id) &&
+      row.flowType === "fees_interest" &&
+      row.providerTxnId &&
+      !row.manual &&
+      (row.mode === "fee" || row.method === "fee"),
+  );
+  const incoming = available
+    .filter((row) => row.amountMinor > 0)
+    .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+  const outgoing = available
+    .filter((row) => row.amountMinor < 0 && row.mode !== "fee" && row.method !== "fee")
+    .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+  const pairs: TransferPair[] = [];
+  let first = 0;
+  for (const out of outgoing) {
+    for (let at = first; at < incoming.length; at++) {
+      const leg = incoming[at];
+      if (!leg) continue;
+      if (dayGap(out, leg) > windowDays) {
+        if (leg.effectiveDate > out.effectiveDate) break;
+        first = at + 1;
+        continue;
+      }
+      if (leg.accountId === out.accountId) continue;
+      const charges = fees.filter(
+        (fee) =>
+          fee.accountId === out.accountId &&
+          fee.effectiveDate === out.effectiveDate &&
+          fee.currency === out.currency &&
+          (out.currency === leg.currency
+            ? -BigInt(fee.amountMinor) === -BigInt(out.amountMinor) - BigInt(leg.amountMinor)
+            : !!out.providerBankRef && out.providerBankRef === fee.providerBankRef),
+      );
+      if (!charges.length) pairs.push(await rate(out, leg, []));
+      else for (const fee of charges) pairs.push(await rate(out, leg, [fee]));
+    }
+  }
+  return pairs;
+}
+
+export async function detectTransfers(db: Db, spaceId: string, source: PostedSource) {
+  const base = await holdBaseCurrency(db, spaceId);
+  let legs = await detectionRows(db, spaceId, source, windowDays);
+  const replaced = await replaceMirrors(db, spaceId, source);
+  if (replaced) legs = await detectionRows(db, spaceId, source, windowDays);
+  const rows = byId(legs);
+  const targets = new Set(
+    legs
+      .filter((row) =>
+        "transactionId" in source
+          ? row.id === source.transactionId
+          : row.importBatchId === source.importBatchId,
+      )
+      .map((row) => row.id),
+  );
+  const linked = await transferPairs(db, spaceId);
+  const rejected = await db.select().from(refusals).where(eq(refusals.spaceId, spaceId));
+  const rate = datedPairs(db, base);
+  const { verdicts, withdrawals } = scoreTransfers({
+    spaceId,
+    pairs: await competingPairs(legs, rate, new Set(linked.flatMap((row) => row.feeTxnIds))),
+    cashAccounts: await manualCashAccounts(db, spaceId),
+    cashCategoryId: await systemCategoryBySlug(db, "cash"),
+    unmatchedOutflows: legs.filter(
+      (row) => targets.has(row.id) && !row.lockedFields.includes("kind"),
+    ),
+    linked: linked.map((row) => ({
+      outflowId: row.outflowTxnId,
+      inflowId: row.inflowTxnId,
+      feeTxnIds: row.feeTxnIds,
+    })),
+    rejected: new Set(rejected.map((row) => pairKey(row.aId, row.bId))),
+  });
+  const events: DomainEvent[] = [];
+  const claimed = new Set<string>();
+  for (const verdict of verdicts) {
+    if (
+      verdict.status !== "auto" ||
+      (!targets.has(verdict.outflowId) && !targets.has(verdict.inflowId))
+    )
+      continue;
+    events.push(await storePair(db, spaceId, rows, verdict));
+    claimed.add(verdict.outflowId);
+    claimed.add(verdict.inflowId);
+  }
+  for (const verdict of verdicts) {
+    if (
+      verdict.status !== "suggested" ||
+      (!targets.has(verdict.outflowId) && !targets.has(verdict.inflowId)) ||
+      claimed.has(verdict.outflowId) ||
+      claimed.has(verdict.inflowId)
+    )
+      continue;
+    const event = await suggest(db, spaceId, verdict);
+    if (event) events.push(event);
+  }
+  const choices = [];
+  let inserted = 0;
+  for (const plan of withdrawals) {
+    if (!targets.has(plan.outflowId)) continue;
+    const out = requireLeg(rows, plan.outflowId);
+    switch (plan.action) {
+      case "choose":
+        choices.push(plan);
+        break;
+      case "mirror": {
+        const [remembered] = await db
+          .select({ id: refusals.id })
+          .from(refusals)
+          .innerJoin(
+            t,
+            and(
+              eq(t.spaceId, refusals.spaceId),
+              or(eq(t.id, refusals.aId), eq(t.id, refusals.bId)),
+            ),
+          )
+          .where(
+            and(
+              eq(refusals.spaceId, spaceId),
+              or(eq(refusals.aId, out.id), eq(refusals.bId, out.id)),
+              eq(t.synthetic, true),
+              eq(t.accountId, plan.accountId),
+            ),
+          );
+        if (remembered) break;
+        const ids = await mirror(db, spaceId, out, plan.accountId, -out.amountMinor);
+        const [created] = await transferRows(db, spaceId, eq(t.id, ids.inflowId));
+        if (!created) throw new Error("Missing mirror leg");
+        rows.set(created.id, created);
+        events.push(
+          await storePair(db, spaceId, rows, {
+            ...ids,
+            kind: plan.kind,
+            status: "auto",
+            score: AUTO_LINK_THRESHOLD,
+            evidence: { atm: true, exact_amount: true },
+            feeTxnIds: [],
+            fxSpreadMinor: null,
+            fxSpreadCurrency: null,
+          }),
+        );
+        inserted++;
+        break;
+      }
+      case "unallocated": {
+        const categoryId = out.lockedFields.includes("category_id")
+          ? out.categoryId
+          : plan.categoryId;
+        const flowType =
+          out.lockedFields.includes("flow_type") || out.flowTypeOverride
+            ? out.flowType
+            : plan.flowType;
+        if (out.categoryId !== categoryId || out.flowType !== flowType || out.kind !== plan.kind)
+          await db
+            .update(t)
+            .set({ kind: plan.kind, flowType, categoryId })
+            .where(legWhere(spaceId, out.id));
+        break;
+      }
+      default: {
+        const neverPlan: never = plan;
+        throw new Error(String(neverPlan));
+      }
+    }
+  }
+  return {
+    events,
+    choices,
+    inserted,
+    replaced,
+    refresh: inserted > 0 || replaced > 0 || (await hasMirrorChange(db, spaceId, source)),
+  };
+}
+
+const unlinkSchema = z.strictObject({
+  op: z.literal("unlink"),
+  transferId: z.guid(),
+  outflowId: z.guid(),
+  inflowId: z.guid(),
+  feeTxnIds: z.array(z.guid()),
+});
+const restoreSchema = z.strictObject({
+  op: z.literal("restore"),
+  outflowId: z.guid(),
+  inflowId: z.guid(),
+  feeTxnIds: z.array(z.guid()),
+  kind: z.enum(TRANSFER_KINDS),
+  score: z.string(),
+  evidence: evidenceSchema,
+  status: z.enum(["auto", "confirmed"]),
+  mirrorId: z.guid().nullable(),
+  refusalId: z.guid().nullable(),
+});
+export const TRANSFER_UNDO = z.object({
+  undo: z.discriminatedUnion("op", [
+    unlinkSchema,
+    restoreSchema,
+    z.strictObject({
+      op: z.literal("reopen"),
+      refusalId: z.guid(),
+      suggestionId: z.guid(),
+      aId: z.guid(),
+      bId: z.guid(),
+    }),
+  ]),
+});
+type TransferUndo = z.infer<typeof TRANSFER_UNDO>;
+
+async function remember(db: Db, spaceId: string, aId: string, bId: string, reason?: string) {
+  const [row] = await db
+    .insert(refusals)
+    .values({ spaceId, aId, bId, reason: reason ?? null })
+    .returning({ id: refusals.id });
+  if (!row) throw new Error("Missing rejection");
+  return row.id;
+}
+
+async function detach(
+  db: Db,
+  spaceId: string,
+  id: string,
+  hooks: WriteHooks,
+  reject: boolean,
+  reason?: string,
+): Promise<DomainEvent> {
+  await holdBaseCurrency(db, spaceId);
+  const {
+    pairs: [pair],
+    rows,
+  } = await lockedPairs(db, spaceId, [id]);
+  if (!pair) throw new Error("Transfer unavailable");
+  const { outflowTxnId: outflowId, inflowTxnId: inflowId, kind, status, score, feeTxnIds } = pair;
+  const [aId, bId] = orderedIds(outflowId, inflowId);
+  const evidence = evidenceSchema.parse(pair.evidence);
+  let mirrorId = null;
+  for (const legId of [aId, bId]) {
+    const leg = requireLeg(rows, legId);
+    await writeLeg(db, leg, "standard", null, leg.synthetic);
+    if (leg.synthetic) mirrorId = leg.id;
+  }
+  await db.delete(p).where(pairWhere(spaceId, id));
+  const refusalId = reject ? await remember(db, spaceId, aId, bId, reason) : null;
+  if (mirrorId) await triggerSnapshot(db, spaceId, hooks);
+  return {
+    event: reject ? "transfer.rejected" : "transfer.unlinked",
+    keyParts: [aId, bId],
+    payload: { transferId: id, aId, bId, kind, score, evidence },
+    undo: {
+      op: "restore",
+      outflowId,
+      inflowId,
+      kind,
+      status,
+      score,
+      evidence,
+      feeTxnIds,
+      mirrorId,
+      refusalId,
+    },
+  };
+}
+
+export function unlink(db: Db, spaceId: string, id: string, hooks: WriteHooks) {
+  return detach(db, spaceId, id, hooks, false);
+}
+
+export async function reject(
+  db: Db,
+  spaceId: string,
+  input: { transferId: string } | { suggestionId: string },
+  hooks: WriteHooks,
+  reason?: string,
+): Promise<DomainEvent> {
+  if ("transferId" in input) return detach(db, spaceId, input.transferId, hooks, true, reason);
+  const { suggestionId } = input;
+  const [row] = await db
+    .update(suggestions)
+    .set({ status: "rejected" })
+    .where(
+      and(
+        eq(suggestions.spaceId, spaceId),
+        eq(suggestions.id, suggestionId),
+        eq(suggestions.status, "open"),
+      ),
+    )
+    .returning();
+  if (!row) throw new Error("Suggestion unavailable");
+  const { aId, bId, kind, score } = row;
+  const refusalId = await remember(db, spaceId, aId, bId, reason);
+  return {
+    event: "transfer.rejected",
+    keyParts: [aId, bId],
+    payload: { suggestionId, aId, bId, kind, score, evidence: evidenceSchema.parse(row.evidence) },
+    undo: { op: "reopen", suggestionId, refusalId, aId, bId },
+  };
+}
+
+const stale = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
+export async function checkTransferUndo(db: Db, spaceId: string, { undo }: TransferUndo) {
+  const base = await holdBaseCurrency(db, spaceId);
+  if (undo.op === "unlink") {
+    const {
+      pairs: [pair],
+    } = await lockedPairs(db, spaceId, [undo.transferId]);
+    if (
+      !pair ||
+      pair.outflowTxnId !== undo.outflowId ||
+      pair.inflowTxnId !== undo.inflowId ||
+      pair.feeTxnIds.join() !== undo.feeTxnIds.join()
+    )
+      return stale;
+  } else {
+    const [a, b] = undo.op === "restore" ? [undo.outflowId, undo.inflowId] : [undo.aId, undo.bId];
+    const restored = await db
+      .select()
+      .from(t)
+      .where(and(eq(t.spaceId, spaceId), inArray(t.id, [a, b])))
+      .orderBy(t.id)
+      .for("update");
+    if (
+      restored.length !== 2 ||
+      restored.some(
+        (row) =>
+          row.transferId ||
+          row.mergedIntoId ||
+          row.supersededById ||
+          (undo.op === "restore" && row.id === undo.mirrorId
+            ? !row.synthetic || !row.removedAt
+            : !isVisibleRow(row)),
+      )
+    )
+      return stale;
+    const [aId, bId] = orderedIds(a, b);
+    const [refusal] = await db
+      .select()
+      .from(refusals)
+      .where(and(eq(refusals.spaceId, spaceId), eq(refusals.aId, aId), eq(refusals.bId, bId)))
+      .for("update");
+    if ((refusal?.id ?? null) !== undo.refusalId) return stale;
+  }
+  return { ok: true, prepared: base } as const;
+}
+
+export async function undoTransfer(
+  db: Db,
+  spaceId: string,
+  { undo }: TransferUndo,
+  hooks: WriteHooks,
+  base: Base,
+) {
+  if (undo.op === "unlink") {
+    const event = await unlink(db, spaceId, undo.transferId, hooks);
+    return { ok: true, events: [{ ...event, undo: null }] } as const;
+  }
+  if (undo.refusalId)
+    await db
+      .delete(refusals)
+      .where(and(eq(refusals.spaceId, spaceId), eq(refusals.id, undo.refusalId)));
+  if (undo.op === "reopen") {
+    const [row] = await db
+      .update(suggestions)
+      .set({ status: "open" })
+      .where(
+        and(
+          eq(suggestions.spaceId, spaceId),
+          eq(suggestions.id, undo.suggestionId),
+          eq(suggestions.status, "rejected"),
+        ),
+      )
+      .returning();
+    if (!row) throw new Error("Stale suggestion");
+    const { aId, bId, kind, score } = row;
+    return {
+      ok: true,
+      events: [
+        {
+          event: "transfer.suggested",
+          keyParts: [aId, bId],
+          payload: {
+            aId,
+            bId,
+            kind,
+            score,
+            evidence: evidenceSchema.parse(row.evidence),
+            suggestionId: row.id,
+          },
+          undo: null,
+        },
+      ],
+    } as const;
+  }
+  if (undo.mirrorId) {
+    await db.update(t).set({ removedAt: null }).where(legWhere(spaceId, undo.mirrorId));
+    await triggerSnapshot(db, spaceId, hooks);
+  }
+  const rows = byId(
+    await transferRows(
+      db,
+      spaceId,
+      inArray(t.id, [undo.outflowId, undo.inflowId, ...undo.feeTxnIds]),
+      true,
+    ),
+  );
+  const values = await spread(
+    datedPairs(db, base),
+    rows,
+    undo.outflowId,
+    undo.inflowId,
+    undo.feeTxnIds,
+  );
+  const event = await storePair(db, spaceId, rows, { ...undo, ...values });
+  return { ok: true, events: [{ ...event, undo: null }] } as const;
+}
