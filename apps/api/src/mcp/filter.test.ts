@@ -295,6 +295,10 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "export_transactions",
       "fx_rates_convert",
       "fx_rates_get",
+      "imports_confirm",
+      "imports_create",
+      "imports_preview",
+      "imports_propose_mapping",
       "job_status",
       "onboarding_get",
       "profile_get",
@@ -511,19 +515,19 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
   );
 
   test.each(["2026-07-28", "2025-11-25"])(
-    "rejects oversized read-only and disabled calls before reading the body on %s",
+    "rejects oversized calls before reading when no visible tool can accept files on %s",
     async (version) => {
       const restore = await keepPatReadLastUsed(db);
       const disabled = await insertKey(db, {
         userId: OWNER_ID,
         spaceId: ownerSpaceId,
         scopes: ["transactions.write"],
-        disabledTools: ["transactions_attach"],
+        disabledTools: ["transactions_attach", "imports_create"],
       });
       createdKeyIds.push(disabled.id);
       try {
         const file = "A".repeat(4 * 1024 * 1024);
-        for (const token of [SEED_PAT_READ, disabled.token]) {
+        for (const token of [SEED_PAT_READ, readOnlyKey, disabled.token]) {
           for (const method of ["tools/list", "tools/call"]) {
             const name = "transactions_attach";
             const params =
@@ -535,7 +539,8 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
               ...(version === "2026-07-28" ? { "mcp-method": method, "mcp-name": name } : {}),
             });
             expect((await app.fetch(request)).status).toBe(413);
-            expect(request.bodyUsed).toBe(false);
+            const legacyCanProposeMapping = version === "2025-11-25" && token === SEED_PAT_READ;
+            expect(request.bodyUsed).toBe(legacyCanProposeMapping);
           }
         }
       } finally {

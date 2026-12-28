@@ -653,3 +653,36 @@ test("[control:B11-PRESET] the largest anonymised copy keeps the derived preset 
     expect(elapsed).toBeLessThan(300000);
   });
 }, 60000);
+
+function sizedCsv(size: number) {
+  return fileOf("Day,Memo,Amount,Unit,Extra\n2026-02-02,Test,1,EUR,".padEnd(size, "x"));
+}
+
+for (const door of DOORS) {
+  test(`${door} proposes a mapping at the file limit and names file one byte over`, async () => {
+    const upload = (size: number) =>
+      call(door, "proposeMapping", { file: sizedCsv(size), mapping }, readOnly);
+    expect(dataOf(await upload(FILE_BYTES))).toMatchObject({
+      state: "ready",
+      data: { currencies: ["EUR"] },
+    });
+    const refused = await upload(FILE_BYTES + 1);
+    expect(refusalOf(refused)).toEqual({ code: "BAD_REQUEST", reason: "file: too large" });
+    if (door === "rest" || door === "trpc") expect(refused).toMatchObject({ status: 400 });
+  }, 30000);
+}
+
+test("MCP grants the create file budget only to callers who can write", async () => {
+  const file = sizedCsv(FILE_BYTES);
+  expect(refusalOf(await call("mcp", "create", one(file), readOnly))).toEqual({
+    code: "BAD_REQUEST",
+  });
+  expect(refusalOf(await call("mcp", "create", one(sizedCsv(FILE_BYTES + 1))))).toEqual({
+    code: "BAD_REQUEST",
+    reason: "file: too large",
+  });
+  expect((await create(file, eur, "mcp")).accountId).toBe(eur);
+  expect(refusalOf(await call("mcp", "create", one("A".repeat(12 * 1024 * 1024))))).toEqual({
+    code: "BAD_REQUEST",
+  });
+}, 30000);

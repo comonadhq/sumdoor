@@ -8,6 +8,7 @@ import { z } from "zod";
 export const IMPORT_DURATION_SECONDS = 300;
 export const RANGE_BYTES = 1024 * 1024;
 export const FILE_BYTES = 5 * RANGE_BYTES;
+export const MAX_CSV_BASE64_LENGTH = Math.ceil(FILE_BYTES / 3) * 4;
 export const READ_FILE = "imports.readFile";
 
 export function importStatus(
@@ -39,7 +40,7 @@ export const RANGE_OUTPUT = z.strictObject({
   nextOffset: z.int().positive().max(FILE_BYTES).nullable(),
 });
 
-const file = z.string().max(Math.ceil(FILE_BYTES / 3) * 4);
+const file = z.string().max(MAX_CSV_BASE64_LENGTH);
 const mapping = batchMapping.partial({ header_line: true, encoding: true, delimiter: true });
 const signage = z.enum(signages);
 const target = z.strictObject({

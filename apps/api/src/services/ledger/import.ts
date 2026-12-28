@@ -41,6 +41,7 @@ import {
   FILE_BYTES,
   fileHash,
   importStatus,
+  MAX_CSV_BASE64_LENGTH,
   type PREVIEW,
   type PROPOSE,
 } from "./import-contract";
@@ -54,7 +55,7 @@ const conflict = (reason: string) => doorError({ code: "CONFLICT", reason });
 const forbidden = () => doorError({ code: "FORBIDDEN" });
 
 function decode(file: string) {
-  if (file.length > Math.ceil(FILE_BYTES / 3) * 4) throw bad("file: too large");
+  if (file.length > MAX_CSV_BASE64_LENGTH) throw bad("file: too large");
   const bytes = Buffer.from(file, "base64");
   if (bytes.length > FILE_BYTES) throw bad("file: too large");
   if (bytes.toString("base64") !== file) throw bad("file: invalid base64");

@@ -15,6 +15,7 @@ import type { PrincipalResolver, SpacePrincipal } from "../../api/resolve-princi
 import { createApiMcpRuntime } from "../../mcp/server";
 import { allowedOAuthOrigins } from "../../services/access/oauth";
 import { MAX_ATTACHMENT_BASE64_LENGTH } from "../../services/ledger/attachment-file";
+import { MAX_CSV_BASE64_LENGTH } from "../../services/ledger/import-contract";
 import type { LadderRouter } from "../../trpc/init";
 import { type AuthVariables, bearerAuth } from "../middleware/auth";
 import { bearerChallenge } from "./well-known";
@@ -27,7 +28,11 @@ type McpEnv = Readonly<{
 }>;
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
-const ATTACH_TOOL = "transactions_attach";
+const INLINE_FILES = new Map([
+  ["transactions_attach", MAX_ATTACHMENT_BASE64_LENGTH],
+  ["imports_propose_mapping", MAX_CSV_BASE64_LENGTH],
+  ["imports_create", MAX_CSV_BASE64_LENGTH],
+]);
 const LOCAL_HOSTS = [
   "localhost",
   "127.0.0.1",
@@ -62,11 +67,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function inlineFileLength(body: unknown): number {
+function inlineFileLength(body: unknown, budgets: ReadonlyMap<string, number>): number {
   if (!isRecord(body) || body.method !== "tools/call" || !isRecord(body.params)) return 0;
   const { name, arguments: args } = body.params;
-  return name === ATTACH_TOOL && isRecord(args) && typeof args.file === "string"
-    ? args.file.length
+  return typeof name === "string" && isRecord(args) && typeof args.file === "string"
+    ? Math.min(args.file.length, budgets.get(name) ?? 0)
     : 0;
 }
 
@@ -166,7 +171,6 @@ export function mcpRouter(deps: {
     onToolCalled: deps.onToolCalled,
     now: deps.now,
   });
-  const attachDescriptor = runtime.descriptorsByName.get(ATTACH_TOOL);
   const hostOriginPolicy = {
     allowedHosts: allowedMcpHosts(deps.serverUrl, deps.env),
     allowedOrigins: allowedOAuthOrigins(deps.serverUrl, deps.appUrl, deps.env),
@@ -194,17 +198,20 @@ export function mcpRouter(deps: {
 
       let parsedBody: unknown;
       if (c.req.method === "POST" && isJsonMediaType(c.req.header("content-type") ?? null)) {
-        const canAttach =
-          attachDescriptor !== undefined && isToolVisible(attachDescriptor, principal);
         const modern = c.req.header("mcp-protocol-version") === "2026-07-28";
-        const mayAttach =
-          canAttach &&
-          (!modern ||
-            (c.req.header("mcp-method") === "tools/call" &&
-              c.req.header("mcp-name") === ATTACH_TOOL));
+        const budgets = new Map<string, number>();
+        for (const [name, limit] of INLINE_FILES) {
+          if (
+            modern &&
+            (c.req.header("mcp-method") !== "tools/call" || c.req.header("mcp-name") !== name)
+          )
+            continue;
+          const descriptor = runtime.descriptorsByName.get(name);
+          if (descriptor && isToolVisible(descriptor, principal)) budgets.set(name, limit);
+        }
         const bounded = await readBoundedText(
           c.req.raw,
-          MAX_BODY_BYTES + (mayAttach ? MAX_ATTACHMENT_BASE64_LENGTH : 0),
+          MAX_BODY_BYTES + Math.max(0, ...budgets.values()),
         );
         const tooLarge = () =>
           c.json({ error: "Payload too large", code: "BAD_REQUEST", requestId }, 413);
@@ -225,7 +232,8 @@ export function mcpRouter(deps: {
           );
           return c.json(body, status);
         }
-        if (bounded.size - inlineFileLength(parsedBody) > MAX_BODY_BYTES) return tooLarge();
+        if (bounded.size - inlineFileLength(parsedBody, budgets) > MAX_BODY_BYTES)
+          return tooLarge();
       }
 
       if (parsedBody !== undefined) {
