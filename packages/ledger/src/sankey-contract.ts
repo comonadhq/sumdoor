@@ -66,27 +66,37 @@ export function sankeySchemas(schema: typeof z) {
       partial: schema.boolean(),
     })
     .refine(validGraph);
-  const coverage = schema.strictObject({
-    status: schema.enum(["complete", "partial", "not_available"]),
-    reasons: schema.array(schema.enum(reasons)),
-    countedRows: schema.int().nonnegative(),
-    omittedRows: schema.int().nonnegative(),
-    completeFrom: schema.iso.date().nullable(),
-    accounts: schema.int().nonnegative(),
-    coveredAccounts: schema.int().nonnegative(),
-    unavailableSplitIds: schema.array(id),
-  });
-  const summary = schema.strictObject({
-    incomeMinor: schema.int(),
-    spendMinor: schema.int().nonnegative(),
-    refundsMinor: schema.int().nonnegative(),
-    fromSavingsCreditMinor: schema.int().nonnegative(),
-    keptInAccountsMinor: schema.int().nonnegative(),
-    sourcesMinor: schema.int().nonnegative(),
-    sinksMinor: schema.int().nonnegative(),
-    refundFxDeltaMinor: schema.int(),
-    bands: schema.record(schema.enum(bands), schema.int().nonnegative()),
-  });
+  const coverage = schema
+    .strictObject({
+      status: schema.enum(["complete", "partial", "not_available"]),
+      reasons: schema.array(schema.enum(reasons)),
+      countedRows: schema.int().nonnegative(),
+      omittedRows: schema.int().nonnegative(),
+      completeFrom: schema.iso.date().nullable(),
+      accounts: schema.int().nonnegative(),
+      coveredAccounts: schema.int().nonnegative(),
+      unavailableSplitIds: schema.array(id),
+    })
+    .refine(({ coveredAccounts, accounts }) => coveredAccounts <= accounts);
+  const summary = schema
+    .strictObject({
+      incomeMinor: schema.int(),
+      spendMinor: schema.int().nonnegative(),
+      refundsMinor: schema.int().nonnegative(),
+      fromSavingsCreditMinor: schema.int().nonnegative(),
+      keptInAccountsMinor: schema.int().nonnegative(),
+      sourcesMinor: schema.int().nonnegative(),
+      sinksMinor: schema.int().nonnegative(),
+      refundFxDeltaMinor: schema.int(),
+      bands: schema.record(schema.enum(bands), schema.int().nonnegative()),
+    })
+    .refine(
+      ({ spendMinor, bands }) =>
+        BigInt(spendMinor) ===
+        BigInt(bands.essential_regular) +
+          BigInt(bands.discretionary_irregular) +
+          BigInt(bands.fees_interest),
+    );
   const report = schema
     .strictObject({
       ...graph,
@@ -164,7 +174,12 @@ export interface SankeyQuery extends z.infer<Schemas["query"]> {
 
 export function validGraph({ nodes, links }: { nodes: SankeyNode[]; links: SankeyLink[] }) {
   const columns = { source: 0, band: 1, category: 2, merchant: 3 };
-  const totals = new Map(nodes.map((node) => [node.id, { ...node, incoming: 0n, outgoing: 0n }]));
+  const totals = new Map(
+    nodes.map((node) => [
+      node.id,
+      { ...node, incoming: 0n, outgoing: 0n, targets: new Set<string>() },
+    ]),
+  );
   if (totals.size !== nodes.length) return false;
   for (const link of links) {
     const from = totals.get(link.source);
@@ -172,11 +187,14 @@ export function validGraph({ nodes, links }: { nodes: SankeyNode[]; links: Sanke
     if (
       !from ||
       !to ||
+      from.targets.has(link.target) ||
+      new Set(link.transactionIds).size !== link.transactionIds.length ||
       columns[to.column] !== columns[from.column] + 1 ||
       !Number.isSafeInteger(link.amountMinor) ||
       link.amountMinor <= 0
     )
       return false;
+    from.targets.add(link.target);
     from.outgoing += BigInt(link.amountMinor);
     to.incoming += BigInt(link.amountMinor);
   }

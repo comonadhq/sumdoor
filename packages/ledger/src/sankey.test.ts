@@ -1195,3 +1195,29 @@ describe("I6 net amounts retain their original dimensions", () => {
     checkGraph(report);
   });
 });
+
+describe("M7 report invariants", () => {
+  const report = projectSankeyReport(query([row("a", -100)]));
+  const [first, ...rest] = report.links;
+  if (!first) throw new Error("missing link");
+
+  test("two links cannot share a source and target even when their total balances", () => {
+    const half = { ...first, amountMinor: 50 };
+    const invalid = { ...report, links: [half, half, ...rest] };
+    expect(schemas.report.safeParse(invalid).success).toBe(false);
+    expect(schemas.props.safeParse(toSankeyProps(invalid, { mask: false })).success).toBe(false);
+  });
+  test("a link can name each Transaction only once", () => {
+    const invalid = { ...report, links: [{ ...first, transactionIds: ["a", "a"] }, ...rest] };
+    expect(schemas.report.safeParse(invalid).success).toBe(false);
+    expect(schemas.props.safeParse(toSankeyProps(invalid, { mask: true })).success).toBe(false);
+  });
+  test("coverage cannot exceed the Account count", () => {
+    const coverage = { ...report.coverage, coveredAccounts: 2 };
+    expect(schemas.report.safeParse({ ...report, coverage }).success).toBe(false);
+  });
+  test("spend must equal the sum of the three spend bands", () => {
+    const summary = { ...report.summary, spendMinor: 99 };
+    expect(schemas.report.safeParse({ ...report, summary }).success).toBe(false);
+  });
+});
