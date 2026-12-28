@@ -8,6 +8,7 @@ import { z } from "zod";
 import { type Refused, refused } from "./accounts";
 import { exportAvailability } from "./export-contract";
 import { vault } from "./export-storage";
+import { importStatus } from "./import-contract";
 
 export const JOB_INPUT = z.strictObject({
   kind: z.enum(["export", "import", "recompute"]),
@@ -46,7 +47,7 @@ export async function readJob(
     case "import": {
       const batch = await getImportBatchById(db, spaceId, id);
       return batch
-        ? { ok: true, data: { kind, status: batch.status, rowCount: batch.rowCount } }
+        ? { ok: true, data: { kind, status: importStatus(batch), rowCount: batch.rowCount } }
         : absent;
     }
     case "recompute": {

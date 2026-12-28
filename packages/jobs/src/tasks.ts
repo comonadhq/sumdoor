@@ -56,9 +56,17 @@ const LANE_A_ROUTED_TASKS: readonly TaskId[] = [
 ];
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
-const LANE_B_TASK_DESCRIPTORS = {} as const;
+const LANE_B_TASK_DESCRIPTORS = {
+  "ledger.import_csv": {
+    id: "ledger.import_csv",
+    payload: TASK_PAYLOADS["ledger.import_csv"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
+} as const;
 
-const LANE_B_ROUTED_TASKS: readonly TaskId[] = [];
+const LANE_B_ROUTED_TASKS: readonly TaskId[] = ["ledger.import_csv"];
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
 const LANE_C_TASK_DESCRIPTORS = {

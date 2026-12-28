@@ -14,6 +14,10 @@ export function jobDispatcherOf(database: Database): JobDispatcher {
     database,
     env: process.env,
     callApi: async (procedure, input) => {
+      if (procedure === "imports.readFile") {
+        const { readInline } = await import("../../trpc/routers/imports");
+        return readInline(database, input);
+      }
       const { callInline } = await import("../../trpc/routers/export");
       return callInline(database, procedure, input);
     },

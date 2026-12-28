@@ -1,0 +1,652 @@
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
+import { join } from "node:path";
+
+import { createAccount } from "@sumdoor/db/queries/accounts";
+import { fingerprint } from "@sumdoor/ledger/fingerprint";
+import { z } from "zod";
+
+import {
+  dataOf,
+  type DoorName,
+  DOORS,
+  type FourDoors,
+  openFourDoors,
+  type Person,
+  refusalOf,
+} from "../../../__tests__/four-doors";
+import { contextFor, openDatabase, withPinnedDay } from "../../../__tests__/harness";
+import { createExtractionProvider } from "../../../api/extraction";
+import { scrubSentryEvent } from "../../../instrument";
+import { createApiLogger } from "../../../logger";
+import { importsRouter, readInline } from "../../../trpc/routers/imports";
+import { createJobDispatcher } from "../../jobs/dispatch";
+import { jobDispatcherOf } from "../../jobs/dispatcher-of";
+import { proposeMapping } from "../import";
+import { CREATED, FILE_BYTES, fileHash, PREVIEW, RANGE_OUTPUT } from "../import-contract";
+import { importPath, removeImports } from "../import-storage";
+import { run } from "../jobs/import-csv";
+import { openRecomputeStores } from "./recompute-commits";
+import { mintAccount } from "./snapshot-fixture";
+
+const database = openDatabase();
+const stores = openRecomputeStores(2);
+const db = stores.owner.$client;
+const stack = z
+  .object({
+    SUPABASE_URL: z.url({ protocol: /^http$/, hostname: /^(?:127\.0\.0\.1|localhost)$/ }),
+    SUPABASE_SECRET_KEY: z.string().min(1),
+  })
+  .parse(process.env);
+const home = { homeCountry: "DE", baseCurrency: "EUR" };
+const mapping = { date: "Day", description: "Memo", amount: "Amount", currency: "Unit" };
+const fileOf = (text: string) => Buffer.from(text).toString("base64");
+const csv = (rows: string) => fileOf("Day,Memo,Amount,Unit\n" + rows);
+const sign = "outflow_negative";
+const telemetry: string[] = [];
+const logger = createApiLogger({
+  write(line) {
+    telemetry.push(line);
+  },
+});
+let doors: FourDoors;
+let owner: Person;
+let other: Person;
+let bearer: string;
+let readOnly: string;
+let eur: string;
+let usd: string;
+let foreign: string;
+
+beforeAll(async () => {
+  doors = await openFourDoors(database, undefined, {
+    logger,
+    onToolCalled: (event) => {
+      telemetry.push(JSON.stringify(event));
+    },
+  });
+  owner = await doors.mintPerson("csv-owner", home);
+  other = await doors.mintPerson("csv-other", home);
+  bearer = await doors.mintKey(owner, ["transactions.read", "transactions.write"]);
+  readOnly = await doors.mintKey(owner, ["transactions.read"]);
+  eur = await mintAccount(stores.owner, owner.spaceId, "EUR");
+  usd = await mintAccount(stores.owner, owner.spaceId, "USD");
+  foreign = await mintAccount(stores.owner, other.spaceId, "EUR");
+});
+afterAll(async () => {
+  try {
+    if (owner) {
+      const paths = await db`select id from import_batches where space_id=${owner.spaceId}`;
+      await removeImports(paths.map(({ id }) => importPath(owner.spaceId, id)));
+      await owner.user.drop();
+    }
+    await other?.user.drop();
+  } finally {
+    await doors?.close();
+    await stores.close();
+    await database.$client.end();
+  }
+});
+
+function call(door: DoorName, verb: string, input: Record<string, unknown>, token = bearer) {
+  return doors.call(door, {
+    procedure: "imports." + verb,
+    bearer: token,
+    input,
+    requestId: crypto.randomUUID(),
+  });
+}
+function one(file: string, accountId = eur) {
+  return { file, mapping, targets: [{ currency: "EUR", accountId }] };
+}
+async function create(file: string, account = eur, door: DoorName = "rest") {
+  const [batch] = CREATED.parse(dataOf(await call(door, "create", one(file, account)))).batches;
+  if (!batch) throw new Error("Missing batch");
+  return batch;
+}
+const objects = async () => {
+  const res = await fetch(new URL("/storage/v1/object/list/vault", stack.SUPABASE_URL), {
+    method: "POST",
+    headers: { apikey: stack.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ prefix: owner.spaceId + "/imports/" }),
+  });
+  return z
+    .array(z.object({ name: z.string() }))
+    .parse(await res.json())
+    .map((row) => row.name)
+    .sort();
+};
+
+test("[control:B11-PRIVATE] no request carries CSV cells or bytes into logs, tool analytics or Sentry", async () => {
+  const marker = "SYNTHETIC-PRIVATE-CELL";
+  for (const accepted of [true, false]) {
+    const file = fileOf(
+      (accepted ? "Day,Memo,Amount,Unit" : "Day,Memo,Amount,Amount") +
+        "\n2026-02-02," +
+        marker +
+        ",1,EUR",
+    );
+    const start = telemetry.length;
+    for (const door of DOORS) {
+      const response = await call(door, "proposeMapping", { file, mapping }, readOnly);
+      expect(response.ok).toBe(accepted);
+    }
+    logger.info({ nested: { file } });
+    for (const data of [{ json: { file } }, JSON.stringify({ json: { file } })]) {
+      telemetry.push(JSON.stringify(scrubSentryEvent({ request: { data } })));
+    }
+    const events = telemetry.slice(start).join("\n");
+    expect(events).toContain("http_request");
+    expect(events).toContain("imports_propose_mapping");
+    expect(events).not.toContain(marker);
+    expect(events).not.toContain(file);
+  }
+});
+
+test("[control:B11-PROVIDER] empty files and unavailable or invalid extraction produce distinct results", async () => {
+  const input = { file: csv("2026-01-01,Tea,3,EUR") };
+  const production = createExtractionProvider({ NODE_ENV: "production" });
+  expect(dataOf(await call("rest", "proposeMapping", { file: "" }))).toEqual({ state: "empty" });
+  await stores.owner.transaction(async (tx) => {
+    for (const provider of [
+      production,
+      { extract: async () => ({ ok: false, refusal: "unavailable" }) as const },
+    ]) {
+      await expect(proposeMapping(tx, input, provider)).rejects.toMatchObject({
+        code: "SERVICE_UNAVAILABLE",
+        cause: { doorError: { reason: "mapping_unavailable" } },
+      });
+    }
+    expect(
+      await proposeMapping(tx, input, {
+        extract: async () => ({ ok: false, refusal: "invalid_answer" }),
+      }),
+    ).toMatchObject({
+      state: "ready",
+      data: { mapping: null, source: null, currencies: null },
+    });
+    const preset = await Bun.file(
+      join(import.meta.dir, "../../../../../../packages/import/goldens/n26.csv"),
+    ).bytes();
+    expect(
+      await proposeMapping(tx, { file: Buffer.from(preset).toString("base64") }, production),
+    ).toMatchObject({ state: "ready", data: { source: "n26" } });
+  });
+});
+
+test("[control:B11-DOORS] all four Doors preserve invalid rows, choices and committed counts", async () => {
+  const file = csv("broken,NEVER-STORE-41,3,EUR");
+  const { id } = await create(file);
+  for (const status of ["pending", "completed"]) {
+    for (const door of DOORS) {
+      const reply = await call(door, "preview", {
+        id,
+        mapping: door === "rest" ? JSON.stringify(mapping) : mapping,
+      });
+      const { data } = PREVIEW.parse(dataOf(reply));
+      expect(data).toMatchObject({
+        status,
+        row_count: 0,
+        invalid_row_count: status === "pending" ? 0 : 1,
+        rows: [],
+        invalid: [{ line: 2, reason: "date_unreadable" }],
+        signageNeedsChoice: true,
+      });
+      expect(
+        refusalOf(
+          await call(door, "proposeMapping", {
+            file: fileOf("Day,Memo,Amount,Amount,Unit\nbad,X,5,1,EUR"),
+          }),
+        ),
+      ).toEqual({ code: "BAD_REQUEST", reason: "duplicate_headers" });
+    }
+    if (status === "pending") {
+      expect(refusalOf(await call("rest", "confirm", { id }))).toEqual({
+        code: "BAD_REQUEST",
+        reason: "signage_required",
+      });
+      expect(dataOf(await call("rest", "confirm", { id, signage: sign }))).toEqual({ id });
+    }
+  }
+  const [row] = await db`select * from import_batches where id=${id}`;
+  expect(JSON.stringify(row)).not.toContain("NEVER-STORE-41");
+  expect(row?.invalid_rows).toEqual([{ line: 2, reason: "date_unreadable" }]);
+  expect(refusalOf(await call("trpc", "confirm", { id, signage: sign }))).toEqual({
+    code: "CONFLICT",
+    reason: "import_not_pending",
+  });
+});
+
+test("[control:B11-LOAD] two targets own separate objects, mappings, Activities, FX and live repeats", async () => {
+  const file = csv("2026-01-10,Tea,-2.40,EUR\n2026-01-11,Tea,3.05,USD\n2026-01-12,,4.50,EUR");
+  const input = {
+    file,
+    mapping,
+    targets: [
+      { accountId: eur, currency: "EUR" },
+      { accountId: usd, currency: "USD" },
+    ],
+  };
+  for (const door of DOORS) {
+    expect(dataOf(await call(door, "proposeMapping", { file, mapping }))).toMatchObject({
+      state: "ready",
+      data: { currencies: ["EUR", "USD"] },
+    });
+  }
+  const { batches } = CREATED.parse(dataOf(await call("mcp", "create", input)));
+  expect(batches.map((b) => b.preview.data.rows.length)).toEqual([2, 1]);
+  const files = await objects();
+  for (const { id, currency } of batches) {
+    expect(files).toContain(id + ".csv");
+    const [row] = await db`select * from import_batches where id=${id}`;
+    expect(row).toMatchObject({
+      file_path: importPath(owner.spaceId, id),
+      source: "csv",
+      status: "pending",
+      file_sha256: fileHash(Buffer.from(file, "base64")),
+    });
+    let offset: number | null = 0;
+    const pieces: Buffer[] = [];
+    while (offset !== null) {
+      const reply = RANGE_OUTPUT.parse(
+        await readInline(database, { batchId: id, offset, length: 17 }),
+      );
+      pieces.push(Buffer.from(reply.file, "base64"));
+      offset = reply.nextOffset;
+    }
+    expect(Buffer.concat(pieces).toString("base64")).toBe(file);
+    expect(dataOf(await call("cli", "confirm", { id, signage: sign }))).toEqual({ id });
+    const tx =
+      await db`select * from transactions where import_batch_id=${id} order by booked_date`;
+    expect(tx.map((r) => r.currency)).toEqual(currency === "EUR" ? ["EUR", "EUR"] : ["USD"]);
+    if (currency === "EUR") {
+      expect(tx[0]).toMatchObject({
+        provider_txn_id: null,
+        kind: "standard",
+        status: "posted",
+        method: null,
+        counterparty_name: null,
+        raw_description: "Tea",
+        flow_type: "uncategorised",
+        synthetic: false,
+        manual: false,
+        fingerprint: fingerprint({
+          accountId: eur,
+          amountMinor: -240,
+          currency,
+          description: "Tea",
+        }),
+        base_currency: "EUR",
+      });
+      expect(Number(tx[0]?.base_amount_minor)).toBe(-240);
+      expect(tx[1]).toMatchObject({ fingerprint: null, flow_type: "income" });
+    }
+    const activities =
+      await db`select type,band,actor_kind,door,payload from activities where space_id=${owner.spaceId} and payload->>'importBatchId'=${id} order by type`;
+    expect(activities.map((r) => r.type)).toEqual([
+      "import_completed",
+      "import_created",
+      "import_requested",
+      "transactions_posted",
+    ]);
+    expect(activities[0]).toMatchObject({
+      actor_kind: "system",
+      door: "job",
+      band: "notify",
+      payload: { rowCount: tx.length, overlapMerged: 0, postedIds: tx.map((r) => r.id) },
+    });
+    expect(activities[3]).toMatchObject({
+      actor_kind: "system",
+      door: "job",
+      band: "audit",
+      payload: { postedIds: tx.map((r) => r.id), supersededIds: [], needsReviewIds: [] },
+    });
+  }
+  expect(refusalOf(await call("rest", "create", input))).toEqual({
+    code: "CONFLICT",
+    reason: "file_already_imported",
+  });
+  const repeat = await create(csv("2026-01-10,Tea,-2.40,EUR\n2026-01-12,,4.50,EUR"));
+  expect(repeat.preview.data.duplicateCount).toBe(1);
+  dataOf(await call("trpc", "confirm", { id: repeat.id, signage: sign }));
+  expect(await db`select id from transactions where import_batch_id=${repeat.id}`).toHaveLength(2);
+});
+
+test("I12_account_identity_and_currency [control:B11-TARGETS] every refusal precedes the first object and batch", async () => {
+  const file = csv("2026-01-01,Item,1,EUR");
+  const before = await objects();
+  const count = () => db`select count(*) from import_batches where space_id=${owner.spaceId}`;
+  const prior = await count();
+  for (const input of [
+    one(file, usd),
+    one(csv("2026-01-01,X,1,EUR\n2026-01-01,X,1,USD")),
+    { ...one(file), targets: [{ currency: "EUR", accountId: null }] },
+  ]) {
+    expect(refusalOf(await call("rest", "create", input))).toMatchObject({
+      code: "BAD_REQUEST",
+      reason: expect.stringContaining("targets"),
+    });
+  }
+  for (const id of [crypto.randomUUID(), foreign])
+    expect(refusalOf(await call("rest", "create", one(file, id)))).toEqual({ code: "FORBIDDEN" });
+  expect(refusalOf(await call("rest", "create", one(csv("2026-01-01,X,1,ZZZ"))))).toEqual({
+    code: "BAD_REQUEST",
+    reason: "currency_unknown",
+  });
+  for (const verb of ["create", "proposeMapping"]) {
+    const upload = (file: string) => call("rest", verb, verb === "create" ? one(file) : { file });
+    expect(refusalOf(await upload(Buffer.alloc(FILE_BYTES + 1).toString("base64")))).toMatchObject({
+      code: "BAD_REQUEST",
+      reason: expect.stringContaining("file"),
+    });
+    expect(refusalOf(await upload(fileOf('Day,Memo,Amount,Unit\n"broken')))).toEqual({
+      code: "BAD_REQUEST",
+      reason: "unreadable_file",
+    });
+    expect(
+      refusalOf(await upload(fileOf("Day,Memo,Amount,Amount,Unit\n2000-01-01,X,1,2,EUR"))),
+    ).toEqual({ code: "BAD_REQUEST", reason: "duplicate_headers" });
+  }
+  expect(await objects()).toEqual(before);
+  expect(await count()).toEqual(prior);
+});
+
+test("[control:B11-ROLLBACK] a rejected second upload removes both paths and rolls back the batches", async () => {
+  const before = await objects();
+  const file = csv("2026-01-10,Roll,1,EUR\n2026-01-10,Roll,1,USD");
+  const original = globalThis.fetch;
+  const spy = spyOn(globalThis, "fetch");
+  let writes = 0;
+  try {
+    spy.mockImplementation(
+      Object.assign(
+        async (url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+          if (init?.method === "POST" && String(url).includes("/object/vault/") && ++writes === 2)
+            return new Response(null, { status: 503 });
+          return original(url, init);
+        },
+        { preconnect: original.preconnect },
+      ),
+    );
+    const reply = await call("rest", "create", {
+      file,
+      mapping,
+      targets: [
+        { currency: "EUR", accountId: eur },
+        { currency: "USD", accountId: usd },
+      ],
+    });
+    expect(reply).toMatchObject({ status: 503 });
+  } finally {
+    spy.mockRestore();
+  }
+  expect(writes).toBe(2);
+  expect(await objects()).toEqual(before);
+  expect(
+    await db`select id from import_batches where space_id=${owner.spaceId} and file_sha256=${fileHash(Buffer.from(file, "base64"))}`,
+  ).toHaveLength(0);
+});
+
+test("[control:B11-PERSONA] scopes, onboarding, hidden batches and private ranges", async () => {
+  const file = csv("2026-01-11,Test,1,EUR");
+  const { id } = await create(file);
+  const fresh = await doors.mintPerson("csv-fresh", null);
+  const otherKey = await doors.mintKey(other, ["transactions.read", "transactions.write"]);
+  try {
+    for (const door of DOORS) {
+      for (const [verb, input] of [
+        ["create", one(file)],
+        ["confirm", { id }],
+      ] as const)
+        expect(refusalOf(await call(door, verb, input, readOnly))).toEqual({
+          code: "SCOPE_REQUIRED",
+          requiredScope: "transactions.write",
+        });
+      for (const verb of ["preview", "confirm"]) {
+        for (const batch of [id, crypto.randomUUID()]) {
+          expect(refusalOf(await call(door, verb, { id: batch }, otherKey))).toEqual({
+            code: "FORBIDDEN",
+          });
+        }
+      }
+    }
+    expect(refusalOf(await call("rest", "create", one(file), fresh.jwt))).toEqual({
+      code: "CONFLICT",
+      reason: "onboarding_incomplete",
+    });
+    const range = { batchId: id, offset: 0, length: 1 };
+    const caller = importsRouter.createCaller(contextFor(database, null));
+    await expect(caller.readFile(range)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await db`update import_batches set file_path=null where id=${id}`;
+    for (const batchId of [id, crypto.randomUUID()])
+      await expect(readInline(database, { ...range, batchId })).rejects.toMatchObject({
+        code: "CONFLICT",
+      });
+    for (const verb of ["preview", "confirm"])
+      expect(refusalOf(await call("rest", verb, { id }))).toEqual({
+        code: "CONFLICT",
+        reason: "file_removed",
+      });
+  } finally {
+    await fresh.user.drop();
+  }
+});
+
+test("[control:B11-DISPATCH] a missing route rolls back, a lost dispatch preserves choices and retry loads once", async () => {
+  const file = csv("03/04/2026,Test,1,EUR");
+  const { id } = await create(file);
+  expect(refusalOf(await call("rest", "confirm", { id, signage: sign }))).toEqual({
+    code: "BAD_REQUEST",
+    reason: "ambiguous_columns",
+  });
+  const input = { id, mapping: { ...mapping, date_format: "mdy" }, signage: "outflow_positive" };
+  const inspect = () => db`select status,signage from import_batches where id=${id}`;
+  const hooks = spyOn(jobDispatcherOf(database), "triggerAfterCommit");
+  try {
+    hooks.mockImplementation(
+      createJobDispatcher({ database, env: { NODE_ENV: "production" } }).triggerAfterCommit,
+    );
+    expect(await call("rest", "confirm", input)).toMatchObject({ status: 503 });
+    expect([...(await inspect())]).toEqual([{ status: "pending", signage: sign }]);
+    const calls: unknown[] = [];
+    hooks.mockImplementation(
+      createJobDispatcher({
+        database,
+        env: { NODE_ENV: "production", TRIGGER_SECRET_KEY: "test" },
+        triggerSender: async (task, payload, opts) => {
+          calls.push({ task, payload, key: opts?.idempotencyKey });
+          throw new Error("Dispatch failed");
+        },
+      }).triggerAfterCommit,
+    );
+    expect(await call("rest", "confirm", input)).toMatchObject({ status: 503 });
+    expect(calls).toEqual([
+      {
+        task: "ledger.import_csv",
+        payload: { importBatchId: id },
+        key: `ledger.import_csv:${id}:${fileHash(Buffer.from(file, "base64"))}`,
+      },
+    ]);
+    expect([...(await inspect())]).toEqual([{ status: "pending", signage: input.signage }]);
+    expect(
+      await db`select id from activities where type='import_requested' and payload->>'importBatchId'=${id}`,
+    ).toHaveLength(0);
+  } finally {
+    hooks.mockRestore();
+  }
+  dataOf(await call("mcp", "confirm", input));
+  expect([
+    ...(await db`select amount_minor::int as amount,booked_date::text as day from transactions where import_batch_id=${id}`),
+  ]).toEqual([{ amount: -100, day: "2026-03-04" }]);
+});
+
+test("[control:B11-COLLISION] two accepted confirms compete for the same file in one Account", async () => {
+  const file = csv("2026-02-02,Overlap,1,EUR");
+  const batches = [await create(file), await create(file)];
+  const accepted: unknown[] = [];
+  const routed = createJobDispatcher({
+    database,
+    env: { NODE_ENV: "production", TRIGGER_SECRET_KEY: "test" },
+    triggerSender: async (taskId, payload) => {
+      accepted.push(payload);
+      return { mode: "trigger", taskId, runId: crypto.randomUUID() };
+    },
+  });
+  const hooks = spyOn(jobDispatcherOf(database), "triggerAfterCommit").mockImplementation(
+    routed.triggerAfterCommit,
+  );
+  try {
+    for (const { id } of batches)
+      expect(dataOf(await call("rest", "confirm", { id, signage: sign }))).toEqual({ id });
+  } finally {
+    hooks.mockRestore();
+  }
+  expect(accepted).toEqual(batches.map(({ id }) => ({ importBatchId: id })));
+  const outcomes = await Promise.allSettled(
+    batches.map(({ id }) =>
+      run(
+        { importBatchId: id },
+        {
+          ...stores.jobContext(crypto.randomUUID()),
+          callApi: (_, input) => readInline(database, input),
+        },
+      ),
+    ),
+  );
+  expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  const sha = fileHash(Buffer.from(file, "base64"));
+  const rows =
+    await db`select status,row_count from import_batches where space_id=${owner.spaceId} and file_sha256=${sha} order by status`;
+  expect([...rows]).toEqual([
+    { status: "completed", row_count: 1 },
+    { status: "failed", row_count: 0 },
+  ]);
+  const alternate = await mintAccount(stores.owner, owner.spaceId, "EUR");
+  const { id } = await create(file, alternate, "cli");
+  dataOf(await call("trpc", "confirm", { id, signage: sign }));
+  expect(await db`select id from transactions where import_batch_id=${id}`).toHaveLength(1);
+});
+
+test("[control:B11-HISTORY] confirmed batches reject repeats and move history only earlier", async () => {
+  const accountId = await mintAccount(stores.owner, owner.spaceId, "EUR");
+  const file = csv("2026-04-03,First,3,EUR");
+  const first = await create(file, accountId);
+  const second = await create(file, accountId);
+  dataOf(await call("rest", "confirm", { id: first.id, signage: sign }));
+  expect(refusalOf(await call("rest", "confirm", { id: second.id, signage: sign }))).toEqual({
+    code: "CONFLICT",
+    reason: "file_already_imported",
+  });
+  expect(PREVIEW.parse(dataOf(await call("rest", "preview", { id: second.id }))).data.status).toBe(
+    "pending",
+  );
+  for (const [day, expected] of [
+    ["2026-04-04", "2026-04-03"],
+    ["2026-04-01", "2026-04-01"],
+  ] as const) {
+    const { id } = await create(csv(day + ",More,2,EUR"), accountId);
+    dataOf(await call("rest", "confirm", { id, signage: sign }));
+    expect([
+      ...(await db`select history_complete_from::text as day from accounts where id=${accountId}`),
+    ]).toEqual([{ day: expected }]);
+  }
+  await db`update import_batches set undone_at=now() where id=${first.id}`;
+  dataOf(await call("rest", "confirm", { id: second.id, signage: sign }));
+  expect(await db`select id from transactions where import_batch_id=${second.id}`).toHaveLength(1);
+});
+
+test("[control:B11-BALANCE] import refreshes an earlier Valuation and leaves its history date", async () => {
+  const {
+    account: { id },
+  } = await createAccount(stores.owner, owner.spaceId, {
+    name: "Opening balance",
+    kind: "checking",
+    classification: "asset",
+    currency: "EUR",
+    manual: true,
+  });
+  dataOf(
+    await doors.call("trpc", {
+      procedure: "accounts.setValuation",
+      bearer: owner.jwt,
+      input: {
+        id,
+        date: "2026-10-01",
+        kind: "opening_anchor",
+        value: { amountMinor: 3000, currency: "EUR" },
+      },
+    }),
+  );
+  const batch = await create(csv("2026-10-04,Bus,-2.40,EUR"), id);
+  dataOf(await call("trpc", "confirm", { id: batch.id, signage: sign }));
+  expect(
+    dataOf(
+      await doors.call("trpc", {
+        procedure: "accounts.balances",
+        bearer: owner.jwt,
+        input: { date: "2026-10-04" },
+      }),
+    ),
+  ).toMatchObject({
+    data: {
+      accounts: expect.arrayContaining([
+        expect.objectContaining({
+          accountId: id,
+          balance: { state: "ready", data: { amountMinor: 2760, currency: "EUR" } },
+        }),
+      ]),
+    },
+  });
+  expect([
+    ...(await db`select history_complete_from::text as day from accounts where id=${id}`),
+  ]).toEqual([{ day: "2026-10-01" }]);
+});
+
+test("[control:B11-CLI] a local CSV path submits bytes, and no file is sent in a URL", async () => {
+  const result = await doors.cli(bearer, [
+    "import",
+    "propose-mapping",
+    "--file",
+    join(import.meta.dir, "../../../../../../packages/import/goldens/n26.csv"),
+    "--json",
+  ]);
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ state: "ready", data: { source: "n26" } });
+});
+
+test("[control:B11-PRESET] the largest anonymised copy keeps the derived preset across confirm and one range", async () => {
+  await withPinnedDay("2026-12-28", async () => {
+    const bytes = await Bun.file(
+      join(import.meta.dir, "../../../../../../packages/import/goldens/monzo.csv"),
+    ).bytes();
+    const file = Buffer.from(bytes).toString("base64");
+    const accountId = await mintAccount(stores.owner, owner.spaceId, "GBP");
+    const { data } = z
+      .object({ data: z.object({ mapping: z.record(z.string(), z.unknown()) }) })
+      .parse(dataOf(await call("rest", "proposeMapping", { file }, owner.jwt)));
+    const targets = [{ currency: "GBP", accountId }];
+    const [batch] = CREATED.parse(
+      dataOf(
+        await call(
+          "rest",
+          "create",
+          {
+            file,
+            mapping: { ...data.mapping, preset: "wrong" },
+            targets,
+          },
+          owner.jwt,
+        ),
+      ),
+    ).batches;
+    if (!batch) throw Error("Missing preset batch");
+    expect(batch.preview.data.mapping.preset).toBe("monzo");
+    const begin = performance.now();
+    dataOf(await call("rest", "confirm", { id: batch.id }, owner.jwt));
+    const elapsed = performance.now() - begin;
+    const [row] =
+      await db`select row_count,status,mapping->>'preset' as preset from import_batches where id=${batch.id}`;
+    expect(row).toMatchObject({ row_count: 1932, status: "completed", preset: "monzo" });
+    expect(bytes.length).toBeLessThanOrEqual(FILE_BYTES / 4);
+    expect(elapsed).toBeLessThan(300000);
+  });
+}, 60000);

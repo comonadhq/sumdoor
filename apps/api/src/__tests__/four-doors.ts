@@ -123,6 +123,7 @@ export function refusalOf(answer: Answer): Refusal {
 export async function openFourDoors(
   database: Database,
   router: LadderRouter = appRouter,
+  telemetry: Pick<Parameters<typeof createApp>[0], "logger" | "onToolCalled"> = {},
 ): Promise<FourDoors> {
   const jwks: TestJwks = await serveJwks();
   const app = createApp({
@@ -134,6 +135,7 @@ export async function openFourDoors(
     },
     router,
     onToolCalled: () => {},
+    ...telemetry,
   });
   const doors = new Map(buildRegistry(router).map((door) => [door.path, door]));
   const configDir = mkdtempSync(join(tmpdir(), "sumdoor-four-doors-"));
@@ -155,7 +157,7 @@ export async function openFourDoors(
     const json = JSON.stringify({
       json: confirmToken === undefined ? call.input : { ...call.input, confirmToken },
     });
-    const isQuery = doors.get(call.procedure)?.type === "query";
+    const isQuery = doors.get(call.procedure)?.rest.method === "GET";
     const res = await app.request(
       `/trpc/${call.procedure}${isQuery ? `?input=${encodeURIComponent(json)}` : ""}`,
       { method: isQuery ? "GET" : "POST", headers: headersOf(call), body: isQuery ? null : json },

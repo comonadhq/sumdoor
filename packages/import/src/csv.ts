@@ -35,48 +35,47 @@ function detectEncoding(bytes: Uint8Array): Encoding {
   }
 }
 
-function records(text: string, separator: string): CsvRecord[] | null {
-  const result: CsvRecord[] = [];
+function* records(text: string, separator: string): Generator<CsvRecord, boolean> {
   let cells: string[] = [];
   let line = 1;
   let start = 1;
-  let field = "";
+  let from = 0;
   let quoted = false;
   let closed = false;
+  const cell = (end: number) =>
+    closed ? text.slice(from + 1, end - 1).replaceAll('""', '"') : text.slice(from, end);
   for (let i = 0; i < text.length; i++) {
     const char = text.charAt(i);
     const newline = char === "\r" || char === "\n";
-    const crlf = char === "\r" && text[i + 1] === "\n";
-    if (newline) {
-      line++;
-      if (crlf) i++;
-    }
+    if (newline) line++;
     if (quoted) {
-      if (char !== '"') field += crlf ? "\r\n" : char;
-      else if (text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else {
-        quoted = false;
-        closed = true;
+      if (char === '"') {
+        if (text[i + 1] === '"') i++;
+        else {
+          quoted = false;
+          closed = true;
+        }
       }
     } else if (char === separator || newline) {
-      cells.push(field);
-      field = "";
+      cells.push(cell(i));
       closed = false;
       if (newline) {
-        result.push({ line: start, cells });
+        yield { line: start, cells };
         cells = [];
         start = line;
       }
-    } else if (closed) return null;
-    else if (char === '"' && !field) quoted = true;
-    else if (char === '"') return null;
-    else field += char;
+    } else if (closed) return false;
+    else if (char === '"') {
+      if (i !== from) return false;
+      quoted = true;
+    }
+    if (char === "\r" && text[i + 1] === "\n") i++;
+    if (!quoted && (char === separator || newline)) from = i + 1;
   }
-  if (quoted) return null;
-  if (field || closed || cells.length) result.push({ line: start, cells: [...cells, field] });
-  return result;
+  if (quoted) return false;
+  if (from < text.length || cells.length)
+    yield { line: start, cells: [...cells, cell(text.length)] };
+  return true;
 }
 
 function match(cells: string[], presets: readonly TransactionPreset[]) {
@@ -107,8 +106,14 @@ export function readCsv(
   let bestScore = -1;
   for (const name of replay ? [replay.delimiter] : delimiter.options) {
     if (!replay && !text.includes(separators[name])) continue;
-    const rows = records(text, separators[name]);
-    if (!rows) continue;
+    const stream = records(text, separators[name]);
+    const rows: CsvRecord[] = [];
+    let next = stream.next();
+    while (!next.done) {
+      rows.push(next.value);
+      next = stream.next();
+    }
+    if (!next.value) continue;
     let headerIndex = -1;
     let preset: TransactionPreset | undefined;
     for (const [index, row] of rows.entries()) {
@@ -150,4 +155,38 @@ export function readCsv(
   if (headerNames(best.header).size !== best.header.length)
     return { kind: "refused", reason: "duplicate_headers" };
   return best;
+}
+
+export function* replayCsv(
+  bytes: Uint8Array,
+  { encoding, delimiter, header_line }: Format,
+  chunkSize: number,
+): Generator<CsvFile> {
+  if (!Number.isSafeInteger(chunkSize) || chunkSize < 1)
+    throw new RangeError("Invalid CSV chunk size");
+  const text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  const stream = records(text, separators[delimiter]);
+  let header: string[] | undefined;
+  let chunk: CsvRecord[] = [];
+  for (;;) {
+    const next = stream.next();
+    if (next.done) {
+      if (!next.value || !header) throw new Error("Invalid CSV");
+      if (chunk.length)
+        yield { kind: "file", encoding, delimiter, header_line, header, records: chunk };
+      return;
+    }
+    const row = next.value;
+    if (row.line < header_line) continue;
+    if (row.line === header_line) {
+      header = row.cells.map((cell) => cell.trim());
+      if (headerNames(header).size !== header.length) throw new Error("Duplicate headers");
+    } else if (header) {
+      chunk.push(row);
+      if (chunk.length === chunkSize) {
+        yield { kind: "file", encoding, delimiter, header_line, header, records: chunk };
+        chunk = [];
+      }
+    }
+  }
 }

@@ -1183,6 +1183,16 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `formal/b11-s2-model-mapping/Mapping.tla` and `formal/b11-s2-model-mapping/Mapping.cfg` check `BuildAllowed`, `LimitedRequest`, `SourceChoice` and `WriteScope`.
 > `formal/b11-s2-model-mapping/spec-drift.json` links the tests, including the third sample row that violates `LimitedRequest`.
 
+> **Note 2026-12-28, B11/S3, CSV import (#336).**
+> ADR 0010 D4 governs `formal/b11-s3-import-pipeline/contract.md`.
+> `Create` and `Confirm` represent `create` and `confirm`. `Start` represents `startImport`.
+
+> `ReadRange` represents `readFile` and `bufferFile`. `Commit` represents `replayCsv` and `load`.
+> `Fail` represents `endUnfinishedRun` and `failImport`.
+
+> `formal/b11-s3-import-pipeline/Import.tla` and `formal/b11-s3-import-pipeline/Import.cfg` check `TargetScope`, `OrderedReads`, `AtomicLoad` and `AtMostOnce`.
+> `formal/b11-s3-import-pipeline/spec-drift.json` links the tests. Removing the check at commit violates `AtMostOnce`.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.

@@ -50,7 +50,15 @@ const LANE_A_INLINE_BODIES = {
 } as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
-const LANE_B_INLINE_BODIES = {} as const;
+import { run as importCsv } from "../ledger/jobs/import-csv";
+
+const LANE_B_INLINE_BODIES = {
+  "ledger.import_csv": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      importCsv(TASK_PAYLOADS["ledger.import_csv"].parse(payload), ctx),
+  },
+} as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
 import { run as runExport } from "../ledger/jobs/export";

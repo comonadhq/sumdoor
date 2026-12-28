@@ -32,6 +32,13 @@ export const PORTAL_ONLY = [
 
   /* ═══ Lane B — connections & budgets (ADR 0006 D4) ════════════════════════════════════════════ */
 
+  {
+    procedure: "imports.readFile",
+    kind: "portal_only",
+    reason: "jobs → API only",
+    lands: "B11",
+  },
+
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D4) ═══════════════════════════════════ */
   {
     procedure: "export.build",
