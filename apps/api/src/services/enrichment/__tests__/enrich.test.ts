@@ -391,7 +391,10 @@ test.each(DOORS)(
         .from(activities)
         .where(and(eq(activities.spaceId, spaceId), eq(activities.correlationId, requestId)));
       expect(row?.flowType).toBe(flowType);
-      expect(events.filter((e) => e.type === "transactions_enriched")).toMatchObject([
+      const enriched = events.filter((e) => e.type === "transactions_enriched");
+      expect(enriched[0]?.dedupKey).toContain(`${categoryId}:${requestId}:`);
+      expect(enriched[0]?.dedupKey).not.toContain("%3A");
+      expect(enriched).toMatchObject([
         {
           actorKind: door === "trpc" ? "user" : "agent",
           actorId: user.id,

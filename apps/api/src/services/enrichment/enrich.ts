@@ -137,7 +137,7 @@ async function proposals(
 async function commitPage(
   db: Db,
   spaceId: string,
-  key: string,
+  keyParts: readonly [string, ...string[]],
   changes: readonly Change[],
   write: MerchantWriter,
   record: RecordEvents,
@@ -158,7 +158,7 @@ async function commitPage(
   record(spaceId, [
     {
       event: "transaction.enriched",
-      keyParts: [key, ...transactionIds],
+      keyParts: [...keyParts, ...transactionIds],
       payload: {
         transactionIds,
         resolved,
@@ -187,7 +187,7 @@ export async function refreshCategory(
         await commitPage(
           db,
           spaceId,
-          `${categoryId}:${correlationId}`,
+          [categoryId, correlationId],
           rows.map((expected) => ({ expected, patch: {} })),
           write,
           record,
@@ -271,7 +271,7 @@ export async function enrich(
           },
         };
       });
-      await commitPage(db, spaceId, key, changes, deps.write, record);
+      await commitPage(db, spaceId, [key], changes, deps.write, record);
     });
     cursor = rows.length === ENRICHMENT_BATCH_SIZE ? rows.at(-1)?.id : undefined;
   } while (cursor);
