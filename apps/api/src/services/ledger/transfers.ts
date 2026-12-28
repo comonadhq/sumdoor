@@ -104,7 +104,9 @@ async function lockedPairs(db: Db, spaceId: string, ids: string[], extra: string
   const filter = inArray(p.id, ids);
   const before = await transferPairs(db, spaceId, filter);
   const rows = byId(
-    await transferRows(db, spaceId, inArray(t.id, [...before.flatMap(pairIds), ...extra]), true),
+    await transferRows(db, spaceId, inArray(t.id, [...before.flatMap(pairIds), ...extra]), {
+      lock: true,
+    }),
   );
   const pairs = await transferPairs(db, spaceId, filter, true);
   for (const pair of pairs) for (const id of pairIds(pair)) requireLeg(rows, id);
@@ -302,7 +304,9 @@ export async function linkPair(
 ) {
   const base = await holdBaseCurrency(db, spaceId);
   const rows = byId(
-    await transferRows(db, spaceId, inArray(t.id, [outflowId, inflowId, ...feeTxnIds]), true),
+    await transferRows(db, spaceId, inArray(t.id, [outflowId, inflowId, ...feeTxnIds]), {
+      lock: true,
+    }),
   );
   const out = requireLeg(rows, outflowId),
     incoming = requireLeg(rows, inflowId);
@@ -385,7 +389,7 @@ export async function linkMirror(
   hooks: WriteHooks,
 ) {
   await holdBaseCurrency(db, spaceId);
-  const [leg] = await transferRows(db, spaceId, eq(t.id, input.transactionId), true);
+  const [leg] = await transferRows(db, spaceId, eq(t.id, input.transactionId), { lock: true });
   if (!leg || !isCandidate(leg) || leg.transferId) throw new Error("Unavailable mirror source");
   const ids = await mirror(db, spaceId, leg, input.accountId, input.amountMinor);
   const event = await linkPair(db, spaceId, ids);
@@ -797,17 +801,22 @@ export async function reject(
 ): Promise<DomainEvent> {
   if ("transferId" in input) return detach(db, spaceId, input.transferId, hooks, true, reason);
   const { suggestionId } = input;
-  const [row] = await db
-    .update(suggestions)
-    .set({ status: "rejected" })
-    .where(
-      and(
-        eq(suggestions.spaceId, spaceId),
-        eq(suggestions.id, suggestionId),
-        eq(suggestions.status, "open"),
-      ),
-    )
-    .returning();
+  const open = and(
+    eq(suggestions.spaceId, spaceId),
+    eq(suggestions.id, suggestionId),
+    eq(suggestions.status, "open"),
+  );
+  const [proposed] = await db
+    .select({ aId: suggestions.aId, bId: suggestions.bId })
+    .from(suggestions)
+    .where(open);
+  if (!proposed) throw new Error("Suggestion unavailable");
+  const legs = await transferRows(db, spaceId, inArray(t.id, [proposed.aId, proposed.bId]), {
+    lock: true,
+  });
+  if (legs.length !== 2 || legs.some((leg) => leg.transferId || !isCandidate(leg)))
+    throw new Error("Suggestion unavailable");
+  const [row] = await db.update(suggestions).set({ status: "rejected" }).where(open).returning();
   if (!row) throw new Error("Suggestion unavailable");
   const { aId, bId, kind, score } = row;
   const refusalId = await remember(db, spaceId, aId, bId, reason);
@@ -922,7 +931,7 @@ export async function undoTransfer(
       db,
       spaceId,
       inArray(t.id, [undo.outflowId, undo.inflowId, ...undo.feeTxnIds]),
-      true,
+      { lock: true },
     ),
   );
   const values = await spread(

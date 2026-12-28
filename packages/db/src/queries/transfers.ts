@@ -9,6 +9,7 @@ import {
   transferSuggestions,
   wallets,
 } from "../schema";
+import { snapshotCountsIn } from "./base_currency_snapshots";
 import type { Db } from "./db";
 import { visibleTransactionsWhere } from "./transactions";
 
@@ -21,7 +22,12 @@ export function sourcePredicate(source: PostedSource) {
     : eq(t.importBatchId, source.importBatchId);
 }
 
-export function transferRows(db: Db, spaceId: string, filter: SQL, lock = false) {
+export function transferRows(
+  db: Db,
+  spaceId: string,
+  filter: SQL,
+  options: { lock?: boolean; baseCurrency?: string } = {},
+) {
   const query = db
     .select({
       id: t.id,
@@ -36,6 +42,7 @@ export function transferRows(db: Db, spaceId: string, filter: SQL, lock = false)
       currency: t.currency,
       baseAmountMinor: t.baseAmountMinor,
       baseCurrency: t.baseCurrency,
+      countsInBase: options.baseCurrency ? snapshotCountsIn(options.baseCurrency) : sql<null>`null`,
       fxRate: t.fxRate,
       fxRateDate: t.fxRateDate,
       originalAmountMinor: t.originalAmountMinor,
@@ -70,7 +77,7 @@ export function transferRows(db: Db, spaceId: string, filter: SQL, lock = false)
     .leftJoin(wallets, and(eq(wallets.spaceId, t.spaceId), eq(wallets.id, accounts.walletId)))
     .where(and(eq(t.spaceId, spaceId), visibleTransactionsWhere(), filter))
     .orderBy(asc(t.id));
-  return lock ? query.for("update", { of: t }) : query;
+  return options.lock ? query.for("update", { of: t }) : query;
 }
 
 export type Leg = Awaited<ReturnType<typeof transferRows>>[number];
@@ -89,7 +96,7 @@ export function detectionRows(db: Db, spaceId: string, source: PostedSource, win
     and s.merged_into_id is null and s.superseded_by_id is null and s.removed_at is null
     and ${t.effectiveDate} between s.effective_date - ${radius}::int and s.effective_date + ${radius}::int
   )`,
-    true,
+    { lock: true },
   );
 }
 

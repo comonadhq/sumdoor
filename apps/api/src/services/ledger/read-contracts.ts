@@ -258,11 +258,22 @@ async function splitsFor(db: Db, spaceId: string, ids: string[]) {
   return (id: string) => grouped.get(id) ?? [];
 }
 
+export type BudgetRow = Pick<
+  Leg,
+  "id" | "accountId" | "effectiveDate" | "status" | "kind" | "flowType" | "categoryId"
+> & {
+  amount: Amount;
+  splits: { id: string; amountMinor: number; categoryId: string | null }[];
+  transferId?: string;
+  counterpartAccountId?: string;
+  refundOfId?: string;
+};
+
 export async function budgetRows(
   db: Db,
   spaceId: string,
   selector: z.input<typeof budgetSelector>,
-) {
+): Promise<BudgetRow[]> {
   const input = budgetSelector.parse(selector);
   const filter =
     "transactionIds" in input
@@ -416,7 +427,13 @@ export async function reportRows(
   const { from, to, basis } = reportingPeriod.parse(input);
   const baseCurrency = await activeCurrency(db, spaceId);
   if (!baseCurrency) return { state: "not_available", reason: "onboarding_incomplete" };
-  const period = await transferRows(db, spaceId, between(transactions.effectiveDate, from, to));
+  const guard = { baseCurrency: baseCurrency.code };
+  const period = await transferRows(
+    db,
+    spaceId,
+    between(transactions.effectiveDate, from, to),
+    guard,
+  );
   const selected = period.filter((row) => row.status !== "excluded");
   if (!selected.length) return { state: "empty" };
   const selectedIds = new Set(selected.map((row) => row.id));
@@ -449,6 +466,7 @@ export async function reportRows(
           )
         : undefined,
     ) ?? sql`false`,
+    guard,
   );
   const all = new Map([...selected, ...extra].map((row) => [row.id, row]));
   const splits = await splitsFor(db, spaceId, [...all.keys()]);
@@ -485,7 +503,7 @@ export async function reportRows(
       continue;
     }
     const snapshot = snapshotOf(row);
-    if (inPeriod && snapshot.baseCurrency !== baseCurrency.code) missing++;
+    if (inPeriod && !row.countsInBase) missing++;
     rows.push({
       id,
       spaceId,
@@ -517,7 +535,7 @@ export async function reportRows(
         flowType !== "savings_investment" &&
         flowType !== "loan_principal" &&
         flowType !== "refund" &&
-        snapshot.baseCurrency === baseCurrency.code,
+        row.countsInBase === true,
       splits: splits(id).map((part) => ({
         id: part.id,
         amountMinor: part.amountMinor,
