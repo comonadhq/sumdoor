@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S1 Merchant ownership (#430)",
-  "base": "d91b9d3be42974e384bb2321001bc2b821a9f17e",
+  "base": "81db0c26fff105ee525caeebce3defddae57b365",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -135,12 +135,12 @@
     },
     {
       "path": "packages/supabase/supabase/migrations/20261228113000_transactions_merchants.sql",
-      "obligation": "B18-OWNERSHIP",
+      "obligation": "B18-INTEGRITY",
       "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
     },
     {
       "path": "packages/supabase/supabase/migrations/20261228113100_merchants.sql",
-      "obligation": "B18-OWNERSHIP",
+      "obligation": "B18-INTEGRITY",
       "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
     },
     {
@@ -150,7 +150,7 @@
     },
     {
       "path": "packages/supabase/supabase/migrations/20261228113300_merchant_submissions.sql",
-      "obligation": "B18-OWNERSHIP",
+      "obligation": "B18-INTEGRITY",
       "modelRefs": ["GlobalProtected", "SpaceAllowed"]
     },
     {
@@ -160,12 +160,12 @@
     },
     {
       "path": "packages/supabase/supabase/schemas/17_transactions_merchants.sql",
-      "obligation": "B18-OWNERSHIP",
+      "obligation": "B18-INTEGRITY",
       "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
     },
     {
       "path": "packages/supabase/supabase/schemas/35_merchants.sql",
-      "obligation": "B18-OWNERSHIP",
+      "obligation": "B18-INTEGRITY",
       "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
     },
     {
@@ -175,7 +175,7 @@
     },
     {
       "path": "packages/supabase/supabase/schemas/37_merchant_submissions.sql",
-      "obligation": "B18-OWNERSHIP",
+      "obligation": "B18-INTEGRITY",
       "modelRefs": ["GlobalProtected", "SpaceAllowed"]
     },
     {
@@ -190,7 +190,7 @@
     },
     {
       "path": "packages/supabase/supabase/tests/merchants.test.sql",
-      "obligation": "B18-OWNERSHIP",
+      "obligation": "B18-INTEGRITY",
       "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
     },
     {
@@ -263,7 +263,7 @@
     ],
     "controls": {
       "matrix": "formal/b18-s1-merchant-schema/spec-drift.json",
-      "criteria": ["B18-OWNERSHIP", "B18-APPROVAL", "B18-ARRAYS"]
+      "criteria": ["B18-OWNERSHIP", "B18-APPROVAL", "B18-ARRAYS", "B18-INTEGRITY"]
     }
   },
   "category": {

@@ -6,7 +6,8 @@
   "tests": [
     "tooling/boundaries.test.ts",
     "apps/api/src/services/platform/__tests__/read-contracts.test.ts",
-    "tooling/stack/derive-schema.test.ts"
+    "tooling/stack/derive-schema.test.ts",
+    "packages/supabase/supabase/tests/merchants.test.sql"
   ],
   "links": [
     {
@@ -27,6 +28,19 @@
       "criterion": "B18-ARRAYS",
       "controls": [
         "B18-ARRAYS"
+      ]
+    },
+    {
+      "criterion": "B18-INTEGRITY",
+      "controls": [
+        "B18-WINNER",
+        "B18-DOMAIN",
+        "B18-LOGO",
+        "B18-NAME",
+        "B18-PROPOSAL-DOMAIN",
+        "B18-TARGET",
+        "B18-ID-SOURCE",
+        "B18-CONFIDENCE-SOURCE"
       ]
     }
   ],
