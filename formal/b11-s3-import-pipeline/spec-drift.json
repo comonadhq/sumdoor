@@ -4,11 +4,12 @@
   "tests": [
     "apps/api/src/services/ledger/__tests__/import-doors.test.ts",
     "apps/api/src/services/ledger/__tests__/import-job.test.ts",
+    "apps/jobs/src/tasks/ledger/import-csv.test.ts",
     "packages/db/src/queries/imports.test.ts"
   ],
   "links": [
     { "criterion": "B11-TARGET", "controls": ["B11-TARGETS", "B11-DOORS", "B11-PERSONA", "B11-PRIVATE", "B11-ROLLBACK", "B11-PRESET", "B11-PROVIDER", "B11-CLI", "B11-STORE"] },
-    { "criterion": "B11-ORDER", "controls": ["B11-START", "B11-RANGES", "B11-LOCK", "B11-CAPACITY", "B11-DISPATCH"] },
+    { "criterion": "B11-ORDER", "controls": ["B11-START", "B11-RANGES", "B11-LOCK", "B11-CAPACITY", "B11-DISPATCH", "B11-TRIGGER"] },
     { "criterion": "B11-LOAD", "controls": ["B11-ATOMIC", "B11-FX", "B11-STALE", "B11-CRASH", "B11-LOAD", "B11-BALANCE", "B11-HISTORY"] },
     { "criterion": "B11-ONCE", "controls": ["B11-ONCE", "B11-COLLISION", "B11-LOCK"] }
   ],

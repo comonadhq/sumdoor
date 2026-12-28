@@ -1,11 +1,12 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 
+import { createDatabase } from "@sumdoor/db";
 import { createImportBatch } from "@sumdoor/db/queries/import-batches";
 import * as writes from "@sumdoor/db/queries/transactions";
 import { parseImport, readCsv, replayCsv } from "@sumdoor/import";
 import { sql } from "drizzle-orm";
 
-import { openDatabase } from "../../../__tests__/harness";
+import { loginAs, openDatabase } from "../../../__tests__/harness";
 import type { Transaction } from "../../../trpc/context";
 import {
   createGuardedExplicitContext,
@@ -82,6 +83,7 @@ function context(
   callApi: InternalApiCaller,
   inline = false,
   signal = new AbortController().signal,
+  jobDb = stores.jobs,
 ) {
   const correlationId = crypto.randomUUID();
   const deps = {
@@ -100,7 +102,7 @@ function context(
     ...deps,
     runTransaction: createRecordedTransaction<Transaction>({
       correlationId,
-      transact: (work) => stores.jobs.transaction(work),
+      transact: (work) => jobDb.transaction(work),
     }),
   });
 }
@@ -344,32 +346,50 @@ test("[control:B11-LOCK] a Trigger load completes while all eight API connection
   });
 }, 20000);
 
-test("[control:B11-CAPACITY] eight inline imports buffer five bounded ranges each before loading", async () => {
-  const start = header + "2026-01-01,Test,,1.00,EUR,,,";
-  const bytes = Buffer.from(start.padEnd(FILE_BYTES, "x"));
-  await stores.withCommittedSpace("EUR", "EUR", async (account) => {
-    const read = ranges(bytes);
-    const loaded = Promise.withResolvers<void>();
-    let calls = 0;
-    const jobs = await Promise.all(
-      Array.from({ length: 8 }, async () => {
-        const accountId = await mintAccount(stores.owner, account.spaceId, "EUR");
-        const payload = await pending({ ...account, accountId }, bytes);
-        const ctx = context(async (procedure, input) => {
-          await api.execute(sql`select 1`);
-          const reply = await read(procedure, input);
-          if (++calls === 40) loaded.resolve();
-          if (RANGE_INPUT.parse(input).offset === 4 * RANGE_BYTES) await loaded.promise;
-          return reply;
-        }, true);
-        return { payload, ctx };
-      }),
-    );
-    const results = await Promise.all(jobs.map(({ payload, ctx }) => run(payload, ctx)));
-    expect(results.map((row) => row.imported)).toEqual(Array(8).fill(1));
-    expect(calls).toBe(40);
-  });
-}, 30000);
+test.each([
+  [8, true],
+  [10, false],
+] as const)(
+  "[control:B11-CAPACITY] %i concurrent jobs, inline=%s, buffer all ranges before loading",
+  async (count, inline) => {
+    const parts = Math.ceil(FILE_BYTES / RANGE_BYTES);
+    const start = header + "2026-01-01,Test,,1.00,EUR,,,";
+    const bytes = Buffer.from(start.padEnd(FILE_BYTES, "x"));
+    await stores.withCommittedSpace("EUR", "EUR", async (account) => {
+      const read = ranges(bytes);
+      const loaded = Promise.withResolvers<void>();
+      let calls = 0;
+      const jobs = await Promise.all(
+        Array.from({ length: count }, async () => {
+          const accountId = await mintAccount(stores.owner, account.spaceId, "EUR");
+          const payload = await pending({ ...account, accountId }, bytes);
+          const callApi: InternalApiCaller = async (procedure, input) => {
+            await api.execute(sql`select 1`);
+            const reply = await read(procedure, input);
+            if (++calls === count * parts) loaded.resolve();
+            if (RANGE_INPUT.parse(input).offset === (parts - 1) * RANGE_BYTES) await loaded.promise;
+            return reply;
+          };
+          return { payload, callApi };
+        }),
+      );
+      const results = await Promise.all(
+        jobs.map(async ({ payload, callApi }) => {
+          if (inline) return run(payload, context(callApi, true));
+          const worker = createDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"), { max: 1 });
+          try {
+            return await run(payload, context(callApi, false, undefined, worker));
+          } finally {
+            await worker.$client.end();
+          }
+        }),
+      );
+      expect(results.map((row) => row.imported)).toEqual(Array(count).fill(1));
+      expect(calls).toBe(count * parts);
+    });
+  },
+  30000,
+);
 
 test("[control:B11-STALE] project a stale run only in production and reject excess bytes before any insert", async () => {
   const row = { status: "running", startedAt: "2026-01-01T00:00:00Z" } as const;

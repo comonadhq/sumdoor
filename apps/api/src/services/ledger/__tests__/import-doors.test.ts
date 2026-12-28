@@ -281,7 +281,7 @@ test("[control:B11-LOAD] two targets own separate objects, mappings, Activities,
       expect(tx[1]).toMatchObject({ fingerprint: null, flow_type: "income" });
     }
     const activities =
-      await db`select type,band,actor_kind,door,payload from activities where space_id=${owner.spaceId} and payload->>'importBatchId'=${id} order by type`;
+      await db`select type,band,actor_kind,actor_id,door,payload from activities where space_id=${owner.spaceId} and payload->>'importBatchId'=${id} order by type`;
     expect(activities.map((r) => r.type)).toEqual([
       "import_completed",
       "import_created",
@@ -294,6 +294,9 @@ test("[control:B11-LOAD] two targets own separate objects, mappings, Activities,
       band: "notify",
       payload: { rowCount: tx.length, overlapMerged: 0, postedIds: tx.map((r) => r.id) },
     });
+    const actor = { actor_kind: "agent", actor_id: owner.user.id, band: "audit" };
+    expect(activities[1]).toMatchObject({ ...actor, door: "mcp" });
+    expect(activities[2]).toMatchObject({ ...actor, door: "cli" });
     expect(activities[3]).toMatchObject({
       actor_kind: "system",
       door: "job",

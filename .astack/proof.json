@@ -104,6 +104,11 @@
       "modelRefs": ["TargetScope"]
     },
     {
+      "path": "apps/jobs/src/tasks/ledger/import-csv.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
       "path": "apps/jobs/src/tasks/ledger/import-csv.ts",
       "obligation": "B11-ORDER",
       "modelRefs": ["OrderedReads"]
@@ -137,6 +142,11 @@
       "path": "docs/product/domain/events.md",
       "obligation": "B11-LOAD",
       "modelRefs": ["AtomicLoad"]
+    },
+    {
+      "path": "docs/product/pending/alex-b11-s3-import-pipeline.md",
+      "obligation": "B11-ONCE",
+      "modelRefs": ["AtMostOnce"]
     },
     {
       "path": "formal/b11-s3-import-pipeline/Import.cfg",
