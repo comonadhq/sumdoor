@@ -88,3 +88,18 @@ for (const [raw, expected] of [
     expect(normaliseDescriptor(raw).tidyDescriptor).toBe(expected);
   });
 }
+
+for (const [raw, expected] of [
+  ["Blue Tit, London", "Blue Tit"],
+  ["Blue Tit Ltd, London", "Blue Tit"],
+  ["The London", "The London"],
+  ["SQ *BLUE TIT DALSTON LONDON GB", "BLUE TIT"],
+  ["Bay Books Soho London GB", "Bay Books"],
+  ["Bay Books Cafe London GB", "Bay Books Cafe"],
+  ["Bay Books Dalston", "Bay Books Dalston"],
+  ["Bay Books Dalston, Dublin IE", "Bay Books Dalston"],
+] as const) {
+  test(`[control:B18-PLACE] keep the Merchant name in ${raw}`, () => {
+    expect(normaliseDescriptor(raw).tidyDescriptor).toBe(expected);
+  });
+}

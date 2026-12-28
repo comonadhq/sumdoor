@@ -4,7 +4,7 @@ const MARKETPLACE = /^(?:amzn mktp|amazon mktplace)(?: [a-z]{2})?(?=[ *]|$)/i;
 const REFERENCE = /(?: ?\* ?| ref(?:[.:] ?| ))(?:(?=[a-z0-9]*\d)[a-z0-9]{6,}|[a-f]{8,})$/i;
 const BRANCH = /(?: ?#\d+| (?:store|no\.?) ?#?\d+| \d{3,}| (?=[a-f\d]*\d)[a-f\d]{8,})$/i;
 const PLACE =
-  / (?:(?:dalston )?london(?: gb| gbr| uk)?|new york(?: ny| us| usa)?|dublin(?: ie| irl)?|paris(?: fr)?|berlin(?: de)?|amsterdam(?: nl)?|madrid(?: es)?|rome(?: it)?|toronto(?: on| ca)?|gb|gbr|uk|usa|irl|ie)$/i;
+  /,? (?:(?:(?:dalston|soho),? )?london(?: gb| gbr| uk)?|new york(?: ny| us| usa)?|dublin(?: ie| irl)?|paris(?: fr)?|berlin(?: de)?|amsterdam(?: nl)?|madrid(?: es)?|rome(?: it)?|toronto(?: on| ca)?|gb|gbr|uk|usa|irl|ie)$/i;
 const LEGAL_SUFFIX = /,? (?:ltd|limited|plc|llc|inc|gmbh|sarl|srl|bv)\.?$/i;
 
 function stripFormatting(text: string): string {
@@ -56,7 +56,7 @@ function stripDetails(text: string): string {
   for (let pass = 0; pass < MAX_TIDY_PASSES; pass++) {
     const base = name.replace(REFERENCE, "");
     const withoutPlace = base.replace(PLACE, "");
-    const shorter = (/(?:^| )(?:for|of|in|de)$/i.test(withoutPlace) ? base : withoutPlace)
+    const shorter = (/(?:^| )(?:for|of|in|de|the)$/i.test(withoutPlace) ? base : withoutPlace)
       .replace(BRANCH, "")
       .replace(LEGAL_SUFFIX, "")
       .trim();
