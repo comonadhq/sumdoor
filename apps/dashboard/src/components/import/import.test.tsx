@@ -10,7 +10,7 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { TRPCProvider } from "../../trpc/client";
-import type { Preview } from "./contract";
+import type { Draft, Preview, Proposal } from "./contract";
 import { ImportFlow } from "./import-flow";
 
 const batch = "10000000-0000-4000-8000-000000000001";
@@ -24,6 +24,24 @@ const mapping = {
   delimiter: "comma",
   encoding: "utf-8",
 } satisfies Preview["mapping"];
+
+function renderFlow(
+  search: string,
+  queryClient: QueryClient,
+  trpcClient = createTRPCClient<AppRouter>({ links: [] }),
+) {
+  return renderToStaticMarkup(
+    <NuqsTestingAdapter searchParams={search}>
+      <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
+        <QueryClientProvider client={queryClient}>
+          <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+            <ImportFlow spaceId="space" />
+          </TRPCProvider>
+        </QueryClientProvider>
+      </NextIntlClientProvider>
+    </NuqsTestingAdapter>,
+  );
+}
 
 function renderPreview(data: Partial<Preview>) {
   const queryClient = new QueryClient();
@@ -62,21 +80,38 @@ function renderPreview(data: Partial<Preview>) {
       ...data,
     },
   });
-  return renderToStaticMarkup(
-    <NuqsTestingAdapter searchParams={"?batch=" + batch}>
-      <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
-        <QueryClientProvider client={queryClient}>
-          <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-            <ImportFlow spaceId="space" />
-          </TRPCProvider>
-        </QueryClientProvider>
-      </NextIntlClientProvider>
-    </NuqsTestingAdapter>,
-  );
+  return renderFlow("?batch=" + batch, queryClient, trpcClient);
+}
+
+function renderDraft(proposal: Proposal, step = "targets") {
+  const queryClient = new QueryClient();
+  const id = "20000000-0000-4000-8000-000000000002";
+  queryClient.setQueryData<Draft>(["import", "space", id], {
+    file: new File([], "statement.csv"),
+    proposal,
+  });
+  return renderFlow("?step=" + step + "&mapping=" + id, queryClient);
 }
 
 test("a pending import shows a warning chip", () => {
   const html = renderPreview({ status: "pending" });
   expect(html).toContain("Pending");
   expect(html).toContain("text-warning-ink");
+});
+
+test("an incomplete draft stays on Columns when the URL requests Accounts", () => {
+  for (const proposal of [
+    { mapping: null, currencies: null },
+    { mapping, currencies: [] },
+  ]) {
+    const html = renderDraft({
+      header: ["Date", "Description", "Amount", "Currency"],
+      source: null,
+      ...proposal,
+    });
+    expect(html).toMatch(/aria-current="step"[^>]*><span[^>]*>2<\/span>Columns/);
+    expect(html).toContain("Check the columns");
+    expect(html).toContain("statement.csv");
+    expect(html).not.toContain("Choose the file again");
+  }
 });

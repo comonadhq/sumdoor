@@ -40,11 +40,14 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const picking = useRef(false);
+  const canTarget = Boolean(draft?.proposal.mapping && draft.proposal.currencies?.length);
   const active = batch
     ? "preview"
-    : draft && (step === "mapping" || step === "targets")
-      ? step
-      : "file";
+    : draft && step === "targets" && canTarget
+      ? "targets"
+      : draft && (step === "mapping" || step === "targets")
+        ? "mapping"
+        : "file";
   const index = steps.indexOf(active);
 
   async function propose(file: File, columns?: Mapping) {
