@@ -560,16 +560,29 @@ export function scoreTransfers(input: TransferBatch) {
   if (!input.cashCategoryId?.trim()) throw new RangeError("missing system Cash category");
   const used = new Set((input.linked ?? []).flatMap(pairRows));
   const rejected = input.rejected ?? new Set<string>();
-  const cash = new Map<string, CashPlan>();
+  const fallback = new Map<string, CashPlan>();
   const { legs, conflicts } = indexLegs(input.pairs, input.unmatchedOutflows);
+  const ranked = rankPairs(input.pairs, { rejected, used, conflicts, batch: input });
+  const claimed = new Set(
+    ranked.flatMap((verdict) => (verdict.status === "auto" ? pairRows(verdict) : [])),
+  );
   for (const leg of legs.values()) {
-    if (leg.spaceId !== input.spaceId || used.has(leg.id) || conflicts.has(leg.id) || !isAtm(leg))
+    if (
+      leg.spaceId !== input.spaceId ||
+      used.has(leg.id) ||
+      claimed.has(leg.id) ||
+      conflicts.has(leg.id) ||
+      !isAtm(leg)
+    )
       continue;
     const next = planCashWithdrawal(leg, input.cashAccounts, input.cashCategoryId);
-    if (next.action !== "none") cash.set(leg.id, next);
+    if (next.action !== "none") fallback.set(leg.id, next);
   }
+  const conflictingLegs = new Set<string>();
+  const suppressedFallbacks = new Set<string>();
+  const choices = new Map<string, Set<string>>();
   function suppressRejectedMirror(outflowId: string, otherId: string) {
-    const target = cash.get(outflowId);
+    const target = fallback.get(outflowId);
     const other = legs.get(otherId);
     if (
       target?.action === "match" &&
@@ -579,13 +592,8 @@ export function scoreTransfers(input: TransferBatch) {
         (account) => account.id === target.accountId && cashInCurrency(account, other),
       )
     )
-      cash.delete(outflowId);
+      suppressedFallbacks.add(outflowId);
   }
-  const ranked = rankPairs(input.pairs, { rejected, used, conflicts, batch: input });
-  const claimed = new Set(
-    ranked.flatMap((verdict) => (verdict.status === "auto" ? pairRows(verdict) : [])),
-  );
-  for (const id of claimed) cash.delete(id);
   const verdicts: TransferVerdict[] = [];
   for (const verdict of ranked) {
     if (verdict.status === "refused") {
@@ -593,21 +601,29 @@ export function scoreTransfers(input: TransferBatch) {
         suppressRejectedMirror(verdict.aId, verdict.bId);
         suppressRejectedMirror(verdict.bId, verdict.aId);
       } else if (verdict.reason === "conflicting_pair") {
-        cash.delete(verdict.aId);
-        cash.delete(verdict.bId);
+        conflictingLegs.add(verdict.aId);
+        conflictingLegs.add(verdict.bId);
       }
       verdicts.push(verdict);
       continue;
     }
     const { cashChoices, ...decision } = verdict;
     verdicts.push(decision);
-    if (!cash.has(verdict.outflowId) || claimed.has(verdict.inflowId)) continue;
-    if (cashChoices) cash.set(verdict.outflowId, { action: "choose", accountIds: cashChoices });
-    else cash.delete(verdict.outflowId);
+    if (!fallback.has(verdict.outflowId) || claimed.has(verdict.inflowId)) continue;
+    if (!cashChoices) {
+      suppressedFallbacks.add(verdict.outflowId);
+      continue;
+    }
+    const ids = choices.get(verdict.outflowId) ?? new Set<string>();
+    for (const id of cashChoices) ids.add(id);
+    choices.set(verdict.outflowId, ids);
   }
-  const withdrawals = [...cash]
+  const withdrawals = [...fallback]
+    .filter(([id]) => !conflictingLegs.has(id) && (choices.has(id) || !suppressedFallbacks.has(id)))
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([outflowId, plan]) => {
+      const ids = choices.get(outflowId);
+      if (ids) return { action: "choose", outflowId, accountIds: [...ids].sort() } as const;
       if (plan.action === "match") return { ...plan, outflowId, action: "mirror" } as const;
       return { ...plan, outflowId };
     });

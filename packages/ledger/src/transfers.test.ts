@@ -868,6 +868,57 @@ describe("Transfer detection across both candidate sets", () => {
     ).toEqual(result);
   });
 
+  test.each([
+    ["b-gbp", "c-eur"],
+    ["c-gbp", "b-eur"],
+  ] as const)("ATM choices survive a rejected GBP mirror with legs %s and %s", (gbpId, eurId) => {
+    const pairs = [
+      { a: atm, b: { ...real, id: gbpId } },
+      { ...euroPair, b: { ...euroPair.b, id: eurId } },
+    ];
+    const cashAccounts = [cash, euros, { ...euros, id: "travel" }];
+    const batch = { ...input, pairs, cashAccounts, rejected: new Set([pairKey(atm.id, gbpId)]) };
+    const result = scoreTransfers(batch);
+    expect(result.withdrawals).toEqual([
+      { action: "choose", outflowId: atm.id, accountIds: ["euros", "travel"] },
+    ]);
+    expect(scoreTransfers({ ...batch, pairs: pairs.slice().reverse().map(reverse) })).toEqual(
+      result,
+    );
+  });
+
+  test("ATM choices combine all open cash legs across currencies once", () => {
+    const cashAccounts = [euros, { ...cash, id: "local" }, { ...euros, id: "travel" }, cash];
+    const pairs = [
+      { a: atm, b: { ...real, id: "gbp" } },
+      euroPair,
+      { ...euroPair, b: { ...euroPair.b, id: "eur", accountId: "travel" } },
+    ];
+    const result = scoreTransfers({ ...input, pairs, cashAccounts });
+    expect(result.withdrawals).toEqual([
+      { action: "choose", outflowId: atm.id, accountIds: ["cash", "euros", "local", "travel"] },
+    ]);
+    expect(
+      scoreTransfers({
+        ...input,
+        pairs: pairs.reverse().map(reverse),
+        cashAccounts: cashAccounts.reverse(),
+      }),
+    ).toEqual(result);
+  });
+
+  test("ATM choices take priority over an open pair without a choice", () => {
+    const cashAccounts = [cash, euros, { ...euros, id: "travel" }];
+    const pairs = [{ a: atm, b: { ...real, id: "gbp" } }, euroPair];
+    const result = scoreTransfers({ ...input, pairs, cashAccounts });
+    expect(result.withdrawals).toEqual([
+      { action: "choose", outflowId: atm.id, accountIds: ["euros", "travel"] },
+    ]);
+    expect(scoreTransfers({ ...input, pairs: pairs.reverse().map(reverse), cashAccounts })).toEqual(
+      result,
+    );
+  });
+
   const checking = { ...credit, id: "checking-in", accountKind: "checking" };
   const rejectedChecking = {
     ...input,
