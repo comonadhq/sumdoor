@@ -7,7 +7,7 @@ create table public.merchant_submissions (
   kind text not null check (kind in ('new', 'correction')),
   merchant_id uuid references public.merchants (id) on delete no action,
   descriptor text,
-  proposed_name text not null check (char_length(proposed_name) between 1 and 80),
+  proposed_name text not null check (char_length(proposed_name) between 1 and 80 and proposed_name ~ '\S'),
   domain text,
   country char(2) references public.countries (code),
   evidence text check (char_length(evidence) <= 500),
@@ -16,8 +16,13 @@ create table public.merchant_submissions (
   decision_note text check (char_length(decision_note) <= 500),
   decided_at timestamptz,
   created_at timestamptz not null default now(),
+  constraint merchant_submissions_domain_check check (
+    length(domain) <= 253 and domain not like 'www.%'
+    and domain ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,58}[a-z0-9])$'
+  ),
   constraint merchant_submissions_target_check check (
-    merchant_id is not null or (kind = 'new' and status <> 'approved')
+    (kind = 'correction' and merchant_id is not null)
+    or (kind = 'new' and ((status = 'approved') = (merchant_id is not null)))
   ),
   constraint merchant_submissions_decision_check check (
     (status = 'open' and descriptor is not null and descriptor ~ '\S' and decided_at is null and decision_note is null)

@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(125);
+select plan(133);
 
 select columns_are('public', 'merchants', array[
   'id','canonical_name','slug','domain','wikidata_id','nsi_id','country_codes','mcc','default_category_id',
@@ -196,14 +196,29 @@ from (values
   ('correction','Cafe','CAFE',null,'missing correction target'),
   ('new','Cafe',null,null,'missing descriptor'),
   ('new','','CAFE',null,'empty name'),
+  ('new','   ','CAFE',null,'blank name [control:B18-NAME]'),
   ('new',repeat('x',81),'CAFE',null,'long name'),
   ('new','Cafe','CAFE',repeat('x',501),'long evidence')
 ) invalid(kind,proposed,descriptor,evidence,reason);
 
+select throws_ok(format($$insert into merchant_submissions (space_id,kind,descriptor,proposed_name,domain)
+  select space_id,'new','CAFE','Cafe',%L from people where who = 'owner'$$, host), '23514', null,
+  'I9_merchant_approval_is_platform_only: proposal refuses domain ' || host || ' [control:B18-PROPOSAL-DOMAIN]')
+from unnest(array['https://EVIL.COM/phish?x=1','example.a','www.example.com','Example.com']) host;
+select throws_ok($$insert into merchant_submissions (space_id,kind,descriptor,proposed_name,merchant_id)
+  select space_id,'new','CAFE','Cafe','b1800000-0000-4000-8000-000000000001' from people where who = 'owner'$$,
+  '23514', null, 'I9_merchant_approval_is_platform_only: a new proposal cannot name a Merchant before approval [control:B18-TARGET]');
+select lives_ok($$insert into merchant_submissions (space_id,kind,descriptor,proposed_name,merchant_id,domain)
+  select space_id,'correction','CAFE','Cafe','b1800000-0000-4000-8000-000000000001','example.xn--p1ai'
+  from people where who = 'owner'$$,
+  'I9_merchant_approval_is_platform_only: a correction names an existing Merchant and accepts a punycode TLD');
+
 insert into merchant_submissions (space_id,kind,descriptor,proposed_name,evidence)
 select space_id,'new','PROPOSAL',repeat('x',80),repeat('y',500) from people where who = 'owner';
-select is((select status from merchant_submissions where descriptor = 'PROPOSAL'), 'open',
+select is((select status from merchant_submissions where descriptor = 'PROPOSAL' and merchant_id is null and domain is null), 'open',
   'I9_merchant_approval_is_platform_only: owner submits at both bounds with an open status');
+insert into merchant_submissions (space_id,kind,descriptor,proposed_name)
+select space_id,'new','DECLINE','Cafe' from people where who = 'owner';
 reset role;
 
 select set_config('request.jwt.claims', json_build_object('sub',owner_id,'role','authenticated')::text, true)
@@ -245,9 +260,13 @@ from (values
   ($$status = 'rejected', descriptor = null, evidence = null, decided_at = now(), decision_note = repeat('x',501)$$, 'long note'),
   ('decided_at = now()', 'decision time while open')
 ) invalid(change,reason);
+select throws_ok($$update merchant_submissions set status = 'rejected', descriptor = null, decided_at = now(),
+  merchant_id = 'b1800000-0000-4000-8000-000000000001' where descriptor = 'DECLINE'$$, '23514', null,
+  'I9_merchant_approval_is_platform_only: a rejected new proposal cannot retain a Merchant');
 update merchant_submissions set status = 'approved', merchant_id = 'b1800000-0000-4000-8000-000000000001',
   descriptor = null, evidence = null, decided_at = now(), decision_note = repeat('x',500) where descriptor = 'PROPOSAL';
 select is((select count(*) from merchant_submissions where status = 'approved' and proposed_name = repeat('x',80)
+  and merchant_id = 'b1800000-0000-4000-8000-000000000001'
   and descriptor is null and evidence is null and decided_at is not null),1::bigint,
   'I9_merchant_approval_is_platform_only: decision clears descriptor and evidence');
 
