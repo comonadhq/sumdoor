@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B11/S1 CSV presets and parser (#334)",
-  "base": "81db0c26fff105ee525caeebce3defddae57b365",
+  "base": "0f9e2033c0d10bd7dcf99068bf4fdc71dd6bc089",
   "scope": [
     {
       "path": ".astack/proof.json",
