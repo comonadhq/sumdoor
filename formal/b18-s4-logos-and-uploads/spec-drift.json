@@ -14,6 +14,8 @@
       "criterion": "B18-SOURCE",
       "controls": [
         "B18-ORDER",
+        "B18-URL",
+        "B18-DOMAIN",
         "B18-TAKEDOWN-UI"
       ]
     },
@@ -21,7 +23,8 @@
       "criterion": "B18-PRIVATE",
       "controls": [
         "B18-SIGN",
-        "B18-VAULT"
+        "B18-VAULT",
+        "B18-IDENTITY"
       ]
     },
     {

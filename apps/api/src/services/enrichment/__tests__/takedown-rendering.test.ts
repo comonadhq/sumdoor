@@ -158,3 +158,86 @@ test("[control:B18-VAULT] only the owner gets a working signed URL from local St
     expect((await vault.remove([override.logoPath])).error).toBeNull();
   }
 });
+
+test("[control:B18-URL] only a Plaid HTTPS URL without credentials can supply a row logo", async () => {
+  const { storage } = createClient(base, "fixture");
+  const invalid = [
+    "javascript:alert(1)",
+    "data:image/svg+xml,<svg/>",
+    "http://provider.invalid/logo",
+    "https://someone@provider.invalid/logo",
+    "https://:password@provider.invalid/logo",
+    "not a URL",
+  ];
+  const results = await resolveLogos(
+    storage,
+    owner,
+    [...invalid, "  https://PROVIDER.invalid:443/logo  "].map((url) => ({
+      name,
+      merchant: null,
+      provider: "plaid",
+      providerLogoUrl: url,
+    })),
+  );
+  expect(results).toEqual([
+    ...invalid.map(() => ({ kind: "monogram", name, takenDown: false }) as const),
+    { kind: "provider", name, src: providerLogoUrl },
+  ]);
+});
+
+test("[control:B18-DOMAIN] Brandfetch accepts only a normalised hostname", async () => {
+  process.env.BRANDFETCH_CLIENT_ID = "demo";
+  const { storage } = createClient(base, "fixture");
+  const invalid = [
+    ".",
+    "..",
+    "a/b",
+    "x.invalid?",
+    "a..b",
+    "-a.invalid",
+    "a.invalid/",
+    "a.a",
+    "a.".repeat(126) + "io",
+  ];
+  const results = await resolveLogos(
+    storage,
+    owner,
+    [...invalid, "  ORCHARD.Invalid  ", "a.xn--fiqs8s"].map((value) => ({
+      name,
+      merchant: { ...plain, domain: value },
+    })),
+  );
+  expect(results).toEqual([
+    ...invalid.map(() => ({ kind: "monogram", name, takenDown: false }) as const),
+    { kind: "brandfetch", name, domain, brandfetchClientId: "demo" },
+    { kind: "brandfetch", name, domain: "a.xn--fiqs8s", brandfetchClientId: "demo" },
+  ]);
+});
+
+test("[control:B18-IDENTITY] blank Space or Merchant IDs never reach Vault", async () => {
+  delete process.env.BRANDFETCH_CLIENT_ID;
+  const { storage } = createClient(base, "fixture");
+  const vault = storage.from("vault");
+  const from = spyOn(storage, "from").mockReturnValue(vault);
+  const sign = spyOn(vault, "createSignedUrls").mockResolvedValue({ data: [], error: null });
+  try {
+    for (const [spaceId, merchantId] of [
+      ["", id],
+      ["  ", id],
+      [owner, ""],
+      [owner, "  "],
+    ] as const) {
+      await resolveLogos(storage, spaceId, [
+        {
+          name,
+          merchant: { ...plain, id: merchantId },
+          override: { spaceId, merchantId, logoPath: privateLogoPath(spaceId, merchantId) },
+        },
+      ]);
+    }
+    expect(sign).not.toHaveBeenCalled();
+  } finally {
+    sign.mockRestore();
+    from.mockRestore();
+  }
+});

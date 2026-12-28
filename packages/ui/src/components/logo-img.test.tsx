@@ -60,7 +60,7 @@ test("[control:B18-BROWSER] only the explicit source reaches server markup, even
       expect(html).not.toContain("<img");
     }
     const html = renderToStaticMarkup(
-      <LogoImg {...props} src="/logo.webp" brandfetchClientId={brandfetchClientId} />,
+      <LogoImg {...props} src="  /logo.webp  " brandfetchClientId={brandfetchClientId} />,
     );
     expect(html).toContain('src="/logo.webp"');
     expect(html).toContain('width="1" height="1"');

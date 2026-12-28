@@ -1,5 +1,6 @@
 import type { spaceMerchantOverrides } from "@sumdoor/db/schema";
 import type { MerchantAliasProvider } from "@sumdoor/db/vocabularies";
+import { logoDomain } from "@sumdoor/merchants";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { approvedMerchantsByIds } from "../platform/read-contracts";
@@ -40,7 +41,8 @@ export function privateLogoPath(spaceId: string, merchantId: string) {
 
 function ownPath(spaceId: string, { merchant, override }: LogoRow) {
   if (
-    !merchant ||
+    !spaceId.trim() ||
+    !merchant?.id.trim() ||
     merchant.takedown ||
     override?.spaceId !== spaceId ||
     override.merchantId !== merchant.id
@@ -48,6 +50,16 @@ function ownPath(spaceId: string, { merchant, override }: LogoRow) {
     return;
   const path = privateLogoPath(spaceId, merchant.id);
   return override.logoPath === path ? path : undefined;
+}
+
+function plaidLogoUrl(value: string | null | undefined) {
+  if (!value) return;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+  }
 }
 
 // Source: B18, Logos, consent and governance. One hour for a page of Transactions.
@@ -75,7 +87,7 @@ export async function resolveLogos(
   const clientId = brandfetchClientId();
   return rows.map(({ name, merchant, provider, providerLogoUrl }, index): ResolvedLogo => {
     if (merchant?.takedown) return { name, kind: "monogram", takenDown: true };
-    const domain = merchant?.domain?.trim();
+    const domain = logoDomain(merchant?.domain);
     const fallback = domain && clientId ? { domain, brandfetchClientId: clientId } : undefined;
     const path = paths[index];
     const src = path && signed.get(path);
@@ -93,8 +105,8 @@ export async function resolveLogos(
         ...fallback,
       };
     }
-    if (provider === "plaid" && providerLogoUrl?.trim())
-      return { name, kind: "provider", src: providerLogoUrl, ...fallback };
+    const providerSrc = provider === "plaid" && plaidLogoUrl(providerLogoUrl);
+    if (providerSrc) return { name, kind: "provider", src: providerSrc, ...fallback };
     if (fallback) return { name, kind: "brandfetch", ...fallback };
     return { name, kind: "monogram", takenDown: false };
   });

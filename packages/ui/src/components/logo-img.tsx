@@ -1,6 +1,6 @@
 "use client";
 
-import { monogram } from "@sumdoor/merchants";
+import { logoDomain, monogram } from "@sumdoor/merchants";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import { cn } from "../lib/utils";
@@ -88,19 +88,21 @@ export function LogoImg({
   );
   if (takenDown) return initials;
   const image = { name, size, className: classes };
+  const hostname = logoDomain(domain);
   const fallback =
-    domain?.trim() && brandfetchClientId?.trim() ? (
+    hostname && brandfetchClientId?.trim() ? (
       <Brandfetch
         {...image}
-        domain={domain.trim()}
+        domain={hostname}
         clientId={brandfetchClientId.trim()}
         fallback={initials}
       />
     ) : (
       initials
     );
-  return src?.trim() ? (
-    <ImageSource key={src} src={src} {...image} fallback={fallback} />
+  const source = src?.trim();
+  return source ? (
+    <ImageSource key={source} src={source} {...image} fallback={fallback} />
   ) : (
     fallback
   );
