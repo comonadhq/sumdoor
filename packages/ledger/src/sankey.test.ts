@@ -1,0 +1,862 @@
+import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { z } from "zod";
+
+import { ABSENT_FX_SNAPSHOT, snapshotAtEffectiveDate } from "./fx";
+import {
+  projectSankeyReport,
+  type SankeyQuery,
+  type SankeyReport,
+  type SankeyRow,
+  sankeySchemas,
+  type SankeyTransfer,
+  toSankeyProps,
+} from "./sankey";
+import { scoreTransferCandidates, type TransferPair } from "./transfers";
+
+const baseCurrency = { code: "GBP", exponent: 2 };
+const january = { from: "2026-01-01", to: "2026-01-31" };
+const february = { from: "2026-02-01", to: "2026-02-28" };
+function row(id: string, amountMinor: number, changes: Partial<SankeyRow> = {}): SankeyRow {
+  return {
+    id,
+    spaceId: "space",
+    accountId: "current",
+    accountKind: "checking",
+    currency: "GBP",
+    exponent: 2,
+    amountMinor,
+    effectiveDate: january.from,
+    status: "posted",
+    synthetic: false,
+    kind: "standard",
+    flowType: amountMinor > 0 ? "income" : "discretionary_irregular",
+    categoryId: "food",
+    merchantId: "shop",
+    snapshot: {
+      baseAmountMinor: amountMinor,
+      baseCurrency: "GBP",
+      fxRate: "1",
+      fxRateDate: january.from,
+    },
+    ...changes,
+  };
+}
+function query(rows: SankeyRow[], changes: Partial<SankeyQuery> = {}): SankeyQuery {
+  return { period: january, basis: "accrual", baseCurrency, rows, ...changes };
+}
+const schemas = sankeySchemas(z);
+
+describe("I3_hidden_kinds_never_spend", () => {
+  test.each([
+    "transfer",
+    "cc_payment",
+    "cash_advance",
+    "balance_transfer",
+    "loan_payment",
+    "cash_withdrawal",
+  ] as const)("[control:P10-ROWS] %s never counts as spend or income", (kind) => {
+    const report = projectSankeyReport(
+      query([row("a", 50, { kind }), row("b", -50, { kind }), row("c", -1)]),
+    );
+    expect(report.summary).toMatchObject({
+      incomeMinor: 0,
+      spendMinor: 1,
+      fromSavingsCreditMinor: 1,
+    });
+    expect(report.links.flatMap((link) => link.transactionIds)).not.toContain("a");
+  });
+});
+
+describe("I3b_sankey_balances", () => {
+  test("[control:P10-BALANCE] one residual for the whole period", () => {
+    const rows = [row("a", 50), row("b", -30, { effectiveDate: february.to })];
+    const report: SankeyReport = projectSankeyReport(
+      query(rows, { period: { from: january.from, to: february.to } }),
+    );
+    expect(report.summary).toMatchObject({
+      incomeMinor: 50,
+      spendMinor: 30,
+      keptInAccountsMinor: 20,
+      fromSavingsCreditMinor: 0,
+    });
+    expect(schemas.props.parse(toSankeyProps(report, { mask: true }))).toMatchObject({
+      mask: true,
+      partial: false,
+    });
+  });
+});
+
+function pair(
+  outflowId: string,
+  inflowId: string,
+  kind: SankeyTransfer["kind"] = "transfer",
+): SankeyTransfer {
+  return {
+    outflowId,
+    inflowId,
+    kind,
+    status: "confirmed",
+    feeTxnIds: [],
+    fxSpreadMinor: null,
+    fxSpreadCurrency: null,
+  };
+}
+
+test("[control:P10-NET] loan interest, class withdrawals and a three-Account cycle", () => {
+  const savings = { accountKind: "savings", accountId: "save" };
+  const loan = { accountKind: "loan", accountId: "loan" };
+  const report = projectSankeyReport(
+    query(
+      [
+        row("out", -75),
+        row("in", 75, savings),
+        row("paid", -120, savings),
+        row("received", 120, loan),
+        row("debit", -20, loan),
+        row("credit", 20),
+        row("interest", -10, {
+          ...loan,
+          kind: "loan_interest",
+          flowType: "fees_interest",
+          categoryId: "interest",
+        }),
+      ],
+      {
+        transfers: [
+          pair("out", "in"),
+          pair("paid", "received", "loan_payment"),
+          pair("debit", "credit"),
+        ],
+      },
+    ),
+  );
+  expect(report.summary).toMatchObject({
+    spendMinor: 10,
+    incomeMinor: 0,
+    fromSavingsCreditMinor: 100,
+    bands: { fees_interest: 10, loan_principal: 90, savings_investment: 0 },
+  });
+  expect(report.links.find((l) => l.source === "band:loan_principal")?.transactionIds).toEqual(
+    ["debit", "interest", "paid", "received", "credit"].sort(),
+  );
+  checkGraph(report);
+});
+
+test("[control:P10-REFUND] a cross-Account refund reuses the purchase rate and excess never becomes income", () => {
+  const purchase = row("p", -100, {
+    currency: "EUR",
+    snapshot: {
+      baseCurrency: "GBP",
+      baseAmountMinor: -75,
+      fxRate: "0.75",
+      fxRateDate: january.from,
+    },
+  });
+  const refund = row("r", 50, {
+    kind: "refund",
+    purchaseId: "p",
+    accountId: "other",
+    categoryId: "other",
+    currency: "EUR",
+    snapshot: { baseCurrency: "GBP", baseAmountMinor: 40, fxRate: "0.8", fxRateDate: january.to },
+  });
+  const unmatched = row("u", 60, { kind: "refund", merchantId: null });
+  expect(projectSankeyReport(query([purchase, refund])).summary).toMatchObject({
+    incomeMinor: 0,
+    spendMinor: 37,
+    refundFxDeltaMinor: 2,
+  });
+  const report = projectSankeyReport(query([purchase, refund, unmatched]));
+  expect(report.summary).toMatchObject({
+    incomeMinor: 0,
+    spendMinor: 0,
+    refundsMinor: 23,
+    keptInAccountsMinor: 23,
+    refundFxDeltaMinor: 2,
+  });
+  checkGraph(report);
+});
+
+test("[control:P10-SPLIT] stable split remainder, invalid signs and missing snapshots", () => {
+  const first = {
+    id: "a",
+    amountMinor: -1,
+    categoryId: "bill",
+    flowType: "essential_regular",
+  } as const;
+  const second = { ...first, id: "b", categoryId: "fee", flowType: "fees_interest" } as const;
+  const split = row("s", -2, {
+    splits: [second, first],
+    snapshot: { baseCurrency: "GBP", baseAmountMinor: -3, fxRate: "1.5", fxRateDate: january.from },
+  });
+  expect(projectSankeyReport(query([split])).summary).toMatchObject({
+    spendMinor: 3,
+    bands: { essential_regular: 2, fees_interest: 1 },
+  });
+  const report = projectSankeyReport(
+    query([
+      { ...split, splits: [first, { ...second, amountMinor: 1 }] },
+      row("zero", 0, { splits: [first] }),
+      row("missing", -1, { splits: [first], snapshot: ABSENT_FX_SNAPSHOT }),
+    ]),
+  );
+  expect(report.coverage).toMatchObject({
+    status: "partial",
+    unavailableSplitIds: ["missing", "s", "zero"],
+  });
+  expect(report.summary?.spendMinor).toBe(3);
+});
+
+const card = { accountKind: "credit_card", accountId: "card" };
+const statementRows = [
+  row("a", -100, { ...card, flowType: "essential_regular" }),
+  row("b", -200, card),
+  row("payment", -101, { effectiveDate: february.from, kind: "cc_payment" }),
+  row("receipt", 101, { ...card, effectiveDate: february.from, kind: "cc_payment" }),
+];
+const statement = { paymentId: "payment", purchaseIds: ["b", "a"] };
+const payment = pair("payment", "receipt", "cc_payment");
+test("[control:P10-CASH] a partial payment moves only its shares on the paying leg date", () => {
+  const facts = { statements: [statement], transfers: [payment] };
+  expect(projectSankeyReport(query(statementRows, facts)).summary?.spendMinor).toBe(300);
+  expect(
+    projectSankeyReport(query(statementRows, { ...facts, basis: "cash" })).summary?.spendMinor,
+  ).toBe(0);
+  const paid = projectSankeyReport(
+    query(statementRows, { ...facts, period: february, basis: "cash" }),
+  );
+  expect(paid.summary).toMatchObject({
+    spendMinor: 101,
+    bands: { essential_regular: 34, discretionary_irregular: 67 },
+  });
+  expect(paid.links.find((l) => l.source === "band:essential_regular")?.transactionIds).toEqual([
+    "a",
+    "payment",
+  ]);
+  checkGraph(paid);
+  const gap = projectSankeyReport(
+    query(statementRows, { basis: "cash", period: february, transfers: [payment] }),
+  );
+  expect(gap.coverage).toMatchObject({ status: "not_available", reasons: ["statement_gap"] });
+  expect(gap.summary).toBeNull();
+});
+
+function checkGraph(report: SankeyReport) {
+  const props = toSankeyProps(schemas.report.parse(report), { mask: false });
+  expect(schemas.props.parse(props)).toEqual(props);
+  const nodes = new Map(props.nodes.map((node) => [node.id, node]));
+  expect(nodes.size).toBe(props.nodes.length);
+  const incoming = new Map<string, bigint>();
+  const outgoing = new Map<string, bigint>();
+  const columns = { source: 0, band: 1, category: 2, merchant: 3 };
+  const seen = new Set<string>();
+  for (const link of props.links) {
+    const source = nodes.get(link.source);
+    const target = nodes.get(link.target);
+    if (!source || !target) throw new Error("missing node");
+    expect(columns[target.column]).toBe(columns[source.column] + 1);
+    const key = JSON.stringify([source.id, target.id]);
+    expect(seen.has(key)).toBe(false);
+    seen.add(key);
+    expect(link.transactionIds).toEqual([...new Set(link.transactionIds)].sort());
+    incoming.set(target.id, (incoming.get(target.id) ?? 0n) + BigInt(link.amountMinor));
+    outgoing.set(source.id, (outgoing.get(source.id) ?? 0n) + BigInt(link.amountMinor));
+  }
+  let sources = 0n,
+    sinks = 0n;
+  for (const node of nodes.values()) {
+    const amount = BigInt(node.amountMinor);
+    if (node.column === "source") sources += amount;
+    else expect(incoming.get(node.id)).toBe(amount);
+    if (outgoing.has(node.id)) expect(outgoing.get(node.id)).toBe(amount);
+    else {
+      expect(node.column).not.toBe("source");
+      sinks += amount;
+    }
+  }
+  expect(sources).toBe(sinks);
+  if (report.summary) {
+    expect(BigInt(report.summary.sourcesMinor)).toBe(sources);
+    expect(BigInt(report.summary.sinksMinor)).toBe(sinks);
+  } else expect(nodes.size).toBe(0);
+}
+
+test("a purchase credit on the Statement reduces the amount still payable only once", () => {
+  const credit = row("credit", 99, { ...card, kind: "refund", purchaseId: "a" });
+  const facts = {
+    transfers: [payment],
+    statements: [{ paymentId: "payment", purchaseIds: ["b"], creditIds: ["credit"] }],
+  };
+  const paid = projectSankeyReport(
+    query([row("b", -200, card), { ...credit, purchaseId: "b" }, ...statementRows.slice(2)], {
+      ...facts,
+      period: { ...january, to: february.to },
+      basis: "cash",
+    }),
+  );
+  expect(paid.summary).toMatchObject({ spendMinor: 101, refundsMinor: 0 });
+});
+
+const months = [
+  january,
+  { from: "2026-03-01", to: "2026-03-31" },
+  { from: "2026-04-01", to: "2026-04-30" },
+];
+const historySchema = z.array(
+  z.object({
+    line: z.int(),
+    bookedDate: z.iso.date(),
+    currency: z.enum(["GBP", "EUR", "USD"]),
+    amountMinor: z.int(),
+    counterparty: z.string().nullable(),
+    description: z.string().nullable(),
+  }),
+);
+const cardGroups = [
+  { payment: 1127, purchases: [828, 835, 990] },
+  { payment: 1154, purchases: [821, 851, 869, 969] },
+  { payment: 1193, purchases: [941, 943, 959, 1024] },
+];
+const refunds = new Map([
+  ["amex-uk-5", "amex-uk-3"],
+  ["chase-5", "chase-4"],
+  ["starling-7", "starling-2"],
+]);
+const rates = { GBP: "1", EUR: "0.85", USD: "0.75" };
+const fees = new Set(["barclays-6", "chase-3"]);
+const bills = new Set([
+  "n26-3",
+  "starling-3",
+  "barclays-3",
+  "monzo-838",
+  "monzo-1070",
+  "monzo-1090",
+  "monzo-1179",
+  "monzo-851",
+]);
+
+function readGolden(path: string): unknown {
+  return JSON.parse(readFileSync(join(import.meta.dir, path), "utf8"));
+}
+
+function importRows() {
+  const rows = new Map<string, SankeyRow>();
+  const merchants = new Map<string, string>();
+  for (const bank of [
+    "monzo",
+    "starling",
+    "amex-uk",
+    "barclays",
+    "chase",
+    "n26",
+    "wise",
+    "revolut",
+  ]) {
+    const history = historySchema.parse(readGolden("../../import/goldens/" + bank + ".rows.json"));
+    for (const source of history) {
+      const { line, amountMinor, currency, bookedDate: effectiveDate } = source;
+      if (!months.some(({ from, to }) => effectiveDate >= from && effectiveDate <= to)) continue;
+      const id = bank + "-" + line;
+      const group =
+        bank === "monzo" ? cardGroups.find((group) => group.purchases.includes(line)) : undefined;
+      const isCard = bank === "amex-uk" || bank === "chase" || group !== undefined;
+      const key = source.counterparty ?? source.description;
+      if (key && !merchants.has(key)) merchants.set(key, "m" + merchants.size);
+      const purchaseId = refunds.get(id);
+      const flowType = purchaseId
+        ? "refund"
+        : amountMinor > 0
+          ? "income"
+          : fees.has(id)
+            ? "fees_interest"
+            : bills.has(id)
+              ? "essential_regular"
+              : "discretionary_irregular";
+      const categoryId =
+        flowType === "income"
+          ? "receipts"
+          : flowType === "fees_interest"
+            ? "charges"
+            : flowType === "essential_regular"
+              ? "bills"
+              : "purchases";
+      rows.set(
+        id,
+        row(id, amountMinor, {
+          effectiveDate,
+          currency,
+          accountKind: isCard ? "credit_card" : "checking",
+          accountId: group ? "card-" + group.payment : bank + "-" + currency,
+          kind: purchaseId ? "refund" : "standard",
+          purchaseId,
+          flowType,
+          categoryId,
+          merchantId: key ? (merchants.get(key) ?? null) : null,
+          snapshot: snapshotAtEffectiveDate({
+            amountMinor,
+            currency: { code: currency, exponent: 2 },
+            base: baseCurrency,
+            effectiveDate,
+            rate: { rate: rates[currency], rateDate: effectiveDate },
+          }),
+        }),
+      );
+    }
+  }
+  return rows;
+}
+
+function t10() {
+  const rows = importRows();
+  const historyCount = rows.size;
+  function get(id: string) {
+    const source = rows.get(id);
+    if (!source) throw new Error("missing fixture row " + id);
+    return source;
+  }
+  const pairs: TransferPair[] = [];
+  function leg(source: SankeyRow) {
+    return {
+      ...source,
+      institutionId: null,
+      method: "transfer",
+      originalCurrency: source.currency,
+      originalAmountMinor: source.amountMinor,
+    };
+  }
+  function opposite(id: string, accountKind: string, accountId: string) {
+    const source = get(id);
+    const oppositeId = "mirror-" + id;
+    const snapshot = source.snapshot;
+    if (snapshot.baseAmountMinor === null) throw new Error("missing snapshot");
+    const counterpart = {
+      ...source,
+      id: oppositeId,
+      accountKind,
+      accountId,
+      amountMinor: -source.amountMinor,
+      snapshot: { ...snapshot, baseAmountMinor: -snapshot.baseAmountMinor },
+    };
+    pairs.push({ a: leg(source), b: leg(counterpart) });
+    rows.set(oppositeId, counterpart);
+    return oppositeId;
+  }
+  const savings = z
+    .object({ monzoSavingsLines: z.array(z.int()) })
+    .parse(readGolden("../goldens/transfers/goldens.json"));
+  for (const line of savings.monzoSavingsLines) {
+    const id = "monzo-" + line;
+    if (rows.has(id)) opposite(id, "savings", "savings");
+  }
+  const statements: NonNullable<SankeyQuery["statements"]>[number][] = [];
+  for (const { payment, purchases } of cardGroups) {
+    const paymentId = "monzo-" + payment;
+    const purchaseIds = purchases.map((line) => "monzo-" + line);
+    expect(purchaseIds.reduce((sum, id) => sum + get(id).amountMinor, 0)).toBe(
+      get(paymentId).amountMinor,
+    );
+    opposite(paymentId, "credit_card", "card-" + payment);
+    statements.push({ paymentId, purchaseIds });
+  }
+  for (const bank of ["amex-uk", "chase"]) {
+    const paymentId = opposite(bank + "-6", "checking", "pay-" + bank);
+    statements.push({
+      paymentId,
+      purchaseIds: [2, 3, 4].map((line) => bank + "-" + line),
+      creditIds: [bank + "-5"],
+    });
+  }
+  opposite("starling-5", "loan", "loan");
+  const a = leg(get("revolut-4"));
+  const b = leg(get("revolut-7"));
+  pairs.push({
+    a,
+    b,
+    fx: {
+      base: baseCurrency,
+      rates: new Map([["EUR", { rate: rates.EUR, rateDate: a.effectiveDate }]]),
+    },
+  });
+  const transfers = scoreTransferCandidates(pairs).map((verdict) => {
+    if (verdict.status !== "auto") throw new Error("unexpected " + verdict.status);
+    return verdict;
+  });
+  return { historyCount, transfers, statements, rows: [...rows.values()] };
+}
+
+function replay() {
+  const { rows, transfers, statements, historyCount } = t10();
+  const validIds = new Set(rows.map((r) => r.id));
+  const results = months.flatMap((period) =>
+    (["accrual", "cash"] as const).map((basis) => {
+      const input = query(rows, {
+        period,
+        basis,
+        transfers,
+        statements,
+        topMerchantsPerCategory: 3,
+      });
+      const report = projectSankeyReport(input);
+      checkGraph(report);
+      expect(
+        projectSankeyReport({
+          ...input,
+          rows: [...rows].reverse(),
+          transfers: [...transfers].reverse(),
+        }),
+      ).toEqual(report);
+      expect(report.coverage.status).toBe("complete");
+      const props = toSankeyProps(report, { mask: false });
+      const drill = props.links.map((link) => link.transactionIds);
+      expect(drill.flat().every((id) => validIds.has(id))).toBe(true);
+      const drillSha256 = createHash("sha256").update(JSON.stringify(drill)).digest("hex");
+      return {
+        ...report,
+        links: props.links.map(({ transactionIds, ...link }) => ({
+          ...link,
+          count: transactionIds.length,
+        })),
+        drillSha256,
+      };
+    }),
+  );
+  return { historyCount, paired: transfers.length, results };
+}
+
+test("I3b_sankey_balances [control:P10-GOLDENS] three T10 months through both bases", () => {
+  const actual = replay();
+  expect(readGolden("../goldens/sankey/goldens.json")).toEqual(actual);
+});
+
+test("I3_hidden_kinds_never_spend skips invisible rows and keeps a locked Flow type", () => {
+  const omitted: Partial<SankeyRow>[] = [
+    { removedAt: january.from },
+    { mergedIntoId: "live" },
+    { supersededById: "live" },
+    { status: "excluded" },
+    { status: "needs_review" },
+    { held: true },
+  ];
+  const rows = omitted.map((change, i) => row(String(i), i % 2 ? 40 : -40, change));
+  const kept = row("live", -25, {
+    flowType: "essential_regular",
+    status: "pending",
+    lockedFields: ["flow_type"],
+  });
+  const report = projectSankeyReport(query([...rows, kept]));
+  expect(report.summary).toMatchObject({
+    incomeMinor: 0,
+    spendMinor: 25,
+    bands: { essential_regular: 25 },
+  });
+  expect(report.coverage.countedRows).toBe(1);
+  checkGraph(report);
+});
+
+test("I3b_sankey_balances hides same-class moves and nets savings separately from investment", () => {
+  const savings = { accountId: "s", accountKind: "savings" };
+  const rows = [
+    row("a", -200, savings),
+    row("b", 200, { ...savings, accountId: "t" }),
+    row("c", -70),
+    row("d", 70, { accountId: "another" }),
+    row("e", -50, savings),
+    row("f", 50, { accountKind: "investment", accountId: "fund" }),
+    row("g", -10),
+    row("h", 10, savings),
+  ];
+  const report = projectSankeyReport(
+    query(rows, { transfers: [pair("a", "b"), pair("c", "d"), pair("e", "f"), pair("g", "h")] }),
+  );
+  expect(report.summary).toMatchObject({
+    incomeMinor: 0,
+    spendMinor: 0,
+    sourcesMinor: 50,
+    bands: { savings_investment: 50 },
+  });
+  expect(report.links.find((l) => l.source === "band:savings_investment")?.transactionIds).toEqual([
+    "e",
+    "f",
+  ]);
+  checkGraph(report);
+});
+
+test("[control:P10-FX] the linked real fee counts once and the estimate stays outside cash flow", () => {
+  const rows = [
+    row("out", -1000),
+    row("in", 1140, { currency: "EUR", accountId: "pocket" }),
+    row("fee", -10),
+  ];
+  const transfer = {
+    ...pair("out", "in"),
+    feeTxnIds: ["fee"],
+    fxSpreadCurrency: "GBP",
+    fxSpreadMinor: 21,
+  };
+  const report = projectSankeyReport(query(rows, { transfers: [transfer] }));
+  expect(report.impliedFxCostMinor).toBe(21);
+  expect(report.summary).toMatchObject({
+    incomeMinor: 0,
+    spendMinor: 10,
+    sinksMinor: 10,
+    bands: { fees_interest: 10 },
+  });
+  expect(new Set(report.links.flatMap((l) => l.transactionIds))).toEqual(new Set(["fee"]));
+  expect(
+    projectSankeyReport(query(rows, { transfers: [{ ...transfer, fxSpreadMinor: null }] }))
+      .impliedFxCostMinor,
+  ).toBeNull();
+  checkGraph(report);
+});
+
+test("[control:P10-COVERAGE] unavailable and partial snapshots differ from an empty period", () => {
+  const missing = row("missing", -1, { snapshot: ABSENT_FX_SNAPSHOT });
+  const stale = row("stale", 10, {
+    lockedFields: ["base_amount_minor"],
+    snapshot: { baseCurrency: "EUR", baseAmountMinor: 12, fxRate: "1.2", fxRateDate: january.from },
+  });
+  const report = projectSankeyReport(query([missing, stale]));
+  expect(report.coverage).toMatchObject({
+    status: "not_available",
+    reasons: ["missing_rate"],
+    countedRows: 0,
+    omittedRows: 2,
+  });
+  expect(report.summary).toBeNull();
+  checkGraph(report);
+  const history = { completeFrom: "2026-01-02", accounts: 5, coveredAccounts: 2 };
+  const partial = projectSankeyReport(query([missing, stale, row("ok", 20)], { history }));
+  expect(partial.coverage).toMatchObject({
+    ...history,
+    status: "partial",
+    reasons: ["history_shallow", "missing_rate"],
+    countedRows: 1,
+    omittedRows: 2,
+  });
+  expect(partial.summary?.incomeMinor).toBe(20);
+  expect(toSankeyProps(partial, { mask: true }).partial).toBe(true);
+  checkGraph(partial);
+  const empty = projectSankeyReport(query([]));
+  expect(empty.coverage.status).toBe("complete");
+  expect(empty.summary?.sourcesMinor).toBe(0);
+  checkGraph(empty);
+});
+
+test("a net income reversal is a positive sink outside spend", () => {
+  const result = projectSankeyReport(
+    query([row("debit", -75, { flowType: "income" }), row("credit", 50)]),
+  );
+  expect(result.summary).toMatchObject({
+    incomeMinor: -25,
+    fromSavingsCreditMinor: 25,
+    spendMinor: 0,
+    refundsMinor: 0,
+  });
+  checkGraph(result);
+});
+
+test("the Other node is local to its Category with separate unresolved amounts", () => {
+  const rows = [
+    row("a", -70),
+    row("b", -20, { merchantId: "other" }),
+    row("c", -5, { merchantId: "tail" }),
+    row("d", -10, { merchantId: null }),
+    row("e", -15, { categoryId: "travel" }),
+    row("f", -10, { categoryId: "travel", merchantId: "another" }),
+  ];
+  const result = projectSankeyReport(query(rows, { topMerchantsPerCategory: 1 }));
+  expect(
+    result.links
+      .filter((l) => l.target.endsWith(":other"))
+      .map((l) => [l.amountMinor, l.transactionIds]),
+  ).toEqual([
+    [25, ["b", "c"]],
+    [10, ["f"]],
+  ]);
+  expect(result.links.find((l) => l.target.endsWith(":unresolved"))?.amountMinor).toBe(10);
+  checkGraph(result);
+});
+
+test("the report boundary rejects a planted cycle, dangling link and width change", () => {
+  const props = toSankeyProps(projectSankeyReport(query([row("a", -100)])), { mask: false });
+  const first = props.links[0];
+  if (!first) throw new Error("missing test link");
+  for (const change of [
+    { source: first.target },
+    { target: "absent" },
+    { amountMinor: 99 },
+    { amountMinor: 0 },
+  ]) {
+    const links = [{ ...first, ...change }, ...props.links.slice(1)];
+    expect(schemas.props.safeParse({ ...props, links }).success).toBe(false);
+  }
+});
+
+test("strict calendar periods, basis and currency at the report boundary", () => {
+  for (const from of ["2026-02-29", "2026-02-01", "2026-01-32", "2026-1-01", "0000-00-00"]) {
+    const period = { ...january, from };
+    expect(() => projectSankeyReport(query([], { period }))).toThrow(RangeError);
+    expect(schemas.query.safeParse({ period, basis: "cash", baseCurrency }).success).toBe(false);
+  }
+  const good = {
+    basis: "cash" as const,
+    period: { from: "2024-02-29", to: "2024-02-29" },
+    baseCurrency,
+  };
+  expect(schemas.query.parse(good)).toEqual(good);
+  expect(schemas.query.safeParse({ ...good, basis: "weekly" }).success).toBe(false);
+  expect(
+    schemas.query.safeParse({ ...good, baseCurrency: { code: "gbp", exponent: 2 } }).success,
+  ).toBe(false);
+  expect(() =>
+    projectSankeyReport(query([row("invalid", 1, { effectiveDate: "2026-02-29" })])),
+  ).toThrow(RangeError);
+});
+
+test("[control:P10-RANGE] #254 guards aggregates before conversion", () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  const exact = projectSankeyReport(query([row("a", max - 2), row("b", 2)]));
+  expect(exact.summary?.keptInAccountsMinor).toBe(max);
+  checkGraph(exact);
+  const cases = [
+    query([row("a", max), row("b", 2)]),
+    query([row("a", -max), row("b", -2)]),
+    query([row("a", -max), row("b", -2, { flowType: "essential_regular" })]),
+    query([row("a", max), row("b", 2, { kind: "refund" })]),
+    query([row("a", -max, { flowType: "loan_principal" }), row("b", -2)]),
+    query(
+      [
+        row("a", -max),
+        row("b", max, { accountId: "s", accountKind: "savings" }),
+        row("c", -2),
+        row("d", 2, { accountId: "s", accountKind: "savings" }),
+      ],
+      { transfers: [pair("a", "b"), pair("c", "d")] },
+    ),
+    query(
+      [
+        row("a", -1),
+        row("b", 1, { accountId: "pocket", currency: "EUR" }),
+        row("c", -1),
+        row("d", 1, { accountId: "pocket", currency: "EUR" }),
+      ],
+      {
+        transfers: [
+          { ...pair("a", "b"), fxSpreadMinor: max, fxSpreadCurrency: "GBP" },
+          { ...pair("c", "d"), fxSpreadMinor: 2, fxSpreadCurrency: "GBP" },
+        ],
+      },
+    ),
+  ];
+  for (const input of cases)
+    expect(() => projectSankeyReport(input)).toThrow(
+      expect.objectContaining({ code: "out_of_range" }),
+    );
+});
+
+test("I3b_sankey_balances [control:P10-PROPERTY] generated ledgers preserve every cut", () => {
+  let seed = 172;
+  function next(bound: number) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed % bound;
+  }
+  const flows = [
+    "essential_regular",
+    "discretionary_irregular",
+    "fees_interest",
+    "loan_principal",
+    "savings_investment",
+    "income",
+    "refund",
+  ] as const;
+  for (let n = 0; n < 250; n++) {
+    const rows = Array.from({ length: next(35) }, (_, i) => {
+      const flowType = flows[next(flows.length)] ?? "income";
+      const sign = flowType === "refund" || (flowType === "income" && next(5) > 0) ? 1 : -1;
+      const r = row("r" + i, sign * next(50000), {
+        categoryId: "c" + next(5),
+        merchantId: next(4) ? "m" + next(12) : null,
+        flowType,
+      });
+      return next(8) ? r : { ...r, snapshot: ABSENT_FX_SNAPSHOT };
+    });
+    const data = query(rows, {
+      basis: n % 2 ? "accrual" : "cash",
+      topMerchantsPerCategory: next(4),
+    });
+    const report = projectSankeyReport(data);
+    checkGraph(report);
+    expect(projectSankeyReport({ ...data, rows: [...rows].reverse() })).toEqual(report);
+  }
+});
+
+test("the previous Base currency and switch status are independent of coverage", () => {
+  const rows = [row("paid", -50)];
+  for (const status of ["running", "failed"] as const) {
+    const report = projectSankeyReport(query(rows, { baseCurrencyRun: { status, to: "EUR" } }));
+    expect(schemas.report.parse(report)).toMatchObject({
+      baseCurrency,
+      coverage: { status: "complete" },
+      summary: { spendMinor: 50 },
+      currencySwitch: { status: status === "running" ? "updating" : "failed", to: "EUR" },
+    });
+  }
+});
+
+test("two partial payments exhaust a rounded foreign purchase at its original snapshot", () => {
+  const purchase = row("purchase", -4, {
+    ...card,
+    currency: "EUR",
+    snapshot: {
+      baseCurrency: "GBP",
+      baseAmountMinor: -3,
+      fxRate: "0.75",
+      fxRateDate: january.from,
+    },
+  });
+  const rows = [purchase];
+  const transfers: SankeyTransfer[] = [];
+  const statements: NonNullable<SankeyQuery["statements"]>[number][] = [];
+  for (const effectiveDate of [january.to, february.from]) {
+    const id = "payment-" + effectiveDate;
+    rows.push(
+      row(id, -2, { currency: "EUR", effectiveDate }),
+      row("to-" + id, 2, { ...card, currency: "EUR", effectiveDate }),
+    );
+    transfers.push(pair(id, "to-" + id, "cc_payment"));
+    statements.push({ paymentId: id, purchaseIds: ["purchase"] });
+  }
+  const spend = (period: typeof january) =>
+    projectSankeyReport(query(rows, { period, basis: "cash", statements, transfers })).summary
+      ?.spendMinor;
+  expect([spend(january), spend(february), spend({ ...january, to: february.to })]).toEqual([
+    2, 1, 3,
+  ]);
+});
+
+test("a later Statement credit cannot change the allocation of an earlier payment", () => {
+  const credit = row("refund", 100, {
+    ...card,
+    kind: "refund",
+    purchaseId: "a",
+    effectiveDate: "2026-03-01",
+  });
+  const paymentTwo = row("pay-2", -99, { effectiveDate: "2026-03-02" });
+  const creditTwo = row("card-2", 99, { ...card, effectiveDate: "2026-03-02" });
+  const facts = {
+    statements: [statement, { ...statement, paymentId: "pay-2", creditIds: ["refund"] }],
+    transfers: [payment, pair("pay-2", "card-2", "cc_payment")],
+  };
+  const report = projectSankeyReport(
+    query([...statementRows, credit, paymentTwo, creditTwo], {
+      ...facts,
+      period: february,
+      basis: "cash",
+    }),
+  );
+  expect(report.summary?.bands.essential_regular).toBe(34);
+});

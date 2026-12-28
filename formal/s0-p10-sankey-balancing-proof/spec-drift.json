@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/s0-p10-sankey-balancing-proof/contract.md"
+  ],
+  "tests": [
+    "packages/ledger/src/sankey.test.ts",
+    "tooling/ci/select-affected.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "P10-ROWS",
+      "controls": [
+        "P10-ROWS"
+      ]
+    },
+    {
+      "criterion": "P10-SPLIT",
+      "controls": [
+        "P10-SPLIT"
+      ]
+    },
+    {
+      "criterion": "P10-NET",
+      "controls": [
+        "P10-NET"
+      ]
+    },
+    {
+      "criterion": "P10-REFUND",
+      "controls": [
+        "P10-REFUND"
+      ]
+    },
+    {
+      "criterion": "P10-FX",
+      "controls": [
+        "P10-FX"
+      ]
+    },
+    {
+      "criterion": "P10-CASH",
+      "controls": [
+        "P10-CASH"
+      ]
+    },
+    {
+      "criterion": "P10-COVERAGE",
+      "controls": [
+        "P10-COVERAGE"
+      ]
+    },
+    {
+      "criterion": "P10-RANGE",
+      "controls": [
+        "P10-RANGE"
+      ]
+    },
+    {
+      "criterion": "P10-BALANCE",
+      "controls": [
+        "P10-BALANCE",
+        "P10-PROPERTY"
+      ]
+    },
+    {
+      "criterion": "P10-GOLDENS",
+      "controls": [
+        "P10-GOLDENS"
+      ]
+    },
+    {
+      "criterion": "P10-CI",
+      "controls": [
+        "P10-CI"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "CI-AFFECTED-FULL",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P10."
+    },
+    {
+      "control": "CI-AFFECTED-GRAPH",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P10."
+    },
+    {
+      "control": "CI-AFFECTED-GUARD",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P10."
+    },
+    {
+      "control": "CI-AFFECTED-SIDE-EFFECT",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P10."
+    },
+    {
+      "control": "P8-CI",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P10."
+    },
+    {
+      "control": "S553-UNIT",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P10."
+    }
+  ]
+}

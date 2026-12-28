@@ -1,0 +1,178 @@
+import { allocate, roundHalfEven } from "./money";
+import { bigintToSafeNumber as safe } from "./money/errors";
+import type { SankeyQuery, SankeyRow, SankeyTransfer } from "./sankey-contract";
+
+export interface Pair {
+  transfer: SankeyTransfer;
+  out: SankeyRow;
+  incoming: SankeyRow;
+}
+
+export function pairedRows(rows: Map<string, SankeyRow>, transfers: readonly SankeyTransfer[]) {
+  const legs = new Set<string>();
+  const fees = new Set<string>();
+  const pairs: Pair[] = [];
+  for (const transfer of transfers) {
+    const { outflowId, inflowId, feeTxnIds } = transfer;
+    if (legs.has(outflowId) || legs.has(inflowId) || outflowId === inflowId)
+      throw new RangeError("duplicate transfer leg");
+    legs.add(outflowId);
+    legs.add(inflowId);
+    const out = rows.get(outflowId);
+    const incoming = rows.get(inflowId);
+    if (!out || !incoming) continue;
+    if (out.amountMinor >= 0 || incoming.amountMinor <= 0 || out.accountId === incoming.accountId)
+      throw new RangeError("invalid transfer legs");
+    for (const id of feeTxnIds) fees.add(id);
+    pairs.push({ transfer, out, incoming });
+  }
+  return { legs, fees, pairs };
+}
+
+export function isCardSpend(row: SankeyRow) {
+  return row.accountKind === "credit_card" && row.amountMinor < 0 && row.flowType !== "income";
+}
+
+export function hidden({ kind }: SankeyRow) {
+  switch (kind) {
+    case "transfer":
+    case "cash_advance":
+    case "balance_transfer":
+    case "loan_payment":
+    case "cash_withdrawal":
+    case "cc_payment":
+      return true;
+    case "adjustment":
+    case "standard":
+    case "refund":
+    case "loan_interest":
+      return false;
+    default: {
+      const unknown: never = kind;
+      return unknown;
+    }
+  }
+}
+
+function statementPurchases(
+  ids: readonly string[],
+  rows: Map<string, SankeyRow>,
+  legs: Set<string>,
+  { out, incoming }: Pair,
+) {
+  const purchases: SankeyRow[] = [];
+  if (!ids.length || new Set(ids).size !== ids.length || incoming.accountKind !== "credit_card")
+    return null;
+  for (const id of [...ids].sort()) {
+    const row = rows.get(id);
+    if (
+      !row ||
+      !isCardSpend(row) ||
+      hidden(row) ||
+      legs.has(id) ||
+      row.accountId !== incoming.accountId ||
+      row.currency !== incoming.currency ||
+      row.effectiveDate > out.effectiveDate
+    )
+      return null;
+    purchases.push(row);
+  }
+  return purchases;
+}
+
+export function cashShares(
+  query: SankeyQuery,
+  rows: Map<string, SankeyRow>,
+  legs: Set<string>,
+  pairs: Pair[],
+) {
+  const statements = new Map<string, readonly string[]>();
+  const credits = new Map<string, SankeyRow>();
+  for (const statement of query.statements ?? []) {
+    if (statements.has(statement.paymentId)) throw new RangeError("duplicate payment");
+    statements.set(statement.paymentId, statement.purchaseIds);
+    for (const id of statement.creditIds ?? []) {
+      const credit = rows.get(id);
+      if (
+        !credit?.purchaseId ||
+        !statement.purchaseIds.includes(credit.purchaseId) ||
+        credit.kind !== "refund" ||
+        credit.amountMinor <= 0 ||
+        credits.has(id)
+      )
+        throw new RangeError("invalid statement credit");
+      credits.set(id, credit);
+    }
+  }
+  const events = [
+    ...[...credits.values()].map((credit) => ({
+      date: credit.effectiveDate,
+      key: "0:" + credit.id,
+      credit,
+    })),
+    ...pairs
+      .filter((pair) => pair.transfer.kind === "cc_payment")
+      .map((pair) => ({ date: pair.out.effectiveDate, key: "1:" + pair.out.id, pair })),
+  ].sort((a, b) => {
+    const left = a.date + a.key;
+    const right = b.date + b.key;
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+  const gaps = new Set<string>();
+  const shares: { row: SankeyRow; paymentId: string; value: number | null }[] = [];
+  const paid = new Map<string, number>();
+  function settle(row: SankeyRow, amount: number, paymentId: string, date: string) {
+    const previous = paid.get(row.id) ?? 0;
+    const next = safe(BigInt(previous) + BigInt(amount));
+    if (next > -row.amountMinor) throw new RangeError("excess purchase credit");
+    paid.set(row.id, next);
+    if (date < query.period.from || date > query.period.to) return;
+    const snapshot = row.snapshot;
+    let value = null;
+    if (snapshot.baseCurrency === query.baseCurrency.code) {
+      const base = BigInt(snapshot.baseAmountMinor);
+      const prorate = (n: number) => roundHalfEven(BigInt(n) * base, -BigInt(row.amountMinor));
+      value = safe(prorate(next) - prorate(previous));
+    }
+    shares.push({ row, paymentId, value });
+  }
+  for (const event of events) {
+    if (event.date > query.period.to) break;
+    if ("credit" in event) {
+      const { credit } = event;
+      const purchase = rows.get(credit.purchaseId ?? "");
+      if (
+        !purchase ||
+        !isCardSpend(purchase) ||
+        hidden(purchase) ||
+        legs.has(purchase.id) ||
+        purchase.accountId !== credit.accountId ||
+        purchase.currency !== credit.currency
+      )
+        throw new RangeError("invalid credited purchase");
+      const remaining = -purchase.amountMinor - (paid.get(purchase.id) ?? 0);
+      if (remaining)
+        settle(purchase, Math.min(credit.amountMinor, remaining), credit.id, credit.effectiveDate);
+      continue;
+    }
+    const { pair } = event;
+    const { out, incoming } = pair;
+    const current = out.effectiveDate >= query.period.from;
+    const purchases = statementPurchases(statements.get(out.id) ?? [], rows, legs, pair);
+    if (!purchases) {
+      if (current) gaps.add(out.id);
+      continue;
+    }
+    const weights = purchases.map((row) => -row.amountMinor - (paid.get(row.id) ?? 0));
+    const balance = weights.reduce((sum, n) => sum + BigInt(n), 0n);
+    const payment = out.currency === incoming.currency ? -out.amountMinor : incoming.amountMinor;
+    if (balance < BigInt(payment) && current) gaps.add(out.id);
+    if (!balance) continue;
+    const parts = allocate(Math.min(safe(balance), payment), weights);
+    for (const [i, row] of purchases.entries()) {
+      const amount = parts[i];
+      if (amount) settle(row, amount, out.id, out.effectiveDate);
+    }
+  }
+  return { gaps, shares };
+}

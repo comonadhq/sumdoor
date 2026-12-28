@@ -1,163 +1,118 @@
 {
   "version": 1,
-  "change": "P8 Transfer and duplicate scorer goldens (#170)",
-  "base": "e60858673e1e7dc047b3a33705da0c2c2e6429e2",
+  "change": "P10 Sankey allocation on three months (#172)",
+  "base": "e252f8fd487baee372e52b3c9fb79f1bc464ac25",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "P8-PAIR",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "P8-PAIR",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "docs/product/pending/alex-s0-p10-sankey-balancing-proof.md",
+      "obligation": "P10-GOLDENS",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "docs/product/pending/alex-s0-p8-transfer-dedup-goldens.md",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "formal/s0-p10-sankey-balancing-proof/contract.md",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "formal/s0-p8-transfer-dedup-goldens/contract.md",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "formal/s0-p8-transfer-dedup-goldens/spec-drift.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "packages/ledger/goldens/transfers/goldens.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "packages/ledger/goldens/transfers/thresholds.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "packages/ledger/goldens/sankey/goldens.json",
+      "obligation": "P10-GOLDENS",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
       "path": "packages/ledger/package.json",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
       "path": "packages/ledger/src/candidates.ts",
-      "obligation": "P8-PAIR",
-      "modelRefs": ["Admissible", "DuplicateScope"]
+      "obligation": "P10-ROWS",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/ledger/src/transfers.test.ts",
-      "obligation": "P8-SPREAD",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost"]
+      "path": "packages/ledger/src/sankey-basis.ts",
+      "obligation": "P10-CASH",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/ledger/src/transfers.ts",
-      "obligation": "P8-UNIQUE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost"]
+      "path": "packages/ledger/src/sankey-contract.ts",
+      "obligation": "P10-COVERAGE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/matching/goldens/dedup/goldens.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "packages/ledger/src/sankey-graph.ts",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/matching/goldens/dedup/thresholds.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "packages/ledger/src/sankey.test.ts",
+      "obligation": "P10-GOLDENS",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/matching/package.json",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/src/dedup.test.ts",
-      "obligation": "P8-DEDUP",
-      "modelRefs": ["DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/src/dedup.ts",
-      "obligation": "P8-DEDUP",
-      "modelRefs": ["DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/src/index.ts",
-      "obligation": "P8-DEDUP",
-      "modelRefs": ["DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/src/purity.test.ts",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/tsconfig.json",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "packages/ledger/src/sankey.ts",
+      "obligation": "P10-NET",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
       "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "P8-CI",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "obligation": "P10-CI",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
       "path": "tooling/ci/select-affected.ts",
-      "obligation": "P8-CI",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "obligation": "P10-CI",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/transfers.ts",
-      "symbol": "scoreTransferCandidates"
+      "path": "packages/ledger/src/sankey.ts",
+      "symbol": "projectSankeyReport"
     },
-    "terms": ["Space", "Account", "Transaction", "Transfer", "Duplicate candidate"],
+    "terms": ["Space", "Account", "Transaction", "Transfer", "Split", "Flow type", "Merchant"],
     "invariants": [
       {
-        "name": "Admissible",
-        "modelRef": "Admissible"
+        "name": "GlobalBalance",
+        "modelRef": "GlobalBalance"
       },
       {
-        "name": "UniqueBest",
-        "modelRef": "UniqueBest"
+        "name": "Conservation",
+        "modelRef": "Conservation"
       },
       {
-        "name": "BoundedCost",
-        "modelRef": "BoundedCost"
+        "name": "PositiveWidths",
+        "modelRef": "PositiveWidths"
       },
       {
-        "name": "DuplicateScope",
-        "modelRef": "DuplicateScope"
+        "name": "Acyclic",
+        "modelRef": "Acyclic"
       }
     ],
     "adrs": [
@@ -167,15 +122,19 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-p8-transfer-dedup-goldens/spec-drift.json",
+      "matrix": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
       "criteria": [
-        "P8-PAIR",
-        "P8-UNIQUE",
-        "P8-SPREAD",
-        "P8-DEDUP",
-        "P8-GOLDENS",
-        "P8-PURE",
-        "P8-CI"
+        "P10-ROWS",
+        "P10-SPLIT",
+        "P10-NET",
+        "P10-REFUND",
+        "P10-FX",
+        "P10-CASH",
+        "P10-COVERAGE",
+        "P10-RANGE",
+        "P10-BALANCE",
+        "P10-GOLDENS",
+        "P10-CI"
       ]
     }
   },
@@ -185,148 +144,140 @@
     },
     "objects": [
       {
-        "name": "TransferPair",
+        "name": "SankeyQuery",
         "link": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "TransferPair"
+          "path": "packages/ledger/src/sankey-contract.ts",
+          "symbol": "SankeyQuery"
         }
       },
       {
-        "name": "TransferVerdict",
+        "name": "SankeyReport",
         "link": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "TransferVerdict"
+          "path": "packages/ledger/src/sankey-contract.ts",
+          "symbol": "SankeyReport"
         }
       }
     ],
     "arrows": [
       {
-        "name": "scoreTransferCandidates",
-        "from": "TransferPair",
-        "to": "TransferVerdict",
+        "name": "projectSankeyReport",
+        "from": "SankeyQuery",
+        "to": "SankeyReport",
         "link": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "scoreTransferCandidates"
+          "path": "packages/ledger/src/sankey.ts",
+          "symbol": "projectSankeyReport"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Reversing all pairs and their legs preserves ordered IDs, verdicts, scores, kinds, evidence and spreads.",
+    "equality": "Reversing canonical rows and Transfer pairs preserves the complete report, including ordered drill IDs.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/transfers.test.ts"
+    "typedWitness": "packages/ledger/src/sankey.test.ts"
   },
   "abstraction": {
-    "hides": "Canonical pair keys, competing scores on both sides, signed minor units, dated rates and word trigram sets.",
+    "hides": "Split weights, purchase snapshots, class and Category nets, residuals and directed widths.",
     "callersKnow": [
-      "Supply every competing pair, the outflow mid rates, real fee rows and remembered keys.",
-      "Duplicate results are for review. No scorer writes a Transaction."
+      "Supply one Space, an inclusive period, the basis, snapshots, pairs and explicit Statement links.",
+      "Keep the coverage state and the estimate separate from cash flow."
     ],
-    "deletionTest": "Without the scorer, each caller would have to break ties and check the date and amount windows again.",
+    "deletionTest": "Each renderer would have to net the rows and balance the period again.",
     "alternatives": [
       {
-        "name": "Greedy matching",
-        "rejectedBecause": "A later candidate can tie an earlier match on either side."
+        "name": "Add monthly residuals",
+        "rejectedBecause": "A deficit in one month can cancel a surplus in another."
       },
       {
-        "name": "Use each leg snapshot",
-        "rejectedBecause": "Different rate dates distort the spread."
+        "name": "Use payment amounts as expenses",
+        "rejectedBecause": "The purchase and its payment would count twice."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "scoreTransferCandidates"
+          "path": "packages/ledger/src/sankey.ts",
+          "symbol": "projectSankeyReport"
         },
-        "modelAction": "Rank"
+        "modelAction": "Balance"
       },
       {
         "concrete": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "deriveFxSpreadMinor"
+          "path": "packages/ledger/src/sankey-graph.ts",
+          "symbol": "balancePeriod"
         },
-        "modelAction": "Convert"
-      },
-      {
-        "concrete": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "scoreDuplicateCandidate"
-        },
-        "modelAction": "Review"
+        "modelAction": "Balance"
       }
     ],
     "omitted": [
-      "The tests supply concrete calendar days, decimal rates, bank signals, fee IDs and trigram inputs."
+      "Bun tests supply dates, multiple bands and classes, cash links, snapshots, coverage, amounts and row IDs."
     ]
   },
   "model": {
-    "module": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla",
-    "config": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg",
+    "module": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
+    "config": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
     "dependencies": [],
     "bounds": [
-      "Three pairs, two competing sides, core scores of 0, 80, 89, 90 and 100, all sets of name hints and refusals.",
-      "Two converted debits, seven credits, two fees, missing rates and originals.",
-      "Five duplicate flags, days 0, 3 and 4, similarities 59, 60 and 100."
+      "Income from -1 to 2, spend and refunds from 0 to 3, one signed class net from -2 to 2 and a top Merchant from 0 to 3.",
+      "Three sources, four bands, two Categories and two Merchant leaves."
     ],
     "fairness": [],
-    "invariants": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"],
+    "invariants": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla",
-    "action": "Rank",
-    "original": "      linked == {p \\in allowed : scores[p] >= 90 /\\ best(p)}",
-    "replacement": "      linked == {p \\in allowed : scores[p] >= 90}",
-    "defect": "Removing the unique best test lets competing pairs share a leg.",
+    "file": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
+    "action": "Balance",
+    "original": "      deficit == Pos(cost - source)",
+    "replacement": "      deficit == 0",
+    "defect": "A missing deficit source leaves the sinks larger than the sources.",
     "expect": {
       "kind": "invariant",
-      "name": "UniqueBest"
+      "name": "GlobalBalance"
     }
   },
   "limits": [
-    "Zero represents an ineligible pair. The model starts with converted amounts and scores before the name bonus.",
-    "Bun tests cover monetary rounding, eligibility, date arithmetic, corpus labels and input order. The model cannot establish precision on unseen data."
+    "The model abstracts each input to a period total. It checks the layout of those totals and the residual.",
+    "The test labels and rates illustrate the contract. They cannot establish the actual card statements or historical exchange rates."
   ]
 }

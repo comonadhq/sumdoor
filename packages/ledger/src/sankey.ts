@@ -1,0 +1,287 @@
+import { calendarDay, isVisibleRow } from "./candidates";
+import { snapshotAtPurchaseRate } from "./fx";
+import { allocate } from "./money";
+import { assertExponent, assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
+import { cashShares, hidden, isCardSpend, pairedRows } from "./sankey-basis";
+import {
+  type Gap,
+  type SankeyProps,
+  type SankeyQuery,
+  type SankeyReport,
+  type SankeyRow,
+  type SankeySplit,
+  validGraph,
+  validPeriod,
+} from "./sankey-contract";
+import { type Allocation, balancePeriod } from "./sankey-graph";
+
+export {
+  sankeySchemas,
+  type SankeyProps,
+  type SankeyQuery,
+  type SankeyReport,
+  type SankeyRow,
+  type SankeySplit,
+  type SankeyTransfer,
+  type SankeyLink,
+  type SankeyNode,
+} from "./sankey-contract";
+
+function canonicalRows(query: SankeyQuery) {
+  const { period, basis, baseCurrency, topMerchantsPerCategory: cap } = query;
+  if (
+    !validPeriod(period) ||
+    (basis !== "accrual" && basis !== "cash") ||
+    !/^[A-Z]{3}$/.test(baseCurrency.code) ||
+    (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 0))
+  )
+    throw new RangeError("invalid report query");
+  assertExponent(baseCurrency.exponent);
+  const rows = new Map<string, SankeyRow>();
+  const space = query.rows[0]?.spaceId;
+  for (const row of query.rows) {
+    if (!isVisibleRow(row)) continue;
+    if (
+      row.spaceId !== space ||
+      !row.id ||
+      rows.has(row.id) ||
+      !Number.isFinite(calendarDay(row.effectiveDate))
+    )
+      throw new RangeError("invalid report row");
+    assertSafeInteger(row.amountMinor, "amountMinor");
+    if (row.snapshot.baseAmountMinor !== null)
+      assertSafeInteger(row.snapshot.baseAmountMinor, "baseAmountMinor");
+    rows.set(row.id, row);
+  }
+  return rows;
+}
+
+function dimension(id: string | null) {
+  return id === null ? "uncategorised" : "id:" + encodeURIComponent(id);
+}
+
+function classOf(row: SankeyRow) {
+  switch (row.accountKind) {
+    case "savings":
+      return "savings";
+    case "investment":
+    case "pension":
+    case "crypto":
+      return "investment";
+    case "loan":
+    case "mortgage":
+      return "debt";
+    default:
+      return null;
+  }
+}
+
+function allocationClass(row: SankeyRow, amount: number, ids: string[]): Allocation | null {
+  const key = classOf(row);
+  if (!key) return null;
+  return {
+    amount: BigInt(amount),
+    ids,
+    category: "class:" + key,
+    merchant: null,
+    allocationClass: true,
+    band: key === "debt" ? "loan_principal" : "savings_investment",
+  };
+}
+
+function breakdown(row: SankeyRow, value: number, unavailable: Set<string>) {
+  if (row.splits?.length) {
+    const parts = [...row.splits].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    if (
+      row.amountMinor !== 0 &&
+      parts.every((p) => Math.sign(p.amountMinor) === Math.sign(row.amountMinor)) &&
+      parts.reduce((sum, p) => sum + BigInt(p.amountMinor), 0n) === BigInt(row.amountMinor)
+    ) {
+      const shares = allocate(
+        value,
+        parts.map((part) => Math.abs(part.amountMinor)),
+      );
+      return parts.map((part, index) => ({ part, value: shares[index] ?? 0 }));
+    }
+    unavailable.add(row.id);
+  }
+  return [{ part: row, value }];
+}
+
+function allocation(
+  row: SankeyRow,
+  part: SankeySplit,
+  value: number,
+  ids: string[],
+  refund: boolean,
+  fee: boolean,
+): Allocation | null {
+  let flow = fee ? "fees_interest" : part.flowType;
+  if (!value || flow === "transfer") return null;
+  if (flow === "refund" || flow === "uncategorised" || (refund && flow === "income"))
+    flow = "discretionary_irregular";
+  return {
+    amount: flow === "income" ? BigInt(value) : -BigInt(value),
+    band: flow,
+    category: dimension(part.categoryId),
+    merchant: row.merchantId === null ? null : dimension(row.merchantId),
+    ids,
+  };
+}
+
+export function projectSankeyReport(query: SankeyQuery): SankeyReport {
+  const { baseCurrency, period, basis, history, baseCurrencyRun } = query;
+  const rows = canonicalRows(query);
+  const allocations: Allocation[] = [];
+  const counted = new Set<string>();
+  const omitted = new Set<string>();
+  const unavailable = new Set<string>();
+  const reasons = new Set<Gap>();
+  const accounts =
+    history?.accounts ?? new Set([...rows.values()].map((row) => row.accountId)).size;
+  const coveredAccounts = history?.coveredAccounts ?? accounts;
+  const completeFrom = history?.completeFrom ?? null;
+  if (coveredAccounts < accounts || (completeFrom && completeFrom > period.from))
+    reasons.add("history_shallow");
+  const inPeriod = (date: string) => date >= period.from && date <= period.to;
+  const { legs, fees, pairs } = pairedRows(rows, query.transfers ?? []);
+  const trackedLoans = new Set<string>();
+  let spread: bigint | null = 0n;
+  let refundFxDelta = 0n;
+  function missing(row: SankeyRow) {
+    reasons.add("missing_rate");
+    omitted.add(row.id);
+    if (row.splits?.length) unavailable.add(row.id);
+  }
+  function add(row: SankeyRow, value: number, ids: string[], refund = false, fee = false) {
+    for (const share of breakdown(row, value, unavailable)) {
+      const item = allocation(row, share.part, share.value, ids, refund, fee);
+      if (item) allocations.push(item);
+    }
+  }
+  for (const { out, incoming, transfer } of pairs) {
+    if (!inPeriod(out.effectiveDate)) continue;
+    if (out.currency !== incoming.currency) {
+      if (transfer.fxSpreadCurrency !== baseCurrency.code || transfer.fxSpreadMinor === null)
+        spread = null;
+      else if (spread !== null)
+        spread += BigInt(assertSafeInteger(transfer.fxSpreadMinor, "fxSpreadMinor"));
+    }
+    if (transfer.kind === "cc_payment" || classOf(out) === classOf(incoming)) continue;
+    for (const leg of [out, incoming]) {
+      if (!classOf(leg)) continue;
+      if (leg.snapshot.baseCurrency !== baseCurrency.code) {
+        missing(leg);
+        continue;
+      }
+      counted.add(leg.id);
+      const entry = allocationClass(leg, leg.snapshot.baseAmountMinor, [out.id, incoming.id]);
+      if (entry) allocations.push(entry);
+      if (classOf(leg) === "debt") trackedLoans.add(leg.accountId);
+    }
+  }
+  for (const row of rows.values()) {
+    if (
+      !inPeriod(row.effectiveDate) ||
+      hidden(row) ||
+      legs.has(row.id) ||
+      row.flowType === "transfer"
+    )
+      continue;
+    if (basis === "cash" && isCardSpend(row)) continue;
+    if (row.snapshot.baseCurrency !== baseCurrency.code) {
+      missing(row);
+      continue;
+    }
+    const value = row.snapshot.baseAmountMinor;
+    const refund = row.kind === "refund" || row.flowType === "refund";
+    if (refund && row.purchaseId) {
+      const purchase = rows.get(row.purchaseId);
+      if (
+        !purchase ||
+        hidden(purchase) ||
+        legs.has(purchase.id) ||
+        purchase.snapshot.baseCurrency !== baseCurrency.code
+      ) {
+        missing(row);
+        continue;
+      }
+      const converted = snapshotAtPurchaseRate({
+        amountMinor: row.amountMinor,
+        currency: { code: row.currency, exponent: row.exponent },
+        base: baseCurrency,
+        purchase: { ...purchase.snapshot, currency: purchase.currency },
+      }).baseAmountMinor;
+      if (converted === null) {
+        missing(row);
+        continue;
+      }
+      refundFxDelta += BigInt(value) - BigInt(converted);
+      add(purchase, converted, [purchase.id, row.id], true);
+    } else {
+      const interest =
+        row.kind === "loan_interest" ||
+        (row.flowType === "fees_interest" && classOf(row) === "debt" && !fees.has(row.id));
+      if (interest && trackedLoans.has(row.accountId)) {
+        const adjustment = allocationClass(row, value, [row.id]);
+        if (adjustment) allocations.push(adjustment);
+      }
+      add(row, value, [row.id], refund, fees.has(row.id) || interest);
+    }
+    counted.add(row.id);
+  }
+  if (basis === "cash") {
+    const { shares, gaps } = cashShares(query, rows, legs, pairs);
+    for (const id of gaps) {
+      reasons.add("statement_gap");
+      omitted.add(id);
+    }
+    for (const { row, paymentId, value } of shares) {
+      if (value === null) missing(row);
+      else {
+        counted.add(row.id);
+        add(row, value, [row.id, paymentId], false, fees.has(row.id));
+      }
+    }
+  }
+  if (unavailable.size) reasons.add("split_unavailable");
+  const status =
+    omitted.size && !counted.size ? "not_available" : reasons.size ? "partial" : "complete";
+  const coverage = {
+    status,
+    reasons: [...reasons].sort(),
+    countedRows: counted.size,
+    omittedRows: omitted.size,
+    completeFrom,
+    accounts,
+    coveredAccounts,
+    unavailableSplitIds: [...unavailable].sort(),
+  } satisfies SankeyReport["coverage"];
+  const graph = balancePeriod(allocations, refundFxDelta, query.topMerchantsPerCategory);
+  if (!validGraph(graph) || graph.summary.sourcesMinor !== graph.summary.sinksMinor)
+    throw new RangeError("unbalanced allocation");
+  return {
+    ...graph,
+    period,
+    basis,
+    baseCurrency,
+    coverage,
+    ...(baseCurrencyRun
+      ? {
+          currencySwitch: {
+            status: baseCurrencyRun.status === "running" ? "updating" : "failed",
+            to: baseCurrencyRun.to,
+          },
+        }
+      : {}),
+    summary: status === "not_available" ? null : graph.summary,
+    impliedFxCostMinor: spread === null || status === "not_available" ? null : safe(spread),
+  };
+}
+
+export function toSankeyProps(
+  { nodes, links, period, basis, coverage }: SankeyReport,
+  { mask }: { mask: boolean },
+): SankeyProps {
+  return { nodes, links, period, basis, mask, partial: coverage.status !== "complete" };
+}
