@@ -1,6 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { merchants } from "@sumdoor/db/schema";
 import { MERCHANT_ALIAS_KINDS } from "@sumdoor/db/vocabularies";
+import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import {
   globalPattern,
   LOGO_BASE64_MAX,
@@ -20,7 +21,9 @@ import type { DomainEvent, SpaceEvents } from "../emission";
 import { type Governance, merchantStorage, preferenceSpaces } from "../enrichment/read-contracts";
 import { merchantSpaces } from "../ledger/read-contracts";
 import { auditedWrite, type SuperAdminContext } from "./audit";
-import { privateCount, t } from "./merchant-review";
+import { privateCount } from "./merchant-review";
+
+const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
 
 type Context = SuperAdminContext & {
   confirmation: Confirmation;
@@ -46,6 +49,7 @@ export const APPROVE = REJECT.extend({
 
 const target = z.strictObject({ merchantId: z.guid() });
 const rightsUrl = z.url({ protocol: /^https$/ }).refine((value) => {
+  if (!URL.canParse(value)) return false;
   const url = new URL(value);
   return !url.username && !url.password;
 });
@@ -106,7 +110,9 @@ function refresh(ctx: Context, source: { merchantId: string } | { submissionId: 
 
 export async function approve(ctx: Context, input: z.output<typeof APPROVE>, helpers: Governance) {
   const { canonicalName, aliasKind, pattern, submissionId } = input;
-  ctx.confirmation.confirm(t("governance.approvalEffect"));
+  ctx.confirmation.confirm(
+    t("governance.approvalEffect", { notice: t("governance.approvedNotice") }),
+  );
   const proposal = await helpers.openSubmission(ctx.db, submissionId);
   const merchantId = proposal.merchantId ?? crypto.randomUUID();
   const current = proposal.merchantId ? await approved(ctx.db, merchantId) : null;
@@ -165,7 +171,9 @@ export async function reject(
   { submissionId }: z.output<typeof REJECT>,
   helpers: Governance,
 ) {
-  ctx.confirmation.confirm(t("governance.rejectionEffect"));
+  ctx.confirmation.confirm(
+    t("governance.rejectionEffect", { notice: t("governance.rejectedNotice") }),
+  );
   const { spaceId } = await helpers.openSubmission(ctx.db, submissionId);
   const status = "rejected" as const;
   await auditedWrite(
@@ -263,9 +271,9 @@ export async function retire(
   const spaces = await affected(ctx.db, merchantId);
   const erase = reason === "erasure";
   ctx.confirmation.confirm(
-    t(erase ? "governance.erasureEffect" : "governance.retireEffect", {
-      count: privateCount(spaces.size),
-    }),
+    erase
+      ? t("governance.erasureEffect", { count: privateCount(spaces.size) })
+      : t("governance.retireEffect", { count: privateCount(spaces.size) }),
   );
   const status = "retired" as const;
   await auditedWrite(
@@ -321,7 +329,7 @@ export async function takedown(
   const row = await approved(ctx.db, merchantId);
   const count = privateCount((await affected(ctx.db, merchantId)).size);
   ctx.confirmation.confirm(
-    t(lifted ? "governance.liftEffect" : "governance.removeEffect", { count }),
+    lifted ? t("governance.liftEffect", { count }) : t("governance.removeEffect", { count }),
   );
   if (row.takedown !== lifted) throw doorError({ code: "CONFLICT", reason: "takedown_unchanged" });
   await auditedWrite(
@@ -343,9 +351,14 @@ export async function takedown(
     () => [],
   );
   ctx.afterServiceCommit(async (db) => {
-    const current = await approved(db, merchantId);
-    if (current.takedown === lifted) return;
-    if (!lifted && row.logoPath) await removePublic(helpers.publicLogoPath(merchantId));
+    const [current] = await db
+      .select()
+      .from(merchants)
+      .where(eq(merchants.id, merchantId))
+      .for("update");
+    if (!lifted && row.logoPath && !current?.logoPath)
+      await removePublic(helpers.publicLogoPath(merchantId));
+    if (current?.status !== "approved" || current.takedown === lifted) return;
     for (const spaceId of await affected(db, merchantId)) {
       await db.execute(
         sql`select private.broadcast_merchant_takedown(${spaceId},${merchantId},${lifted})`,

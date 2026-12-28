@@ -35,7 +35,7 @@ function filter(source: Decision) {
     case "rejected":
       return {
         displayName: source.proposedName,
-        ...(source.transactionId ? { transactionId: source.transactionId } : {}),
+        transactionId: source.transactionId,
       };
     default:
       return source satisfies never;

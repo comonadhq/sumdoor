@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import type { ProposalsForReview } from "../enrichment/read-contracts";
 
-export const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
+const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
 export const REVIEW = z.strictObject({
   view: z.enum(["submissions", "directory", "audit", "access"]).default("submissions"),
 });

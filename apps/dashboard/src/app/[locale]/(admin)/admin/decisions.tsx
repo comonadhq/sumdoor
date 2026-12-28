@@ -96,8 +96,6 @@ function useDecision() {
   return { run, busy, dialog };
 }
 
-const kinds = ["normalized", "exact", "prefix", "regex", "provider_entity"] as const;
-
 export function ProposalForm({ proposal }: { proposal: Proposal }) {
   const t = useTranslations("ui.governance");
   const id = useId();
@@ -134,7 +132,13 @@ export function ProposalForm({ proposal }: { proposal: Proposal }) {
         label={t("kind")}
         value={aliasKind}
         onChange={setKind}
-        items={kinds.map((value) => ({ value, label: t(`kinds.${value}`) }))}
+        items={[
+          { value: "normalized", label: t("kinds.normalized") },
+          { value: "exact", label: t("kinds.exact") },
+          { value: "prefix", label: t("kinds.prefix") },
+          { value: "regex", label: t("kinds.regex") },
+          { value: "provider_entity", label: t("kinds.providerEntity") },
+        ]}
       />
       <Field id={id + "-pattern"} label={t("alias")}>
         <Input
@@ -277,7 +281,7 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
             })
           }
         >
-          {t(lifted ? "actions.lift" : "actions.takedown")}
+          {lifted ? t("actions.lift") : t("actions.takedown")}
         </Button>
         <SelectField
           id={id + "-reason"}

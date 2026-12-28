@@ -30,7 +30,13 @@ const statusColours = {
 } as const;
 function Status({ status }: { status: Queue["directory"][number]["status"] }) {
   const t = useTranslations("ui.governance");
-  return <StatusChip variant={statusColours[status]} word={t(`status.${status}`)} size="sm" />;
+  const words = {
+    approved: t("status.approved"),
+    pending: t("status.pending"),
+    rejected: t("status.rejected"),
+    retired: t("status.retired"),
+  };
+  return <StatusChip variant={statusColours[status]} word={words[status]} size="sm" />;
 }
 
 function Directory({ rows }: { rows: Queue["directory"] }) {
@@ -63,7 +69,7 @@ function Directory({ rows }: { rows: Queue["directory"] }) {
                   aria-expanded={open}
                   onClick={() => setSelected(open ? null : m.id)}
                 >
-                  {t(open ? "close" : "manage")}
+                  {open ? t("close") : t("manage")}
                 </Button>
               ) : null}
             </div>
@@ -100,7 +106,9 @@ function Submissions({ groups }: { groups: Queue["groups"] }) {
                   <div className="space-y-3 rounded-md border border-border bg-background p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <StatusChip variant="warning" word={t("untrusted")} />
-                      <span className="text-xs text-muted-foreground">{t(p.kind)}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {p.kind === "new" ? t("new") : t("correction")}
+                      </span>
                     </div>
                     <h3 className="text-lg font-semibold wrap-anywhere">
                       <bdi>{p.submitted.proposedName}</bdi>
@@ -156,6 +164,14 @@ const actions = {
 function Audit({ rows }: { rows: Queue["audit"] }) {
   const t = useTranslations("ui.governance");
   const format = useFormatter();
+  const words = {
+    approve: t("decisions.approve"),
+    reject: t("decisions.reject"),
+    retire: t("decisions.retire"),
+    update: t("decisions.update"),
+    takedown: t("decisions.takedown"),
+    lift: t("decisions.lift"),
+  };
   return (
     <div className="overflow-hidden rounded-md border border-border bg-card">
       <div className="hidden grid-cols-[1fr_1.5fr_2fr] gap-4 border-b border-border bg-muted px-5 py-3 text-xs font-medium md:grid">
@@ -180,7 +196,7 @@ function Audit({ rows }: { rows: Queue["audit"] }) {
                         ? "warning"
                         : "info"
                   }
-                  word={t(`decisions.${action}`)}
+                  word={words[action]}
                 />
               </div>
               <time
@@ -244,7 +260,13 @@ export function Review({ view }: { view: View }) {
     trpc.merchants.reviewQueue.queryOptions({ view }, { retry: false }),
   );
   const [query, setQuery] = useQueryState("q", governanceSearch);
-  const search = t(view === "audit" ? "searchAudit" : "search");
+  const search = view === "audit" ? t("searchAudit") : t("search");
+  const titles = { directory: t("directory"), submissions: t("submissions"), audit: t("audit") };
+  const info = {
+    directory: t("directoryInfo"),
+    submissions: t("submissionsInfo"),
+    audit: t("auditInfo"),
+  };
   return (
     <>
       <nav aria-label={t("title")} className="flex gap-1 border-b border-border py-3">
@@ -262,14 +284,14 @@ export function Review({ view }: { view: View }) {
             )}
           >
             <Icon aria-hidden="true" className="hidden md:block" size="row" />
-            {t(key)}
+            {titles[key]}
           </Link>
         ))}
       </nav>
       <div className="flex flex-col gap-4 py-6 md:flex-row md:items-end md:justify-between md:py-8">
         <div className="max-w-lg space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{t(view)}</h1>
-          <p className="text-muted-foreground">{t(`${view}Info`)}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{titles[view]}</h1>
+          <p className="text-muted-foreground">{info[view]}</p>
         </div>
         <div className="relative shrink-0 md:w-72">
           <SearchIcon
@@ -288,7 +310,7 @@ export function Review({ view }: { view: View }) {
         </div>
       </div>
       {isError ? (
-        <p role="alert">{t("failed")}</p>
+        <p role="alert">{t("readFailed")}</p>
       ) : data ? (
         <Records view={view} data={data} query={query} />
       ) : (

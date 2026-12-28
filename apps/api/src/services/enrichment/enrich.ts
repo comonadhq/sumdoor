@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { deriveFlowType } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
 import type { ExtractionProvider } from "@sumdoor/llm";
@@ -158,10 +160,14 @@ export async function commitPage(
     countryCode: row.countryCode,
   }));
   const transactionIds = resolved.map((r) => r.id);
+  const pageKey =
+    transactionIds.length > ENRICHMENT_BATCH_SIZE
+      ? [createHash("sha256").update(JSON.stringify(transactionIds)).digest("hex")]
+      : transactionIds;
   record(spaceId, [
     {
       event: "transaction.enriched",
-      keyParts: [...keyParts, ...transactionIds],
+      keyParts: [...keyParts, ...pageKey],
       payload: {
         transactionIds,
         resolved,
