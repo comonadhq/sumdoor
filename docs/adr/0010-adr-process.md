@@ -687,6 +687,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares the result for the same input. The function defines no custom composition, functor or monad.
 > The same file supplies the typed witness for both forms of the Space key.
 
+> **B18/S2 Merchant resolution (#431), 2026-12-28**
+> In `packages/merchants/src/resolve.ts`, `resolveMerchant` maps a Transaction and candidates to a match or a descriptor.
+> Equality compares all result fields. The function defines no custom composition, functor or monad.
+> The typed witness in `packages/merchants/src/__tests__/resolve.test.ts` reverses the candidate order.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1148,6 +1153,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `globalWriteProblem` implements `Decide`. The model also maps `approvedMerchantsByIds` to `Read` and `renderDerived` to `Render`.
 > `formal/b18-s1-merchant-schema/MerchantOwnership.tla` and `formal/b18-s1-merchant-schema/MerchantOwnership.cfg` cover `GlobalProtected`, `SpaceAllowed`, `ApprovedOnly` and `ArrayNote`.
 > `formal/b18-s1-merchant-schema/spec-drift.json` links the controls. The negative control accepts `space_id: null` and violates `GlobalProtected`.
+
+> **B18/S2 Merchant resolution (#431), 2026-12-28**
+> `Filter` represents `eligibleAlias` and the import rule in `checkPurePackageHasNoIo`. `Select` represents `resolveMerchant`.
+> `formal/b18-s2-merchants-resolution/MerchantResolution.tla` and `formal/b18-s2-merchants-resolution/MerchantResolution.cfg` cover `Pure`, `ApprovedOnly`, `SpaceOnly`, `Ordered`, `OwnFirst` and `Unresolved`.
+> `formal/b18-s2-merchants-resolution/spec-drift.json` links the tests. The mutation admits a foreign Space and violates `SpaceOnly`.
 
 #### Verification
 

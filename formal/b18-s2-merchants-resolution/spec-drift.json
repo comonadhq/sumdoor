@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b18-s2-merchants-resolution/contract.md"
+  ],
+  "tests": [
+    "tooling/boundaries.test.ts",
+    "packages/merchants/src/__tests__/normalise.test.ts",
+    "packages/merchants/src/__tests__/resolve.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B18-PURE",
+      "controls": [
+        "B18-PURE"
+      ]
+    },
+    {
+      "criterion": "B18-NAMES",
+      "controls": [
+        "B18-NAMES"
+      ]
+    },
+    {
+      "criterion": "B18-FILTER",
+      "controls": [
+        "B18-FILTER",
+        "B18-REGEX"
+      ]
+    },
+    {
+      "criterion": "B18-ORDER",
+      "controls": [
+        "B18-ORDER",
+        "B18-SPACE"
+      ]
+    },
+    {
+      "criterion": "B18-FALLBACK",
+      "controls": [
+        "B18-TRIGRAM"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B08-S2-KIND-CONTRACTS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B18-OWNERSHIP",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-ADMIT",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-ASSIGNMENTS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-CONTRACTS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-DEFAULTS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-FIXTURES",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-LOADERS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-NAMESPACES",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-OWNERS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-PATHS",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-QUERIES",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-SCOPES",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "S551-TABLES",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "This control checks an existing rule outside the Merchant package."
+    }
+  ]
+}

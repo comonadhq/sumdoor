@@ -1,258 +1,156 @@
 {
   "version": 1,
-  "change": "B18/S1 Merchant ownership (#430)",
-  "base": "81db0c26fff105ee525caeebce3defddae57b365",
+  "change": "B18/S2 Merchant resolution (#431)",
+  "base": "0f9e2033c0d10bd7dcf99068bf4fdc71dd6bc089",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "apps/api/src/services/platform/__tests__/read-contracts.test.ts",
-      "obligation": "B18-APPROVAL",
-      "modelRefs": ["ApprovedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/platform/read-contracts.ts",
-      "obligation": "B18-APPROVAL",
-      "modelRefs": ["ApprovedOnly"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "bun.lock",
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
       "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
       "path": "docs/product/blocks/B18.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s1-merchant-schema.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     },
     {
-      "path": "formal/b18-s1-merchant-schema/MerchantOwnership.cfg",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "docs/product/pending/alex-b18-s2-merchants-resolution.md",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "formal/b18-s1-merchant-schema/MerchantOwnership.tla",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "formal/b18-s2-merchants-resolution/MerchantResolution.cfg",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "formal/b18-s1-merchant-schema/contract.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "formal/b18-s1-merchant-schema/spec-drift.json",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "formal/b18-s2-merchants-resolution/contract.md",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "packages/db/src/queries/transactions.insert.test.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "path": "formal/b18-s2-merchants-resolution/spec-drift.json",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "packages/db/src/schema/categories.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
+      "path": "packages/merchants/goldens/descriptors.csv",
+      "obligation": "B18-NAMES",
+      "modelRefs": ["Unresolved"]
     },
     {
-      "path": "packages/db/src/schema/exports.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
+      "path": "packages/merchants/goldens/descriptors.csv.d.ts",
+      "obligation": "B18-NAMES",
+      "modelRefs": ["Unresolved"]
     },
     {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "path": "packages/merchants/goldens/resolutions.ts",
+      "obligation": "B18-FALLBACK",
+      "modelRefs": ["Unresolved"]
     },
     {
-      "path": "packages/db/src/schema/merchant_aliases.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "path": "packages/merchants/package.json",
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     },
     {
-      "path": "packages/db/src/schema/merchant_submissions.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "path": "packages/merchants/src/__tests__/normalise.test.ts",
+      "obligation": "B18-NAMES",
+      "modelRefs": ["Unresolved"]
     },
     {
-      "path": "packages/db/src/schema/merchants.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "packages/merchants/src/__tests__/resolve.test.ts",
+      "obligation": "B18-FILTER",
+      "modelRefs": ["ApprovedOnly", "SpaceOnly"]
     },
     {
-      "path": "packages/db/src/schema/private.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
+      "path": "packages/merchants/src/index.ts",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "packages/db/src/schema/space_merchant_overrides.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "path": "packages/merchants/src/normalise.ts",
+      "obligation": "B18-NAMES",
+      "modelRefs": ["Unresolved"]
     },
     {
-      "path": "packages/db/src/schema/spaces.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
+      "path": "packages/merchants/src/regex.ts",
+      "obligation": "B18-FILTER",
+      "modelRefs": ["ApprovedOnly", "SpaceOnly"]
     },
     {
-      "path": "packages/db/src/schema/transactions.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "packages/merchants/src/resolve.ts",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228113000_transactions_merchants.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228113100_merchants.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228113200_merchant_aliases.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228113300_merchant_submissions.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228113400_space_merchant_overrides.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/17_transactions_merchants.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/35_merchants.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/36_merchant_aliases.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/37_merchant_submissions.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/38_space_merchant_overrides.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/c.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/merchants.test.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/retention.test.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/transactions.test.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "path": "packages/merchants/tsconfig.json",
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "tooling/stack/derive-schema.test.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
-    },
-    {
-      "path": "tooling/stack/derive-schema.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     }
   ],
   "domain": {
     "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/boundaries.test.ts",
-      "symbol": "globalWriteProblem"
+      "path": "packages/merchants/src/resolve.ts",
+      "symbol": "resolveMerchant"
     },
-    "terms": ["Merchant", "Merchant alias", "Merchant submission"],
+    "terms": ["Merchant", "Merchant alias", "Resolution chain"],
     "invariants": [
       {
-        "name": "GlobalProtected",
-        "modelRef": "GlobalProtected"
-      },
-      {
-        "name": "SpaceAllowed",
-        "modelRef": "SpaceAllowed"
+        "name": "Pure",
+        "modelRef": "Pure"
       },
       {
         "name": "ApprovedOnly",
         "modelRef": "ApprovedOnly"
       },
       {
-        "name": "ArrayNote",
-        "modelRef": "ArrayNote"
+        "name": "SpaceOnly",
+        "modelRef": "SpaceOnly"
+      },
+      {
+        "name": "Ordered",
+        "modelRef": "Ordered"
+      },
+      {
+        "name": "OwnFirst",
+        "modelRef": "OwnFirst"
+      },
+      {
+        "name": "Unresolved",
+        "modelRef": "Unresolved"
       }
     ],
     "adrs": [
@@ -262,8 +160,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b18-s1-merchant-schema/spec-drift.json",
-      "criteria": ["B18-OWNERSHIP", "B18-APPROVAL", "B18-ARRAYS", "B18-INTEGRITY"]
+      "matrix": "formal/b18-s2-merchants-resolution/spec-drift.json",
+      "criteria": ["B18-PURE", "B18-NAMES", "B18-ORDER", "B18-FILTER", "B18-FALLBACK"]
     }
   },
   "category": {
@@ -272,149 +170,148 @@
     },
     "objects": [
       {
-        "name": "TableAndStatement",
+        "name": "MerchantInputAndCandidates",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "globalWriteProblem"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "resolveMerchant"
         }
       },
       {
-        "name": "RefusalOrNull",
+        "name": "MerchantResolution",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "globalWriteProblem"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "resolveMerchant"
         }
       }
     ],
     "arrows": [
       {
-        "name": "globalWriteProblem",
-        "from": "TableAndStatement",
-        "to": "RefusalOrNull",
+        "name": "resolveMerchant",
+        "from": "MerchantInputAndCandidates",
+        "to": "MerchantResolution",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "globalWriteProblem"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "resolveMerchant"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same table and statement give the same reason or null.",
+    "equality": "Equal inputs and candidate sets give the same evidence, even if the candidate order changes.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/boundaries.test.ts"
+    "typedWitness": "packages/merchants/src/__tests__/resolve.test.ts"
   },
   "abstraction": {
-    "hides": "The gate classifies writes by table and Space key before a service reaches the database.",
+    "hides": "The resolver filters candidates and applies the ordered rules before it returns evidence.",
     "callersKnow": [
-      "Platform owns the directory and global alias writes.",
-      "Space services must supply a Space key for a private alias.",
-      "Platform reads expose only requested Merchants with approval."
+      "The caller supplies the Merchant pool and trigram scores.",
+      "A protected assignment stops the search.",
+      "An unresolved result includes a descriptor and no Merchant ID."
     ],
-    "deletionTest": "Without the guard a Space service could request a global alias write with a null Space key.",
+    "deletionTest": "Without this function each caller would have to rank aliases and prevent foreign matches.",
     "alternatives": [
       {
-        "name": "Treat every alias as global",
-        "rejectedBecause": "This would reject an explicit Space alias write."
+        "name": "Rank all matches by weight",
+        "rejectedBecause": "A global prefix could replace a private exact match."
       },
       {
-        "name": "Test only for the presence of the key",
-        "rejectedBecause": "A null value names a global alias."
+        "name": "Use the first trigram candidate",
+        "rejectedBecause": "The result would depend on input order and could hide an ambiguous score."
       }
     ],
     "relation": [
       {
         "concrete": {
           "path": "tooling/boundaries.test.ts",
-          "symbol": "globalWriteProblem"
+          "symbol": "checkPurePackageHasNoIo"
         },
-        "modelAction": "Decide"
+        "modelAction": "Filter"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/platform/read-contracts.ts",
-          "symbol": "approvedMerchantsByIds"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "eligibleAlias"
         },
-        "modelAction": "Read"
+        "modelAction": "Filter"
       },
       {
         "concrete": {
-          "path": "tooling/stack/derive-schema.ts",
-          "symbol": "renderDerived"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "resolveMerchant"
         },
-        "modelAction": "Render"
+        "modelAction": "Select"
       }
     ],
     "omitted": [
-      "The model starts after the gate identifies a writer outside Platform. Tests cover job paths and syntax.",
-      "Database tests cover role grants, row policies, constraints, merge targets and erasure.",
-      "Generator tests compare the two header lines and the text of the array warning."
+      "The model starts with matched candidates. Tests cover string handling, pattern safety and exact confidence.",
+      "Tests cover locks, weight, prefix length, alias ID and repeated Merchant IDs."
     ]
   },
   "model": {
-    "module": "formal/b18-s1-merchant-schema/MerchantOwnership.tla",
-    "config": "formal/b18-s1-merchant-schema/MerchantOwnership.cfg",
+    "module": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
+    "config": "formal/b18-s2-merchants-resolution/MerchantResolution.cfg",
     "dependencies": [],
     "bounds": [
-      "Two tables, five Space key forms, four directory states, a request flag and an array flag."
+      "Zero, one or two candidates over seven sources, with one flag for a database import."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"],
+    "invariants": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b18-s1-merchant-schema/MerchantOwnership.tla",
-    "action": "Decide",
-    "original": "  /\\ allowed' = (target = \"alias\" /\\ scope = \"own\")",
-    "replacement": "  /\\ allowed' = (target = \"alias\" /\\ scope \\in {\"own\", \"snakeNull\"})",
-    "defect": "A Space service can write a global alias with a null space_id.",
+    "file": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
+    "action": "Filter",
+    "original": "                   (c.scope = \"global\" \\/ (c.scope = \"own\" /\\ c.tier # Regex))}",
+    "replacement": "                   (c.scope = \"global\" \\/ (c.scope \\in {\"own\", \"foreign\"} /\\ c.tier # Regex))}",
+    "defect": "A foreign Space alias can enter the ranked pool.",
     "expect": {
       "kind": "invariant",
-      "name": "GlobalProtected"
+      "name": "SpaceOnly"
     }
   },
   "limits": [
-    "The model classifies representative inputs. It does not parse source text or evaluate SQL.",
-    "The model treats the array note as one value and leaves the exact words to the generator tests."
+    "Each candidate represents a match after text comparison. The model combines country, MCC and sign conflicts into one mismatch.",
+    "The model represents a private alias without a Provider as a distinct scope. The import flag represents an already parsed import."
   ]
 }
