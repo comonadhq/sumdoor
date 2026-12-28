@@ -1,6 +1,9 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
+import { join } from "node:path";
 
-import { csvBatch } from "@sumdoor/db/queries/imports";
+import { csvBatch, listTransactionPresets } from "@sumdoor/db/queries/imports";
+import { transactions } from "@sumdoor/db/schema";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -10,8 +13,9 @@ import {
   type Person,
   refusalOf,
 } from "../../../__tests__/four-doors";
-import { openDatabase } from "../../../__tests__/harness";
-import { CREATED, fileHash, IMPORT_UNDONE } from "../import-contract";
+import { openDatabase, withPinnedDay } from "../../../__tests__/harness";
+import { INLINE_BODIES } from "../../jobs/inline-bodies";
+import { CREATED, fileHash, IMPORT_ROW, IMPORT_UNDONE, PROPOSAL } from "../import-contract";
 import { removeImports } from "../import-storage";
 import { openRecomputeStores } from "./recompute-commits";
 import { mintAccount } from "./snapshot-fixture";
@@ -146,3 +150,102 @@ test("the same file is refused until imports.undo releases its hash for this Acc
     { id: expect.any(String), batch: second, removed: false },
   ]);
 });
+
+const goldens = join(import.meta.dir, "../../../../../../packages/import/goldens");
+const skippedByPreset = {
+  "amex-uk": 0,
+  barclays: 0,
+  chase: 0,
+  monzo: 0,
+  n26: 0,
+  revolut: 2,
+  starling: 0,
+  wise: 0,
+};
+
+function checkFixtures(presets: readonly { slug: string }[]) {
+  for (const { slug } of presets) {
+    if (!Object.hasOwn(skippedByPreset, slug)) throw Error("Missing round-trip fixture: " + slug);
+  }
+}
+
+test("[control:B11-FIXTURES] a transactions preset without a round-trip fixture fails coverage", async () => {
+  const presets = await listTransactionPresets(stores.owner);
+  checkFixtures(presets);
+  expect(() => checkFixtures([...presets, { slug: "uncovered" }])).toThrow(
+    "Missing round-trip fixture: uncovered",
+  );
+});
+
+async function loadedRows(id: string) {
+  return stores.owner
+    .select({
+      bookedDate: transactions.bookedDate,
+      description: transactions.rawDescription,
+      counterparty: transactions.counterpartyName,
+      amountMinor: transactions.amountMinor,
+      currency: transactions.currency,
+      originalAmountMinor: transactions.originalAmountMinor,
+      originalCurrency: transactions.originalCurrency,
+    })
+    .from(transactions)
+    .where(eq(transactions.importBatchId, id));
+}
+
+function ordered(rows: Awaited<ReturnType<typeof loadedRows>>) {
+  return [...rows].sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+}
+
+async function roundTrip(slug: string, skipped: number) {
+  const file = Buffer.from(await Bun.file(join(goldens, slug + ".csv")).bytes()).toString("base64");
+  const golden = IMPORT_ROW.array().parse(
+    await Bun.file(join(goldens, slug + ".rows.json")).json(),
+  );
+  const proposal = PROPOSAL.parse(dataOf(await call("imports.proposeMapping", { file })));
+  if (proposal.state !== "ready" || !proposal.data.mapping) throw Error("Missing preset " + slug);
+  expect(proposal.data.source).toBe(slug);
+  const targets = [];
+  for (const currency of new Set(golden.map((row) => row.currency))) {
+    targets.push({ currency, accountId: await mintAccount(stores.owner, owner.spaceId, currency) });
+  }
+  const input = { file, mapping: proposal.data.mapping, targets };
+  const { batches } = CREATED.parse(dataOf(await call("imports.create", input)));
+  expect(batches.map(({ currency, accountId }) => ({ currency, accountId }))).toEqual(targets);
+  for (const { id, currency, accountId } of batches) {
+    const expected = golden
+      .filter((row) => row.currency === currency)
+      .map(({ line: _line, ...row }) => ({
+        ...row,
+        originalAmountMinor: row.originalAmountMinor ?? null,
+        originalCurrency: row.originalCurrency ?? null,
+      }));
+    const enrich = spyOn(INLINE_BODIES["ledger.enrich"], "run").mockResolvedValue(undefined);
+    const job = spyOn(INLINE_BODIES["ledger.import_csv"], "run");
+    try {
+      expect(dataOf(await call("imports.confirm", { id }))).toEqual({ id });
+      expect(job).toHaveBeenCalledTimes(1);
+      expect(await job.mock.results[0]?.value).toEqual({
+        imported: expected.length,
+        skipped: skipped + golden.length - expected.length,
+        invalid: 0,
+      });
+    } finally {
+      job.mockRestore();
+      enrich.mockRestore();
+    }
+    expect(await csvBatch(stores.owner, id)).toMatchObject({
+      accountId,
+      status: "completed",
+      rowCount: expected.length,
+      invalidRows: [],
+      mapping: { preset: slug },
+    });
+    expect(ordered(await loadedRows(id))).toEqual(ordered(expected));
+  }
+}
+
+for (const [slug, skipped] of Object.entries(skippedByPreset)) {
+  test(`imports.confirm loads the ${slug} CSV into its golden Transactions`, async () => {
+    await withPinnedDay("2026-12-28", () => roundTrip(slug, skipped));
+  }, 30000);
+}
