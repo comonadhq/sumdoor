@@ -168,9 +168,9 @@ export const NOTIFICATION_DEFINITIONS = notificationMatrix([
     digestSlot: null,
     entityScope: "merchants.read",
     copyKey: {
-      title: "ui.governance.decisions.approve",
-      body: "ui.governance.approvedNotice",
-      action: "ui.governance.manage",
+      title: "ui.merchants.notice.approved.title",
+      body: "ui.merchants.notice.approved.body",
+      action: "ui.merchants.notice.approved.action",
     },
   },
   {
@@ -185,9 +185,9 @@ export const NOTIFICATION_DEFINITIONS = notificationMatrix([
     digestSlot: null,
     entityScope: "merchants.read",
     copyKey: {
-      title: "ui.governance.decisions.reject",
-      body: "ui.governance.rejectedNotice",
-      action: "ui.governance.manage",
+      title: "ui.merchants.notice.rejected.title",
+      body: "ui.merchants.notice.rejected.body",
+      action: "ui.merchants.notice.rejected.action",
     },
   },
 ]);

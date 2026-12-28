@@ -35,3 +35,14 @@ test("email locks belong to security and legal notices, which cannot lose their 
   expect(() => notificationMatrix([{ ...legal, push: "on" }])).toThrow();
   expect(notificationMatrix([legal]).size).toBe(1);
 });
+
+test("Merchant decisions use dedicated notices for the submitter", () => {
+  for (const decision of ["approved", "rejected"] as const) {
+    const prefix = `ui.merchants.notice.${decision}` as const;
+    expect(requireDefinition(`merchant_${decision}`).copyKey).toEqual({
+      title: `${prefix}.title`,
+      body: `${prefix}.body`,
+      action: `${prefix}.action`,
+    });
+  }
+});

@@ -10,7 +10,6 @@
     },
     "alias": "Alias pattern",
     "approvalEffect": "Publish this name and alias. The person who submitted the proposal will see “{notice}”",
-    "approvedNotice": "Sumdoor approved your Merchant proposal.",
     "audit": "Audit log",
     "auditInfo": "Only Platform Admins with permission to review Merchants can see these records.",
     "brandKit": "Permitted brand kit",
@@ -59,7 +58,6 @@
     "none": "No matches in the directory.",
     "readFailed": "We couldn’t load these records. Try again.",
     "reason": "Reason for retirement",
-    "rejectedNotice": "Sumdoor declined your Merchant proposal.",
     "rejectionEffect": "Decline this proposal. The person who submitted it will see “{notice}”",
     "removeEffect": "Hide every logo for this Merchant in {count} Spaces and delete the public image.",
     "removed": "Removed merchant",
@@ -120,6 +118,18 @@
     "matches": "Possible matches in the directory",
     "missing": "This payment has no bank description.",
     "niceName": "Nice name",
+    "notice": {
+      "approved": {
+        "action": "View transactions",
+        "body": "Sumdoor approved your Merchant proposal.",
+        "title": "Merchant proposal approved"
+      },
+      "rejected": {
+        "action": "View transactions",
+        "body": "Sumdoor declined your Merchant proposal.",
+        "title": "Merchant proposal declined"
+      }
+    },
     "openSubmissions": "You have {count} open submissions, so try again on {date} or when a reviewer decides one.",
     "pickerInfo": "Choose a match to remember it for future payments in your Space.",
     "privateInfo": "Only you can see this name and logo in your Space.",

@@ -125,7 +125,7 @@ function refresh(ctx: Context, source: { merchantId: string } | { submissionId: 
 export async function approve(ctx: Context, input: z.output<typeof APPROVE>, helpers: Governance) {
   const { canonicalName, aliasKind, pattern, submissionId } = input;
   ctx.confirmation.confirm(
-    t("governance.approvalEffect", { notice: t("governance.approvedNotice") }),
+    t("governance.approvalEffect", { notice: t("merchants.notice.approved.body") }),
   );
   const proposal = await helpers.openSubmission(ctx.db, submissionId);
   const merchantId = proposal.merchantId ?? crypto.randomUUID();
@@ -184,7 +184,7 @@ export async function reject(
   helpers: Governance,
 ) {
   ctx.confirmation.confirm(
-    t("governance.rejectionEffect", { notice: t("governance.rejectedNotice") }),
+    t("governance.rejectionEffect", { notice: t("merchants.notice.rejected.body") }),
   );
   const { spaceId } = await helpers.openSubmission(ctx.db, submissionId);
   const status = "rejected" as const;
