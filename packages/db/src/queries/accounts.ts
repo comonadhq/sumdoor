@@ -17,7 +17,7 @@ import {
 } from "../vocabularies";
 import type { Db } from "./db";
 import type { DomainEvent, JsonObject, JsonValue } from "./events";
-import { visibleTransactionsWhere } from "./transactions";
+import { normalizeSearchQuery, visibleTransactionsWhere } from "./transactions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -215,8 +215,9 @@ const accountOrder = () => [sql`lower(${accounts.name}) asc`, asc(accounts.id)];
 
 export async function searchAccounts(db: Db, spaceId: string, query: string, limit: number) {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const needle = sql`lower(util.immutable_unaccent(${normalizeSearchQuery(query)}))`;
   const contains = (name: typeof accounts.name | typeof wallets.name) =>
-    sql`strpos(lower(util.immutable_unaccent(${name})), lower(util.immutable_unaccent(${query}))) > 0`;
+    sql`strpos(lower(util.immutable_unaccent(${name})), ${needle}) > 0`;
   return db
     .select(getTableColumns(accounts))
     .from(accounts)
@@ -225,7 +226,11 @@ export async function searchAccounts(db: Db, spaceId: string, query: string, lim
       and(eq(wallets.spaceId, accounts.spaceId), eq(wallets.id, accounts.walletId)),
     )
     .where(
-      and(eq(accounts.spaceId, validSpaceId), or(contains(accounts.name), contains(wallets.name))),
+      and(
+        eq(accounts.spaceId, validSpaceId),
+        sql`length(${needle}) > 0`,
+        or(contains(accounts.name), contains(wallets.name)),
+      ),
     )
     .orderBy(...accountOrder())
     .limit(limit);

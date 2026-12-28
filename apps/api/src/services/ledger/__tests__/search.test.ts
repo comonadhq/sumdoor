@@ -99,6 +99,39 @@ test("[control:B09-S6-SEARCH] global search preserves list shapes, order, defaul
       );
   }
 });
+async function search(query: string) {
+  const result = await doors.call("rest", {
+    procedure: "search.global",
+    bearer: SEED_PAT_READ,
+    input: { query },
+  });
+  return SEARCH_READ.parse(dataOf(result));
+}
+
+test("global search treats NUL bytes as word separators", async () => {
+  expect(await search("a\0b")).toEqual(await search("a b"));
+  const wallet = await search("Travel\0Wallet");
+  if (wallet.state !== "ready") throw new Error("expected Wallet hits");
+  expect(wallet.data.accounts).toHaveLength(3);
+});
+
+test("global search returns no hits for a standalone combining accent", async () => {
+  expect(await search("\u0301")).toEqual({ state: "empty" });
+});
+
+test("global search trims both Transaction and Account queries", async () => {
+  const result = await search(" travel ");
+  if (result.state !== "ready") throw new Error("expected travel hits");
+  expect(result.data.transactions.map((row) => row.rawDescription)).toEqual(
+    Array(5).fill("METROLINE TRAVEL"),
+  );
+  expect(result.data.accounts.map((row) => row.name)).toEqual([
+    "Travel Wallet EUR",
+    "Travel Wallet GBP",
+    "Travel Wallet USD",
+  ]);
+});
+
 test("scope filtering precedes the empty state and never exposes the other Space", async () => {
   const full = await doors.mintKey(owner, ["accounts.read", "transactions.read"]);
   const limited = await doors.mintKey(owner, ["transactions.read"]);

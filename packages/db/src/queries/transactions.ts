@@ -681,6 +681,10 @@ async function runSearchPage(
   return { items, nextCursor };
 }
 
+export function normalizeSearchQuery(query: string) {
+  return query.replaceAll("\0", " ").trim();
+}
+
 /** Searches visible Transactions of one Space: `private.search_transaction_ids()` matches by full text, then by trigram on `raw_description`, and the caller's own role reads the rows (ADR 0009 D4). */
 export async function searchTransactions(
   db: Db,
@@ -704,7 +708,7 @@ export async function searchTransactions(
   const cursor = options.cursor === undefined ? undefined : decodeSearchCursor(options.cursor);
   const filterConditions = buildFilterConditions(validSpaceId, options.filters);
 
-  const sanitizedQuery = options.query.replaceAll("\0", " ").trim();
+  const sanitizedQuery = normalizeSearchQuery(options.query);
   if (!LETTER_OR_DIGIT_PATTERN.test(sanitizedQuery)) {
     return cursor === undefined
       ? { items: [], nextCursor: null, matchMode: null }
