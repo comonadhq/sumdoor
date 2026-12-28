@@ -54,10 +54,14 @@ If all three attempts fail, it raises `23505`.
 A rollback cancels both the reservation and the assignment.
 The API returns the address only after commit.
 
-The table has `FORCE ROW LEVEL SECURITY`, no User policy and no table grants to runtime roles.
-Only `sumdoor_service` receives the runtime `EXECUTE` grant on the allocator.
-The trusted sign-up trigger calls it under its own authority.
-Each function sets a fixed search path and names its dependencies explicitly.
+The table has `FORCE ROW LEVEL SECURITY` and no User policy.
+By default, `private` grants table privileges to `sumdoor_service`, which has `BYPASSRLS`.
+The T42 migration removes all runtime grants on this table with `REVOKE ALL ON TABLE private.inbox_address_reservations FROM public, anon, authenticated, sumdoor_api, sumdoor_service, sumdoor_jobs`.
+
+Like `private.record_platform_operation()`, the allocator is a `SECURITY DEFINER` function that `postgres` owns.
+Both the allocator and the sign-up trigger set a fixed `search_path` of `''` and name their dependencies explicitly.
+Only `sumdoor_service` receives the runtime `EXECUTE` grant. It can reserve a slug only through the allocator.
+The sign-up trigger `private.handle_new_user()` calls the allocator under its own authority.
 
 ### D3 — Only the current Inbox address routes mail
 
@@ -89,10 +93,17 @@ The ADR remains Proposed until every decision has code and tests on `main`.
 - Sign-up and rotation share one rule for permanent reservation.
 - Each committed allocation adds one hash. A hash collision can block a free slug.
 - Runtime roles cannot delete reservations. All runtime writes must go through the allocator.
-- The T42 migration uses the `ops` minute range. It creates the table and allocator, grants `EXECUTE` and changes `private.handle_new_user()` to call the allocator.
+- The T42 migration uses the `ops` minute range. It creates the table and revokes the default `private` table grants to `sumdoor_service`.
+  Before it enables the allocator, the migration backfills the SHA-256 hash of each existing `public.spaces.inbox_slug`.
+  It creates the allocator, grants `EXECUTE` to `sumdoor_service` and changes `private.handle_new_user()` to call it.
+  It changes `private.spaces_created_activity()` to omit `inboxSlug` from the `space_created` Activity.
 - T42 adds `packages/supabase/supabase/tests/inbox-address-reservations.test.sql` for grants, forced RLS, backfill, sign-up, concurrent calls, collisions, exhaustion with `23505` and rollback.
+- In `personas_private.test.sql`, T42 adds the table to the matrix with no runtime grants.
+  Even `sumdoor_service` must get `42501` on a direct read.
+  The function matrix lists only `sumdoor_service` for the allocator.
+- T42 updates `spaces.test.sql` to reject `inboxSlug` and its hash in the `space_created` Activity.
   T42 must prove that no retained event or Activity links a reservation to a Space.
-  B19/S7 tests rotation, refusal of retired addresses and Undo on all four Doors.
+- B19/S7 tests rotation, refusal of retired addresses and Undo on all four Doors.
   B19/S8 tests that mail reaches a new Space and that reservations survive erasure.
 
 ## Alternatives considered
