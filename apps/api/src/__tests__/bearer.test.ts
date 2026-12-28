@@ -143,9 +143,17 @@ describe("the bearer middleware on /trpc", () => {
   });
 
   const JWKS = { SUPABASE_URL: "http://127.0.0.1:1" };
-  const KEYS = { INTERNAL_API_KEY: "the-key", SUMDOOR_ENCRYPTION_KEY: "the-encryption-key" };
+  const KEYS = {
+    SUMDOOR_EMAIL_LINK_SECRET: "the-link-secret",
+    INTERNAL_API_KEY: "the-key",
+    SUMDOOR_ENCRYPTION_KEY: "the-encryption-key",
+  };
   test.each<[string, Record<string, string>, string[]]>([
-    ["no variable is set", {}, ["INTERNAL_API_KEY", "SUPABASE_URL", "SUMDOOR_ENCRYPTION_KEY"]],
+    [
+      "no variable is set",
+      {},
+      ["SUMDOOR_EMAIL_LINK_SECRET", "INTERNAL_API_KEY", "SUPABASE_URL", "SUMDOOR_ENCRYPTION_KEY"],
+    ],
     ["INTERNAL_API_KEY is empty", { ...JWKS, ...KEYS, INTERNAL_API_KEY: "" }, ["INTERNAL_API_KEY"]],
     ["neither JWKS variable is set", KEYS, ["SUPABASE_URL"]],
     [
@@ -157,6 +165,11 @@ describe("the bearer middleware on /trpc", () => {
       "SUMDOOR_ENCRYPTION_KEY is blank",
       { ...JWKS, ...KEYS, SUMDOOR_ENCRYPTION_KEY: "  " },
       ["SUMDOOR_ENCRYPTION_KEY"],
+    ],
+    [
+      "SUMDOOR_EMAIL_LINK_SECRET is blank",
+      { ...JWKS, ...KEYS, SUMDOOR_EMAIL_LINK_SECRET: "  " },
+      ["SUMDOOR_EMAIL_LINK_SECRET"],
     ],
     ["every variable is set", { ...JWKS, ...KEYS }, []],
   ])("when %s, createApp logs each missing variable by name at boot", (_case, env, variables) => {
