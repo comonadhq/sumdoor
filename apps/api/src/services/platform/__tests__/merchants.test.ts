@@ -798,3 +798,59 @@ test("the Merchant stays unlocked during Vault download", async () => {
     }
   });
 }, 20000);
+
+test("rejection restores the name without unlocking the assigned Merchant", async () => {
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    const bearer = await enrolTotp();
+    const merchantId = await approvedMerchant("Original Name");
+    for (const expected of ["Original Name", "Private Name", "Forest Coffee"]) {
+      const transactionId = await payment(owner, "Forest Coffee");
+      if (expected === "Private Name")
+        await admin
+          .insert(spaceMerchantOverrides)
+          .values({ spaceId: owner.spaceId, merchantId, displayName: expected });
+      if (expected === "Forest Coffee")
+        await admin
+          .update(transactions)
+          .set({ lockedFields: ["merchant_id"] })
+          .where(eq(transactions.id, transactionId));
+      else
+        dataOf(
+          await users.call("trpc", {
+            bearer: owner.jwt,
+            procedure: "merchants.assign",
+            input: { transactionId, merchantId },
+          }),
+        );
+      const before = await read(transactionId);
+      expect(before?.lockedFields).toContain("merchant_id");
+      expect(before?.lockedFields).not.toContain("display_name");
+      const proposal = dataOf(
+        await users.call("trpc", {
+          bearer: owner.jwt,
+          procedure: "merchants.submit",
+          input: {
+            transactionId,
+            merchantId,
+            proposedName: "Rejected Proposal Name",
+            consent: true,
+          },
+        }),
+      );
+      const { submissionId } = z.object({ submissionId: z.guid() }).parse(proposal);
+      expect((await read(transactionId))?.displayName).toBe("Rejected Proposal Name");
+      dataOf(
+        await doors.confirmed("trpc", {
+          bearer,
+          procedure: "merchants.reject",
+          input: { submissionId },
+        }),
+      );
+      expect(await read(transactionId)).toMatchObject({
+        merchantId: before?.merchantId,
+        lockedFields: before?.lockedFields,
+        displayName: expected,
+      });
+    }
+  });
+}, 20000);

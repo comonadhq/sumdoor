@@ -1,4 +1,5 @@
 import type { TaskPayload } from "@sumdoor/jobs";
+import { normaliseDescriptor } from "@sumdoor/merchants";
 
 import { homeCountry } from "../../access/read-contracts";
 import type { ExplicitJobContext } from "../../jobs/context";
@@ -52,6 +53,19 @@ async function changesFor(
   const changes: Change[] = [];
   const defaults = new Map<string, string | null>();
   const followers: EnrichmentRow[] = [];
+  const [submitted] = rows;
+  if (source.kind === "rejected" && submitted?.lockedFields.includes("merchant_id")) {
+    if (submitted.lockedFields.includes("display_name")) return { changes, defaults, followers };
+    const { merchantId, rawDescription } = submitted;
+    const current = merchantId
+      ? resolutionSource.parse(await ctx.callApi(DECISION_PROCEDURE, { merchantId }))
+      : null;
+    const fallback =
+      current?.kind === "updated"
+        ? current.canonicalName
+        : normaliseDescriptor(rawDescription ?? "").tidyDescriptor || null;
+    return { changes, defaults, followers: [submitted], fallback };
+  }
   const targets = rows.filter((row) => {
     if (
       (source.kind === "updated" || source.kind === "approved") &&
@@ -125,7 +139,7 @@ export async function reResolve(
         country: await homeCountry(db, spaceId),
       }));
       if (!rows.length) break;
-      const { changes, defaults, followers } = await changesFor(
+      const { changes, defaults, followers, fallback } = await changesFor(
         ctx,
         spaceId,
         source,
@@ -159,7 +173,12 @@ export async function reResolve(
               },
             };
           });
-          if (source.kind === "approved" || source.kind === "updated") {
+          if (source.kind === "rejected" && fallback !== undefined) {
+            for (const expected of followers) {
+              const name = expected.merchantId ? names.get(expected.merchantId) : null;
+              patches.push({ expected, patch: { displayName: name ?? fallback } });
+            }
+          } else if (source.kind === "approved" || source.kind === "updated") {
             if (!names.get(source.merchantId))
               for (const expected of followers)
                 patches.push({ expected, patch: { displayName: source.canonicalName } });
