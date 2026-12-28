@@ -18,20 +18,21 @@ import { restRouter } from "./rest/router";
 import { mcpRouter } from "./rest/routers/mcp";
 import { oauthRouter } from "./rest/routers/oauth";
 import { wellKnownRouter } from "./rest/routers/well-known";
+import { emailUnsubscribe } from "./routes/email-unsubscribe";
 import { createHealthRouter } from "./routes/health";
+import { type EmailConfig, emailConfig } from "./services/notifications/transport";
 import { createContext } from "./trpc/context";
 import type { LadderRouter } from "./trpc/init";
 
-type AppEnv = Parameters<typeof apiCors>[0] &
+type AppEnv = EmailConfig &
+  Parameters<typeof apiCors>[0] &
   Parameters<typeof jwksFrom>[0] &
   Readonly<{
     INTERNAL_API_KEY?: string | undefined;
-    SUMDOOR_API_URL?: string | undefined;
     SUMDOOR_BUILD_SHA?: string | undefined;
     SUMDOOR_ENCRYPTION_KEY?: string | undefined;
     NODE_ENV?: string | undefined;
     PORT?: string | undefined;
-    RESEND_API_KEY?: string | undefined;
     TRIGGER_SECRET_KEY?: string | undefined;
   }>;
 
@@ -43,6 +44,7 @@ const isBlank = (value: string | undefined) => value === undefined || value.trim
 
 function logMissingEnv(env: AppEnv): void {
   const missing = [
+    ...(isBlank(env.SUMDOOR_EMAIL_LINK_SECRET) ? ["SUMDOOR_EMAIL_LINK_SECRET"] : []),
     ...(isBlank(env.INTERNAL_API_KEY) ? ["INTERNAL_API_KEY"] : []),
     ...(isBlank(env.SUPABASE_URL) && isBlank(env.SUPABASE_JWKS_URL) ? ["SUPABASE_URL"] : []),
     ...(env.NODE_ENV === "production" && isBlank(env.TRIGGER_SECRET_KEY)
@@ -116,6 +118,7 @@ export function createApp(deps: {
     .use(apiCors(env))
     .use(requestId())
     .use(requestLoggerMiddleware(logger))
+    .route("/", emailUnsubscribe(database, env.SUMDOOR_EMAIL_LINK_SECRET))
     .route("/", createHealthRouter({ database, env, fetchImpl: deps.fetchImpl }))
     .route("/", wellKnownRouter({ serverUrl, appUrl }))
     .route("/", oauthRouter({ database, resolve, evict, serverUrl, appUrl, env }))
@@ -145,6 +148,7 @@ export function createApp(deps: {
             entryDoor: "trpc",
             principal: c.get("principal"),
             request: c.req.raw,
+            emailConfig: emailConfig(env),
             internalApiKey: env.INTERNAL_API_KEY,
             encryptionKey,
             evictCredential: evict,

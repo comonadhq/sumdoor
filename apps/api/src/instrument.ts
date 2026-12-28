@@ -282,9 +282,14 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
 
 export function captureUnhandledException(
   error: unknown,
-  context: { readonly requestId: string; readonly sqlstate?: string | null },
+  context: {
+    readonly requestId: string;
+    readonly spaceId?: string;
+    readonly sqlstate?: string | null;
+  },
 ): void {
   const tags: Record<string, string> = { requestId: context.requestId };
+  if (context.spaceId !== undefined) tags.spaceId = context.spaceId;
   if (context.sqlstate !== undefined && context.sqlstate !== null) {
     tags.sqlstate = context.sqlstate;
   }

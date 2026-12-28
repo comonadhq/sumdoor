@@ -156,6 +156,8 @@ const LANE_A_TASK_PAYLOADS = {
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1, D2) ═══════════════════════════════════════ */
 const LANE_B_TASK_PAYLOADS = {
+  "notifications.dispatch": z.object({}),
+  "notifications.deliver": z.strictObject({ deliveryId: jobUuid() }),
   "ledger.import_csv": z.strictObject({ importBatchId: jobUuid() }),
 } as const;
 

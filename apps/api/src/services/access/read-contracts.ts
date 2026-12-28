@@ -84,6 +84,15 @@ export async function spaceOwnerId(db: Db, spaceId: string): Promise<string | nu
   return space?.ownerId ?? null;
 }
 
+export async function lockSpaceForNotificationChange(db: Db, spaceId: string) {
+  const [space] = await db
+    .select({ id: spaces.id })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId))
+    .for("key share");
+  return space !== undefined;
+}
+
 export async function readNotificationPreferences(db: Db, spaceId: string) {
   const [row] = await db
     .select({

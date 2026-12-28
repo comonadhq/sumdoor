@@ -36,7 +36,7 @@ select cmp_ok(
 select is((select count(*) from pg_attribute
   where attrelid in ('public.notification_settings'::regclass, 'public.notification_deliveries'::regclass)
     and attnum > 0 and not attisdropped and col_description(attrelid, attnum) is not null),
-  20::bigint, 'all four settings and sixteen delivery columns have a purpose');
+  21::bigint, 'all four settings and seventeen delivery columns have a purpose');
 
 -- Planted controls.
 create table public.purpose_probe (id integer primary key, note text);
