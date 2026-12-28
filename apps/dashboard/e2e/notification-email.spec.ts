@@ -96,7 +96,7 @@ test(
         .parse(await (await fetch(url)).json());
       const link = new URL(`/transactions?sheet=export&id=${jobId}`, stack.dashboard);
       expect(body.Text).toContain(link.href);
-      expect(body.HTML).toContain(link.href.replace("&", "&amp;"));
+      expect(body.HTML).toContain(link.href.replaceAll("&", "&amp;"));
       await signInWithLink(stack, page, mintedUser.email);
       await page.goto(link.href);
       await expect(page.locator('[data-slot="export-sheet"]')).toBeVisible();
