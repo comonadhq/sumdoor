@@ -832,3 +832,18 @@ test("locked Merchant evidence keeps an existing Nice name", async () => {
   const [row] = await admin.select().from(transactions).where(eq(transactions.id, transactionId));
   expect(row).toMatchObject({ displayName: "My Existing Nice Name", merchantSource: null });
 });
+
+test("modelNames rejects punctuation padding before caching a Nice name", async () => {
+  const provider = fakeProvider([
+    goldenSchema.parse({
+      request: {
+        ...golden.request,
+        parts: [{ type: "text", text: '[{"id":"r0","fragment":"acme"}]' }],
+      },
+      answer: { rows: [{ id: "r0", name: "Acme" + "'".repeat(5000), confidence: 80 }] },
+    }),
+  ]);
+  const cache = new Map<string, { name: string; confidence: number | null }>();
+  const names = await modelNames(new Map([["row", "Acme"]]), provider, cache, context().ctx.log);
+  expect([names.size, cache.size]).toEqual([0, 0]);
+});
