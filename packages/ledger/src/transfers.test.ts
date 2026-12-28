@@ -1156,6 +1156,81 @@ describe("Transfer detection across both candidate sets", () => {
     });
   });
 
+  function expectSnapshotConflict(pairs: readonly TransferPair[]) {
+    const result = scoreTransfers({ ...input, pairs });
+    expect(result.verdicts).toMatchObject([
+      { status: "refused", reason: "conflicting_pair" },
+      { status: "refused", reason: "conflicting_pair" },
+    ]);
+    expect(scoreTransferCandidates(pairs)).toEqual(result.verdicts);
+    expect(scoreTransfers({ ...input, pairs: pairs.slice().reverse().map(reverse) })).toEqual(
+      result,
+    );
+  }
+
+  test("fee snapshots with different amounts refuse both pairs and all their variants", () => {
+    const left = { ...first, fees: [sharedFee] };
+    const right = {
+      ...second,
+      b: { ...second.b, amountMinor: 9800 },
+      fees: [{ ...sharedFee, amountMinor: -200 }],
+    };
+    expectSnapshotConflict([left, right]);
+    expectSnapshotConflict([{ ...left, fees: [] }, right, left]);
+  });
+
+  const feeLeg = { ...debit, id: sharedFee.id, amountMinor: sharedFee.amountMinor, method: "fee" };
+  test.each([
+    { amountMinor: -200 },
+    { method: "transfer" },
+    { mode: "transfer" },
+    { spaceId: "other" },
+    { accountId: "other" },
+    { currency: "EUR" },
+    { exponent: 0 },
+    { effectiveDate: "2024-02-29" },
+    { status: "pending" },
+    { synthetic: true },
+    { removedAt: "today" },
+    { mergedIntoId: "canonical" },
+    { held: true },
+    { supersededById: "posted" },
+    { transferId: "paired" },
+  ] as const)("fee snapshots conflict with a leg that differs by %o", (change) => {
+    expectSnapshotConflict([
+      { a: { ...feeLeg, ...change }, b: credit },
+      { ...second, fees: [sharedFee] },
+    ]);
+  });
+
+  test("fee snapshots ignore fields specific to one role", () => {
+    const pairs = [
+      { a: feeLeg, b: credit },
+      { ...second, fees: [sharedFee] },
+    ];
+    expect(scoreTransferCandidates(pairs)).toMatchObject([
+      { status: "refused", reason: "ineligible" },
+      { status: "auto", feeTxnIds: [sharedFee.id] },
+    ]);
+  });
+
+  test("fee snapshots also protect a leg that another pair lists as its own fee", () => {
+    const leg = { ...first.a, id: sharedFee.id };
+    expectSnapshotConflict([
+      { a: leg, b: credit },
+      { a: leg, b: second.b, fees: [sharedFee] },
+    ]);
+  });
+
+  test("fee snapshots also check unmatched ATM debits", () => {
+    const unmatchedOutflows = [{ ...atm, id: sharedFee.id }];
+    const result = scoreTransfers({ ...input, pairs: [winner], unmatchedOutflows });
+    expect(result).toMatchObject({
+      verdicts: [{ status: "refused", reason: "conflicting_pair" }],
+      withdrawals: [],
+    });
+  });
+
   test("one fee cannot fund two links or compete with a remembered link", () => {
     const pairs = [first, second];
     const result = scoreTransfers({ ...input, pairs });

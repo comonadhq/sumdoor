@@ -472,12 +472,11 @@ interface ScoredCandidate extends Scored {
 
 function scorePair(
   pair: TransferPair,
-  { rejected, used, conflicts, batch }: ScoringContext,
+  { rejected, used, batch }: ScoringContext,
 ): Refused | ScoredCandidate {
   const { a, b } = pair;
   const [aId, bId] = orderedIds(a.id, b.id);
   const refuse = (reason: Refusal): Refused => ({ aId, bId, status: "refused", reason });
-  if (aId !== bId && (conflicts.has(aId) || conflicts.has(bId))) return refuse("conflicting_pair");
   const directed = directedLegs(pair);
   if (
     !directed ||
@@ -523,7 +522,7 @@ export function scoreTransferCandidates(
   pairs: readonly TransferPair[],
   rejected: ReadonlySet<string> = new Set(),
 ): TransferVerdict[] {
-  const { conflicts } = indexLegs(pairs);
+  const { conflicts } = indexRows(pairs);
   return rankPairs(pairs, { rejected, used: new Set(), conflicts });
 }
 
@@ -539,19 +538,51 @@ export interface TransferBatch {
   readonly linked?: readonly LinkedPair[];
 }
 
-function indexLegs(pairs: readonly TransferPair[], unmatched: readonly TransferLeg[] = []) {
+function sameTransaction(leg: TransferLeg, fee: TransferFee): boolean {
+  return (
+    leg.spaceId === fee.spaceId &&
+    leg.accountId === fee.accountId &&
+    leg.amountMinor === fee.amountMinor &&
+    leg.currency === fee.currency &&
+    leg.exponent === fee.exponent &&
+    leg.effectiveDate === fee.effectiveDate &&
+    leg.status === fee.status &&
+    leg.synthetic === fee.synthetic &&
+    Boolean(leg.held) === Boolean(fee.held) &&
+    (leg.removedAt ?? null) === (fee.removedAt ?? null) &&
+    (leg.mergedIntoId ?? null) === (fee.mergedIntoId ?? null) &&
+    (leg.supersededById ?? null) === (fee.supersededById ?? null) &&
+    (leg.transferId ?? null) === fee.transferId &&
+    (leg.method ?? null) === (fee.method ?? null) &&
+    (leg.mode ?? null) === (fee.mode ?? null)
+  );
+}
+
+function indexRows(pairs: readonly TransferPair[], unmatched: readonly TransferLeg[] = []) {
   const legs = new Map<string, TransferLeg>();
+  const fees = new Map<string, TransferFee>();
   const conflicts = new Set<string>();
-  function record(leg: TransferLeg) {
-    const previous = legs.get(leg.id);
-    if (!previous) legs.set(leg.id, leg);
-    else if (!sameRow(previous, leg)) conflicts.add(leg.id);
+  function record<T extends TransferLeg | TransferFee>(rows: Map<string, T>, row: T) {
+    const previous = rows.get(row.id);
+    if (!previous) rows.set(row.id, row);
+    else if (!sameRow(previous, row)) conflicts.add(row.id);
   }
-  for (const { a, b } of pairs) {
-    record(a);
-    record(b);
+  for (const { fees: charges } of pairs) {
+    for (const fee of charges ?? []) {
+      if (fee) record(fees, fee);
+    }
   }
-  for (const leg of unmatched) record(leg);
+  function recordLeg(leg: TransferLeg, charges?: readonly TransferFee[]) {
+    record(legs, leg);
+    const fee = fees.get(leg.id);
+    if (!fee || charges?.some((charge) => charge?.id === leg.id)) return;
+    if (!sameTransaction(leg, fee)) conflicts.add(leg.id);
+  }
+  for (const { a, b, fees: charges } of pairs) {
+    recordLeg(a, charges);
+    recordLeg(b, charges);
+  }
+  for (const leg of unmatched) recordLeg(leg);
   return { legs, conflicts };
 }
 
@@ -561,7 +592,7 @@ export function scoreTransfers(input: TransferBatch) {
   const used = new Set((input.linked ?? []).flatMap(pairRows));
   const rejected = input.rejected ?? new Set<string>();
   const fallback = new Map<string, CashPlan>();
-  const { legs, conflicts } = indexLegs(input.pairs, input.unmatchedOutflows);
+  const { legs, conflicts } = indexRows(input.pairs, input.unmatchedOutflows);
   const ranked = rankPairs(input.pairs, { rejected, used, conflicts, batch: input });
   const claimed = new Set(
     ranked.flatMap((verdict) => (verdict.status === "auto" ? pairRows(verdict) : [])),
@@ -669,20 +700,19 @@ function assessPair(
   context: ScoringContext,
 ): PairAssessment {
   const first = variants[0];
-  if (variants.length === 1) return { result: scorePair(first, context) };
   const [aId, bId] = orderedIds(first.a.id, first.b.id);
-  const fees = new Map<string, TransferFee>();
-  for (const pair of variants) {
-    if (Boolean(first.international) !== Boolean(pair.international) || !sameFx(first.fx, pair.fx))
-      return { result: { aId, bId, status: "refused", reason: "conflicting_pair" } };
-    for (const fee of pair.fees ?? []) {
-      if (!fee) continue;
-      const seen = fees.get(fee.id);
-      if (seen && !sameRow(seen, fee))
-        return { result: { aId, bId, status: "refused", reason: "conflicting_pair" } };
-      fees.set(fee.id, fee);
-    }
-  }
+  const { conflicts } = context;
+  if (
+    (aId !== bId && (conflicts.has(aId) || conflicts.has(bId))) ||
+    variants.some(
+      (pair) =>
+        Boolean(first.international) !== Boolean(pair.international) ||
+        !sameFx(first.fx, pair.fx) ||
+        pair.fees?.some((fee) => fee && conflicts.has(fee.id)),
+    )
+  )
+    return { result: { aId, bId, status: "refused", reason: "conflicting_pair" } };
+  if (variants.length === 1) return { result: scorePair(first, context) };
 
   const assignments = new Set<string>();
   const disputedFees = new Set<string>();
