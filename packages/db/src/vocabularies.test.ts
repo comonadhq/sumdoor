@@ -88,6 +88,7 @@ import {
   type ImportPresetDateFormat,
   type ImportPresetDecimalSeparator,
   type ImportPresetTarget,
+  type LANE_C_ACTIVITY_TYPES,
   type MERCHANT_ALIAS_KINDS,
   type MERCHANT_ALIAS_PROVIDERS,
   type MERCHANT_ALIAS_SCOPES,
@@ -720,6 +721,17 @@ type Static = [
   Held<Equal<typeof IMPORT_BATCH_SOURCES, readonly ["csv", "ofx", "qif", "preset"]>>,
   Held<Equal<typeof IMPORT_BATCH_SIGNAGES, readonly ["outflow_negative", "outflow_positive"]>>,
   Held<Equal<typeof IMPORT_BATCH_STATUSES, readonly ["pending", "running", "completed", "failed"]>>,
+  Held<
+    Equal<
+      typeof LANE_C_ACTIVITY_TYPES,
+      readonly [
+        "base_currency_recomputed",
+        "export_requested",
+        "export_completed",
+        "transactions_enriched",
+      ]
+    >
+  >,
   Held<Equal<typeof ACTIVITY_BANDS, readonly ["notify", "audit"]>>,
   Held<Equal<typeof ACTIVITY_ACTOR_KINDS, readonly ["user", "agent", "platform", "system"]>>,
   Held<
@@ -923,9 +935,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 146;
+    const held: Static["length"] = 147;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([146, [false, false]]);
+    expect([held, widened]).toEqual([147, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",

@@ -3,6 +3,7 @@ import { expect, spyOn, test } from "bun:test";
 import { TASK_IDS } from "@sumdoor/jobs";
 import { resourceCatalog } from "@trigger.dev/core/v3";
 
+import { enrichTask } from "./enrichment/enrich";
 import { fxDailyTask } from "./fx/daily";
 import { exportTask } from "./ledger/export";
 import { recomputeBaseTask } from "./ledger/recompute-base";
@@ -38,6 +39,7 @@ test("each registered task id has one Trigger task that carries it (ADR 0005 D1)
     recomputeBaseTask,
     recomputeBaseAccountTask,
     exportTask,
+    enrichTask,
   ];
   expect(tasks.map(({ id }) => id)).toEqual([...TASK_IDS]);
 });

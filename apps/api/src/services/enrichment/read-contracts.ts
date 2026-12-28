@@ -1,14 +1,28 @@
 import { type CadenceHint, parseCadenceHint } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
-import { categories, categoryMappings as mappings } from "@sumdoor/db/schema";
+import {
+  categories,
+  categoryMappings as mappings,
+  merchantAliases,
+  spaceMerchantOverrides,
+} from "@sumdoor/db/schema";
+import {
+  MERCHANT_ALIAS_KINDS,
+  MERCHANT_ALIAS_PROVIDERS,
+  MERCHANT_ALIAS_SCOPES,
+} from "@sumdoor/db/vocabularies";
 import type {
   CategoryColour,
   CategoryFlowTypeDefault,
   CategoryMappingMatch,
   CategoryMappingProvider,
 } from "@sumdoor/db/vocabularies";
+import { normaliseDescriptor } from "@sumdoor/merchants";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
 
+import { descriptorsByIds, ENRICHMENT_BATCH_SIZE } from "../ledger/read-contracts";
+import { approvedCandidates } from "../platform/read-contracts";
 import { CATEGORY_COLUMNS, categoryName, shownColour } from "./category-row";
 
 export type CategoryMapping = {
@@ -98,4 +112,102 @@ export async function categoriesByIds(
     cadenceHint: cadenceHintOf(row.id, row.cadenceHint),
     amountAgnostic: row.amountAgnostic,
   }));
+}
+
+export const CANDIDATE_PROCEDURE = "merchants.candidates";
+export const candidateInput = z.strictObject({
+  spaceId: z.guid(),
+  transactionIds: z.array(z.guid()).min(1).max(ENRICHMENT_BATCH_SIZE),
+});
+export const candidateResult = z.strictObject({
+  merchants: z.array(
+    z.strictObject({
+      id: z.guid(),
+      canonicalName: z.string(),
+      countryCodes: z.array(z.string()),
+      mcc: z.array(z.string()),
+      defaultCategoryId: z.guid().nullable(),
+      status: z.literal("approved"),
+    }),
+  ),
+  aliases: z.array(
+    z.strictObject({
+      id: z.guid(),
+      merchantId: z.guid(),
+      kind: z.enum(MERCHANT_ALIAS_KINDS),
+      pattern: z.string(),
+      weight: z.int(),
+      spaceId: z.guid().nullable(),
+      provider: z.enum(MERCHANT_ALIAS_PROVIDERS).nullable(),
+      country: z.string().nullable(),
+      scope: z.enum(MERCHANT_ALIAS_SCOPES),
+      status: z.literal("active"),
+    }),
+  ),
+  trigrams: z.array(
+    z.strictObject({ id: z.guid(), merchantId: z.guid(), similarity: z.number().min(0).max(1) }),
+  ),
+});
+export type CandidateResult = z.infer<typeof candidateResult>;
+
+export async function merchantCandidates(
+  db: Db,
+  { spaceId, transactionIds }: z.infer<typeof candidateInput>,
+): Promise<CandidateResult> {
+  const rows = await descriptorsByIds(db, spaceId, transactionIds);
+  if (!rows.length || rows.length !== new Set(transactionIds).size)
+    return { merchants: [], aliases: [], trigrams: [] };
+  const aliases = await db
+    .select()
+    .from(merchantAliases)
+    .where(
+      and(
+        eq(merchantAliases.status, "active"),
+        or(
+          and(eq(merchantAliases.scope, "global"), isNull(merchantAliases.spaceId)),
+          and(eq(merchantAliases.scope, "space"), eq(merchantAliases.spaceId, spaceId)),
+        ),
+      ),
+    );
+  const names = rows.flatMap((row) =>
+    [row.rawDescription, row.counterpartyName].flatMap((text) => {
+      const name = text && normaliseDescriptor(text).normalized;
+      return name ? [{ id: row.id, name }] : [];
+    }),
+  );
+  return approvedCandidates(db, names, aliases);
+}
+
+export async function merchantNames(db: Db, spaceId: string, ids: readonly string[]) {
+  if (!ids.length) return new Map<string, string | null>();
+  const overrides = await db
+    .select({ id: spaceMerchantOverrides.merchantId, name: spaceMerchantOverrides.displayName })
+    .from(spaceMerchantOverrides)
+    .where(
+      and(
+        eq(spaceMerchantOverrides.spaceId, spaceId),
+        inArray(spaceMerchantOverrides.merchantId, [...ids]),
+      ),
+    );
+  return new Map(overrides.map(({ id, name }) => [id, name]));
+}
+
+export async function childHints(
+  db: Db,
+  spaceId: string,
+  country: string | null,
+  parents: readonly string[],
+) {
+  if (!country || !parents.length) return [];
+  return db
+    .select({ id: categories.id, parentId: categories.parentId, hints: categories.payeeHints })
+    .from(categories)
+    .where(
+      and(
+        or(isNull(categories.spaceId), eq(categories.spaceId, spaceId)),
+        inArray(categories.parentId, [...parents]),
+        sql`${country} = any(${categories.countryCodes})`,
+      ),
+    )
+    .orderBy(asc(categories.id));
 }

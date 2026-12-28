@@ -12,7 +12,9 @@ import { fxRateToDriver, minorUnitsFromDriver, minorUnitsToDriver } from "../typ
 import {
   FLOW_TYPES,
   type FlowType,
+  TRANSACTION_COUNTRY_SOURCES,
   TRANSACTION_KINDS,
+  TRANSACTION_MERCHANT_SOURCES,
   TRANSACTION_STATUSES,
   type TransactionKind,
   type TransactionStatus,
@@ -69,6 +71,12 @@ export const LOCKABLE_TRANSACTION_COLUMNS = [
   "removed_at",
   "splits_stale",
   "notes",
+  "merchant_id",
+  "merchant_source",
+  "merchant_confidence",
+  "country_code",
+  "country_source",
+  "country_confidence",
 ] as const;
 
 export type LockableTransactionColumn = (typeof LOCKABLE_TRANSACTION_COLUMNS)[number];
@@ -82,7 +90,13 @@ export const TRANSACTION_FX_SNAPSHOT_COLUMNS = [
 ] as const satisfies readonly LockableTransactionColumn[];
 
 const LOCKABLE_COLUMN_SET = new Set<string>(LOCKABLE_TRANSACTION_COLUMNS);
-const FX_SNAPSHOT_COLUMN_SET = new Set<string>(TRANSACTION_FX_SNAPSHOT_COLUMNS);
+export const MERCHANT_COLUMNS = ["merchant_id", "merchant_source", "merchant_confidence"] as const;
+const COUNTRY_COLUMNS = ["country_code", "country_source", "country_confidence"] as const;
+const LOCK_GROUPS: readonly (readonly LockableTransactionColumn[])[] = [
+  TRANSACTION_FX_SNAPSHOT_COLUMNS,
+  MERCHANT_COLUMNS,
+  COUNTRY_COLUMNS,
+];
 
 type KeysOfUnion<T> = T extends T ? keyof T : never;
 
@@ -106,6 +120,12 @@ const PATCH_KEY_TO_COLUMN = {
   removedAt: "removed_at",
   splitsStale: "splits_stale",
   notes: "notes",
+  merchantId: "merchant_id",
+  merchantSource: "merchant_source",
+  merchantConfidence: "merchant_confidence",
+  countryCode: "country_code",
+  countrySource: "country_source",
+  countryConfidence: "country_confidence",
 } as const satisfies Record<KeysOfUnion<UpdateTransactionPatch>, LockableTransactionColumn>;
 
 const UPDATABLE_PATCH_KEY_SET = new Set<string>(Object.keys(PATCH_KEY_TO_COLUMN));
@@ -839,7 +859,19 @@ export type TransactionFxSnapshotPatch =
       readonly fxRateDate: null;
     };
 
-type UpdateTransactionCommonPatch = {
+type EvidencePatch = Partial<
+  Pick<
+    TransactionRow,
+    | "merchantId"
+    | "merchantSource"
+    | "merchantConfidence"
+    | "countryCode"
+    | "countrySource"
+    | "countryConfidence"
+  >
+>;
+
+type UpdateTransactionCommonPatch = Readonly<EvidencePatch> & {
   readonly bookedDate?: string | null;
   readonly authorizedDate?: string | null;
   readonly status?: TransactionStatus;
@@ -924,7 +956,7 @@ export type UpdateTransactionsResult =
       readonly events: readonly [];
     };
 
-type ValidatedTransactionPatch = {
+type ValidatedTransactionPatch = EvidencePatch & {
   bookedDate?: string | null;
   authorizedDate?: string | null;
   amountMinor?: number;
@@ -1094,6 +1126,21 @@ function normalizeUniqueTransactionIds(ids: unknown): readonly string[] {
     }
   }
   return normalized;
+}
+
+function confidence(value: unknown): number | null {
+  if (
+    value === null ||
+    (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100)
+  )
+    return value;
+  throw new TransactionsQueryError("invalid_patch", "expected a confidence from 0 to 100 or null");
+}
+
+function evidenceSource<T extends string>(value: unknown, sources: readonly T[]): T | null {
+  if (value === null) return null;
+  for (const source of sources) if (source === value) return source;
+  throw new TransactionsQueryError("invalid_patch", "unknown evidence source");
 }
 
 function validateUpdatePatch(patch: unknown): {
@@ -1269,6 +1316,45 @@ function validateUpdatePatch(patch: unknown): {
     patchColumns.push("notes");
   }
 
+  if (
+    patch.merchantId !== undefined ||
+    patch.merchantSource !== undefined ||
+    patch.merchantConfidence !== undefined
+  ) {
+    validated.merchantId =
+      patch.merchantId === null
+        ? null
+        : assertUuid(patch.merchantId, "invalid_patch", "merchantId");
+    validated.merchantSource = evidenceSource(patch.merchantSource, TRANSACTION_MERCHANT_SOURCES);
+    validated.merchantConfidence = confidence(patch.merchantConfidence);
+    if (
+      validated.merchantSource === null &&
+      (validated.merchantId !== null || validated.merchantConfidence !== null)
+    ) {
+      throw new TransactionsQueryError("invalid_patch", "missing Merchant source");
+    }
+    patchColumns.push(...MERCHANT_COLUMNS);
+  }
+  if (
+    patch.countryCode !== undefined ||
+    patch.countrySource !== undefined ||
+    patch.countryConfidence !== undefined
+  ) {
+    const code = patch.countryCode;
+    if (code !== null && (typeof code !== "string" || !/^[A-Z]{2}$/.test(code))) {
+      throw new TransactionsQueryError("invalid_patch", "invalid country code");
+    }
+    validated.countryCode = code;
+    validated.countrySource = evidenceSource(patch.countrySource, TRANSACTION_COUNTRY_SOURCES);
+    validated.countryConfidence = confidence(patch.countryConfidence);
+    if (
+      (code === null) !== (validated.countrySource === null) ||
+      (code === null && validated.countryConfidence !== null)
+    ) {
+      throw new TransactionsQueryError("invalid_patch", "incomplete country evidence");
+    }
+    patchColumns.push(...COUNTRY_COLUMNS);
+  }
   if (patchColumns.length === 0) {
     throw new TransactionsQueryError(
       "invalid_patch",
@@ -1395,13 +1481,16 @@ export function planTransactionUpdateColumns(
       };
     }
     case "system": {
-      const fxSnapshotLocked = TRANSACTION_FX_SNAPSHOT_COLUMNS.some((col) => lockedSet.has(col));
+      for (const group of LOCK_GROUPS) {
+        if (group.some((col) => lockedSet.has(col))) {
+          for (const col of group) lockedSet.add(col);
+        }
+      }
       const columnsToWrite: LockableTransactionColumn[] = [];
       const skippedLockedFields: LockableTransactionColumn[] = [];
 
       for (const col of dedupedPatch) {
-        const isLocked = FX_SNAPSHOT_COLUMN_SET.has(col) ? fxSnapshotLocked : lockedSet.has(col);
-        if (isLocked) {
+        if (lockedSet.has(col)) {
           skippedLockedFields.push(col);
         } else {
           columnsToWrite.push(col);
@@ -1517,6 +1606,18 @@ function isColumnValueEqual(
       return row.flowType === requireValidatedField(validated.flowType, column);
     case "flow_type_override":
       return row.flowTypeOverride === requireValidatedField(validated.flowTypeOverride, column);
+    case "merchant_id":
+      return row.merchantId === requireValidatedField(validated.merchantId, column);
+    case "merchant_source":
+      return row.merchantSource === requireValidatedField(validated.merchantSource, column);
+    case "merchant_confidence":
+      return row.merchantConfidence === requireValidatedField(validated.merchantConfidence, column);
+    case "country_code":
+      return row.countryCode === requireValidatedField(validated.countryCode, column);
+    case "country_source":
+      return row.countrySource === requireValidatedField(validated.countrySource, column);
+    case "country_confidence":
+      return row.countryConfidence === requireValidatedField(validated.countryConfidence, column);
     case "category_id":
       return row.categoryId === requireValidatedField(validated.categoryId, column);
     case "raw_description":
@@ -1602,6 +1703,24 @@ function buildRowUpdateValues(
       case "flow_type_override":
         values.flowTypeOverride = requireValidatedField(validated.flowTypeOverride, column);
         break;
+      case "merchant_id":
+        values.merchantId = requireValidatedField(validated.merchantId, column);
+        break;
+      case "merchant_source":
+        values.merchantSource = requireValidatedField(validated.merchantSource, column);
+        break;
+      case "merchant_confidence":
+        values.merchantConfidence = requireValidatedField(validated.merchantConfidence, column);
+        break;
+      case "country_code":
+        values.countryCode = requireValidatedField(validated.countryCode, column);
+        break;
+      case "country_source":
+        values.countrySource = requireValidatedField(validated.countrySource, column);
+        break;
+      case "country_confidence":
+        values.countryConfidence = requireValidatedField(validated.countryConfidence, column);
+        break;
       case "category_id":
         values.categoryId = requireValidatedField(validated.categoryId, column);
         break;
@@ -1672,6 +1791,18 @@ function readLockableColumnValue(
       return row.flowType;
     case "flow_type_override":
       return row.flowTypeOverride;
+    case "merchant_id":
+      return row.merchantId;
+    case "merchant_source":
+      return row.merchantSource;
+    case "merchant_confidence":
+      return row.merchantConfidence;
+    case "country_code":
+      return row.countryCode;
+    case "country_source":
+      return row.countrySource;
+    case "country_confidence":
+      return row.countryConfidence;
     case "category_id":
       return row.categoryId;
     case "raw_description":
@@ -1735,14 +1866,19 @@ function buildRowUpdateEvent(
     throw new Error(`transactions query: expected at least one changed column for ${after.id}`);
   }
 
+  const changedEvidence = [...MERCHANT_COLUMNS, ...COUNTRY_COLUMNS].some((field) =>
+    changedColumns.includes(field),
+  );
   return buildTransactionUpdatedEvent({
     transactionId: after.id,
     diff: [firstDiff, ...restDiff],
     lockedFields: after.lockedFields,
-    undo: {
-      transactionId: after.id,
-      columns: { before: undoBefore, after: undoAfter },
-    },
+    undo: changedEvidence
+      ? null
+      : {
+          transactionId: after.id,
+          columns: { before: undoBefore, after: undoAfter },
+        },
   });
 }
 
@@ -2199,4 +2335,106 @@ export async function restoreTransaction(
     .where(restorePredicate(spaceId, id, expected))
     .returning();
   return row;
+}
+
+export const ENRICHMENT_FIELDS = {
+  id: transactions.id,
+  importBatchId: transactions.importBatchId,
+  rawDescription: transactions.rawDescription,
+  counterpartyName: transactions.counterpartyName,
+  amountMinor: transactions.amountMinor,
+  providerMerchantId: transactions.providerMerchantId,
+  providerCategory: transactions.providerCategory,
+  providerMode: transactions.providerMode,
+  mcc: transactions.mcc,
+  kind: transactions.kind,
+  merchantId: transactions.merchantId,
+  merchantSource: transactions.merchantSource,
+  merchantConfidence: transactions.merchantConfidence,
+  categoryId: transactions.categoryId,
+  flowType: transactions.flowType,
+  flowTypeOverride: transactions.flowTypeOverride,
+  countryCode: transactions.countryCode,
+  countrySource: transactions.countrySource,
+  countryConfidence: transactions.countryConfidence,
+  lockedFields: transactions.lockedFields,
+};
+
+export type EnrichmentRow = Pick<TransactionRow, keyof typeof ENRICHMENT_FIELDS>;
+
+export interface MerchantProposal {
+  readonly expected: EnrichmentRow;
+  readonly patch: Readonly<
+    EvidencePatch & Pick<UpdateTransactionCommonPatch, "displayName" | "categoryId">
+  >;
+  readonly flowFor: (categoryId: string | null) => FlowType;
+}
+
+function sameInputs(row: TransactionRow, expected: EnrichmentRow) {
+  for (const key of Object.keys(ENRICHMENT_FIELDS)) {
+    if (key === "lockedFields") continue;
+    if (Reflect.get(row, key) !== Reflect.get(expected, key)) return false;
+  }
+  return MERCHANT_COLUMNS.every(
+    (col) => row.lockedFields.includes(col) === expected.lockedFields.includes(col),
+  );
+}
+
+export async function applyMerchantProposals(
+  db: Db,
+  spaceId: string,
+  proposals: readonly MerchantProposal[],
+) {
+  const byId = new Map(proposals.map((proposal) => [proposal.expected.id, proposal]));
+  const [first, ...rest] = byId.keys();
+  if (!first || byId.size !== proposals.length)
+    throw new TransactionsQueryError("invalid_ids", "expected distinct Transaction IDs");
+  return db.transaction(async (tx) => {
+    const locked = await lockVisibleTransactionsByIds(tx, spaceId, [first, ...rest]);
+    const changed: EnrichmentRow[] = [];
+    const skippedLockedFields = new Map<string, readonly LockableTransactionColumn[]>();
+    const events: DomainEvent[] = [];
+    const staleIds: string[] = [];
+    const batch = { staleIds, changed, skippedLockedFields, events };
+    if (!locked.ok) return { ok: false as const, missingIds: locked.missingIds, ...batch };
+    const ready: { row: TransactionRow; proposal: MerchantProposal }[] = [];
+    for (const row of locked.rows) {
+      const proposal = byId.get(row.id);
+      if (!proposal) throw new TransactionsQueryError("invalid_ids", "missing proposal");
+      if (
+        proposal.expected.merchantSource === null &&
+        proposal.patch.merchantSource !== undefined &&
+        row.merchantSource !== null
+      )
+        continue;
+      if (!sameInputs(row, proposal.expected)) staleIds.push(row.id);
+      else ready.push({ row, proposal });
+    }
+    const outcome = { ok: true as const, missingIds: locked.missingIds, ...batch };
+    if (staleIds.length) return outcome;
+    for (const { row, proposal } of ready) {
+      const { patch, flowFor } = proposal;
+      const category =
+        row.lockedFields.includes("category_id") || patch.categoryId === undefined
+          ? row.categoryId
+          : patch.categoryId;
+      const result = await updateTransactions(tx, spaceId, {
+        ids: [row.id],
+        actor: "system",
+        patch: {
+          ...patch,
+          flowType: row.flowTypeOverride === null ? flowFor(category) : row.flowType,
+        },
+      });
+      if (!result.ok) throw new Error("locked Transaction disappeared");
+      const item = result.items[0];
+      if (item.skippedLockedFields.length)
+        skippedLockedFields.set(row.id, item.skippedLockedFields);
+      if (item.updatedFields.length) {
+        changed.push(item.transaction);
+        for (const event of result.events) events.push({ ...event, undo: null });
+      }
+    }
+    return outcome;
+  });
 }

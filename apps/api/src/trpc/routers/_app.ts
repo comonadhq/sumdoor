@@ -9,6 +9,7 @@ import { developerRouter } from "./developer";
 import { exportRouter } from "./export";
 import { fxRouter } from "./fx";
 import { jobRouter } from "./job";
+import { merchantsRouter } from "./merchants";
 import { onboardingRouter } from "./onboarding";
 import { profileRouter } from "./profile";
 import { reportsRouter } from "./reports";
@@ -46,6 +47,7 @@ export const appRouter = router({
   job: jobRouter,
   /* lane: C */
   onboarding: onboardingRouter,
+  merchants: merchantsRouter,
 });
 
 export type AppRouter = typeof appRouter;

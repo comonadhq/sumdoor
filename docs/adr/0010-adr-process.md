@@ -710,6 +710,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares the event name, key and payload. The function defines no custom composition, functor or monad.
 > The typed witness in `apps/api/src/services/access/inbox-address-reservations.test.ts` compares the complete event.
 
+> **B18/S3 Enrichment (#432), 2026-12-28**
+> In `packages/db/src/queries/transactions.ts`, `planTransactionUpdateColumns` maps locks, patch fields and actor to a write plan.
+> Equality compares each list in order. The function defines no custom composition, functor or monad.
+> The typed witness in `packages/db/src/queries/transactions-merchants.test.ts` locks each part of both evidence groups.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1195,6 +1200,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > ADR 0031 governs `formal/s0-t42-inbox-address-reservation/contract.md`.
 > `Reserve` represents `private.allocate_inbox_slug`. `Commit` represents the transaction that calls `rotateInboxAddress` or `private.handle_new_user`.
 > `rotationEvent` supplies the rotation key and payload. The mutation permits two holders of one digest and violates `Exclusive`.
+
+> **B18/S3 Enrichment (#432), 2026-12-28**
+> `Match` represents `modelNames`. `Commit` represents `planTransactionUpdateColumns`, `applyMerchantProposals` and `commitPage`.
+> `formal/b18-s3-enrichment-job/Enrichment.tla` and `formal/b18-s3-enrichment-job/Enrichment.cfg` check `MatchedById`, `Protected`, `Scoped`, `Complete` and `SingleAudit`.
+> `formal/b18-s3-enrichment-job/spec-drift.json` links the tests. The mutation accepts a repeated answer and violates `MatchedById`.
 
 #### Verification
 

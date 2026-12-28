@@ -26,6 +26,7 @@
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/llm": "workspace:*",
         "@sumdoor/mcp": "workspace:*",
+        "@sumdoor/merchants": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
         "@sumdoor/supabase": "workspace:*",
         "@trpc/server": "catalog:",

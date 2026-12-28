@@ -2193,13 +2193,19 @@ describe("I5_locked_fields_survive", () => {
         flowType: "refund" as const,
         flowTypeOverride: "refund" as const,
         categoryId: catInitial.id,
-        rawDescription: "ALL 19 COLUMNS",
+        rawDescription: "ALL COLUMNS",
         displayName: "Nice Refund",
         counterpartyName: "Shop",
         reconciledAt: "2026-04-06T12:00:00Z",
         removedAt: null,
         splitsStale: true,
         notes: "all fields",
+        merchantId: null,
+        merchantSource: null,
+        merchantConfidence: null,
+        countryCode: null,
+        countrySource: null,
+        countryConfidence: null,
       };
       const allUpdated = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [unlockedRowId],
@@ -2208,7 +2214,10 @@ describe("I5_locked_fields_survive", () => {
         fingerprint: newFingerprint,
       });
       expect(allUpdated.items[0]?.updatedFields).toEqual(
-        LOCKABLE_TRANSACTION_COLUMNS.filter((col) => col !== "removed_at"),
+        LOCKABLE_TRANSACTION_COLUMNS.filter(
+          (col) =>
+            col !== "removed_at" && !col.startsWith("merchant_") && !col.startsWith("country_"),
+        ),
       );
       expect(allUpdated.items[0]?.transaction.lockedFields).toEqual(
         expect.arrayContaining([...LOCKABLE_TRANSACTION_COLUMNS]),
@@ -2226,7 +2235,7 @@ describe("I5_locked_fields_survive", () => {
       expect(allTxn?.flowType).toBe("refund");
       expect(allTxn?.flowTypeOverride).toBe("refund");
       expect(allTxn?.categoryId).toBe(catInitial.id);
-      expect(allTxn?.rawDescription).toBe("ALL 19 COLUMNS");
+      expect(allTxn?.rawDescription).toBe("ALL COLUMNS");
       expect(allTxn?.displayName).toBe("Nice Refund");
       expect(allTxn?.counterpartyName).toBe("Shop");
       expect(allTxn?.removedAt).toBeNull();
@@ -2252,7 +2261,7 @@ describe("I5_locked_fields_survive", () => {
               { field: "flow_type", old: "discretionary_irregular", new: "refund" },
               { field: "flow_type_override", old: null, new: "refund" },
               { field: "category_id", old: catNew.id, new: catInitial.id },
-              { field: "raw_description", old: null, new: "ALL 19 COLUMNS" },
+              { field: "raw_description", old: null, new: "ALL COLUMNS" },
               { field: "display_name", old: null, new: "Nice Refund" },
               { field: "counterparty_name", old: null, new: "Shop" },
               { field: "reconciled_at", old: null, new: allTxn?.reconciledAt ?? null },
@@ -2320,7 +2329,7 @@ describe("I5_locked_fields_survive", () => {
                 flow_type: "refund",
                 flow_type_override: "refund",
                 category_id: catInitial.id,
-                raw_description: "ALL 19 COLUMNS",
+                raw_description: "ALL COLUMNS",
                 display_name: "Nice Refund",
                 counterparty_name: "Shop",
                 reconciled_at: allTxn?.reconciledAt ?? null,

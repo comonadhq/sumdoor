@@ -1,157 +1,342 @@
 {
   "version": 1,
-  "change": "T42 Inbox address reservation (#392)",
-  "base": "5e17322f731e943a40b1566cf77aad15e359c1e1",
+  "change": "B18/S3 Enrichment commits id-matched protected updates (#432)",
+  "base": "284db26ea29277f3ac4cffcc044fac5df5484929",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "apps/api/src/services/access/inbox-address-reservations.test.ts",
-      "obligation": "T42-RACE",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "apps/api/package.json",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "apps/api/src/services/access/write-contracts.ts",
-      "obligation": "T42-PRIVACY",
-      "modelRefs": ["Exclusive", "Atomic", "PrivateEvents"]
+      "path": "apps/api/src/__tests__/export-doors.test.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.test.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/enrich.test.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/enrich.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/env.ts",
+      "obligation": "B18-MATCH",
+      "modelRefs": ["MatchedById", "Complete"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/events.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/model.ts",
+      "obligation": "B18-MATCH",
+      "modelRefs": ["MatchedById", "Complete"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/read-contracts.ts",
+      "obligation": "B18-SPACE",
+      "modelRefs": ["Scoped"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/context.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatch.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatcher-of.test.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/enrichment.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/run-events.test.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/enrichment-write-contracts.test.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/merchant-patches.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/consumers.test.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/read-contracts.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["SingleAudit"]
+    },
+    {
+      "path": "apps/api/src/services/platform/read-contracts.ts",
+      "obligation": "B18-SPACE",
+      "modelRefs": ["Scoped"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B18-SPACE",
+      "modelRefs": ["Scoped"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/categories.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/export.ts",
+      "obligation": "B18-SPACE",
+      "modelRefs": ["Scoped"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/merchants.ts",
+      "obligation": "B18-SPACE",
+      "modelRefs": ["Scoped"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/enrichment/enrich.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "formal/s0-t42-inbox-address-reservation/Reservation.cfg",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["SingleAudit"]
     },
     {
-      "path": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "docs/product/pending/alex-b18-s3-enrichment-job.md",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "formal/s0-t42-inbox-address-reservation/contract.md",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "formal/b18-s3-enrichment-job/Enrichment.cfg",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "formal/s0-t42-inbox-address-reservation/spec-drift.json",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "formal/b18-s3-enrichment-job/Enrichment.tla",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "packages/db/src/schema/private.ts",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "formal/b18-s3-enrichment-job/contract.md",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228130000_inbox_address_reservations.sql",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "formal/b18-s3-enrichment-job/spec-drift.json",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/04_spaces.sql",
-      "obligation": "T42-ATOMIC",
-      "modelRefs": ["Atomic", "Bounded"]
+      "path": "packages/db/src/queries/transactions-merchants.test.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/09_realtime.sql",
-      "obligation": "T42-PRIVACY",
-      "modelRefs": ["PrivateEvents"]
+      "path": "packages/db/src/queries/transactions.test.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/92_space_created.sql",
-      "obligation": "T42-PRIVACY",
-      "modelRefs": ["PrivateEvents"]
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/94_inbox_address_reservations.sql",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
     },
     {
-      "path": "packages/supabase/supabase/tests/inbox_address_reservations.test.sql",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["SingleAudit"]
     },
     {
-      "path": "packages/supabase/supabase/tests/personas.test.sql",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["SingleAudit"]
     },
     {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
     },
     {
-      "path": "packages/supabase/supabase/tests/spaces.test.sql",
-      "obligation": "T42-ATOMIC",
-      "modelRefs": ["Atomic", "Bounded"]
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
     },
     {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "T42-ACCESS",
-      "modelRefs": ["Exclusive", "Permanent"]
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
     },
     {
-      "path": "tooling/stack/schema-drift.fixture.ts",
-      "obligation": "T42-RACE",
-      "modelRefs": ["Bounded"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
     },
     {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "T42-PERMANENT",
-      "modelRefs": ["Permanent", "PrivateEvents"]
+      "path": "packages/jobs/src/trigger.ts",
+      "obligation": "B18-INPUT",
+      "modelRefs": ["Scoped", "SingleAudit"]
+    },
+    {
+      "path": "packages/merchants/goldens/model.json",
+      "obligation": "B18-MATCH",
+      "modelRefs": ["MatchedById", "Complete"]
+    },
+    {
+      "path": "packages/merchants/src/index.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "B18-SPACE",
+      "modelRefs": ["Scoped"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B18-SPACE",
+      "modelRefs": ["Scoped"]
     }
   ],
   "domain": {
-    "context": "Access and tenancy",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/access/write-contracts.ts",
-      "symbol": "rotateInboxAddress"
+      "path": "apps/api/src/services/enrichment/enrich.ts",
+      "symbol": "enrich"
     },
-    "terms": ["Space", "Inbox address", "Activity"],
+    "terms": ["Merchant", "Transaction", "Flow type", "Space"],
     "invariants": [
       {
-        "name": "Exclusive",
-        "modelRef": "Exclusive"
+        "name": "MatchedById",
+        "modelRef": "MatchedById"
       },
       {
-        "name": "Permanent",
-        "modelRef": "Permanent"
+        "name": "Protected",
+        "modelRef": "Protected"
       },
       {
-        "name": "Atomic",
-        "modelRef": "Atomic"
+        "name": "Scoped",
+        "modelRef": "Scoped"
       },
       {
-        "name": "Bounded",
-        "modelRef": "Bounded"
+        "name": "Complete",
+        "modelRef": "Complete"
       },
       {
-        "name": "PrivateEvents",
-        "modelRef": "PrivateEvents"
+        "name": "SingleAudit",
+        "modelRef": "SingleAudit"
       }
     ],
     "adrs": [
@@ -161,8 +346,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-t42-inbox-address-reservation/spec-drift.json",
-      "criteria": ["T42-ACCESS", "T42-PERMANENT", "T42-ATOMIC", "T42-RACE", "T42-PRIVACY"]
+      "matrix": "formal/b18-s3-enrichment-job/spec-drift.json",
+      "criteria": ["B18-INPUT", "B18-MATCH", "B18-SPACE", "B18-PROTECT", "B18-COMMIT"]
     }
   },
   "category": {
@@ -171,141 +356,155 @@
     },
     "objects": [
       {
-        "name": "SpaceAndTime",
+        "name": "LockAndPatchColumns",
         "link": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotationEvent"
+          "path": "packages/db/src/queries/transactions.ts",
+          "symbol": "planTransactionUpdateColumns"
         }
       },
       {
-        "name": "RotationEvent",
+        "name": "TransactionUpdatePlan",
         "link": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotationEvent"
+          "path": "packages/db/src/queries/transactions.ts",
+          "symbol": "planTransactionUpdateColumns"
         }
       }
     ],
     "arrows": [
       {
-        "name": "rotationEvent",
-        "from": "SpaceAndTime",
-        "to": "RotationEvent",
+        "name": "planTransactionUpdateColumns",
+        "from": "LockAndPatchColumns",
+        "to": "TransactionUpdatePlan",
         "link": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotationEvent"
+          "path": "packages/db/src/queries/transactions.ts",
+          "symbol": "planTransactionUpdateColumns"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal Space IDs and timestamps give identical event names, keys and payloads.",
+    "equality": "Equal ordered locks, patch columns and actor give the same ordered lists of columns to write, skip and lock.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The planner defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The planner defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The planner defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The planner defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The planner defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The planner defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The planner defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The event builder defines no custom composition, functor or monad."
+        "reason": "The planner defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/access/inbox-address-reservations.test.ts"
+    "typedWitness": "packages/db/src/queries/transactions-merchants.test.ts"
   },
   "abstraction": {
-    "hides": "The Access contracts reserve, assign and read the current address. Only the allocator handles the digest.",
+    "hides": "Ledger applies each proposal to its own visible row and checks the current locks before writing.",
     "callersKnow": [
-      "The caller supplies a Space ID and a transaction with the required role.",
-      "Return the address and emit the event only after commit."
+      "The caller supplies the Space and expected inputs for each ID.",
+      "Each proposal computes Flow type from the effective Category.",
+      "The caller records an audit for changed rows in the same transaction."
     ],
-    "deletionTest": "Without the allocator each caller must coordinate collisions with current and retired addresses.",
+    "deletionTest": "Without this helper each writer would have to lock in order and preserve each evidence group.",
     "alternatives": [
       {
-        "name": "Current slug uniqueness",
-        "rejectedBecause": "A retired address would be free again."
+        "name": "Match answers in request order",
+        "rejectedBecause": "A missing answer would shift later names onto the wrong rows."
       },
       {
-        "name": "Keep historical owners",
-        "rejectedBecause": "A reservation needs no link to a Space."
+        "name": "Write before recording the audit",
+        "rejectedBecause": "An audit failure would leave changes that a retry skips."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotateInboxAddress"
+          "path": "apps/api/src/services/enrichment/model.ts",
+          "symbol": "modelNames"
+        },
+        "modelAction": "Match"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/transactions.ts",
+          "symbol": "planTransactionUpdateColumns"
         },
         "modelAction": "Commit"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotationEvent"
+          "path": "packages/db/src/queries/transactions.ts",
+          "symbol": "applyMerchantProposals"
+        },
+        "modelAction": "Commit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/enrichment/enrich.ts",
+          "symbol": "commitPage"
         },
         "modelAction": "Commit"
       }
     ],
     "omitted": [
-      "Database tests cover actual digest bytes, grants, trigger redaction and index waits.",
-      "The model maps each digest to one integer. PostgreSQL enforces the key."
+      "Tests cover exact scores, Category choices, row order and permissions.",
+      "The model treats each eligible patch as a change and each write with its audit as atomic."
     ]
   },
   "model": {
-    "module": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
-    "config": "formal/s0-t42-inbox-address-reservation/Reservation.cfg",
+    "module": "formal/b18-s3-enrichment-job/Enrichment.tla",
+    "config": "formal/b18-s3-enrichment-job/Enrichment.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces, three possible digests, one initial reservation, one rotation and one sign-up, each with up to three draws."
+      "Two rows, two answer positions with four possible IDs, two switches, two sets of protected rows and two commit attempts."
     ],
     "fairness": [],
-    "invariants": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"],
+    "invariants": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
-    "action": "Reserve",
-    "original": "  /\\ candidate[p] \\notin {candidate[q] : q \\in Held}",
-    "replacement": "  /\\ TRUE",
-    "defect": "Two transactions can hold the same digest before either commits.",
+    "file": "formal/b18-s3-enrichment-job/Enrichment.tla",
+    "action": "Match",
+    "original": "       IF id \\in Eligible /\\ Cardinality(Hits(id)) = 1",
+    "replacement": "       IF id \\in Eligible /\\ Cardinality(Hits(id)) >= 1",
+    "defect": "A repeated answer ID supplies a name when the descriptor should remain.",
     "expect": {
       "kind": "invariant",
-      "name": "Exclusive"
+      "name": "MatchedById"
     }
   },
   "limits": [
-    "The model treats a private index insert as an exclusive hold until the transaction ends.",
-    "The history sequence is a proof witness. The database stores only the digest.",
-    "Event time is an ordinal. Tests check timestamps and the exact event shape."
+    "Each lock represents one evidence group. The tests cover independent groups, Flow type overrides and changes to Category defaults.",
+    "The model represents denial and scope mismatch with flags. The tests exercise database roles and the two job runtimes."
   ]
 }

@@ -1,14 +1,18 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { activities } from "@sumdoor/db/schema";
-import type { LaneAActivityType, LaneBActivityType } from "@sumdoor/db/vocabularies";
+import type {
+  LaneAActivityType,
+  LaneBActivityType,
+  LaneCActivityType,
+} from "@sumdoor/db/vocabularies";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
-/** Looks up edits by the first key part, the row UUID, for creations that have no digest. */
+/** Looks up edits by the first key part, the row UUID, for a creation. */
 export async function hasRowActivity(
   db: Db,
   spaceId: string,
   id: string,
-  types: readonly (LaneAActivityType | LaneBActivityType)[],
+  types: readonly (LaneAActivityType | LaneBActivityType | LaneCActivityType)[],
 ) {
   const [row] = await db
     .select({ id: activities.id })
