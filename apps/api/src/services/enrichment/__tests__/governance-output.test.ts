@@ -1,0 +1,181 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+
+import {
+  merchantAliases,
+  merchants,
+  merchantSubmissions,
+  spaceMerchantOverrides,
+} from "@sumdoor/db/schema";
+import { openRoleTestDb } from "@sumdoor/db/test/roles";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+
+import { dataOf, openFourDoors } from "../../../__tests__/four-doors";
+import { loginAs, openDatabase, OTHER_ID, OWNER_ID, spaceIdOf } from "../../../__tests__/harness";
+import { withLocalTotpUser } from "../../../__tests__/local-totp";
+import { asService } from "../../../api/roles";
+import { merchantGuess, searchMerchants } from "../read-contracts";
+
+const api = openDatabase();
+const admin = openDatabase(loginAs("postgres", "postgres"));
+const cafe = "b1800000-0000-4000-8000-000000000001";
+let owner: string, other: string;
+beforeAll(async () => {
+  owner = await spaceIdOf(api, OWNER_ID);
+  other = await spaceIdOf(api, OTHER_ID);
+});
+afterAll(async () => {
+  await api.$client.end();
+  await admin.$client.end();
+});
+
+test("[control:B18-GUESS] only canonical evidence leaves the resolver, including with RLS off", async () => {
+  await asService(api, "read only", async (db) => {
+    const blue = { resolved: true, merchantId: cafe, canonicalName: "Blue Tit" } as const;
+    const unresolved = {
+      resolved: false,
+      merchantId: null,
+      source: "descriptor",
+      confidence: null,
+    } as const;
+    expect(await merchantGuess(db, owner, "SQ *BLUE TIT CAFE")).toEqual({
+      ...blue,
+      source: "normalized",
+      confidence: 90,
+    });
+    for (const [space, own, foreign] of [
+      [owner, "Morning cafe", "Corner cafe"],
+      [other, "Corner cafe", "Morning cafe"],
+    ] as const) {
+      expect(await merchantGuess(db, space, own)).toEqual({
+        ...blue,
+        source: "exact",
+        confidence: 95,
+      });
+      for (const name of [foreign, "", "Bay Books", "Bay Kiosk", "Bay Cafe", "BLUE SHOES"])
+        expect(await merchantGuess(db, space, name)).toEqual(unresolved);
+      const find = (query: string) => searchMerchants(db, space, { query, limit: 1 });
+      expect(await find(own)).toMatchObject([{ id: cafe, displayName: own }]);
+      expect(await find(foreign)).toEqual([]);
+      expect(await find("Bay ")).toEqual([]);
+      expect(await find("Blue Tit Cafe")).toEqual([]);
+    }
+  });
+});
+
+test("[control:B18-CONFLICT] a receipt cannot decide between different private CSV and manual matches", async () => {
+  const roles = await openRoleTestDb();
+  try {
+    await roles.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+      const id = crypto.randomUUID();
+      await db
+        .insert(merchants)
+        .values({ id, slug: id, canonicalName: "Olive Kitchen", status: "approved" });
+      await db.insert(merchantAliases).values({
+        merchantId: id,
+        spaceId: owner,
+        scope: "space",
+        provider: "manual",
+        kind: "exact",
+        pattern: "Morning cafe",
+        weight: 1,
+      });
+      expect(await merchantGuess(db, owner, "Morning cafe")).toEqual({
+        resolved: false,
+        merchantId: null,
+        source: "descriptor",
+        confidence: null,
+      });
+    });
+  } finally {
+    await roles.close();
+  }
+});
+
+test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] governance never returns Space data", async () => {
+  const doors = await openFourDoors(api, undefined, {}, z.url().parse(process.env.SUPABASE_URL));
+  const users = await openFourDoors(api);
+  const person = await users.mintPerson("private-proposal", {
+    homeCountry: "IE",
+    baseCurrency: "EUR",
+  });
+  const { spaceId } = person;
+  const accept = crypto.randomUUID(),
+    decline = crypto.randomUUID(),
+    alias = crypto.randomUUID();
+  let merchantId: string | undefined;
+  try {
+    await admin.insert(merchantSubmissions).values(
+      [accept, decline].map((id) => ({
+        id,
+        spaceId,
+        kind: "new" as const,
+        proposedName: "Lime Grove",
+        descriptor: "lime grove",
+        evidence: "Hidden evidence",
+      })),
+    );
+    await admin.insert(merchantAliases).values({
+      id: alias,
+      merchantId: cafe,
+      spaceId,
+      scope: "space",
+      provider: "manual",
+      kind: "exact",
+      pattern: "Hidden alias",
+      weight: 1,
+    });
+    await admin.insert(spaceMerchantOverrides).values({
+      spaceId,
+      merchantId: cafe,
+      displayName: "Hidden override",
+    });
+    await withLocalTotpUser("governance", async ({ id, enrolTotp }) => {
+      const bearer = await enrolTotp();
+      const check = async (name: string, input: Record<string, unknown>) => {
+        const command = { procedure: `merchants.${name}`, bearer, input };
+        const raw = dataOf(
+          name === "reviewQueue"
+            ? await doors.call("trpc", command)
+            : await doors.confirmed("trpc", command),
+        );
+        const wire = JSON.stringify(raw);
+        for (const value of [
+          owner,
+          other,
+          spaceId,
+          person.user.id,
+          id,
+          alias,
+          "Hidden",
+          "Morning cafe",
+          "Corner cafe",
+        ])
+          expect(wire).not.toContain(value);
+        expect(wire).not.toMatch(/space_?id|private_?name|logo_?path|aliases|overrides|evidence/i);
+        return raw;
+      };
+      expect(JSON.stringify(await check("reviewQueue", { view: "submissions" }))).toContain(accept);
+      await check("reject", { submissionId: decline });
+      const approved = await check("approve", {
+        submissionId: accept,
+        canonicalName: "Lime Grove",
+        aliasKind: "normalized",
+        pattern: "lime grove",
+      });
+      merchantId = z.object({ merchantId: z.guid() }).parse(approved).merchantId;
+      await check("update", { merchantId, canonicalName: "Lime Grove Studio" });
+      await check("takedown", { merchantId, lifted: false });
+      await check("retire", { merchantId, reason: "invalid" });
+      for (const view of ["directory", "audit", "access"]) await check("reviewQueue", { view });
+    });
+  } finally {
+    await person.user.drop();
+    if (merchantId) {
+      await admin.delete(merchantAliases).where(eq(merchantAliases.merchantId, merchantId));
+      await admin.delete(merchants).where(eq(merchants.id, merchantId));
+    }
+    await users.close();
+    await doors.close();
+  }
+}, 30000);

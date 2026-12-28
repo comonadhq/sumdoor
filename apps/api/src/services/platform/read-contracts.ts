@@ -97,7 +97,13 @@ export async function approvedMerchantsByIds(db: Db, ids: readonly string[]) {
       takedown: merchants.takedown,
     })
     .from(merchants)
-    .where(and(eq(merchants.status, "approved"), inArray(merchants.id, ids)))
+    .where(
+      and(
+        eq(merchants.status, "approved"),
+        isNull(merchants.mergedInto),
+        inArray(merchants.id, ids),
+      ),
+    )
     .orderBy(asc(merchants.id));
 }
 
@@ -154,13 +160,14 @@ export async function approvedCandidates(
   };
 }
 
-export async function approvedSearch(db: Db, query: string, privateIds: string[]) {
+export async function approvedSearch(db: Db, query: string, privateIds: string[], limit: number) {
   const hits = await db
     .select({ id: merchants.id })
     .from(merchants)
     .where(
       and(
         eq(merchants.status, "approved"),
+        isNull(merchants.mergedInto),
         or(
           sql`strpos(lower(${merchants.canonicalName}),lower(${query}))>0`,
           sql`strpos(lower(${merchants.domain}),lower(${query}))>0`,
@@ -169,7 +176,7 @@ export async function approvedSearch(db: Db, query: string, privateIds: string[]
       ),
     )
     .orderBy(asc(merchants.canonicalName), asc(merchants.id))
-    .limit(50);
+    .limit(limit);
   return hits.map((hit) => hit.id);
 }
 

@@ -1,5 +1,5 @@
 import type { Db } from "@sumdoor/db/queries/db";
-import { merchantAliases, spaceMerchantOverrides } from "@sumdoor/db/schema";
+import { merchantAliases } from "@sumdoor/db/schema";
 import { NORMALIZED_CONFIDENCE, USER_CONFIDENCE, validMerchantText } from "@sumdoor/merchants";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -13,7 +13,7 @@ import {
   type EnrichmentRow,
   MERCHANT_COLUMNS,
 } from "../ledger/read-contracts";
-import { approvedMerchantsByIds, approvedSearch } from "../platform/read-contracts";
+import { approvedMerchantsByIds } from "../platform/read-contracts";
 import { aliasKey, aliasMatches, lockMerchantChanges } from "./aliases";
 import { categoryChoices, proposals } from "./enrich";
 import { merchantNames, merchantViews } from "./read-contracts";
@@ -23,25 +23,6 @@ export const SEARCH = z.strictObject({
 });
 export const GET = z.strictObject({ id: z.guid() });
 
-export async function searchMerchants(db: Db, spaceId: string, query: string) {
-  const overrides = await db
-    .select({ id: spaceMerchantOverrides.merchantId })
-    .from(spaceMerchantOverrides)
-    .where(
-      and(
-        eq(spaceMerchantOverrides.spaceId, spaceId),
-        sql`strpos(lower(${spaceMerchantOverrides.displayName}),lower(${query})) > 0`,
-      ),
-    )
-    .limit(50);
-  const ids = await approvedSearch(
-    db,
-    query,
-    overrides.map((o) => o.id),
-  );
-  const views = await merchantViews(db, spaceId, ids);
-  return ids.flatMap((id) => views.get(id) ?? []);
-}
 export async function getMerchant(db: Db, spaceId: string, id: string) {
   const view = (await merchantViews(db, spaceId, [id])).get(id);
   if (!view) throw doorError({ code: "NOT_FOUND" });

@@ -9214,7 +9214,7 @@
     "/v1/search/global": {
       "get": {
         "operationId": "search.global",
-        "summary": "Search Transactions and Accounts",
+        "summary": "Search Transactions, Accounts and Merchants",
         "x-sumdoor-scope": "transactions.read",
         "parameters": [
           {
@@ -9241,7 +9241,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Search Transactions and Accounts",
+            "description": "Search Transactions, Accounts and Merchants",
             "content": {
               "application/json": {
                 "schema": {
@@ -9935,9 +9935,106 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "merchants": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "canonicalName": {
+                                    "type": "string"
+                                  },
+                                  "domain": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "displayName": {
+                                    "type": "string"
+                                  },
+                                  "privateName": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "logo": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "const": "monogram"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "takenDown": {
+                                            "type": "boolean"
+                                          }
+                                        },
+                                        "required": ["kind", "name", "takenDown"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": ["admin", "private", "provider"]
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "src": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": ["kind", "name", "src"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "const": "brandfetch"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "domain": {
+                                            "type": "string"
+                                          },
+                                          "brandfetchClientId": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "name",
+                                          "domain",
+                                          "brandfetchClientId"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "canonicalName",
+                                  "domain",
+                                  "displayName",
+                                  "privateName",
+                                  "logo"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
-                          "required": ["transactions", "accounts"],
+                          "required": ["transactions", "accounts", "merchants"],
                           "additionalProperties": false
                         }
                       },
