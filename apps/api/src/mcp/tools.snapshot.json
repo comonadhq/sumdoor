@@ -597,7 +597,7 @@
   {
     "name": "categories_update",
     "title": "Update a Category",
-    "description": "Changes the name, parent, icon, colour or Flow type default of one of the Space's own Categories. Only the fields given change, and null clears parentId, icon, colour or flowTypeDefault. The Flow type of existing Transactions stays as it is.",
+    "description": "Changes the name, parent, icon, colour or Flow type default of one of the Space's own Categories. Only the fields given change, and null clears parentId, icon, colour or flowTypeDefault. Changing flowTypeDefault recomputes the Flow type for this Category's unlocked outflows without an override in this Space.",
     "inputSchema": {
       "type": "object",
       "properties": {

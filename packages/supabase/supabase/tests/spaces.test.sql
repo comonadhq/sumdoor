@@ -9,7 +9,7 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 
-select plan(64);
+select plan(66);
 
 -- Shape.
 select columns_are('public', 'users', array['id', 'email', 'full_name', 'locale', 'timezone', 'date_format',
@@ -217,9 +217,18 @@ select results_eq(
      from public.activities a join public.spaces s on s.id = a.space_id
      where s.owner_id = '11111111-1111-4111-8111-111111111111' $$,
   $$ select 'space_created', 'audit', 4, 'system', null::uuid, null::text,
-            jsonb_build_object('inboxSlug', s.inbox_slug), null::jsonb, s.id::text, s.id::text
+            '{}'::jsonb, null::jsonb, s.id::text, s.id::text
      from public.spaces s where s.owner_id = '11111111-1111-4111-8111-111111111111' $$,
   'sign-up writes exactly one Activity, the space_created audit-band row of events.md §2.1'
+);
+select is_empty(
+  $$ select 1 from public.activities a join public.spaces s on s.id = a.space_id
+     where a.type = 'space_created' and (
+       a.payload ? 'inboxSlug' or strpos(a.payload::text, s.inbox_slug) > 0
+       or strpos(a.payload::text, encode(digest(s.inbox_slug, 'sha256'), 'hex')) > 0
+       or strpos(a.payload::text, encode(digest(s.inbox_slug, 'sha256'), 'base64')) > 0
+     ) $$,
+  'no creation payload contains an Inbox slug or its digest'
 );
 select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
@@ -405,6 +414,13 @@ select is(
 -- Only a slug collision is redrawn. A stand-in trigger raises a unique violation in the name of
 -- another constraint; the sign-up must end on it at once, having drawn one slug, never three.
 alter sequence slug_draws restart;
+create or replace function util.generate_inbox(size integer default 10)
+returns text language plpgsql volatile set search_path = '' as $$
+begin
+  perform nextval('pg_temp.slug_draws');
+  return 'abcdefghjn';
+end
+$$;
 create function pg_temp.other_unique_violation() returns trigger language plpgsql as $$
 begin
   raise exception 'stand-in unique violation'
@@ -416,10 +432,14 @@ create trigger other_unique_violation before insert on public.spaces
 select throws_ok(
   $$ insert into auth.users (id, email)
      values ('66666666-6666-4666-8666-666666666666', 'spaces-sixth@test.sumdoor.localhost') $$,
-  '23505', null, 'a unique violation that is not the slug''s fails the sign-up'
+  '23505', 'stand-in unique violation', 'a unique violation that is not the slug''s fails the sign-up'
 );
 select is(
   (select last_value::int from slug_draws), 1, 'after one draw: only a slug collision is redrawn'
+);
+select is_empty(
+  $$ select from private.inbox_address_reservations where slug_hash = digest('abcdefghjn', 'sha256') $$,
+  '[control:T42-UNIQUE] the failed Space insert rolls back its reservation'
 );
 drop trigger other_unique_violation on public.spaces;
 

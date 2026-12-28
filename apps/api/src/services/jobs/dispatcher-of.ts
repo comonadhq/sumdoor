@@ -1,5 +1,8 @@
 import type { Database } from "@sumdoor/db";
 
+import { CANDIDATE_PROCEDURE, candidateInput } from "../enrichment/read-contracts";
+import { EXPORT_PROCEDURE } from "../ledger/export-contract";
+import { RANGE_INPUT, READ_FILE } from "../ledger/import-contract";
 import { createJobDispatcher } from "./dispatch";
 
 type JobDispatcher = ReturnType<typeof createJobDispatcher>;
@@ -13,15 +16,38 @@ export function jobDispatcherOf(database: Database): JobDispatcher {
   const created = createJobDispatcher({
     database,
     env: process.env,
-    callApi: async (procedure, input) => {
-      if (procedure === "imports.readFile") {
-        const { readInline } = await import("../../trpc/routers/imports");
-        return readInline(database, input);
-      }
-      const { callInline } = await import("../../trpc/routers/export");
-      return callInline(database, procedure, input);
-    },
+    callApi: (procedure, input) => callInline(database, procedure, input),
   });
   dispatchers.set(database, created);
   return created;
+}
+
+export async function callInline(database: Database, procedure: string, input: unknown) {
+  const key = crypto.randomUUID();
+  const context = {
+    database,
+    requestId: crypto.randomUUID(),
+    entryDoor: "trpc" as const,
+    principal: null,
+    internalKeyPresented: key,
+    internalApiKey: key,
+    encryptionKey: undefined,
+    evictCredential: () => {},
+  };
+  switch (procedure) {
+    case EXPORT_PROCEDURE: {
+      const { exportRouter, BUILD } = await import("../../trpc/routers/export");
+      return exportRouter.createCaller(context).build(BUILD.parse(input));
+    }
+    case READ_FILE: {
+      const { importsRouter } = await import("../../trpc/routers/imports");
+      return importsRouter.createCaller(context).readFile(RANGE_INPUT.parse(input));
+    }
+    case CANDIDATE_PROCEDURE: {
+      const { merchantsRouter } = await import("../../trpc/routers/merchants");
+      return merchantsRouter.createCaller(context).candidates(candidateInput.parse(input));
+    }
+    default:
+      throw new Error("Unknown job procedure");
+  }
 }

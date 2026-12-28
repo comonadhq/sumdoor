@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 
 import { LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 
+import "../../emission";
 import { defaultActivityRegistry, type RegisteredEvent } from "../../notifications/registry";
 import { ENRICHMENT_LANE_B_EVENT_REGISTRATIONS } from "../events";
 
@@ -34,7 +35,10 @@ describe("apps/api/src/services/enrichment/events.ts", () => {
       const event = type.replace("_", ".");
       const rows = lines.filter((line) => line.startsWith(`| \`${event}\` |`));
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toContain(`\`${type}\` (audit · 4;`);
+      const activity = defaultActivityRegistry.get(event)?.activities.find((a) => a.type === type);
+      if (!activity) throw new Error(`No Activity for ${event}`);
+      const detail = event.startsWith("category.") ? ";" : "";
+      expect(rows[0]).toContain(`\`${type}\` (${activity.band} · ${activity.priority}${detail}`);
     }
   });
 });

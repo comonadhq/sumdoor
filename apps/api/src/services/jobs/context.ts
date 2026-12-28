@@ -9,6 +9,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { asService, serviceContextStatement } from "../../api/roles";
 import type { Transaction } from "../../trpc/context";
 import {
+  type ActivityActor,
   ActivityConsumerFailureError,
   type ActivityEnvelope,
   assertEmittable,
@@ -276,6 +277,7 @@ export function defaultConsoleJobLogger(): JobLogger {
 /** Commits audit rows with the job's changes so a retry that finds no work cannot lose them (T27). */
 export function createRecordedTransaction<Tx extends Db>(run: {
   readonly correlationId: string;
+  readonly actor?: ActivityActor & Pick<ActivityEnvelope, "door">;
   readonly transact: <R>(work: (db: Tx) => Promise<R>) => Promise<R>;
   readonly log?: JobLogger;
   readonly triggerChildrenAndWait?: JobChildWaiter;
@@ -294,9 +296,8 @@ export function createRecordedTransaction<Tx extends Db>(run: {
       const recorded: EnvelopedEvents[] = [];
       const output = await work(db, (spaceId, events) => {
         const envelope: ActivityEnvelope = {
-          actorKind: "system",
+          ...(run.actor ?? { actorKind: "system", door: "job" }),
           spaceId,
-          door: "job",
           correlationId: run.correlationId,
         };
         const earlier = recorded.filter((emission) => emission.envelope.spaceId === spaceId);

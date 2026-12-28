@@ -160,7 +160,30 @@ const LANE_B_TASK_PAYLOADS = {
 } as const;
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1, D2) ══════════════════════════════ */
+const enrichmentSource = {
+  transactionId: jobUuid().optional(),
+  importBatchId: jobUuid().optional(),
+  syncRunId: jobUuid().optional(),
+};
+function oneSource(value: {
+  transactionId?: string | undefined;
+  importBatchId?: string | undefined;
+  syncRunId?: string | undefined;
+}) {
+  return (
+    [value.transactionId, value.importBatchId, value.syncRunId].filter((id) => id !== undefined)
+      .length === 1
+  );
+}
+
+export const enrichmentRun = z
+  .strictObject({ scope: jobCursor(), ...enrichmentSource })
+  .refine(oneSource)
+  .refine(({ scope }) => /^[0-9a-f]{64}$/.test(scope));
+export type EnrichmentRun = z.infer<typeof enrichmentRun>;
+
 const LANE_C_TASK_PAYLOADS = {
+  "ledger.enrich": z.strictObject({ spaceId: jobUuid(), ...enrichmentSource }).refine(oneSource),
   "ledger.export": z.strictObject({ exportId: jobUuid() }),
   "ledger.retry_snapshots": z.object({
     date: jobIsoDate(),

@@ -3043,10 +3043,10 @@ describe("B09/S5", () => {
           ),
         );
         const detail = await detailOnEveryDoor(bearer, result.id);
-        expect(detail).toEqual(result);
+        expect(result.displayName).toBeNull();
+        expect(detail).toEqual({ ...result, displayName: input.description });
         expect(detail).toMatchObject({
           status: "posted",
-          displayName: null,
           rawDescription: input.description,
           manual: true,
           synthetic: false,

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B11/S3 CSV import pipeline (#336)",
-  "base": "5e17322f731e943a40b1566cf77aad15e359c1e1",
+  "base": "e60858673e1e7dc047b3a33705da0c2c2e6429e2",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -39,9 +39,39 @@
       "modelRefs": ["TargetScope"]
     },
     {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/mcp/limits.test.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/mcp/limits.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
       "path": "apps/api/src/mcp/tools.snapshot.json",
       "obligation": "B11-TARGET",
       "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/rest/routers/mcp.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/events.test.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatcher-of.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
       "path": "apps/api/src/services/jobs/dispatcher-of.ts",
@@ -54,6 +84,11 @@
       "modelRefs": ["OrderedReads"]
     },
     {
+      "path": "apps/api/src/services/ledger/__tests__/import-context.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
+    },
+    {
       "path": "apps/api/src/services/ledger/__tests__/import-doors.test.ts",
       "obligation": "B11-TARGET",
       "modelRefs": ["TargetScope"]
@@ -64,6 +99,16 @@
       "modelRefs": ["AtomicLoad"]
     },
     {
+      "path": "apps/api/src/services/ledger/__tests__/import-mapping.test.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-storage.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
       "path": "apps/api/src/services/ledger/events.ts",
       "obligation": "B11-LOAD",
       "modelRefs": ["AtomicLoad"]
@@ -72,6 +117,11 @@
       "path": "apps/api/src/services/ledger/import-contract.ts",
       "obligation": "B11-ORDER",
       "modelRefs": ["OrderedReads"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-mapping.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
     },
     {
       "path": "apps/api/src/services/ledger/import-storage.ts",
@@ -189,6 +239,11 @@
       "modelRefs": ["TargetScope"]
     },
     {
+      "path": "packages/db/src/queries/import-batches.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
       "path": "packages/db/src/queries/imports.test.ts",
       "obligation": "B11-ORDER",
       "modelRefs": ["OrderedReads"]
@@ -199,6 +254,11 @@
       "modelRefs": ["AtMostOnce"]
     },
     {
+      "path": "packages/db/src/queries/transactions.insert.test.ts",
+      "obligation": "B11-LOAD",
+      "modelRefs": ["AtomicLoad"]
+    },
+    {
       "path": "packages/db/src/schema/import_batches.ts",
       "obligation": "B11-ORDER",
       "modelRefs": ["OrderedReads"]
@@ -207,6 +267,11 @@
       "path": "packages/db/src/vocabularies.ts",
       "obligation": "B11-LOAD",
       "modelRefs": ["AtomicLoad"]
+    },
+    {
+      "path": "packages/import/src/csv.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
       "path": "packages/import/src/csv.ts",
@@ -249,6 +314,11 @@
       "modelRefs": ["OrderedReads"]
     },
     {
+      "path": "packages/supabase/supabase/schemas/18_import_batches.sql",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
+    },
+    {
       "path": "packages/supabase/supabase/schemas/19_import_started_at.sql",
       "obligation": "B11-ORDER",
       "modelRefs": ["OrderedReads"]
@@ -272,6 +342,11 @@
       "path": "tooling/parity/report.md",
       "obligation": "B11-TARGET",
       "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     }
   ],
   "domain": {

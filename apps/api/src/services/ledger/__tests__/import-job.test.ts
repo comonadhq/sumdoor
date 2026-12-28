@@ -7,11 +7,7 @@ import { parseImport, readCsv, replayCsv } from "@sumdoor/import";
 import { sql } from "drizzle-orm";
 
 import { loginAs, openDatabase } from "../../../__tests__/harness";
-import type { Transaction } from "../../../trpc/context";
 import {
-  createGuardedExplicitContext,
-  createInlineExplicitContext,
-  createRecordedTransaction,
   type ExplicitJobContext,
   ExplicitTransactionCallApiError,
   type InternalApiCaller,
@@ -25,6 +21,7 @@ import {
   READ_FILE,
 } from "../import-contract";
 import { endUnfinishedRun, run } from "../jobs/import-csv";
+import { importJobContext } from "./import-context";
 import { openRecomputeStores } from "./recompute-commits";
 import type { MintedAccount } from "./recompute-fixture";
 import { mintAccount } from "./snapshot-fixture";
@@ -85,26 +82,7 @@ function context(
   signal = new AbortController().signal,
   jobDb = stores.jobs,
 ) {
-  const correlationId = crypto.randomUUID();
-  const deps = {
-    database: api,
-    correlationId,
-    callApi,
-    signal,
-    log: { info: () => {}, error: () => {} },
-    triggerTask: async (taskId: string) => ({ mode: "trigger" as const, runId: "test", taskId }),
-    triggerChildrenAndWait: async () => {
-      throw new Error("Unexpected child");
-    },
-  };
-  if (inline) return createInlineExplicitContext(deps);
-  return createGuardedExplicitContext({
-    ...deps,
-    runTransaction: createRecordedTransaction<Transaction>({
-      correlationId,
-      transact: (work) => jobDb.transaction(work),
-    }),
-  });
+  return importJobContext(api, jobDb, callApi, inline, signal);
 }
 
 async function state(id: string) {

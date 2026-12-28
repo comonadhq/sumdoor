@@ -92,6 +92,9 @@ It preserves the existing review history and refuses a fresh run after evidence 
 The model abstracts actual file bytes into preservation comparisons and external checks into Boolean outcomes.
 It does not prove the truth of those external checks or the complete ADR status lifecycle.
 
+For T42 (#392), `formal/s0-t42-inbox-address-reservation/Reservation.tla` and `formal/s0-t42-inbox-address-reservation/Reservation.cfg` check `Exclusive`, `Permanent`, `Atomic`, `Bounded` and `PrivateEvents`.
+`formal/s0-t42-inbox-address-reservation/spec-drift.json` links the controls.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -702,6 +705,16 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares the instructions and text or the refusal reason. The function defines no custom composition, functor or monad.
 > `packages/import/src/mapping-request.test.ts` supplies the typed witness.
 
+> **T42 Inbox address reservation (#392), 2026-12-28**
+> In `apps/api/src/services/access/write-contracts.ts`, `rotationEvent` maps a Space ID and time to an event.
+> Equality compares the event name, key and payload. The function defines no custom composition, functor or monad.
+> The typed witness in `apps/api/src/services/access/inbox-address-reservations.test.ts` compares the complete event.
+
+> **B18/S3 Enrichment (#432), 2026-12-28**
+> In `packages/db/src/queries/transactions.ts`, `planTransactionUpdateColumns` maps locks, patch fields and actor to a write plan.
+> Equality compares each list in order. The function defines no custom composition, functor or monad.
+> The typed witness in `packages/db/src/queries/transactions-merchants.test.ts` locks each part of both evidence groups.
+
 > **Note 2026-12-28, B11/S3, CSV import (#336).**
 > `replayCsv` takes file bytes, the stored format and a chunk size. It yields records in file order.
 > Equality compares each record and its line number. The function defines no custom composition, functor or monad.
@@ -1187,6 +1200,16 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 >
 > `formal/b11-s2-model-mapping/Mapping.tla` and `formal/b11-s2-model-mapping/Mapping.cfg` check `BuildAllowed`, `LimitedRequest`, `SourceChoice` and `WriteScope`.
 > `formal/b11-s2-model-mapping/spec-drift.json` links the tests, including the third sample row that violates `LimitedRequest`.
+
+> **T42 Inbox address reservation (#392), 2026-12-28**
+> ADR 0031 governs `formal/s0-t42-inbox-address-reservation/contract.md`.
+> `Reserve` represents `private.allocate_inbox_slug`. `Commit` represents the transaction that calls `rotateInboxAddress` or `private.handle_new_user`.
+> `rotationEvent` supplies the rotation key and payload. The mutation permits two holders of one digest and violates `Exclusive`.
+
+> **B18/S3 Enrichment (#432), 2026-12-28**
+> `Match` represents `modelNames`. `Commit` represents `planTransactionUpdateColumns`, `applyMerchantProposals` and `commitPage`.
+> `formal/b18-s3-enrichment-job/Enrichment.tla` and `formal/b18-s3-enrichment-job/Enrichment.cfg` check `MatchedById`, `Protected`, `Scoped`, `Complete` and `SingleAudit`.
+> `formal/b18-s3-enrichment-job/spec-drift.json` links the tests. The mutation accepts a repeated answer and violates `MatchedById`.
 
 > **Note 2026-12-28, B11/S3, CSV import (#336).**
 > ADR 0010 D4 governs `formal/b11-s3-import-pipeline/contract.md`.

@@ -37,6 +37,11 @@ export function createTriggerJobLogger(): JobLogger {
       logger.info(entry.event, entry.ids ? { ...entry.ids } : undefined);
     },
     error: (entry) => {
+      if (entry.ids?.consumerId === "ledger.enrich") {
+        const { consumerId, correlationId } = entry.ids;
+        logger.error(entry.event, { consumerId, correlationId });
+        return;
+      }
       logger.error(entry.event, entry.ids ? { ...entry.ids } : undefined);
     },
   };

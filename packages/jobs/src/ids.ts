@@ -17,6 +17,7 @@ export const LANE_C_TASK_IDS = [
   "ledger.recompute_base",
   "ledger.recompute_base_account",
   "ledger.export",
+  "ledger.enrich",
 ] as const;
 
 export const TASK_IDS = [

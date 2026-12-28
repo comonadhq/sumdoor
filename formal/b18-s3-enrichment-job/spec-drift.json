@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b18-s3-enrichment-job/contract.md"
+  ],
+  "tests": [
+    "packages/db/src/queries/transactions-merchants.test.ts",
+    "apps/api/src/services/enrichment/__tests__/enrich.test.ts",
+    "apps/api/src/services/ledger/__tests__/enrichment-write-contracts.test.ts",
+    "packages/jobs/src/payloads.test.ts",
+    "apps/jobs/src/trigger-context.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B18-INPUT",
+      "controls": [
+        "B18-SCALARS",
+        "B18-SOURCES",
+        "B18-SWITCH",
+        "B18-RUN-LOG"
+      ]
+    },
+    {
+      "criterion": "B18-MATCH",
+      "controls": [
+        "B18-ANSWERS",
+        "B18-MINIMISE",
+        "B18-GATEWAY"
+      ]
+    },
+    {
+      "criterion": "B18-SPACE",
+      "controls": [
+        "B18-ACCESS",
+        "B18-PRIVATE"
+      ]
+    },
+    {
+      "criterion": "B18-PROTECT",
+      "controls": [
+        "B18-LOCKS",
+        "B18-WRITE",
+        "B18-FLOW",
+        "B18-COUNTRY",
+        "B18-MAPPING"
+      ]
+    },
+    {
+      "criterion": "B18-COMMIT",
+      "controls": [
+        "B18-AUDIT",
+        "B18-PAGES"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B04-JOBS-PAYLOADS",
+      "kind": "shared",
+      "reason": "This control checks a separate job contract in the same test file."
+    },
+    {
+      "control": "B12-S2-RUN-DATA",
+      "kind": "shared",
+      "reason": "This control checks a separate job contract in the same test file."
+    },
+    {
+      "control": "T31-CRON-DAY",
+      "kind": "shared",
+      "reason": "This control checks a separate job contract in the same test file."
+    }
+  ]
+}

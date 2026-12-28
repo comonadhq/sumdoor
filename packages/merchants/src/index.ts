@@ -1,4 +1,4 @@
-export { normaliseDescriptor } from "./normalise";
+export { matchingKey, normaliseDescriptor } from "./normalise";
 export {
   resolveMerchant,
   type Merchant,

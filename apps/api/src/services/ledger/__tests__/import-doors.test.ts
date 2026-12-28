@@ -20,13 +20,14 @@ import { createExtractionProvider } from "../../../api/extraction";
 import { scrubSentryEvent } from "../../../instrument";
 import { createApiLogger } from "../../../logger";
 import { MAX_LIST_RESPONSE_CHARS } from "../../../mcp/limits";
-import { importsRouter, readInline } from "../../../trpc/routers/imports";
+import { importsRouter } from "../../../trpc/routers/imports";
 import { createJobDispatcher } from "../../jobs/dispatch";
-import { jobDispatcherOf } from "../../jobs/dispatcher-of";
+import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { proposeMapping } from "../import";
 import { CREATED, FILE_BYTES, fileHash, PREVIEW, PROPOSAL, RANGE_OUTPUT } from "../import-contract";
 import { importPath, removeImports } from "../import-storage";
 import { run } from "../jobs/import-csv";
+import { importJobContext } from "./import-context";
 import { openRecomputeStores } from "./recompute-commits";
 import { mintAccount } from "./snapshot-fixture";
 
@@ -250,7 +251,7 @@ test("[control:B11-LOAD] two targets own separate objects, mappings, Activities,
     const pieces: Buffer[] = [];
     while (offset !== null) {
       const reply = RANGE_OUTPUT.parse(
-        await readInline(database, { batchId: id, offset, length: 17 }),
+        await callInline(database, "imports.readFile", { batchId: id, offset, length: 17 }),
       );
       pieces.push(Buffer.from(reply.file, "base64"));
       offset = reply.nextOffset;
@@ -423,7 +424,9 @@ test("[control:B11-PERSONA] scopes, onboarding, hidden batches and private range
     await expect(caller.readFile(range)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     await db`update import_batches set file_path=null where id=${id}`;
     for (const batchId of [id, crypto.randomUUID()])
-      await expect(readInline(database, { ...range, batchId })).rejects.toMatchObject({
+      await expect(
+        callInline(database, "imports.readFile", { ...range, batchId }),
+      ).rejects.toMatchObject({
         code: "CONFLICT",
       });
     for (const verb of ["preview", "confirm"])
@@ -510,10 +513,9 @@ test("[control:B11-COLLISION] two accepted confirms compete for the same file in
     batches.map(({ id }) =>
       run(
         { importBatchId: id },
-        {
-          ...stores.jobContext(crypto.randomUUID()),
-          callApi: (_, input) => readInline(database, input),
-        },
+        importJobContext(database, stores.jobs, (procedure, input) =>
+          callInline(database, procedure, input),
+        ),
       ),
     ),
   );
@@ -661,7 +663,7 @@ function sizedCsv(size: number) {
 }
 
 for (const door of DOORS) {
-  test(`${door} proposes a mapping at the file limit and names file one byte over`, async () => {
+  test(`[control:B11-SIZE] ${door} proposes a mapping at the file limit and names file one byte over`, async () => {
     const upload = (size: number) =>
       call(door, "proposeMapping", { file: sizedCsv(size), mapping }, readOnly);
     expect(dataOf(await upload(FILE_BYTES))).toMatchObject({

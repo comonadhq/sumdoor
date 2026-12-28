@@ -17,6 +17,7 @@ import {
   triggerChildrenAndWaitOnTrigger,
   type TriggerOptions,
   type TriggerReceipt,
+  triggerRegisteredTask,
   type TriggerSender,
 } from "@sumdoor/jobs";
 
@@ -295,7 +296,7 @@ export function createJobDispatcher<
     const mode = resolveDispatchMode(descriptor, deps.env);
     switch (mode) {
       case "trigger":
-        return triggerSender(id, parsed, options);
+        return triggerRegisteredTask(id, parsed, options, triggerSender, descriptors);
       case "unavailable":
         throw unavailableDoorError();
       case "inline":

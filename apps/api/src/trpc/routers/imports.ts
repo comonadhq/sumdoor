@@ -1,4 +1,3 @@
-import type { Database } from "@sumdoor/db";
 import { z } from "zod";
 
 import { afterMutation } from "../../api/after-mutation";
@@ -129,19 +128,3 @@ export const importsRouter = router({
     .output(RANGE_OUTPUT)
     .mutation(({ ctx, input }) => readFile(ctx.db, input)),
 });
-
-export function readInline(database: Database, input: unknown) {
-  const key = crypto.randomUUID();
-  return importsRouter
-    .createCaller({
-      database,
-      requestId: crypto.randomUUID(),
-      entryDoor: "trpc",
-      principal: null,
-      internalKeyPresented: key,
-      internalApiKey: key,
-      encryptionKey: undefined,
-      evictCredential: () => {},
-    })
-    .readFile(RANGE_INPUT.parse(input));
-}

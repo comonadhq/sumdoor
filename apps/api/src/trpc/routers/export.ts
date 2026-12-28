@@ -1,13 +1,12 @@
-import type { Database } from "@sumdoor/db";
 import { z } from "zod";
 
 import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
 import { buildExport, EXPORT_INPUT, selectExport } from "../../services/ledger/export";
-import { EXPORT_PROCEDURE, EXPORT_RESULT } from "../../services/ledger/export-contract";
+import { EXPORT_RESULT } from "../../services/ledger/export-contract";
 import { internalProcedure, router, spaceProcedure } from "../init";
 
-const BUILD = z.strictObject({ exportId: z.uuid() });
+export const BUILD = z.strictObject({ exportId: z.uuid() });
 
 export const exportRouter = router({
   transactions: spaceProcedure
@@ -50,19 +49,3 @@ export const exportRouter = router({
     .output(EXPORT_RESULT)
     .mutation(({ ctx, input, signal }) => buildExport(ctx.db, input.exportId, signal)),
 });
-
-export async function callInline(database: Database, procedure: string, input: unknown) {
-  if (procedure !== EXPORT_PROCEDURE) throw new Error("Unknown job procedure");
-  const key = crypto.randomUUID();
-  const caller = exportRouter.createCaller({
-    database,
-    requestId: crypto.randomUUID(),
-    entryDoor: "trpc",
-    principal: null,
-    internalKeyPresented: key,
-    internalApiKey: key,
-    encryptionKey: undefined,
-    evictCredential: () => {},
-  });
-  return caller.build(BUILD.parse(input));
-}

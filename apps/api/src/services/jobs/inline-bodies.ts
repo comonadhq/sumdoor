@@ -62,8 +62,14 @@ const LANE_B_INLINE_BODIES = {
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
 import { run as runExport } from "../ledger/jobs/export";
+import { runInline } from "./enrichment";
 
 const LANE_C_INLINE_BODIES = {
+  "ledger.enrich": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runInline(TASK_PAYLOADS["ledger.enrich"].parse(payload), ctx),
+  },
   "ledger.export": {
     transactionMode: "explicit",
     run: (payload: unknown, ctx: ExplicitJobContext) =>

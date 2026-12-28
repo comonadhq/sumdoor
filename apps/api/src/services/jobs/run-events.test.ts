@@ -271,7 +271,11 @@ describe("a job commits audit Activities with its changes and writes notices aft
             await ctx.db.execute(nameSpace("retry"));
             ctx.recordEvents(spaceId, [baseCurrencyChanged("CHF")]);
             ctx.recordEvents(spaceId, [
-              { event: "transaction.posted", keyParts: ["retry"], payload: {} },
+              {
+                event: "transaction.posted",
+                keyParts: ["retry"],
+                payload: { transactionId: crypto.randomUUID() },
+              },
             ]);
           },
         },
@@ -291,7 +295,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
       },
     });
     const attempt = () => dispatcher.dispatchNow("test.load", { spaceId }, options);
-    const unregister = ["ledger.enrich", "ledger.detect_transfers"].map((id) =>
+    const unregister = ["ledger.detect_transfers"].map((id) =>
       registerActivityConsumer({
         event: "transaction.posted",
         id,
@@ -327,12 +331,6 @@ describe("a job commits audit Activities with its changes and writes notices aft
 
   test("the same posted key runs a child once per Space across job retries", async () => {
     const second = await mintUser(`run-events-second-${crypto.randomUUID()}@sumdoor.localhost`);
-    const unregister = registerActivityConsumer({
-      event: "transaction.posted",
-      id: "ledger.enrich",
-      kind: "task",
-      payload: ({ envelope }) => ({ spaceId: envelope.spaceId }),
-    });
     try {
       const secondSpace = await spaceIdOf(database, second.id);
       const calls: string[] = [];
@@ -370,7 +368,6 @@ describe("a job commits audit Activities with its changes and writes notices aft
       await dispatcher.dispatchNow("test.load", { spaceId });
       expect(calls).toEqual([spaceId, secondSpace]);
     } finally {
-      unregister();
       await second.drop();
     }
   });

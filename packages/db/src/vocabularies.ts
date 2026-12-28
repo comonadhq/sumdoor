@@ -378,6 +378,7 @@ export const LANE_C_ACTIVITY_TYPES = [
   "base_currency_recomputed",
   "export_requested",
   "export_completed",
+  "transactions_enriched",
 ] as const;
 export type LaneCActivityType = (typeof LANE_C_ACTIVITY_TYPES)[number];
 

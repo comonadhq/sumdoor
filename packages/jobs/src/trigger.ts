@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
+
 import { type BatchItem, type BatchResult, runs, type Task, tasks } from "@trigger.dev/sdk";
 
 import type { TaskId } from "./ids";
-import { TASK_PAYLOADS, type TaskPayload } from "./payloads";
+import { type EnrichmentRun, TASK_PAYLOADS, type TaskPayload } from "./payloads";
 import { TASK_DESCRIPTORS, type TaskDescriptor } from "./tasks";
 
 export type TriggerOptions = {
@@ -81,6 +83,28 @@ export class ChildWaitFailureError extends Error {
 }
 
 type DynamicTriggerTask = Task<string, unknown, unknown>;
+
+function digest(input: string) {
+  return createHash("sha256").update(input).digest("hex");
+}
+
+export function enrichmentScope(spaceId: string, source: Omit<EnrichmentRun, "scope">) {
+  return digest(
+    JSON.stringify([spaceId, source.transactionId, source.importBatchId, source.syncRunId]),
+  );
+}
+
+function runData(id: string, payload: unknown, options?: TriggerOptions) {
+  if (id !== "ledger.enrich") return { payload, options };
+  const { spaceId, ...source } = TASK_PAYLOADS["ledger.enrich"].parse(payload);
+  const scope = enrichmentScope(spaceId, source);
+  return {
+    payload: { ...source, scope },
+    options: options?.idempotencyKey
+      ? { idempotencyKey: digest(options.idempotencyKey) }
+      : undefined,
+  };
+}
 
 function sdkTriggerOptions(options?: TriggerOptions) {
   return {
@@ -190,7 +214,8 @@ export async function triggerRegisteredTask(
   descriptors: Readonly<Record<string, TaskDescriptor>> = TASK_DESCRIPTORS,
 ): Promise<TriggerReceipt> {
   const parsed = parseRegisteredTaskPayload(id, payload, descriptors);
-  const receipt = await sender(id, parsed, options);
+  const data = runData(id, parsed, options);
+  const receipt = await sender(id, data.payload, data.options);
   return { ...receipt, taskId: id };
 }
 
@@ -202,7 +227,8 @@ export async function triggerTask<Id extends TaskId>(
   sender: TriggerSender = defaultTriggerSender,
 ): Promise<TriggerReceipt<Id>> {
   const parsed = TASK_PAYLOADS[id].parse(payload);
-  const receipt = await sender(id, parsed, options);
+  const data = runData(id, parsed, options);
+  const receipt = await sender(id, data.payload, data.options);
   return { ...receipt, taskId: id };
 }
 
@@ -235,14 +261,10 @@ export async function triggerChildrenAndWaitOnTrigger(
   }
   const ordered: Array<ChildOutcome | undefined> = Array.from({ length: children.length });
   for (const [taskId, entries] of byTask) {
-    const items: Array<BatchItem<unknown>> = entries.map(({ child, parsedPayload }) => ({
-      payload: parsedPayload,
-      options: sdkTriggerOptions({
-        idempotencyKey: child.idempotencyKey,
-        concurrencyKey: child.concurrencyKey,
-        tags: child.tags,
-      }),
-    }));
+    const items: Array<BatchItem<unknown>> = entries.map(({ child, parsedPayload }) => {
+      const data = runData(taskId, parsedPayload, child);
+      return { payload: data.payload, options: sdkTriggerOptions(data.options) };
+    });
     try {
       const batch = await waiter(taskId, items);
       for (const [offset, entry] of entries.entries()) {

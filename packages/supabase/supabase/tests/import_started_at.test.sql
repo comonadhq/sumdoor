@@ -42,7 +42,7 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"71111111-1111-4111-8111-111111111119","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 select throws_ok($$ update public.import_batches set started_at = now() where account_id = '7a111111-1111-4111-8111-111111111119' $$,
-  '42501', null, 'the caller cannot change the start of an owned batch');
+  '42501', null, '[control:B11-STAMP] the caller cannot change the start of an owned batch');
 select throws_ok($$
   insert into public.import_batches (space_id, account_id, source, file_sha256, signage, status, started_at)
   values ((select space_id from public.accounts where id = '7a111111-1111-4111-8111-111111111119'),
