@@ -1,15 +1,19 @@
-export function matchesGlobalPattern(pattern: string, text: string): boolean {
-  if (pattern.length > 128 || text.length > 256) return false;
+export function globalPattern(pattern: string) {
+  if (pattern.length > 128) return null;
 
   const syntax = pattern.replace(/\\[dDsSwWbB.*+?^${}()|[\]\\/-]/gu, "_");
-  if (/[\\()|]/u.test(syntax)) return false;
+  if (/[\\()|]/u.test(syntax)) return null;
   const flat = syntax.replace(/\{\d{1,2}(?:,\d{1,2})?\}/gu, "+");
-  if (/[{}]/u.test(flat) || /[*+?].*[*+?]/su.test(flat)) return false;
+  if (/[{}]/u.test(flat) || /[*+?].*[*+?]/su.test(flat)) return null;
 
   try {
-    const match = new RegExp(pattern, "iu").exec(text);
-    return match !== null && match[0].length > 0;
+    return new RegExp(pattern, "iu");
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function matchesGlobalPattern(pattern: string, text: string): boolean {
+  if (text.length > 256) return false;
+  return Boolean(globalPattern(pattern)?.exec(text)?.[0]);
 }

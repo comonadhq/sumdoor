@@ -185,6 +185,11 @@ export const enrichmentRun = z
 export type EnrichmentRun = z.infer<typeof enrichmentRun>;
 
 const LANE_C_TASK_PAYLOADS = {
+  "merchants.re_resolve": z
+    .strictObject({ merchantId: jobUuid().optional(), submissionId: jobUuid().optional() })
+    .refine(
+      ({ merchantId, submissionId }) => (merchantId === undefined) !== (submissionId === undefined),
+    ),
   "ledger.enrich": z.strictObject({ spaceId: jobUuid(), ...enrichmentSource }).refine(oneSource),
   "ledger.export": z.strictObject({ exportId: jobUuid() }),
   "ledger.retry_snapshots": z.object({

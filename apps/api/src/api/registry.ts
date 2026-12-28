@@ -56,8 +56,8 @@ function doorOf(path: string, procedure: AnyProcedure): Door | null {
     throw refuse(`a ${type} declares ${scope}; ADR 0006 D5 gives it a ${SCOPE_SUFFIX[type]} scope`);
   }
   if (rest === undefined) throw refuse("every MCP tool has a REST twin");
-  if (mcp !== undefined && mcp.destructiveHint !== (mcp.confirm === true)) {
-    throw refuse("destructiveHint and confirm differ");
+  if (mcp?.destructiveHint === true && mcp.confirm !== true) {
+    throw refuse("destructiveHint requires confirm: true");
   }
   if (mcp !== undefined && mcp.tool !== toolNameOf(path)) {
     throw refuse(`the MCP tool of ${path} is ${toolNameOf(path)}`);

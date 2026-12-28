@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const REALTIME_TABLES = ["spaces", "sync_runs", "base_currency_runs"] as const;
+export const REALTIME_TABLES = ["spaces", "sync_runs", "base_currency_runs", "merchants"] as const;
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];
 
 export const REALTIME_OPS = ["INSERT", "UPDATE", "DELETE"] as const;
@@ -17,6 +17,11 @@ const BROADCAST_CHANGES_PAYLOAD = z.object({
   record: RECORD_SCHEMA.nullable().optional(),
   old_record: RECORD_SCHEMA.nullable().optional(),
   id: z.string().min(1).optional(),
+});
+
+const MERCHANT_TAKEDOWN = z.object({
+  event: z.literal("merchant.taken_down"),
+  payload: z.object({ merchantId: z.guid(), lifted: z.boolean() }),
 });
 
 const COMPACT_PAYLOAD = z.object({
@@ -46,6 +51,11 @@ function extractRecordId(
 }
 
 export function parseSpaceBroadcastEvent(raw: unknown): SpaceBroadcastEvent | null {
+  const takedown = MERCHANT_TAKEDOWN.safeParse(raw);
+  if (takedown.success) {
+    const record = takedown.data.payload;
+    return { table: "merchants", op: "UPDATE", id: record.merchantId, record };
+  }
   const payload = typeof raw === "object" && raw !== null && "payload" in raw ? raw.payload : raw;
 
   const compact = COMPACT_PAYLOAD.safeParse(payload);

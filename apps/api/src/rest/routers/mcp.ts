@@ -34,6 +34,7 @@ const INLINE_FILES = new Map([
   ["imports_propose_mapping", MAX_CSV_BASE64_LENGTH],
   ["imports_create", MAX_CSV_BASE64_LENGTH],
   ["merchants_override", LOGO_BASE64_MAX],
+  ["merchants_update", LOGO_BASE64_MAX],
 ]);
 const LOCAL_HOSTS = [
   "localhost",

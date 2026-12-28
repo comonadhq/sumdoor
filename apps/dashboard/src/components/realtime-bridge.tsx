@@ -14,6 +14,10 @@ export function RealtimeBridge({ spaceId }: { readonly spaceId: string }) {
 
   const handleBroadcastEvent = useCallback(
     (event: SpaceBroadcastEvent) => {
+      if (event.table === "merchants") {
+        void queryClient.invalidateQueries(trpc.merchants.pathFilter());
+        void queryClient.invalidateQueries(trpc.transactions.pathFilter());
+      }
       if (event.table === "spaces" || event.table === "base_currency_runs") {
         void queryClient.invalidateQueries({ queryKey: trpc.profile.get.queryKey() });
       }

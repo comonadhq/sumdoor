@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b18-s6-merchant-governance/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/platform/__tests__/merchants.test.ts",
+    "apps/dashboard/e2e/admin-merchants.spec.ts",
+    "apps/jobs/src/trigger-context.test.ts",
+    "apps/dashboard/src/hooks/use-realtime.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B18-ACCESS",
+      "controls": [
+        "B18-GUARDS",
+        "B18-ADMIN",
+        "B18-GOVERNANCE"
+      ]
+    },
+    {
+      "criterion": "B18-PRIVACY",
+      "controls": [
+        "B18-GROUP",
+        "B18-ADMIN",
+        "B18-GOVERNANCE"
+      ]
+    },
+    {
+      "criterion": "B18-DECISION",
+      "controls": [
+        "B18-INPUT",
+        "B18-GOVERNANCE",
+        "B18-ROLLBACK",
+        "B18-AUDIT"
+      ]
+    },
+    {
+      "criterion": "B18-DELIVERY",
+      "controls": [
+        "B18-REFRESH",
+        "B18-ROLLBACK",
+        "B18-GOVERNANCE"
+      ]
+    },
+    {
+      "criterion": "B18-FOLLOWERS",
+      "controls": [
+        "B18-TRIGGER",
+        "B18-INPUT",
+        "B18-GOVERNANCE"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "realtime-broadcast",
+      "kind": "shared",
+      "reason": "General Space table broadcasts have their own parser checks."
+    },
+    {
+      "control": "B18-RUN-LOG",
+      "kind": "shared",
+      "reason": "The existing suite checks the log fields of failed dispatches."
+    },
+    {
+      "control": "B12-S2-RUN-DATA",
+      "kind": "shared",
+      "reason": "The existing suite covers errors during snapshot retries."
+    },
+    {
+      "control": "T31-CRON-DAY",
+      "kind": "shared",
+      "reason": "This shared suite also tests the FX schedule."
+    }
+  ]
+}

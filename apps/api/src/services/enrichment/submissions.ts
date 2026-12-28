@@ -141,7 +141,7 @@ export async function submitMerchant(
   const event: DomainEvent = {
     event: "merchant.submitted",
     keyParts: [submissionId],
-    payload: { submissionId, dedupHits },
+    payload: { submissionId, transactionId, dedupHits },
     undo: null,
   };
   return { result: { submissionId, dedupHits, displayName }, event };

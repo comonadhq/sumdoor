@@ -72,3 +72,21 @@ describe("realtime broadcast event parsing [control:realtime-broadcast]", () => 
     expect(parseSpaceBroadcastEvent(null)).toBeNull();
   });
 });
+
+test("[control:B18-REFRESH] accept only a Merchant ID and a boolean lift on the takedown event", () => {
+  const merchantId = crypto.randomUUID();
+  const event = "merchant.taken_down";
+  for (const lifted of [false, true]) {
+    const payload = { merchantId, lifted };
+    expect(parseSpaceBroadcastEvent({ event, payload: { ...payload, id: "message" } })).toEqual({
+      table: "merchants",
+      op: "UPDATE",
+      id: merchantId,
+      record: payload,
+    });
+  }
+  expect(parseSpaceBroadcastEvent({ event, payload: { merchantId, lifted: "false" } })).toBeNull();
+  expect(
+    parseSpaceBroadcastEvent({ event: "other", payload: { merchantId, lifted: true } }),
+  ).toBeNull();
+});

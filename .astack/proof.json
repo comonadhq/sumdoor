@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B14/S1 — Transfer pairs enforce same-Space leg invariants (#393)",
-  "base": "fba23bc1d019063bc2606cefad650e34b3ebeeec",
+  "base": "8787fe0f128c2a33bff9c9a32cfa7cc737626427",
   "scope": [
     {
       "path": ".astack/proof.json",

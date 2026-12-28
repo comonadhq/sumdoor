@@ -1063,6 +1063,13 @@ describe("superAdminCapabilities", () => {
   });
 
   test("pins the app router's table of superadmin doors and the capability each requires", () => {
-    expect(superAdminCapabilities(appRouter)).toEqual({});
+    expect(superAdminCapabilities(appRouter)).toEqual({
+      "merchants.reviewQueue": "governance",
+      "merchants.approve": "governance",
+      "merchants.reject": "governance",
+      "merchants.update": "governance",
+      "merchants.retire": "governance",
+      "merchants.takedown": "governance",
+    });
   });
 });
