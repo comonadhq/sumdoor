@@ -43,6 +43,10 @@ begin
   if space is null or not exists (select 1 from public.spaces s where s.id = space) then
     return null;
   end if;
+  if tg_table_schema = 'public' and tg_table_name = 'spaces' then
+    new.inbox_slug := null;
+    old.inbox_slug := null;
+  end if;
   perform realtime.broadcast_changes(
     'space:' || space::text, tg_op, tg_op, tg_table_name, tg_table_schema, new, old
   );

@@ -190,7 +190,7 @@ select lives_ok(
   'ALLOW sumdoor_service · spaces UPDATE plan'
 );
 select lives_ok(
-  $$ update public.spaces set inbox_slug = util.generate_inbox(), inbox_slug_rotated_at = now()
+  $$ update public.spaces set inbox_slug = private.allocate_inbox_slug(), inbox_slug_rotated_at = now()
      where owner_id = '11111111-1111-4111-8111-111111111111' $$,
   'ALLOW sumdoor_service · spaces UPDATE inbox_slug: a rotation draws a fresh slug'
 );

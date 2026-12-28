@@ -1523,6 +1523,7 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["users", "Access"],
   ["spaces", "Access"],
   ["apiKeysInPrivate", "Access"],
+  ["inboxAddressReservationsInPrivate", "Access"],
   ["oauthClientsInPrivate", "Access"],
   ["oauthCodesInPrivate", "Access"],
   ["oauthTokensInPrivate", "Access"],
@@ -2183,7 +2184,10 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
     return { kind: "breach", message: `${file}: services/${unmapped} names no context` };
   }
   if (from === to) return admitted;
-  if (SERVICE_CONTRACT_MODULES.has(target.module)) {
+  if (
+    SERVICE_CONTRACT_MODULES.has(target.module) ||
+    (to === "Access" && target.module === "write-contracts")
+  ) {
     return { kind: "admitted", crossing: `${file} -> ${target.directory}/${target.module}` };
   }
   return {
@@ -3348,6 +3352,17 @@ export const refs = [leak, x, y];`,
     expect(crossContextReport(planted)).toEqual({
       crossings: ["ledger/a.ts -> access/read-contracts"],
       breaches: [],
+    });
+  });
+
+  test("[control:T42-ACCESS] only the Access contract publishes Inbox rotation", () => {
+    const planted = plantFiles("sumdoor-boundary-inbox-", {
+      "ledger/rotate.ts": 'import { rotateInboxAddress } from "../access/write-contracts";',
+      "ledger/read.ts": 'import { inboxAddressReservationsInPrivate } from "@sumdoor/db";',
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: ["ledger/rotate.ts -> access/write-contracts"],
+      breaches: ["ledger/read.ts: Ledger imports inboxAddressReservationsInPrivate of Access"],
     });
   });
 

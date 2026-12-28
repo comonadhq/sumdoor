@@ -92,6 +92,9 @@ It preserves the existing review history and refuses a fresh run after evidence 
 The model abstracts actual file bytes into preservation comparisons and external checks into Boolean outcomes.
 It does not prove the truth of those external checks or the complete ADR status lifecycle.
 
+For T42 (#392), `formal/s0-t42-inbox-address-reservation/Reservation.tla` and `formal/s0-t42-inbox-address-reservation/Reservation.cfg` check `Exclusive`, `Permanent`, `Atomic`, `Bounded` and `PrivateEvents`.
+`formal/s0-t42-inbox-address-reservation/spec-drift.json` links the controls.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -697,6 +700,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares all result fields. The function defines no custom composition, functor or monad.
 > The typed witness in `packages/merchants/src/__tests__/resolve.test.ts` reverses the candidate order.
 
+> **T42 Inbox address reservation (#392), 2026-12-28**
+> In `apps/api/src/services/access/write-contracts.ts`, `rotationEvent` maps a Space ID and time to an event.
+> Equality compares the event name, key and payload. The function defines no custom composition, functor or monad.
+> The typed witness in `apps/api/src/services/access/inbox-address-reservations.test.ts` compares the complete event.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1169,6 +1177,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Filter` represents `eligibleAlias` and the import rule in `checkPurePackageHasNoIo`. `Select` represents `resolveMerchant`.
 > `formal/b18-s2-merchants-resolution/MerchantResolution.tla` and `formal/b18-s2-merchants-resolution/MerchantResolution.cfg` cover `Pure`, `ApprovedOnly`, `SpaceOnly`, `Ordered`, `OwnFirst` and `Unresolved`.
 > `formal/b18-s2-merchants-resolution/spec-drift.json` links the tests. The mutation admits a foreign Space and violates `SpaceOnly`.
+
+> **T42 Inbox address reservation (#392), 2026-12-28**
+> ADR 0031 governs `formal/s0-t42-inbox-address-reservation/contract.md`.
+> `Reserve` represents `private.allocate_inbox_slug`. `Commit` represents the transaction that calls `rotateInboxAddress` or `private.handle_new_user`.
+> `rotationEvent` supplies the rotation key and payload. The mutation permits two holders of one digest and violates `Exclusive`.
 
 #### Verification
 

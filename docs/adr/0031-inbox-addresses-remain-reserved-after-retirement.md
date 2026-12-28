@@ -5,6 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** D68, DZ-81, DS-74, DS-78, DS-187
 - **Builds on:** 0009 (private functions and grants), 0010 (decision process), 0022 (purpose and retention)
+- **Landed:** in part · B19 — T42 (#392) implements §D1 and §D2 and the Access contracts and event fields of §D3. B19/S6–S8 cover the UI, Doors and notice under §D4.
 - **Context:** `Access` · `Inbox & Documents`
 
 ## Context
@@ -97,7 +98,11 @@ The ADR remains Proposed until every decision has code and tests on `main`.
   Before it enables the allocator, the migration backfills the SHA-256 hash of each existing `public.spaces.inbox_slug`.
   It creates the allocator, grants `EXECUTE` to `sumdoor_service` and changes `private.handle_new_user()` to call it.
   It changes `private.spaces_created_activity()` to omit `inboxSlug` from the `space_created` Activity.
-- T42 adds `packages/supabase/supabase/tests/inbox-address-reservations.test.sql` for grants, forced RLS, backfill, sign-up, concurrent calls, collisions, exhaustion with `23505` and rollback.
+  The migration also reserves slugs from earlier creation Activities and private Space broadcasts before it removes those fields.
+  Sumdoor cannot recover earlier addresses that left no record.
+  New broadcasts omit both slug values.
+- T42 adds `packages/supabase/supabase/tests/inbox_address_reservations.test.sql` for grants, forced RLS, backfill, sign-up, collisions, exhaustion with `23505` and rollback.
+  `apps/api/src/services/access/inbox-address-reservations.test.ts` checks concurrent calls on two connections.
 - In `personas_private.test.sql`, T42 adds the table to the matrix with no runtime grants.
   Even `sumdoor_service` must get `42501` on a direct read.
   The function matrix lists only `sumdoor_service` for the allocator.

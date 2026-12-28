@@ -1,0 +1,210 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/s0-t42-inbox-address-reservation/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/access/inbox-address-reservations.test.ts",
+    "packages/supabase/supabase/tests/inbox_address_reservations.test.sql",
+    "packages/supabase/supabase/tests/personas_private.test.sql",
+    "packages/supabase/supabase/tests/spaces.test.sql",
+    "tooling/supabase-layout.test.ts",
+    "tooling/boundaries.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "T42-ACCESS",
+      "controls": [
+        "T42-SHAPE",
+        "T42-GRANTS",
+        "T42-READ",
+        "T42-DENY",
+        "T42-ACCESS"
+      ]
+    },
+    {
+      "criterion": "T42-PERMANENT",
+      "controls": [
+        "T42-BACKFILL",
+        "T42-UPGRADE",
+        "T42-RETIRE",
+        "T42-ERASURE",
+        "T42-LAYOUT"
+      ]
+    },
+    {
+      "criterion": "T42-ATOMIC",
+      "controls": [
+        "T42-SIGNUP",
+        "T42-ROLLBACK",
+        "T42-UNIQUE"
+      ]
+    },
+    {
+      "criterion": "T42-RACE",
+      "controls": [
+        "T42-RACE",
+        "T42-EXHAUST"
+      ]
+    },
+    {
+      "criterion": "T42-PRIVACY",
+      "controls": [
+        "T42-EVENT",
+        "T42-CREATION"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B08-S2-KIND-CONTRACTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B11-BOUNDARY",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B18-OWNERSHIP",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B18-PURE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-ADMIT",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-ASSIGNMENTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-CONTRACTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-DEFAULTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-FIXTURES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-LOADERS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-NAMESPACES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-OWNERS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-PATHS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-QUERIES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-SCOPES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-TABLES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    }
+  ]
+}

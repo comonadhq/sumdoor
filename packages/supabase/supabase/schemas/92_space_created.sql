@@ -11,14 +11,14 @@ begin
     space_id, type, band, priority, actor_kind, payload, dedup_key, correlation_id
   ) values (
     new.id, 'space_created', 'audit', 4, 'system',
-    jsonb_build_object('inboxSlug', new.inbox_slug), new.id::text, new.id::text
+    '{}'::jsonb, new.id::text, new.id::text
   );
   return null;
 end;
 $$;
 
 comment on function private.spaces_created_activity() is
-  'AFTER INSERT FOR EACH ROW on public.spaces: writes the space_created audit-band Activity of space.created in the sign-up transaction, as the system because no principal is verified at sign-up, keyed and correlated by the Space id (ADR 0019 D1; DS-87).';
+  'Records space.created at sign-up with an empty payload. The Space id supplies both keys. No Inbox slug or hash is retained (ADR 0031 D3).';
 
 revoke all on function private.spaces_created_activity() from public;
 

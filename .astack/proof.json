@@ -1,151 +1,152 @@
 {
   "version": 1,
-  "change": "B18/S2 Merchant resolution (#431)",
-  "base": "d92c8d113c94a64be7206ce622e04da7da7776ed",
+  "change": "T42 Inbox address reservation (#392)",
+  "base": "ea2d06fd143840f1996a7ce3e14b9281959c7b64",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "path": "apps/api/src/services/access/inbox-address-reservations.test.ts",
+      "obligation": "T42-RACE",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
+    },
+    {
+      "path": "apps/api/src/services/access/write-contracts.ts",
+      "obligation": "T42-PRIVACY",
+      "modelRefs": ["Exclusive", "Atomic", "PrivateEvents"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
-    },
-    {
-      "path": "docs/product/blocks/B18.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
       "path": "docs/product/domain/context-map.md",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s2-merchants-resolution.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "formal/s0-t42-inbox-address-reservation/Reservation.cfg",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "formal/b18-s2-merchants-resolution/MerchantResolution.cfg",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "formal/s0-t42-inbox-address-reservation/contract.md",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "formal/b18-s2-merchants-resolution/contract.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "formal/s0-t42-inbox-address-reservation/spec-drift.json",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "formal/b18-s2-merchants-resolution/spec-drift.json",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "packages/db/src/schema/private.ts",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "packages/merchants/goldens/descriptors.csv",
-      "obligation": "B18-NAMES",
-      "modelRefs": ["Unresolved"]
+      "path": "packages/supabase/supabase/migrations/20261228130000_inbox_address_reservations.sql",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "packages/merchants/goldens/resolutions.ts",
-      "obligation": "B18-FALLBACK",
-      "modelRefs": ["Unresolved"]
+      "path": "packages/supabase/supabase/schemas/04_spaces.sql",
+      "obligation": "T42-ATOMIC",
+      "modelRefs": ["Atomic", "Bounded"]
     },
     {
-      "path": "packages/merchants/package.json",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "path": "packages/supabase/supabase/schemas/09_realtime.sql",
+      "obligation": "T42-PRIVACY",
+      "modelRefs": ["PrivateEvents"]
     },
     {
-      "path": "packages/merchants/src/__tests__/normalise.test.ts",
-      "obligation": "B18-NAMES",
-      "modelRefs": ["Unresolved"]
+      "path": "packages/supabase/supabase/schemas/92_space_created.sql",
+      "obligation": "T42-PRIVACY",
+      "modelRefs": ["PrivateEvents"]
     },
     {
-      "path": "packages/merchants/src/__tests__/resolve.test.ts",
-      "obligation": "B18-FILTER",
-      "modelRefs": ["ApprovedOnly", "SpaceOnly"]
+      "path": "packages/supabase/supabase/schemas/94_inbox_address_reservations.sql",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "packages/merchants/src/index.ts",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "packages/supabase/supabase/tests/inbox_address_reservations.test.sql",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "packages/merchants/src/normalise.ts",
-      "obligation": "B18-NAMES",
-      "modelRefs": ["Unresolved"]
+      "path": "packages/supabase/supabase/tests/personas.test.sql",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "packages/merchants/src/regex.ts",
-      "obligation": "B18-FILTER",
-      "modelRefs": ["ApprovedOnly", "SpaceOnly"]
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "packages/merchants/src/resolve.ts",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
-    },
-    {
-      "path": "packages/merchants/tsconfig.json",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "path": "packages/supabase/supabase/tests/spaces.test.sql",
+      "obligation": "T42-ATOMIC",
+      "modelRefs": ["Atomic", "Bounded"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
+    },
+    {
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Permanent", "PrivateEvents"]
     }
   ],
   "domain": {
-    "context": "Enrichment — merchants, names, categories, rules",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/merchants/src/resolve.ts",
-      "symbol": "resolveMerchant"
+      "path": "apps/api/src/services/access/write-contracts.ts",
+      "symbol": "rotateInboxAddress"
     },
-    "terms": ["Merchant", "Merchant alias", "Resolution chain"],
+    "terms": ["Space", "Inbox address", "Activity"],
     "invariants": [
       {
-        "name": "Pure",
-        "modelRef": "Pure"
+        "name": "Exclusive",
+        "modelRef": "Exclusive"
       },
       {
-        "name": "ApprovedOnly",
-        "modelRef": "ApprovedOnly"
+        "name": "Permanent",
+        "modelRef": "Permanent"
       },
       {
-        "name": "SpaceOnly",
-        "modelRef": "SpaceOnly"
+        "name": "Atomic",
+        "modelRef": "Atomic"
       },
       {
-        "name": "Ordered",
-        "modelRef": "Ordered"
+        "name": "Bounded",
+        "modelRef": "Bounded"
       },
       {
-        "name": "OwnFirst",
-        "modelRef": "OwnFirst"
-      },
-      {
-        "name": "Unresolved",
-        "modelRef": "Unresolved"
+        "name": "PrivateEvents",
+        "modelRef": "PrivateEvents"
       }
     ],
     "adrs": [
@@ -155,8 +156,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b18-s2-merchants-resolution/spec-drift.json",
-      "criteria": ["B18-PURE", "B18-NAMES", "B18-ORDER", "B18-FILTER", "B18-FALLBACK"]
+      "matrix": "formal/s0-t42-inbox-address-reservation/spec-drift.json",
+      "criteria": ["T42-ACCESS", "T42-PERMANENT", "T42-ATOMIC", "T42-RACE", "T42-PRIVACY"]
     }
   },
   "category": {
@@ -165,148 +166,141 @@
     },
     "objects": [
       {
-        "name": "MerchantInputAndCandidates",
+        "name": "SpaceAndTime",
         "link": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "resolveMerchant"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotationEvent"
         }
       },
       {
-        "name": "MerchantResolution",
+        "name": "RotationEvent",
         "link": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "resolveMerchant"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotationEvent"
         }
       }
     ],
     "arrows": [
       {
-        "name": "resolveMerchant",
-        "from": "MerchantInputAndCandidates",
-        "to": "MerchantResolution",
+        "name": "rotationEvent",
+        "from": "SpaceAndTime",
+        "to": "RotationEvent",
         "link": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "resolveMerchant"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotationEvent"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal inputs and candidate sets give the same evidence, even if the candidate order changes.",
+    "equality": "Equal Space IDs and timestamps give identical event names, keys and payloads.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/merchants/src/__tests__/resolve.test.ts"
+    "typedWitness": "apps/api/src/services/access/inbox-address-reservations.test.ts"
   },
   "abstraction": {
-    "hides": "The resolver filters candidates and applies the ordered rules before it returns evidence.",
+    "hides": "The Access contracts reserve, assign and read the current address. Only the allocator handles the digest.",
     "callersKnow": [
-      "The caller supplies the Merchant pool and trigram scores.",
-      "A protected assignment stops the search.",
-      "An unresolved result includes a descriptor and no Merchant ID."
+      "The caller supplies a Space ID and a transaction with the required role.",
+      "Return the address and emit the event only after commit."
     ],
-    "deletionTest": "Without this function each caller would have to rank aliases and prevent foreign matches.",
+    "deletionTest": "Without the allocator each caller must coordinate collisions with current and retired addresses.",
     "alternatives": [
       {
-        "name": "Rank all matches by weight",
-        "rejectedBecause": "A global prefix could replace a private exact match."
+        "name": "Current slug uniqueness",
+        "rejectedBecause": "A retired address would be free again."
       },
       {
-        "name": "Use the first trigram candidate",
-        "rejectedBecause": "The result would depend on input order and could hide an ambiguous score."
+        "name": "Keep historical owners",
+        "rejectedBecause": "A reservation needs no link to a Space."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "checkPurePackageHasNoIo"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotateInboxAddress"
         },
-        "modelAction": "Filter"
+        "modelAction": "Commit"
       },
       {
         "concrete": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "eligibleAlias"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotationEvent"
         },
-        "modelAction": "Filter"
-      },
-      {
-        "concrete": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "resolveMerchant"
-        },
-        "modelAction": "Select"
+        "modelAction": "Commit"
       }
     ],
     "omitted": [
-      "The model starts with matched candidates. Tests cover string handling, pattern safety and exact confidence.",
-      "Tests cover locks, weight, prefix length, alias ID and repeated Merchant IDs."
+      "Database tests cover actual digest bytes, grants, trigger redaction and index waits.",
+      "The model maps each digest to one integer. PostgreSQL enforces the key."
     ]
   },
   "model": {
-    "module": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
-    "config": "formal/b18-s2-merchants-resolution/MerchantResolution.cfg",
+    "module": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
+    "config": "formal/s0-t42-inbox-address-reservation/Reservation.cfg",
     "dependencies": [],
     "bounds": [
-      "Zero, one or two candidates over seven sources, with one flag for a database import."
+      "Two Spaces, three possible digests, one initial reservation, one rotation and one sign-up, each with up to three draws."
     ],
     "fairness": [],
-    "invariants": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"],
+    "invariants": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
-    "action": "Filter",
-    "original": "                   (c.scope = \"global\" \\/ (c.scope = \"own\" /\\ c.tier # Regex))}",
-    "replacement": "                   (c.scope = \"global\" \\/ (c.scope \\in {\"own\", \"foreign\"} /\\ c.tier # Regex))}",
-    "defect": "A foreign Space alias can enter the ranked pool.",
+    "file": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
+    "action": "Reserve",
+    "original": "  /\\ candidate[p] \\notin {candidate[q] : q \\in Held}",
+    "replacement": "  /\\ TRUE",
+    "defect": "Two transactions can hold the same digest before either commits.",
     "expect": {
       "kind": "invariant",
-      "name": "SpaceOnly"
+      "name": "Exclusive"
     }
   },
   "limits": [
-    "Each candidate represents a match after text comparison. The model combines country, MCC and sign conflicts into one mismatch.",
-    "The model represents a private alias without a Provider as a distinct scope. The import flag represents an already parsed import."
+    "The model treats a private index insert as an exclusive hold until the transaction ends.",
+    "The history sequence is a proof witness. The database stores only the digest.",
+    "Event time is an ordinal. Tests check timestamps and the exact event shape."
   ]
 }

@@ -82,7 +82,7 @@ create policy spaces_update_own on public.spaces
 --                  (ADR 0022 D5).
 --   sumdoor_jobs      the same plus flags and last_active_at; never plan or the Inbox slug.
 --   sumdoor_service   every writable column: the service rungs set plan (billing, the superadmin door)
---                  and rotate the Inbox slug from util.generate_inbox() (B19's inbox_rotate_address).
+--                  and rotate the Inbox slug via private.allocate_inbox_slug() (ADR 0031 D2).
 -- `service_role` is no runtime role: owner-run tooling only, it keeps Supabase's table-wide default
 -- grants in `public` (ADR 0009 D4).
 revoke all on table public.spaces from public, anon;
@@ -96,11 +96,7 @@ grant update (
   last_active_at
 ) on table public.spaces to sumdoor_service;
 
--- The sign-up trigger: one `users` row, one `spaces` row and its Inbox slug, 1:1 with the auth user.
--- It reads only the auth user's id and email — never an OAuth name or picture (DZ-81) — and leaves
--- every market fact null. Client-generated ids and no RETURNING (AGENTS.md §9). A slug collision
--- (2^50 values) is retried twice before the sign-up fails. SECURITY DEFINER so GoTrue's role needs no
--- grant here; EXECUTE goes to no role, because a trigger fires without it.
+-- GoTrue needs no table grants. The allocator reserves a slug in the sign-up transaction (ADR 0031 D2).
 create function private.handle_new_user()
 returns trigger
 language plpgsql
@@ -109,23 +105,10 @@ set search_path = ''
 as $$
 declare
   new_space_id uuid := gen_random_uuid();
-  attempt integer := 0;
-  failed_constraint text;
 begin
   insert into public.users (id, email) values (new.id, new.email);
-  loop
-    attempt := attempt + 1;
-    begin
-      insert into public.spaces (id, owner_id, inbox_slug)
-      values (new_space_id, new.id, util.generate_inbox());
-      exit;
-    exception when unique_violation then
-      get stacked diagnostics failed_constraint = constraint_name;
-      if failed_constraint is distinct from 'spaces_inbox_slug_key' or attempt >= 3 then
-        raise;
-      end if;
-    end;
-  end loop;
+  insert into public.spaces (id, owner_id, inbox_slug)
+  values (new_space_id, new.id, private.allocate_inbox_slug());
   return new;
 end;
 $$;
