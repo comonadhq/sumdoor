@@ -44,8 +44,8 @@ begin
     return null;
   end if;
   if tg_table_schema = 'public' and tg_table_name = 'spaces' then
-    new.inbox_slug := null;
-    old.inbox_slug := null;
+    if tg_op <> 'DELETE' then new.inbox_slug := null; end if;
+    if tg_op <> 'INSERT' then old.inbox_slug := null; end if;
   end if;
   perform realtime.broadcast_changes(
     'space:' || space::text, tg_op, tg_op, tg_table_name, tg_table_schema, new, old

@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(43);
+select plan(44);
 
 select columns_are('private', 'inbox_address_reservations', array['slug_hash'],
   '[control:T42-SHAPE] no routing, identity or time column');
@@ -97,6 +97,9 @@ select throws_ok('select private.allocate_inbox_slug()', '22023', null, 'a malfo
 
 alter sequence draws restart;
 set local test.draws = 't420000001,t420000002';
+create trigger test_spaces_insert_broadcast
+  after insert on public.spaces
+  for each row execute function private.broadcast_space_change('id');
 insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-000000000001', 't42@test.sumdoor.localhost');
 select results_eq(
   $$ select s.inbox_slug, s.inbox_slug_rotated_at, a.payload from public.spaces s
@@ -109,6 +112,14 @@ select results_eq(
 
 select set_config('test.space_id', id::text, true) from public.spaces
 where owner_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+select results_eq(
+  $$ select payload -> 'old_record', payload #>> '{record,inbox_slug}', payload #>> '{record,id}'
+     from realtime.messages
+     where private and extension = 'broadcast' and topic = 'space:' || current_setting('test.space_id')
+       and payload ->> 'table' = 'spaces' and payload ->> 'operation' = 'INSERT' $$,
+  $$ values ('null'::jsonb, null::text, current_setting('test.space_id')) $$,
+  '[control:T42-INSERT] a Space insert hides the slug and keeps the absent old record as JSON null'
+);
 set local role sumdoor_service;
 select is_empty($$ select * from private.rotate_inbox_slug(gen_random_uuid()) $$,
   '[control:T42-MISSING] an unknown Space has no rotation result');

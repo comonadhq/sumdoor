@@ -54,6 +54,7 @@
       "controls": [
         "T42-EVENT",
         "T42-TIME",
+        "T42-INSERT",
         "T42-CREATION"
       ]
     }
