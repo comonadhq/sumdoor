@@ -42,6 +42,27 @@ test.describe("design-system gallery", { tag: "@lane:spine" }, () => {
     );
     await expect(browser).toHaveAttribute("loading", "lazy");
     await expect(browser).toHaveAttribute("referrerpolicy", "origin");
+    const boxes = await browser.evaluate(async (image: HTMLImageElement) => {
+      const canvas = document.createElement("canvas");
+      const sizes = [];
+      for (const [width, height] of [
+        [256, 128],
+        [1, 256],
+      ] as const) {
+        canvas.width = width;
+        canvas.height = height;
+        image.src = canvas.toDataURL("image/webp");
+        await image.decode();
+        const box = image.getBoundingClientRect();
+        sizes.push([box.width, box.height]);
+      }
+      return sizes;
+    });
+    expect(boxes).toEqual([
+      [40, 40],
+      [40, 40],
+    ]);
+    await expect(browser).toHaveCSS("object-fit", "contain");
     await expect(logos.getByRole("img", { name: copy.clay })).toHaveText("CS");
     await expect(logos.getByRole("img", { name: copy.grove }).first()).toHaveText("GC");
     await expect(logos.locator("img")).toHaveCount(4);

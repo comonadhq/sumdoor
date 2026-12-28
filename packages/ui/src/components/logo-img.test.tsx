@@ -11,6 +11,8 @@ test("[control:ui-logo] logos retain privacy attributes and a named monogram", (
   expect(markup).toContain('loading="lazy"');
   expect(markup).toContain('referrerPolicy="origin"');
   expect(markup).toContain('width="32" height="32" alt="North Bank"');
+  expect(markup).toContain('style="width:32px;height:32px"');
+  expect(markup).toContain("object-contain");
   expect(renderToStaticMarkup(<LogoImg name="North Bank" size={32} />)).toMatch(
     /aria-label="North Bank">NB/,
   );

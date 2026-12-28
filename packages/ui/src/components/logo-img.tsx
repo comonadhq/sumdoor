@@ -28,7 +28,8 @@ function ImageSource({
   if (failed) return fallback;
   return (
     <img
-      className={className}
+      className={cn(className, "object-contain")}
+      style={{ width: size, height: size }}
       src={src}
       loading="lazy"
       referrerPolicy="origin"
