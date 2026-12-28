@@ -184,3 +184,31 @@ test("a missing description uses the tidy counterparty or an empty fallback", ()
     reason: "no_match",
   });
 });
+
+for (const fields of [
+  { countryCode: "gb" },
+  { countryCode: " GB " },
+  { countryCode: "", homeCountry: "GB" },
+  { countryCode: " ", homeCountry: " gb " },
+  { mcc: " 5812 " },
+  { mcc: "" },
+]) {
+  test(`[control:B18-CODES] filters accept ${JSON.stringify(fields)}`, () => {
+    const candidates = { ...pool, aliases: [{ ...alias, country: "GB" }] };
+    expect(resolveMerchant({ ...input, ...fields }, candidates).merchantId).toBe("blue");
+  });
+}
+
+test("country and MCC filters compare both sides without padding", () => {
+  const candidates = {
+    ...pool,
+    merchants: [{ ...cafe, countryCodes: [" gb "], mcc: [" 5812 "] }],
+    aliases: [{ ...alias, country: "gb" }],
+  };
+  expect(resolveMerchant(input, candidates).merchantId).toBe("blue");
+  expect(resolveMerchant({ ...input, countryCode: " DE " }, candidates).resolved).toBe(false);
+  expect(resolveMerchant({ ...input, mcc: " 5411 " }, candidates).resolved).toBe(false);
+  expect(resolveMerchant(input, { ...pool, aliases: [{ ...alias, country: " " }] }).resolved).toBe(
+    true,
+  );
+});

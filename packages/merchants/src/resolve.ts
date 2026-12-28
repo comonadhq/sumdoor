@@ -88,26 +88,46 @@ function approved(merchant: Merchant): boolean {
   return merchant.status === "approved" && merchant.mergedInto == null;
 }
 
-function acceptsSign(candidate: SignRestriction, input: MerchantInput): boolean {
+function acceptsSign(
+  candidate: SignRestriction,
+  input: Pick<MerchantInput, "amountSign">,
+): boolean {
   return candidate.amountSign == null || candidate.amountSign === input.amountSign;
 }
 
-function eligibleMerchant(merchant: Merchant, input: MerchantInput): boolean {
-  const country = input.countryCode ?? input.homeCountry;
+function countryCode(value: string | null | undefined) {
+  return value?.trim().toUpperCase() || null;
+}
+
+function filtersFor(input: MerchantInput) {
+  return {
+    country: countryCode(input.countryCode) ?? countryCode(input.homeCountry),
+    mcc: input.mcc?.trim() || null,
+    amountSign: input.amountSign,
+    provider: input.provider,
+    spaceId: input.spaceId,
+  };
+}
+
+type Filters = ReturnType<typeof filtersFor>;
+
+function eligibleMerchant(merchant: Merchant, input: Filters): boolean {
   return (
     approved(merchant) &&
     acceptsSign(merchant, input) &&
-    (country == null ||
+    (input.country === null ||
       merchant.countryCodes.length === 0 ||
-      merchant.countryCodes.includes(country)) &&
-    (input.mcc == null || merchant.mcc.length === 0 || merchant.mcc.includes(input.mcc))
+      merchant.countryCodes.some((code) => countryCode(code) === input.country)) &&
+    (input.mcc === null ||
+      merchant.mcc.length === 0 ||
+      merchant.mcc.some((code) => code.trim() === input.mcc))
   );
 }
 
-function eligibleAlias(alias: MerchantAlias, input: MerchantInput): boolean {
+function eligibleAlias(alias: MerchantAlias, input: Filters): boolean {
   if (alias.status !== "active" || !acceptsSign(alias, input)) return false;
-  if (alias.country != null && alias.country !== (input.countryCode ?? input.homeCountry))
-    return false;
+  const country = countryCode(alias.country);
+  if (country !== null && country !== input.country) return false;
   if (alias.provider != null && alias.provider !== input.provider) return false;
   if (alias.scope === "global") return alias.spaceId === null;
   return (
@@ -219,9 +239,10 @@ export function resolveMerchant(
 
   const names = [descriptor];
   if (counterparty) names.push(counterparty);
-  const ids = new Set(merchants.filter((m) => eligibleMerchant(m, input)).map((m) => m.id));
+  const filters = filtersFor(input);
+  const ids = new Set(merchants.filter((m) => eligibleMerchant(m, filters)).map((m) => m.id));
   const eligible = aliases.filter(
-    (alias) => ids.has(alias.merchantId) && eligibleAlias(alias, input),
+    (alias) => ids.has(alias.merchantId) && eligibleAlias(alias, filters),
   );
   for (const [source, confidence] of ALIAS_TIERS) {
     const [best] = eligible
