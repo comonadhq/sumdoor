@@ -130,6 +130,12 @@ function canonicalRows(query: SankeyQuery) {
   return rows;
 }
 
+function refundableAmounts(purchase: SankeyRow, baseCurrency: string) {
+  if (purchase.snapshot.baseCurrency !== baseCurrency) return null;
+  const value = -purchase.snapshot.baseAmountMinor;
+  return purchase.splits?.length ? splitAmounts(purchase, value) : [{ part: purchase, value }];
+}
+
 function dimension(id: string | null) {
   return id === null ? "uncategorised" : "id:" + encodeURIComponent(id);
 }
@@ -257,7 +263,6 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
         if (inPeriod(row.effectiveDate)) missing(row);
         continue;
       }
-      if (!inPeriod(row.effectiveDate) && !purchase.splits?.length) continue;
       const group = refunds.get(purchase);
       if (group) group.push(row);
       else refunds.set(purchase, [row]);
@@ -281,10 +286,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
   }
   for (const [purchase, credits] of refunds) {
     if (!credits.some((row) => inPeriod(row.effectiveDate))) continue;
-    const remaining =
-      purchase.snapshot.baseCurrency === baseCurrency.code
-        ? splitAmounts(purchase, -purchase.snapshot.baseAmountMinor)
-        : null;
+    const remaining = refundableAmounts(purchase, baseCurrency.code);
     credits.sort((a, b) => {
       const left = a.effectiveDate + a.id;
       const right = b.effectiveDate + b.id;

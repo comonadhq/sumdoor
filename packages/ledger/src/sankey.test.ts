@@ -192,6 +192,37 @@ test("[control:P10-REFUND] a cross-Account refund reuses the purchase rate and e
   checkGraph(report);
 });
 
+describe("P2-1 successive refunds without Splits", () => {
+  const purchase = row("purchase", -100);
+  const refund = { kind: "refund", purchaseId: purchase.id } as const;
+  const first = row("r1", 75, { ...refund, effectiveDate: january.to });
+
+  test("two refunds cannot consume another purchase at the same Merchant", () => {
+    const others = [
+      row("r2", 75, { ...refund, effectiveDate: january.to }),
+      first,
+      row("other", -100),
+    ];
+    const report = projectSankeyReport(query([purchase, ...others]));
+    const split = { ...purchase, splits: [{ ...purchase, id: "full" }] };
+    expect(report.summary).toMatchObject({ spendMinor: 100, refundsMinor: 50 });
+    expect(report).toEqual(projectSankeyReport(query([split, ...others])));
+    checkGraph(report);
+  });
+
+  test("January leaves only 25 for the February refund", () => {
+    const second = row("r2", 75, { ...refund, effectiveDate: february.from });
+    const other = row("other", -100, { effectiveDate: february.to });
+    const report = projectSankeyReport(
+      query([second, purchase, other, first], { period: february }),
+    );
+    expect(report.summary).toMatchObject({ spendMinor: 75, refundsMinor: 50 });
+    expect(report.coverage.countedRows).toBe(2);
+    expect(report.links.find((link) => link.source === "source:refunds")?.amountMinor).toBe(50);
+    checkGraph(report);
+  });
+});
+
 describe("P2-A successive refunds of a split purchase", () => {
   const purchase = row("purchase", -2, {
     splits: [
