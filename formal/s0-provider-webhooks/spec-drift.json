@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/s0-provider-webhooks/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/connections/__tests__/write-contracts.test.ts",
+    "packages/supabase/supabase/tests/provider_webhooks.test.sql",
+    "packages/supabase/supabase/tests/personas_private.test.sql",
+    "packages/db/src/vocabularies.test.ts",
+    "tooling/boundaries.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "CALLBACK-ACCESS",
+      "controls": [
+        "CALLBACK-SHAPE",
+        "CALLBACK-GRANTS",
+        "CALLBACK-OWNER",
+        "CALLBACK-DENY",
+        "B07-VOCABULARIES",
+        "B10-VOCABULARIES",
+        "B07-S8-CROSS-CONTEXT-MAP",
+        "B07-S8-CROSS-CONTEXT-TREE",
+        "S551-OWNERS",
+        "S551-TABLES"
+      ]
+    },
+    {
+      "criterion": "CALLBACK-ONCE",
+      "controls": [
+        "CALLBACK-WRITER",
+        "CALLBACK-STORE",
+        "CALLBACK-RACE",
+        "CALLBACK-ROLLBACK",
+        "CALLBACK-VALIDATE",
+        "CALLBACK-KEY"
+      ]
+    },
+    {
+      "criterion": "CALLBACK-LOOKUP",
+      "controls": [
+        "CALLBACK-READ",
+        "CALLBACK-ORDER",
+        "CALLBACK-DENY"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "T42-GRANTS",
+      "kind": "shared",
+      "reason": "This control checks Inbox address reservations."
+    },
+    {
+      "control": "B07-S2-VOCABULARIES",
+      "kind": "shared",
+      "reason": "This control checks the Ledger flow vocabulary."
+    },
+    {
+      "control": "B07-S3-VOCABULARIES",
+      "kind": "shared",
+      "reason": "This control checks the Ledger flow vocabulary."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "B18-OWNERSHIP",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "B11-BOUNDARY",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "P8-BOUNDARY",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "B16b-PURE",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "B18-PURE",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "S551-QUERIES",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "S551-NAMESPACES",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "S551-SCOPES",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "S551-ASSIGNMENTS",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "S551-PATHS",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "S551-FIXTURES",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "S551-DEFAULTS",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "S551-LOADERS",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "S551-ADMIT",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "T42-ACCESS",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "S551-CONTRACTS",
+      "kind": "shared",
+      "reason": "This existing import form has no new callback rule."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "The callback store emits no event."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "The callback store emits no event."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "The callback store emits no event."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "The callback store emits no event."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "The callback store emits no event."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "The callback store emits no event."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "B08-S2-KIND-CONTRACTS",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "This shared suite also tests other packages and existing import rules."
+    }
+  ]
+}

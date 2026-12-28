@@ -133,6 +133,8 @@ Platform supplies country codes and market data. Enrichment supplies Categories 
 Notifications reads the Space owner through `spaceOwnerId` in Access. Access reads the OAuth audit record through `hasClientAuthorisation` in Platform.
 Both contracts use the transaction and role of the caller.
 
+The route injects `storeProviderCallback` into Inbox. Inbox imports only the Connections read contract for recovery by email ID (DS-402).
+
 Access owns `private.inbox_address_reservations` (ADR 0031).
 Inbox reads the current address through `currentInboxAddress`.
 It calls `rotateInboxAddress` in a service transaction and returns the result only after commit.

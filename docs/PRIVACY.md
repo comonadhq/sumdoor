@@ -67,7 +67,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `notification_deliveries` | P90D from `finished_at` for combined, sent, skipped or failed deliveries, delete · no export. Expiry of the Activity clears only `activity_id`. | B16b/S1 |
 | `push_devices` | delete once `revoked_at` is set (unsubscribe or expiry) · no export | B29/S7 |
 | `insights` | P24M from `created_at`, delete · export | B29/S6 |
-| `provider_webhooks` | processed: P30D from `processed_at`; unprocessed: P90D from `received_at`; delete · no export (B13/S4 lands P90D from `received_at`; B17/S1 refines) | B13/S4, B17/S1 |
+| `private.provider_webhooks` | P90D from `received_at`, delete · no export. B17/S1 reduces this to P30D from `processed_at` for processed rows and keeps P90D from `received_at` for unprocessed rows. | Connections · S0 for B19/S2 (DS-402), reused by B13/S4, refined by B17/S1 |
 | `base_currency_runs` | finished: P90D from `finished_at`, `keep_latest_per` `space_id`, delete · export | B12/S3 |
 | `sync_runs` | P90D from `finished_at`, `keep_latest_per` `connection_id`, delete · export | B13, B17 |
 | `inbox_items` | `type = other`: P30D; `no_match` or `archived`: P12M with `objects` = `file_path`; otherwise `space_life` · export | B19/S1 |

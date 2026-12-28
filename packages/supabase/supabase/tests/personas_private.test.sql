@@ -14,7 +14,7 @@ grant usage on schema extensions to sumdoor_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(135);
+select plan(146);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'pp-owner@test.sumdoor.localhost'),
@@ -33,7 +33,7 @@ grant select on persona to public;
 create temporary table private_table on commit drop as
   select unnest(array['platform_admin', 'platform_audit', 'platform_settings', 'api_keys', 'oauth_clients',
                       'oauth_codes', 'oauth_tokens', 'provider_credentials', 'saltedge_customers',
-                      'account_identifiers', 'inbox_address_reservations']) as name;
+                      'account_identifiers', 'inbox_address_reservations', 'provider_webhooks']) as name;
 grant select on private_table to public;
 
 select set_eq(
@@ -134,6 +134,17 @@ reset role;
 set local role sumdoor_service;
 select lives_ok(format('select * from private.%I', name), 'ALLOW sumdoor_service · private.' || name || ' SELECT')
 from private_table where name <> 'inbox_address_reservations' order by name;
+select lives_ok(
+  $$ insert into private.provider_webhooks (provider, event_type, payload, idempotency_key)
+     values ('resend', 'email.received', '{}', 'resend:pp') $$,
+  '[control:CALLBACK-GRANTS] ALLOW sumdoor_service · insert a verified callback'
+);
+select is((select event_type from private.provider_webhooks where idempotency_key = 'resend:pp'),
+  'email.received', 'ALLOW sumdoor_service · read the callback it stored');
+select throws_ok($$ update private.provider_webhooks set subject_ref = null $$,
+  '42501', null, 'DENY sumdoor_service · rewrite a callback');
+select throws_ok($$ delete from private.provider_webhooks $$,
+  '42501', null, 'DENY sumdoor_service · delete a callback');
 select throws_ok('select * from private.inbox_address_reservations', '42501', null,
   '[control:T42-GRANTS] DENY sumdoor_service · private.inbox_address_reservations SELECT');
 select throws_ok($$ select private.allocate_inbox_slug() $$,
@@ -299,8 +310,10 @@ select is(
      from unnest(array['platform_admin', 'platform_settings', 'api_keys', 'oauth_clients', 'oauth_codes',
                        'oauth_tokens', 'provider_credentials', 'saltedge_customers', 'account_identifiers']) t,
           unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p
+     union all select 'sumdoor_service:provider_webhooks:SELECT'
+     union all select 'sumdoor_service:provider_webhooks:INSERT'
      union all select 'sumdoor_service:platform_audit:SELECT') expected),
-  'private grants: of the five runtime roles, sumdoor_service holds SELECT, INSERT, UPDATE and DELETE except on platform_audit (SELECT only) and Inbox reservations (no grants), and the other four hold nothing'
+  'private grants: of the five runtime roles, sumdoor_service holds SELECT, INSERT, UPDATE and DELETE except on platform_audit (SELECT only), provider_webhooks (SELECT and INSERT) and Inbox reservations (no grants), and the other four hold nothing'
 );
 -- The same grants read from the catalog's ACLs, which name every grantee and not only the five roles
 -- walked above: each private table is owned by postgres and names no grantee but its owner and
