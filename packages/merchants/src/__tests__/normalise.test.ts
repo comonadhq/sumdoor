@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { normaliseDescriptor } from "../index";
+import { monogram } from "../normalise";
 
 test("[control:B18-NAMES] synthetic CSV keeps raw text, display spelling and matching keys", () => {
   const csv = readFileSync(new URL("../../goldens/descriptors.csv", import.meta.url), "utf8");
@@ -101,5 +102,18 @@ for (const [raw, expected] of [
 ] as const) {
   test(`[control:B18-PLACE] keep the Merchant name in ${raw}`, () => {
     expect(normaliseDescriptor(raw).tidyDescriptor).toBe(expected);
+  });
+}
+
+for (const [name, expected] of [
+  ["ßeta Alpha", "SA"],
+  ["ﬃce Shop", "FS"],
+  ["McDonald's", "M"],
+  ["McDonald’s Cafe", "MC"],
+  ["𐐨 Cafe", "𐐀C"],
+] as const) {
+  test(`[control:B18-INITIALS] take at most two initials from ${name}`, () => {
+    expect(monogram(name)).toBe(expected);
+    expect(Array.from(monogram(name)).length).toBeLessThanOrEqual(2);
   });
 }

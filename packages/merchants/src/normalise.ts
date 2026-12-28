@@ -73,12 +73,13 @@ export function normaliseDescriptor(rawDescriptor: string) {
 }
 
 export function monogram(text: string): string {
-  const words = text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? [];
+  const words =
+    text.replace(/['’]s(?![\p{L}\p{M}\p{N}])/giu, "").match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ??
+    [];
   return (
     words
       .slice(0, 2)
-      .map((word) => Array.from(word)[0])
-      .join("")
-      .toUpperCase() || "?"
+      .map(([initial]) => Array.from(initial?.toUpperCase() ?? "")[0] ?? "")
+      .join("") || "?"
   );
 }
