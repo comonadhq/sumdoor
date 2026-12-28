@@ -10,28 +10,41 @@ import type { Transaction } from "../../trpc/context";
 import { lockSpaceForNotificationChange } from "../access/read-contracts";
 import { emit } from "./events";
 
+const version = z.int32().positive();
 const payloadSchema = z.strictObject({
-  v: z.int().positive(),
+  v: version,
   spaceId: z.uuid(),
   types: z.array(z.string()).nonempty(),
 });
 type Subscription = z.infer<typeof payloadSchema>;
 
 function keys(secret: string) {
-  return secret.split(",").map((entry) => {
-    const part = entry.trim();
-    const versioned = /^(-?\d+):(.*)$/.exec(part);
-    return { v: Number(versioned?.[1] ?? 1), key: versioned?.[2] ?? part };
-  });
+  return secret
+    .split(",")
+    .map((entry) => {
+      const part = entry.trim();
+      const versioned = /^(-?\d+):(.*)$/.exec(part);
+      return { v: Number(versioned?.[1] ?? 1), key: versioned?.[2] ?? part };
+    })
+    .filter(({ v, key }) => version.safeParse(v).success && key.trim().length > 0);
+}
+
+export function currentSubscriptionKeyVersion(secret: string | undefined): number | null {
+  return secret ? (keys(secret)[0]?.v ?? null) : null;
 }
 
 function signature(key: string, encoded: string) {
   return createHmac("sha256", key).update(encoded).digest("base64url");
 }
 
-export function signSubscription(secret: string, spaceId: string, types: readonly string[]) {
-  const current = keys(secret)[0];
-  if (!current?.key.trim()) throw new Error("Missing email link key");
+export function signSubscription(
+  secret: string,
+  spaceId: string,
+  types: readonly string[],
+  keyVersion?: number,
+) {
+  const current = keys(secret).find(({ v }) => keyVersion === undefined || v === keyVersion);
+  if (!current) throw new Error("Missing email link key");
   const payload = payloadSchema.parse({ v: current.v, spaceId, types: [...new Set(types)].sort() });
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${encoded}.${signature(current.key, encoded)}`;
@@ -46,11 +59,8 @@ export function verifySubscription(secret: string | undefined, token: string) {
   if (!secret?.trim()) return null;
   const [, encoded, mac] = /^([\w-]+)\.([\w-]{43})$/.exec(token) ?? [];
   if (!encoded || !mac) return null;
-  const verified = keys(secret).find(
-    ({ v, key }) =>
-      v >= 1 &&
-      key.trim() &&
-      timingSafeEqual(Buffer.from(mac), Buffer.from(signature(key, encoded))),
+  const verified = keys(secret).find(({ key }) =>
+    timingSafeEqual(Buffer.from(mac), Buffer.from(signature(key, encoded))),
   );
   if (!verified) return null;
   let payload: unknown;

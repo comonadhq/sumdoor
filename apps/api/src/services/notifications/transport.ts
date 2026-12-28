@@ -22,6 +22,7 @@ type Envelope = Omit<NoticeEmailInput, "appUrl"> & {
   deliveryId: string;
   spaceId: string;
   to: string;
+  linkKeyVersion?: number | null;
 };
 export type Outcome =
   | { status: "sent"; providerMessageId: string }
@@ -45,10 +46,11 @@ export function unsubscribeHeaders(
   apiUrl: string,
   spaceId: string,
   types: readonly string[],
+  linkKeyVersion?: number,
 ) {
   if (!types.every(canUnsubscribe)) return {};
   const url = new URL("/email/unsubscribe", apiUrl);
-  url.searchParams.set("t", signSubscription(secret, spaceId, types));
+  url.searchParams.set("t", signSubscription(secret, spaceId, types, linkKeyVersion));
   return {
     "List-Unsubscribe": `<${url.href}>`,
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
@@ -74,6 +76,7 @@ async function prepare(env: EmailConfig, input: Envelope) {
     apiUrl,
     input.spaceId,
     input.notices.map((n) => n.type),
+    input.linkKeyVersion ?? undefined,
   );
   return { from: sender, to: input.to, subject, html, text, headers };
 }

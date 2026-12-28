@@ -4,7 +4,11 @@ import { createHmac } from "node:crypto";
 import { NOTIFICATION_DEFINITIONS, requireDefinition } from "@sumdoor/notifications/registry";
 
 import { unsubscribeHeaders } from "../transport";
-import { signSubscription, verifySubscription } from "../unsubscribe";
+import {
+  currentSubscriptionKeyVersion,
+  signSubscription,
+  verifySubscription,
+} from "../unsubscribe";
 
 const space = crypto.randomUUID();
 const old = crypto.randomUUID();
@@ -25,6 +29,24 @@ test("[control:B16B-ROTATE] rotation accepts both keys only in the dual verifica
     JSON.stringify({ v: 1, spaceId: crypto.randomUUID(), types }),
   ).toString("base64url");
   expect(verifySubscription(old, token.replace(/^[^.]+/, forged))).toBeNull();
+});
+
+test("[control:B16B-PIN] signing with a pinned version preserves the token across rotation", () => {
+  const token = signSubscription("1:oldsecret", space, types);
+  const dual = "2:newsecret,1:oldsecret";
+  const retry = signSubscription(dual, space, types, 1);
+  expect(retry).toBe(token);
+  expect(verifySubscription(dual, retry)).toEqual({ v: 1, spaceId: space, types });
+  expect(() => signSubscription("2:newsecret", space, types, 1)).toThrow();
+  expect(() => signSubscription("2:newsecret,1: ", space, types, 1)).toThrow();
+});
+
+test("signing skips invalid versions and blank keys", () => {
+  const secret = "0:invalid,2: ,2147483648:overflow,3:valid";
+  expect(currentSubscriptionKeyVersion(undefined)).toBeNull();
+  expect(currentSubscriptionKeyVersion("-1:invalid,1: ")).toBeNull();
+  expect(currentSubscriptionKeyVersion(secret)).toBe(3);
+  expect(signSubscription(secret, space, types)).toBe(signSubscription("3:valid", space, types));
 });
 
 test("rotation tolerates spaces between key versions", () => {

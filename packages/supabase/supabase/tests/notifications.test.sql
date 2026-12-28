@@ -74,6 +74,12 @@ select lives_ok($$select private.enqueue_deliveries(space, notice, 'email', 'sam
   from person where n=2$$, 'jobs can enqueue for the other Space with an independent leader');
 
 set local role sumdoor_service;
+select is((select link_key_version from notification_deliveries where activity_id=(select notice from person where n=1)),
+  null::integer, 'a new delivery has no unsubscribe key version');
+select lives_ok(format('update notification_deliveries set link_key_version=%L where activity_id=(select notice from person where n=1)', v),
+  'delivery accepts unsubscribe key version ' || coalesce(v::text, 'null')) from unnest(array[1, 2, null]) v;
+select throws_ok(format('update notification_deliveries set link_key_version=%L where activity_id=(select notice from person where n=1)', v),
+  '23514', null, 'delivery refuses unsubscribe key version ' || v) from unnest(array[0, -1]) v;
 select is((select private.user_email(space) from person where n=1), 'notice-owner@test.sumdoor.localhost', 'service reads the current address');
 select throws_ok($$select private.enqueue_deliveries(space_id, id, 'email', null, 'pending', null, now(), 'minimal')
   from activities where space_id=(select space from person where n=1) and dedup_key='audit'$$,

@@ -25,6 +25,9 @@
       "criterion": "B16B-WINDOW",
       "controls": [
         "B16B-RETRY",
+        "B16B-PIN",
+        "B16B-ROTATED-RETRY",
+        "B16B-RETIRED",
         "B16B-STALE",
         "B16B-BYTES"
       ]
@@ -51,6 +54,7 @@
         "B16B-UNDO",
         "B16B-SIGNED",
         "B16B-ROTATE",
+        "B16B-NO-PIN",
         "B16B-LOCK"
       ]
     },

@@ -15,6 +15,7 @@ import type { WithServiceTransaction } from "../../trpc/init";
 import { readNotificationPreferences, timeZone } from "../access/read-contracts";
 import { dueEmailLeader, MAX_ATTEMPTS } from "./jobs";
 import { type EmailConfig, type Outcome, stale, transmit } from "./transport";
+import { canUnsubscribe, currentSubscriptionKeyVersion } from "./unsubscribe";
 
 class EmailDeliveryCapError extends Error {
   override readonly name = "EmailDeliveryCapError";
@@ -119,7 +120,7 @@ async function evaluate(
   return { mail: { deliveryId: id, spaceId, notices, detail, to: to.data } };
 }
 
-async function claim(db: Transaction, id: string) {
+async function claim(db: Transaction, id: string, env: EmailConfig) {
   const [candidate] = await db
     .select({ leader: deliveries, type: activities.type })
     .from(deliveries)
@@ -171,6 +172,10 @@ async function claim(db: Transaction, id: string) {
       .where(eq(deliveries.id, id));
     return { outcome: decision.outcome, spaceId };
   }
+  const needsUnsubscribe = decision.mail.notices.every(({ type }) => canUnsubscribe(type));
+  const plannedKeyVersion = needsUnsubscribe
+    ? currentSubscriptionKeyVersion(env.SUMDOOR_EMAIL_LINK_SECRET)
+    : null;
   const [reservation] = await db
     .update(deliveries)
     .set({
@@ -179,14 +184,23 @@ async function claim(db: Transaction, id: string) {
       combineKey: null,
       attempts: sql`${deliveries.attempts}+1`,
       firstAttemptAt: sql`coalesce(${deliveries.firstAttemptAt},clock_timestamp())`,
+      linkKeyVersion: sql`coalesce(${deliveries.linkKeyVersion}, ${plannedKeyVersion})`,
       scheduledFor: sql`clock_timestamp()+interval '5 minutes'`,
     })
     .where(eq(deliveries.id, id))
-    .returning({ attempt: deliveries.attempts, firstAttemptAt: deliveries.firstAttemptAt });
+    .returning({
+      attempt: deliveries.attempts,
+      firstAttemptAt: deliveries.firstAttemptAt,
+      linkKeyVersion: deliveries.linkKeyVersion,
+    });
   if (!reservation?.firstAttemptAt) throw new Error("Missing email claim");
   return {
     attempt: reservation.attempt,
-    mail: { ...decision.mail, firstAttemptAt: reservation.firstAttemptAt },
+    mail: {
+      ...decision.mail,
+      firstAttemptAt: reservation.firstAttemptAt,
+      linkKeyVersion: reservation.linkKeyVersion,
+    },
   };
 }
 
@@ -225,7 +239,7 @@ export async function send(
   transaction: WithServiceTransaction,
   env: EmailConfig,
 ) {
-  const work = await transaction((db) => claim(db, deliveryId));
+  const work = await transaction((db) => claim(db, deliveryId, env));
   if (!work) return;
   if (work.outcome) {
     if (work.outcome.reason === "cap")

@@ -27,6 +27,7 @@ import { callInline } from "../../jobs/dispatcher-of";
 import { dispatch } from "../jobs";
 import { send, settleAttempt } from "../send";
 import * as transport from "../transport";
+import { verifySubscription } from "../unsubscribe";
 import { mailpitDatabase } from "./mailpit";
 
 let database: Database;
@@ -84,7 +85,9 @@ async function enqueue(type = "export_completed", signedUrlExpiresAt?: string) {
 async function state(id: string, db = database) {
   const [row] = await asServiceRole(
     db,
-    sql`select status,attempts,reason,first_attempt_at::text as first,finished_at is not null as finished, sent_at is not null as sent,provider_message_id,combine_key from public.notification_deliveries where id=${id}`,
+    sql`select status,attempts,reason,first_attempt_at::text as first,finished_at is not null as finished,
+      sent_at is not null as sent,provider_message_id,combine_key,link_key_version
+      from public.notification_deliveries where id=${id}`,
   );
   return row;
 }
@@ -308,6 +311,82 @@ test("[control:B16B-RETRY] a concurrent 409 releases a frozen group and a confli
     }
   } finally {
     network.mockRestore();
+  }
+});
+
+test("[control:B16B-ROTATED-RETRY] a retry after rotation sends identical bytes under the same delivery ID", async () => {
+  const id = await enqueue();
+  const dual = "2:newsecret,1:oldsecret";
+  const network = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ id: "accepted" }));
+  try {
+    expect((await routed({ SUMDOOR_EMAIL_LINK_SECRET: "1:oldsecret" })(id)).status).toBe(503);
+    expect(await state(id)).toMatchObject({ status: "pending", attempts: 1, link_key_version: 1 });
+    expect((await routed({ SUMDOOR_EMAIL_LINK_SECRET: dual })(id)).status).toBe(200);
+    expect(network).toHaveBeenCalledTimes(2);
+    const [first, retry] = network.mock.calls.map(([, request]) => request);
+    expect(new Headers(first?.headers).get("Idempotency-Key")).toBe(id);
+    expect(new Headers(retry?.headers).get("Idempotency-Key")).toBe(id);
+    expect(retry?.body).toBe(first?.body);
+    const { headers } = z
+      .object({ headers: z.object({ "List-Unsubscribe": z.string() }) })
+      .parse(JSON.parse(String(retry?.body)));
+    const url = new URL(headers["List-Unsubscribe"].slice(1, -1));
+    expect(verifySubscription(dual, url.searchParams.get("t") ?? "")).toEqual({
+      v: 1,
+      spaceId,
+      types: ["export_completed"],
+    });
+    expect(await state(id)).toMatchObject({ status: "sent", attempts: 2, link_key_version: 1 });
+  } finally {
+    network.mockRestore();
+  }
+});
+
+test("[control:B16B-RETIRED] a retry without its signing key fails before a second request", async () => {
+  const id = await enqueue();
+  const network = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ id: "unexpected" }));
+  try {
+    expect((await routed({ SUMDOOR_EMAIL_LINK_SECRET: "1:oldsecret" })(id)).status).toBe(503);
+    expect((await routed({ SUMDOOR_EMAIL_LINK_SECRET: "2:newsecret" })(id)).status).toBe(200);
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(await state(id)).toMatchObject({
+      status: "failed",
+      reason: "provider_4xx",
+      attempts: 2,
+      link_key_version: 1,
+    });
+  } finally {
+    network.mockRestore();
+  }
+});
+
+test("[control:B16B-NO-PIN] security and legal notices reserve no unsubscribe version", async () => {
+  const security = await enqueue("api_key_created");
+  const legal = await enqueue("oauth_client_authorised");
+  const original = new Map(NOTIFICATION_DEFINITIONS);
+  const row = {
+    ...requireDefinition("oauth_client_authorised"),
+    class: "legal",
+    priority: 1,
+  } as const;
+  const lookup = spyOn(NOTIFICATION_DEFINITIONS, "get").mockImplementation((type) =>
+    type === row.type ? row : original.get(type),
+  );
+  const network = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({ id: security }))
+    .mockResolvedValueOnce(Response.json({ id: legal }));
+  try {
+    for (const id of [security, legal]) {
+      await attempt(id);
+      expect(await state(id)).toMatchObject({ status: "sent", link_key_version: null });
+    }
+  } finally {
+    network.mockRestore();
+    lookup.mockRestore();
   }
 });
 

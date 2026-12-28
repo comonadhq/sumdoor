@@ -76,7 +76,7 @@
     {
       "path": "apps/api/src/services/notifications/__tests__/unsubscribe.test.ts",
       "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime"]
+      "modelRefs": ["FrozenGroup", "TerminalTime", "SameRequest"]
     },
     {
       "path": "apps/api/src/services/notifications/events.ts",
@@ -91,7 +91,7 @@
     {
       "path": "apps/api/src/services/notifications/send.ts",
       "obligation": "B16B-POLICY",
-      "modelRefs": ["SingleClaim", "TerminalTime", "BeforeDeadline"]
+      "modelRefs": ["SingleClaim", "TerminalTime", "BeforeDeadline", "SameRequest"]
     },
     {
       "path": "apps/api/src/services/notifications/transport.ts",
@@ -101,7 +101,7 @@
     {
       "path": "apps/api/src/services/notifications/unsubscribe.ts",
       "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime"]
+      "modelRefs": ["FrozenGroup", "TerminalTime", "SameRequest"]
     },
     {
       "path": "apps/api/src/trpc/context.ts",
@@ -151,7 +151,7 @@
     {
       "path": "docs/DEPLOYMENT.md",
       "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
+      "modelRefs": ["CommittedSend", "TerminalTime", "SameRequest"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
@@ -197,6 +197,11 @@
       "path": "formal/b16b-s2-email-channel/spec-drift.json",
       "obligation": "B16B-WINDOW",
       "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+    },
+    {
+      "path": "packages/db/src/schema/notification_deliveries.ts",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
@@ -292,6 +297,31 @@
       "path": "packages/permissions/src/portal-only.ts",
       "obligation": "B16B-SEND",
       "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228202500_notification_deliveries_link_key_version.sql",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/88_notification_deliveries_link_key_version.sql",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/notifications.test.sql",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/purpose.test.sql",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
       "path": "packages/tsconfig/bun.json",
@@ -476,7 +506,7 @@
     "typedWitness": "apps/api/src/services/notifications/__tests__/delivery-internal.test.ts"
   },
   "abstraction": {
-    "hides": "The claim lock, reservation, delivery policy, address lookup, frozen membership, render and transport result.",
+    "hides": "The claim lock, reservation, delivery policy, address lookup, frozen membership and unsubscribe key version, render and transport result.",
     "callersKnow": [
       "Supply a delivery ID and run the authenticated procedure outside any job transaction.",
       "Keep the delivery ID on retry."
@@ -506,6 +536,13 @@
           "symbol": "evaluate"
         },
         "modelAction": "Decline"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/unsubscribe.ts",
+          "symbol": "currentSubscriptionKeyVersion"
+        },
+        "modelAction": "Commit"
       },
       {
         "concrete": {
@@ -540,7 +577,8 @@
     "dependencies": [],
     "bounds": [
       "One leader, one optional follower, two workers and six attempts.",
-      "Elapsed hours are 0, 22 and 23. The model identifies the rendered content by frozen membership and the first attempt."
+      "Elapsed hours are 0, 22 and 23. Frozen membership, the first attempt and the unsubscribe key version identify the request.",
+      "Service email can start with version 1 or 2. The keys can rotate and version 1 can expire between attempts."
     ],
     "fairness": [],
     "invariants": [
@@ -557,9 +595,9 @@
   "negative": {
     "file": "formal/b16b-s2-email-channel/Delivery.tla",
     "action": "Transport",
-    "original": "  /\\ receipts' = receipts \\cup {<<Leader, snapshot, first>>}",
-    "replacement": "  /\\ receipts' = receipts \\cup {<<attempts, snapshot, first>>}",
-    "defect": "A new key on the second request permits duplicate acceptance.",
+    "original": "  /\\ receipts' = receipts \\cup {<<Leader, snapshot, first, linkKeyVersion>>}",
+    "replacement": "  /\\ receipts' = receipts \\cup {<<Leader, snapshot, first, CurrentVersion>>}",
+    "defect": "A retry signs with the current key after rotation. The request changes under the same delivery ID.",
     "expect": {
       "kind": "invariant",
       "name": "SameRequest"
