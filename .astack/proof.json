@@ -1,275 +1,320 @@
 {
   "version": 1,
-  "change": "B16b/S1 notification core, data and policy (#658)",
-  "base": "e54e4ce676903a6c89ece5a247cddba7ee5282ab",
+  "change": "B16b/S2 email channel and core notices (#659)",
+  "base": "13993ad6353a33b99a653b413a56c5c60d353f83",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": ".claude/skills/new-activity-type/SKILL.md",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
     },
     {
       "path": ".github/workflows/production.yml",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
     },
     {
       "path": "apps/api/package.json",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/app.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/routes/email-unsubscribe.test.ts",
+      "obligation": "B16B-OPT",
+      "modelRefs": ["FrozenGroup", "TerminalTime"]
     },
     {
-      "path": "apps/api/src/services/notifications/__tests__/emit-notice-deliveries.test.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/routes/email-unsubscribe.ts",
+      "obligation": "B16B-OPT",
+      "modelRefs": ["FrozenGroup", "TerminalTime"]
     },
     {
-      "path": "apps/api/src/services/notifications/events.test.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/__tests__/delivery-internal.test.ts",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/__tests__/mailpit.ts",
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/__tests__/unsubscribe.test.ts",
+      "obligation": "B16B-OPT",
+      "modelRefs": ["FrozenGroup", "TerminalTime"]
     },
     {
       "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-OPT",
+      "modelRefs": ["FrozenGroup", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/jobs/index.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/send.ts",
+      "obligation": "B16B-POLICY",
+      "modelRefs": ["SingleClaim", "TerminalTime", "BeforeDeadline"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/transport.ts",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/unsubscribe.ts",
+      "obligation": "B16B-OPT",
+      "modelRefs": ["FrozenGroup", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/trpc/context.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/notifications.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/dashboard/e2e/notification-email.spec.ts",
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/notifications/deliver.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/notifications/dispatch.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
     },
     {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B16B-RETENTION",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["SameRequest", "BoundedRetries"]
     },
     {
       "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
       "path": "docs/product/blocks/B16b.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-OPT",
+      "modelRefs": ["FrozenGroup", "TerminalTime"]
     },
     {
-      "path": "docs/product/domain/model.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "docs/product/pending/alex-b16b-s2-email-channel.md",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
     },
     {
-      "path": "docs/product/pending/alex-b16b-s1-notification-core.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "formal/b16b-s2-email-channel/Delivery.cfg",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
     },
     {
-      "path": "formal/b16b-s1-notification-core/Outbox.cfg",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "formal/b16b-s2-email-channel/Delivery.tla",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
     },
     {
-      "path": "formal/b16b-s1-notification-core/Outbox.tla",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "formal/b16b-s2-email-channel/contract.md",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
     },
     {
-      "path": "formal/b16b-s1-notification-core/contract.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "formal/b16b-s1-notification-core/spec-drift.json",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/db/src/schema/notification_deliveries.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/db/src/schema/notification_settings.ts",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "formal/b16b-s2-email-channel/spec-drift.json",
+      "obligation": "B16B-WINDOW",
+      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-OPT",
+      "modelRefs": ["FrozenGroup", "TerminalTime"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-OPT",
+      "modelRefs": ["FrozenGroup", "TerminalTime"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/export.json",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/email/package.json",
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/fx.json",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/email/src/NoticeEmail.tsx",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/imports.json",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/email/src/__tests__/fixture.ts",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/settings.json",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/email/src/__tests__/missing-message.test.ts",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
+      "path": "packages/email/src/__tests__/render-determinism.test.ts",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
+      "path": "packages/email/src/__tests__/subject.test.ts",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
+      "path": "packages/email/src/brand.ts",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
+      "path": "packages/email/src/components/layout.tsx",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/notifications.json",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
       "path": "packages/i18n/src/catalogue.test.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
       "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
-      "path": "packages/notifications/package.json",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/i18n/src/runtime.ts",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
-      "path": "packages/notifications/src/policy.test.ts",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
-      "path": "packages/notifications/src/policy.ts",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
-      "path": "packages/notifications/src/registry.test.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
-      "path": "packages/notifications/src/registry.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
-      "path": "packages/notifications/tsconfig.json",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/tsconfig/bun.json",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228152000_notification_settings.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "tooling/lint/copy-literals.test.ts",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228152100_notification_deliveries.sql",
-      "obligation": "B16B-GROUP",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "tooling/lint/copy-literals.ts",
+      "obligation": "B16B-PRIVATE",
+      "modelRefs": ["FrozenGroup", "SameRequest"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/87_notification_settings.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "tooling/parity/report.md",
+      "obligation": "B16B-SEND",
+      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/88_notification_deliveries.sql",
-      "obligation": "B16B-GROUP",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "tooling/stack/render.test.ts",
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
     },
     {
-      "path": "packages/supabase/supabase/seed/lanes/b.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/activities.test.sql",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/notifications.test.sql",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/purpose.test.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/retention.test.sql",
-      "obligation": "B16B-RETENTION",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "tooling/stack/render.ts",
+      "obligation": "B16B-LOCAL",
+      "modelRefs": ["CommittedSend", "TerminalTime"]
     }
   ],
   "domain": {
     "context": "Notifications and audit",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "symbol": "emitNotice"
+      "path": "apps/api/src/services/notifications/send.ts",
+      "symbol": "send"
     },
     "terms": [
       "Space",
@@ -281,20 +326,28 @@
     ],
     "invariants": [
       {
-        "name": "AtomicNotice",
-        "modelRef": "AtomicNotice"
+        "name": "CommittedSend",
+        "modelRef": "CommittedSend"
       },
       {
-        "name": "CommitOrder",
-        "modelRef": "CommitOrder"
+        "name": "SingleClaim",
+        "modelRef": "SingleClaim"
       },
       {
-        "name": "SingleLeader",
-        "modelRef": "SingleLeader"
+        "name": "FrozenGroup",
+        "modelRef": "FrozenGroup"
       },
       {
-        "name": "SpaceChannel",
-        "modelRef": "SpaceChannel"
+        "name": "SameRequest",
+        "modelRef": "SameRequest"
+      },
+      {
+        "name": "BeforeDeadline",
+        "modelRef": "BeforeDeadline"
+      },
+      {
+        "name": "BoundedRetries",
+        "modelRef": "BoundedRetries"
       },
       {
         "name": "TerminalTime",
@@ -308,14 +361,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b16b-s1-notification-core/spec-drift.json",
+      "matrix": "formal/b16b-s2-email-channel/spec-drift.json",
       "criteria": [
-        "B16B-MATRIX",
-        "B16B-ATOMIC",
-        "B16B-GROUP",
-        "B16B-SPACE",
-        "B16B-RETENTION",
-        "B16B-POLICY"
+        "B16B-SEND",
+        "B16B-WINDOW",
+        "B16B-POLICY",
+        "B16B-PRIVATE",
+        "B16B-OPT",
+        "B16B-LOCAL"
       ]
     }
   },
@@ -325,149 +378,163 @@
     },
     "objects": [
       {
-        "name": "DeliveryContext",
+        "name": "AttemptResult",
         "link": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "DeliveryContext"
+          "path": "apps/api/src/services/notifications/send.ts",
+          "symbol": "AttemptResult"
         }
       },
       {
-        "name": "DeliveryPlan",
+        "name": "Outcome",
         "link": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "DeliveryPlan"
+          "path": "apps/api/src/services/notifications/transport.ts",
+          "symbol": "Outcome"
         }
       }
     ],
     "arrows": [
       {
-        "name": "deliveryPlans",
-        "from": "DeliveryContext",
-        "to": "DeliveryPlan",
+        "name": "settleAttempt",
+        "from": "AttemptResult",
+        "to": "Outcome",
         "link": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "deliveryPlans"
+          "path": "apps/api/src/services/notifications/send.ts",
+          "symbol": "settleAttempt"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "For a fixed matrix row, the same preferences and instant yield the same ordered set of delivery plans.",
+    "equality": "The same attempt number and transport result give the same status and reason, including the retry ceiling.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "Settlement is a single projection with no composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "Settlement is a single projection with no composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "Settlement is a single projection with no composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "Settlement is a single projection with no composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "Settlement is a single projection with no composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "Settlement is a single projection with no composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "Settlement is a single projection with no composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "Settlement is a single projection with no composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/notifications/src/policy.test.ts"
+    "typedWitness": "apps/api/src/services/notifications/__tests__/delivery-internal.test.ts"
   },
   "abstraction": {
-    "hides": "Sparse defaults, lock rules, local time conversion, channel selection, deduplication and leader election.",
+    "hides": "The claim lock, reservation, delivery policy, address lookup, frozen membership, render and transport result.",
     "callersKnow": [
-      "Supply the original event key and a transaction under the producer role.",
-      "Commit the notice before dispatch to consumers."
+      "Supply a delivery ID and run the authenticated procedure outside any job transaction.",
+      "Keep the delivery ID on retry."
     ],
-    "deletionTest": "Every producer would have to agree on the quiet interval, release time and which rows to insert.",
+    "deletionTest": "Every caller would need to separate mail transport from two service transactions and implement the same retry decisions.",
     "alternatives": [
       {
-        "name": "Enqueue from the later consumer",
-        "rejectedBecause": "A failure would leave a committed notice without its eligible deliveries."
+        "name": "Transport in the claim transaction",
+        "rejectedBecause": "The provider could accept the message before a rollback releases the same claim."
       },
       {
-        "name": "Find a leader without a lock",
-        "rejectedBecause": "Another transaction could freeze it before the follower joins."
+        "name": "New key on retry",
+        "rejectedBecause": "A lost response could cause a second accepted message."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/notifications/events.ts",
-          "symbol": "emitNotice"
+          "path": "apps/api/src/services/notifications/send.ts",
+          "symbol": "claim"
         },
-        "modelAction": "Enqueue"
+        "modelAction": "Claim"
       },
       {
         "concrete": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "deliveryPlans"
+          "path": "apps/api/src/services/notifications/transport.ts",
+          "symbol": "transmit"
         },
-        "modelAction": "Enqueue"
+        "modelAction": "Transport"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/notifications/events.ts",
-          "symbol": "dispatchConsumers"
+          "path": "apps/api/src/services/notifications/send.ts",
+          "symbol": "settleAttempt"
         },
-        "modelAction": "Dispatch"
+        "modelAction": "Finish"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/send.ts",
+          "symbol": "finish"
+        },
+        "modelAction": "Finish"
       }
     ],
     "omitted": [
-      "Replay and rollback are stuttering steps. The API tests observe both on real transactions.",
-      "Policy tests select the eligible set and check DST and caps. Database tests cover actual roles and expiry timestamps.",
-      "Freeze and Finish represent the contract for S2. No transport runs in S1."
+      "The API tests observe PostgreSQL locks, the second connection, recipients and changes to policy. The model treats policy refusal as a skip.",
+      "The model covers the ordinary retry path. A process lost in transport can recover on the next dispatch interval. The provider retains its key for the whole retry window."
     ]
   },
   "model": {
-    "module": "formal/b16b-s1-notification-core/Outbox.tla",
-    "config": "formal/b16b-s1-notification-core/Outbox.cfg",
+    "module": "formal/b16b-s2-email-channel/Delivery.tla",
+    "config": "formal/b16b-s2-email-channel/Delivery.cfg",
     "dependencies": [],
     "bounds": [
-      "Three job notices across two Spaces. One shared combine key, one email channel for all three notices and a push channel for the second.",
-      "A terminal time is either the combination instant or the later completion instant."
+      "One leader, one optional follower, two workers and six attempts.",
+      "Elapsed hours are 0, 22 and 23. The model identifies the rendered content by frozen membership and the first attempt."
     ],
     "fairness": [],
-    "invariants": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"],
+    "invariants": [
+      "CommittedSend",
+      "SingleClaim",
+      "FrozenGroup",
+      "SameRequest",
+      "BeforeDeadline",
+      "BoundedRetries",
+      "TerminalTime"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b16b-s1-notification-core/Outbox.tla",
-    "action": "Enqueue",
-    "original": "  /\\ deliveries' = deliveries \\cup add",
-    "replacement": "  /\\ deliveries' = deliveries",
-    "defect": "Committing without the outbox loses the delivery on replay.",
+    "file": "formal/b16b-s2-email-channel/Delivery.tla",
+    "action": "Transport",
+    "original": "  /\\ receipts' = receipts \\cup {<<Leader, snapshot, first>>}",
+    "replacement": "  /\\ receipts' = receipts \\cup {<<attempts, snapshot, first>>}",
+    "defect": "A new key on the second request permits duplicate acceptance.",
     "expect": {
       "kind": "invariant",
-      "name": "AtomicNotice"
+      "name": "SameRequest"
     }
   },
   "limits": [
-    "This bounded model checks committed outbox states, not scheduling fairness or network behavior.",
-    "PostgreSQL tests exercise the actual constraints. The model represents a failed transaction as no change."
+    "The model checks bounded safety. It assumes serialized claims and does not establish scheduler fairness or hosted provider behavior.",
+    "Mailpit tests cover local delivery. T15 covers hosted DKIM and tracking settings."
   ]
 }

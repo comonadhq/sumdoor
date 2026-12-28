@@ -1,0 +1,16 @@
+{
+  "email": {
+    "heading": "Sumdoor notices",
+    "manage": "Manage notices",
+    "optOut": "Turn off these emails",
+    "security": "You receive security notices to help protect your access to Sumdoor.",
+    "unsubscribe": "Use the unsubscribe option in your email app to turn off these emails."
+  },
+  "preferences": {
+    "confirm": "You can turn off these emails or restore your usual settings.",
+    "disabled": "You have turned off these emails.",
+    "restored": "Your usual email settings have been restored.",
+    "title": "Email preferences",
+    "undo": "Undo"
+  }
+}

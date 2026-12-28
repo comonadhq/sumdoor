@@ -104,6 +104,9 @@ The tests link to the criteria in `formal/s0-p10-sankey-balancing-proof/spec-dri
 For B16b/S1 (#658), `formal/b16b-s1-notification-core/Outbox.tla` and `formal/b16b-s1-notification-core/Outbox.cfg` check `AtomicNotice`, `CommitOrder`, `SingleLeader`, `SpaceChannel` and `TerminalTime`.
 The tests link to the criteria in `formal/b16b-s1-notification-core/spec-drift.json`.
 
+For B16b/S2 (#659), `formal/b16b-s2-email-channel/Delivery.tla` and `formal/b16b-s2-email-channel/Delivery.cfg` check `CommittedSend`, `SingleClaim`, `FrozenGroup`, `SameRequest`, `BeforeDeadline`, `BoundedRetries` and `TerminalTime`.
+The tests link to the criteria in `formal/b16b-s2-email-channel/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -754,6 +757,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `packages/notifications/src/policy.test.ts` compares the channels and release times for fixed inputs.
 > The function defines no custom composition, functor or monad.
 
+> **B16b/S2 email delivery (#659), 2026-12-28**
+> In `apps/api/src/services/notifications/send.ts`, `settleAttempt` maps an `AttemptResult` to an `Outcome`.
+> The same attempt number and transport response give the same result. The function defines no custom composition, functor or monad.
+> The typed witness in `apps/api/src/services/notifications/__tests__/delivery-internal.test.ts` checks the retry boundary and acceptance on the last attempt.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1279,6 +1287,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > **B16b/S1 notification core (#658), 2026-12-28**
 > `Enqueue` represents `emitNotice` and `deliveryPlans`. `Dispatch` represents `dispatchConsumers` after commit.
 > Omitting delivery insertion violates `AtomicNotice`. See `formal/b16b-s1-notification-core/contract.md` for the criteria.
+
+> **B16b/S2 email delivery (#659), 2026-12-28**
+> `Claim` and `Commit` represent `claim` in the first service transaction. `Transport` represents `transmit` between transactions.
+> `Finish` represents `settleAttempt` and `finish`. Using the attempt number as the key violates `SameRequest`.
+> See `formal/b16b-s2-email-channel/contract.md` for the criteria.
 
 #### Verification
 

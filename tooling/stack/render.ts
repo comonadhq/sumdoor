@@ -150,7 +150,7 @@ export function setEnv(text: string, entries: ReadonlyMap<string, string>): stri
 
 export function laneEnv(bases: StackBases): ReadonlyMap<string, string> {
   const app = appPorts(bases.app);
-  const db = supabasePorts(bases.supabase).db;
+  const { db, smtp } = supabasePorts(bases.supabase);
   return new Map([
     ["PORT", String(app.api)],
     ["DATABASE_URL", `postgresql://sumdoor_api:sumdoor_api@127.0.0.1:${db}/postgres`],
@@ -159,6 +159,9 @@ export function laneEnv(bases: StackBases): ReadonlyMap<string, string> {
     ["SUMDOOR_DASHBOARD_PORT", String(app.dashboard)],
     ["SUMDOOR_DOCS_PORT", String(app.docs)],
     ["NEXT_PUBLIC_API_URL", `http://localhost:${app.api}`],
+    ["SMTP_URL", `smtp://127.0.0.1:${smtp}`],
+    ["SUMDOOR_APP_URL", laneOrigin(bases)],
+    ["SUMDOOR_API_URL", `http://localhost:${app.api}`],
   ]);
 }
 
@@ -185,7 +188,11 @@ export function renderEnv(
   bases: StackBases,
   generateKey: () => string = generateEncryptionKey,
 ): Rendered {
-  const entries = new Map([...laneEnv(bases), [ENCRYPTION_KEY, generateKey()]]);
+  const entries = new Map([
+    ...laneEnv(bases),
+    ["SUMDOOR_EMAIL_LINK_SECRET", generateKey()],
+    [ENCRYPTION_KEY, generateKey()],
+  ]);
   const problems = [...parseEnv(example)]
     .filter(([key]) => !entries.has(key))
     .flatMap(([key, value]) => [

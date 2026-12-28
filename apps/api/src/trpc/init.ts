@@ -315,24 +315,35 @@ function isInternalKey(presented: string | undefined, configured: string | undef
   return timingSafeEqual(digest(presented), digest(configured));
 }
 
-export const internalProcedure = markTransactional(
-  publicProcedure.use(async ({ ctx, path, type, next }) => {
-    if (!isInternalKey(ctx.internalKeyPresented, ctx.internalApiKey)) {
-      throw doorError({ code: "UNAUTHORIZED" });
-    }
-    const result = await inTransaction(
-      ctx.database,
-      serviceContextStatement(null),
-      (db, { onAfterCommit }) =>
-        next({ ctx: { db, onAfterCommit, principal: INTERNAL, ...NO_POOL } }),
-    );
-    return redactFailed(result, {
-      requestId: ctx.requestId,
-      path,
-      type,
-      principalKind: INTERNAL.kind,
-    });
+const internalCaller = publicProcedure.use(async ({ ctx, path, type, next }) => {
+  if (!isInternalKey(ctx.internalKeyPresented, ctx.internalApiKey)) {
+    throw doorError({ code: "UNAUTHORIZED" });
+  }
+  const result = await next({ ctx: { principal: INTERNAL } });
+  return redactFailed(result, {
+    requestId: ctx.requestId,
+    path,
+    type,
+    principalKind: INTERNAL.kind,
+  });
+});
+
+export type WithServiceTransaction = <R>(run: (db: Transaction) => Promise<R>) => Promise<R>;
+
+export const explicitInternalProcedure = markTransactional(
+  internalCaller.use(({ ctx, next }) => {
+    const withServiceTransaction: WithServiceTransaction = (run) =>
+      asService(ctx.database, "read write", run);
+    return next({ ctx: { withServiceTransaction, ...NO_POOL } });
   }),
+);
+
+export const internalProcedure = markTransactional(
+  internalCaller.use(({ ctx, next }) =>
+    inTransaction(ctx.database, serviceContextStatement(null), (db, { onAfterCommit }) =>
+      next({ ctx: { db, onAfterCommit, ...NO_POOL } }),
+    ),
+  ),
 );
 
 async function holdsCapability(db: Transaction, capability: PlatformCapability) {

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b16b-s2-email-channel/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/notifications/__tests__/delivery-internal.test.ts",
+    "apps/api/src/services/notifications/__tests__/unsubscribe.test.ts",
+    "apps/api/src/routes/email-unsubscribe.test.ts",
+    "apps/dashboard/e2e/notification-email.spec.ts",
+    "packages/email/src/__tests__/missing-message.test.ts",
+    "packages/email/src/__tests__/render-determinism.test.ts",
+    "packages/email/src/__tests__/subject.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B16B-SEND",
+      "controls": [
+        "B16B-INTERNAL",
+        "B16B-CLAIM",
+        "B16B-DISPATCH"
+      ]
+    },
+    {
+      "criterion": "B16B-WINDOW",
+      "controls": [
+        "B16B-RETRY",
+        "B16B-STALE",
+        "B16B-BYTES"
+      ]
+    },
+    {
+      "criterion": "B16B-POLICY",
+      "controls": [
+        "B16B-RACE",
+        "B16B-RECHECK"
+      ]
+    },
+    {
+      "criterion": "B16B-PRIVATE",
+      "controls": [
+        "B16B-MINIMAL",
+        "B16B-FAIL",
+        "B16B-COPY"
+      ]
+    },
+    {
+      "criterion": "B16B-OPT",
+      "controls": [
+        "B16B-UNDO",
+        "B16B-SIGNED",
+        "B16B-ROTATE",
+        "B16B-LOCK"
+      ]
+    },
+    {
+      "criterion": "B16B-LOCAL",
+      "controls": [
+        "B16B-MAILPIT"
+      ]
+    }
+  ]
+}

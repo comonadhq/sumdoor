@@ -22,7 +22,8 @@
     "./jobs/retry-snapshots": "./src/services/ledger/jobs/retry-snapshots.ts",
     "./jobs/retry-snapshots-space": "./src/services/ledger/jobs/retry-snapshots-space.ts",
     "./jobs/snapshot-balances": "./src/services/ledger/jobs/snapshot-balances.ts",
-    "./jobs/snapshot-balances-daily": "./src/services/ledger/jobs/snapshot-balances-daily.ts"
+    "./jobs/snapshot-balances-daily": "./src/services/ledger/jobs/snapshot-balances-daily.ts",
+    "./jobs/notifications": "./src/services/notifications/jobs/index.ts"
   },
   "scripts": {
     "dev": "bun --watch src/index.ts",
@@ -42,6 +43,7 @@
     "@sumdoor/cache": "workspace:*",
     "@sumdoor/categories": "workspace:*",
     "@sumdoor/db": "workspace:*",
+    "@sumdoor/email": "workspace:*",
     "@sumdoor/health": "workspace:*",
     "@sumdoor/i18n": "workspace:*",
     "@sumdoor/import": "workspace:*",
@@ -56,6 +58,7 @@
     "@supabase/supabase-js": "2.117.3",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
+    "emailjs": "6.1.0",
     "fflate": "0.8.3",
     "hono": "catalog:",
     "jose": "catalog:",
