@@ -51,7 +51,8 @@
       "criterion": "P10-STATEMENT",
       "controls": [
         "P10-PAYMENT-GAP",
-        "P10-CREDIT-GAP"
+        "P10-CREDIT-GAP",
+        "P10-CROSS-CARD"
       ]
     },
     {

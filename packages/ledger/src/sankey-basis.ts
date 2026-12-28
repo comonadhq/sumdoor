@@ -319,8 +319,8 @@ export function cashShares(
     if ("credit" in event) {
       const { credit } = event;
       const purchase = rows.get(credit.purchaseId ?? "");
-      if (!purchase) {
-        if (listed.has(credit.id)) throw new RangeError("invalid credited purchase");
+      if (!purchase || purchase.accountId !== credit.accountId) {
+        if (!purchase && listed.has(credit.id)) throw new RangeError("invalid credited purchase");
         if (event.date >= query.period.from) gaps.add(credit.id);
         continue;
       }
@@ -328,7 +328,6 @@ export function cashShares(
         !isCardSpend(purchase) ||
         hidden(purchase) ||
         legs.has(purchase.id) ||
-        purchase.accountId !== credit.accountId ||
         purchase.currency !== credit.currency
       )
         throw new RangeError("invalid credited purchase");

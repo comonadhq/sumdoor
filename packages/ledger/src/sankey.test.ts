@@ -989,6 +989,36 @@ function cardPayment(amount: number, currency = "GBP") {
   ];
 }
 
+describe("P2-cross [control:P10-CROSS-CARD] a refund on another card", () => {
+  const credit = row("refund", 50, {
+    ...cardRefund,
+    accountId: "card-b",
+    effectiveDate: "2026-01-15",
+  });
+
+  test.each(["paid", "unpaid", "checking"])("keeps the %s purchase intact on cash", (kind) => {
+    const purchase = row("purchase", -100, kind === "checking" ? {} : card);
+    const input = query([purchase, credit, ...(kind === "paid" ? cardPayment(100) : [])], {
+      transfers: kind === "paid" ? [payment] : [],
+      statements: kind === "paid" ? [{ paymentId: "payment", purchaseIds: [purchase.id] }] : [],
+    });
+    const accrual = projectSankeyReport(input);
+    expect(accrual.coverage.status).toBe("complete");
+    expect(accrual.summary).toMatchObject({ spendMinor: 50, refundsMinor: 0 });
+    checkGraph(accrual);
+
+    const cash = projectSankeyReport({ ...input, basis: "cash" });
+    expect(cash.coverage).toMatchObject({
+      status: kind === "unpaid" ? "not_available" : "partial",
+      reasons: ["statement_gap"],
+      omittedRows: 1,
+    });
+    if (kind === "unpaid") expect(cash.summary).toBeNull();
+    else expect(cash.summary).toMatchObject({ spendMinor: 100, refundsMinor: 0 });
+    checkGraph(cash);
+  });
+});
+
 describe("P2-D stored Flow types for fees and loan interest", () => {
   const loan = { accountKind: "loan", accountId: "loan" };
   const interest = { ...loan, kind: "loan_interest", flowType: "fees_interest" } as const;
