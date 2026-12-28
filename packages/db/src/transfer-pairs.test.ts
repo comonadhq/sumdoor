@@ -33,8 +33,29 @@ async function link(
     where id in (${debit}, ${credit})`;
 }
 
-for (const claim of ["leg", "fee"]) {
-  test(`[control:B14-RACE] I2: a concurrent snapshot cannot reuse a ${claim}`, async () => {
+async function waitsForHolder(holder: postgres.TransactionSql, pid: number) {
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    const [row] = await holder<{ blocked: boolean }[]>`
+      select pg_backend_pid() = any(pg_blocking_pids(${pid}::int)) as blocked`;
+    if (row?.blocked) return true;
+    await Bun.sleep(5);
+  }
+  return false;
+}
+
+const races = [
+  ["REPEATABLE READ", "claim a leg", "23505"],
+  ["REPEATABLE READ", "claim the fee", "40001"],
+  ["REPEATABLE READ", "set removed_at", "40001"],
+  ["REPEATABLE READ", "DELETE the fee", "40001"],
+  ["READ COMMITTED", "claim the fee", "23514"],
+  ["READ COMMITTED", "set removed_at", "23514"],
+  ["READ COMMITTED", "DELETE the fee", "23514"],
+] as const;
+
+for (const [isolation, action, code] of races) {
+  test(`[control:B14-RACE] I2: ${isolation} cannot ${action} while another pair claims it`, async () => {
     const winner = crypto.randomUUID();
     const loser = crypto.randomUUID();
     const debit = crypto.randomUUID();
@@ -46,19 +67,47 @@ for (const claim of ["leg", "fee"]) {
     try {
       await first`insert into public.transactions
         (id, space_id, account_id, booked_date, amount_minor, currency, status, method, flow_type,
-         base_amount_minor, base_currency, fx_rate, fx_rate_date)
+         base_amount_minor, base_currency, fx_rate, fx_rate_date, notes)
         select fixture.id, t.space_id, t.account_id, t.booked_date, t.amount_minor, t.currency, t.status,
-               t.method, t.flow_type, t.base_amount_minor, t.base_currency, t.fx_rate, t.fx_rate_date
+               t.method, t.flow_type, t.base_amount_minor, t.base_currency, t.fx_rate, t.fx_rate_date, 'retain'
         from unnest(${ids}::uuid[]) with ordinality fixture(id, n)
         join public.transactions t on t.id = ('00000000-0000-4000-8141-' || lpad(n::text, 12, '0'))::uuid`;
 
-      const attempt = second.begin(async (stale) => {
-        await stale`set transaction isolation level repeatable read`;
-        await stale`select id from public.transactions where id = ${fee}`;
-        await first.begin((tx) => link(tx, winner, debit, credit, fee));
-        await link(stale, loser, claim === "leg" ? debit : otherDebit, otherCredit, fee);
+      const [waiter] = await second<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      if (!waiter) throw new Error("Missing connection for the competing write");
+      const { blocked, result } = await first.begin(async (holder) => {
+        await link(holder, winner, debit, credit, fee);
+        await holder`set constraints all immediate`;
+        const attempt = second.begin(async (tx) => {
+          if (isolation === "REPEATABLE READ")
+            await tx`set transaction isolation level repeatable read`;
+          else await tx`set transaction isolation level read committed`;
+          switch (action) {
+            case "claim a leg":
+              return link(tx, loser, debit, otherCredit, fee);
+            case "claim the fee":
+              return link(tx, loser, otherDebit, otherCredit, fee);
+            case "set removed_at":
+              await tx`update public.transactions set removed_at = now() where id = ${fee}`;
+              return;
+            case "DELETE the fee":
+              await tx`delete from public.transactions where id = ${fee}`;
+              return;
+            default:
+              return action satisfies never;
+          }
+        });
+        const result = Promise.allSettled([attempt]);
+        return { blocked: await waitsForHolder(holder, waiter.pid), result };
       });
-      await expect(attempt).rejects.toMatchObject({ code: claim === "leg" ? "23505" : "40001" });
+      expect(await result).toMatchObject([{ status: "rejected", reason: { code } }]);
+      expect(blocked).toBe(true);
+      expect(
+        await first`select notes, removed_at from public.transactions where id = ${fee}`,
+      ).toMatchObject([{ notes: "retain", removed_at: null }]);
+      expect(
+        await first`select id from public.transfers where fee_txn_ids @> array[${fee}::uuid]`,
+      ).toMatchObject([{ id: winner }]);
       const rows = await first`select id from public.transactions
         where id in ${first(ids)} and transfer_id = ${winner}`;
       expect(rows.map((row) => row.id).sort()).toEqual([debit, credit].sort());
