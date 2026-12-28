@@ -393,10 +393,11 @@ test.each([
 
 test("[control:B11-STALE] project a stale run only in production and reject excess bytes before any insert", async () => {
   const row = { status: "running", startedAt: "2026-01-01T00:00:00Z" } as const;
-  const now = Date.parse("2026-01-01T00:05:00Z");
-  expect(importStatus(row, true, now - 1)).toBe("running");
-  expect(importStatus(row, true, now)).toBe("failed");
-  expect(importStatus(row, false, now)).toBe("running");
+  const start = Date.parse(row.startedAt);
+  expect(importStatus(row, true, start + 300_000)).toBe("running");
+  expect(importStatus(row, true, start + 329_999)).toBe("running");
+  expect(importStatus(row, true, start + 330_000)).toBe("failed");
+  expect(importStatus(row, false, start + 330_000)).toBe("running");
   await stores.withCommittedSpace("EUR", "EUR", async (account) => {
     const payload = await pending(account);
     await expect(run(payload, context(ranges(Buffer.alloc(FILE_BYTES + 1))))).rejects.toThrow(

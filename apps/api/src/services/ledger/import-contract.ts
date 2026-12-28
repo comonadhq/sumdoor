@@ -6,6 +6,7 @@ import { batchMapping, CURRENCY_REASONS, INVALID_ROW_CODES, signages } from "@su
 import { z } from "zod";
 
 export const IMPORT_DURATION_SECONDS = 300;
+const IMPORT_STALE_SECONDS = IMPORT_DURATION_SECONDS + 30;
 export const RANGE_BYTES = 1024 * 1024;
 export const FILE_BYTES = 5 * RANGE_BYTES;
 export const MAX_CSV_BASE64_LENGTH = Math.ceil(FILE_BYTES / 3) * 4;
@@ -20,7 +21,7 @@ export function importStatus(
     production &&
     batch.status === "running" &&
     batch.startedAt &&
-    now - Date.parse(batch.startedAt) >= IMPORT_DURATION_SECONDS * 1000
+    now - Date.parse(batch.startedAt) >= IMPORT_STALE_SECONDS * 1000
   )
     return "failed";
   return batch.status;
