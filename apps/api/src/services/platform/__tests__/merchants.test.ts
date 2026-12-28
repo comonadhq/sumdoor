@@ -25,9 +25,13 @@ import {
 import { contextFor, loginAs, openDatabase, spaceIdOf } from "../../../__tests__/harness";
 import { withLocalTotpUser } from "../../../__tests__/local-totp";
 import { router, superAdminProcedure } from "../../../trpc/init";
+import { reResolve } from "../../enrichment/jobs/re-resolve";
 import { governance } from "../../enrichment/merchant-governance";
 import { DECISION_PROCEDURE, merchantStorage } from "../../enrichment/read-contracts";
+import { createInlineExplicitContext } from "../../jobs/context";
 import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
+import { writeMerchantPatches } from "../../ledger/merchant-patches";
+import { RESOLUTION_BATCH_SIZE } from "../../ledger/read-contracts";
 import { auditedWrite, openAuditCount } from "../audit";
 import { privateCount, REVIEWED } from "../merchant-review";
 import { APPROVE, takedown, UPDATE } from "../merchants";
@@ -511,6 +515,126 @@ async function approvedMerchant(canonicalName: string, domain: string | null = n
   await admin.insert(merchants).values({ id, slug: id, canonicalName, domain, status: "approved" });
   return id;
 }
+
+function resolutionContext() {
+  const unused = async () => {
+    throw new Error("Unexpected task");
+  };
+  return createInlineExplicitContext({
+    database: db,
+    correlationId: crypto.randomUUID(),
+    signal: new AbortController().signal,
+    log: { info: () => {}, error: () => {} },
+    callApi: (procedure, input) => callInline(db, procedure, input),
+    triggerTask: unused,
+    triggerChildrenAndWait: unused,
+  });
+}
+
+for (const action of ["rename", "retirement"]) {
+  test(`re-resolution stops after a concurrent ${action} between pages`, async () => {
+    const merchantId = await approvedMerchant("Name A");
+    const accountId = accountsBySpace.get(owner.spaceId);
+    if (!accountId) throw new Error("Missing fixture");
+    const ids = Array.from({ length: RESOLUTION_BATCH_SIZE + 1 }, () => crypto.randomUUID()).sort();
+    const first = ids[0],
+      last = ids.at(-1);
+    if (!first || !last) throw new Error("Missing pages");
+    await admin.insert(transactions).values(
+      ids.map((id) => ({
+        id,
+        accountId,
+        spaceId: owner.spaceId,
+        merchantId,
+        merchantSource: "exact" as const,
+        displayName: "Old",
+        lockedFields: id === first || id === last ? [] : ["display_name"],
+        rawDescription: "Forest",
+        bookedDate: "2026-10-01",
+        amountMinor: -1500,
+        currency: "EUR",
+        manual: true,
+        status: "posted" as const,
+      })),
+    );
+    const ctx = resolutionContext();
+    let changed = false;
+    await reResolve(
+      { merchantId },
+      {
+        ...ctx,
+        withTransaction: async (work) => {
+          const result = await ctx.withTransaction(work);
+          if (!changed && (await read(first))?.displayName === "Name A") {
+            changed = true;
+            expect((await read(last))?.displayName).toBe("Old");
+            if (action === "rename") {
+              await admin
+                .update(merchants)
+                .set({ canonicalName: "Name B" })
+                .where(eq(merchants.id, merchantId));
+              await jobDispatcherOf(db).dispatchNow("merchants.re_resolve", { merchantId });
+              expect((await read(last))?.displayName).toBe("Name B");
+            } else {
+              await admin
+                .update(merchants)
+                .set({ status: "retired" })
+                .where(eq(merchants.id, merchantId));
+            }
+          }
+          return result;
+        },
+      },
+      writeMerchantPatches,
+    );
+    expect(changed).toBe(true);
+    expect((await read(last))?.displayName).toBe(action === "rename" ? "Name B" : "Old");
+    await admin.delete(transactions).where(inArray(transactions.id, ids));
+  });
+}
+
+test("re-resolution retries a page when an older rename commits just before the write", async () => {
+  const merchantId = await approvedMerchant("Name B");
+  const id = await payment(owner, "Forest");
+  await admin
+    .update(transactions)
+    .set({ merchantId, merchantSource: "exact", displayName: "Old" })
+    .where(eq(transactions.id, id));
+  const seen: (string | null | undefined)[] = [];
+  await reResolve({ merchantId }, resolutionContext(), async (tx, spaceId, patches) => {
+    seen.push(patches[0]?.expected.displayName);
+    if (seen.length === 1)
+      await admin
+        .update(transactions)
+        .set({ displayName: "Name A" })
+        .where(and(eq(transactions.id, id), eq(transactions.displayName, "Old")));
+    return writeMerchantPatches(tx, spaceId, patches);
+  });
+  expect(seen).toEqual(["Old", "Name A"]);
+  expect((await read(id))?.displayName).toBe("Name B");
+});
+
+test("re-resolution stops after two retries when a follower keeps changing", async () => {
+  const merchantId = await approvedMerchant("Name B");
+  const id = await payment(owner, "Forest");
+  await admin
+    .update(transactions)
+    .set({ merchantId, merchantSource: "exact", displayName: "Old" })
+    .where(eq(transactions.id, id));
+  let attempts = 0;
+  await expect(
+    reResolve({ merchantId }, resolutionContext(), async (tx, spaceId, patches) => {
+      attempts++;
+      await admin
+        .update(transactions)
+        .set({ displayName: `Edit ${attempts}` })
+        .where(eq(transactions.id, id));
+      return writeMerchantPatches(tx, spaceId, patches);
+    }),
+  ).rejects.toThrow("Enrichment inputs changed");
+  expect(attempts).toBe(3);
+  expect((await read(id))?.displayName).toBe("Edit 3");
+});
 
 async function submitForReview(
   proposedName: string,

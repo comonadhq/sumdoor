@@ -13,7 +13,7 @@ import {
   RESOLUTION_BATCH_SIZE,
   resolutionRows,
 } from "../../ledger/read-contracts";
-import { categoryChoices, commitPage, resolve } from "../enrich";
+import { categoryChoices, commitPage, EnrichmentInputsChanged, resolve } from "../enrich";
 import {
   CANDIDATE_PROCEDURE,
   candidateResult,
@@ -22,6 +22,8 @@ import {
   type ResolutionSource,
   resolutionSource,
 } from "../read-contracts";
+
+const MAX_PAGE_RETRIES = 2;
 
 type Decision = Exclude<ResolutionSource, { kind: "skip" }>;
 type Change = Pick<MerchantProposal, "expected" | "patch">;
@@ -131,7 +133,8 @@ export async function reResolve(
         );
   for (const spaceId of spaces) {
     let cursor: string | undefined;
-    do {
+    let retries = 0;
+    while (true) {
       ctx.signal.throwIfAborted();
       const afterId = cursor;
       const { rows, country } = await ctx.withTransaction(async (db) => ({
@@ -146,45 +149,50 @@ export async function reResolve(
         rows,
         country,
       );
-      if (changes.length || followers.length)
-        await ctx.withTransaction(async (db, record) => {
-          const names = await merchantNames(db, spaceId, [
-            ...new Set([
-              ...changes.flatMap(({ patch }) => (patch.merchantId ? [patch.merchantId] : [])),
-              ...followers.flatMap((row) => (row.merchantId ? [row.merchantId] : [])),
-            ]),
-          ]);
-          const selected = await categoryChoices(
-            db,
-            spaceId,
-            changes.map((c) => c.expected),
-            country,
-            defaults,
-          );
-          const patches: Change[] = changes.map(({ expected, patch }) => {
-            const displayName = patch.merchantId && names.get(patch.merchantId);
-            const categoryId = selected.get(expected.id);
-            return {
-              expected,
-              patch: {
-                ...patch,
-                ...(displayName ? { displayName } : {}),
-                ...(categoryId ? { categoryId } : {}),
-              },
-            };
-          });
-          if (source.kind === "rejected" && fallback !== undefined) {
-            for (const expected of followers) {
-              const name = expected.merchantId ? names.get(expected.merchantId) : null;
-              patches.push({ expected, patch: { displayName: name ?? fallback } });
+      if (source.kind === "updated" || source.kind === "approved") {
+        const latest = resolutionSource.parse(await ctx.callApi(DECISION_PROCEDURE, payload));
+        if (latest.kind !== source.kind || latest.canonicalName !== source.canonicalName) return;
+      }
+      try {
+        if (changes.length || followers.length)
+          await ctx.withTransaction(async (db, record) => {
+            const names = await merchantNames(db, spaceId, [
+              ...new Set([
+                ...changes.flatMap(({ patch }) => (patch.merchantId ? [patch.merchantId] : [])),
+                ...followers.flatMap((row) => (row.merchantId ? [row.merchantId] : [])),
+              ]),
+            ]);
+            const selected = await categoryChoices(
+              db,
+              spaceId,
+              changes.map((c) => c.expected),
+              country,
+              defaults,
+            );
+            const patches: Change[] = changes.map(({ expected, patch }) => {
+              const displayName = patch.merchantId && names.get(patch.merchantId);
+              const categoryId = selected.get(expected.id);
+              return {
+                expected,
+                patch: {
+                  ...patch,
+                  ...(displayName ? { displayName } : {}),
+                  ...(categoryId ? { categoryId } : {}),
+                },
+              };
+            });
+            if (source.kind === "rejected" && fallback !== undefined) {
+              for (const expected of followers) {
+                const name = expected.merchantId ? names.get(expected.merchantId) : null;
+                patches.push({ expected, patch: { displayName: name ?? fallback } });
+              }
+            } else if (source.kind === "approved" || source.kind === "updated") {
+              if (!names.get(source.merchantId))
+                for (const expected of followers)
+                  patches.push({ expected, patch: { displayName: source.canonicalName } });
             }
-          } else if (source.kind === "approved" || source.kind === "updated") {
-            if (!names.get(source.merchantId))
-              for (const expected of followers)
-                patches.push({ expected, patch: { displayName: source.canonicalName } });
-          }
-          if (patches.length)
-            await commitPage(
+            if (!patches.length) return;
+            const applied = await commitPage(
               db,
               spaceId,
               [payload.submissionId ?? payload.merchantId ?? ctx.correlationId, ctx.correlationId],
@@ -192,8 +200,20 @@ export async function reResolve(
               write,
               record,
             );
-        });
-      cursor = rows.length === RESOLUTION_BATCH_SIZE ? rows.at(-1)?.id : undefined;
-    } while (cursor);
+            if (
+              (source.kind === "updated" || source.kind === "approved") &&
+              applied < patches.length
+            )
+              throw new EnrichmentInputsChanged();
+          });
+      } catch (error) {
+        if (!(error instanceof EnrichmentInputsChanged) || retries >= MAX_PAGE_RETRIES) throw error;
+        retries++;
+        continue;
+      }
+      retries = 0;
+      if (rows.length < RESOLUTION_BATCH_SIZE) break;
+      cursor = rows.at(-1)?.id;
+    }
   }
 }

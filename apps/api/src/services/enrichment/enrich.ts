@@ -139,6 +139,12 @@ export async function proposals(
   }));
 }
 
+export class EnrichmentInputsChanged extends Error {
+  constructor() {
+    super("Enrichment inputs changed");
+  }
+}
+
 export async function commitPage(
   db: Db,
   spaceId: string,
@@ -148,8 +154,8 @@ export async function commitPage(
   record: RecordEvents,
 ) {
   const written = await write(db, spaceId, await proposals(db, spaceId, changes));
-  if (!written.ok || written.staleIds.length) throw new Error("Enrichment inputs changed");
-  if (!written.changed.length) return;
+  if (!written.ok || written.staleIds.length) throw new EnrichmentInputsChanged();
+  if (!written.changed.length) return 0;
   const resolved = written.changed.map((row) => ({
     id: row.id,
     merchantId: row.merchantId,
@@ -177,6 +183,7 @@ export async function commitPage(
       undo: null,
     },
   ]);
+  return resolved.length;
 }
 
 export async function refreshCategory(

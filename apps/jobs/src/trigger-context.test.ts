@@ -674,15 +674,16 @@ test("[control:B18-TRIGGER] Fly reads decisions by ID and the jobs role refreshe
         },
         (ctx) => runReResolveTask(input, ctx),
       );
-    await run({ submissionId });
-    await run({ merchantId });
-    expect(requests).toEqual(
-      [{ submissionId }, { merchantId }].map((input) => ({
+    for (const input of [{ submissionId }, { merchantId }]) {
+      requests.length = 0;
+      await run(input);
+      const decision = {
         url: RUN_DEPS.apiInternalUrl + "/trpc/merchants.resolutionSource",
         key: RUN_DEPS.internalApiKey,
         body: { json: input },
-      })),
-    );
+      };
+      expect(requests).toEqual([decision, decision, decision]);
+    }
     const [count] = await maintenance.execute(sql`select count(*)::int as n from public.transactions
       where space_id=${spaceId} and display_name='Maple Mill'`);
     expect(count?.n).toBe(501);
