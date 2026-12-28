@@ -89,10 +89,16 @@ describe("[control:B10-S2-MARKET-LITERALS] market defaults", () => {
   });
 
   test("the goldens exemption applies only at the package root", () => {
-    expect(scanned("packages/import/goldens/monzo.rows.json")).toBe(false);
+    const path = "packages/import/goldens/monzo.rows.json";
+    expect(scanned(path)).toBe(false);
+    expect(planted(JSON.stringify([{ currency: DEFAULTS[0] }]), { path })).toEqual([]);
     expect(scanned("packages/import/goldens/monzo.csv")).toBe(false);
     expect(scanned("packages/ledger/goldens/nested/rows.json")).toBe(false);
     expect(scanned("apps/api/goldens/monzo.csv")).toBe(true);
+    expect(scanned("tooling/goldens/bad.ts")).toBe(true);
+    expect(scanned("packages/a/b/goldens/bad.ts")).toBe(true);
+    expect(scanned("packages/import/goldens.ts")).toBe(true);
+    expect(scanned("packages/import/index.ts")).toBe(true);
     expect(scanned("packages/import/src/monzo.csv")).toBe(true);
     expect(scanned("packages/import/src/goldens/parser.ts")).toBe(true);
     expect(scanned("packages/import/src/parser.ts")).toBe(true);

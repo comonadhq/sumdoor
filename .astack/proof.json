@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 B11 purity rule and market defaults in package goldens (#334)",
-  "base": "b340a00c4d573edd8f64a04f47bec7cc687be0ef",
+  "base": "d91b9d3be42974e384bb2321001bc2b821a9f17e",
   "scope": [
     {
       "path": ".astack/proof.json",
