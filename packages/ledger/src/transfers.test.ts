@@ -13,6 +13,7 @@ import {
   FX_TOLERANCE_PERCENT,
   planCashWithdrawal,
   scoreTransferCandidates,
+  scoreTransfers,
   TRANSFER_FLOORS_MINOR,
   TRANSFER_WINDOWS,
   type TransferFee,
@@ -49,6 +50,9 @@ const fee: TransferFee = {
   method: "fee",
   id: "fee",
   providerTxnId: "provider",
+  manual: false,
+  flowType: "fees_interest",
+  transferId: null,
   amountMinor: -50,
 };
 const base = { code: "GBP", exponent: 2 };
@@ -87,6 +91,22 @@ function verdict(pair: TransferPair) {
 }
 
 describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
+  test("a proposal contains only the true signal codes that pair storage accepts", () => {
+    const result = verdict({
+      a: { ...debit, mode: "transfer", hasTransferAccountName: true },
+      b: { ...credit, pfc: "TRANSFER_IN_ACCOUNT_TRANSFER", ownIdentifierMatch: "iban" },
+    });
+    if (result.status !== "auto") throw new Error(result.status);
+    expect(result.evidence).toEqual({
+      same_institution: true,
+      exact_amount: true,
+      provider_transfer: true,
+      own_account: true,
+      account_name: true,
+    });
+    expect(result.score).toBe("1.0000");
+  });
+
   test("all seven Kind rules, including the loan and ATM exceptions", () => {
     const card = { ...credit, accountKind: "credit_card" };
     const atm = { ...debit, transactionCode: "atm" };
@@ -113,7 +133,7 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
     expect(verdict({ ...conversion, a, b })).toMatchObject({
       kind: "cash_withdrawal",
       status: "auto",
-      evidence: { amount: "within_fx_tolerance" },
+      evidence: { within_fx_tolerance: true },
     });
   });
 
@@ -144,10 +164,12 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
       kind: "standard",
       flowType: "discretionary_irregular",
       categoryId: "cash-id",
+      sankeyNode: "cash_unallocated",
     });
     expect(planCashWithdrawal(atm, [cash], "cash-id")).toEqual({
       action: "match",
       accountId: "cash",
+      kind: "cash_withdrawal",
     });
     expect(planCashWithdrawal(atm, [{ ...cash, id: "travel" }, cash], "cash-id")).toEqual({
       action: "choose",
@@ -270,7 +292,7 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
       verdict({ a: debit, b: { ...credit, amountMinor: 9900 }, fees: [second, fee] }),
     ).toMatchObject({
       feeTxnIds: ["fee", "second"],
-      evidence: { amount: "linked_fees" },
+      evidence: { fee_explained: true },
     });
   });
 
@@ -286,14 +308,14 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
       };
       expect(verdict(pair)).toMatchObject({
         feeTxnIds: ["fee"],
-        evidence: { amount: "linked_fees" },
+        evidence: { fee_explained: true },
       });
     }
     const bankFee = { ...fee, method: null, mode: "fee", amountMinor: -2500 };
     expect(
       verdict({ a: debit, b: { ...credit, amountMinor: 7500 }, fees: [bankFee] }),
     ).toMatchObject({
-      evidence: { amount: "linked_fees" },
+      evidence: { fee_explained: true },
     });
     for (const fees of [
       [fee, fee],
@@ -448,18 +470,18 @@ describe("[control:P8-UNIQUE] bidirectional selection", () => {
   const b = credit;
   test("name alone stays open, 0.89 stays open, 0.90 can link", () => {
     expect(verdict({ a: { ...debit, hasTransferAccountName: true }, b })).toMatchObject({
-      score: 0.81,
+      score: "0.8100",
       status: "suggested",
     });
     expect(verdict({ a, b: { ...b, amountMinor: 9999 } })).toMatchObject({
-      score: 0.89,
+      score: "0.8900",
       status: "suggested",
       reason: "below_threshold",
     });
-    expect(verdict({ a, b })).toMatchObject({ score: 0.9, status: "auto" });
+    expect(verdict({ a, b })).toMatchObject({ score: "0.9000", status: "auto" });
     for (const ownIdentifierMatch of ["iban", "last_four", "sort_code"] as const) {
       expect(verdict({ a: { ...debit, ownIdentifierMatch }, b })).toMatchObject({
-        score: 0.9,
+        score: "0.9000",
         status: "auto",
       });
     }
@@ -473,8 +495,8 @@ describe("[control:P8-UNIQUE] bidirectional selection", () => {
         { a, b: named },
       ]),
     ).toMatchObject([
-      { score: 0.9, status: "suggested", reason: "ambiguous" },
-      { score: 0.9, status: "suggested", reason: "ambiguous" },
+      { score: "0.9000", status: "suggested", reason: "ambiguous" },
+      { score: "0.9000", status: "suggested", reason: "ambiguous" },
     ]);
   });
 
@@ -482,7 +504,7 @@ describe("[control:P8-UNIQUE] bidirectional selection", () => {
     expect(
       verdict({ a, b: { ...b, amountMinor: 9999, hasTransferAccountName: true } }),
     ).toMatchObject({
-      score: 0.89,
+      score: "0.8900",
       status: "suggested",
       reason: "below_threshold",
     });
@@ -634,9 +656,28 @@ function scoreExample(c: z.infer<typeof example>) {
   const pairs: TransferPair[] = [{ a, b, fx, fees, international: c.international }];
   if (c.tie === "inflow") pairs.push({ a, b: { ...b, id: "c" } });
   if (c.tie === "outflow") pairs.push({ a: { ...a, id: "c" }, b });
-  const memory = new Set(c.rejected ? [pairKey(b.id, a.id)] : []);
-  const proposals = scoreTransferCandidates(pairs, memory);
-  expect(scoreTransferCandidates(pairs.slice().reverse().map(reverse), memory)).toEqual(proposals);
+  const batch = {
+    spaceId: a.spaceId,
+    pairs,
+    rejected: new Set(c.rejected ? [pairKey(b.id, a.id)] : []),
+    cashCategoryId: "cash-id",
+    cashAccounts:
+      b.accountKind === "cash"
+        ? [
+            {
+              id: b.accountId,
+              kind: b.accountKind,
+              spaceId: b.spaceId,
+              manual: true,
+              currency: b.currency,
+            },
+          ]
+        : [],
+  };
+  const result = scoreTransfers(batch);
+  expect(scoreTransfers({ ...batch, pairs: pairs.slice().reverse().map(reverse) })).toEqual(result);
+  const proposals = result.verdicts;
+  expect(scoreTransferCandidates(pairs, batch.rejected)).toEqual(proposals);
   expect(proposals).toHaveLength(pairs.length);
   for (const proposal of proposals) {
     expect(proposal.status === "refused" ? null : proposal.kind).toBe(c.kind);
@@ -663,14 +704,19 @@ test("[control:P8-GOLDENS] precision and recall count only unique auto links as 
   expect(thresholds.windows).toEqual(TRANSFER_WINDOWS);
   expect(thresholds.floorsMinor).toEqual(TRANSFER_FLOORS_MINOR);
   expect(FX_TOLERANCE_PERCENT).toBe(thresholds.fxTolerancePercent);
-  expect(AUTO_LINK_THRESHOLD).toBe(thresholds.autoLink);
+  expect(AUTO_LINK_THRESHOLD).toBe(thresholds.autoLink.toFixed(4));
   const results = corpus.cases.flatMap(scoreExample);
   const linked = results.filter((r) => r.actual === "auto");
   const correct = linked.filter((r) => r.expected === "auto").length;
+  const positives = results.filter((r) => r.expected === "auto").length;
+  expect({ total: results.length, correct, linked: linked.length, positives }).toEqual({
+    total: 29,
+    correct: 15,
+    linked: 15,
+    positives: 15,
+  });
   expect(correct / linked.length).toBeGreaterThanOrEqual(thresholds.minPrecision);
-  expect(correct / results.filter((r) => r.expected === "auto").length).toBeGreaterThanOrEqual(
-    thresholds.minRecall,
-  );
+  expect(correct / positives).toBeGreaterThanOrEqual(thresholds.minRecall);
   expect(results.filter((r) => r.actual !== r.expected)).toEqual([]);
 });
 
