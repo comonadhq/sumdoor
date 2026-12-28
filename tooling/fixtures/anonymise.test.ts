@@ -4,6 +4,7 @@ import {
   linkSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -228,6 +229,27 @@ describe("B11 T10 fixture copies", () => {
     expect(result.summary).toMatchObject({ encoding: "windows-1252", hasBom: false });
   });
 
+  test("preserves the Windows-1252 bytes for the pound sign and en dash", () => {
+    const input = Buffer.from("Amount,Note\n\xa31\x96\xa32,Secret\n", "latin1");
+    const result = anonymiseCsv(input, { ...options, keep: ["Amount"] });
+    expect(result.summary.encoding).toBe("windows-1252");
+    expect(shape(Buffer.from(result.bytes).toString("latin1"))).toBe(
+      "Amount,Note\n\xa31\x96\xa32,<2>\n",
+    );
+  });
+
+  test("masks values under a blank final header and preserves empty cells", () => {
+    const { text, summary } = copy("Date,Amount,\n1,2,Secret\n3,4,\n", { profile: "monzo" });
+    expect(shape(text)).toBe("Date,Amount,\n1,2,<3>\n3,4,\n");
+    expect(summary).toMatchObject({ columns: 3, pseudonymisedCells: 1, emptyCells: 1 });
+  });
+
+  test("preserves CR-only records and embedded carriage returns", () => {
+    const { text, summary } = copy('Date,Note\r1,"Secret\rSecret"\r2,Secret\r', { keep: ["Date"] });
+    expect(shape(text)).toBe('Date,Note\r1,"<2>\r<2>"\r2,<2>\r');
+    expect(summary).toMatchObject({ rows: 2, lineEnding: "cr" });
+  });
+
   test("a second possible header requires an explicit choice and redacts the first", () => {
     const input = "Date,Amount,Alex Example\nDate,Amount,Note\n01/12/2026,2,Secret";
     expect(() => anonymiseCsv(Buffer.from(input), { ...options, profile: "monzo" })).toThrow(
@@ -349,6 +371,43 @@ describe("counts-only CLI", () => {
     );
   });
 
+  test("combines repeated --keep lists without adding profile defaults", () => {
+    const { input, output } = files("Date,Amount,Currency,Time\n1,2,EUR,10:00\n");
+    const result = run(input, output, [
+      "--profile",
+      "monzo",
+      "--keep",
+      "Date,Amount",
+      "--keep",
+      "Currency",
+    ]);
+    expect(result.exitCode).toBe(0);
+    expect(shape(readFileSync(output, "utf8"))).toBe("Date,Amount,Currency,Time\n1,2,EUR,<4>\n");
+  });
+
+  test("combines --keep with repeated --keep-col names that contain literal commas", () => {
+    const header = 'Date,"Amount, gross","Amount, net",Amount,Note';
+    const { input, output } = files(header + "\n1,2,3,4,Secret\n");
+    const result = run(input, output, [
+      "--keep",
+      "Date",
+      "--keep-col",
+      "Amount, gross",
+      "--keep-col",
+      "Amount, net",
+    ]);
+    expect(result.exitCode).toBe(0);
+    expect(shape(readFileSync(output, "utf8"))).toBe(header + "\n1,2,3,<4>,<5>\n");
+  });
+
+  test.each(["0x10", "1e2", "01"])("rejects --header-line %s even when the line exists", (line) => {
+    const { input, output } = files("\n".repeat(Number(line) - 1) + "Note\nSecret\n");
+    const result = run(input, output, ["--header-line", line]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(existsSync(output)).toBe(false);
+  });
+
   test("a missing key produces a fresh copy each run", () => {
     const { input, output, dir } = files("Note\nSecret\nSecret\n");
     const second = join(dir, "second.csv");
@@ -374,6 +433,26 @@ describe("counts-only CLI", () => {
       expect(result.stdout).toBe("");
       expect(readFileSync(input, "utf8")).toBe(monzo);
     }
+  });
+
+  test("refuses a dangling output symlink without creating its target", () => {
+    const { input, dir } = files(monzo);
+    const target = join(dir, "missing.csv");
+    const link = join(dir, "dangling.csv");
+    symlinkSync(target, link);
+    const result = run(input, link, ["--profile", "monzo"]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(readlinkSync(link)).toBe(target);
+    expect(existsSync(target)).toBe(false);
+  });
+
+  test("refuses an existing directory as the output", () => {
+    const { input, dir } = files(monzo);
+    const result = run(input, dir, ["--profile", "monzo"]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(readFileSync(input, "utf8")).toBe(monzo);
   });
 
   test("bad input and invalid flags leave no copy or sensitive diagnostics", () => {

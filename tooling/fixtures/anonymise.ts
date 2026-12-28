@@ -411,7 +411,8 @@ function main() {
       input: { type: "string" },
       output: { type: "string" },
       slug: { type: "string" },
-      keep: { type: "string" },
+      keep: { type: "string", multiple: true },
+      "keep-col": { type: "string", multiple: true },
       profile: { type: "string" },
       delimiter: { type: "string" },
       "header-line": { type: "string" },
@@ -421,12 +422,20 @@ function main() {
     },
   });
   if (!values.input || !values.output) throw new Error("Missing file");
+  const keep = [
+    ...(values.keep ?? []).flatMap((list) => list.split(",")),
+    ...(values["keep-col"] ?? []),
+  ];
+  const headerLine = values["header-line"];
+  if (headerLine !== undefined && !/^[1-9]\d*$/.test(headerLine)) {
+    throw new Error("Invalid header line");
+  }
   const options = optionsSchema.parse({
     slug: values.slug,
-    keep: values.keep?.split(","),
+    keep: keep.length ? keep : undefined,
     profile: values.profile,
     delimiter: values.delimiter,
-    headerLine: values["header-line"] === undefined ? undefined : Number(values["header-line"]),
+    headerLine: headerLine === undefined ? undefined : Number(headerLine),
     currencyCol: values["currency-col"],
     foreignCurrencyCol: values["foreign-currency-col"],
     key: process.env[values["key-env"]] || randomBytes(32),
