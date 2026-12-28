@@ -19,6 +19,23 @@ test("minor units stay exact through signs, grouping, precision and the safe int
   }
 });
 
+test("[control:B11-GROUPING] a figure must use the same separator for every group", () => {
+  expect(figure("1 234,500", "point", 2)).toBe("amount_unreadable");
+  expect(figure("1 234.500", "comma", 2)).toBe("amount_unreadable");
+  expect(figure("1'234.500", "comma", 2)).toBe("amount_unreadable");
+  expect(figure("1,234 567.89", "point", 2)).toBe("amount_unreadable");
+  expect(figure("1,234'567.89", "point", 2)).toBe("amount_unreadable");
+  expect(figure("1,234,567.89", "point", 2)).toBe(123456789);
+  expect(figure("1'234'567,89", "comma", 2)).toBe(123456789);
+});
+
+test("a grouping separator distinguishes three decimal places from another group", () => {
+  expect(inferDecimal(["1 234,500"])).toBe("comma");
+  expect(inferDecimal(["1 234,567"])).toBe("comma");
+  expect(inferDecimal(["1 234.500"])).toBe("point");
+  expect(inferDecimal(["1'234.500"])).toBe("point");
+});
+
 test("a column settles the decimal mark or reports both readings", () => {
   expect(inferDecimal(["1,234"])).toBeUndefined();
   expect(inferDecimal(["1,234", "0.43"])).toBe("point");

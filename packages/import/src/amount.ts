@@ -3,8 +3,8 @@ import { decimalToMinor, MoneyError } from "@sumdoor/ledger/money";
 import type { DecimalSeparator, Signage } from "./mapping";
 
 const integer = {
-  point: /^\d{1,3}(?:[, \u00a0\u202f'’]\d{3})+$/,
-  comma: /^\d{1,3}(?:[. \u00a0\u202f'’]\d{3})+$/,
+  point: /^\d{1,3}([, \u00a0\u202f'’])\d{3}(?:\1\d{3})*$/,
+  comma: /^\d{1,3}([. \u00a0\u202f'’])\d{3}(?:\1\d{3})*$/,
 };
 
 function canonical(cell: string, mark: DecimalSeparator): string | undefined {
