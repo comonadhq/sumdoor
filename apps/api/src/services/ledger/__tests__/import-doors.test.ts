@@ -756,12 +756,12 @@ for (const choice of ["infer", "create", "preview and confirm", "add balance"]) 
   });
 }
 
+const unsetColumns = { counterparty: undefined, balance: undefined };
 const unsetChoices = {
-  counterparty: undefined,
   date_format: undefined,
   decimal_separator: undefined,
 };
-const manualMapping = { ...mapping, ...unsetChoices, balance: undefined };
+const manualMapping = { ...mapping, ...unsetColumns, ...unsetChoices };
 
 test("tRPC creates a batch with explicit undefined mapping fields", async () => {
   const input = { ...one(csv("2026-02-04,Tea,-1.25,EUR")), mapping: manualMapping };
@@ -786,16 +786,64 @@ test("tRPC previews and confirms a batch with explicit undefined mapping fields"
   expect(batch?.mapping).not.toHaveProperty("balance");
 });
 
+async function presetProposal(preset: string) {
+  const text = await Bun.file(
+    join(import.meta.dir, `../../../../../../packages/import/goldens/${preset}.csv`),
+  ).text();
+  const file = fileOf(text.split(/\r?\n/).slice(0, 2).join("\n"));
+  const proposed = PROPOSAL.parse(dataOf(await ownerRest("proposeMapping", { file })));
+  if (proposed.state !== "ready" || !proposed.data.mapping) throw Error("Missing proposal");
+  return { file, proposed, mapping: proposed.data.mapping };
+}
+
+for (const preset of ["monzo", "starling", "n26"]) {
+  for (const mode of ["omitted", "undefined"]) {
+    test(`tRPC leaves the ${preset} counterparty unmapped when ${mode}`, async () => {
+      const { file, proposed, mapping: original } = await presetProposal(preset);
+      const { counterparty, preset: slug, ...columns } = original;
+      expect(slug).toBe(preset);
+      expect(counterparty).toBeDefined();
+      const currency = proposed.data.currencies?.[0];
+      if (!currency) throw Error("Missing currency");
+      const mapping = mode === "omitted" ? columns : { ...columns, counterparty: undefined };
+      const proposal = PROPOSAL.parse(
+        dataOf(await call("trpc", "proposeMapping", { file, mapping })),
+      );
+      if (proposal.state !== "ready") throw Error("Missing caller proposal");
+      const accountId = await mintAccount(stores.owner, owner.spaceId, currency);
+      const targets = [{ currency, accountId }];
+      const [batch] = CREATED.parse(
+        dataOf(await call("trpc", "create", { file, mapping, targets })),
+      ).batches;
+      if (!batch) throw Error("Missing batch");
+      const input = { id: batch.id, mapping, signage: sign };
+      const preview = PREVIEW.parse(dataOf(await call("trpc", "preview", input)));
+      dataOf(await call("trpc", "confirm", input));
+      const rows =
+        await db`select counterparty_name is null as unmapped from public.transactions where import_batch_id=${batch.id}`;
+      expect({
+        source: proposal.data.source,
+        mapping: proposal.data.mapping,
+        rows: [...rows],
+      }).toEqual({
+        source: "caller",
+        mapping: columns,
+        rows: [{ unmapped: true }],
+      });
+      for (const data of [batch.preview.data, preview.data]) {
+        expect(data.source).toBe("caller");
+        expect(data.mapping).toEqual(columns);
+        expect(data.rows[0]?.counterparty).toBeNull();
+      }
+    });
+  }
+}
+
 for (const preset of ["revolut", "wise", "monzo"]) {
   test(`[control:B11-ROUNDTRIP] ${preset} accepts its proposal and columns without date and decimal choices`, async () => {
-    const text = await Bun.file(
-      join(import.meta.dir, `../../../../../../packages/import/goldens/${preset}.csv`),
-    ).text();
-    const file = fileOf(text.split(/\r?\n/).slice(0, 2).join("\n"));
-    const proposed = PROPOSAL.parse(dataOf(await ownerRest("proposeMapping", { file })));
-    if (proposed.state !== "ready" || !proposed.data.mapping) throw Error("Missing proposal");
-    const { date_format: _date, decimal_separator: _decimal, ...columns } = proposed.data.mapping;
-    const inputWithUnset = { file, mapping: { ...columns, ...unsetChoices } };
+    const { file, proposed, mapping: original } = await presetProposal(preset);
+    const { date_format: _date, decimal_separator: _decimal, ...columns } = original;
+    const inputWithUnset = { file, mapping: { ...unsetColumns, ...columns, ...unsetChoices } };
     expect(dataOf(await call("trpc", "proposeMapping", inputWithUnset))).toEqual(proposed);
     if (preset === "monzo") {
       const changed = { file, mapping: { ...columns, counterparty: "Notes and #tags" } };
@@ -806,26 +854,25 @@ for (const preset of ["revolut", "wise", "monzo"]) {
     const accountId = await mintAccount(stores.owner, owner.spaceId, "GBP");
     const [batch] = CREATED.parse(
       dataOf(
-        await ownerRest("create", {
-          file,
-          mapping: columns,
+        await call("trpc", "create", {
+          ...inputWithUnset,
           targets: [{ currency: "GBP", accountId }],
         }),
       ),
     ).batches;
     if (!batch) throw Error("Missing batch");
-    for (const candidate of [proposed.data.mapping, columns]) {
+    for (const candidate of [original, columns]) {
       expect(dataOf(await ownerRest("proposeMapping", { file, mapping: candidate }))).toEqual(
         proposed,
       );
     }
-    const expected = { mapping: proposed.data.mapping, source: preset, signageNeedsChoice: false };
+    const expected = { mapping: original, source: preset, signageNeedsChoice: false };
     expect(batch.preview.data).toMatchObject(expected);
-    const input = { id: batch.id, mapping: columns };
+    const input = { id: batch.id, mapping: inputWithUnset.mapping };
     expect(PREVIEW.parse(dataOf(await call("trpc", "preview", input))).data).toMatchObject(
       expected,
     );
-    dataOf(await ownerRest("confirm", input));
+    dataOf(await call("trpc", "confirm", input));
     const [stored] =
       await db`select status, mapping->>'preset' as preset from import_batches where id=${batch.id}`;
     expect(stored).toMatchObject({ status: "completed", preset });

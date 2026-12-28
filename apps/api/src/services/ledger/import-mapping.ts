@@ -29,7 +29,6 @@ export function matchesPreset(preset: TransactionPreset, columns: unknown) {
   const defaults = {
     date_format: preset.dateFormat,
     decimal_separator: preset.decimalSeparator,
-    counterparty: expected.counterparty,
   };
   return isDeepStrictEqual(
     { ...defaults, ...expected },
