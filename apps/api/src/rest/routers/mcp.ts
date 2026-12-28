@@ -7,6 +7,7 @@ import {
   principalHoldsDescriptorScope,
   validateMcpHostAndOrigin,
 } from "@sumdoor/mcp";
+import { LOGO_BASE64_MAX } from "@sumdoor/merchants";
 import { Hono } from "hono";
 
 import { type DoorError, refusal } from "../../api/errors";
@@ -27,7 +28,10 @@ type McpEnv = Readonly<{
 }>;
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
-const ATTACH_TOOL = "transactions_attach";
+const fileLimits = new Map([
+  ["transactions_attach", MAX_ATTACHMENT_BASE64_LENGTH],
+  ["merchants_override", LOGO_BASE64_MAX],
+]);
 const LOCAL_HOSTS = [
   "localhost",
   "127.0.0.1",
@@ -65,8 +69,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function inlineFileLength(body: unknown): number {
   if (!isRecord(body) || body.method !== "tools/call" || !isRecord(body.params)) return 0;
   const { name, arguments: args } = body.params;
-  return name === ATTACH_TOOL && isRecord(args) && typeof args.file === "string"
-    ? args.file.length
+  return typeof name === "string" && isRecord(args) && typeof args.file === "string"
+    ? Math.min(args.file.length, fileLimits.get(name) ?? 0)
     : 0;
 }
 
@@ -166,7 +170,7 @@ export function mcpRouter(deps: {
     onToolCalled: deps.onToolCalled,
     now: deps.now,
   });
-  const attachDescriptor = runtime.descriptorsByName.get(ATTACH_TOOL);
+
   const hostOriginPolicy = {
     allowedHosts: allowedMcpHosts(deps.serverUrl, deps.env),
     allowedOrigins: allowedOAuthOrigins(deps.serverUrl, deps.appUrl, deps.env),
@@ -194,18 +198,19 @@ export function mcpRouter(deps: {
 
       let parsedBody: unknown;
       if (c.req.method === "POST" && isJsonMediaType(c.req.header("content-type") ?? null)) {
-        const canAttach =
-          attachDescriptor !== undefined && isToolVisible(attachDescriptor, principal);
         const modern = c.req.header("mcp-protocol-version") === "2026-07-28";
-        const mayAttach =
-          canAttach &&
-          (!modern ||
-            (c.req.header("mcp-method") === "tools/call" &&
-              c.req.header("mcp-name") === ATTACH_TOOL));
-        const bounded = await readBoundedText(
-          c.req.raw,
-          MAX_BODY_BYTES + (mayAttach ? MAX_ATTACHMENT_BASE64_LENGTH : 0),
-        );
+        let allowance = 0;
+        for (const [tool, limit] of fileLimits) {
+          if (
+            modern &&
+            (c.req.header("mcp-method") !== "tools/call" || c.req.header("mcp-name") !== tool)
+          )
+            continue;
+          const descriptor = runtime.descriptorsByName.get(tool);
+          if (descriptor && isToolVisible(descriptor, principal))
+            allowance = Math.max(allowance, limit);
+        }
+        const bounded = await readBoundedText(c.req.raw, MAX_BODY_BYTES + allowance);
         const tooLarge = () =>
           c.json({ error: "Payload too large", code: "BAD_REQUEST", requestId }, 413);
         if (!bounded.ok) return tooLarge();

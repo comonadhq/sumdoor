@@ -60,7 +60,13 @@ import { z } from "zod";
 
 import { databaseRefusalOf } from "../../api/sqlstate";
 import type { DomainEvent } from "../emission";
-import { categoriesByIds, type ResolvedCategory } from "../enrichment/read-contracts";
+import {
+  categoriesByIds,
+  LOGO,
+  type MerchantView,
+  merchantViews,
+  type ResolvedCategory,
+} from "../enrichment/read-contracts";
 import { CREATION_DIGEST, creationDigest } from "../notifications/events";
 import { hasRowActivity } from "../notifications/read-contracts";
 import {
@@ -105,6 +111,8 @@ export const TRANSACTION = z.object({
       colour: z.enum(CATEGORY_COLOURS),
     })
     .nullable(),
+  merchantId: z.guid().nullable(),
+  logo: LOGO.nullable(),
   displayName: z.string().nullable(),
   rawDescription: z.string().nullable(),
   counterpartyName: z.string().nullable(),
@@ -302,6 +310,7 @@ function transactionOf(
   accountName: string,
   category: ResolvedCategory | undefined,
   splitCount: number,
+  merchant: MerchantView | undefined,
 ): Transaction {
   const amountUnknown = row.amountMinor === null;
   return {
@@ -325,7 +334,11 @@ function transactionOf(
             icon: category.icon,
             colour: category.colour,
           },
-    displayName: row.displayName,
+    merchantId: merchant?.id ?? null,
+    logo: merchant?.logo ?? null,
+    displayName: row.lockedFields.includes("display_name")
+      ? row.displayName
+      : (merchant?.privateName ?? row.displayName ?? merchant?.canonicalName ?? null),
     rawDescription: row.rawDescription,
     counterpartyName: row.counterpartyName,
     currency: row.currency,
@@ -430,6 +443,11 @@ async function assembleTransactionsRead(
   );
   const resolved = await categoriesByIds(db, spaceId, categoryIds);
   const categories = new Map(resolved.map((category) => [category.id, category]));
+  const views = await merchantViews(
+    db,
+    spaceId,
+    page.items.flatMap((row) => row.merchantId ?? []),
+  );
   const data = {
     items: page.items.map((row) => {
       const accountName = names.get(row.accountId);
@@ -439,6 +457,7 @@ async function assembleTransactionsRead(
         accountName,
         categories.get(row.categoryId ?? ""),
         counts.get(row.id) ?? 0,
+        views.get(row.merchantId ?? ""),
       );
     }),
     nextCursor: page.nextCursor,
@@ -513,7 +532,15 @@ async function detailOf(db: Db, spaceId: string, row: TransactionDetail) {
   const [category] =
     row.categoryId === null ? [] : await categoriesByIds(db, spaceId, [row.categoryId]);
   return {
-    ...transactionOf(row, account.name, category, row.splits.length),
+    ...transactionOf(
+      row,
+      account.name,
+      category,
+      row.splits.length,
+      row.merchantId
+        ? (await merchantViews(db, spaceId, [row.merchantId])).get(row.merchantId)
+        : undefined,
+    ),
     flowTypeOverride: row.flowTypeOverride,
     notes: row.notes,
     splitsStale: row.splitsStale,

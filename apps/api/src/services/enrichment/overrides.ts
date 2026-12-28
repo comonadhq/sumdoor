@@ -1,0 +1,139 @@
+import type { Db } from "@sumdoor/db/queries/db";
+import { spaceMerchantOverrides } from "@sumdoor/db/schema";
+import { LOGO_BASE64_MAX, LOGO_UPLOAD_MAX_BYTES } from "@sumdoor/merchants";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { doorError } from "../../api/errors";
+import type { OnAfterCommit } from "../../trpc/init";
+import type { DomainEvent } from "../emission";
+import { approvedMerchantsByIds } from "../platform/read-contracts";
+import { lockMerchantChanges } from "./aliases";
+import { processLogoUpload } from "./logo-upload";
+import { privateLogoPath } from "./logos";
+import { getMerchant } from "./merchants";
+import { merchantStorage } from "./read-contracts";
+
+export const OVERRIDE = z
+  .strictObject({
+    merchantId: z.guid(),
+    displayName: z.string().trim().min(1).max(80).optional(),
+    uploadPath: z.string().optional(),
+    file: z.string().max(LOGO_BASE64_MAX).meta({ contentEncoding: "base64" }).optional(),
+  })
+  .meta({
+    oneOf: [
+      { required: ["file"] },
+      { required: ["uploadPath"] },
+      {
+        required: ["displayName"],
+        not: { anyOf: [{ required: ["file"] }, { required: ["uploadPath"] }] },
+      },
+    ],
+  })
+  .refine(
+    ({ displayName, file, uploadPath }) =>
+      file === undefined
+        ? uploadPath !== undefined || displayName !== undefined
+        : uploadPath === undefined,
+    { error: "Provide a name or exactly one logo source" },
+  );
+
+function invalid(): never {
+  throw doorError({ code: "BAD_REQUEST", reason: "invalid_logo" });
+}
+function unavailable(): never {
+  throw doorError({ code: "SERVICE_UNAVAILABLE", reason: "logo_storage" });
+}
+
+function decode(file: string) {
+  const padding = file.endsWith("==") ? 2 : file.endsWith("=") ? 1 : 0;
+  if (
+    !file.length ||
+    file.length % 4 !== 0 ||
+    (file.length / 4) * 3 - padding > LOGO_UPLOAD_MAX_BYTES
+  )
+    invalid();
+  const bytes = Buffer.from(file, "base64");
+  if (bytes.toString("base64") !== file) invalid();
+  return bytes;
+}
+
+type Vault = ReturnType<ReturnType<typeof merchantStorage>["from"]>;
+
+async function remove(vault: Vault, path: string) {
+  const { error } = await vault.remove([path]);
+  if (error) unavailable();
+}
+async function upload(vault: Vault, path: string, bytes: Buffer) {
+  const { error } = await vault.upload(path, bytes, {
+    contentType: "image/webp",
+    upsert: true,
+    cacheControl: "0",
+  });
+  if (error) unavailable();
+}
+async function temporary(vault: Vault, spaceId: string, path: string) {
+  const prefix = `${spaceId}/uploads/`;
+  if (!path.startsWith(prefix) || !z.uuid().safeParse(path.slice(prefix.length)).success) invalid();
+  try {
+    const { data, error } = await vault.download(path);
+    if (error || data.size > LOGO_UPLOAD_MAX_BYTES) invalid();
+    return Buffer.from(await data.arrayBuffer());
+  } finally {
+    await remove(vault, path);
+  }
+}
+
+export async function overrideMerchant(
+  db: Db,
+  spaceId: string,
+  { merchantId, displayName, file, uploadPath }: z.output<typeof OVERRIDE>,
+  onRollback: OnAfterCommit,
+) {
+  const vault = merchantStorage().from("vault");
+  const bytes =
+    file !== undefined
+      ? decode(file)
+      : uploadPath !== undefined
+        ? await temporary(vault, spaceId, uploadPath)
+        : undefined;
+  const logo = bytes && (await processLogoUpload(bytes));
+  if (logo === null) invalid();
+  await lockMerchantChanges(db, spaceId);
+  if (!(await approvedMerchantsByIds(db, [merchantId])).length)
+    throw doorError({ code: "NOT_FOUND" });
+  const path = privateLogoPath(spaceId, merchantId);
+  const [prev] = await db
+    .select()
+    .from(spaceMerchantOverrides)
+    .where(
+      and(
+        eq(spaceMerchantOverrides.spaceId, spaceId),
+        eq(spaceMerchantOverrides.merchantId, merchantId),
+      ),
+    )
+    .for("update");
+  const changes = { ...(displayName ? { displayName } : {}), ...(logo ? { logoPath: path } : {}) };
+  await db
+    .insert(spaceMerchantOverrides)
+    .values({ spaceId, merchantId, ...changes })
+    .onConflictDoUpdate({
+      target: [spaceMerchantOverrides.spaceId, spaceMerchantOverrides.merchantId],
+      set: { ...changes, updatedAt: sql`now()` },
+    });
+  if (logo) {
+    const previous = prev?.logoPath === path ? await vault.download(path) : null;
+    if (previous?.error) unavailable();
+    const backup = previous ? Buffer.from(await previous.data.arrayBuffer()) : null;
+    onRollback(() => (backup ? upload(vault, path, backup) : remove(vault, path)));
+    await upload(vault, path, logo.bytes);
+  }
+  const event: DomainEvent = {
+    event: "merchant.assigned",
+    keyParts: [merchantId],
+    payload: { merchantId, fields: Object.keys(changes) },
+    undo: null,
+  };
+  return { result: await getMerchant(db, spaceId, merchantId), event };
+}

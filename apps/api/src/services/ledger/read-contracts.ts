@@ -136,3 +136,38 @@ export async function sourceSpace(
     .limit(1);
   return row?.spaceId;
 }
+
+export type AssignRows = typeof import("./merchant-patches").assignRows;
+export type SuggestName = typeof import("./merchant-patches").suggestName;
+
+export async function correctionCandidates(
+  db: Db,
+  spaceId: string,
+  fromImport: boolean,
+  afterId?: string,
+) {
+  return db
+    .select(ENRICHMENT_FIELDS)
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        visibleTransactionsWhere(),
+        fromImport
+          ? sql`${transactions.importBatchId} is not null`
+          : isNull(transactions.importBatchId),
+        afterId ? gt(transactions.id, afterId) : undefined,
+      ),
+    )
+    .orderBy(asc(transactions.id))
+    .limit(ENRICHMENT_BATCH_SIZE);
+}
+
+export function correctionSource(db: Db, spaceId: string, id: string) {
+  return db
+    .select(ENRICHMENT_FIELDS)
+    .from(transactions)
+    .where(
+      and(eq(transactions.spaceId, spaceId), eq(transactions.id, id), visibleTransactionsWhere()),
+    );
+}

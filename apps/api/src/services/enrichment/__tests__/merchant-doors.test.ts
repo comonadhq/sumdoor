@@ -1,0 +1,459 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { crc32 } from "node:zlib";
+
+import {
+  accounts,
+  activities,
+  merchantAliases,
+  merchants,
+  merchantSubmissions,
+  transactions,
+} from "@sumdoor/db/schema";
+import { LOGO_UPLOAD_MAX_BYTES } from "@sumdoor/merchants";
+import { createClient } from "@supabase/supabase-js";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+  dataOf,
+  DOORS,
+  type FourDoors,
+  openFourDoors,
+  type Person,
+  refusalOf,
+} from "../../../__tests__/four-doors";
+import { contextFor, loginAs, openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { createCallerFactory, router, spaceProcedure } from "../../../trpc/init";
+import { privateLogoPath } from "../logos";
+import { overrideMerchant } from "../overrides";
+
+const api = openDatabase();
+const admin = openDatabase(loginAs("postgres", "postgres"));
+const merchantId = crypto.randomUUID();
+const pendingId = crypto.randomUUID();
+const accountId = crypto.randomUUID();
+const home = { homeCountry: "IE", baseCurrency: "EUR" };
+let doors: FourDoors, owner: Person, other: Person, bearer: string, readOnly: string;
+const env = z
+  .object({ SUPABASE_URL: z.url(), SUPABASE_SECRET_KEY: z.string().min(1) })
+  .parse(process.env);
+const vault = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY).storage.from("vault");
+const png =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+beforeAll(async () => {
+  doors = await openFourDoors(api);
+  owner = await doors.mintPerson("picker", home);
+  other = await doors.mintPerson("different", home);
+  bearer = await doors.mintKey(owner, ["merchants.read", "merchants.write", "transactions.read"]);
+  readOnly = await doors.mintKey(owner, ["merchants.read"]);
+  await admin.insert(accounts).values({
+    spaceId: owner.spaceId,
+    id: accountId,
+    name: "Synthetic",
+    kind: "checking",
+    classification: "asset",
+    currency: "EUR",
+    manual: true,
+  });
+  await admin.insert(merchants).values([
+    {
+      id: merchantId,
+      slug: merchantId,
+      canonicalName: "Cedar Orchard",
+      domain: "cedar-orchard.ie",
+      countryCodes: ["IE"],
+      status: "approved",
+    },
+    {
+      id: pendingId,
+      slug: pendingId,
+      canonicalName: "Cedar Orchard Pending",
+      countryCodes: ["IE"],
+      status: "pending",
+    },
+  ]);
+});
+afterAll(async () => {
+  if (owner) await vault.remove([`${owner.spaceId}/merchant-logos/${merchantId}.webp`]);
+  await owner?.user.drop();
+  await other?.user.drop();
+  await admin.delete(merchants).where(inArray(merchants.id, [merchantId, pendingId]));
+  await doors?.close();
+  await api.$client.end();
+  await admin.$client.end();
+});
+async function payment(rawDescription: string, lockedFields: string[] = []) {
+  const id = crypto.randomUUID();
+  await admin.insert(transactions).values({
+    id,
+    spaceId: owner.spaceId,
+    accountId,
+    rawDescription,
+    lockedFields,
+    displayName: "Original",
+    currency: "EUR",
+    status: "posted",
+    amountMinor: -101,
+    bookedDate: "2026-10-30",
+    manual: true,
+  });
+  return id;
+}
+test("[control:B18-READ] only approved hits reach the picker", async () => {
+  for (const door of DOORS) {
+    const results = dataOf(
+      await doors.call(door, {
+        bearer: readOnly,
+        procedure: "merchants.search",
+        input: { query: "Cedar Orchard" },
+      }),
+    );
+    expect(results).toContainEqual(
+      expect.objectContaining({ id: merchantId, displayName: "Cedar Orchard" }),
+    );
+    expect(JSON.stringify(results)).not.toContain(pendingId);
+  }
+});
+test("[control:B18-ASSIGN] assignment protects evidence, respects locked matches, and Undo restores the whole correction", async () => {
+  const id = await payment("SQ *ORCHARD LANE");
+  const similar = await payment("ORCHARD LANE", ["display_name", "country_code", "flow_type"]);
+  const locked = await payment("ORCHARD LANE", ["merchant_id"]);
+  const input = { transactionId: id, merchantId, applyToSimilar: true };
+  for (const door of DOORS) {
+    const procedure = "merchants.assign";
+    expect(refusalOf(await doors.call(door, { bearer: other.jwt, procedure, input })).code).toBe(
+      "FORBIDDEN",
+    );
+    expect(refusalOf(await doors.call(door, { bearer: readOnly, procedure, input })).code).toBe(
+      "SCOPE_REQUIRED",
+    );
+    expect(
+      dataOf(await doors.call(door, { bearer, procedure, input, requestId: crypto.randomUUID() })),
+    ).toMatchObject({ merchantId, count: 2 });
+    const read = async (id: string) =>
+      dataOf(await doors.call(door, { bearer, procedure: "transactions.get", input: { id } }));
+    expect(await read(id)).toMatchObject({
+      merchantId,
+      displayName: "Cedar Orchard",
+      lockedFields: expect.arrayContaining([
+        "merchant_id",
+        "merchant_source",
+        "merchant_confidence",
+      ]),
+      logo: { kind: "monogram" },
+    });
+    expect(await read(similar)).toMatchObject({
+      merchantId,
+      displayName: "Original",
+      lockedFields: ["display_name", "country_code", "flow_type"],
+    });
+    expect(await read(locked)).toMatchObject({ merchantId: null });
+    const [event] = await admin
+      .select()
+      .from(activities)
+      .where(and(eq(activities.spaceId, owner.spaceId), eq(activities.type, "merchant_assigned")))
+      .orderBy(desc(activities.createdAt))
+      .limit(1);
+    if (!event) throw new Error("No assignment Activity");
+    dataOf(
+      await doors.confirmed(door, {
+        bearer: owner.jwt,
+        procedure: "activities.undo",
+        input: { id: event.id },
+        requestId: crypto.randomUUID(),
+      }),
+    );
+    expect(await read(id)).toMatchObject({
+      merchantId: null,
+      displayName: "Original",
+      lockedFields: [],
+    });
+    expect(await read(similar)).toMatchObject({ merchantId: null, displayName: "Original" });
+    expect(
+      await admin.select().from(merchantAliases).where(eq(merchantAliases.spaceId, owner.spaceId)),
+    ).toEqual([]);
+  }
+});
+
+test("[control:B18-CONSENT] only a disclosed proposal reaches review and the suggested name takes no lock", async () => {
+  const procedure = "merchants.submit";
+  const transactionId = await payment("SQ *CEDAR ORCHARD");
+  const input = {
+    transactionId,
+    proposedName: "Cedar Orchard",
+    domain: "www.cedar-orchard.ie",
+    consent: true,
+    country: "IE",
+  };
+  for (const door of DOORS) {
+    expect(
+      refusalOf(await doors.call(door, { bearer, procedure, input: { ...input, consent: false } }))
+        .code,
+    ).toBe("BAD_REQUEST");
+    expect(refusalOf(await doors.call(door, { bearer: readOnly, procedure, input })).code).toBe(
+      "SCOPE_REQUIRED",
+    );
+    expect(refusalOf(await doors.call(door, { bearer: other.jwt, procedure, input })).code).toBe(
+      "FORBIDDEN",
+    );
+    const answer = dataOf(await doors.call(door, { bearer, procedure, input }));
+    expect(answer).toMatchObject({
+      displayName: "Cedar Orchard",
+      dedupHits: [{ id: merchantId, canonicalName: "Cedar Orchard" }],
+    });
+    expect(
+      dataOf(
+        await doors.call(door, {
+          bearer,
+          procedure: "transactions.get",
+          input: { id: transactionId },
+        }),
+      ),
+    ).toMatchObject({ displayName: "Cedar Orchard", lockedFields: [] });
+  }
+  const rows = await admin
+    .select()
+    .from(merchantSubmissions)
+    .where(eq(merchantSubmissions.spaceId, owner.spaceId));
+  expect(rows).toHaveLength(4);
+  expect(rows[0]).toMatchObject({
+    descriptor: "cedar orchard",
+    domain: "cedar-orchard.ie",
+    country: null,
+    evidence: null,
+    status: "open",
+  });
+  const locked = await payment("Cedar Market", ["display_name"]);
+  expect(
+    dataOf(
+      await doors.call("rest", { bearer, procedure, input: { ...input, transactionId: locked } }),
+    ),
+  ).toMatchObject({ displayName: "Original" });
+});
+
+test("[control:B18-PRIVATE-LOGO] both upload forms stay private, clean up and respect takedowns", async () => {
+  const procedure = "merchants.override";
+  for (const door of DOORS) {
+    const call = (args: Record<string, unknown>) =>
+      doors.call(door, {
+        bearer,
+        procedure,
+        requestId: crypto.randomUUID(),
+        input: { merchantId, ...args },
+      });
+    const get = (bearer: string) =>
+      doors
+        .call(door, { bearer, procedure: "merchants.get", input: { id: merchantId } })
+        .then(dataOf);
+    expect(
+      refusalOf(
+        await doors.call(door, { bearer: readOnly, procedure, input: { merchantId, file: png } }),
+      ).code,
+    ).toBe("SCOPE_REQUIRED");
+    const uploadPath = `${owner.spaceId}/uploads/${crypto.randomUUID()}`;
+    const upload = async (path: string, bytes: Buffer) =>
+      expect((await vault.upload(path, bytes, { contentType: "image/png" })).error).toBeNull();
+    const foreign = `${other.spaceId}/uploads/${crypto.randomUUID()}`;
+    await upload(foreign, Buffer.from(png, "base64"));
+    try {
+      for (const bad of [
+        {},
+        { file: "!invalid" },
+        { file: png, uploadPath },
+        { uploadPath: foreign },
+        { uploadPath: `${owner.spaceId}/uploads/..` },
+      ]) {
+        expect(refusalOf(await call(bad)).code).toBe("BAD_REQUEST");
+      }
+      expect((await vault.download(foreign)).data?.size).toBe(Buffer.from(png, "base64").length);
+    } finally {
+      await vault.remove([foreign]);
+    }
+    expect(dataOf(await call({ displayName: "My Orchard" }))).toMatchObject({
+      displayName: "My Orchard",
+    });
+    dataOf(await call({ file: png }));
+    expect(await get(bearer)).toMatchObject({
+      displayName: "My Orchard",
+      logo: { kind: "private" },
+    });
+    expect(await get(other.jwt)).toMatchObject({
+      displayName: "Cedar Orchard",
+      logo: { kind: "monogram" },
+    });
+    await upload(uploadPath, Buffer.from("not a logo"));
+    expect(refusalOf(await call({ uploadPath })).code).toBe("BAD_REQUEST");
+    expect((await vault.download(uploadPath)).data).toBeNull();
+    expect(await get(bearer)).toMatchObject({ logo: { kind: "private" } });
+    await upload(uploadPath, Buffer.from(png, "base64"));
+    dataOf(await call({ uploadPath }));
+    expect((await vault.download(uploadPath)).data).toBeNull();
+    await admin.update(merchants).set({ takedown: true }).where(eq(merchants.id, merchantId));
+    expect(await get(bearer)).toMatchObject({
+      displayName: "My Orchard",
+      logo: { kind: "monogram", takenDown: true },
+    });
+    await admin.update(merchants).set({ takedown: false }).where(eq(merchants.id, merchantId));
+  }
+}, 20000);
+
+function logoAtSize(bytes: number) {
+  const pixel = Buffer.from(png, "base64");
+  const text = Buffer.alloc(bytes - pixel.length, 65);
+  text.writeUInt32BE(text.length - 12);
+  text.write("tEXtComment\0", 4);
+  text.writeUInt32BE(crc32(text.subarray(4, -4)), text.length - 4);
+  return Buffer.concat([pixel.subarray(0, -12), text, pixel.subarray(-12)]).toString("base64");
+}
+
+test("every Door admits a 1 MiB file and refuses one extra decoded byte", async () => {
+  const full = logoAtSize(LOGO_UPLOAD_MAX_BYTES);
+  const tooLarge = logoAtSize(LOGO_UPLOAD_MAX_BYTES + 1);
+  expect(full.length).toBe(tooLarge.length);
+  for (const door of DOORS) {
+    const save = (file: string) =>
+      doors.call(door, {
+        bearer,
+        procedure: "merchants.override",
+        input: { merchantId, file },
+        requestId: crypto.randomUUID(),
+      });
+    expect(dataOf(await save(full))).toMatchObject({ logo: { kind: "private" } });
+    expect(refusalOf(await save(tooLarge)).code).toBe("BAD_REQUEST");
+  }
+}, 20000);
+
+test("a rollback after a Vault write restores the exact previous logo and name", async () => {
+  const path = privateLogoPath(owner.spaceId, merchantId);
+  const bytes = async () => {
+    const { data, error } = await vault.download(path);
+    if (error) throw error;
+    return Buffer.from(await data.arrayBuffer());
+  };
+  const procedure = "merchants.override";
+  dataOf(
+    await doors.call("rest", {
+      bearer,
+      procedure,
+      input: { merchantId, displayName: "Original name", file: png },
+    }),
+  );
+  const original = await bytes();
+  let replaced = false;
+  const fixture = createCallerFactory(
+    router({
+      replace: spaceProcedure.mutation(async ({ ctx }) => {
+        await overrideMerchant(
+          ctx.db,
+          ctx.principal.spaceId,
+          {
+            merchantId,
+            displayName: "Replacement",
+            file: "UklGRiYAAABXRUJQVlA4TBoAAAAvL8AFAA8Q87//8x8OxILJ/KUz6I7of1Q4AQ==",
+          },
+          ctx.onRollback,
+        );
+        replaced = !(await bytes()).equals(original);
+        throw new Error("Synthetic transaction failure");
+      }),
+    }),
+  );
+  const caller = fixture(contextFor(api, userPrincipal(owner.user.id, owner.spaceId)));
+  await expect(caller.replace()).rejects.toThrow();
+  expect(replaced).toBe(true);
+  expect(await bytes()).toEqual(original);
+  expect(
+    dataOf(
+      await doors.call("rest", { bearer, procedure: "merchants.get", input: { id: merchantId } }),
+    ),
+  ).toMatchObject({ displayName: "Original name" });
+});
+
+test("[control:B18-DUPLICATES] QID, NSI, domain and shared-country similarities rank approved hits only", async () => {
+  const transactionId = await payment("SQ *LINDEN");
+  const ids = [
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+  ] as const;
+  const [qid, nsi, name, foreign] = ids;
+  const wikidataId = "Q" + Math.floor(Date.now());
+  await admin.insert(merchants).values([
+    { id: qid, slug: qid, status: "approved", canonicalName: "QID", wikidataId },
+    { id: nsi, slug: nsi, status: "approved", canonicalName: "NSI", nsiId: nsi },
+    { id: name, slug: name, status: "approved", canonicalName: "Linden", countryCodes: ["IE"] },
+    {
+      id: foreign,
+      slug: foreign,
+      status: "approved",
+      canonicalName: "Linden",
+      countryCodes: ["FR"],
+    },
+  ]);
+  try {
+    const result = dataOf(
+      await doors.call("rest", {
+        bearer,
+        procedure: "merchants.submit",
+        input: {
+          transactionId,
+          proposedName: "Linden",
+          country: "IE",
+          domain: "shop.cedar-orchard.ie",
+          nsiId: nsi,
+          wikidataId,
+          consent: true,
+        },
+      }),
+    );
+    expect(result).toMatchObject({
+      dedupHits: [{ id: qid }, { id: nsi }, { id: merchantId }, { id: name }],
+    });
+  } finally {
+    await admin.delete(merchants).where(inArray(merchants.id, [...ids]));
+  }
+});
+
+test("a later edit prevents partial Undo of the alias and similar Transactions", async () => {
+  const transactionId = await payment("Harbour Books");
+  const similar = await payment("SQ *HARBOUR BOOKS");
+  const input = { transactionId, merchantId, applyToSimilar: true };
+  expect(
+    dataOf(
+      await doors.call("rest", {
+        bearer,
+        procedure: "merchants.assign",
+        input,
+        requestId: crypto.randomUUID(),
+      }),
+    ),
+  ).toMatchObject({ count: 2 });
+  const [event] = await admin
+    .select()
+    .from(activities)
+    .where(and(eq(activities.spaceId, owner.spaceId), eq(activities.type, "merchant_assigned")))
+    .orderBy(desc(activities.createdAt))
+    .limit(1);
+  if (!event) throw new Error("No correction to undo");
+  await admin
+    .update(transactions)
+    .set({ displayName: "Later edit" })
+    .where(eq(transactions.id, similar));
+  const undo = await doors.confirmed("rest", {
+    bearer: owner.jwt,
+    procedure: "activities.undo",
+    input: { id: event.id },
+    requestId: crypto.randomUUID(),
+  });
+  expect(refusalOf(undo)).toMatchObject({ code: "CONFLICT", reason: "undo_stale" });
+  const rows = await admin
+    .select()
+    .from(transactions)
+    .where(inArray(transactions.id, [transactionId, similar]));
+  expect(rows.map((row) => row.merchantId)).toEqual([merchantId, merchantId]);
+  expect(rows.find((row) => row.id === similar)?.displayName).toBe("Later edit");
+  expect(
+    await admin.select().from(merchantAliases).where(eq(merchantAliases.spaceId, owner.spaceId)),
+  ).toMatchObject([{ merchantId, pattern: "harbour books" }]);
+});

@@ -8,7 +8,7 @@ import { routePath } from "hono/route";
 import type { Logger } from "pino";
 
 import { CONFIRM_TOKEN_HEADER } from "./api/confirm";
-import { confirmRequiredOf, refusal, refusalOfThrown } from "./api/errors";
+import { confirmRequiredOf, errorBody, refusal, refusalOfThrown } from "./api/errors";
 import { buildRegistry } from "./api/registry";
 import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
@@ -103,6 +103,8 @@ export function createApp(deps: {
         type: c.req.method,
         principalKind: c.get("principal")?.kind ?? null,
       });
+      if (body.retryAfterSeconds !== undefined)
+        c.header("Retry-After", String(body.retryAfterSeconds));
       const required = confirmRequiredOf(error);
       if (required !== null) c.header(CONFIRM_TOKEN_HEADER, required.confirmToken);
       return c.json(body, status);
@@ -129,6 +131,12 @@ export function createApp(deps: {
         req: c.req.raw,
         router,
         allowBatching: false,
+        responseMeta: ({ errors: [error] }) => {
+          const delay = error && errorBody(error, c.get("requestId")).retryAfterSeconds;
+          return delay === undefined
+            ? {}
+            : { headers: new Headers({ "Retry-After": String(delay) }) };
+        },
         allowMethodOverride: true,
         createContext: () =>
           createContext({

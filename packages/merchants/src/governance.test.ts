@@ -1,0 +1,35 @@
+import { expect, test } from "bun:test";
+
+import { registrableDomain, validProposedName } from "./governance";
+
+test("[control:B18-PLAIN] only plain NFC Merchant names of 1 to 80 characters reach review", () => {
+  expect(validProposedName("Café & Co")).toBe(true);
+  expect(validProposedName("é".repeat(80))).toBe(true);
+  for (const name of [
+    " ",
+    "a".repeat(81),
+    "Cafe\u0301",
+    "A\nB",
+    "A\u202eB",
+    "https://example.org",
+    "x@y",
+    "a.com",
+  ]) {
+    expect(validProposedName(name)).toBe(false);
+  }
+});
+test("[control:B18-PSL] domains use the Public Suffix List and ASCII labels", () => {
+  expect(registrableDomain("www.shop.Example.CO.UK")).toBe("example.co.uk");
+  expect(registrableDomain("WWW.Bücher.de")).toBe("xn--bcher-kva.de");
+  for (const host of [
+    "co.uk",
+    "www.com",
+    "https://example.org",
+    "localhost",
+    "127.0.0.1",
+    "a@b.org",
+    "a.com/x",
+    "example.invalid",
+  ])
+    expect(registrableDomain(host)).toBeUndefined();
+});

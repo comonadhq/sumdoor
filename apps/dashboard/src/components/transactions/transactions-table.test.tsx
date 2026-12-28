@@ -79,6 +79,8 @@ const transaction = (id: string, change: Partial<Transaction> = {}): Transaction
   flowType: "uncategorised",
   lockedFields: [],
   category: null,
+  merchantId: null,
+  logo: null,
   displayName: null,
   rawDescription: `RAW ${id}`,
   counterpartyName: null,

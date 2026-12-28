@@ -620,6 +620,9 @@ export async function runCli(argv: readonly string[], io: CliRuntimeIo = {}): Pr
     }
     if (error instanceof CliError) {
       const parts = [error.message];
+      if (error.code === "RATE_LIMITED") parts.push(error.code);
+      if (error.retryAfterSeconds !== undefined)
+        parts.push(`Retry-After: ${error.retryAfterSeconds}`);
       if (error.reason !== undefined) parts.push(`Reason: ${error.reason}`);
       if (error.requiredScope !== undefined) parts.push(`Required scope: ${error.requiredScope}`);
       if (error.hint !== undefined) parts.push(`Hint: ${error.hint}`);

@@ -153,7 +153,7 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
 
     const body = await parseJsonSafe(res);
     if (!res.ok) {
-      throw cliErrorFromApiFailure(res.status, body);
+      throw cliErrorFromApiFailure(res.status, body, res.headers.get("Retry-After"));
     }
     emit(EXIT_CODES.OK);
     return body;

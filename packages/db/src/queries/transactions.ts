@@ -2276,6 +2276,13 @@ type RestoreValues = Partial<
     | "categoryId"
     | "flowType"
     | "flowTypeOverride"
+    | "merchantId"
+    | "merchantSource"
+    | "merchantConfidence"
+    | "countryCode"
+    | "countrySource"
+    | "countryConfidence"
+    | "displayName"
     | "notes"
     | "status"
     | "removedAt"
@@ -2294,6 +2301,13 @@ function restorePredicate(spaceId: string, id: string, expected: RestoreValues) 
   ];
   if (expected.removedAt === undefined) checks.push(isNull(transactions.removedAt));
   for (const key of [
+    "merchantId",
+    "merchantSource",
+    "merchantConfidence",
+    "countryCode",
+    "countrySource",
+    "countryConfidence",
+    "displayName",
     "notes",
     "categoryId",
     "flowType",

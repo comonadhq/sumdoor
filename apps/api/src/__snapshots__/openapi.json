@@ -4170,6 +4170,88 @@
                                       }
                                     ]
                                   },
+                                  "merchantId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "logo": {
+                                    "anyOf": [
+                                      {
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "monogram"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "takenDown": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "takenDown"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": ["admin", "private", "provider"]
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "src": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "src"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "brandfetch"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "domain": {
+                                                "type": "string"
+                                              },
+                                              "brandfetchClientId": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "name",
+                                              "domain",
+                                              "brandfetchClientId"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "displayName": {
                                     "type": ["string", "null"]
                                   },
@@ -4364,6 +4446,8 @@
                                   "flowType",
                                   "lockedFields",
                                   "category",
+                                  "merchantId",
+                                  "logo",
                                   "displayName",
                                   "rawDescription",
                                   "counterpartyName",
@@ -4529,6 +4613,88 @@
                                       }
                                     ]
                                   },
+                                  "merchantId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "logo": {
+                                    "anyOf": [
+                                      {
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "monogram"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "takenDown": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "takenDown"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": ["admin", "private", "provider"]
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "src": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "src"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "brandfetch"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "domain": {
+                                                "type": "string"
+                                              },
+                                              "brandfetchClientId": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "name",
+                                              "domain",
+                                              "brandfetchClientId"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "displayName": {
                                     "type": ["string", "null"]
                                   },
@@ -4723,6 +4889,8 @@
                                   "flowType",
                                   "lockedFields",
                                   "category",
+                                  "merchantId",
+                                  "logo",
                                   "displayName",
                                   "rawDescription",
                                   "counterpartyName",
@@ -4968,6 +5136,83 @@
                           },
                           "required": ["id", "name", "icon", "colour"],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "merchantId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "logo": {
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "monogram"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "takenDown": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": ["kind", "name", "takenDown"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["admin", "private", "provider"]
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "src": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "name", "src"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "brandfetch"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "domain": {
+                                  "type": "string"
+                                },
+                                "brandfetchClientId": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "name", "domain", "brandfetchClientId"],
+                              "additionalProperties": false
+                            }
+                          ]
                         },
                         {
                           "type": "null"
@@ -5292,6 +5537,8 @@
                     "flowType",
                     "lockedFields",
                     "category",
+                    "merchantId",
+                    "logo",
                     "displayName",
                     "rawDescription",
                     "counterpartyName",
@@ -5697,6 +5944,88 @@
                                       }
                                     ]
                                   },
+                                  "merchantId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "logo": {
+                                    "anyOf": [
+                                      {
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "monogram"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "takenDown": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "takenDown"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": ["admin", "private", "provider"]
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "src": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "src"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "brandfetch"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "domain": {
+                                                "type": "string"
+                                              },
+                                              "brandfetchClientId": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "name",
+                                              "domain",
+                                              "brandfetchClientId"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "displayName": {
                                     "type": ["string", "null"]
                                   },
@@ -5891,6 +6220,8 @@
                                   "flowType",
                                   "lockedFields",
                                   "category",
+                                  "merchantId",
+                                  "logo",
                                   "displayName",
                                   "rawDescription",
                                   "counterpartyName",
@@ -6056,6 +6387,88 @@
                                       }
                                     ]
                                   },
+                                  "merchantId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "logo": {
+                                    "anyOf": [
+                                      {
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "monogram"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "takenDown": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "takenDown"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": ["admin", "private", "provider"]
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "src": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "src"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "brandfetch"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "domain": {
+                                                "type": "string"
+                                              },
+                                              "brandfetchClientId": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "name",
+                                              "domain",
+                                              "brandfetchClientId"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "displayName": {
                                     "type": ["string", "null"]
                                   },
@@ -6250,6 +6663,8 @@
                                   "flowType",
                                   "lockedFields",
                                   "category",
+                                  "merchantId",
+                                  "logo",
                                   "displayName",
                                   "rawDescription",
                                   "counterpartyName",
@@ -6761,6 +7176,83 @@
                         }
                       ]
                     },
+                    "merchantId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "logo": {
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "monogram"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "takenDown": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": ["kind", "name", "takenDown"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["admin", "private", "provider"]
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "src": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "name", "src"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "brandfetch"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "domain": {
+                                  "type": "string"
+                                },
+                                "brandfetchClientId": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "name", "domain", "brandfetchClientId"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "displayName": {
                       "type": ["string", "null"]
                     },
@@ -7079,6 +7571,8 @@
                     "flowType",
                     "lockedFields",
                     "category",
+                    "merchantId",
+                    "logo",
                     "displayName",
                     "rawDescription",
                     "counterpartyName",
@@ -7325,6 +7819,83 @@
                         }
                       ]
                     },
+                    "merchantId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "logo": {
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "monogram"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "takenDown": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": ["kind", "name", "takenDown"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["admin", "private", "provider"]
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "src": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "name", "src"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "brandfetch"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "domain": {
+                                  "type": "string"
+                                },
+                                "brandfetchClientId": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "name", "domain", "brandfetchClientId"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "displayName": {
                       "type": ["string", "null"]
                     },
@@ -7643,6 +8214,8 @@
                     "flowType",
                     "lockedFields",
                     "category",
+                    "merchantId",
+                    "logo",
                     "displayName",
                     "rawDescription",
                     "counterpartyName",
@@ -7883,6 +8456,83 @@
                         }
                       ]
                     },
+                    "merchantId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "logo": {
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "monogram"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "takenDown": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": ["kind", "name", "takenDown"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["admin", "private", "provider"]
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "src": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "name", "src"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "brandfetch"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "domain": {
+                                  "type": "string"
+                                },
+                                "brandfetchClientId": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["kind", "name", "domain", "brandfetchClientId"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "displayName": {
                       "type": ["string", "null"]
                     },
@@ -8201,6 +8851,8 @@
                     "flowType",
                     "lockedFields",
                     "category",
+                    "merchantId",
+                    "logo",
                     "displayName",
                     "rawDescription",
                     "counterpartyName",
@@ -8744,6 +9396,88 @@
                                       }
                                     ]
                                   },
+                                  "merchantId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "logo": {
+                                    "anyOf": [
+                                      {
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "monogram"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "takenDown": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "takenDown"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": ["admin", "private", "provider"]
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "src": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": ["kind", "name", "src"],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "brandfetch"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "domain": {
+                                                "type": "string"
+                                              },
+                                              "brandfetchClientId": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "name",
+                                              "domain",
+                                              "brandfetchClientId"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "displayName": {
                                     "type": ["string", "null"]
                                   },
@@ -8938,6 +9672,8 @@
                                   "flowType",
                                   "lockedFields",
                                   "category",
+                                  "merchantId",
+                                  "logo",
                                   "displayName",
                                   "rawDescription",
                                   "counterpartyName",
@@ -9805,6 +10541,664 @@
           }
         }
       }
+    },
+    "/v1/merchants": {
+      "get": {
+        "operationId": "merchants.search",
+        "summary": "Find approved Merchants by name or domain",
+        "x-sumdoor-scope": "merchants.read",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Find approved Merchants by name or domain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      },
+                      "canonicalName": {
+                        "type": "string"
+                      },
+                      "domain": {
+                        "type": ["string", "null"]
+                      },
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "privateName": {
+                        "type": ["string", "null"]
+                      },
+                      "logo": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "monogram"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "takenDown": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": ["kind", "name", "takenDown"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": ["admin", "private", "provider"]
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "src": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["kind", "name", "src"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "brandfetch"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "domain": {
+                                "type": "string"
+                              },
+                              "brandfetchClientId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["kind", "name", "domain", "brandfetchClientId"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "canonicalName",
+                      "domain",
+                      "displayName",
+                      "privateName",
+                      "logo"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/merchants/{id}": {
+      "get": {
+        "operationId": "merchants.get",
+        "summary": "Read an approved Merchant with your private name and logo",
+        "x-sumdoor-scope": "merchants.read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read an approved Merchant with your private name and logo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "canonicalName": {
+                      "type": "string"
+                    },
+                    "domain": {
+                      "type": ["string", "null"]
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "privateName": {
+                      "type": ["string", "null"]
+                    },
+                    "logo": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "monogram"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "takenDown": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": ["kind", "name", "takenDown"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["admin", "private", "provider"]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "src": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "name", "src"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "brandfetch"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "domain": {
+                              "type": "string"
+                            },
+                            "brandfetchClientId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "name", "domain", "brandfetchClientId"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "canonicalName",
+                    "domain",
+                    "displayName",
+                    "privateName",
+                    "logo"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/merchants/assign": {
+      "post": {
+        "operationId": "merchants.assign",
+        "summary": "Correct a Merchant in your Space",
+        "x-sumdoor-scope": "merchants.write",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "transactionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "merchantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "applyToSimilar": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": ["transactionId", "merchantId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correct a Merchant in your Space",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transactionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "merchantId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["transactionId", "merchantId", "count"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/merchants/submit": {
+      "post": {
+        "operationId": "merchants.submit",
+        "summary": "Submit a Merchant for review with explicit consent",
+        "x-sumdoor-scope": "merchants.write",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "transactionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "consent": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "proposedName": {
+                    "type": "string"
+                  },
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
+                  "merchantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "wikidataId": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^Q[1-9]\\d*$"
+                  },
+                  "nsiId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "country": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$"
+                  }
+                },
+                "required": ["transactionId", "consent", "proposedName"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Submit a Merchant for review with explicit consent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "submissionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "displayName": {
+                      "type": ["string", "null"]
+                    },
+                    "dedupHits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "canonicalName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "canonicalName"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["submissionId", "displayName", "dedupHits"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/merchants/override": {
+      "post": {
+        "operationId": "merchants.override",
+        "summary": "Set a private Nice name or logo",
+        "x-sumdoor-scope": "merchants.write",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "merchantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "uploadPath": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string",
+                    "maxLength": 1398104,
+                    "contentEncoding": "base64"
+                  }
+                },
+                "required": ["merchantId"],
+                "oneOf": [
+                  {
+                    "required": ["file"]
+                  },
+                  {
+                    "required": ["uploadPath"]
+                  },
+                  {
+                    "required": ["displayName"],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": ["file"]
+                        },
+                        {
+                          "required": ["uploadPath"]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Set a private Nice name or logo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "canonicalName": {
+                      "type": "string"
+                    },
+                    "domain": {
+                      "type": ["string", "null"]
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "privateName": {
+                      "type": ["string", "null"]
+                    },
+                    "logo": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "monogram"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "takenDown": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": ["kind", "name", "takenDown"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["admin", "private", "provider"]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "src": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "name", "src"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "brandfetch"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "domain": {
+                              "type": "string"
+                            },
+                            "brandfetchClientId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "name", "domain", "brandfetchClientId"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "canonicalName",
+                    "domain",
+                    "displayName",
+                    "privateName",
+                    "logo"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9828,6 +11222,11 @@
           },
           "reason": {
             "type": "string"
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Seconds before retrying, also returned in Retry-After."
           },
           "requiredScope": {
             "type": "string"

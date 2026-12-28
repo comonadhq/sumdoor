@@ -729,6 +729,8 @@ type Static = [
         "export_requested",
         "export_completed",
         "transactions_enriched",
+        "merchant_submitted",
+        "merchant_assigned",
       ]
     >
   >,

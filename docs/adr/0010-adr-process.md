@@ -728,6 +728,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal ID pairs give the same path. The helper defines no custom composition, functor or monad.
 > The typed witness in `apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts` compares the paths that Storage signs with the expected paths.
 
+> **B18/S5 Merchant corrections (#434), 2026-12-28**
+> In `packages/merchants/src/governance.ts`, `registrableDomain` maps a host name to its registrable domain or no result.
+> Equal inputs give the same result with the same Public Suffix List. The helper defines no custom composition, functor or monad.
+> The typed witness in `packages/merchants/src/governance.test.ts` compares ASCII and international names and rejects invalid hosts.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1229,6 +1234,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Check` and `Convert` represent `inspectLogo` and `processLogoUpload`.
 > `formal/b18-s4-logos-and-uploads/LogoPolicy.tla` and `formal/b18-s4-logos-and-uploads/LogoPolicy.cfg` check `Takedown`, `SpaceOnly`, `Ordered`, `BrowserOnly` and `Bounded`.
 > `formal/b18-s4-logos-and-uploads/spec-drift.json` links the tests. The mutation signs a private path during a takedown.
+
+> **B18/S5 Merchant corrections (#434), 2026-12-28**
+> `Assign` and `Undo` represent `assignMerchant` and `restoreAssignmentRows`. `Override` and `Submit` represent `overrideMerchant` and `submitMerchant`.
+> `formal/b18-s5-merchant-corrections/Consent.tla` and `formal/b18-s5-merchant-corrections/Consent.cfg` check `Disclosed`, `Quota`, `Assignment`, `Protected` and `Private`.
+> `formal/b18-s5-merchant-corrections/spec-drift.json` links the tests. The mutation admits a proposal without consent and violates `Disclosed`.
 
 #### Verification
 

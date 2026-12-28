@@ -1,10 +1,14 @@
 import { cleanText, matchingKey, monogram, normaliseDescriptor } from "./normalise";
 import { matchesGlobalPattern } from "./regex";
 
+// Source: DS-362
+export const USER_CONFIDENCE = 100;
+export const NORMALIZED_CONFIDENCE = 90;
+
 const ALIAS_TIERS = [
   ["provider_entity", 100],
   ["exact", 95],
-  ["normalized", 90],
+  ["normalized", NORMALIZED_CONFIDENCE],
   ["regex", 85],
   ["prefix", 80],
 ] as const;
@@ -218,7 +222,7 @@ export function resolveMerchant(
       merchantId: assigned,
       source: "user",
       matchedAliasId: null,
-      confidence: 100,
+      confidence: USER_CONFIDENCE,
     };
   }
 
