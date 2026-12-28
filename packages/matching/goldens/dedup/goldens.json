@@ -1,0 +1,175 @@
+{
+  "cases": [
+    {
+      "name": "CSV overlap",
+      "bank": "monzo",
+      "line": 2,
+      "tier": 4
+    },
+    {
+      "name": "overlap at three days",
+      "bank": "barclays",
+      "line": 3,
+      "days": 3,
+      "tier": 4
+    },
+    {
+      "name": "case and whitespace",
+      "bank": "amex-uk",
+      "line": 4,
+      "first": "CAFÉ   SHOP",
+      "second": " café shop ",
+      "tier": 4
+    },
+    {
+      "name": "authorisation and settlement",
+      "bank": "n26",
+      "line": 2,
+      "days": 1,
+      "tier": 4
+    },
+    {
+      "name": "processor and location",
+      "bank": "chase",
+      "line": 3,
+      "first": "SQ *COFFEE SHOP",
+      "second": "COFFEE SHOP LONDON",
+      "days": 2,
+      "tier": 5
+    },
+    {
+      "name": "processor prefix",
+      "bank": "wise",
+      "line": 3,
+      "first": "PAYPAL * BOOKS",
+      "second": "BOOKS",
+      "days": 3,
+      "tier": 5
+    },
+    {
+      "name": "transit descriptor",
+      "bank": "monzo",
+      "line": 1935,
+      "first": "TFL TRAVEL CHARGE",
+      "second": "TFL TRAVEL CHARGE GB",
+      "tier": 5
+    },
+    {
+      "name": "settlement descriptor",
+      "bank": "revolut",
+      "line": 8,
+      "first": "PENDING - RAIL EUROPE",
+      "second": "RAIL EUROPE",
+      "tier": 5
+    },
+    {
+      "name": "punctuation",
+      "bank": "starling",
+      "line": 2,
+      "first": "MARKET-SQUARE",
+      "second": "MARKET SQUARE",
+      "tier": 5
+    },
+    {
+      "name": "similarity at threshold",
+      "bank": "monzo",
+      "line": 1212,
+      "first": "AB",
+      "second": "AB X",
+      "tier": 5
+    },
+    {
+      "name": "two rides",
+      "bank": "monzo",
+      "line": 2,
+      "first": "TFL",
+      "second": "TFL",
+      "differentRefs": true,
+      "tier": null
+    },
+    {
+      "name": "two coffees",
+      "bank": "starling",
+      "line": 6,
+      "first": "COFFEE SHOP",
+      "second": "SQ *COFFEE SHOP",
+      "differentRefs": true,
+      "tier": null
+    },
+    {
+      "name": "pending tip",
+      "bank": "amex-uk",
+      "line": 3,
+      "first": "PENDING - CAFE",
+      "second": "CAFE",
+      "amountChange": -125,
+      "tier": null
+    },
+    {
+      "name": "same amount other Account",
+      "bank": "revolut",
+      "line": 9,
+      "otherAccount": true,
+      "tier": null
+    },
+    {
+      "name": "synthetic mirror",
+      "bank": "wise",
+      "line": 4,
+      "synthetic": true,
+      "tier": null
+    },
+    {
+      "name": "remembered dismissal",
+      "bank": "barclays",
+      "line": 2,
+      "dismissed": true,
+      "tier": null
+    },
+    {
+      "name": "remembered fuzzy dismissal",
+      "bank": "n26",
+      "line": 3,
+      "first": "SQ *MARKET",
+      "second": "MARKET",
+      "dismissed": true,
+      "tier": null
+    },
+    {
+      "name": "older than three days",
+      "bank": "monzo",
+      "line": 2,
+      "days": 4,
+      "tier": null
+    },
+    {
+      "name": "different sign",
+      "bank": "chase",
+      "line": 4,
+      "amountChange": 3700,
+      "tier": null
+    },
+    {
+      "name": "different merchant",
+      "bank": "barclays",
+      "line": 6,
+      "first": "NEWS AGENT",
+      "second": "NEWS DESK",
+      "tier": null
+    },
+    {
+      "name": "no descriptor",
+      "bank": "monzo",
+      "line": 27,
+      "tier": null
+    },
+    {
+      "name": "below threshold",
+      "bank": "monzo",
+      "line": 1212,
+      "first": "AB",
+      "second": "AB XY",
+      "tier": null
+    }
+  ]
+}
