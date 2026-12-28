@@ -334,7 +334,8 @@ function batchHistory(timezone: string | null = null) {
       ],
     }));
 
-  refresh(null);
+  const initial = refresh(null);
+  const query = spyOn(getUntypedClient(trpcClient), "query").mockResolvedValue(initial);
   const response = Promise.withResolvers<unknown>();
   const mutation = spyOn(getUntypedClient(trpcClient), "mutation")
     .mockRejectedValueOnce({
@@ -370,6 +371,7 @@ function batchHistory(timezone: string | null = null) {
     async close() {
       await act(async () => root.unmount());
       mutation.mockRestore();
+      query.mockRestore();
       subscription.mockRestore();
       queryClient.clear();
       dom.restore();
@@ -447,6 +449,51 @@ test("batch history uses the profile time zone for the creation date", async () 
     const time = view.container.querySelector("time");
     expect(time?.textContent).toBe("31 Oct 2026");
     expect(time?.getAttribute("datetime")).toBe("2026-10-30T23:30:00.000Z");
+  } finally {
+    await view.close();
+  }
+});
+
+test("batch history clears an undo error after another session undoes the batch", async () => {
+  const view = batchHistory();
+  try {
+    await view.open();
+    await updateHistory(() => {
+      view.click("Undo import");
+      view.response.reject(new Error("Network unavailable"));
+    });
+    expect(view.dialog()).toBeNull();
+    const alert = () => view.container.querySelector('[role="alert"]');
+    expect(alert()?.textContent).toContain("Try again");
+    await updateHistory(() => view.refresh(undoneAt));
+    expect(view.container.textContent).toContain("Undone");
+    expect(alert()?.textContent).toBeUndefined();
+    await updateHistory(() => view.refresh(null));
+    expect(alert()?.textContent).toBeUndefined();
+  } finally {
+    await view.close();
+  }
+});
+
+test("batch history leaves room for the close button and wraps long account names", async () => {
+  const view = batchHistory();
+  try {
+    await view.open();
+    const title = view.dialog()?.querySelector('[data-slot="dialog-title"]');
+    expect(title?.getAttribute("class")).toContain("pr-6 wrap-anywhere");
+  } finally {
+    await view.close();
+  }
+});
+
+test("batch history discards an old confirmation after external undo and restore", async () => {
+  const view = batchHistory();
+  try {
+    await view.open();
+    await updateHistory(() => view.refresh(undoneAt));
+    expect(view.dialog()).toBeNull();
+    await updateHistory(() => view.refresh(null));
+    expect(view.dialog() === null).toBe(true);
   } finally {
     await view.close();
   }

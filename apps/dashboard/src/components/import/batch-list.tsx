@@ -13,7 +13,7 @@ import { cn, focusRing } from "@sumdoor/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useTRPC } from "../../trpc/client";
 import { LoadFailed } from "../accounts/load-failed";
@@ -92,6 +92,11 @@ function BatchRow({
   );
   const { id, account, status, undone_at, created_at } = batch;
   const state = undone_at === null ? status : "undone";
+  const { isError, reset } = undo;
+  if (undone_at !== null && isError && confirmation) setConfirmation(null);
+  useEffect(() => {
+    if (undone_at !== null && isError) reset();
+  }, [undone_at, isError, reset]);
   const kept = undo.data?.undone_at === undone_at ? undo.data.keptForReview : undefined;
   const submit = (confirmToken?: string) => {
     if (submitting.current || undo.isPending) return;
@@ -106,7 +111,7 @@ function BatchRow({
   const cancel = () => {
     if (submitting.current || undo.isPending) return;
     setConfirmation(null);
-    undo.reset();
+    reset();
   };
   return (
     <li className="space-y-3 p-4">
@@ -145,7 +150,7 @@ function BatchRow({
           )}
         </div>
       </div>
-      {undo.isError && !confirmation && <ImportError error={undo.error} />}
+      {undone_at === null && isError && !confirmation && <ImportError error={undo.error} />}
       {kept && kept.length > 0 && <Review rows={kept} />}
       {confirmation && (state === "completed" || undo.isPending) && (
         <Dialog
@@ -156,7 +161,9 @@ function BatchRow({
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{t("undo.title", { account: account.name })}</DialogTitle>
+              <DialogTitle className="pr-6 wrap-anywhere">
+                {t("undo.title", { account: account.name })}
+              </DialogTitle>
               <DialogDescription>{confirmation.effect}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
