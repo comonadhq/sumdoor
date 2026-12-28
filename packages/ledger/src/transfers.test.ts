@@ -243,6 +243,17 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
     ).toMatchObject({ reason: "window" });
   });
 
+  test("domestic evidence requires no inferred Institution from an empty ID or a name", () => {
+    for (const institutionId of [null, "", "   "]) {
+      const a = { ...debit, institutionId, hasTransferAccountName: true };
+      const b = { ...credit, institutionId, effectiveDate: "2024-03-02" };
+      expect(verdict({ a, b })).toMatchObject({
+        status: "suggested",
+        evidence: { domestic: true, account_name: true },
+      });
+    }
+  });
+
   test("a seeded floor requires a valid currency exponent", () => {
     expect(() => transferFloorMinor({ code: "GBP", exponent: -1 })).toThrow(MoneyError);
   });
@@ -252,6 +263,34 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
       status: "refused",
       reason: "amount",
     });
+  });
+
+  test("unknown currency or exponent cannot establish an amount match", () => {
+    for (const change of [
+      { currency: "XXX" },
+      { currency: "" },
+      { exponent: -1 },
+      { exponent: 19 },
+    ]) {
+      expect(verdict({ a: { ...debit, ...change }, b: { ...credit, ...change } })).toMatchObject({
+        status: "refused",
+      });
+    }
+  });
+
+  test("I17_loan_interest_once keeps lender interest out of a loan payment", () => {
+    const b = { ...credit, accountKind: "loan" };
+    expect(verdict({ a: { ...debit, mode: "transfer" }, b })).toMatchObject({
+      kind: "loan_payment",
+      status: "auto",
+      feeTxnIds: [],
+    });
+    for (const interest of [{ method: "interest" }, { kind: "loan_interest" }]) {
+      expect(verdict({ a: { ...debit, ...interest }, b })).toMatchObject({
+        status: "refused",
+        reason: "ineligible",
+      });
+    }
   });
 
   test("the floor is absolute, in minor units, with a one-major-unit fallback", () => {
@@ -284,6 +323,24 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
       status: "refused",
       reason: "invalid_fee",
     });
+  });
+
+  test("a fee must be an unpaired Provider charge with the Account exponent", () => {
+    const b = { ...credit, amountMinor: 9950 };
+    for (const change of [
+      { manual: true },
+      { transferId: "paired" },
+      { flowType: "transfer" },
+      { exponent: 0 },
+    ]) {
+      expect(verdict({ a: debit, b, fees: [{ ...fee, ...change }] })).toMatchObject({
+        status: "refused",
+        reason: "invalid_fee",
+      });
+    }
+    expect(
+      verdict({ a: debit, b: { ...b, effectiveDate: "2024-03-01" }, fees: [fee, fee] }),
+    ).toMatchObject({ status: "refused", reason: "window" });
   });
 
   test("fees from either Account can explain the difference together", () => {
@@ -332,6 +389,54 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
 });
 
 describe("[control:P8-SPREAD] I2_transfer_legs_and_derived_spread", () => {
+  test("I2_transfer_legs_and_derived_spread on day seven gives 10150 − 9902 = 248 pence", () => {
+    const effectiveDate = "2026-01-05";
+    const revolut = {
+      a: {
+        ...debit,
+        effectiveDate,
+        amountMinor: -10150,
+        originalAmountMinor: -10150,
+        mode: "transfer",
+      },
+      b: {
+        ...credit,
+        effectiveDate: "2026-01-12",
+        currency: "EUR",
+        originalCurrency: "EUR",
+        amountMinor: 11650,
+        originalAmountMinor: 11650,
+      },
+      fx: { base, rates: new Map([["EUR", { rate: "0.8500000000", rateDate: effectiveDate }]]) },
+    };
+    expect(verdict(revolut)).toEqual({
+      status: "auto",
+      kind: "transfer",
+      score: "0.9000",
+      outflowId: "a",
+      inflowId: "b",
+      evidence: { cross_currency: true, within_fx_tolerance: true, provider_transfer: true },
+      fxRateDate: effectiveDate,
+      fxSpreadMinor: 248,
+      fxSpreadCurrency: "GBP",
+      feeTxnIds: [],
+    });
+    expect(deriveFxSpreadMinor(reverse(revolut))).toBe(248);
+  });
+
+  test("multiple fees reduce the spread once each and never relax the gross tolerance", () => {
+    const charges = [...(conversion.fees ?? []), { ...fee, id: "extra", providerTxnId: "second" }];
+    expect(verdict({ ...conversion, fees: charges })).toMatchObject({
+      feeTxnIds: ["extra", "fee"],
+      fxSpreadMinor: 74,
+    });
+    const b = { ...conversion.b, amountMinor: 12000 };
+    expect(verdict({ ...conversion, b, fees: charges })).toMatchObject({
+      status: "refused",
+      reason: "amount",
+    });
+  });
+
   test("the third-currency fee belongs to a separate Account", () => {
     for (const charge of conversion.fees ?? []) {
       expect([conversion.a.accountId, conversion.b.accountId]).not.toContain(charge.accountId);
