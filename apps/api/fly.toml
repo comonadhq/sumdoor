@@ -9,6 +9,7 @@ primary_region = "lhr"
   PORT = "3502"
   SUMDOOR_API_URL = "https://api.sumdoor.com"
   SUMDOOR_APP_URL = "https://app.sumdoor.com"
+  SUMDOOR_MODEL_FAST = "anthropic/claude-haiku-5.5"
 
 [processes]
   web = "bun apps/api/src/index.ts"

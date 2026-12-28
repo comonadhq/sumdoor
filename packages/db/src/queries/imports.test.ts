@@ -2,8 +2,10 @@ import { expect, test } from "bun:test";
 
 import { importPresets } from "../schema";
 import { openOwnerTestDb } from "../test/owner";
-import { openRoleTestDb } from "../test/roles";
-import { listTransactionPresets } from "./imports";
+import { inRole, openRoleTestDb } from "../test/roles";
+import { createAccount } from "./accounts";
+import { createImportBatch, getImportBatchById, updateImportBatch } from "./import-batches";
+import { listTransactionPresets, storeImportMapping } from "./imports";
 
 test("the query excludes trades and hands the service the unparsed JSON value", async () => {
   const helper = await openOwnerTestDb();
@@ -49,6 +51,62 @@ test("the owner and another User see the same eight global presets", async () =>
         "wise",
       ]);
     }
+  } finally {
+    await helper.close();
+  }
+});
+
+test("[control:B11-STORE] only the owning Space can set a pending CSV mapping and signage", async () => {
+  const helper = await openRoleTestDb();
+  try {
+    const { owner, other } = await helper.seededPersonas();
+    await helper.withRolledBackRole({ role: "authenticated", userId: owner.userId }, async (tx) => {
+      const { account } = await createAccount(tx, owner.spaceId, {
+        name: "CSV target",
+        kind: "checking",
+        classification: "asset",
+        currency: "EUR",
+        manual: false,
+      });
+      const id = crypto.randomUUID();
+      const batch = await createImportBatch(tx, owner.spaceId, {
+        id,
+        accountId: account.id,
+        source: "csv",
+        fileSha256: "a".repeat(64),
+        filePath: `${owner.spaceId}/imports/${id}.csv`,
+        signage: "outflow_negative",
+        mapping: { preset: "previous" },
+      });
+      expect(batch?.status).toBe("pending");
+      const mapping = {
+        date: "Booked",
+        description: "Memo",
+        amount: "Total (EUR)",
+        currency_code: "EUR",
+        header_line: 2,
+        date_format: "ymd",
+        decimal_separator: "point",
+        delimiter: "comma",
+        encoding: "utf-8",
+      };
+      const signage = "outflow_positive";
+      await inRole(tx, { role: "authenticated", userId: other.userId }, async (foreign) => {
+        expect(await storeImportMapping(foreign, owner.spaceId, id, mapping, signage)).toBeNull();
+        expect(await getImportBatchById(foreign, owner.spaceId, id)).toBeNull();
+      });
+      expect(await storeImportMapping(tx, other.spaceId, id, mapping, signage)).toBeNull();
+      expect(await storeImportMapping(tx, owner.spaceId, id, mapping, signage)).toEqual({
+        mapping,
+        signage,
+      });
+      const saved = await getImportBatchById(tx, owner.spaceId, id);
+      expect(saved?.mapping).toEqual(mapping);
+      expect(saved?.signage).toBe(signage);
+      await updateImportBatch(tx, owner.spaceId, id, { status: "running" });
+      expect(await storeImportMapping(tx, owner.spaceId, id, {}, "outflow_negative")).toBeNull();
+      expect((await getImportBatchById(tx, owner.spaceId, id))?.mapping).toEqual(mapping);
+    });
   } finally {
     await helper.close();
   }
