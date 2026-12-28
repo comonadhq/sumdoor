@@ -1,15 +1,19 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
 import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createTRPCClient } from "@trpc/client";
+import { createTRPCClient, getUntypedClient } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { createMountedRoot, createTestDom, DomEvent } from "../../test/dom";
 import { TRPCProvider } from "../../trpc/client";
+import * as contract from "./contract";
 import type { Draft, Preview, Proposal } from "./contract";
 import { ImportFlow } from "./import-flow";
 import { canCheckMapping } from "./mapping";
@@ -17,6 +21,8 @@ import { createPreviewInterval } from "./preview";
 import { ImportError } from "./refusal";
 
 const batch = "10000000-0000-4000-8000-000000000001";
+const draftId = "20000000-0000-4000-8000-000000000002";
+const otherDraftId = "30000000-0000-4000-8000-000000000003";
 
 const mapping = {
   date: "Date",
@@ -28,13 +34,13 @@ const mapping = {
   encoding: "utf-8",
 } satisfies Preview["mapping"];
 
-function renderFlow(
+function flowElement(
   search: string,
   queryClient: QueryClient,
   trpcClient = createTRPCClient<AppRouter>({ links: [] }),
 ) {
-  return renderToStaticMarkup(
-    <NuqsTestingAdapter searchParams={search}>
+  return (
+    <NuqsTestingAdapter searchParams={search} hasMemory>
       <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
         <QueryClientProvider client={queryClient}>
           <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
@@ -42,7 +48,7 @@ function renderFlow(
           </TRPCProvider>
         </QueryClientProvider>
       </NextIntlClientProvider>
-    </NuqsTestingAdapter>,
+    </NuqsTestingAdapter>
   );
 }
 
@@ -87,17 +93,21 @@ function renderPreview(...previews: Partial<Preview>[]) {
     });
     return id;
   });
-  return renderFlow("?batch=" + ids.join(","), queryClient, trpcClient);
+  return renderToStaticMarkup(flowElement("?batch=" + ids.join(","), queryClient, trpcClient));
 }
 
-function renderDraft(proposal: Proposal, step = "targets") {
+function clientWithDraft(proposal: Proposal) {
   const queryClient = new QueryClient();
-  const id = "20000000-0000-4000-8000-000000000002";
-  queryClient.setQueryData<Draft>(["import", "space", id], {
+  queryClient.setQueryData<Draft>(["import", "space", draftId], {
     file: new File([], "statement.csv"),
     proposal,
   });
-  return renderFlow("?step=" + step + "&mapping=" + id, queryClient);
+  return queryClient;
+}
+
+function renderDraft(proposal: Proposal, step = "targets") {
+  const search = "?step=" + step + "&mapping=" + draftId;
+  return renderToStaticMarkup(flowElement(search, clientWithDraft(proposal)));
 }
 
 test("a pending import shows a warning chip", () => {
@@ -120,6 +130,66 @@ test("an incomplete draft stays on Columns when the URL requests Accounts", () =
     expect(html).toContain("Check the columns");
     expect(html).toContain("statement.csv");
     expect(html).not.toContain("Choose the file again");
+  }
+});
+
+test.each([
+  ["", "Drop your statement here"],
+  ["?mapping=" + draftId, "Drop your statement here"],
+  ["?step=mapping&mapping=" + otherDraftId, "other.csv"],
+])("a mapping error disappears after navigation to /import%s", async (search, destination) => {
+  const original = "?step=mapping&mapping=" + draftId;
+  const proposal = {
+    mapping,
+    header: ["Date", "Description", "Amount", "Currency"],
+    source: "caller",
+    currencies: ["EUR"],
+  } satisfies Proposal;
+  const queryClient = clientWithDraft(proposal);
+  queryClient.setQueryData<Draft>(["import", "space", otherDraftId], {
+    file: new File([], "other.csv"),
+    proposal,
+  });
+  const trpcClient = createTRPCClient<AppRouter>({ links: [] });
+  const dom = createTestDom();
+  const container = dom.doc.createElement("div");
+  const root = createMountedRoot(createRoot, container);
+  const encode = spyOn(contract, "encodeFile").mockResolvedValueOnce("Y3N2");
+  const query = spyOn(getUntypedClient(trpcClient), "query").mockRejectedValueOnce({
+    data: { code: "BAD_REQUEST", reason: "invalid_mapping" },
+  });
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
+  const visit = (params: string) =>
+    act(async () => {
+      Reflect.set(
+        globalThis,
+        "location",
+        new URL("/import" + params, "https://app.sumdoor.invalid"),
+      );
+      root.render(flowElement(params, queryClient, trpcClient));
+    });
+  const click = (name: string) =>
+    act(async () => {
+      const button = container.querySelectorAll("button").find((node) => node.textContent === name);
+      if (!button) throw new Error("Missing button: " + name);
+      button.dispatchEvent(new DomEvent("click", { bubbles: true }));
+    });
+  try {
+    await visit(original);
+    await click("Edit columns");
+    await click("Check mapping");
+    await visit(original + "&next=/accounts");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Check your columns");
+    await visit(search);
+    expect(container.textContent).toContain(destination);
+    expect(container.textContent).not.toContain("Check your columns");
+  } finally {
+    await act(async () => root.unmount());
+    if (previousLocation) Object.defineProperty(globalThis, "location", previousLocation);
+    else Reflect.deleteProperty(globalThis, "location");
+    dom.restore();
+    query.mockRestore();
+    encode.mockRestore();
   }
 });
 

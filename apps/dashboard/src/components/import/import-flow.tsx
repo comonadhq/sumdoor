@@ -37,7 +37,7 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
     queryKey: draftKey(spaceId, mapping),
     queryFn: skipToken,
   });
-  const [error, setError] = useState<unknown>(null);
+  const [error, setError] = useState<{ scope: string; cause: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
   const picking = useRef(false);
   const canTarget = Boolean(draft?.proposal.mapping && draft.proposal.currencies?.length);
@@ -49,12 +49,13 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
         ? "mapping"
         : "file";
   const index = steps.indexOf(active);
+  const scope = `${active}:${mapping ?? ""}`;
 
   async function propose(file: File, columns?: Mapping) {
     if (picking.current) return;
     setError(null);
     if (file.size > maxBytes) {
-      setError("file");
+      setError({ scope, cause: "file" });
       return;
     }
     picking.current = true;
@@ -67,7 +68,7 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
         ),
       );
       if (result.state === "empty") {
-        setError("empty_file");
+        setError({ scope, cause: "empty_file" });
         return;
       }
       const id = crypto.randomUUID();
@@ -77,7 +78,7 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
         { history: columns ? "replace" : "push" },
       );
     } catch (cause) {
-      setError(cause);
+      setError({ scope, cause });
     } finally {
       picking.current = false;
       setBusy(false);
@@ -156,7 +157,7 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
           ) : (
             <FileStep busy={busy} pick={(file) => void propose(file)} expired={step !== "file"} />
           )}
-          {error !== null && <ImportError error={error} />}
+          {error?.scope === scope && <ImportError error={error.cause} />}
         </div>
       )}
     </div>
