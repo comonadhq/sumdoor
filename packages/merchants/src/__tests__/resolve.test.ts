@@ -118,6 +118,8 @@ test("[control:B18-REGEX] global rules accept a flat expression and refuse malfo
     );
   expect(match("^blue tit [0-9]{2}$").source).toBe("regex");
   expect(match("^BLUE\\s+TIT").source).toBe("regex");
+  expect(match("^CASH\\$APP$", "CASH$APP").source).toBe("regex");
+  expect(match("^CASH\\$APP$", "CASH APP").resolved).toBe(false);
   for (const pattern of [
     "[",
     "(a+)+$",
