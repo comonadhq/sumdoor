@@ -290,6 +290,26 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       }
     });
 
+    test("cancelling a rejected mapping clears the alert across account selection", async ({
+      page,
+      mintedUser,
+    }) => {
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto("/import");
+      await pick(page, "statement");
+      await button(page, "Edit columns").click();
+      await select(page, "Description", "Date");
+      await button(page, "Check mapping").click();
+      const error = page.getByRole("alert").filter({ hasText: "Check your columns" });
+      await expect(error).toBeVisible();
+      await button(page, "Cancel").click();
+      await expect.soft(error).toHaveCount(0);
+      await button(page, "Choose accounts").click();
+      await button(page, "Back").click();
+      await expect(button(page, "Edit columns")).toBeVisible();
+      await expect(error).toHaveCount(0);
+    });
+
     test("manual matching requires date, decimal and sign choices before rows", async ({
       page,
       mintedUser,

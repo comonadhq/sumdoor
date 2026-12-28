@@ -83,6 +83,10 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
       setBusy(false);
     }
   }
+  function goTo(step: "mapping" | "targets") {
+    setError(null);
+    void navigate({ step });
+  }
   function startOver() {
     setError(null);
     void navigate({ step: "file", mapping: null, batch: null, createdAccount: null, view: null });
@@ -126,7 +130,7 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
           file={draft.file}
           mapping={draft.proposal.mapping}
           currencies={draft.proposal.currencies}
-          back={() => void navigate({ step: "mapping" })}
+          back={() => goTo("mapping")}
           created={async (ids) => {
             await navigate({
               step: "preview",
@@ -146,7 +150,8 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
               draft={draft}
               busy={busy}
               validate={(columns) => void propose(draft.file, columns)}
-              proceed={() => void navigate({ step: "targets" })}
+              cancelEdit={() => setError(null)}
+              proceed={() => goTo("targets")}
             />
           ) : (
             <FileStep busy={busy} pick={(file) => void propose(file)} expired={step !== "file"} />

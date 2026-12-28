@@ -26,10 +26,17 @@ interface MappingProps {
   readonly draft: Draft;
   readonly busy: boolean;
   readonly proceed: () => void;
+  readonly cancelEdit: () => void;
   readonly validate: (mapping: Mapping) => void;
 }
 
-export function MappingStep({ draft: { file, proposal }, busy, validate, proceed }: MappingProps) {
+export function MappingStep({
+  draft: { file, proposal },
+  busy,
+  validate,
+  proceed,
+  cancelEdit,
+}: MappingProps) {
   const t = useTranslations();
   const [editing, edit] = useState(false);
   const { mapping, source, currencies } = proposal;
@@ -44,7 +51,10 @@ export function MappingStep({ draft: { file, proposal }, busy, validate, proceed
           proposal={proposal}
           busy={busy}
           validate={validate}
-          cancel={() => edit(false)}
+          cancel={() => {
+            cancelEdit();
+            edit(false);
+          }}
         />
       ) : (
         <>
