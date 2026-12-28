@@ -439,6 +439,31 @@ describe("affected test selection", () => {
     expect(uncovered).toEqual([]);
   });
 
+  test.each([
+    ["packages/matching/src/dedup.ts", "packages/matching/src/purity.test.ts"],
+    ["packages/matching/goldens/dedup/goldens.json", "packages/matching/src/dedup.test.ts"],
+    ["packages/matching/goldens/dedup/thresholds.json", "packages/matching/src/dedup.test.ts"],
+    ["packages/ledger/goldens/transfers/goldens.json", "packages/ledger/src/transfers.test.ts"],
+    ["packages/ledger/goldens/transfers/thresholds.json", "packages/ledger/src/transfers.test.ts"],
+    ["packages/import/goldens/monzo.rows.json", "packages/ledger/src/transfers.test.ts"],
+    ["packages/import/goldens/monzo.rows.json", "packages/matching/src/dedup.test.ts"],
+    ["packages/import/goldens/amex-uk.rows.json", "packages/ledger/src/transfers.test.ts"],
+    ["packages/import/goldens/amex-uk.rows.json", "packages/matching/src/dedup.test.ts"],
+  ] as const)("[control:P8-CI] a change to %s selects %s", (changed, suite) => {
+    const verdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: [changed],
+      allTestFiles: discoverRunnableTestFiles(ROOT),
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: new Map([
+        ["packages/matching/src/dedup.ts", new Set(["packages/matching/src/dedup.test.ts"])],
+      ]),
+      workspacePackages: discoverWorkspacePackages(ROOT),
+    });
+    expect(verdict.mode).toBe("affected");
+    if (verdict.mode === "affected") expect(verdict.unitFiles).toContain(suite);
+  });
+
   test("selects the purity test of packages/categories for a change to any of its source files", () => {
     const purityTest = "packages/categories/src/purity.test.ts";
     const allTestFiles = discoverRunnableTestFiles(ROOT);

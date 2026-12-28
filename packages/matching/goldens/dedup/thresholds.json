@@ -1,0 +1,12 @@
+{
+  "windowDays": 3,
+  "minDescriptorSimilarity": 0.6,
+  "tier4": {
+    "minPrecision": 0.95,
+    "minRecall": 0.95
+  },
+  "tier5": {
+    "minPrecision": 0.95,
+    "minRecall": 0.95
+  }
+}

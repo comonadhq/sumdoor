@@ -1,0 +1,703 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { z } from "zod";
+
+import { dayGap, pairKey } from "./candidates";
+import { MoneyError } from "./money/errors";
+import {
+  AUTO_LINK_THRESHOLD,
+  classifyTransferKind,
+  deriveFxSpreadMinor,
+  FX_TOLERANCE_PERCENT,
+  planCashWithdrawal,
+  scoreTransferCandidates,
+  TRANSFER_FLOORS_MINOR,
+  TRANSFER_WINDOWS,
+  type TransferFee,
+  transferFloorMinor,
+  type TransferLeg,
+  type TransferPair,
+} from "./transfers";
+
+const debit: TransferLeg = {
+  id: "a",
+  spaceId: "space",
+  accountId: "current",
+  accountKind: "checking",
+  institutionId: "one",
+  currency: "GBP",
+  exponent: 2,
+  amountMinor: -10000,
+  effectiveDate: "2024-02-28",
+  synthetic: false,
+  status: "posted",
+  originalAmountMinor: -10000,
+  originalCurrency: "GBP",
+};
+const credit: TransferLeg = {
+  ...debit,
+  id: "b",
+  accountId: "savings",
+  accountKind: "savings",
+  amountMinor: 10000,
+  originalAmountMinor: 10000,
+};
+const fee: TransferFee = {
+  ...debit,
+  method: "fee",
+  id: "fee",
+  providerTxnId: "provider",
+  amountMinor: -50,
+};
+const base = { code: "GBP", exponent: 2 };
+const rateDate = debit.effectiveDate;
+const conversion: TransferPair = {
+  a: { ...debit, mode: "transfer" },
+  b: {
+    ...credit,
+    currency: "EUR",
+    amountMinor: 12250,
+    originalCurrency: "EUR",
+    originalAmountMinor: 12250,
+    effectiveDate: "2024-03-06",
+  },
+  fx: {
+    base,
+    rates: new Map([
+      ["EUR", { rate: "0.8", rateDate }],
+      ["USD", { rate: "0.75", rateDate }],
+    ]),
+  },
+  fees: [
+    { ...fee, accountId: "usd", currency: "USD", amountMinor: -102, effectiveDate: "2024-03-04" },
+  ],
+};
+
+function reverse({ a, b, ...rest }: TransferPair): TransferPair {
+  return { ...rest, a: b, b: a, fees: rest.fees?.slice().reverse() };
+}
+
+function verdict(pair: TransferPair) {
+  const [result] = scoreTransferCandidates([pair]);
+  if (!result) throw new Error("missing verdict");
+  expect(scoreTransferCandidates([reverse(pair)])).toEqual([result]);
+  return result;
+}
+
+describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
+  test("all seven Kind rules, including the loan and ATM exceptions", () => {
+    const card = { ...credit, accountKind: "credit_card" };
+    const atm = { ...debit, transactionCode: "atm" };
+    expect(classifyTransferKind(debit, card)).toBe("cc_payment");
+    expect(classifyTransferKind(card, credit)).toBe("cash_advance");
+    expect(classifyTransferKind(card, { ...card, id: "c" })).toBe("balance_transfer");
+    for (const accountKind of ["loan", "mortgage"]) {
+      expect(classifyTransferKind(card, { ...credit, accountKind })).toBe("loan_payment");
+    }
+    expect(classifyTransferKind(atm, { ...credit, accountKind: "cash" })).toBe("cash_withdrawal");
+    expect(classifyTransferKind(atm, null)).toBe("standard");
+    expect(classifyTransferKind(debit, credit)).toBe("transfer");
+  });
+
+  test("a credit card ATM debit to cash is a cash advance", () => {
+    const card = { ...debit, accountKind: "credit_card", transactionCode: "atm" };
+    expect(classifyTransferKind(card, { ...credit, accountKind: "cash" })).toBe("cash_advance");
+  });
+
+  test("an ATM debit can have a real cash leg in another currency", () => {
+    const a = { ...debit, method: "card_atm" };
+    const b = { ...conversion.b, accountKind: "cash" };
+    expect(classifyTransferKind(a, b)).toBe("cash_withdrawal");
+    expect(verdict({ ...conversion, a, b })).toMatchObject({
+      kind: "cash_withdrawal",
+      status: "auto",
+      evidence: { amount: "within_fx_tolerance" },
+    });
+  });
+
+  test.each([{ mode: "fee" }, { method: "fee" }, { kind: "refund" }])(
+    "the cash plan ignores ATM rows with %o",
+    (change) => {
+      const atm = { ...debit, transactionCode: "atm", ...change };
+      expect(planCashWithdrawal(atm, [], "cash-id")).toEqual({ action: "none" });
+    },
+  );
+
+  test("the cash plan only considers manual Accounts in the same Space and currency", () => {
+    const atm = { ...debit, method: "card_atm" };
+    const cash = {
+      id: "cash",
+      kind: "cash",
+      spaceId: debit.spaceId,
+      currency: "GBP",
+      manual: true,
+    };
+    const ignored = [
+      { ...cash, spaceId: "other" },
+      { ...cash, manual: false },
+      { ...cash, currency: "EUR" },
+    ];
+    expect(planCashWithdrawal(atm, ignored, "cash-id")).toEqual({
+      action: "unallocated",
+      kind: "standard",
+      flowType: "discretionary_irregular",
+      categoryId: "cash-id",
+    });
+    expect(planCashWithdrawal(atm, [cash], "cash-id")).toEqual({
+      action: "match",
+      accountId: "cash",
+    });
+    expect(planCashWithdrawal(atm, [{ ...cash, id: "travel" }, cash], "cash-id")).toEqual({
+      action: "choose",
+      accountIds: ["cash", "travel"],
+    });
+    expect(() => planCashWithdrawal(atm, [], "")).toThrow("missing system Cash category");
+  });
+
+  test("both legs must be visible, unpaired, real and of opposite signs", () => {
+    expect(verdict({ a: debit, b: credit }).status).toBe("suggested");
+    const changes: Partial<TransferLeg>[] = [
+      { id: debit.id },
+      { accountId: debit.accountId },
+      { spaceId: "other" },
+      { transferId: "paired" },
+      { amountMinor: null },
+      { amountMinor: 0 },
+      { amountMinor: -10000 },
+      { synthetic: true },
+      { held: true },
+      { status: "excluded" },
+      { status: "needs_review" },
+      { supersededById: "posted" },
+      { removedAt: "today" },
+      { mergedIntoId: "canonical" },
+      { method: "fee" },
+      { mode: "fee" },
+    ];
+    for (const change of changes) {
+      expect(verdict({ a: debit, b: { ...credit, ...change } })).toMatchObject({
+        status: "refused",
+        reason: "ineligible",
+      });
+    }
+  });
+
+  test.each(["2024-02-30", "2024-2-29", "2024-03-00", "2024-03-01-extra"])(
+    "dayGap rejects the invalid date %s",
+    (effectiveDate) => {
+      expect(
+        dayGap({ ...debit, effectiveDate }, { ...credit, effectiveDate: "2024-03-01" }),
+      ).toBeNaN();
+    },
+  );
+
+  test("a Transfer cannot use a date that rolls into the next month", () => {
+    const a = { ...debit, effectiveDate: "2024-02-30" };
+    const b = { ...credit, effectiveDate: "2024-03-01" };
+    expect(verdict({ a, b })).toMatchObject({ status: "refused", reason: "window" });
+  });
+
+  test("inclusive day limits span leap day and missing Institution IDs do not prove equality", () => {
+    for (const [institutionId, international, last, outside] of [
+      ["one", false, "2024-02-29", "2024-03-01"],
+      ["two", false, "2024-03-02", "2024-03-03"],
+      [null, false, "2024-03-02", "2024-03-03"],
+      ["one", true, "2024-03-06", "2024-03-07"],
+    ] as const) {
+      const a = { ...debit, institutionId: institutionId ? "one" : null };
+      const b = { ...credit, institutionId };
+      expect(verdict({ a, b: { ...b, effectiveDate: last }, international }).status).toBe(
+        "suggested",
+      );
+      expect(verdict({ a, b: { ...b, effectiveDate: outside }, international })).toMatchObject({
+        reason: "window",
+      });
+    }
+    expect(verdict(conversion).status).toBe("auto");
+    expect(
+      verdict({ ...conversion, b: { ...conversion.b, effectiveDate: "2024-03-07" } }),
+    ).toMatchObject({ reason: "window" });
+  });
+
+  test("a seeded floor requires a valid currency exponent", () => {
+    expect(() => transferFloorMinor({ code: "GBP", exponent: -1 })).toThrow(MoneyError);
+  });
+
+  test("amounts in the same currency must use the same exponent", () => {
+    expect(verdict({ a: debit, b: { ...credit, exponent: 3 } })).toMatchObject({
+      status: "refused",
+      reason: "amount",
+    });
+  });
+
+  test("the floor is absolute, in minor units, with a one-major-unit fallback", () => {
+    expect(transferFloorMinor({ code: "KWD", exponent: 3 })).toBe(1000n);
+    expect(transferFloorMinor({ code: "VND", exponent: 0 })).toBe(1n);
+    const a = { ...debit, currency: "JPY", exponent: 0 };
+    const b = { ...credit, currency: "JPY", exponent: 0 };
+    for (const sign of [-1, 1]) {
+      expect(verdict({ a, b: { ...b, amountMinor: 10000 + sign * 100 } }).status).toBe("suggested");
+      expect(verdict({ a, b: { ...b, amountMinor: 10000 + sign * 101 } })).toMatchObject({
+        reason: "amount",
+      });
+    }
+  });
+
+  test.each([
+    [
+      "equal amounts and an unrelated USD fee",
+      10000,
+      { ...fee, currency: "USD", accountId: "usd" },
+    ],
+    ["equal amounts and a GBP fee", 10000, fee],
+    ["a floor match and an unrelated GBP fee", 9999, { ...fee, accountId: "other" }],
+    ["a floor match and an incorrect fee amount", 9999, fee],
+    ["a fee in a different currency", 9950, { ...fee, currency: "USD" }],
+    ["a fee on a third Account", 9950, { ...fee, accountId: "other" }],
+    ["a blank Provider reference", 9950, { ...fee, providerTxnId: "   " }],
+  ] as const)("refuses %s", (_, amountMinor, charge) => {
+    expect(verdict({ a: debit, b: { ...credit, amountMinor }, fees: [charge] })).toMatchObject({
+      status: "refused",
+      reason: "invalid_fee",
+    });
+  });
+
+  test("fees from either Account can explain the difference together", () => {
+    const second = { ...fee, accountId: credit.accountId, id: "second", providerTxnId: "other" };
+    expect(
+      verdict({ a: debit, b: { ...credit, amountMinor: 9900 }, fees: [second, fee] }),
+    ).toMatchObject({
+      feeTxnIds: ["fee", "second"],
+      evidence: { amount: "linked_fees" },
+    });
+  });
+
+  test("the linked SEPA and SWIFT debits explain the entire difference", () => {
+    for (const [currency, charge] of [
+      ["EUR", 50],
+      ["USD", 2500],
+    ] as const) {
+      const pair = {
+        a: { ...debit, currency },
+        b: { ...credit, currency, amountMinor: 10000 - charge },
+        fees: [{ ...fee, currency, amountMinor: -charge }],
+      };
+      expect(verdict(pair)).toMatchObject({
+        feeTxnIds: ["fee"],
+        evidence: { amount: "linked_fees" },
+      });
+    }
+    const bankFee = { ...fee, method: null, mode: "fee", amountMinor: -2500 };
+    expect(
+      verdict({ a: debit, b: { ...credit, amountMinor: 7500 }, fees: [bankFee] }),
+    ).toMatchObject({
+      evidence: { amount: "linked_fees" },
+    });
+    for (const fees of [
+      [fee, fee],
+      [{ ...bankFee, mode: "normal" }],
+      [{ ...fee, synthetic: true }],
+      [{ ...fee, id: "a" }],
+      [{ ...fee, providerTxnId: null }],
+      [{ ...fee, spaceId: "other" }],
+      [{ ...fee, amountMinor: null }],
+    ]) {
+      expect(verdict({ a: debit, b: credit, fees })).toMatchObject({ reason: "invalid_fee" });
+    }
+  });
+});
+
+describe("[control:P8-SPREAD] I2_transfer_legs_and_derived_spread", () => {
+  test("the third-currency fee belongs to a separate Account", () => {
+    for (const charge of conversion.fees ?? []) {
+      expect([conversion.a.accountId, conversion.b.accountId]).not.toContain(charge.accountId);
+    }
+  });
+
+  test("at one date, 10000 minus 9800 minus 76 (76.5 ties to even) is 124", () => {
+    expect(deriveFxSpreadMinor(reverse(conversion))).toBe(124);
+    expect(verdict(conversion)).toMatchObject({
+      fxSpreadMinor: 124,
+      fxRateDate: rateDate,
+      fxSpreadCurrency: "GBP",
+      feeTxnIds: ["fee"],
+    });
+    const fx = {
+      base: { code: "CAD", exponent: 2 },
+      rates: new Map([
+        ["GBP", { rate: "1.5", rateDate }],
+        ["EUR", { rate: "1.2", rateDate }],
+        ["USD", { rate: "1", rateDate }],
+      ]),
+    };
+    expect(deriveFxSpreadMinor({ ...conversion, fx })).toBe(198);
+  });
+
+  test.each([
+    { originalAmountMinor: NaN },
+    { originalAmountMinor: 0 },
+    { originalAmountMinor: 10.5 },
+    { originalAmountMinor: Number.MAX_SAFE_INTEGER + 1 },
+    { originalCurrency: "   " },
+    { originalCurrency: "XXX" },
+    { originalCurrency: "gbp" },
+  ])("an invalid original on either leg leaves no spread %o", (change) => {
+    for (const leg of ["a", "b"] as const) {
+      const pair = { ...conversion, [leg]: { ...conversion[leg], ...change } };
+      expect(deriveFxSpreadMinor(pair)).toBeNull();
+      expect(verdict(pair)).toMatchObject({ status: "auto", fxSpreadMinor: null });
+    }
+  });
+
+  test("missing leg, original, fee rate or outflow rate never produces a cost", () => {
+    const missing = [
+      { ...conversion, a: { ...conversion.a, amountMinor: null } },
+      { ...conversion, b: { ...conversion.b, originalCurrency: null } },
+      { ...conversion, a: { ...conversion.a, originalAmountMinor: null } },
+      { ...conversion, fx: { base, rates: new Map([["EUR", { rate: "0.8", rateDate }]]) } },
+      {
+        ...conversion,
+        fx: {
+          base,
+          rates: new Map([["EUR", { rate: "0.8", rateDate: conversion.b.effectiveDate }]]),
+        },
+      },
+    ];
+    for (const pair of missing) expect(deriveFxSpreadMinor(pair)).toBeNull();
+    expect(verdict({ ...conversion, fx: undefined })).toMatchObject({
+      status: "refused",
+      reason: "missing_rate",
+    });
+    expect(
+      verdict({ ...conversion, b: { ...conversion.b, originalCurrency: null } }),
+    ).toMatchObject({
+      status: "auto",
+      fxSpreadMinor: null,
+      fxSpreadCurrency: null,
+    });
+  });
+
+  test.each([
+    { removedAt: "today" },
+    { mergedIntoId: "canonical" },
+    { supersededById: "replacement" },
+    { status: "needs_review" },
+    { status: "excluded" },
+    { held: true },
+    { amountMinor: -10000.5 },
+    { amountMinor: -Infinity },
+  ] as const)("spread ignores hidden or invalid legs %o", (change) => {
+    expect(deriveFxSpreadMinor({ ...conversion, a: { ...conversion.a, ...change } })).toBeNull();
+    const incoming =
+      change.amountMinor === undefined ? change : { amountMinor: -change.amountMinor };
+    expect(deriveFxSpreadMinor({ ...conversion, b: { ...conversion.b, ...incoming } })).toBeNull();
+  });
+
+  test("a confirmed synthetic mirror still has a spread", () => {
+    const a = { ...conversion.a, transferId: "link" };
+    const b = { ...conversion.b, transferId: "link", synthetic: true };
+    expect(deriveFxSpreadMinor({ ...conversion, a, b })).toBe(124);
+  });
+
+  test("an overflow in one conversion leaves the rest of the batch intact", () => {
+    const overflow = {
+      a: { ...debit, id: "c", currency: "USD", amountMinor: -Number.MAX_SAFE_INTEGER },
+      b: { ...credit, id: "d" },
+      fx: { base, rates: new Map([["USD", { rate: "1.1", rateDate }]]) },
+    };
+    expect(scoreTransferCandidates([overflow, conversion])).toMatchObject([
+      { status: "auto", fxSpreadMinor: 124 },
+      { status: "refused", aId: "c", bId: "d" },
+    ]);
+    expect(deriveFxSpreadMinor(overflow)).toBeNull();
+  });
+
+  test("fees cannot push the spread outside the safe integer range", () => {
+    const fees = [
+      { ...fee, amountMinor: -Number.MAX_SAFE_INTEGER },
+      { ...fee, id: "second", amountMinor: -250 },
+    ];
+    const pair = { ...conversion, fees };
+    expect(deriveFxSpreadMinor(pair)).toBeNull();
+    expect(verdict(pair)).toMatchObject({ status: "auto", fxSpreadMinor: null });
+  });
+
+  test("the larger of 3% and the base floor applies without rounding the ratio", () => {
+    for (const [out, within, beyond] of [
+      [10000, 9700, 9699],
+      [1500, 1400, 1399],
+      [10001, 10301, 10302],
+    ] as const) {
+      const pair = {
+        a: { ...conversion.a, amountMinor: -out },
+        b: { ...conversion.b, amountMinor: within },
+        fx: { base, rates: new Map([["EUR", { rate: "1", rateDate }]]) },
+      };
+      expect(verdict(pair).status).toBe("auto");
+      expect(verdict({ ...pair, b: { ...pair.b, amountMinor: beyond } })).toMatchObject({
+        reason: "amount",
+      });
+    }
+  });
+});
+
+describe("[control:P8-UNIQUE] bidirectional selection", () => {
+  const a = { ...debit, mode: "transfer" };
+  const b = credit;
+  test("name alone stays open, 0.89 stays open, 0.90 can link", () => {
+    expect(verdict({ a: { ...debit, hasTransferAccountName: true }, b })).toMatchObject({
+      score: 0.81,
+      status: "suggested",
+    });
+    expect(verdict({ a, b: { ...b, amountMinor: 9999 } })).toMatchObject({
+      score: 0.89,
+      status: "suggested",
+      reason: "below_threshold",
+    });
+    expect(verdict({ a, b })).toMatchObject({ score: 0.9, status: "auto" });
+    for (const ownIdentifierMatch of ["iban", "last_four", "sort_code"] as const) {
+      expect(verdict({ a: { ...debit, ownIdentifierMatch }, b })).toMatchObject({
+        score: 0.9,
+        status: "auto",
+      });
+    }
+  });
+
+  test("a name cannot break a tie at the automatic link threshold", () => {
+    const named = { ...b, id: "c", hasTransferAccountName: true };
+    expect(
+      scoreTransferCandidates([
+        { a, b },
+        { a, b: named },
+      ]),
+    ).toMatchObject([
+      { score: 0.9, status: "suggested", reason: "ambiguous" },
+      { score: 0.9, status: "suggested", reason: "ambiguous" },
+    ]);
+  });
+
+  test("a name cannot lift a floor match to the automatic link threshold", () => {
+    expect(
+      verdict({ a, b: { ...b, amountMinor: 9999, hasTransferAccountName: true } }),
+    ).toMatchObject({
+      score: 0.89,
+      status: "suggested",
+      reason: "below_threshold",
+    });
+  });
+
+  test("conflicting snapshots of the same pair cannot pick a winner by input order", () => {
+    const pairs = [
+      { a, b },
+      { a: debit, b },
+    ];
+    expect(scoreTransferCandidates(pairs)).toEqual(
+      scoreTransferCandidates(pairs.slice().reverse()),
+    );
+    expect(scoreTransferCandidates(pairs)).toMatchObject([
+      { status: "refused", reason: "conflicting_pair" },
+    ]);
+  });
+
+  test("a tie on either leg blocks both, a lower score loses, and a refusal survives reversal", () => {
+    const c = { ...b, id: "c" };
+    const d = { ...a, id: "d" };
+    for (const competitor of [
+      { a, b: c },
+      { a: d, b },
+    ]) {
+      const pairs = [{ a, b }, competitor];
+      const results = scoreTransferCandidates(pairs);
+      expect(results).toMatchObject([
+        { status: "suggested", reason: "ambiguous" },
+        { status: "suggested", reason: "ambiguous" },
+      ]);
+      expect(scoreTransferCandidates(pairs.slice().reverse().map(reverse))).toEqual(results);
+    }
+    const pairs = [
+      { a, b },
+      { a, b: { ...c, amountMinor: 9999 } },
+    ];
+    expect(scoreTransferCandidates(pairs).map((r) => r.status)).toEqual(["auto", "suggested"]);
+    expect(
+      scoreTransferCandidates([
+        { a, b },
+        { a: b, b: a },
+      ]),
+    ).toEqual([verdict({ a, b })]);
+    const rejected = new Set([pairKey(b.id, a.id)]);
+    expect(scoreTransferCandidates([{ a: b, b: a }], rejected)).toEqual([
+      { status: "refused", reason: "rejected", aId: "a", bId: "b" },
+    ]);
+  });
+});
+
+function golden(name: string): unknown {
+  return JSON.parse(readFileSync(join(import.meta.dir, "../goldens/transfers", name), "utf8"));
+}
+const bank = z.enum([
+  "monzo",
+  "barclays",
+  "amex-uk",
+  "chase",
+  "n26",
+  "starling",
+  "wise",
+  "revolut",
+]);
+const sourceRows = z.array(
+  z.object({ line: z.int(), amountMinor: z.int(), currency: z.string(), bookedDate: z.iso.date() }),
+);
+function history(source: z.infer<typeof bank>) {
+  const file = join(import.meta.dir, "../../import/goldens", source + ".rows.json");
+  return sourceRows.parse(JSON.parse(readFileSync(file, "utf8")));
+}
+const histories = new Map(bank.options.map((source) => [source, history(source)]));
+const override = z.strictObject({
+  amountMinor: z.int().optional(),
+  currency: z.string().optional(),
+  effectiveDate: z.iso.date().optional(),
+  accountKind: z.string().optional(),
+  mode: z.string().optional(),
+  method: z.string().optional(),
+  transactionCode: z.string().optional(),
+  pfc: z.string().optional(),
+  hasTransferAccountName: z.boolean().optional(),
+  ownIdentifierMatch: z.enum(["sort_code", "iban", "last_four"]).optional(),
+  kind: z.string().optional(),
+});
+const example = z.strictObject({
+  name: z.string(),
+  bank,
+  line: z.int(),
+  outflow: override,
+  inflow: override,
+  rate: z.string().optional(),
+  feeMinor: z.int().optional(),
+  international: z.boolean().optional(),
+  tie: z.enum(["inflow", "outflow"]).optional(),
+  rejected: z.boolean().optional(),
+  expected: z.enum(["auto", "suggested", "refused"]),
+  kind: z
+    .enum([
+      "transfer",
+      "cc_payment",
+      "cash_advance",
+      "balance_transfer",
+      "loan_payment",
+      "cash_withdrawal",
+    ])
+    .nullable(),
+  spreadMinor: z.int().optional(),
+});
+const corpus = z
+  .strictObject({ monzoSavingsLines: z.array(z.int()), cases: z.array(example) })
+  .parse(golden("goldens.json"));
+
+function scoreExample(c: z.infer<typeof example>) {
+  const source = histories.get(c.bank)?.find((row) => row.line === c.line);
+  if (!source) throw new Error(c.name);
+  function leg(
+    template: TransferLeg,
+    changes: z.infer<typeof override>,
+    amount: number,
+    date: string,
+    code: string,
+  ) {
+    const currency = changes.currency ?? code;
+    const amountMinor = changes.amountMinor ?? amount;
+    return {
+      ...template,
+      effectiveDate: date,
+      ...changes,
+      amountMinor,
+      currency,
+      originalAmountMinor: amountMinor,
+      originalCurrency: currency,
+      exponent: currency === "JPY" ? 0 : 2,
+    };
+  }
+  const amount = Math.abs(source.amountMinor);
+  const a = leg(debit, c.outflow, -amount, source.bookedDate, source.currency);
+  const b = leg(credit, c.inflow, amount, source.bookedDate, source.currency);
+  const fx = c.rate
+    ? {
+        base: { code: a.currency, exponent: a.exponent },
+        rates: new Map([[b.currency, { rate: c.rate, rateDate: a.effectiveDate }]]),
+      }
+    : undefined;
+  const fees = c.feeMinor
+    ? [{ ...fee, currency: a.currency, amountMinor: -c.feeMinor, effectiveDate: a.effectiveDate }]
+    : [];
+  const pairs: TransferPair[] = [{ a, b, fx, fees, international: c.international }];
+  if (c.tie === "inflow") pairs.push({ a, b: { ...b, id: "c" } });
+  if (c.tie === "outflow") pairs.push({ a: { ...a, id: "c" }, b });
+  const memory = new Set(c.rejected ? [pairKey(b.id, a.id)] : []);
+  const proposals = scoreTransferCandidates(pairs, memory);
+  expect(scoreTransferCandidates(pairs.slice().reverse().map(reverse), memory)).toEqual(proposals);
+  expect(proposals).toHaveLength(pairs.length);
+  for (const proposal of proposals) {
+    expect(proposal.status === "refused" ? null : proposal.kind).toBe(c.kind);
+    if (proposal.status !== "refused") expect(proposal.fxSpreadMinor).toBe(c.spreadMinor ?? null);
+  }
+  return proposals.map((proposal) => ({
+    name: c.name,
+    expected: c.expected,
+    actual: proposal.status,
+  }));
+}
+
+test("[control:P8-GOLDENS] precision and recall count only unique auto links as positive", () => {
+  const thresholds = z
+    .strictObject({
+      windows: z.record(z.string(), z.int()),
+      floorsMinor: z.record(z.string(), z.int()),
+      fxTolerancePercent: z.int(),
+      autoLink: z.number(),
+      minPrecision: z.number().positive().max(1),
+      minRecall: z.number().positive().max(1),
+    })
+    .parse(golden("thresholds.json"));
+  expect(thresholds.windows).toEqual(TRANSFER_WINDOWS);
+  expect(thresholds.floorsMinor).toEqual(TRANSFER_FLOORS_MINOR);
+  expect(FX_TOLERANCE_PERCENT).toBe(thresholds.fxTolerancePercent);
+  expect(AUTO_LINK_THRESHOLD).toBe(thresholds.autoLink);
+  const results = corpus.cases.flatMap(scoreExample);
+  const linked = results.filter((r) => r.actual === "auto");
+  const correct = linked.filter((r) => r.expected === "auto").length;
+  expect(correct / linked.length).toBeGreaterThanOrEqual(thresholds.minPrecision);
+  expect(correct / results.filter((r) => r.expected === "auto").length).toBeGreaterThanOrEqual(
+    thresholds.minRecall,
+  );
+  expect(results.filter((r) => r.actual !== r.expected)).toEqual([]);
+});
+
+test("T10 Monzo savings labels pair with a generated opposite leg in both directions", () => {
+  const moves = new Set(corpus.monzoSavingsLines);
+  const rows = histories.get("monzo")?.filter((row) => moves.has(row.line)) ?? [];
+  expect(rows.length).toBe(812);
+  const pairs = rows.map((row) => ({
+    a: {
+      ...debit,
+      id: "current-" + row.line,
+      effectiveDate: row.bookedDate,
+      currency: row.currency,
+      amountMinor: row.amountMinor,
+      method: "transfer",
+    },
+    b: {
+      ...credit,
+      id: "savings-" + row.line,
+      effectiveDate: row.bookedDate,
+      currency: row.currency,
+      amountMinor: -row.amountMinor,
+    },
+  }));
+  const results = scoreTransferCandidates(pairs);
+  expect(scoreTransferCandidates(pairs.slice().reverse().map(reverse))).toEqual(results);
+  expect(results.filter((r) => r.status === "auto" && r.kind === "transfer")).toHaveLength(
+    rows.length,
+  );
+});

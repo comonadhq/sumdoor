@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B11/S3 CSV import pipeline (#336)",
-  "base": "e60858673e1e7dc047b3a33705da0c2c2e6429e2",
+  "base": "e252f8fd487baee372e52b3c9fb79f1bc464ac25",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -289,6 +289,16 @@
       "modelRefs": ["TargetScope"]
     },
     {
+      "path": "packages/import/src/parser.test.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "packages/import/src/parser.ts",
+      "obligation": "B11-TARGET",
+      "modelRefs": ["TargetScope"]
+    },
+    {
       "path": "packages/jobs/src/ids.ts",
       "obligation": "B11-ORDER",
       "modelRefs": ["OrderedReads"]
@@ -307,6 +317,11 @@
       "path": "packages/permissions/src/portal-only.ts",
       "obligation": "B11-TARGET",
       "modelRefs": ["TargetScope"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B11-ORDER",
+      "modelRefs": ["OrderedReads"]
     },
     {
       "path": "packages/supabase/supabase/migrations/20261228142000_import_started_at.sql",
