@@ -55,6 +55,8 @@
         "B11-CRASH",
         "B11-LOAD",
         "B11-BALANCE",
+        "B11-REFRESH",
+        "B11-REFRESH-EMPTY",
         "B11-HISTORY",
         "B11-SIGN"
       ]
@@ -64,6 +66,7 @@
       "controls": [
         "B11-ONCE",
         "B11-COLLISION",
+        "B11-REFRESH-RACE",
         "B11-LOCK"
       ]
     }

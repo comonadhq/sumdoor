@@ -6,7 +6,13 @@ import {
   type ImportBatchRow,
   updateImportBatch,
 } from "@sumdoor/db/queries/import-batches";
-import { failImport, importCurrencies, lockImport, startImport } from "@sumdoor/db/queries/imports";
+import {
+  csvBatch,
+  failImport,
+  importCurrencies,
+  lockImport,
+  startImport,
+} from "@sumdoor/db/queries/imports";
 import {
   insertTransactions,
   type NewTransaction,
@@ -19,6 +25,7 @@ import { fingerprint } from "@sumdoor/ledger/fingerprint";
 
 import { today } from "../../../api/today";
 import { timeZone } from "../../access/read-contracts";
+import { ActivityConsumerFailureError } from "../../emission";
 import type { ExplicitJobContext, RecordEvents } from "../../jobs/context";
 import { snapshotBaseOfRows } from "../fx";
 import {
@@ -105,6 +112,30 @@ async function insertChunk(db: Db, batch: ImportBatchRow, rows: readonly ImportR
   return insertTransactions(db, spaceId, values);
 }
 
+async function balanceSnapshot(db: Db, spaceId: string, utcDate = today("Etc/UTC")) {
+  const date = snapshotDate(today(await timeZone(db, spaceId)), utcDate);
+  return { spaceId, date };
+}
+
+async function refreshBalances(
+  id: string,
+  ctx: ExplicitJobContext,
+  snapshot: TaskPayload<"ledger.snapshot_balances">,
+) {
+  await ctx.triggerTask("ledger.snapshot_balances", snapshot, {
+    idempotencyKey: snapshotKey(snapshot.spaceId, id),
+  });
+}
+
+async function refreshCompleted(batch: ImportBatchRow, ctx: ExplicitJobContext) {
+  const snapshot = await ctx.withTransaction(async (db) => {
+    const committed = batch.status === "completed" ? batch : await csvBatch(db, batch.id);
+    if (committed?.status !== "completed" || committed.rowCount === 0) return;
+    return balanceSnapshot(db, committed.spaceId);
+  });
+  if (snapshot) await refreshBalances(batch.id, ctx, snapshot);
+}
+
 async function load(
   db: Db,
   record: RecordEvents,
@@ -175,26 +206,32 @@ async function load(
       payload: { importBatchId, accountId, rowCount, overlapMerged: 0, postedIds },
     },
   ]);
-  const date = snapshotDate(today(await timeZone(db, spaceId)), loadDate);
+  const snapshot = rowCount > 0 ? await balanceSnapshot(db, spaceId, loadDate) : null;
   signal.throwIfAborted();
   return {
     counts: { imported: rowCount, skipped, invalid: invalidRows.length },
-    snapshot: { spaceId, date },
+    snapshot,
   };
 }
 
-async function importFile(id: string, ctx: ExplicitJobContext) {
-  const bytes = await bufferFile(id, ctx);
-  return ctx.withTransaction(async (db, record) => {
-    try {
-      const batch = await lockImport(db, id);
-      if (!batch) throw new Error("Missing import");
-      if (batch.status === "completed") return null;
-      return await load(db, record, batch, bytes, ctx.signal);
-    } finally {
-      bytes.fill(0);
-    }
-  });
+async function importFile(batch: ImportBatchRow, ctx: ExplicitJobContext) {
+  if (batch.status === "completed") return null;
+  const bytes = await bufferFile(batch.id, ctx);
+  try {
+    return await ctx.withTransaction(async (db, record) => {
+      try {
+        const locked = await lockImport(db, batch.id);
+        if (!locked) throw new Error("Missing import");
+        if (locked.status === "completed") return null;
+        return await load(db, record, locked, bytes, ctx.signal);
+      } finally {
+        bytes.fill(0);
+      }
+    });
+  } catch (error) {
+    if (error instanceof ActivityConsumerFailureError) await refreshCompleted(batch, ctx);
+    throw error;
+  }
 }
 
 export async function run(payload: Payload, ctx: ExplicitJobContext) {
@@ -206,13 +243,13 @@ export async function run(payload: Payload, ctx: ExplicitJobContext) {
       return row;
     });
     if (!batch || batch.status === "failed") throw new Error("Import unavailable");
-    if (batch.status === "completed") return noChanges;
-    const result = await importFile(importBatchId, ctx);
-    if (!result) return noChanges;
+    const result = await importFile(batch, ctx);
+    if (!result) {
+      await refreshCompleted(batch, ctx);
+      return noChanges;
+    }
     const { counts, snapshot } = result;
-    await ctx.triggerTask("ledger.snapshot_balances", snapshot, {
-      idempotencyKey: snapshotKey(snapshot.spaceId, importBatchId),
-    });
+    if (snapshot) await refreshBalances(importBatchId, ctx, snapshot);
     ctx.log.info({ event: "ledger.import_csv.completed", ids: { importBatchId, ...counts } });
     return counts;
   } catch {

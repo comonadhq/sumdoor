@@ -1,17 +1,22 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 
 import { createDatabase } from "@sumdoor/db";
+import { moveAccountHistoryEarlier } from "@sumdoor/db/queries/accounts";
 import { createImportBatch } from "@sumdoor/db/queries/import-batches";
 import * as writes from "@sumdoor/db/queries/transactions";
+import { saveValuation } from "@sumdoor/db/queries/valuations";
 import { parseImport, readCsv, replayCsv } from "@sumdoor/import";
+import { snapshotKey } from "@sumdoor/ledger/balances";
 import { sql } from "drizzle-orm";
 
-import { loginAs, openDatabase } from "../../../__tests__/harness";
+import { loginAs, openDatabase, withPinnedDay } from "../../../__tests__/harness";
 import {
+  createInlineExplicitContext,
   type ExplicitJobContext,
   ExplicitTransactionCallApiError,
   type InternalApiCaller,
 } from "../../jobs/context";
+import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import {
   FILE_BYTES,
   fileHash,
@@ -202,6 +207,112 @@ test("[control:B11-ONCE] overlapping attempts and delayed callbacks respect term
     expect(
       await db`select id from activities where space_id=${account.spaceId} and type in ('import_completed','transactions_posted')`,
     ).toHaveLength(2);
+  });
+});
+
+test.each(["ledger.enrich", "ledger.snapshot_balances", "both"])(
+  "[control:B11-REFRESH] recover balances after a post-commit failure of %s",
+  async (failure) => {
+    const date = "2026-01-03";
+    await withPinnedDay(date, () =>
+      stores.withCommittedSpace("EUR", "EUR", async (account) => {
+        const { spaceId, accountId, currency } = account;
+        await moveAccountHistoryEarlier(stores.owner, spaceId, accountId, "2026-01-01");
+        await saveValuation(stores.owner, {
+          spaceId,
+          accountId,
+          currency,
+          date: "2026-01-01",
+          kind: "opening_anchor",
+          valueMinor: 1000,
+          note: null,
+        });
+        const payload = await pending(account);
+        const { importBatchId } = payload;
+        const deps = {
+          ...context(ranges(csv)),
+          database: api,
+          triggerTask: jobDispatcherOf(api).dispatchNow,
+        };
+        const children = spyOn(deps, "triggerChildrenAndWait");
+        const snapshots = spyOn(deps, "triggerTask");
+        if (failure !== "ledger.snapshot_balances")
+          children.mockRejectedValueOnce(new Error("Enrichment unavailable"));
+        if (failure !== "ledger.enrich")
+          snapshots.mockRejectedValueOnce(new Error("Snapshot unavailable"));
+
+        await expect(run(payload, createInlineExplicitContext(deps))).rejects.toThrow(
+          "CSV import failed",
+        );
+        expect(children.mock.calls[0]?.[0][0]?.id).toBe("ledger.enrich");
+        expect(await state(importBatchId)).toMatchObject({
+          status: "completed",
+          row_count: 1,
+          rows: 1,
+        });
+        const version = () => db`select xmin::text from import_batches where id=${importBatchId}`;
+        const committed = await version();
+        const balances = () => db`select current_minor::int, balance_minor::int from accounts a
+          join account_balances_daily d on d.account_id=a.id
+          where a.id=${accountId} and d.date=${date}`;
+        const refreshed = [{ current_minor: 873, balance_minor: 873 }];
+        const beforeReplay = await balances();
+        const firstCalls = snapshots.mock.calls.length;
+        expect(await run(payload, createInlineExplicitContext(deps))).toEqual({
+          imported: 0,
+          skipped: 0,
+          invalid: 0,
+        });
+        expect(await version()).toEqual(committed);
+        expect(await state(importBatchId)).toMatchObject({
+          status: "completed",
+          row_count: 1,
+          rows: 1,
+        });
+        expect([
+          ...(await db`select type from activities where space_id=${spaceId}
+          and type in ('import_completed','transactions_posted') order by type::text`),
+        ]).toEqual([{ type: "import_completed" }, { type: "transactions_posted" }]);
+        expect([firstCalls, snapshots.mock.calls.length]).toEqual([1, 2]);
+        expect([...beforeReplay]).toEqual(failure === "ledger.enrich" ? refreshed : []);
+        const dispatch: Parameters<typeof deps.triggerTask> = [
+          "ledger.snapshot_balances",
+          { spaceId, date },
+          { idempotencyKey: snapshotKey(spaceId, importBatchId) },
+        ];
+        expect(snapshots.mock.calls).toEqual([dispatch, dispatch]);
+        expect([...(await balances())]).toEqual(refreshed);
+      }),
+    );
+  },
+);
+
+test("[control:B11-REFRESH-RACE] an attempt that loses the load race refreshes the completed batch", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (account) => {
+    const payload = await pending(account);
+    const winner = context(ranges(csv));
+    const first = spyOn(winner, "triggerTask");
+    const other = context(async (procedure, input) => {
+      await run(payload, winner);
+      return ranges(csv)(procedure, input);
+    });
+    const retry = spyOn(other, "triggerTask");
+    expect(await run(payload, other)).toEqual({ imported: 0, skipped: 0, invalid: 0 });
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(retry.mock.calls).toEqual(first.mock.calls);
+  });
+});
+
+test("[control:B11-REFRESH-EMPTY] a completed import with no posted rows needs no refresh", async () => {
+  const bytes = Buffer.from(header + "invalid,Memo,,x,EUR,,,\n");
+  await stores.withCommittedSpace("EUR", "EUR", async (account) => {
+    const payload = await pending(account, bytes);
+    const ctx = context(ranges(bytes));
+    const snapshots = spyOn(ctx, "triggerTask");
+    expect(await run(payload, ctx)).toEqual({ imported: 0, skipped: 0, invalid: 1 });
+    expect(await run(payload, ctx)).toEqual({ imported: 0, skipped: 0, invalid: 0 });
+    expect(snapshots).not.toHaveBeenCalled();
   });
 });
 
