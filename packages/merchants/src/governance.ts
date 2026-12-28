@@ -21,12 +21,20 @@ export const REJECTIONS_THRESHOLD = 3;
 export const DEDUP_TRGM_MIN = 0.6;
 export const LOGO_BASE64_MAX = 4 * Math.ceil(LOGO_UPLOAD_MAX_BYTES / 3);
 
+export function validMerchantText(value: string) {
+  return !value.includes("\0") && !/\p{Cs}/u.test(value);
+}
+
+export function validDisplayName(value: string) {
+  return !/[\p{Cc}\p{Cs}]/u.test(value) && /[^\s\p{Cc}\p{Cf}\p{Cs}]/u.test(value);
+}
+
 export function validProposedName(value: string) {
   return (
-    value.trim().length > 0 &&
+    validDisplayName(value) &&
     Array.from(value).length <= 80 &&
     value === value.normalize("NFC") &&
-    !/[\p{Cc}\p{Bidi_Control}:/\\@?#%]|[\p{L}\p{N}]\.[\p{L}\p{N}]/u.test(value)
+    !/[\p{Bidi_Control}:/\\@?#%]|[\p{L}\p{N}]\.[\p{L}\p{N}]/u.test(value)
   );
 }
 

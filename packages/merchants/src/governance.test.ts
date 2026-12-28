@@ -4,9 +4,14 @@ import { registrableDomain, validProposedName } from "./governance";
 
 test("[control:B18-PLAIN] only plain NFC Merchant names of 1 to 80 characters reach review", () => {
   expect(validProposedName("Café & Co")).toBe(true);
+  expect(validProposedName("Orchard 🍎")).toBe(true);
   expect(validProposedName("é".repeat(80))).toBe(true);
   for (const name of [
     " ",
+    "A\u0000B",
+    "A\ud800B",
+    "\udfff",
+    " \u200b ",
     "a".repeat(81),
     "Cafe\u0301",
     "A\nB",

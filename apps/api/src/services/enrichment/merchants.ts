@@ -1,6 +1,6 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { merchantAliases, spaceMerchantOverrides } from "@sumdoor/db/schema";
-import { NORMALIZED_CONFIDENCE, USER_CONFIDENCE } from "@sumdoor/merchants";
+import { NORMALIZED_CONFIDENCE, USER_CONFIDENCE, validMerchantText } from "@sumdoor/merchants";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -20,7 +20,9 @@ import { descriptor, lockMerchantChanges } from "./aliases";
 import { categoryChoices, proposals } from "./enrich";
 import { merchantNames, merchantViews } from "./read-contracts";
 
-export const SEARCH = z.strictObject({ query: z.string().trim().max(128).default("") });
+export const SEARCH = z.strictObject({
+  query: z.string().trim().max(128).refine(validMerchantText).default(""),
+});
 export const GET = z.strictObject({ id: z.guid() });
 
 export async function searchMerchants(db: Db, spaceId: string, query: string) {

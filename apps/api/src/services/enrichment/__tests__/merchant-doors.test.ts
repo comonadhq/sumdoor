@@ -16,6 +16,7 @@ import { z } from "zod";
 
 import {
   dataOf,
+  type DoorName,
   DOORS,
   type FourDoors,
   openFourDoors,
@@ -174,6 +175,58 @@ test("[control:B18-ASSIGN] assignment protects evidence, respects locked matches
     ).toEqual([]);
   }
 });
+
+async function expectBadInput(
+  procedure: string,
+  input: Record<string, unknown>,
+  transports: readonly DoorName[] = DOORS,
+) {
+  for (const door of transports) {
+    const response = await doors.call(door, { bearer: owner.jwt, procedure, input });
+    expect(refusalOf(response).code).toBe("BAD_REQUEST");
+    if (door === "rest" || door === "trpc") expect(response).toMatchObject({ status: 400 });
+  }
+}
+
+for (const [kind, value] of [
+  ["NUL", "A\u0000B"],
+  ["unpaired surrogate", "A\ud800B"],
+  ["invisible name", "\u200b"],
+] as const) {
+  test("override refuses " + kind, async () => {
+    await expectBadInput("merchants.override", { merchantId, displayName: value });
+  });
+  for (const locked of [false, true]) {
+    test(
+      "proposal refuses " + kind + (locked ? " with a name lock" : " without a lock"),
+      async () => {
+        const transactionId = await payment("Market", locked ? ["display_name"] : []);
+        await expectBadInput("merchants.submit", {
+          transactionId,
+          consent: true,
+          proposedName: value,
+        });
+      },
+    );
+  }
+  if (kind === "invisible name") continue;
+  test("search refuses " + kind, async () => {
+    // URLSearchParams replaces lone surrogates before a REST or CLI query reaches the API.
+    await expectBadInput(
+      "merchants.search",
+      { query: value },
+      kind === "unpaired surrogate" ? ["trpc", "mcp"] : DOORS,
+    );
+  });
+  test("submission refuses an NSI id with " + kind, async () => {
+    await expectBadInput("merchants.submit", {
+      transactionId: await payment("Market"),
+      consent: true,
+      proposedName: "Market",
+      nsiId: value,
+    });
+  });
+}
 
 test("[control:B18-CONSENT] only a disclosed proposal reaches review and the suggested name takes no lock", async () => {
   const procedure = "merchants.submit";

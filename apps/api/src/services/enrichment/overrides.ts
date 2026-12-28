@@ -1,6 +1,6 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { spaceMerchantOverrides } from "@sumdoor/db/schema";
-import { LOGO_BASE64_MAX, LOGO_UPLOAD_MAX_BYTES } from "@sumdoor/merchants";
+import { LOGO_BASE64_MAX, LOGO_UPLOAD_MAX_BYTES, validDisplayName } from "@sumdoor/merchants";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -17,7 +17,7 @@ import { merchantStorage } from "./read-contracts";
 export const OVERRIDE = z
   .strictObject({
     merchantId: z.guid(),
-    displayName: z.string().trim().min(1).max(80).optional(),
+    displayName: z.string().refine(validDisplayName).trim().min(1).max(80).optional(),
     uploadPath: z.string().optional(),
     file: z.string().max(LOGO_BASE64_MAX).meta({ contentEncoding: "base64" }).optional(),
   })

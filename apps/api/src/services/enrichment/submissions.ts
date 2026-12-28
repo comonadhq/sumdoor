@@ -7,6 +7,7 @@ import {
   REJECTIONS_THRESHOLD,
   SUBMISSIONS_OPEN_MAX,
   SUBMISSIONS_PER_7D_MAX,
+  validMerchantText,
   validProposedName,
 } from "@sumdoor/merchants";
 import { sql } from "drizzle-orm";
@@ -34,7 +35,7 @@ export const SUBMIT = z.strictObject({
     .regex(/^Q[1-9]\d*$/)
     .max(80)
     .optional(),
-  nsiId: z.string().trim().min(1).max(128).optional(),
+  nsiId: z.string().trim().min(1).max(128).refine(validMerchantText).optional(),
   country: z
     .string()
     .regex(/^[A-Z]{2}$/)
