@@ -1299,6 +1299,7 @@ const GLOBAL_TABLES = [
 const MERCHANT_TABLE = /^merchants(?:_[a-z0-9_]+)?$/;
 const TABLES_WITH_SPACE_ROWS: ReadonlySet<string> = new Set([
   "categories",
+  "merchant_aliases",
   "securities",
   "security_prices",
 ]);
@@ -1315,7 +1316,7 @@ const SQL_WRITE =
   /\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+(?:only\s+)?(?:"?public"?\s*\.\s*)?"?([a-z_][a-z0-9_]*)"?/gi;
 const NAMES_A_SPACE = /\bspace_?id\b/i;
 const NAMES_NO_SPACE =
-  /\bspace_id\s+is\s+null\b|\bspaceId\s*:\s*null\b|\bisNull\(\s*[\w.]*\bspaceId\s*\)/i;
+  /\bspace_id\s+is\s+null\b|\bspace_?id\s*:\s*null\b|\bisNull\(\s*[\w.]*\bspaceId\s*\)/i;
 
 const CLAUSES_THAT_SCOPE: ReadonlySet<string> = new Set(["where", "values", "select"]);
 const SQL_LITERAL = /'(?:[^']|'')*'/g;
@@ -1529,6 +1530,9 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["saltedgeCustomersInPrivate", "Connections"],
   ["categories", "Enrichment"],
   ["categoryMappings", "Enrichment"],
+  ["merchantAliases", "Enrichment"],
+  ["merchantSubmissions", "Enrichment"],
+  ["spaceMerchantOverrides", "Enrichment"],
   ["accountBalancesDaily", "Ledger"],
   ["accountIdentifiersInPrivate", "Ledger"],
   ["accounts", "Ledger"],
@@ -1550,6 +1554,7 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["accountWrappers", "Platform"],
   ["countries", "Platform"],
   ["countryProfiles", "Platform"],
+  ["merchants", "Platform"],
   ["platformAdminInPrivate", "Platform"],
   ["platformAuditInPrivate", "Platform"],
   ["platformSettingsInPrivate", "Platform"],
@@ -2366,6 +2371,35 @@ export const floats = [
       "bad.ts: forbidden parseFloat() call in schema file",
       "bad.ts: forbidden Number() conversion in schema file",
       "bad.ts: forbidden new Number() conversion in schema file",
+    ]);
+  });
+
+  test("[control:B18-OWNERSHIP] global Merchant and alias writes require Platform", () => {
+    const services = "apps/api/src/services";
+    const enrichment = services + "/enrichment";
+    const schema = 'import { merchantAliases, merchants } from "@sumdoor/db/schema";\n';
+    const planted = plantFiles("sumdoor-merchant-writes-", {
+      [enrichment + "/own.ts"]: schema + "db.insert(merchantAliases).values({ spaceId });",
+      [enrichment + "/camel.ts"]: schema + "db.insert(merchantAliases).values({ spaceId: null });",
+      [enrichment + "/snake.ts"]: schema + "db.insert(merchantAliases).values({ space_id: null });",
+      [enrichment + "/unscoped.ts"]: schema + "db.delete(merchantAliases);",
+      [enrichment + "/global.ts"]:
+        'db.execute("delete from merchant_aliases where space_id is null");',
+      [enrichment + "/directory.ts"]: schema + "db.insert(merchants).values({});",
+      [services + "/platform/jobs/global.ts"]:
+        schema + "db.delete(merchantAliases); db.delete(merchants);",
+      [services + "/platform/governance.ts"]:
+        schema + "db.insert(merchantAliases).values({ spaceId: null });",
+    });
+    const noSpace = "writes merchant_aliases and names no Space";
+    expect(checkGlobalsWrittenByPlatformOrJobs(planted)).toEqual([
+      `${enrichment}/camel.ts: ${noSpace}`,
+      `${enrichment}/directory.ts: writes the global table merchants`,
+      `${enrichment}/global.ts: ${noSpace}`,
+      `${enrichment}/snake.ts: ${noSpace}`,
+      `${enrichment}/unscoped.ts: ${noSpace}`,
+      `${services}/platform/jobs/global.ts: ${noSpace}`,
+      `${services}/platform/jobs/global.ts: writes the global table merchants`,
     ]);
   });
 

@@ -3,10 +3,11 @@ import {
   accountKindLabels as accountKindLabelsTable,
   countries,
   countryProfiles,
+  merchants,
 } from "@sumdoor/db/schema";
 import type { AccountKind } from "@sumdoor/db/vocabularies";
 import { ACCOUNT_KINDS } from "@sumdoor/db/vocabularies";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 export type CountryDefaults = {
@@ -76,4 +77,25 @@ export async function hasClientAuthorisation(
         and space_id = ${spaceId}::uuid
       limit 1`);
   return existing.length > 0;
+}
+
+export async function approvedMerchantsByIds(db: Db, ids: readonly string[]) {
+  if (ids.length === 0) return [];
+  return db
+    .select({
+      id: merchants.id,
+      canonicalName: merchants.canonicalName,
+      slug: merchants.slug,
+      domain: merchants.domain,
+      countryCodes: merchants.countryCodes,
+      mcc: merchants.mcc,
+      defaultCategoryId: merchants.defaultCategoryId,
+      logoPath: merchants.logoPath,
+      logoSource: merchants.logoSource,
+      logoEtag: merchants.logoEtag,
+      takedown: merchants.takedown,
+    })
+    .from(merchants)
+    .where(and(eq(merchants.status, "approved"), inArray(merchants.id, ids)))
+    .orderBy(asc(merchants.id));
 }

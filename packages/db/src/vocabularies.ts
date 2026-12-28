@@ -386,3 +386,57 @@ export const EXPORT_DELIMITERS = vocabulary(
 );
 export type ExportDelimiter = (typeof EXPORT_DELIMITERS)[number];
 vocabulary(IMPORT_BATCH_STATUSES, "public.exports.status");
+
+export const MERCHANT_STATUSES = vocabulary(
+  ["pending", "approved", "rejected", "retired"],
+  "public.merchants.status",
+);
+export type MerchantStatus = (typeof MERCHANT_STATUSES)[number];
+
+export const MERCHANT_LOGO_SOURCES = vocabulary(
+  ["admin", "logodev"],
+  "public.merchants.logo_source",
+);
+export type MerchantLogoSource = (typeof MERCHANT_LOGO_SOURCES)[number];
+
+export const MERCHANT_ALIAS_KINDS = vocabulary(
+  ["exact", "normalized", "regex", "prefix", "provider_entity"],
+  "public.merchant_aliases.kind",
+);
+export type MerchantAliasKind = (typeof MERCHANT_ALIAS_KINDS)[number];
+
+export const MERCHANT_ALIAS_PROVIDERS = vocabulary(
+  ["saltedge", "plaid", "csv", "manual"],
+  "public.merchant_aliases.provider",
+);
+export type MerchantAliasProvider = (typeof MERCHANT_ALIAS_PROVIDERS)[number];
+
+export const MERCHANT_ALIAS_SCOPES = vocabulary(
+  ["global", "space"],
+  "public.merchant_aliases.scope",
+);
+export type MerchantAliasScope = (typeof MERCHANT_ALIAS_SCOPES)[number];
+
+export const MERCHANT_ALIAS_STATUSES = vocabulary(
+  ["active", "rejected"],
+  "public.merchant_aliases.status",
+);
+export type MerchantAliasStatus = (typeof MERCHANT_ALIAS_STATUSES)[number];
+
+export const MERCHANT_SUBMISSION_KINDS = vocabulary(
+  ["new", "correction"],
+  "public.merchant_submissions.kind",
+);
+export type MerchantSubmissionKind = (typeof MERCHANT_SUBMISSION_KINDS)[number];
+
+export const MERCHANT_SUBMISSION_STATUSES = vocabulary(
+  ["open", "approved", "rejected"],
+  "public.merchant_submissions.status",
+);
+export type MerchantSubmissionStatus = (typeof MERCHANT_SUBMISSION_STATUSES)[number];
+
+export const TRANSACTION_MERCHANT_SOURCES = vocabulary(
+  [...MERCHANT_ALIAS_KINDS, "trigram", "model", "descriptor", "user"],
+  "public.transactions.merchant_source",
+);
+export type TransactionMerchantSource = (typeof TRANSACTION_MERCHANT_SOURCES)[number];

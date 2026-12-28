@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b18-s1-merchant-schema/contract.md"
+  ],
+  "tests": [
+    "tooling/boundaries.test.ts",
+    "apps/api/src/services/platform/__tests__/read-contracts.test.ts",
+    "tooling/stack/derive-schema.test.ts",
+    "packages/supabase/supabase/tests/merchants.test.sql"
+  ],
+  "links": [
+    {
+      "criterion": "B18-OWNERSHIP",
+      "controls": [
+        "B18-OWNERSHIP",
+        "S551-OWNERS",
+        "B10-S5-GLOBALS"
+      ]
+    },
+    {
+      "criterion": "B18-APPROVAL",
+      "controls": [
+        "B18-APPROVAL"
+      ]
+    },
+    {
+      "criterion": "B18-ARRAYS",
+      "controls": [
+        "B18-ARRAYS"
+      ]
+    },
+    {
+      "criterion": "B18-INTEGRITY",
+      "controls": [
+        "B18-WINNER",
+        "B18-DOMAIN",
+        "B18-LOGO",
+        "B18-NAME",
+        "B18-PROPOSAL-DOMAIN",
+        "B18-TARGET",
+        "B18-ID-SOURCE",
+        "B18-CONFIDENCE-SOURCE"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The Ledger rules for money, imports and pure packages stay the same."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The Ledger rules for money, imports and pure packages stay the same."
+    },
+    {
+      "control": "S551-TABLES",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-QUERIES",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-NAMESPACES",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-SCOPES",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-ASSIGNMENTS",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-PATHS",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-FIXTURES",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-DEFAULTS",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-LOADERS",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-ADMIT",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "S551-CONTRACTS",
+      "kind": "shared",
+      "reason": "The import and assignment rules for other contexts stay the same."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "The Ledger rules for money, imports and pure packages stay the same."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "The rules for event registration stay the same."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "The Account and Wallet service boundaries stay the same."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "The rules for event registration stay the same."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "The rules for event registration stay the same."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "The rules for event registration stay the same."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "The Ledger rules for money, imports and pure packages stay the same."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "The shared event registration path stays the same."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "The Ledger rules for money, imports and pure packages stay the same."
+    },
+    {
+      "control": "B08-S2-KIND-CONTRACTS",
+      "kind": "shared",
+      "reason": "The Account and Wallet service boundaries stay the same."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "The Account and Wallet service boundaries stay the same."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "The Ledger rules for money, imports and pure packages stay the same."
+    }
+  ]
+}

@@ -18,6 +18,9 @@ import type {
   fxRates,
   importBatches,
   importPresets,
+  merchantAliases,
+  merchants,
+  merchantSubmissions,
   oauthClientsInPrivate,
   oauthCodesInPrivate,
   platformAdminInPrivate,
@@ -85,6 +88,22 @@ import {
   type ImportPresetDateFormat,
   type ImportPresetDecimalSeparator,
   type ImportPresetTarget,
+  type MERCHANT_ALIAS_KINDS,
+  type MERCHANT_ALIAS_PROVIDERS,
+  type MERCHANT_ALIAS_SCOPES,
+  type MERCHANT_ALIAS_STATUSES,
+  type MERCHANT_LOGO_SOURCES,
+  type MERCHANT_STATUSES,
+  type MERCHANT_SUBMISSION_KINDS,
+  type MERCHANT_SUBMISSION_STATUSES,
+  type MerchantAliasKind,
+  type MerchantAliasProvider,
+  type MerchantAliasScope,
+  type MerchantAliasStatus,
+  type MerchantLogoSource,
+  type MerchantStatus,
+  type MerchantSubmissionKind,
+  type MerchantSubmissionStatus,
   type OAUTH_CODE_CHALLENGE_METHODS,
   type OAUTH_REGISTRATION_KINDS,
   type OAuthCodeChallengeMethod,
@@ -97,11 +116,13 @@ import {
   type TaxRuleKind,
   type TRANSACTION_COUNTRY_SOURCES,
   TRANSACTION_KINDS,
+  type TRANSACTION_MERCHANT_SOURCES,
   type TRANSACTION_METHODS,
   type TRANSACTION_PROVIDER_MODES,
   type TRANSACTION_STATUSES,
   type TransactionCountrySource,
   type TransactionKind,
+  type TransactionMerchantSource,
   type TransactionMethod,
   type TransactionProviderMode,
   type TransactionStatus,
@@ -746,6 +767,35 @@ type Static = [
   Held<Equal<ExportKind, "transactions" | "space">>,
   Held<Equal<ExportDelimiter, "comma" | "semicolon" | "tab">>,
   Held<Equal<typeof BASE_CURRENCY_RUN_STATUSES, readonly ["running", "completed", "failed"]>>,
+  Held<
+    Equal<
+      typeof MERCHANT_ALIAS_KINDS,
+      readonly ["exact", "normalized", "regex", "prefix", "provider_entity"]
+    >
+  >,
+  Held<Equal<typeof MERCHANT_ALIAS_PROVIDERS, readonly ["saltedge", "plaid", "csv", "manual"]>>,
+  Held<Equal<typeof MERCHANT_ALIAS_SCOPES, readonly ["global", "space"]>>,
+  Held<Equal<typeof MERCHANT_ALIAS_STATUSES, readonly ["active", "rejected"]>>,
+  Held<Equal<typeof MERCHANT_LOGO_SOURCES, readonly ["admin", "logodev"]>>,
+  Held<Equal<typeof MERCHANT_STATUSES, readonly ["pending", "approved", "rejected", "retired"]>>,
+  Held<Equal<typeof MERCHANT_SUBMISSION_KINDS, readonly ["new", "correction"]>>,
+  Held<Equal<typeof MERCHANT_SUBMISSION_STATUSES, readonly ["open", "approved", "rejected"]>>,
+  Held<
+    Equal<
+      typeof TRANSACTION_MERCHANT_SOURCES,
+      readonly [
+        "exact",
+        "normalized",
+        "regex",
+        "prefix",
+        "provider_entity",
+        "trigram",
+        "model",
+        "descriptor",
+        "user",
+      ]
+    >
+  >,
   // each exported union: those values
   Held<Equal<SpacePlan, Plans>>,
   Held<Equal<AnalyticsConsent, "granted" | "denied">>,
@@ -780,7 +830,40 @@ type Static = [
   Held<Equal<WrapperLiquidity, "instant" | "notice" | "locked">>,
   Held<Equal<TaxRuleKind, "allowance" | "attribution">>,
   Held<Equal<BaseCurrencyRunStatus, "running" | "completed" | "failed">>,
+  Held<Equal<MerchantAliasKind, "exact" | "normalized" | "regex" | "prefix" | "provider_entity">>,
+  Held<Equal<MerchantAliasProvider, "saltedge" | "plaid" | "csv" | "manual">>,
+  Held<Equal<MerchantAliasScope, "global" | "space">>,
+  Held<Equal<MerchantAliasStatus, "active" | "rejected">>,
+  Held<Equal<MerchantLogoSource, "admin" | "logodev">>,
+  Held<Equal<MerchantStatus, "pending" | "approved" | "rejected" | "retired">>,
+  Held<Equal<MerchantSubmissionKind, "new" | "correction">>,
+  Held<Equal<MerchantSubmissionStatus, "open" | "approved" | "rejected">>,
+  Held<
+    Equal<
+      TransactionMerchantSource,
+      | "exact"
+      | "normalized"
+      | "regex"
+      | "prefix"
+      | "provider_entity"
+      | "trigram"
+      | "model"
+      | "descriptor"
+      | "user"
+    >
+  >,
   // each derived column typed with a tuple: that union, with the column's nullability and shape
+  Held<Equal<(typeof merchantAliases.$inferSelect)["kind"], MerchantAliasKind>>,
+  Held<Equal<(typeof merchantAliases.$inferSelect)["provider"], MerchantAliasProvider | null>>,
+  Held<Equal<(typeof merchantAliases.$inferSelect)["scope"], MerchantAliasScope>>,
+  Held<Equal<(typeof merchantAliases.$inferSelect)["status"], MerchantAliasStatus>>,
+  Held<Equal<(typeof merchants.$inferSelect)["logoSource"], MerchantLogoSource | null>>,
+  Held<Equal<(typeof merchants.$inferSelect)["status"], MerchantStatus>>,
+  Held<Equal<(typeof merchantSubmissions.$inferSelect)["kind"], MerchantSubmissionKind>>,
+  Held<Equal<(typeof merchantSubmissions.$inferSelect)["status"], MerchantSubmissionStatus>>,
+  Held<
+    Equal<(typeof transactions.$inferSelect)["merchantSource"], TransactionMerchantSource | null>
+  >,
   Held<Equal<(typeof spaces.$inferSelect)["plan"], Plans>>,
   Held<Equal<(typeof users.$inferSelect)["analyticsConsent"], "granted" | "denied" | null>>,
   Held<Equal<(typeof platformAdminInPrivate.$inferSelect)["capabilities"], Capabilities[]>>,
@@ -840,9 +923,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 119;
+    const held: Static["length"] = 146;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([119, [false, false]]);
+    expect([held, widened]).toEqual([146, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -875,6 +958,14 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.import_presets.decimal_separator",
       "public.import_presets.signage",
       "public.import_presets.target",
+      "public.merchant_aliases.kind",
+      "public.merchant_aliases.provider",
+      "public.merchant_aliases.scope",
+      "public.merchant_aliases.status",
+      "public.merchant_submissions.kind",
+      "public.merchant_submissions.status",
+      "public.merchants.logo_source",
+      "public.merchants.status",
       "public.spaces.plan",
       "public.tax_rules.kind",
       "public.transaction_splits.flow_type",
@@ -882,6 +973,7 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.transactions.flow_type",
       "public.transactions.flow_type_override",
       "public.transactions.kind",
+      "public.transactions.merchant_source",
       "public.transactions.method",
       "public.transactions.provider_mode",
       "public.transactions.status",

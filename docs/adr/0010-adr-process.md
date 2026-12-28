@@ -681,6 +681,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The function defines no custom composition, functor or monad.
 > `tooling/market-defaults.test.ts` supplies the typed witness.
 
+> **Note 2026-12-28, B18/S1, Merchant ownership (#430).**
+> B18/S1 and `formal/b18-s1-merchant-schema/contract.md` define which writes require Platform.
+> In `tooling/boundaries.test.ts`, `globalWriteProblem` takes a table and a write statement. It returns a reason or null.
+> Equality compares the result for the same input. The function defines no custom composition, functor or monad.
+> The same file supplies the typed witness for both forms of the Space key.
+
 > **Note 2026-12-28, B11/S1, CSV presets (#334).**
 > `readCsv` maps bytes and presets to a selected header and records or a refusal.
 > Equality compares the returned data. This function defines no custom composition, functor or monad.
@@ -1142,6 +1148,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Check` represents `scanned`, `literalsIn` and `violations` in `tooling/market-defaults.test.ts`.
 > `formal/s0-b11-board-precheck/PackageGoldens.tla` and `formal/s0-b11-board-precheck/PackageGoldens.cfg` check `GoldensExempt`, `SourceGated` and `ScanPreserved`.
 > `formal/s0-b11-board-precheck/spec-drift.json` links the tests. The negative control skips `src` and violates `SourceGated`.
+
+> **Note 2026-12-28, B18/S1, Merchant ownership (#430).**
+> `globalWriteProblem` implements `Decide`. The model also maps `approvedMerchantsByIds` to `Read` and `renderDerived` to `Render`.
+> `formal/b18-s1-merchant-schema/MerchantOwnership.tla` and `formal/b18-s1-merchant-schema/MerchantOwnership.cfg` cover `GlobalProtected`, `SpaceAllowed`, `ApprovedOnly` and `ArrayNote`.
+> `formal/b18-s1-merchant-schema/spec-drift.json` links the controls. The negative control accepts `space_id: null` and violates `GlobalProtected`.
 
 > **Note 2026-12-28, B11/S1, CSV presets (#334).**
 > ADR 0010 D4 governs `formal/b11-s1-presets-parser/contract.md`.

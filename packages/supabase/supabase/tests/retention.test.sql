@@ -14,7 +14,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 
-select plan(16);
+select plan(20);
 
 create function pg_temp.clause(rel regclass) returns jsonb language sql as $$
   select substring(obj_description(rel, 'pg_class') from 'retention: (\{.*\})\s*$')::jsonb
@@ -206,6 +206,18 @@ select is(pg_temp.clause('private.provider_credentials'),
 select is(pg_temp.clause('private.saltedge_customers'),
   '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}',
   'saltedge_customers: space_life, in the GDPR export (ADR 0009 D5)');
+
+select is(pg_temp.clause('public.merchants'),
+  '{"rules":[{"keep":"global","action":"delete"}],"export":false}', 'merchants: global');
+select is(pg_temp.clause('public.merchant_aliases'),
+  '{"rules":[{"keep":"global","where":{"space_id":"null"},"action":"delete"},
+             {"keep":"space_life","where":{"space_id":"not_null"},"action":"delete"}],"export":true}',
+  'merchant_aliases: global aliases survive erasure, Space aliases leave with their Space');
+select is(pg_temp.clause('public.merchant_submissions'),
+  '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}', 'merchant_submissions: Space lifetime');
+select is(pg_temp.clause('public.space_merchant_overrides'),
+  '{"rules":[{"keep":"space_life","action":"delete","objects":"logo_path"}],"export":true}',
+  'space_merchant_overrides: remove the private Vault object before erasure');
 
 -- Planted controls: each refused, named by table.
 create table public.retention_probe_none (id integer);

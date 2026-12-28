@@ -19,9 +19,9 @@ select columns_are(
     'provider_category', 'provider_mode', 'provider_merchant_id', 'country_code', 'country_source',
     'country_confidence', 'lat', 'lon', 'recurring_series_id', 'reconciled_at', 'merged_into_id',
     'superseded_by_id', 'removed_at', 'locked_fields', 'splits_stale', 'synthetic', 'notes',
-    'manual', 'import_batch_id'
+    'manual', 'import_batch_id', 'merchant_id', 'merchant_source', 'merchant_confidence'
   ],
-  'transactions has the exact 48 columns of its contract (later-block columns, timestamps and stored tsvector omitted)'
+  'transactions keeps the 48 Ledger columns and adds only the three Merchant columns'
 );
 select col_is_pk('public', 'transactions', array['id'], 'transactions primary key is (id)');
 select ok(
@@ -82,7 +82,10 @@ select results_eq(
     ('synthetic', 'true for a row Sumdoor created (a one-sided Transfer mirror, a loan interest accrual); it counts in reports and never in Provider reconciliation or dedup tiers 1 to 4'),
     ('notes', 'the note the User wrote on the Transaction'),
     ('manual', 'true when the User added the Transaction by hand'),
-    ('import_batch_id', 'the Import batch that brought the row in; undo and rollup rebuilds key on it')
+    ('import_batch_id', 'the Import batch that brought the row in; undo and rollup rebuilds key on it'),
+    ('merchant_id', 'the canonical Merchant'),
+    ('merchant_source', 'the step that supplied the result'),
+    ('merchant_confidence', 'the confidence of that step, from 0 to 100')
   $$,
   'transactions: every column comment matches its contract purpose word for word'
 );
