@@ -1,4 +1,4 @@
-import { asc, eq, isNotNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, isNotNull, or, type SQL, sql } from "drizzle-orm";
 
 import {
   accountBalancesDaily,
@@ -208,7 +208,27 @@ export async function listAccounts(db: Db, spaceId: string): Promise<readonly Ac
     .select()
     .from(accounts)
     .where(eq(accounts.spaceId, validSpaceId))
-    .orderBy(sql`lower(${accounts.name}) asc`, asc(accounts.id));
+    .orderBy(...accountOrder());
+}
+
+const accountOrder = () => [sql`lower(${accounts.name}) asc`, asc(accounts.id)];
+
+export async function searchAccounts(db: Db, spaceId: string, query: string, limit: number) {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const contains = (name: typeof accounts.name | typeof wallets.name) =>
+    sql`strpos(lower(util.immutable_unaccent(${name})), lower(util.immutable_unaccent(${query}))) > 0`;
+  return db
+    .select(getTableColumns(accounts))
+    .from(accounts)
+    .leftJoin(
+      wallets,
+      and(eq(wallets.spaceId, accounts.spaceId), eq(wallets.id, accounts.walletId)),
+    )
+    .where(
+      and(eq(accounts.spaceId, validSpaceId), or(contains(accounts.name), contains(wallets.name))),
+    )
+    .orderBy(...accountOrder())
+    .limit(limit);
 }
 
 /** Reads one Account of a Space by id, preserving stored balance sign and null amounts (I7). */

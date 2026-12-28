@@ -1,7 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
 
 import type { JobLogger } from "../jobs/context";
-import type { ActivityEnvelope, DomainEvent } from "./events";
+import type { ActivityEnvelope, DomainEvent, UndoHandler } from "./events";
 
 // Source: ADR 0005 D4. Each position belongs to its task, regardless of module load order.
 export const POSTED_EVENT = "transaction.posted";
@@ -56,6 +56,7 @@ export type EventRegistration<ActivityType extends string = string> = {
   readonly event: string;
   readonly includeCorrelationIdInKey?: boolean;
   readonly activities: readonly [ActivitySpec<ActivityType>, ...ActivitySpec<ActivityType>[]];
+  readonly handler?: UndoHandler;
 };
 
 export type RegisteredEvent = {
@@ -71,6 +72,7 @@ export type ActivityRegistry = {
     activityTypes: T,
     registrations: readonly EventRegistration<T[number]>[],
   ) => void;
+  readonly handlerFor: (type: string) => UndoHandler | undefined;
   readonly get: (event: string) => RegisteredEvent | undefined;
   readonly has: (event: string) => boolean;
   readonly list: () => readonly RegisteredEvent[];
@@ -94,6 +96,7 @@ function isValidPriority(spec: ActivitySpec): boolean {
 /** Creates an in-process activity handler registry mapping domain events to Activity specs (ADR 0019 D1). */
 export function createActivityRegistry(): ActivityRegistry {
   const entries = new Map<string, RegisteredEvent>();
+  const handlers = new Map<string, UndoHandler>();
   const consumers = new Map<string, Map<string, ActivityConsumer>>();
 
   return {
@@ -191,9 +194,23 @@ export function createActivityRegistry(): ActivityRegistry {
         });
       }
 
+      const additions = new Map<string, UndoHandler>();
+      for (const { activities, handler } of registrations) {
+        if (!handler) continue;
+        const [spec] = activities;
+        if (activities.length !== 1 || handlers.has(spec.type) || additions.has(spec.type)) {
+          throw new Error("activity registry: one handler per activity type");
+        }
+        additions.set(spec.type, handler);
+      }
+      for (const [type, handler] of additions) handlers.set(type, handler);
       for (const [eventName, normalized] of pending) {
         entries.set(eventName, normalized);
       }
+    },
+
+    handlerFor(type) {
+      return handlers.get(type);
     },
 
     get(event: string): RegisteredEvent | undefined {
@@ -209,6 +226,7 @@ export function createActivityRegistry(): ActivityRegistry {
     },
 
     unregister(event: string): boolean {
+      for (const spec of entries.get(event)?.activities ?? []) handlers.delete(spec.type);
       return entries.delete(event);
     },
   };

@@ -176,7 +176,7 @@ function figure(
     : { state: "ready", data: { amountMinor, currency } };
 }
 
-function accountOf(row: AccountRow): Account {
+export function accountOf(row: AccountRow): Account {
   const { currency } = row;
   return {
     id: row.id,

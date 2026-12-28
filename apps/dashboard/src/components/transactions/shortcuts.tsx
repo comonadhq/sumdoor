@@ -58,6 +58,8 @@ export const TRANSACTIONS_SHORTCUTS = [
   },
 ] as const satisfies readonly TransactionShortcut[];
 
+export const TRANSACTION_HELP_SHORTCUTS = [...TRANSACTIONS_SHORTCUTS, CLOSE];
+
 export type PeriodBounds = {
   readonly from: string;
   readonly to: string;

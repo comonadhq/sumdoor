@@ -12,6 +12,7 @@ import {
   getAccountById,
   listAccountFigures,
   listAccounts,
+  searchAccounts,
   updateAccount,
 } from "./accounts";
 import { createWallet } from "./wallets";
@@ -586,5 +587,31 @@ describe("packages/db/src/queries/accounts.ts", () => {
     expect(walletCheckIdx).toBeGreaterThan(-1);
     expect(lockIdx).toBeGreaterThan(-1);
     expect(walletCheckIdx).toBeLessThan(lockIdx);
+  });
+});
+
+test("[control:B09-S6-ACCOUNT] literal unaccented Account and Wallet search stays in the named Space", async () => {
+  await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+    const spaceId = personas.owner.spaceId;
+    const wallet = await createWallet(db, spaceId, { name: "Réservé_84" });
+    const account = {
+      spaceId,
+      kind: "checking",
+      classification: "asset",
+      currency: "EUR",
+      manual: true,
+    } as const;
+    await db.insert(accounts).values([
+      { ...account, name: "Café 84%", walletId: wallet.wallet.id },
+      { ...account, name: "Bistro 84%", walletId: wallet.wallet.id },
+      { ...account, spaceId: personas.other.spaceId, name: "Café 84%" },
+    ]);
+    const names = async (query: string, limit = 5) =>
+      (await searchAccounts(db, spaceId, query, limit)).map(({ name }) => name);
+    expect(await names("CAFE 84%")).toEqual(["Café 84%"]);
+    expect(await names("RESERVE_84")).toEqual(["Bistro 84%", "Café 84%"]);
+    expect(await names("réservé_84", 1)).toEqual(["Bistro 84%"]);
+    expect(await names("84_")).toEqual([]);
+    expect(await names("84%")).toEqual(["Bistro 84%", "Café 84%"]);
   });
 });

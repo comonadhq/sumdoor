@@ -121,6 +121,8 @@
     "title": "Account"
   },
   "transactions": {
+    "undoEffect": "Restore the previous values for transaction {id}?",
+    "undoFileEffect": "Permanently delete the attached file from transaction {id}?",
     "absent": {
       "missingRate": "No exchange rate is known for this date yet, so the amount in your Base currency is not known.",
       "needsReview": "The amount of this transaction is not known yet. It needs review.",
@@ -277,7 +279,12 @@
     "loadMoreError": "The next transactions did not load.",
     "loading": "Loading transactions",
     "noRow": "No transactions to show",
+    "searchError": "Search is unavailable. Try again.",
+    "unnamed": "Transaction without a description",
     "shortcuts": {
+      "back": "Back to search",
+      "command": "Open or close search",
+      "commandKey": "Command K",
       "close": "Close",
       "down": "Down arrow",
       "enter": "Enter",

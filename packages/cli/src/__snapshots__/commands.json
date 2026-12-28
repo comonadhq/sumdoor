@@ -63,6 +63,14 @@
     "scope": "accounts.read"
   },
   {
+    "operationId": "activities.undo",
+    "command": "activities undo",
+    "method": "POST",
+    "path": "/activities/{id}/undo",
+    "scope": "notifications.write",
+    "confirm": true
+  },
+  {
     "operationId": "categories.create",
     "command": "categories create",
     "method": "POST",
@@ -154,6 +162,13 @@
     "method": "GET",
     "path": "/reports/net-worth",
     "scope": "reports.read"
+  },
+  {
+    "operationId": "search.global",
+    "command": "search global",
+    "method": "GET",
+    "path": "/search/global",
+    "scope": "transactions.read"
   },
   {
     "operationId": "tags.list",

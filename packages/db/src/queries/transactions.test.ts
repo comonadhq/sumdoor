@@ -28,6 +28,7 @@ import {
   lockVisibleTransactionsByIds,
   planTransactionUpdateColumns,
   removeTransactions,
+  restoreTransaction,
   searchTransactions,
   TRANSACTION_FX_SNAPSHOT_COLUMNS,
   type TransactionFilters,
@@ -3259,3 +3260,38 @@ async function callUpdateTransactionsRaw(
 ): Promise<unknown> {
   return Reflect.apply(updateTransactions, undefined, [tx, spaceId, rawInput]);
 }
+
+test("[control:B09-S6-RESTORE] restoring named fields requires both their values and the exact lock list", async () => {
+  await helper.withRolledBackRole(
+    { role: "authenticated", userId: personas.owner.userId },
+    async (db) => {
+      const spaceId = personas.owner.spaceId;
+      const { accountId } = await seedWalletAndAccount(db, spaceId, "Undo", "EUR");
+      const id = crypto.randomUUID();
+      const after = { notes: "edited", lockedFields: ["notes"] };
+      const before = { notes: null, lockedFields: [] };
+      await db.insert(transactions).values({
+        id,
+        spaceId,
+        accountId,
+        bookedDate: "2026-10-01",
+        amountMinor: -100,
+        currency: "EUR",
+        status: "posted",
+        manual: true,
+        ...after,
+      });
+      expect(
+        await restoreTransaction(db, spaceId, id, { ...after, notes: "stale" }, before),
+      ).toBeUndefined();
+      expect(
+        await restoreTransaction(db, spaceId, id, { ...after, lockedFields: [] }, before),
+      ).toBeUndefined();
+      expect(await restoreTransaction(db, spaceId, id, after, before)).toMatchObject({
+        ...before,
+        amountMinor: -100,
+        status: "posted",
+      });
+    },
+  );
+});
