@@ -7,6 +7,6 @@ export function enrichmentEnabled() {
 export function enrichmentProvider() {
   return gatewayProvider({
     apiKey: process.env.AI_GATEWAY_API_KEY,
-    models: { fast: process.env.SUMDOOR_MODEL_FAST ?? "anthropic/claude-haiku-5.5" },
+    models: { fast: process.env.SUMDOOR_MODEL_FAST?.trim() || "anthropic/claude-haiku-5.5" },
   });
 }

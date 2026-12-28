@@ -48,6 +48,7 @@ import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { runInline, runTrigger } from "../../jobs/enrichment";
 import { writeMerchantPatches } from "../../ledger/merchant-patches";
 import { enrich } from "../enrich";
+import { enrichmentProvider } from "../env";
 import { type ModelCache, modelNames } from "../model";
 import { candidateResult } from "../read-contracts";
 
@@ -775,7 +776,19 @@ test("[control:B18-GATEWAY] both runtimes use the configured fast model and zero
       { transactionId: second, scope: enrichmentScope(spaceId, { transactionId: second }) },
       context(jobs).ctx,
     );
-    expect(sent).toHaveLength(2);
+    const defaults = [];
+    for (const blank of ["", "   "]) {
+      process.env.SUMDOOR_MODEL_FAST = blank;
+      const found = await modelNames(
+        new Map([[first, "Escher Store"]]),
+        enrichmentProvider(),
+        freshCache(),
+        context().ctx.log,
+      );
+      defaults.push(found.get(first)?.name);
+    }
+    expect(defaults).toEqual(["Test Brand", "Test Brand"]);
+    expect(sent).toHaveLength(4);
     for (const { headers, body } of sent) {
       expect(headers.get("ai-language-model-id")).toBe(model);
       expect(headers.get("authorization")).toBe("Bearer synthetic");
