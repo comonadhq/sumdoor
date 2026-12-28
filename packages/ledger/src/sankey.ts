@@ -210,17 +210,20 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
         !purchase ||
         hidden(purchase) ||
         legs.has(purchase.id) ||
-        purchase.snapshot.baseCurrency !== baseCurrency.code
+        (purchase.currency === row.currency && purchase.snapshot.baseCurrency !== baseCurrency.code)
       ) {
         missing(row);
         continue;
       }
-      const converted = snapshotAtPurchaseRate({
-        amountMinor: row.amountMinor,
-        currency: { code: row.currency, exponent: row.exponent },
-        base: baseCurrency,
-        purchase: { ...purchase.snapshot, currency: purchase.currency },
-      }).baseAmountMinor;
+      const converted =
+        row.currency !== purchase.currency
+          ? value
+          : snapshotAtPurchaseRate({
+              amountMinor: row.amountMinor,
+              currency: { code: row.currency, exponent: row.exponent },
+              base: baseCurrency,
+              purchase: { ...purchase.snapshot, currency: purchase.currency },
+            }).baseAmountMinor;
       if (converted === null) {
         missing(row);
         continue;

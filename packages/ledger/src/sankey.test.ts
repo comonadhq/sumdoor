@@ -997,3 +997,34 @@ test.each([2, 10])("I3 cash preserves the purchase Splits across %i partial paym
   expect(cash(february).summary?.bands.essential_regular).toBe(0);
   checkGraph(report);
 });
+
+test("I4 a GBP refund for a EUR purchase nets at its own snapshot in the purchase Category", () => {
+  const purchase = row("purchase", -100, {
+    currency: "EUR",
+    accountId: "euro",
+    snapshot: {
+      baseCurrency: "GBP",
+      baseAmountMinor: -75,
+      fxRate: "0.75",
+      fxRateDate: january.from,
+    },
+  });
+  const refund = row("refund", 40, {
+    kind: "refund",
+    purchaseId: purchase.id,
+    categoryId: "other",
+    merchantId: null,
+  });
+  const report = projectSankeyReport(query([purchase, refund]));
+  expect(report.summary).toMatchObject({ spendMinor: 35, refundFxDeltaMinor: 0, refundsMinor: 0 });
+  expect(report.nodes.filter((node) => node.column === "category")).toEqual([
+    { id: "category:discretionary_irregular:id:food", column: "category", amountMinor: 35 },
+  ]);
+  checkGraph(report);
+  const missing = projectSankeyReport(
+    query([purchase, { ...refund, snapshot: ABSENT_FX_SNAPSHOT }]),
+  );
+  expect(missing.coverage).toMatchObject({ status: "partial", reasons: ["missing_rate"] });
+  expect(missing.summary?.spendMinor).toBe(75);
+  checkGraph(missing);
+});
