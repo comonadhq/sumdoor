@@ -48,6 +48,10 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `currencies`, `countries` | `global`, delete · no export | B02/S2 |
 | `fx_rates` | `global`, delete · no export | B04/S3 |
 | `categories` | global rows: `global`; Space rows: `space_life`; delete · export | B10/S1 |
+| `merchants` | `global`, delete · no export | B18/S1 |
+| `merchant_aliases` | global rows use `global`, Space rows use `space_life`, delete · export Space rows | B18/S1 |
+| `merchant_submissions` | `space_life`, delete · export | B18/S1 |
+| `space_merchant_overrides` | `space_life`, delete with `objects` = `logo_path` · export | B18/S1 |
 | `category_mappings`, `country_profiles`, `account_kind_labels`, `account_wrappers`, `tax_rules` | `global`, delete · no export | B10/S1 |
 | `users`, `spaces` | `space_life`, delete · export | B02/S2 |
 | `wallets`, `accounts`, `account_balances_daily`, `valuations` | `space_life`, delete · export | B07/S1 |

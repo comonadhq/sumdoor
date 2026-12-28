@@ -380,3 +380,48 @@ begin
   on conflict do nothing;
 end
 $fx_rates$;
+
+-- Context: Enrichment · Block: B18/S1 · Band: 35–39 · step 8 (seed)
+do $merchants$
+declare
+  cafe constant uuid := 'b1800000-0000-4000-8000-000000000001';
+  person record;
+begin
+  insert into public.merchants (id, canonical_name, slug, status, domain, country_codes, mcc)
+  values
+    (cafe, 'Blue Tit', 'blue-tit', 'approved', 'blue-tit.example', '{GB,DE}', '{5812}'),
+    ('b1800000-0000-4000-8000-000000000002', 'Bay Books', 'bay-books', 'pending', null, '{}', '{}'),
+    ('b1800000-0000-4000-8000-000000000003', 'Bay Kiosk', 'bay-kiosk', 'rejected', null, '{}', '{}'),
+    ('b1800000-0000-4000-8000-000000000004', 'Bay Cafe', 'bay-cafe', 'retired', null, '{}', '{}')
+  on conflict (id) do nothing;
+
+  insert into public.merchant_aliases (id, merchant_id, kind, pattern, weight, scope, status)
+  values
+    ('b1810000-0000-4000-8000-000000000001', cafe, 'normalized', 'BLUE TIT CAFE', 1, 'global', 'active'),
+    ('b1810000-0000-4000-8000-000000000002', cafe, 'prefix', 'BLUE', 1, 'global', 'rejected')
+  on conflict (id) do nothing;
+
+  for person in
+    select s.id, s.home_country, f.name, f.alias_id, f.proposal_id
+    from public.spaces s
+    join (values
+      ('00000000-0000-4000-8000-000000000001'::uuid, 'Morning cafe',
+       'b1810000-0000-4000-8000-000000000003'::uuid, 'b1820000-0000-4000-8000-000000000001'::uuid),
+      ('00000000-0000-4000-8000-000000000002', 'Corner cafe',
+       'b1810000-0000-4000-8000-000000000004', 'b1820000-0000-4000-8000-000000000002')
+    ) f(owner_id, name, alias_id, proposal_id) on f.owner_id = s.owner_id
+  loop
+    insert into public.merchant_aliases (id, merchant_id, kind, pattern, weight, space_id, scope, provider, country)
+    values (person.alias_id, cafe, 'exact', person.name, 1, person.id, 'space', 'csv', person.home_country)
+    on conflict (id) do nothing;
+
+    insert into public.merchant_submissions (id, space_id, kind, merchant_id, descriptor, proposed_name, country)
+    values (person.proposal_id, person.id, 'correction', cafe, 'BLUE TIT CAFE', 'Blue Tit Cafe', person.home_country)
+    on conflict (id) do nothing;
+
+    insert into public.space_merchant_overrides (space_id, merchant_id, display_name)
+    values (person.id, cafe, person.name)
+    on conflict (space_id, merchant_id) do nothing;
+  end loop;
+end
+$merchants$;
