@@ -22,6 +22,6 @@ create policy activity_undo_receipts_insert_own on public.activity_undo_receipts
   for insert to authenticated
   with check (space_id in (select private.space_ids_for_user()));
 
-revoke all on table public.activity_undo_receipts from public, anon;
+revoke all on table public.activity_undo_receipts from public, anon, authenticated, sumdoor_api, sumdoor_jobs, sumdoor_service;
 grant select, insert on table public.activity_undo_receipts to authenticated;
 grant select on table public.activity_undo_receipts to sumdoor_service;

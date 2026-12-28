@@ -419,6 +419,12 @@ function planActivities(
     const undo = domainEvent.undo ?? null;
 
     for (const spec of registration.activities) {
+      if (
+        undo !== null &&
+        !defaultActivityRegistry.handlerFor(spec.type) &&
+        !WAITING_FOR_UNDO.has(spec.type)
+      )
+        throw new ActivityValidationError(`Missing undo handler for ${spec.type}`);
       const batchKey = `${spec.band}\u001f${spec.type}\u001f${dedupKey}`;
       if (seenKeys.has(batchKey)) {
         throw new DuplicateActivityEventError(spec.band, spec.type, dedupKey);
@@ -448,14 +454,7 @@ export const WAITING_FOR_UNDO: ReadonlySet<string> = new Set([
 
 /** Throws what `emit()` would refuse before it writes, so a producer fails inside its own transaction (ADR 0006 D6). */
 export function assertEmittable(envelope: ActivityEnvelope, events: readonly DomainEvent[]): void {
-  for (const { spec, undo } of planActivities(envelope, events).planned) {
-    if (
-      undo !== null &&
-      !defaultActivityRegistry.handlerFor(spec.type) &&
-      !WAITING_FOR_UNDO.has(spec.type)
-    )
-      throw new ActivityValidationError(`Missing undo handler for ${spec.type}`);
-  }
+  planActivities(envelope, events);
 }
 
 /** Writes Activities in the caller's transaction. The returned EmittedActivity[] excludes deferred notices. */

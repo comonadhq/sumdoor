@@ -1,478 +1,357 @@
 {
   "version": 1,
-  "change": "B09/S5 Manual Transactions, Split replacement, Flow type overrides and private Attachments on four Doors",
-  "base": "07e025db640449cd7f70a07905c737d12c0b0b10",
+  "change": "B09/S6 Global search and shortcuts help, scope checks and one durable receipt for each Transaction inverse",
+  "base": "b1449758e3fb520144e9532c3f4d984897291a71",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "apps/api/src/__tests__/attachment-doors.test.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
-    },
-    {
-      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
       "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
       "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/attachment-file.test.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/api/src/services/ledger/__tests__/search.test.ts",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/attachment-fixtures.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/api/src/services/ledger/accounts.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
-      "path": "apps/api/src/services/ledger/attachment-file.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/api/src/services/ledger/events.test.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/api/src/services/ledger/search.ts",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
       "path": "apps/api/src/services/ledger/transaction-attachments.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
       "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/api/src/trpc/routers/transactions.ts",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "path": "apps/api/src/services/notifications/__tests__/undo-process.ts",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-transaction-create__dark__1440.png",
-      "obligation": "B09-S5-CREATE",
-      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/api/src/services/notifications/__tests__/undo.test.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-transaction-create__dark__390.png",
-      "obligation": "B09-S5-CREATE",
-      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/api/src/services/notifications/events.test.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-transaction-create__light__1440.png",
-      "obligation": "B09-S5-CREATE",
-      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-transaction-create__light__390.png",
-      "obligation": "B09-S5-CREATE",
-      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/api/src/services/notifications/registry.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-attachments--as-other__dark__1440.png",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/api/src/services/notifications/undo.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-attachments--as-other__dark__390.png",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-attachments--as-other__light__1440.png",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/api/src/trpc/routers/activities.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-attachments--as-other__light__390.png",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/api/src/trpc/routers/search.ts",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-attachments__dark__1440.png",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-search_results--as-other__dark__1440.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-attachments__dark__390.png",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-search_results--as-other__dark__390.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-attachments__light__1440.png",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-search_results--as-other__light__1440.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-attachments__light__390.png",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-search_results--as-other__light__390.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-split_balanced__dark__1440.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-search_results__dark__1440.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-split_balanced__dark__390.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-search_results__dark__390.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-split_balanced__light__1440.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-search_results__light__1440.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-split_balanced__light__390.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-search_results__light__390.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-split_unbalanced__dark__1440.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-shortcuts_help__dark__1440.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-split_unbalanced__dark__390.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-shortcuts_help__dark__390.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-split_unbalanced__light__1440.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-shortcuts_help__light__1440.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-split_unbalanced__light__390.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-shortcuts_help__light__390.png",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-splits_stale__dark__1440.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/e2e/search.spec.ts",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-splits_stale__dark__390.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/src/components/search/registry.ts",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-splits_stale__light__1440.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/src/components/transactions/global-results.tsx",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-splits_stale__light__390.png",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "path": "apps/dashboard/src/components/transactions/shortcuts-help.tsx",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "path": "apps/dashboard/src/components/transactions/shortcuts.tsx",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "apps/dashboard/src/components/sheets/registry.ts",
-      "obligation": "B09-S5-CREATE",
-      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "docs/PRIVACY.md",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/bulk-bar.tsx",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/cells.tsx",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/create-transaction-sheet.tsx",
-      "obligation": "B09-S5-CREATE",
-      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/draft-category.tsx",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/registry.ts",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/split-editor.tsx",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transaction-files.tsx",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transaction-sheet.tsx",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "VaultMatchesRow"
-      ]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
-      "obligation": "B09-S5-CREATE",
-      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "docs/product/blocks/B08.md",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "docs/product/blocks/B09.md",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
+    },
+    {
+      "path": "docs/product/blocks/B12.md",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B09-S5-CREATE",
-      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
-      "path": "docs/product/pending/alex-b09-s5-splits-attachments-create.md",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "docs/product/pending/alex-b09-s6-cmdk-search-undo.md",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
       "path": "formal/b09-transactions-table/TransactionsList.cfg",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "formal/b09-transactions-table/TransactionsList.tla",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "formal/b09-transactions-table/contract.md",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "formal/b09-transactions-table/spec-drift.json",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
+    },
+    {
+      "path": "packages/cli/src/cli.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "packages/cli/src/commands.ts",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
       "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
-      "path": "packages/db/src/queries/attachments.test.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "packages/db/src/queries/accounts.test.ts",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "packages/db/src/queries/attachments.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "packages/db/src/queries/accounts.ts",
+      "obligation": "B09-S6-SEARCH",
+      "modelRefs": ["AccountScope"]
     },
     {
-      "path": "packages/db/src/queries/events.test.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "packages/db/src/queries/activity-undo.test.ts",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
     },
     {
-      "path": "packages/db/src/queries/events.ts",
-      "obligation": "B09-S5-VAULT",
-      "modelRefs": ["VaultMatchesRow"]
+      "path": "packages/db/src/queries/activity-undo.ts",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.test.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
       "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "packages/db/src/schema/activity_undo_receipts.ts",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt"]
     },
     {
       "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     },
     {
-      "path": "packages/ui/src/components/amount.tsx",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": ["I1_splits_sum_to_parent"]
+      "path": "packages/permissions/src/scopes.ts",
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228001000_activity_undo_receipts.sql",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/86_activity_undo_receipts.sql",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/activities.test.sql",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/activity_undo_receipts.test.sql",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B09-S6-RECEIPT",
+      "modelRefs": ["UndoAtMostOnce", "AuditRequiresReceipt"]
     },
     {
       "path": "tooling/parity/report.md",
-      "obligation": "B09-S5-SPLIT",
-      "modelRefs": [
-        "I1_splits_sum_to_parent",
-        "SaveClearsStale",
-        "OverrideReachesEverySplit",
-        "ManualCreateOnly",
-        "VaultMatchesRow"
-      ]
+      "obligation": "B09-S6-UNDO",
+      "modelRefs": ["UndoAtMostOnce", "NoStaleUndo", "AuditRequiresReceipt", "AccountScope"]
     }
   ],
   "domain": {
@@ -480,7 +359,7 @@
     "glossary": "docs/product/glossary.md",
     "aggregate": {
       "path": "apps/api/src/services/ledger/transactions.ts",
-      "symbol": "splitTransaction"
+      "symbol": "revertTransaction"
     },
     "terms": [
       "Space",
@@ -495,7 +374,10 @@
       "Locked fields",
       "Confirm token",
       "Split",
-      "Attachment"
+      "Attachment",
+      "Activity",
+      "Scope",
+      "Wallet"
     ],
     "invariants": [
       {
@@ -541,6 +423,22 @@
       {
         "name": "VaultMatchesRow",
         "modelRef": "VaultMatchesRow"
+      },
+      {
+        "name": "UndoAtMostOnce",
+        "modelRef": "UndoAtMostOnce"
+      },
+      {
+        "name": "NoStaleUndo",
+        "modelRef": "NoStaleUndo"
+      },
+      {
+        "name": "AuditRequiresReceipt",
+        "modelRef": "AuditRequiresReceipt"
+      },
+      {
+        "name": "AccountScope",
+        "modelRef": "AccountScope"
       }
     ],
     "adrs": [
@@ -562,7 +460,10 @@
         "B09-S4-SHEET",
         "B09-S5-SPLIT",
         "B09-S5-CREATE",
-        "B09-S5-VAULT"
+        "B09-S5-VAULT",
+        "B09-S6-SEARCH",
+        "B09-S6-UNDO",
+        "B09-S6-RECEIPT"
       ]
     }
   },
@@ -645,7 +546,7 @@
     "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "The Ledger services hide row visibility, lock union, Flow type derivation, FX snapshots and the order of Vault writes and audit events.",
+    "hides": "The Ledger and Activity services apply search Scopes, check the previous write and reserve one receipt before the inverse.",
     "callersKnow": [
       "A query with no date filter never answers partial.",
       "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
@@ -654,9 +555,11 @@
       "The sheet reads a visible Transaction. An edit locks the named Category, override and notes. Tags and the derived Flow type add no lock.",
       "A Split save replaces all lines. An override applies to each line until cleared.",
       "A manual Account takes a posted Transaction in its own currency.",
-      "The browser signs uploads and reads files. When the tab regains focus, the browser refreshes signed links that are at least 30 minutes old. The attach and detach Doors return ids."
+      "The browser signs uploads and reads files. When the tab regains focus, the browser refreshes signed links that are at least 30 minutes old. The attach and detach Doors return ids.",
+      "A search returns Accounts only with accounts.read. A query has no date filter.",
+      "The receipt commits with the inverse. A restart can interrupt audit delivery. A retry sees already_undone."
     ],
-    "deletionTest": "Without these services each transport would repeat the Split sum, Account, FX and Storage rules.",
+    "deletionTest": "Without the services, each Door would have to serialize the inverse, restore field locks and check both Scopes.",
     "alternatives": [
       {
         "name": "Return JSON null or 0 for missing base or held amounts",
@@ -665,6 +568,10 @@
       {
         "name": "Hard-delete Transaction rows in transactions_delete or mint Confirm tokens before refusal checks",
         "rejectedBecause": "G20 interim soft removal preserves every row via removed_at with undo, and refusing 403/409 before minting prevents an effect sentence from promising a removal its replay refuses."
+      },
+      {
+        "name": "Use audit delivery as the completion check",
+        "rejectedBecause": "A request can reach the server after the inverse commits and before the audit event arrives."
       }
     ],
     "relation": [
@@ -737,6 +644,41 @@
           "symbol": "detachTransaction"
         },
         "modelAction": "Detach"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/search.ts",
+          "symbol": "globalSearch"
+        },
+        "modelAction": "Search"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/activity-undo.ts",
+          "symbol": "reserveUndo"
+        },
+        "modelAction": "Reserve"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "revertTransaction"
+        },
+        "modelAction": "CommitInverse"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/undo.ts",
+          "symbol": "undoActivity"
+        },
+        "modelAction": "CommitInverse"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/events.ts",
+          "symbol": "emit"
+        },
+        "modelAction": "EmitAudit"
       }
     ],
     "omitted": [
@@ -745,7 +687,8 @@
       "Category seed derivation is verified by seeded-flow-types.test.ts.",
       "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts.",
       "ReadDetail uses the list visibility and money states. Edit models a combined patch as separate field edits. The four Door tests cover atomicity, refusal bytes, real values, Tag creation, scopes and undo. Browser tests cover the URL, focus, both pickers and lazy loading.",
-      "The model abstracts each Vault operation to its completed outcome. Storage tests cover insert and cleanup failures, the path, bytes, metadata, isolation and removal order. The four Door tests cover Category precedence, Split amounts and balance updates. The REST tests cover the 200 Split maximum and lock order."
+      "The model abstracts each Vault operation to its completed outcome. Storage tests cover insert and cleanup failures, the path, bytes, metadata, isolation and removal order. The four Door tests cover Category precedence, Split amounts and balance updates. The REST tests cover the 200 Split maximum and lock order.",
+      "The model represents a mismatch in a field or lock as drift. The Door tests exercise the SQL predicate, scopes, confirmation, Vault, balance updates, process exit and retry."
     ]
   },
   "model": {
@@ -755,7 +698,8 @@
     "bounds": [
       "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate.",
       "One visible or absent Transaction. Four editable fields. Any ordering of edits on the same row.",
-      "A parent amount of -3 with six empty, single, invalid and balanced drafts. Two Flow type signs and one override. Manual Account eligibility and four possible creation lock sets. One upload with two possible insert outcomes and two confirmation states."
+      "A parent amount of -3 with six empty, single, invalid and balanced drafts. Two Flow type signs and one override. Manual Account eligibility and four possible creation lock sets. One upload with two possible insert outcomes and two confirmation states.",
+      "One Activity, two callers and a single receipt. Drift represents changes to fields or locks. One Account can match with or without the read Scope."
     ],
     "fairness": [],
     "invariants": [
@@ -770,23 +714,28 @@
       "SaveClearsStale",
       "OverrideReachesEverySplit",
       "ManualCreateOnly",
-      "VaultMatchesRow"
+      "VaultMatchesRow",
+      "UndoAtMostOnce",
+      "NoStaleUndo",
+      "AuditRequiresReceipt",
+      "AccountScope"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/b09-transactions-table/TransactionsList.tla",
-    "action": "SaveSplits",
-    "original": "  /\\ Balanced(lines)",
-    "replacement": "  /\\ Len(lines) # 1",
-    "defect": "The editor accepts two lines whose amounts do not sum to the parent.",
+    "action": "Reserve",
+    "original": "  /\\ ~receipt",
+    "replacement": "  /\\ TRUE",
+    "defect": "A second caller can run the inverse after the first caller commits.",
     "expect": {
       "kind": "invariant",
-      "name": "I1_splits_sum_to_parent"
+      "name": "UndoAtMostOnce"
     }
   },
   "limits": [
     "The model checks visibility, money states and lock union on a representative row with no initial locks.",
-    "Integration tests exercise SQL, known and unknown Category ids, concurrent writes, audit payloads, isolation and the four Door transports."
+    "Integration tests exercise SQL, known and unknown Category ids, concurrent writes, audit payloads, isolation and the four Door transports.",
+    "The receipt covers the database commit. The model makes no guarantee about delivery after a crash or rollback of an external Storage request."
   ]
 }

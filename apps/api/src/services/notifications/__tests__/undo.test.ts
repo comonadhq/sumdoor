@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
-import { join } from "node:path";
 
 import * as transactionQueries from "@sumdoor/db/queries/transactions";
 import { accounts, activities, activityUndoReceipts, transactions } from "@sumdoor/db/schema";
@@ -24,6 +23,7 @@ import { BALANCES_READ } from "../../ledger/balances";
 import { TRANSACTION_DETAIL } from "../../ledger/transactions";
 import { assertEmittable, registerActivityEvents, WAITING_FOR_UNDO } from "../events";
 import { defaultActivityRegistry } from "../registry";
+import { runUndoProcess } from "./undo-process";
 
 const database = openDatabase();
 let doors: FourDoors;
@@ -351,10 +351,11 @@ test("[control:B09-S6-WAITING] W1 exceptions can only shrink and a planted rever
   const check = (event: string) =>
     assertEmittable(envelope, [{ event, keyParts: ["id"], payload: {}, undo: { op: "reverse" } }]);
   for (const { event, activities } of registry.list()) {
-    if (
-      activities.some((spec) => waiting.includes(spec.type) || spec.type === "transaction_updated")
-    )
-      check(event);
+    const missing = activities.find(
+      (spec) => !registry.handlerFor(spec.type) && !WAITING_FOR_UNDO.has(spec.type),
+    );
+    if (missing) expect(() => check(event)).toThrow(`Missing undo handler for ${missing.type}`);
+    else check(event);
   }
   registerActivityEvents(
     ["planted"],
@@ -466,18 +467,8 @@ test("[control:B09-S6-ROLLBACK] a late inverse failure rolls back the row and re
 test("[control:B09-S6-RESTART] a receipt survives termination between the database inverse and audit emission", async () => {
   const source = await noOpSource();
   const valid = await token(source);
-  const run = (mode: string) =>
-    Bun.spawn(
-      [
-        process.execPath,
-        join(import.meta.dir, "undo-process.ts"),
-        person.user.id,
-        person.spaceId,
-        source,
-        mode,
-      ],
-      { stdout: "ignore", stderr: "inherit", stdin: "ignore" },
-    );
+  const run = (mode: "commit" | "retry") =>
+    runUndoProcess(person.user.id, person.spaceId, source, mode);
   const maintenance = openDatabase(loginAs("postgres", "postgres"));
   try {
     await maintenance.transaction(async (db) => {

@@ -1,25 +1,39 @@
 {
 	"version": 1,
-	"specs": ["formal/b09-transactions-table/contract.md"],
+	"specs": [
+		"formal/b09-transactions-table/contract.md"
+	],
 	"tests": [
 		"apps/api/src/__tests__/attachment-doors.test.ts",
 		"apps/api/src/__tests__/transaction-doors.test.ts",
 		"apps/api/src/services/ledger/__tests__/attachment-file.test.ts",
+		"apps/api/src/services/ledger/__tests__/search.test.ts",
 		"apps/api/src/services/ledger/__tests__/seeded-flow-types.test.ts",
 		"apps/api/src/services/ledger/__tests__/transactions.test.ts",
+		"apps/api/src/services/notifications/__tests__/undo.test.ts",
+		"apps/dashboard/e2e/search.spec.ts",
 		"apps/dashboard/src/components/transactions/transactions-table.test.tsx",
 		"apps/dashboard/src/lib/search-params/transactions.test.ts",
+		"packages/db/src/queries/accounts.test.ts",
+		"packages/db/src/queries/activity-undo.test.ts",
 		"packages/db/src/queries/tags.test.ts",
 		"packages/db/src/queries/transactions.test.ts"
 	],
 	"links": [
 		{
 			"criterion": "B09-S1-COVERAGE",
-			"controls": ["B09-S1-COVERAGE", "B09-S1-PARTIAL", "B09-S2-SEARCH-PARTIAL"]
+			"controls": [
+				"B09-S1-COVERAGE",
+				"B09-S1-PARTIAL",
+				"B09-S2-SEARCH-PARTIAL"
+			]
 		},
 		{
 			"criterion": "B09-S1-MONEY-STATES",
-			"controls": ["B09-S1-MONEY-STATES", "B09-S1-ROW-WORDS"]
+			"controls": [
+				"B09-S1-MONEY-STATES",
+				"B09-S1-ROW-WORDS"
+			]
 		},
 		{
 			"criterion": "B09-S1-DOORS",
@@ -52,7 +66,9 @@
 		},
 		{
 			"criterion": "B09-S1-SEED",
-			"controls": ["B09-S1-SEED-FLOW"]
+			"controls": [
+				"B09-S1-SEED-FLOW"
+			]
 		},
 		{
 			"criterion": "B09-S1-SURFACE",
@@ -70,15 +86,22 @@
 		},
 		{
 			"criterion": "B09-S4-DETAIL",
-			"controls": ["B09-S4-READ", "B09-S4-REFUSE"]
+			"controls": [
+				"B09-S4-READ",
+				"B09-S4-REFUSE"
+			]
 		},
 		{
 			"criterion": "B09-S4-EDIT",
-			"controls": ["B09-S4-WRITE"]
+			"controls": [
+				"B09-S4-WRITE"
+			]
 		},
 		{
 			"criterion": "B09-S4-SHEET",
-			"controls": ["B09-S4-SECTIONS"]
+			"controls": [
+				"B09-S4-SECTIONS"
+			]
 		},
 		{
 			"criterion": "B09-S5-SPLIT",
@@ -91,7 +114,11 @@
 		},
 		{
 			"criterion": "B09-S5-CREATE",
-			"controls": ["B09-S5-CREATE", "B09-S5-SCOPE", "B09-S5-LOCK"]
+			"controls": [
+				"B09-S5-CREATE",
+				"B09-S5-SCOPE",
+				"B09-S5-LOCK"
+			]
 		},
 		{
 			"criterion": "B09-S5-VAULT",
@@ -106,6 +133,32 @@
 				"B09-S5-REFUSE",
 				"B09-S5-COPY",
 				"B09-S5-FOCUS"
+			]
+		},
+		{
+			"criterion": "B09-S6-SEARCH",
+			"controls": [
+				"B09-S6-SEARCH",
+				"B09-S6-ACCOUNT",
+				"B09-S6-CMDK"
+			]
+		},
+		{
+			"criterion": "B09-S6-UNDO",
+			"controls": [
+				"B09-S6-UNDO",
+				"B09-S6-RESTORE",
+				"B09-S6-WAITING",
+				"B09-S6-VAULT"
+			]
+		},
+		{
+			"criterion": "B09-S6-RECEIPT",
+			"controls": [
+				"B09-S6-RECEIPT",
+				"B09-S6-RACE",
+				"B09-S6-ROLLBACK",
+				"B09-S6-RESTART"
 			]
 		}
 	],
@@ -154,6 +207,21 @@
 			"control": "B07-S6-TAGS-ISOLATION",
 			"kind": "shared",
 			"reason": "The B07/S6 query proof owns this Tag isolation control; B09/S3 adds B09-S3-FIND-TAGS-BY-NAMES beside it."
+		},
+		{
+			"control": "B07-S6-ACCOUNTS-I7",
+			"kind": "shared",
+			"reason": "B07/S6 owns this Account query control. B09/S6 adds the name search beside it."
+		},
+		{
+			"control": "B07-S6-ACCOUNTS-CRUD",
+			"kind": "shared",
+			"reason": "B07/S6 owns this Account query control. B09/S6 adds the name search beside it."
+		},
+		{
+			"control": "B07-S6-ACCOUNTS-ISOLATION",
+			"kind": "shared",
+			"reason": "B07/S6 owns this Account query control. B09/S6 adds the name search beside it."
 		}
 	]
 }

@@ -15,12 +15,6 @@ export default function ShortcutsHelp({ onBack }: CommandPageProps) {
         {t("ledger.transactions.shortcuts.footerAria")}
       </h2>
       <dl className="my-3 divide-y divide-border">
-        <div className="flex items-center justify-between py-2">
-          <dt>{t("ledger.transactions.shortcuts.command")}</dt>
-          <dd>
-            <Kbd label={t("ledger.transactions.shortcuts.commandKey")}>⌘K</Kbd>
-          </dd>
-        </div>
         {TRANSACTION_HELP_SHORTCUTS.map(({ id, key, descriptionKey, keyLabelKey }) => (
           <div key={id} className="flex items-center justify-between py-2">
             <dt>{t(descriptionKey)}</dt>
