@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(133);
+select plan(137);
 
 select columns_are('public', 'merchants', array[
   'id','canonical_name','slug','domain','wikidata_id','nsi_id','country_codes','mcc','default_category_id',
@@ -345,10 +345,29 @@ select throws_ok($$update merchants set default_category_id =
   (select id from categories where name = 'Private cafe') where slug = 'test-two'$$, '23514', null,
   'I9b_directory_admits_space_data_by_submission_or_three_spaces: a private Category cannot enter the directory');
 
-select throws_ok(format('update transactions set %s where id = (select id from transactions limit 1)', change),
+select throws_ok(format('update public.transactions set %s where id = (select id from transactions limit 1)', change),
   '23514',null,'I9_merchant_approval_is_platform_only: invalid Transaction evidence ' || change)
-from (values ($$merchant_source = 'unknown'$$), ('merchant_confidence = -1'), ('merchant_confidence = 101')) bad(change);
-select throws_ok($$update transactions set merchant_id = 'b1890000-0000-4000-8000-000000000000'
+from (values
+  ($$merchant_source = 'unknown'$$),
+  ($$merchant_source = 'descriptor', merchant_confidence = -1$$),
+  ($$merchant_source = 'descriptor', merchant_confidence = 101$$)
+) bad(change);
+select throws_ok($$update public.transactions set merchant_id = 'b1800000-0000-4000-8000-000000000001',
+  merchant_source = null, merchant_confidence = null where id = (select id from transactions limit 1)$$, '23514', null,
+  'I9_merchant_approval_is_platform_only: a Merchant ID requires a source [control:B18-ID-SOURCE]');
+select throws_ok($$update public.transactions set merchant_confidence = 99, merchant_source = null, merchant_id = null
+  where id = (select id from transactions limit 1)$$, '23514', null,
+  'I9_merchant_approval_is_platform_only: confidence requires a source [control:B18-CONFIDENCE-SOURCE]');
+select results_eq($$update public.transactions set merchant_id = null, merchant_source = 'descriptor', merchant_confidence = 50
+  where id = (select id from transactions limit 1) returning merchant_id, merchant_source, merchant_confidence$$,
+  $$values (null::uuid, 'descriptor'::text, 50::smallint)$$,
+  'I9_merchant_approval_is_platform_only: a descriptor can have confidence without a Merchant');
+select results_eq($$update public.transactions set merchant_id = 'b1800000-0000-4000-8000-000000000001',
+  merchant_source = 'user', merchant_confidence = null where id = (select id from transactions limit 1)
+  returning merchant_id, merchant_source, merchant_confidence$$,
+  $$values ('b1800000-0000-4000-8000-000000000001'::uuid, 'user'::text, null::smallint)$$,
+  'I9_merchant_approval_is_platform_only: a User can select a Merchant without confidence');
+select throws_ok($$update public.transactions set merchant_id = 'b1890000-0000-4000-8000-000000000000', merchant_source = 'user'
   where id = (select id from transactions limit 1)$$,'23503',null,
   'I9_merchant_approval_is_platform_only: the Transaction must reference an existing Merchant');
 

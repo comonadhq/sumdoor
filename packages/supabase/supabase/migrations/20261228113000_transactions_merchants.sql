@@ -8,7 +8,10 @@ alter table public.transactions
   add constraint transactions_merchant_source_check check (
     merchant_source in ('exact', 'normalized', 'regex', 'prefix', 'provider_entity', 'trigram', 'model', 'descriptor', 'user')
   ),
-  add constraint transactions_merchant_confidence_check check (merchant_confidence between 0 and 100);
+  add constraint transactions_merchant_id_source_check check (merchant_id is null or merchant_source is not null),
+  add constraint transactions_merchant_confidence_check check (
+    merchant_confidence is null or (merchant_source is not null and merchant_confidence between 0 and 100)
+  );
 
 comment on column public.transactions.merchant_id is 'the canonical Merchant';
 comment on column public.transactions.merchant_source is 'the step that supplied the result';
