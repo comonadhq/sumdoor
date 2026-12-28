@@ -90,6 +90,15 @@ export function MappingStep({
   );
 }
 
+export function canCheckMapping(values: Partial<Mapping>) {
+  return Boolean(
+    values.date &&
+    values.description &&
+    (values.amount || (values.amount_out && values.amount_in)) &&
+    (values.currency || /^[A-Z]{3}$/.test(values.currency_code ?? "")),
+  );
+}
+
 function ColumnEditor({
   proposal: { header, mapping },
   busy,
@@ -113,11 +122,6 @@ function ColumnEditor({
       .filter(Boolean)
       .map((name) => ({ value: name, label: name })),
   ];
-  const canCheck =
-    values.date &&
-    values.description &&
-    (values.amount || (values.amount_out && values.amount_in)) &&
-    (values.currency || values.currency_code?.length === 3);
   function check() {
     if (!values.date || !values.description) return;
     validate({
@@ -161,7 +165,7 @@ function ColumnEditor({
             {t("imports.cancel")}
           </Button>
         )}
-        <Button onClick={check} disabled={busy || !canCheck}>
+        <Button onClick={check} disabled={busy || !canCheckMapping(values)}>
           {t("imports.mapping.validate")}
         </Button>
       </div>

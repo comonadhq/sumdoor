@@ -12,6 +12,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TRPCProvider } from "../../trpc/client";
 import type { Draft, Preview, Proposal } from "./contract";
 import { ImportFlow } from "./import-flow";
+import { canCheckMapping } from "./mapping";
+import { createPreviewInterval } from "./preview";
 import { ImportError } from "./refusal";
 
 const batch = "10000000-0000-4000-8000-000000000001";
@@ -162,4 +164,31 @@ test("only an import refusal with a request ID offers error details", () => {
   expect(html).toContain('aria-haspopup="dialog"');
   expect(html).toContain('aria-expanded="false"');
   expect(renderError("file")).not.toContain("aria-haspopup");
+});
+
+test("the completed batch uses the standard underline for its transactions link", () => {
+  const html = renderPreview({ status: "completed" });
+  expect(html).toContain("/transactions?importBatch=" + batch);
+  expect(html).toContain(
+    "decoration-1 decoration-input underline-offset-3 hover:decoration-foreground",
+  );
+});
+
+test("a fixed currency needs three capital letters before checking columns", () => {
+  const fixed = { ...mapping, currency: undefined };
+  expect(canCheckMapping({ ...fixed, currency_code: "123" })).toBe(false);
+  expect(canCheckMapping({ ...fixed, currency_code: "EU " })).toBe(false);
+  expect(canCheckMapping({ ...fixed, currency_code: "EUR" })).toBe(true);
+  expect(canCheckMapping(mapping)).toBe(true);
+});
+
+test("idle broadcasts do not spend a batch's 26 fallback reads", () => {
+  const interval = createPreviewInterval();
+  expect(interval(batch, "pending", false, 40)).toBe(false);
+  expect(interval(batch, "pending", true, 40)).toBe(1000);
+  expect(interval(batch, "running", true, 41)).toBe(2000);
+  expect(interval("reopened", "running", false, 72)).toBe(1000);
+  expect(interval(batch, "running", true, 65)).toBe(15000);
+  expect(interval(batch, "running", true, 66)).toBe(false);
+  expect(interval("reopened", "completed", true, 73)).toBe(false);
 });

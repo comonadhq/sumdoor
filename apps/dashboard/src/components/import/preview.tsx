@@ -128,7 +128,10 @@ function Batch({
             })}
           </p>
           <Link
-            className={cn("underline underline-offset-4", focusRing)}
+            className={cn(
+              "underline decoration-1 decoration-input underline-offset-3 hover:decoration-foreground",
+              focusRing,
+            )}
             href={"/transactions?importBatch=" + input.id}
           >
             {t("imports.preview.transactions")}
@@ -152,6 +155,25 @@ interface PreviewProps {
   readonly next: string | null;
 }
 
+export function createPreviewInterval() {
+  const startingUpdates = new Map<string, number>();
+  return (
+    id: string,
+    status: Preview["status"] | undefined,
+    accepted: boolean,
+    updates: number,
+  ) => {
+    if (status !== "running" && !(status === "pending" && accepted)) {
+      startingUpdates.delete(id);
+      return false;
+    }
+    const start = startingUpdates.get(id) ?? updates;
+    startingUpdates.set(id, start);
+    const reads = updates - start;
+    return reads < 26 ? Math.min(1000 * 2 ** reads, 15000) : false;
+  };
+}
+
 export function PreviewStep({ ids, spaceId, next }: PreviewProps) {
   const t = useTranslations();
   const trpc = useTRPC();
@@ -164,17 +186,19 @@ export function PreviewStep({ ids, spaceId, next }: PreviewProps) {
   const confirm = useMutation(
     trpc.imports.confirm.mutationOptions({ meta: { deferRouterRefresh: true } }),
   );
+  const [interval] = useState(createPreviewInterval);
   const results = useQueries({
     queries: inputs.map((input) =>
       trpc.imports.preview.queryOptions(input, {
         retry: false,
         staleTime: 0,
-        refetchInterval: (query) => {
-          const state = query.state.data?.data.status;
-          if (state !== "running" && !(state === "pending" && accepted.has(input.id))) return false;
-          const reads = query.state.dataUpdateCount;
-          return reads < 26 ? Math.min(1000 * 2 ** reads, 15000) : false;
-        },
+        refetchInterval: ({ state }) =>
+          interval(
+            input.id,
+            state.data?.data.status,
+            accepted.has(input.id),
+            state.dataUpdateCount,
+          ),
       }),
     ),
   });
