@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 
-import { callerMappingSchema, mappingAnswerSchema, mappingRequest } from "./index";
+import {
+  callerMappingSchema,
+  type CsvFile,
+  mappingAnswerSchema,
+  mappingRequest,
+  parseImport,
+} from "./index";
 
 const currencies = new Map([["EUR", 2]]);
 const header = ["Booked", "Memo", "Total", "Unit", "Out", "In", "Account-holder", "Cardholder"];
@@ -51,6 +57,37 @@ test("a repeated header stops the builder even if the caller bypassed CSV decodi
   expect(mappingRequest({ header: ["Total", " \ufeffTotal "], records: [] })).toEqual({
     kind: "refused",
     reason: "duplicate_headers",
+  });
+});
+
+test("the request, answer and preview agree on padded headers without CSV decoding", () => {
+  const file: CsvFile = {
+    kind: "file",
+    header: [" Booked ", "Memo", "Total", "Unit"],
+    header_line: 1,
+    delimiter: "comma",
+    encoding: "utf-8",
+    records: [{ line: 2, cells: ["2026-01-02", "Tea", "-1.70", "EUR"] }],
+  };
+  const input = mappingRequest(file);
+  if (input.kind === "refused") throw Error(input.reason);
+  const mapping = mappingAnswerSchema(file.header, currencies).parse(answer);
+  const preview = parseImport(file, { currencies, mapping, loadDate: "2026-01-03" });
+  expect({ parts: input.request.parts, preview }).toMatchObject({
+    parts: [
+      {
+        type: "text",
+        text: JSON.stringify({
+          header: ["Booked", "Memo", "Total", "Unit"],
+          samples: [["0000-00-00", "Tea", "-0.00", "EUR"]],
+        }),
+      },
+    ],
+    preview: {
+      kind: "preview",
+      rows: [{ bookedDate: "2026-01-02", description: "Tea", amountMinor: -170, currency: "EUR" }],
+      invalid: [],
+    },
   });
 });
 

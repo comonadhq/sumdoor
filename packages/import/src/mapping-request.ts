@@ -26,7 +26,7 @@ export function mappingRequest({ header, records }: Pick<CsvFile, "header" | "re
     return { kind: "refused", reason: "duplicate_headers" } as const;
   }
   const text = JSON.stringify({
-    header: header.map((cell) => mask(cell, false)),
+    header: header.map((cell) => mask(cell.trim(), false)),
     samples: records.slice(0, 2).map(({ cells }) => cells.map((cell) => mask(cell, true))),
   });
   const request: ExtractionRequest = { instructions, parts: [{ type: "text", text }] };
