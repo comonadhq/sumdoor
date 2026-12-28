@@ -1040,6 +1040,22 @@ export const POSTED_UNDO = z
 
 type PostedUndo = z.output<typeof POSTED_UNDO>;
 
+function beforeEnrichment(row: TransactionDetail) {
+  const assigned = row.lockedFields.includes("category_id");
+  return {
+    ...row,
+    merchantId: null,
+    merchantSource: null,
+    merchantConfidence: null,
+    displayName: null,
+    countryCode: null,
+    countrySource: null,
+    countryConfidence: null,
+    categoryId: assigned ? row.categoryId : null,
+    flowType: assigned ? row.flowType : derivedFlow(row, null),
+  };
+}
+
 export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }: PostedUndo) {
   const [id] = undo.ids;
   const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
@@ -1058,7 +1074,14 @@ export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }
   )
     return UNDO_STALE;
   if (undo.afterDigest !== undefined) {
-    if (creationDigest(row) !== undo.afterDigest) return UNDO_STALE;
+    if (
+      creationDigest(row) !== undo.afterDigest &&
+      (row.merchantSource === null ||
+        row.merchantSource === "user" ||
+        creationDigest(beforeEnrichment(row)) !== undo.afterDigest ||
+        !(await hasRowActivity(db, spaceId, id, ["transactions_enriched"])))
+    )
+      return UNDO_STALE;
   } else {
     if (
       row.kind !== "standard" ||
