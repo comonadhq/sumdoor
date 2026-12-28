@@ -609,7 +609,8 @@ export function scoreTransfers(input: TransferBatch) {
     }
     const { cashChoices, ...decision } = verdict;
     verdicts.push(decision);
-    if (!fallback.has(verdict.outflowId) || claimed.has(verdict.inflowId)) continue;
+    if (!fallback.has(verdict.outflowId) || pairRows(verdict).some((id) => claimed.has(id)))
+      continue;
     if (!cashChoices) {
       suppressedFallbacks.add(verdict.outflowId);
       continue;

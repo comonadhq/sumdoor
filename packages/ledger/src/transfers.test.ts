@@ -1026,6 +1026,48 @@ describe("Transfer detection across both candidate sets", () => {
     { a: winningDebit, b: cashIn },
   ];
 
+  const sharedFee = { ...fee, id: "fee-1" };
+  const winner = { a: winningDebit, b: { ...first.b, id: "tx-win-in" }, fees: [sharedFee] };
+  const feeCompetition = [
+    { a: losingAtm, b: { ...cashIn, id: "cash-in", amountMinor: 9950 }, fees: [sharedFee] },
+    winner,
+  ];
+
+  test("a claimed fee leaves the losing ATM debit with a mirror", () => {
+    const batch = { ...input, pairs: feeCompetition, cashAccounts: [cash] };
+    const result = scoreTransfers(batch);
+    expect(result).toMatchObject({
+      verdicts: [
+        {
+          status: "suggested",
+          reason: "ambiguous",
+          outflowId: losingAtm.id,
+          feeTxnIds: [sharedFee.id],
+        },
+        { status: "auto", outflowId: winningDebit.id, feeTxnIds: [sharedFee.id] },
+      ],
+      withdrawals: [{ action: "mirror", outflowId: losingAtm.id, accountId: cash.id }],
+    });
+    expect(
+      scoreTransfers({ ...batch, pairs: feeCompetition.slice().reverse().map(reverse) }),
+    ).toEqual(result);
+  });
+
+  test("a claimed fee keeps the debit unallocated without a cash Account", () => {
+    expect(scoreTransfers({ ...input, pairs: feeCompetition })).toMatchObject({
+      verdicts: [{ status: "refused", reason: "no_cash_account" }, { status: "auto" }],
+      withdrawals: [{ action: "unallocated", outflowId: losingAtm.id }],
+    });
+  });
+
+  test("a claimed fee keeps a GBP debit unallocated when only EUR cash is available", () => {
+    const pairs = [{ ...euroPair, a: losingAtm, fees: [sharedFee] }, winner];
+    expect(scoreTransfers({ ...input, pairs, cashAccounts: [euros] })).toMatchObject({
+      verdicts: [{ status: "suggested", reason: "ambiguous" }, { status: "auto" }],
+      withdrawals: [{ action: "unallocated", outflowId: losingAtm.id }],
+    });
+  });
+
   test("a claimed cash inflow leaves the losing ATM debit with a mirror", () => {
     const batch = { ...input, pairs: competition, cashAccounts: [cash] };
     const result = scoreTransfers(batch);
