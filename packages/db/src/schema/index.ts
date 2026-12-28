@@ -9,6 +9,7 @@ export * from "./currencies";
 export * from "./exports";
 export * from "./fx_rates";
 export * from "./import_batches";
+export * from "./import_presets";
 export * from "./markets";
 export * from "./merchant_aliases";
 export * from "./merchant_submissions";

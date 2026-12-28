@@ -21,6 +21,7 @@
         "@sumdoor/db": "workspace:*",
         "@sumdoor/health": "workspace:*",
         "@sumdoor/i18n": "workspace:*",
+        "@sumdoor/import": "workspace:*",
         "@sumdoor/jobs": "workspace:*",
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/mcp": "workspace:*",
@@ -228,6 +229,20 @@
       "dependencies": {
         "@sumdoor/permissions": "workspace:*",
         "use-intl": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@sumdoor/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxc-parser": "catalog:",
+      },
+    },
+    "packages/import": {
+      "name": "@sumdoor/import",
+      "version": "0.0.0",
+      "dependencies": {
+        "@sumdoor/db": "workspace:*",
+        "@sumdoor/ledger": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -1076,6 +1091,8 @@
     "@sumdoor/health": ["@sumdoor/health@workspace:packages/health"],
 
     "@sumdoor/i18n": ["@sumdoor/i18n@workspace:packages/i18n"],
+
+    "@sumdoor/import": ["@sumdoor/import@workspace:packages/import"],
 
     "@sumdoor/jobs": ["@sumdoor/jobs@workspace:packages/jobs"],
 

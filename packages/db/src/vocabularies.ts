@@ -341,6 +341,26 @@ export type WrapperLiquidity = (typeof WRAPPER_LIQUIDITIES)[number];
 export const TAX_RULE_KINDS = vocabulary(["allowance", "attribution"], "public.tax_rules.kind");
 export type TaxRuleKind = (typeof TAX_RULE_KINDS)[number];
 
+export const IMPORT_PRESET_DATE_FORMATS = vocabulary(
+  ["dmy", "mdy", "ymd"],
+  "public.import_presets.date_format",
+);
+export type ImportPresetDateFormat = (typeof IMPORT_PRESET_DATE_FORMATS)[number];
+
+export const IMPORT_PRESET_DECIMAL_SEPARATORS = vocabulary(
+  ["point", "comma"],
+  "public.import_presets.decimal_separator",
+);
+export type ImportPresetDecimalSeparator = (typeof IMPORT_PRESET_DECIMAL_SEPARATORS)[number];
+
+export const IMPORT_PRESET_TARGETS = vocabulary(
+  ["transactions", "trades"],
+  "public.import_presets.target",
+);
+export type ImportPresetTarget = (typeof IMPORT_PRESET_TARGETS)[number];
+
+vocabulary(IMPORT_BATCH_SIGNAGES, "public.import_presets.signage");
+
 /* ═══ Lane C — FX, merchants, inbox & agentic ═══════════════════════════════════════════════ */
 
 /** States of a base-currency recompute run (ADR 0012 D2). */

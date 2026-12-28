@@ -68,6 +68,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `sync_runs` | P90D from `finished_at`, `keep_latest_per` `connection_id`, delete · export | B13, B17 |
 | `inbox_items` | `type = other`: P30D; `no_match` or `archived`: P12M with `objects` = `file_path`; otherwise `space_life` · export | B19/S1 |
 | `match_suggestions` | declined or expired: P90D, delete · export | B19/S1 |
+| `import_presets` | `global`, delete · no export | B11/S1 |
 | `import_batches` | P90D from creation: `{"null": ["file_path"]}` with `objects` = `file_path`; the row stays · export | B07/S3 (B11/S5 tests it) |
 | `exports` (export zips) | P7D from `created_at`, delete with `objects` = `path` · no export | B09/S7 stores the zip at `{space_id}/exports/{id}.zip`. B31/S1 adds the whole Space. |
 | `chats`, `messages`, `tool_calls` | P12M from the chat's last activity, delete · export | B24/S6 |

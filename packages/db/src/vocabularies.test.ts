@@ -17,6 +17,7 @@ import type {
   exports,
   fxRates,
   importBatches,
+  importPresets,
   merchantAliases,
   merchants,
   merchantSubmissions,
@@ -75,12 +76,18 @@ import {
   type FlowType,
   type FX_RATE_PROVIDERS,
   type FxRateProvider,
-  type IMPORT_BATCH_SIGNAGES,
+  IMPORT_BATCH_SIGNAGES,
   type IMPORT_BATCH_SOURCES,
   type IMPORT_BATCH_STATUSES,
+  type IMPORT_PRESET_DATE_FORMATS,
+  type IMPORT_PRESET_DECIMAL_SEPARATORS,
+  type IMPORT_PRESET_TARGETS,
   type ImportBatchSignage,
   type ImportBatchSource,
   type ImportBatchStatus,
+  type ImportPresetDateFormat,
+  type ImportPresetDecimalSeparator,
+  type ImportPresetTarget,
   type MERCHANT_ALIAS_KINDS,
   type MERCHANT_ALIAS_PROVIDERS,
   type MERCHANT_ALIAS_SCOPES,
@@ -276,6 +283,15 @@ describe("planted controls", () => {
   const registry = new Map<VocabularyColumn, readonly string[]>([
     ["public.spaces.plan", ["beta", "trial"]],
   ]);
+
+  test("preset signage shares the batch tuple and a target added only in code fails", () => {
+    expect(VOCABULARY_COLUMNS.get("public.import_presets.signage")).toBe(IMPORT_BATCH_SIGNAGES);
+    const extra = new Map(VOCABULARY_COLUMNS);
+    extra.set("public.import_presets.target", ["transactions", "trades", "other"]);
+    expect(vocabularyDrift(constraints, extra)).toEqual([
+      'public.import_presets.target: the tuple has "other", the CHECK does not allow it',
+    ]);
+  });
 
   test("a value added to the CHECK only is red", () => {
     expect(vocabularyDrift([plan(["beta", "trial", "gold"])], registry)).toEqual([
@@ -740,6 +756,12 @@ type Static = [
   Held<Equal<typeof CATEGORY_MAPPING_MATCHES, readonly ["exact", "parent_only"]>>,
   Held<Equal<typeof WRAPPER_LIQUIDITIES, readonly ["instant", "notice", "locked"]>>,
   Held<Equal<typeof TAX_RULE_KINDS, readonly ["allowance", "attribution"]>>,
+  Held<Equal<typeof IMPORT_PRESET_DATE_FORMATS, readonly ["dmy", "mdy", "ymd"]>>,
+  Held<Equal<typeof IMPORT_PRESET_DECIMAL_SEPARATORS, readonly ["point", "comma"]>>,
+  Held<Equal<typeof IMPORT_PRESET_TARGETS, readonly ["transactions", "trades"]>>,
+  Held<Equal<ImportPresetDateFormat, "dmy" | "mdy" | "ymd">>,
+  Held<Equal<ImportPresetDecimalSeparator, "point" | "comma">>,
+  Held<Equal<ImportPresetTarget, "transactions" | "trades">>,
   Held<Equal<typeof EXPORT_KINDS, readonly ["transactions", "space"]>>,
   Held<Equal<typeof EXPORT_DELIMITERS, readonly ["comma", "semicolon", "tab"]>>,
   Held<Equal<ExportKind, "transactions" | "space">>,
@@ -874,6 +896,12 @@ type Static = [
   Held<Equal<(typeof importBatches.$inferSelect)["source"], ImportBatchSources>>,
   Held<Equal<(typeof importBatches.$inferSelect)["signage"], ImportBatchSignages>>,
   Held<Equal<(typeof importBatches.$inferSelect)["status"], ImportBatchStatuses>>,
+  Held<Equal<(typeof importPresets.$inferSelect)["signage"], ImportBatchSignages>>,
+  Held<Equal<(typeof importPresets.$inferSelect)["dateFormat"], ImportPresetDateFormat>>,
+  Held<
+    Equal<(typeof importPresets.$inferSelect)["decimalSeparator"], ImportPresetDecimalSeparator>
+  >,
+  Held<Equal<(typeof importPresets.$inferSelect)["target"], ImportPresetTarget>>,
   Held<Equal<(typeof activities.$inferSelect)["band"], ActivityBands>>,
   Held<Equal<(typeof activities.$inferSelect)["actorKind"], ActivityActorKinds>>,
   Held<Equal<(typeof activities.$inferSelect)["door"], ActivityDoors | null>>,
@@ -895,9 +923,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 136;
+    const held: Static["length"] = 146;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([136, [false, false]]);
+    expect([held, widened]).toEqual([146, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -926,6 +954,10 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.import_batches.signage",
       "public.import_batches.source",
       "public.import_batches.status",
+      "public.import_presets.date_format",
+      "public.import_presets.decimal_separator",
+      "public.import_presets.signage",
+      "public.import_presets.target",
       "public.merchant_aliases.kind",
       "public.merchant_aliases.provider",
       "public.merchant_aliases.scope",

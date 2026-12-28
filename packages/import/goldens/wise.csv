@@ -1,0 +1,8 @@
+TransferWise ID,Date,Amount,Currency,Description,Payment Reference,Running Balance,Exchange From,Exchange To,Exchange Rate,Payer Name,Payee Name,Payee Account Number,Merchant,Card Last Four Digits,Card Holder Full Name,Attachment,Note,Total fees
+p_1_eff6d36a0d53,03-01-2026,1000.00,GBP,p_5_e3a6f78f2a3e,p_6_b4f3d3f350cb,1000.00,,,,p_11_c2485b3655b3,,,,,,,,0.00
+p_1_797a7c239082,06-01-2026,-45.50,GBP,p_5_2db3f3f1044f,,954.50,,,,,,,p_14_413be76cbc93,p_15_e4e16b5b1cbd,p_16_4ec68abfe924,,,0.00
+p_1_064acfda7582,10-01-2026,-200.00,GBP,p_5_6d3b5ef87278,p_6_5346345160e5,753.25,GBP,EUR,1.165,,p_12_c3f4ea1cac09,p_13_7bec17230ada,,,,,,1.25
+p_1_d2886a167cd1,12-01-2026,500.00,EUR,p_5_d3cc27ce1466,p_6_4748d99073bb,500.00,,,,p_11_ba6d88fe638a,,,,,,,,0.00
+p_1_c1ab4d0276b7,15-01-2026,-38.40,EUR,p_5_126f9a000d53,,461.60,,,,,,,p_14_c828eed20a87,p_15_e4e16b5b1cbd,p_16_4ec68abfe924,,,0.00
+p_1_946878c1e482,20-01-2026,300.00,USD,p_5_4b4c5f104660,p_6_e2b0ae45a384,300.00,,,,p_11_df3fbeea4182,,,,,,,,0.00
+p_1_2bef7c37202d,22-01-2026,-19.00,USD,p_5_f42c4b09295e,,281.00,,,,,,,p_14_60eeaeb545e8,p_15_e4e16b5b1cbd,p_16_4ec68abfe924,,,0.00

@@ -18,27 +18,38 @@
     {
       "criterion": "B18-NAMES",
       "controls": [
-        "B18-NAMES"
+        "B18-NAMES",
+        "B18-BOUNDS",
+        "B18-MARKET",
+        "B18-TEXT",
+        "B18-UBER",
+        "B18-PLACE"
       ]
     },
     {
       "criterion": "B18-FILTER",
       "controls": [
         "B18-FILTER",
-        "B18-REGEX"
+        "B18-REGEX",
+        "B18-CODES",
+        "B18-WEIGHT",
+        "B18-SPACE-ID"
       ]
     },
     {
       "criterion": "B18-ORDER",
       "controls": [
         "B18-ORDER",
-        "B18-SPACE"
+        "B18-SPACE",
+        "B18-PREFIX",
+        "B18-ASSIGNMENT"
       ]
     },
     {
       "criterion": "B18-FALLBACK",
       "controls": [
-        "B18-TRIGRAM"
+        "B18-TRIGRAM",
+        "B18-INITIALS"
       ]
     }
   ],
@@ -92,6 +103,11 @@
       "control": "B10-S5-GLOBALS",
       "kind": "shared",
       "reason": "This control checks an existing rule outside the Merchant package."
+    },
+    {
+      "control": "B11-BOUNDARY",
+      "kind": "shared",
+      "reason": "This control checks the import package in the same boundary test file."
     },
     {
       "control": "B12-S2-EMISSION-ENTRY",

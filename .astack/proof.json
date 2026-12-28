@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S2 Merchant resolution (#431)",
-  "base": "0f9e2033c0d10bd7dcf99068bf4fdc71dd6bc089",
+  "base": "d92c8d113c94a64be7206ce622e04da7da7776ed",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -60,11 +60,6 @@
     },
     {
       "path": "packages/merchants/goldens/descriptors.csv",
-      "obligation": "B18-NAMES",
-      "modelRefs": ["Unresolved"]
-    },
-    {
-      "path": "packages/merchants/goldens/descriptors.csv.d.ts",
       "obligation": "B18-NAMES",
       "modelRefs": ["Unresolved"]
     },

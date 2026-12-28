@@ -764,6 +764,33 @@ export type Database = {
           },
         ]
       }
+      import_presets: {
+        Row: {
+          date_format: string
+          decimal_separator: string
+          mapping: Json
+          signage: string
+          slug: string
+          target: string
+        }
+        Insert: {
+          date_format: string
+          decimal_separator: string
+          mapping: Json
+          signage: string
+          slug: string
+          target?: string
+        }
+        Update: {
+          date_format?: string
+          decimal_separator?: string
+          mapping?: Json
+          signage?: string
+          slug?: string
+          target?: string
+        }
+        Relationships: []
+      }
       merchant_aliases: {
         Row: {
           country: string | null

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "specs": ["formal/b11-s1-presets-parser/contract.md"],
+  "tests": [
+    "packages/import/src/purity.test.ts",
+    "packages/import/src/parser.test.ts",
+    "packages/import/src/values.test.ts",
+    "apps/api/src/services/ledger/__tests__/import-presets.test.ts"
+  ],
+  "links": [
+    { "criterion": "B11-GATES", "controls": ["B11-PURE", "B11-PRESETS"] },
+    { "criterion": "B11-HEADERS", "controls": ["B11-PRESETS"] },
+    {
+      "criterion": "B11-ROWS",
+      "controls": [
+        "B11-ROWS",
+        "B11-PRESETS",
+        "B11-GROUPING",
+        "B11-COUNTERPARTY",
+        "B11-ORIGINAL",
+        "B11-BALANCE",
+        "B11-DATES"
+      ]
+    }
+  ],
+  "exemptions": []
+}

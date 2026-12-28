@@ -74,6 +74,7 @@ export const MIGRATION_ONLY_TABLES: readonly string[] = [
   "account_wrappers",
   "tax_rules",
   "category_mappings",
+  "import_presets",
 ];
 const HEADER = /^-- Context: .+ · Block: B\d{2}[a-z]?(?:\/S\d+[a-z]?)? · Band: \d{2}–\d{2}(?:\s|$)/;
 const MIGRATION = /^(\d{12})(\d{2})_[a-z0-9_]+\.sql$/;
