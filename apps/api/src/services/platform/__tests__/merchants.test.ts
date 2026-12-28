@@ -1,0 +1,506 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+
+import {
+  accounts,
+  activities,
+  merchantAliases,
+  merchants,
+  merchantSubmissions,
+  platformAuditInPrivate,
+  spaceMerchantOverrides,
+  transactions,
+} from "@sumdoor/db/schema";
+import { TASK_PAYLOADS } from "@sumdoor/jobs";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+  dataOf,
+  DOORS,
+  type FourDoors,
+  openFourDoors,
+  type Person,
+  refusalOf,
+} from "../../../__tests__/four-doors";
+import { contextFor, loginAs, openDatabase, spaceIdOf } from "../../../__tests__/harness";
+import { withLocalTotpUser } from "../../../__tests__/local-totp";
+import { router, superAdminProcedure } from "../../../trpc/init";
+import { governance } from "../../enrichment/merchant-governance";
+import { DECISION_PROCEDURE, merchantStorage } from "../../enrichment/read-contracts";
+import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
+import { auditedWrite, openAuditCount } from "../audit";
+import { privateCount, REVIEWED } from "../merchant-review";
+import { APPROVE, takedown, UPDATE } from "../merchants";
+
+const db = openDatabase();
+const admin = openDatabase(loginAs("postgres", "postgres"));
+const validLogo =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+const rights = {
+  permission: "brand_kit",
+  sourceUrl: "https://example.com/brand",
+  termsUrl: "https://example.com/terms",
+};
+let doors: FourDoors, users: FourDoors, owner: Person, other: Person, third: Person;
+const created: string[] = [];
+const accountsBySpace = new Map<string, string>();
+const client = crypto.randomUUID();
+const oauth = `sumdoor_at_${crypto.randomUUID().replaceAll("-", "")}`;
+let key: string;
+beforeAll(async () => {
+  users = await openFourDoors(db);
+  doors = await openFourDoors(db, undefined, {}, z.url().parse(process.env.SUPABASE_URL));
+  const home = { homeCountry: "IE", baseCurrency: "EUR" };
+  owner = await users.mintPerson("governance-owner", home);
+  other = await users.mintPerson("governance-other", home);
+  third = await users.mintPerson("governance-third", home);
+  for (const { spaceId } of [owner, other, third]) {
+    const id = crypto.randomUUID();
+    await admin.insert(accounts).values({
+      id,
+      spaceId,
+      name: "Synthetic",
+      kind: "checking",
+      classification: "asset",
+      currency: "EUR",
+      manual: true,
+    });
+    accountsBySpace.set(spaceId, id);
+  }
+  key = await users.mintKey(owner, ["merchants.read"]);
+  await admin.execute(sql`insert into private.oauth_clients (client_id,name,redirect_uris,scopes,registration_kind)
+    values (${client},'Synthetic',array['http://127.0.0.1/callback'],array['merchants.read'],'dcr')`);
+  await admin.execute(sql`insert into private.oauth_tokens (token_hash,refresh_token_hash,client_id,user_id,space_id,scopes,expires_at,refresh_expires_at)
+    values(encode(sha256(convert_to(${oauth},'UTF8')),'hex'),gen_random_uuid()::text,${client},${owner.user.id},${owner.spaceId},
+      array['merchants.read'],now()+interval '1 hour',now()+interval '1 day')`);
+});
+afterAll(async () => {
+  await admin.execute(sql`delete from private.oauth_clients where client_id=${client}`);
+  for (const p of [owner, other, third]) await p?.user.drop();
+  if (created.length) {
+    await admin.delete(merchantAliases).where(inArray(merchantAliases.merchantId, created));
+    await admin.delete(merchants).where(inArray(merchants.id, created));
+  }
+  await doors?.close();
+  await users?.close();
+  await db.$client.end();
+  await admin.$client.end();
+});
+
+async function payment(person: Person, rawDescription: string) {
+  const accountId = accountsBySpace.get(person.spaceId);
+  if (!accountId) throw new Error("Missing fixture");
+  const id = crypto.randomUUID();
+  await admin.insert(transactions).values({
+    accountId,
+    spaceId: person.spaceId,
+    id,
+    rawDescription,
+    currency: "EUR",
+    amountMinor: -1500,
+    bookedDate: "2026-10-01",
+    manual: true,
+    status: "posted",
+  });
+  return id;
+}
+async function submission(person: Person, transactionId: string, proposedName: string) {
+  const answer = dataOf(
+    await users.call("trpc", {
+      bearer: person.jwt,
+      procedure: "merchants.submit",
+      input: { transactionId, proposedName, domain: "www.rowan-mill.ie", consent: true },
+    }),
+  );
+  const { submissionId } = z.object({ submissionId: z.guid() }).parse(answer);
+  await admin
+    .update(merchantSubmissions)
+    .set({ evidence: "Confidential context" })
+    .where(eq(merchantSubmissions.id, submissionId));
+  return submissionId;
+}
+async function read(id: string) {
+  const [row] = await admin.select().from(transactions).where(eq(transactions.id, id));
+  return row;
+}
+async function messages(id: string) {
+  return admin.execute(sql`select topic,private,payload-'id' as data from realtime.messages
+    where event='merchant.taken_down' and payload->>'merchantId'=${id} order by topic`);
+}
+async function activityIds() {
+  return admin
+    .select({ id: activities.id })
+    .from(activities)
+    .where(inArray(activities.spaceId, [owner.spaceId, other.spaceId, third.spaceId]))
+    .orderBy(activities.id);
+}
+const fixtureId = crypto.randomUUID();
+const approveInput = {
+  submissionId: fixtureId,
+  canonicalName: "Rowan Mill",
+  aliasKind: "normalized",
+  pattern: "Rowan Mill",
+};
+const inputs = {
+  reviewQueue: { view: "submissions" },
+  approve: approveInput,
+  reject: { submissionId: fixtureId },
+  update: { merchantId: fixtureId, canonicalName: "Rowan Mill" },
+  retire: { merchantId: fixtureId, reason: "invalid" },
+  takedown: { merchantId: fixtureId, lifted: false },
+};
+test("[control:B18-GUARDS] every governance Door refuses AAL1, an owner, a support admin, a key and OAuth", async () => {
+  await withLocalTotpUser("governance", async ({ token }) =>
+    withLocalTotpUser("user", async ({ id, enrolTotp }) => {
+      const jwt = await enrolTotp();
+      for (const kind of ["user", "support"]) {
+        if (kind === "support")
+          await admin.execute(
+            sql`insert into private.platform_admin(user_id,capabilities) values(${id},array['support'])`,
+          );
+        for (const door of DOORS)
+          for (const [name, input] of Object.entries(inputs)) {
+            const call = { procedure: `merchants.${name}`, input };
+            const bearers = kind === "user" ? [jwt, token, key, oauth] : [jwt];
+            for (const bearer of bearers) {
+              const answer = await doors.call(door, { ...call, bearer });
+              expect(refusalOf(answer).code).toBe(
+                bearer === key || bearer === oauth ? "SCOPE_REQUIRED" : "CAPABILITY_REQUIRED",
+              );
+            }
+          }
+      }
+    }),
+  );
+}, 30000);
+
+test("[control:B18-INPUT] refuse missing identity, unsafe aliases, incomplete rights and non-ID tasks", () => {
+  expect(APPROVE.safeParse({ ...approveInput, canonicalName: " " }).success).toBe(false);
+  expect(APPROVE.safeParse({ ...approveInput, aliasKind: "regex", pattern: "(.*)+" }).success).toBe(
+    false,
+  );
+  for (const input of [
+    { file: validLogo },
+    { ...rights },
+    { ...rights, file: validLogo, uploadPath: "other" },
+    { ...rights, file: validLogo, sourceUrl: "file:///tmp" },
+    { ...rights, file: validLogo, termsUrl: "invalid" },
+  ])
+    expect(UPDATE.safeParse({ merchantId: fixtureId, ...input }).success).toBe(false);
+  for (const payload of [
+    {},
+    { merchantId: fixtureId, submissionId: fixtureId },
+    { submissionId: fixtureId, descriptor: "private" },
+  ])
+    expect(TASK_PAYLOADS["merchants.re_resolve"].safeParse(payload).success).toBe(false);
+});
+
+test("[control:B18-GROUP] count distinct Spaces, show all directory states and hide private fields", async () => {
+  expect([0, 1, 2, 3, 4].map(privateCount)).toEqual([
+    "fewer than 3",
+    "fewer than 3",
+    "fewer than 3",
+    3,
+    4,
+  ]);
+  await withLocalTotpUser("governance", async ({ enrolTotp, id }) => {
+    const bearer = await enrolTotp();
+    const ids: string[] = [];
+    const domain = "glade-cafe.ie";
+    for (const status of ["approved", "pending", "retired", "rejected"] as const) {
+      const merchantId = crypto.randomUUID();
+      created.push(merchantId);
+      await admin
+        .insert(merchants)
+        .values({ id: merchantId, canonicalName: "Glade Café", domain, status, slug: merchantId });
+    }
+    const request = async () =>
+      REVIEWED.parse(
+        dataOf(await doors.call("trpc", { procedure: "merchants.reviewQueue", bearer, input: {} })),
+      );
+    for (const person of [owner, owner, other, third]) {
+      const submissionId = crypto.randomUUID();
+      ids.push(submissionId);
+      await admin.insert(merchantSubmissions).values({
+        id: submissionId,
+        spaceId: person.spaceId,
+        kind: "new",
+        domain,
+        proposedName: person === owner ? "Glade Café" : "GLADE CAFE",
+        descriptor: "glade",
+        evidence: "Sensitive",
+      });
+      const result = await request();
+      const group = result.groups.find((g) =>
+        g.proposals.some((p) => p.submissionId === submissionId),
+      );
+      expect(group?.spaceCount).toBe(person === third ? 3 : "fewer than 3");
+      expect(group?.proposals.length).toBe(ids.length);
+      expect(group?.proposals[0]?.dedupHits.map((h) => h.status).sort()).toEqual([
+        "approved",
+        "pending",
+        "rejected",
+        "retired",
+      ]);
+      for (const value of [id, person.spaceId, "Sensitive", "spaceId", "evidence"])
+        expect(JSON.stringify(result)).not.toContain(value);
+    }
+    await admin.delete(merchantSubmissions).where(inArray(merchantSubmissions.id, ids));
+  });
+});
+
+test("[control:B18-GOVERNANCE] TOTP admin decisions on four Doors, private audit, fallback and replay", async () => {
+  await withLocalTotpUser("governance", async ({ id, enrolTotp }) => {
+    const bearer = await enrolTotp();
+    for (const door of DOORS) {
+      const call = (name: string, input: Record<string, unknown>) => ({
+        procedure: `merchants.${name}`,
+        input,
+        bearer,
+      });
+      const confirm = async (name: string, input: Record<string, unknown>) => {
+        const command = call(name, input);
+        const refused = await doors.call(door, command);
+        expect(refusalOf(refused).code).toBe("CONFIRM_REQUIRED");
+        return dataOf(await doors.confirmed(door, command));
+      };
+      const pattern = `orchard ${door} woods`;
+      const first = await payment(owner, pattern),
+        second = await payment(other, pattern),
+        locked = await payment(owner, pattern);
+      const submissionId = await submission(owner, first, "Orchard Grove");
+      const queue = REVIEWED.parse(
+        dataOf(await doors.call(door, call("reviewQueue", { view: "submissions" }))),
+      );
+      expect(
+        queue.groups.flatMap((g) => g.proposals).find((p) => p.submissionId === submissionId),
+      ).toMatchObject({ submitted: { descriptor: pattern } });
+      const result = await confirm("approve", {
+        ...approveInput,
+        submissionId,
+        pattern,
+        canonicalName: "Orchard Woods",
+      });
+      const { merchantId } = z.object({ merchantId: z.guid() }).parse(result);
+      created.push(merchantId);
+      expect(await read(first)).toMatchObject({ merchantId, displayName: "Orchard Woods" });
+      expect(await read(second)).toMatchObject({ merchantId });
+      const [alias] = await admin
+        .select()
+        .from(merchantAliases)
+        .where(eq(merchantAliases.merchantId, merchantId));
+      expect(alias).toMatchObject({ scope: "global", spaceId: null, pattern });
+      expect(await callInline(db, DECISION_PROCEDURE, { submissionId })).toMatchObject({
+        kind: "approved",
+        merchantId,
+      });
+      await admin
+        .update(transactions)
+        .set({ displayName: "Protected", lockedFields: ["display_name"] })
+        .where(eq(transactions.id, locked));
+      const vault = merchantStorage().from("vault"),
+        media = merchantStorage().from("media");
+      const privatePath = `${other.spaceId}/merchant-logos/${merchantId}/${crypto.randomUUID()}.webp`;
+      expect(
+        (
+          await vault.upload(privatePath, Buffer.from(validLogo, "base64"), {
+            contentType: "image/webp",
+          })
+        ).error,
+      ).toBeNull();
+      await admin.insert(spaceMerchantOverrides).values({
+        spaceId: other.spaceId,
+        merchantId,
+        displayName: "Private",
+        logoPath: privatePath,
+      });
+      await admin.insert(merchantAliases).values({
+        merchantId,
+        scope: "space",
+        spaceId: other.spaceId,
+        kind: "exact",
+        pattern: "Private",
+        weight: 1,
+        provider: "manual",
+      });
+      const path = governance.publicLogoPath(merchantId);
+      await confirm("update", { merchantId, canonicalName: "Orchard", ...rights, file: validLogo });
+      expect(await read(first)).toMatchObject({ displayName: "Orchard" });
+      expect(await read(locked)).toMatchObject({ displayName: "Protected" });
+      expect(await read(second)).toMatchObject({ displayName: "Orchard Woods" });
+      expect((await media.download(path)).error).toBeNull();
+      const prior = await activityIds();
+      await confirm("takedown", { merchantId, lifted: false });
+      expect((await media.download(path)).error).not.toBeNull();
+      expect((await vault.download(privatePath)).error).toBeNull();
+      await confirm("takedown", { merchantId, lifted: true });
+      expect(await activityIds()).toEqual(prior);
+      const sent = await messages(merchantId);
+      expect(sent).toHaveLength(4);
+      for (const person of [owner, other])
+        for (const lifted of [false, true])
+          expect(sent).toContainEqual({
+            topic: `space:${person.spaceId}`,
+            private: true,
+            data: { merchantId, lifted },
+          });
+      const wikidataId = `Q${crypto.randomUUID()}`;
+      await admin
+        .update(merchants)
+        .set({ wikidataId, nsiId: wikidataId, mcc: ["5999"], countryCodes: ["IE"] })
+        .where(eq(merchants.id, merchantId));
+      await confirm("retire", { merchantId, reason: "erasure" });
+      expect((await vault.download(privatePath)).error).not.toBeNull();
+      expect(
+        await admin
+          .select()
+          .from(merchantAliases)
+          .where(eq(merchantAliases.merchantId, merchantId)),
+      ).toEqual([]);
+      const [retired] = await admin.select().from(merchants).where(eq(merchants.id, merchantId));
+      expect(retired).toMatchObject({
+        canonicalName: "Removed merchant",
+        slug: `removed-${merchantId.slice(0, 8)}`,
+        domain: null,
+        status: "retired",
+        logoPath: null,
+        logoEtag: null,
+        logoSource: null,
+        defaultCategoryId: null,
+        mcc: [],
+        countryCodes: [],
+        wikidataId,
+        nsiId: wikidataId,
+      });
+      expect(await read(first)).toMatchObject({ merchantId: null, merchantSource: "descriptor" });
+      const before = await activityIds();
+      await jobDispatcherOf(db).dispatchNow("merchants.re_resolve", { merchantId });
+      expect(await activityIds()).toEqual(before);
+      const submitter = door === "cli" ? third : other;
+      const rejectedRow = await payment(submitter, `fern ${door} copse`);
+      const rejected = await submission(submitter, rejectedRow, "Fern");
+      await confirm("reject", { submissionId: rejected });
+      expect((await read(rejectedRow))?.displayName).not.toBe("Fern");
+      const decisions = await admin
+        .select()
+        .from(merchantSubmissions)
+        .where(inArray(merchantSubmissions.id, [submissionId, rejected]));
+      expect(decisions).toHaveLength(2);
+      for (const row of decisions) expect(row).toMatchObject({ descriptor: null, evidence: null });
+      const notices = await admin
+        .select()
+        .from(activities)
+        .where(
+          and(
+            eq(activities.band, "notify"),
+            sql`${activities.payload}->>'submissionId' in (${submissionId},${rejected})`,
+          ),
+        );
+      expect(notices.map((n) => n.type).sort()).toEqual(["merchant_approved", "merchant_rejected"]);
+      for (const n of notices)
+        expect(n).toMatchObject({
+          priority: 3,
+          spaceId: n.type === "merchant_approved" ? owner.spaceId : submitter.spaceId,
+          actorKind: "platform",
+          actorId: null,
+        });
+      const audit = await admin
+        .select()
+        .from(platformAuditInPrivate)
+        .where(inArray(platformAuditInPrivate.targetId, [merchantId, rejected]));
+      expect(audit).toHaveLength(6);
+      for (const entry of audit) {
+        expect(entry.adminId).toBe(id);
+        expect(JSON.stringify(entry)).not.toContain(pattern);
+        expect(JSON.stringify(entry)).not.toContain("Confidential context");
+      }
+      expect(audit.find((a) => a.door === "merchants.retire")?.before).toEqual({ merchantId });
+      expect(audit.find((a) => a.door === "merchants.update")?.after).toMatchObject(rights);
+      const log = REVIEWED.parse(
+        dataOf(await doors.call(door, call("reviewQueue", { view: "audit" }))),
+      );
+      expect(log.audit.filter((row) => row.targetId === merchantId)).toHaveLength(5);
+      expect(JSON.stringify(log)).not.toContain(id);
+    }
+  });
+}, 90000);
+
+test("[control:B18-ROLLBACK] a failed takedown emits nothing", async () => {
+  const merchantId = crypto.randomUUID();
+  created.push(merchantId);
+  await admin
+    .insert(merchants)
+    .values({ id: merchantId, status: "approved", slug: merchantId, canonicalName: "Indigo" });
+  await admin
+    .insert(spaceMerchantOverrides)
+    .values({ merchantId, spaceId: owner.spaceId, displayName: "Indigo" });
+  await withLocalTotpUser("governance", async ({ id }) => {
+    const spaceId = await spaceIdOf(db, id);
+    let completed = false;
+    const caller = router({
+      rollback: superAdminProcedure("governance").mutation(async ({ ctx }) => {
+        await takedown(
+          { ...ctx, confirmation: { ...ctx.confirmation, confirm: () => {} } },
+          { merchantId, lifted: false },
+          governance,
+        );
+        completed = true;
+        throw new Error("rollback");
+      }),
+    }).createCaller(contextFor(db, { kind: "user", userId: id, spaceId, aal: "aal2" }));
+    await expect(caller.rollback()).rejects.toThrow();
+    expect(completed).toBe(true);
+    expect(await messages(merchantId)).toHaveLength(0);
+    expect(
+      await admin
+        .select()
+        .from(platformAuditInPrivate)
+        .where(eq(platformAuditInPrivate.targetId, merchantId)),
+    ).toHaveLength(0);
+  });
+});
+
+test("[control:B18-AUDIT] roll back the write when the audit function returns an ID without a row", async () => {
+  await withLocalTotpUser("governance", async ({ id }) => {
+    const merchantId = crypto.randomUUID();
+    const door = "merchants.update";
+    await expect(
+      admin.transaction(async (tx) => {
+        await tx.execute(sql`create function pg_temp.omit_audit() returns trigger language plpgsql
+        set search_path = '' as $$ begin return null; end $$`);
+        await tx.execute(sql`create trigger omit_audit before insert on private.platform_audit
+        for each row execute function pg_temp.omit_audit()`);
+        await tx.execute(sql`select set_config('app.audit_actor_id',${id},true)`);
+        await openAuditCount(tx);
+        await auditedWrite(
+          {
+            db: tx,
+            requestId: crypto.randomUUID(),
+            capability: "governance",
+            door,
+            entryDoor: "trpc",
+            emitAfterCommit: () => {},
+          },
+          {
+            targetKind: "merchant",
+            targetId: merchantId,
+            spaceId: null,
+            before: null,
+            after: { status: "approved" },
+          },
+          async (write) => {
+            await write.insert(merchants).values({
+              id: merchantId,
+              slug: merchantId,
+              canonicalName: "Lime",
+              status: "approved",
+            });
+          },
+          () => [],
+        );
+        throw new Error("Missing audit accepted");
+      }),
+    ).rejects.toThrow("missing audit row");
+    expect(await admin.select().from(merchants).where(eq(merchants.id, merchantId))).toEqual([]);
+  });
+});
