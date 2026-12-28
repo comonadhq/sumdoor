@@ -57,6 +57,7 @@ export function headerNames(header: readonly string[]) {
 
 function validMapping(mapping: Columns, header: readonly string[], currencies: Currencies) {
   const names = headerNames(header);
+  const mapped = columnKeys.map((key) => mapping[key]).filter((name) => name !== undefined);
   const {
     amount,
     amount_out,
@@ -70,11 +71,11 @@ function validMapping(mapping: Columns, header: readonly string[], currencies: C
   } = mapping;
   return (
     names.size === header.length &&
-    columnKeys.every((key) => mapping[key] === undefined || names.has(mapping[key])) &&
-    mapping.description !== mapping.counterparty &&
+    new Set(mapped).size === mapped.length &&
+    mapped.every((name) => names.has(name)) &&
     (amount !== undefined
       ? amount_out === undefined && amount_in === undefined
-      : amount_out !== undefined && amount_in !== undefined && amount_out !== amount_in) &&
+      : amount_out !== undefined && amount_in !== undefined) &&
     (currency !== undefined
       ? currency_code === undefined
       : currency_code !== undefined && currencies.has(currency_code)) &&

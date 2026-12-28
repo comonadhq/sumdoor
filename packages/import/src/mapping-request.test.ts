@@ -6,6 +6,19 @@ const currencies = new Map([["EUR", 2]]);
 const header = ["Booked", "Memo", "Total", "Unit", "Out", "In", "Account-holder", "Cardholder"];
 const answer = { date: "Booked", description: "Memo", amount: "Total", currency: "Unit" };
 
+test.each([
+  { date: "Total" },
+  { balance: "Total" },
+  { currency: "Total" },
+  { original_amount: "Out", original_currency: "Out" },
+  { original_amount: "Out", original_currency: "Unit" },
+  { description: "Booked" },
+])("model and caller cannot assign one header to two fields (%j)", (duplicate) => {
+  const mapping = { ...answer, ...duplicate };
+  expect(mappingAnswerSchema(header, currencies).safeParse(mapping).success).toBe(false);
+  expect(callerMappingSchema(header, currencies).safeParse(mapping).success).toBe(false);
+});
+
 test("[control:B11-MASK] only the header and two masked rows cross the provider boundary", () => {
   const long = "🌳".repeat(80);
   const result = mappingRequest({

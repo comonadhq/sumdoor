@@ -122,6 +122,12 @@ test("[control:B11-REFUSE] invalid model answers leave the file for manual mappi
     { date: "Missing" },
     { counterparty: "Text" },
     { amount_out: "Out", amount_in: "In" },
+    { date: "Amount" },
+    { balance: "Amount" },
+    { currency: "Amount" },
+    { original_amount: "Out", original_currency: "Out" },
+    { original_amount: "Out", original_currency: "Unit" },
+    { description: "Day" },
   ]) {
     const provider = fakeProvider([
       goldenSchema.parse({ request: input.request, answer: { ...columns, ...invalid } }),
