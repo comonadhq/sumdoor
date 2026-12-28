@@ -211,7 +211,7 @@ export function resolveMerchant(
   candidates: MerchantCandidates,
 ): MerchantResolution {
   const { merchants, aliases, trigramCandidates } = candidates;
-  const assigned = input.existingUserMerchantId;
+  const assigned = input.existingUserMerchantId?.trim() || null;
   if (assigned != null && merchants.some((m) => m.id === assigned && approved(m))) {
     return {
       resolved: true,

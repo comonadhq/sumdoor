@@ -255,3 +255,15 @@ for (const [pattern, rawDescriptor, resolved] of [
     );
   });
 }
+
+test("[control:B18-ASSIGNMENT] blank Merchant IDs leave automatic matches available", () => {
+  for (const existingUserMerchantId of ["", "   "]) {
+    expect(resolveMerchant({ ...input, existingUserMerchantId }, pool)).toEqual(
+      resolveMerchant(input, pool),
+    );
+  }
+  expect(resolveMerchant({ ...input, existingUserMerchantId: " books " }, pool)).toMatchObject({
+    source: "user",
+    merchantId: "books",
+  });
+});
