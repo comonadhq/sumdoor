@@ -1085,6 +1085,71 @@ describe("Transfer detection across both candidate sets", () => {
     ]);
   });
 
+  test.each([
+    ["manual", [{ ...fee, id: "manual", manual: true }]],
+    ["wrong amount", [fee]],
+    ["linked", [{ ...fee, id: "linked", transferId: "used" }]],
+    ["absent", []],
+  ] as const)("fee variants keep the valid charge when the other is %s", (_, fees) => {
+    const pair = { a: first.a, b: { ...credit, amountMinor: 9800 } };
+    const valid = { ...pair, fees: [{ ...fee, id: "valid", amountMinor: -200 }] };
+    const refused = { ...pair, fees };
+    const expected = [verdict(valid)];
+    expect(expected).toMatchObject([{ status: "auto", feeTxnIds: ["valid"] }]);
+    expect(scoreTransferCandidates([valid, refused])).toEqual(expected);
+    expect(scoreTransferCandidates([reverse(refused), reverse(valid)])).toEqual(expected);
+  });
+
+  test("fee variants check snapshots even when one charge is invalid", () => {
+    const changed = { ...first, fees: [{ ...fee, manual: true }] };
+    const result = scoreTransferCandidates([first, changed]);
+    expect(result).toMatchObject([{ status: "refused", reason: "conflicting_pair" }]);
+    expect(scoreTransferCandidates([reverse(changed), reverse(first)])).toEqual(result);
+  });
+
+  test("fee variants give one refusal reason in either order", () => {
+    const amount = { ...conversion, b: { ...conversion.b, amountMinor: 10000 }, fees: [] };
+    const missingRate = { ...amount, fees: [{ ...fee, currency: "CHF" }] };
+    expect(verdict(amount)).toMatchObject({ reason: "amount" });
+    expect(verdict(missingRate)).toMatchObject({ reason: "missing_rate" });
+    const result = scoreTransferCandidates([amount, missingRate]);
+    expect(result).toEqual([verdict(amount)]);
+    expect(scoreTransferCandidates([reverse(missingRate), reverse(amount)])).toEqual(result);
+  });
+
+  test("fee variants retain the best score against a competing leg and reserve the fee", () => {
+    const floor = { ...first, fees: [] };
+    const rival = { a: first.a, b: { ...credit, id: "other" } };
+    expect(verdict(floor)).toMatchObject({ score: "0.8900" });
+    const pairs = [floor, first, rival, second];
+    const result = scoreTransferCandidates(pairs);
+    const tied = { status: "suggested", reason: "ambiguous", score: "0.9000" };
+    expect(result).toMatchObject([
+      { ...tied, feeTxnIds: [], evidence: { fee_explained: true } },
+      { ...tied, inflowId: rival.b.id },
+      { ...tied, feeTxnIds: [fee.id] },
+    ]);
+    for (const order of [pairs.slice().reverse(), [rival, first, second, floor]]) {
+      expect(scoreTransferCandidates(order.map(reverse))).toEqual(result);
+    }
+  });
+
+  test("fee variants keep the fee signal when both scores reach 1.0000", () => {
+    const paid = { ...first, a: winningDebit, b: { ...first.b, mode: "transfer" } };
+    const floor = { ...paid, fees: [] };
+    const result = scoreTransferCandidates([paid, floor]);
+    expect(result).toMatchObject([
+      {
+        status: "suggested",
+        reason: "ambiguous",
+        score: "1.0000",
+        feeTxnIds: [],
+        evidence: { fee_explained: true },
+      },
+    ]);
+    expect(scoreTransferCandidates([reverse(floor), reverse(paid)])).toEqual(result);
+  });
+
   test("competing SEPA fees keep one suggestion and block both fees on stronger pairs", () => {
     const a = { ...first.a, currency: "EUR" };
     const b = { ...first.b, currency: "EUR" };

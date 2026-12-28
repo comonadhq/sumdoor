@@ -652,39 +652,44 @@ function assessPair(
   context: ScoringContext,
 ): PairAssessment {
   const first = variants[0];
-  const initial = scorePair(first, context);
-  if (variants.length === 1) return { result: initial };
+  if (variants.length === 1) return { result: scorePair(first, context) };
   const [aId, bId] = orderedIds(first.a.id, first.b.id);
-  if (
-    variants.some(
-      (pair) =>
-        Boolean(first.international) !== Boolean(pair.international) || !sameFx(first.fx, pair.fx),
-    )
-  )
-    return { result: { aId, bId, status: "refused", reason: "conflicting_pair" } };
-
   const fees = new Map<string, TransferFee>();
+  for (const pair of variants) {
+    if (Boolean(first.international) !== Boolean(pair.international) || !sameFx(first.fx, pair.fx))
+      return { result: { aId, bId, status: "refused", reason: "conflicting_pair" } };
+    for (const fee of pair.fees ?? []) {
+      if (!fee) continue;
+      const seen = fees.get(fee.id);
+      if (seen && !sameRow(seen, fee))
+        return { result: { aId, bId, status: "refused", reason: "conflicting_pair" } };
+      fees.set(fee.id, fee);
+    }
+  }
+
   const assignments = new Set<string>();
+  const disputedFees = new Set<string>();
+  const initial = scorePair(first, context);
   let result = initial;
   for (const pair of variants) {
     const candidate = pair === first ? initial : scorePair(pair, context);
     if ("status" in candidate) {
-      if (!("status" in result) || candidate.reason === "invalid_fee") result = candidate;
+      if ("status" in result && candidate.reason < result.reason) result = candidate;
       continue;
     }
-    for (const fee of pair.fees ?? []) {
-      const seen = fees.get(fee.id);
-      if (seen && !sameRow(seen, fee))
-        return { result: { aId, bId, status: "refused", reason: "invalid_fee" } };
-      fees.set(fee.id, fee);
-    }
+    for (const id of candidate.feeTxnIds) disputedFees.add(id);
     assignments.add(JSON.stringify(candidate.feeTxnIds));
-    if (!("status" in result) && candidate.feeTxnIds.length === 0) result = candidate;
+    if (
+      "status" in result ||
+      candidate.score > result.score ||
+      (candidate.score === result.score && candidate.evidence.fee_explained)
+    )
+      result = candidate;
   }
   if ("status" in result || assignments.size === 1) return { result };
   return {
     result: { ...result, feeTxnIds: [], fxSpreadMinor: null, fxSpreadCurrency: null },
-    disputedFees: new Set(fees.keys()),
+    disputedFees,
   };
 }
 
