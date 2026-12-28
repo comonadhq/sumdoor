@@ -3,9 +3,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from 
 import * as queries from "@sumdoor/db/queries/attachments";
 import { activities, attachments } from "@sumdoor/db/schema";
 import { and, eq } from "drizzle-orm";
+import superjson from "superjson";
 import { z } from "zod";
 
 import { rlsContextStatement } from "../api/roles";
+import { createApp } from "../app";
 import {
   gps,
   jpeg,
@@ -472,6 +474,36 @@ test.each(["file", "uploadPath"])(
     }
   },
   30000,
+);
+
+test.each(["uploadPath", "file"])(
+  "tRPC superjson accepts %s: undefined with the other source",
+  async (missing) => {
+    const app = createApp({ database, env: {}, router: appRouter });
+    const input =
+      missing === "uploadPath"
+        ? { id: transactionId, file: png.toString("base64"), uploadPath: undefined }
+        : { id: transactionId, uploadPath: await upload(png), file: undefined };
+    const response = await app.request("/trpc/transactions.attach", {
+      method: "POST",
+      headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+      body: JSON.stringify(superjson.serialize(input)),
+    });
+    expect(response.status).toBe(200);
+    const result = z
+      .object({ result: z.object({ data: z.object({ json: ATTACHMENT_RESULT }) }) })
+      .parse(await response.json()).result.data.json;
+    const path = `${spaceId}/attachments/${result.attachmentId}.png`;
+    paths.add(path);
+    try {
+      expect(result.transactionId).toBe(transactionId);
+      const stored = await object(path, owner);
+      expect(Buffer.from(await stored.arrayBuffer()).equals(png)).toBe(true);
+      if (input.uploadPath !== undefined) expect(await exists(input.uploadPath)).toBe(false);
+    } finally {
+      expect(await removeAttachment("trpc", result.attachmentId)).toEqual(result);
+    }
+  },
 );
 
 test("all four Doors accept a 10 MiB PDF as base64", async () => {
