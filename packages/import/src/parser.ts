@@ -188,7 +188,7 @@ export function parseImport(file: CsvFile, options: Options) {
   if (mapping.preset === undefined) delete mapping.preset;
   if (mapping.date_format === undefined) delete mapping.date_format;
   if (mapping.decimal_separator === undefined) delete mapping.decimal_separator;
-  const indices = new Map(file.header.map((name, index) => [name, index]));
+  const indices = new Map(file.header.map((name, index) => [name.trim(), index]));
   const candidates: Candidate[] = [];
   const omitted: { line: number; reason: CurrencyReason }[] = [];
   const skipped: number[] = [];

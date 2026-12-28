@@ -1,151 +1,223 @@
 {
   "version": 1,
-  "change": "B18/S2 Merchant resolution (#431)",
-  "base": "d92c8d113c94a64be7206ce622e04da7da7776ed",
+  "change": "B11/S2 model mapping fallback (#335)",
+  "base": "ea2d06fd143840f1996a7ce3e14b9281959c7b64",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
+    },
+    {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
+    },
+    {
+      "path": "apps/api/fly.toml",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
+    },
+    {
+      "path": "apps/api/src/api/extraction.test.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "apps/api/src/api/extraction.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "apps/api/src/index.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-mapping.test.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-mapping.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B11-REQUEST",
+      "modelRefs": ["LimitedRequest"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "docs/product/blocks/B11.md",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "docs/product/blocks/B18.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "docs/product/pending/alex-b11-s2-model-mapping.md",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "path": "formal/b11-s2-model-mapping/Mapping.cfg",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s2-merchants-resolution.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "formal/b11-s2-model-mapping/Mapping.tla",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
-      "path": "formal/b18-s2-merchants-resolution/MerchantResolution.cfg",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "formal/b11-s2-model-mapping/contract.md",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
-      "path": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "formal/b11-s2-model-mapping/spec-drift.json",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
-      "path": "formal/b18-s2-merchants-resolution/contract.md",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "packages/db/src/queries/import-batches.ts",
+      "obligation": "B11-WRITE",
+      "modelRefs": ["WriteScope"]
     },
     {
-      "path": "formal/b18-s2-merchants-resolution/spec-drift.json",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "packages/db/src/queries/imports.test.ts",
+      "obligation": "B11-WRITE",
+      "modelRefs": ["WriteScope"]
     },
     {
-      "path": "packages/merchants/goldens/descriptors.csv",
-      "obligation": "B18-NAMES",
-      "modelRefs": ["Unresolved"]
+      "path": "packages/db/src/queries/imports.ts",
+      "obligation": "B11-WRITE",
+      "modelRefs": ["WriteScope"]
     },
     {
-      "path": "packages/merchants/goldens/resolutions.ts",
-      "obligation": "B18-FALLBACK",
-      "modelRefs": ["Unresolved"]
+      "path": "packages/import/goldens/booked.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/merchants/package.json",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "path": "packages/import/goldens/custom.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/merchants/src/__tests__/normalise.test.ts",
-      "obligation": "B18-NAMES",
-      "modelRefs": ["Unresolved"]
+      "path": "packages/import/goldens/holder.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/merchants/src/__tests__/resolve.test.ts",
-      "obligation": "B18-FILTER",
-      "modelRefs": ["ApprovedOnly", "SpaceOnly"]
+      "path": "packages/import/goldens/inferred.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/merchants/src/index.ts",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "packages/import/goldens/mappings.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/merchants/src/normalise.ts",
-      "obligation": "B18-NAMES",
-      "modelRefs": ["Unresolved"]
+      "path": "packages/import/goldens/split.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/merchants/src/regex.ts",
-      "obligation": "B18-FILTER",
-      "modelRefs": ["ApprovedOnly", "SpaceOnly"]
+      "path": "packages/import/package.json",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
-      "path": "packages/merchants/src/resolve.ts",
-      "obligation": "B18-ORDER",
-      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+      "path": "packages/import/src/csv.ts",
+      "obligation": "B11-REQUEST",
+      "modelRefs": ["LimitedRequest"]
     },
     {
-      "path": "packages/merchants/tsconfig.json",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "path": "packages/import/src/index.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B18-PURE",
-      "modelRefs": ["Pure"]
+      "path": "packages/import/src/mapping-request.test.ts",
+      "obligation": "B11-REQUEST",
+      "modelRefs": ["LimitedRequest"]
+    },
+    {
+      "path": "packages/import/src/mapping-request.ts",
+      "obligation": "B11-REQUEST",
+      "modelRefs": ["LimitedRequest"]
+    },
+    {
+      "path": "packages/import/src/mapping.eval.test.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "packages/import/src/mapping.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "packages/import/src/parser.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "packages/import/src/purity.test.ts",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     }
   ],
   "domain": {
-    "context": "Enrichment — merchants, names, categories, rules",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/merchants/src/resolve.ts",
-      "symbol": "resolveMerchant"
+      "path": "packages/import/src/mapping-request.ts",
+      "symbol": "mappingRequest"
     },
-    "terms": ["Merchant", "Merchant alias", "Resolution chain"],
+    "terms": ["Import batch", "Transaction", "Account"],
     "invariants": [
       {
-        "name": "Pure",
-        "modelRef": "Pure"
+        "name": "BuildAllowed",
+        "modelRef": "BuildAllowed"
       },
       {
-        "name": "ApprovedOnly",
-        "modelRef": "ApprovedOnly"
+        "name": "LimitedRequest",
+        "modelRef": "LimitedRequest"
       },
       {
-        "name": "SpaceOnly",
-        "modelRef": "SpaceOnly"
+        "name": "SourceChoice",
+        "modelRef": "SourceChoice"
       },
       {
-        "name": "Ordered",
-        "modelRef": "Ordered"
-      },
-      {
-        "name": "OwnFirst",
-        "modelRef": "OwnFirst"
-      },
-      {
-        "name": "Unresolved",
-        "modelRef": "Unresolved"
+        "name": "WriteScope",
+        "modelRef": "WriteScope"
       }
     ],
     "adrs": [
@@ -155,8 +227,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b18-s2-merchants-resolution/spec-drift.json",
-      "criteria": ["B18-PURE", "B18-NAMES", "B18-ORDER", "B18-FILTER", "B18-FALLBACK"]
+      "matrix": "formal/b11-s2-model-mapping/spec-drift.json",
+      "criteria": ["B11-BUILD", "B11-REQUEST", "B11-SOURCE", "B11-WRITE"]
     }
   },
   "category": {
@@ -165,148 +237,168 @@
     },
     "objects": [
       {
-        "name": "MerchantInputAndCandidates",
+        "name": "SelectedFile",
         "link": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "resolveMerchant"
+          "path": "packages/import/src/mapping-request.ts",
+          "symbol": "mappingRequest"
         }
       },
       {
-        "name": "MerchantResolution",
+        "name": "RequestOrRefusal",
         "link": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "resolveMerchant"
+          "path": "packages/import/src/mapping-request.ts",
+          "symbol": "mappingRequest"
         }
       }
     ],
     "arrows": [
       {
-        "name": "resolveMerchant",
-        "from": "MerchantInputAndCandidates",
-        "to": "MerchantResolution",
+        "name": "mappingRequest",
+        "from": "SelectedFile",
+        "to": "RequestOrRefusal",
         "link": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "resolveMerchant"
+          "path": "packages/import/src/mapping-request.ts",
+          "symbol": "mappingRequest"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal inputs and candidate sets give the same evidence, even if the candidate order changes.",
+    "equality": "Two requests agree when their instructions and masked text agree. Refusals agree by reason.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The resolver defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/merchants/src/__tests__/resolve.test.ts"
+    "typedWitness": "packages/import/src/mapping-request.test.ts"
   },
   "abstraction": {
-    "hides": "The resolver filters candidates and applies the ordered rules before it returns evidence.",
+    "hides": "The mapping step selects a source and validates its columns. The builder bounds and masks the model input.",
     "callersKnow": [
-      "The caller supplies the Merchant pool and trigram scores.",
-      "A protected assignment stops the search.",
-      "An unresolved result includes a descriptor and no Merchant ID."
+      "Supply the file, currency exponents, presets and optional mapping.",
+      "Save the accepted mapping separately under the caller role."
     ],
-    "deletionTest": "Without this function each caller would have to rank aliases and prevent foreign matches.",
+    "deletionTest": "Without this rule each caller must decide when to disclose cells and which answers to accept.",
     "alternatives": [
       {
-        "name": "Rank all matches by weight",
-        "rejectedBecause": "A global prefix could replace a private exact match."
+        "name": "Always ask the model",
+        "rejectedBecause": "Preset and caller mappings need no disclosure."
       },
       {
-        "name": "Use the first trigram candidate",
-        "rejectedBecause": "The result would depend on input order and could hide an ambiguous score."
+        "name": "Save the proposed mapping immediately",
+        "rejectedBecause": "An Import batch requires a target Account."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "checkPurePackageHasNoIo"
+          "path": "packages/import/src/mapping-request.ts",
+          "symbol": "mappingRequest"
         },
-        "modelAction": "Filter"
+        "modelAction": "Propose"
       },
       {
         "concrete": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "eligibleAlias"
+          "path": "packages/import/src/mapping.ts",
+          "symbol": "mappingAnswerSchema"
         },
-        "modelAction": "Filter"
+        "modelAction": "Propose"
       },
       {
         "concrete": {
-          "path": "packages/merchants/src/resolve.ts",
-          "symbol": "resolveMerchant"
+          "path": "apps/api/src/api/extraction.ts",
+          "symbol": "createExtractionProvider"
         },
-        "modelAction": "Select"
+        "modelAction": "Propose"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/import-mapping.ts",
+          "symbol": "proposeMapping"
+        },
+        "modelAction": "Propose"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "verifyDeployPipeline"
+        },
+        "modelAction": "Propose"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "storeImportMapping"
+        },
+        "modelAction": "Persist"
       }
     ],
     "omitted": [
-      "The model starts with matched candidates. Tests cover string handling, pattern safety and exact confidence.",
-      "Tests cover locks, weight, prefix length, alias ID and repeated Merchant IDs."
+      "Inputs summarise the header comparison, the schema checks, provider availability and build checks. The missing_key input means no provider was available at boot. B11-DEPLOYMENT checks which Fly apps replay goldens without a key.",
+      "The model bounds the sample count. Tests inspect email replacement, digit masks, cell length and the retention option.",
+      "Batch eligibility represents the Space, status, source, file and undo checks. Database tests exercise role changes, reject invalid input before SQL and read back both fields."
     ]
   },
   "model": {
-    "module": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
-    "config": "formal/b18-s2-merchants-resolution/MerchantResolution.cfg",
+    "module": "formal/b11-s2-model-mapping/Mapping.tla",
+    "config": "formal/b11-s2-model-mapping/Mapping.cfg",
     "dependencies": [],
     "bounds": [
-      "Zero, one or two candidates over seven sources, with one flag for a database import."
+      "One selected file, zero to three rows, one target batch, three caller states and five provider outcomes."
     ],
     "fairness": [],
-    "invariants": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"],
+    "invariants": ["TypeOK", "BuildAllowed", "LimitedRequest", "SourceChoice", "WriteScope"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
-    "action": "Filter",
-    "original": "                   (c.scope = \"global\" \\/ (c.scope = \"own\" /\\ c.tier # Regex))}",
-    "replacement": "                   (c.scope = \"global\" \\/ (c.scope \\in {\"own\", \"foreign\"} /\\ c.tier # Regex))}",
-    "defect": "A foreign Space alias can enter the ranked pool.",
+    "file": "formal/b11-s2-model-mapping/Mapping.tla",
+    "action": "Propose",
+    "original": "  /\\ samples' = IF called' THEN (IF rows > 2 THEN 2 ELSE rows) ELSE 0",
+    "replacement": "  /\\ samples' = IF called' THEN rows ELSE 0",
+    "defect": "The model receives a third sample row.",
     "expect": {
       "kind": "invariant",
-      "name": "SpaceOnly"
+      "name": "LimitedRequest"
     }
   },
   "limits": [
-    "Each candidate represents a match after text comparison. The model combines country, MCC and sign conflicts into one mismatch.",
-    "The model represents a private alias without a Provider as a distinct scope. The import flag represents an already parsed import."
+    "The model covers a proposal and a separate write. It assumes validated input at the write and does not model the import job or a live Gateway account."
   ]
 }
