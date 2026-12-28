@@ -21,6 +21,9 @@ const impure = new Set([
   "require",
   "setTimeout",
   "setInterval",
+  "setImmediate",
+  "Worker",
+  "EventSource",
   "WebSocket",
   "XMLHttpRequest",
   "eval",
@@ -39,6 +42,7 @@ function violations(source: string) {
       return;
     issues.push(name);
   }
+  const directUses = new Set<number>();
   new Visitor({
     ImportDeclaration: (node) => checkModule(node.source.value),
     ExportNamedDeclaration: (node) => {
@@ -49,13 +53,16 @@ function violations(source: string) {
     TSImportType: () => issues.push("inline type import"),
     TSImportEqualsDeclaration: () => issues.push("import alias"),
     MetaProperty: () => issues.push("import.meta"),
-    Identifier: ({ name }) => {
-      if (impure.has(name) || name === "random" || name === "randomUUID") issues.push(name);
+    CallExpression: ({ callee }) => {
+      if (callee.type === "Identifier" && callee.name === "Number") directUses.add(callee.start);
     },
     MemberExpression: ({ computed, object, property }) => {
-      if (computed && object.type === "Identifier" && ["Math", "Number"].includes(object.name))
-        issues.push(object.name);
+      if (!computed && object.type === "Identifier") directUses.add(object.start);
       if (property.type === "Literal" && property.value === floatParser) issues.push(floatParser);
+    },
+    Identifier: ({ name, start }) => {
+      if (impure.has(name) || name === "random" || name === "randomUUID") issues.push(name);
+      if ((name === "Math" || name === "Number") && !directUses.has(start)) issues.push(name);
     },
   }).visit(program);
   return issues;
@@ -69,6 +76,10 @@ test("[control:P8-PURE] every matching source uses only pure dependencies and ex
   for (const path of files)
     expect(violations(readFileSync(join(import.meta.dir, path), "utf8"))).toEqual([]);
 });
+test("allows direct numeric operations and indexing", () => {
+  expect(violations("Number.isSafeInteger(Math.abs(Number(rows[i])))")).toEqual([]);
+});
+
 test.each([
   'import {db} from "@sumdoor/db/client"',
   'import type {accounts} from "@sumdoor/db/schema"',
@@ -79,6 +90,11 @@ test.each([
   'import "cross-fetch"',
   "fetch(url)",
   "process.env.X",
+  "setImmediate(work)",
+  "new Worker(url)",
+  "new EventSource(url)",
+  'const n = Number; n["parse" + "Float"](text)',
+  'const m = Math; m["ran" + "dom"]()',
   "Date.now()",
   "new Date()",
   "Math.random()",

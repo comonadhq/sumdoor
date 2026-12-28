@@ -2559,6 +2559,13 @@ export const q = (db: Db) => db.insert(map).values([]);`,
     );
   });
 
+  test("[control:P8-BOUNDARY] pure-packages-have-no-io covers packages/matching", () => {
+    expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/matching/src"))).toEqual([]);
+    expect(readFileSync(CONTEXT_MAP, "utf8")).toMatch(
+      /\| `pure-packages-have-no-io` \|[^\n]*active for [^;\n]*`packages\/matching` · P8/,
+    );
+  });
+
   test("[control:B18-PURE] pure-packages-have-no-io covers packages/merchants", () => {
     expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/merchants/src"))).toEqual([]);
     const planted = plantFiles("sumdoor-merchants-client-", {
