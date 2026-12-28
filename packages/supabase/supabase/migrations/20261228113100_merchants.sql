@@ -21,7 +21,7 @@ create table public.merchants (
   updated_at timestamptz not null default now(),
   constraint merchants_domain_check check (
     length(domain) <= 253 and domain not like 'www.%'
-    and domain ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$'
+    and domain ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,58}[a-z0-9])$'
   ),
   constraint merchants_country_codes_check check (
     cardinality(country_codes) = 0 or (
@@ -33,7 +33,11 @@ create table public.merchants (
   constraint merchants_mcc_check check (
     cardinality(mcc) = 0 or (array_ndims(mcc) = 1 and array_position(mcc, null) is null)
   ),
-  constraint merchants_logo_check check (num_nonnulls(logo_path, logo_source, logo_etag) in (0, 3)),
+  constraint merchants_logo_check check (
+    num_nonnulls(logo_path, logo_source, logo_etag) in (0, 3)
+    and (logo_path is null or logo_path ~ '\S')
+    and (logo_etag is null or logo_etag ~ '\S')
+  ),
   constraint merchants_merge_check check (merged_into is null or (status = 'retired' and merged_into <> id))
 );
 

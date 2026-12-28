@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(116);
+select plan(125);
 
 select columns_are('public', 'merchants', array[
   'id','canonical_name','slug','domain','wikidata_id','nsi_id','country_codes','mcc','default_category_id',
@@ -265,12 +265,22 @@ from (values
   ($$domain = 'www.example.com'$$,'www prefix'),
   ($$domain = 'Example.com'$$,'upper case'),
   ($$domain = 'example.com/a'$$,'URL path'),
+  ($$domain = 'example.a'$$,'one-letter TLD [control:B18-DOMAIN]'),
+  ($$domain = 'example.a1'$$,'digit in a plain TLD'),
+  ($$domain = 'example.a-b'$$,'hyphen in a plain TLD'),
   ($$logo_source = 'admin'$$,'incomplete logo'),
+  ($$logo_source = 'admin', logo_path = '', logo_etag = 'v1'$$,'empty logo path [control:B18-LOGO]'),
+  ($$logo_source = 'admin', logo_path = '  ', logo_etag = 'v1'$$,'blank logo path'),
+  ($$logo_source = 'admin', logo_path = 'cafe.webp', logo_etag = ''$$,'empty logo version'),
+  ($$logo_source = 'admin', logo_path = 'cafe.webp', logo_etag = '  '$$,'blank logo version'),
   ($$mcc = array['5812',null]$$,'null MCC'),
   ($$country_codes = array[['GB'],['DE']]$$,'nested countries'),
   ($$status = 'retired', merged_into = id$$,'self merge'),
   ($$merged_into = 'b1830000-0000-4000-8000-000000000002'$$,'active loser')
 ) invalid(change,reason);
+select lives_ok(format($$update merchants set domain = %L, logo_source = 'admin', logo_path = 'cafe.webp', logo_etag = 'v1'
+  where slug = 'test-one'$$, host), 'I9_merchant_approval_is_platform_only: directory accepts a complete logo and ' || host)
+from unnest(array['example.co.uk','example.xn--p1ai']) host;
 select throws_ok(format($$update merchants set status = 'retired', merged_into = %L where slug = 'test-one'$$, id),
   '23514', null, 'I9_merchant_approval_is_platform_only: cannot merge into a ' || status || ' Merchant')
 from merchants where id::text like 'b1800000-%' and status <> 'approved';
