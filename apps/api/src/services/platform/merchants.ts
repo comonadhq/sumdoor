@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import type { Confirmation } from "../../api/confirm";
 import { doorError } from "../../api/errors";
+import { captureUnhandledException } from "../../instrument";
 import type { Transaction } from "../../trpc/context";
 import type { OnAfterCommit, TriggerAfterCommit } from "../../trpc/init";
 import type { DomainEvent, SpaceEvents } from "../emission";
@@ -222,6 +223,19 @@ async function removePublic(path: string) {
   if (error) storageFailure();
 }
 
+function cleanupAfterCommit(ctx: Context, merchantId: string, remove: () => Promise<void>) {
+  ctx.onAfterCommit(async () => {
+    try {
+      await remove();
+    } catch (error) {
+      console.error(
+        JSON.stringify({ level: "error", event: "merchant_logo_cleanup_failed", merchantId }),
+      );
+      captureUnhandledException(error, { requestId: ctx.requestId });
+    }
+  });
+}
+
 async function publish(ctx: Context, path: string, bytes: Buffer, replace: boolean) {
   const media = merchantStorage().from("media");
   const prior = replace ? await media.download(path) : null;
@@ -362,14 +376,14 @@ export async function takedown(
     },
     () => [],
   );
+  let replaced = false;
   ctx.afterServiceCommit(async (db) => {
     const [current] = await db
       .select()
       .from(merchants)
       .where(eq(merchants.id, merchantId))
       .for("update");
-    if (!lifted && row.logoPath && !current?.logoPath)
-      await removePublic(helpers.publicLogoPath(merchantId));
+    replaced = !!current?.logoPath;
     if (current?.status !== "approved" || current.takedown === lifted) return;
     for (const spaceId of await affected(db, merchantId)) {
       await db.execute(
@@ -377,5 +391,9 @@ export async function takedown(
       );
     }
   });
+  if (!lifted && row.logoPath)
+    cleanupAfterCommit(ctx, merchantId, async () => {
+      if (!replaced) await removePublic(helpers.publicLogoPath(merchantId));
+    });
   return { merchantId, status: "approved" as const, takedown: !lifted };
 }

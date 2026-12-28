@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
 import {
   accounts,
@@ -595,3 +595,72 @@ test("only reviewed domains enter the directory on approval and update", async (
     expect(UPDATE.safeParse({ merchantId, domain: "unknown" }).success).toBe(false);
   });
 }, 30000);
+
+async function withStorageOutage(run: () => Promise<void>) {
+  const original = globalThis.fetch;
+  const intercept = async (...[input, init]: Parameters<typeof fetch>) => {
+    if (init?.method === "DELETE" && String(input).includes("/storage/v1/object/"))
+      return Response.json({ message: "private storage detail" }, { status: 503 });
+    return original(input, init);
+  };
+  const network = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(intercept, { preconnect: original.preconnect }),
+  );
+  const errors = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await run();
+    return errors.mock.calls.map(([line]) => line);
+  } finally {
+    network.mockRestore();
+    errors.mockRestore();
+  }
+}
+
+async function merchantWithLogo(bearer: string) {
+  const merchantId = await approvedMerchant("Marigold Press");
+  dataOf(
+    await doors.confirmed("rest", {
+      bearer,
+      procedure: "merchants.update",
+      input: { merchantId, ...rights, file: validLogo },
+    }),
+  );
+  return merchantId;
+}
+
+test("a Storage outage does not suppress a committed takedown or its broadcasts", async () => {
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    const bearer = await enrolTotp();
+    const merchantId = await merchantWithLogo(bearer);
+    await admin
+      .insert(spaceMerchantOverrides)
+      .values({ merchantId, spaceId: owner.spaceId, displayName: "Marigold" });
+    try {
+      const errors = await withStorageOutage(async () => {
+        const answer = await doors.confirmed("rest", {
+          bearer,
+          procedure: "merchants.takedown",
+          input: { merchantId, lifted: false },
+        });
+        expect({
+          ok: answer.ok,
+          takedown: (await directoryRow(merchantId))?.takedown,
+          broadcasts: [...(await messages(merchantId))],
+        }).toEqual({
+          ok: true,
+          takedown: true,
+          broadcasts: [
+            { topic: `space:${owner.spaceId}`, private: true, data: { merchantId, lifted: false } },
+          ],
+        });
+      });
+      expect(errors).toEqual([
+        JSON.stringify({ level: "error", event: "merchant_logo_cleanup_failed", merchantId }),
+      ]);
+    } finally {
+      await merchantStorage()
+        .from("media")
+        .remove([governance.publicLogoPath(merchantId)]);
+    }
+  });
+}, 20000);
