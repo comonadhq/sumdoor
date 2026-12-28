@@ -803,3 +803,44 @@ test("a later edit prevents partial Undo of the alias and similar Transactions",
     await admin.select().from(merchantAliases).where(eq(merchantAliases.spaceId, owner.spaceId)),
   ).toMatchObject([{ merchantId, pattern: "harbour books" }]);
 });
+
+test("[control:B18-NAME-SEARCH] Transaction search finds only visible private Nice names", async () => {
+  const unlocked = await payment("Local cafe");
+  const locked = await payment("Nearby cafe", ["display_name"]);
+  await admin
+    .update(transactions)
+    .set({ displayName: "Personal Coffee Note" })
+    .where(eq(transactions.id, locked));
+  await assign(unlocked, secondMerchantId);
+  await assign(locked, secondMerchantId);
+  for (const [token, displayName] of [
+    [bearer, "Vélvet Roastery Private"],
+    [other.jwt, "Distant Station"],
+  ] as const) {
+    dataOf(
+      await doors.call("rest", {
+        bearer: token,
+        procedure: "merchants.override",
+        input: { merchantId: secondMerchantId, displayName },
+        requestId: crypto.randomUUID(),
+      }),
+    );
+  }
+  const search = async (query: string) =>
+    dataOf(
+      await doors.call("rest", {
+        bearer,
+        procedure: "transactions.search",
+        input: { query },
+      }),
+    );
+  expect(await search("Personal Coffee")).toMatchObject({
+    data: { items: [{ id: locked, displayName: "Personal Coffee Note" }] },
+  });
+  expect(await search("Distant Station")).toEqual({ state: "empty" });
+  for (const query of ["Velvet Roastery", "ROASTERY VÉLVET", "Roasteri"]) {
+    expect(await search(query)).toMatchObject({
+      data: { items: [{ id: unlocked, displayName: "Vélvet Roastery Private" }] },
+    });
+  }
+});

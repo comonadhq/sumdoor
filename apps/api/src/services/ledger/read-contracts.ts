@@ -65,6 +65,7 @@ export {
   MERCHANT_COLUMNS,
   type EnrichmentRow,
   type MerchantProposal,
+  type SearchMatchMode,
 } from "@sumdoor/db/queries/transactions";
 export type MerchantWriter =
   typeof import("@sumdoor/db/queries/transactions").applyMerchantProposals;

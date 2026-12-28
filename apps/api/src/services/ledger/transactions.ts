@@ -63,6 +63,7 @@ import type { DomainEvent } from "../emission";
 import {
   categoriesByIds,
   LOGO,
+  matchingPrivateNames,
   type MerchantView,
   merchantViews,
   type ResolvedCategory,
@@ -409,6 +410,7 @@ async function searchPageOf(
   try {
     return await searchTransactions(db, spaceId, {
       query,
+      matchingPrivateNames,
       filters: filters satisfies TransactionFilters,
       cursor,
       limit,

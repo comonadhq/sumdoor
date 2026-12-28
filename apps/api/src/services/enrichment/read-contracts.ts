@@ -22,7 +22,11 @@ import { createClient } from "@supabase/supabase-js";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { descriptorsByIds, ENRICHMENT_BATCH_SIZE } from "../ledger/read-contracts";
+import {
+  descriptorsByIds,
+  ENRICHMENT_BATCH_SIZE,
+  type SearchMatchMode,
+} from "../ledger/read-contracts";
 import { approvedCandidates, approvedMerchantsByIds } from "../platform/read-contracts";
 import { CATEGORY_COLUMNS, categoryName, shownColour } from "./category-row";
 import { resolveLogos } from "./logos";
@@ -246,6 +250,29 @@ export const MERCHANT = z.object({
   logo: LOGO,
 });
 export type MerchantView = z.output<typeof MERCHANT>;
+export async function matchingPrivateNames(
+  db: Db,
+  spaceId: string,
+  mode: SearchMatchMode,
+  query: string,
+) {
+  const { displayName, merchantId } = spaceMerchantOverrides;
+  const matches =
+    mode === "fts"
+      ? sql`util.generate_transactions_fts(null, ${displayName}, null)
+        @@ plainto_tsquery('pg_catalog.simple', util.immutable_unaccent(${query}))`
+      : sql`extensions.word_similarity(${query}, ${displayName}) >= 0.6::real`;
+  const rows = await db
+    .select({ merchantId })
+    .from(spaceMerchantOverrides)
+    .where(and(eq(spaceMerchantOverrides.spaceId, spaceId), matches));
+  const approved = await approvedMerchantsByIds(
+    db,
+    rows.map((row) => row.merchantId),
+  );
+  return approved.map((row) => row.id);
+}
+
 export async function merchantViews(
   db: Db,
   spaceId: string,
