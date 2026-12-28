@@ -305,3 +305,28 @@ test("reject a JPEG when all three quality levels exceed the byte limit", async 
     jpeg.mockRestore();
   }
 });
+
+// The same four quadrants in YCCK. Adobe APP14 declares colour transform 2.
+const ycck = Buffer.from(
+  "/9j/7gAOQWRvYmUAZAAAAAAC/9sAQwABAQEBAQEBAQEBAQEBAQECAQEBAQECAQEBAgICAgICAgICAwMEAwMDAwMCAgMEAwMEBAQEBAIDBQUEBAUEBAQE/8AAFAgAHQAvBAERAAIRAAMRAAQRAP/EABcAAQEBAQAAAAAAAAAAAAAAAAALCQr/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADgQBAAIAAwAEAAA/ANkGrCf+7+ABzbtSF1AAAAAdJDLdCvABzbtSF1AAAAAd4CK+5TwAR31/hluAAAALECAO1IABHfX+GW4AAAA//9k=",
+  "base64",
+);
+
+test("Adobe APP14 guides YCCK decode but never reaches storage", async () => {
+  const input = Buffer.concat([
+    ycck.subarray(0, 18),
+    segment(0xe1, exif(6, "II")),
+    ycck.subarray(18),
+  ]);
+  const file = await checkAttachment(input);
+  if (!file) throw new Error("expected a JPEG");
+  expect(file.bytes.toString("latin1")).not.toMatch(/\xff[\xe0-\xef\xfe]/);
+  await checkPixels(file.bytes, "BRYG", 13, 16);
+});
+
+test("upright JPEGs still discard Adobe APP14 without a decode", async () => {
+  const stripped = Buffer.concat([ycck.subarray(0, 2), ycck.subarray(18)]);
+  for (const input of [ycck, tagged(ycck, exif(1, "II"))]) {
+    expect((await checkAttachment(input))?.bytes.equals(stripped)).toBe(true);
+  }
+});
