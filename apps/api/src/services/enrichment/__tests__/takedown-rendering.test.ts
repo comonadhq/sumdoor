@@ -79,7 +79,7 @@ test("[control:B18-ORDER] takedown precedes signing, then admin, Plaid, browser 
 test("[control:B18-SIGN] one batch signs distinct owner paths for one hour and handles missing objects by path", async () => {
   delete process.env.BRANDFETCH_CLIENT_ID;
   const second = crypto.randomUUID();
-  const missing = privateLogoPath(owner, second);
+  const missing = privateLogoPath(owner, second, crypto.randomUUID());
   const calls: unknown[] = [];
   const { storage } = createClient(base, "fixture", {
     global: {
@@ -109,6 +109,12 @@ test("[control:B18-SIGN] one batch signs distinct owner paths for one hour and h
     },
     { ...row, override: { ...override, logoPath: privateLogoPath(other, id) } },
     { ...row, override: { ...override, merchantId: second } },
+    {
+      ...row,
+      override: { ...override, logoPath: privateLogoPath(other, id, crypto.randomUUID()) },
+    },
+    { ...row, override: { ...override, logoPath: missing } },
+    { ...row, override: { ...override, logoPath: privateLogoPath(owner, id, "../invalid") } },
   ]);
   const signed = {
     name,
@@ -120,6 +126,9 @@ test("[control:B18-SIGN] one batch signs distinct owner paths for one hour and h
     signed,
     signed,
     { name, kind: "monogram", takenDown: false },
+    published,
+    published,
+    published,
     published,
     published,
   ]);

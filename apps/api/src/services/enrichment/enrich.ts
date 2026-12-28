@@ -59,7 +59,7 @@ function resolve(
   );
 }
 
-async function categoryChoices(
+export async function categoryChoices(
   db: Db,
   spaceId: string,
   rows: readonly EnrichmentRow[],
@@ -111,7 +111,7 @@ async function categoryChoices(
 
 type Change = Pick<MerchantProposal, "expected" | "patch">;
 
-async function proposals(
+export async function proposals(
   db: Db,
   spaceId: string,
   changes: readonly Change[],

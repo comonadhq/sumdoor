@@ -78,6 +78,7 @@ export type TriggerAfterCommit = <Id extends TaskId>(
 ) => void;
 
 type CommitHooks = {
+  readonly onRollback: OnAfterCommit;
   readonly onAfterCommit: OnAfterCommit;
   readonly emitAfterCommit: EmitAfterCommit;
   readonly triggerAfterCommit: TriggerAfterCommit;
@@ -91,6 +92,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
   config?: Parameters<Context["database"]["transaction"]>[1],
 ): Promise<R> {
   const failed: { result?: R } = {};
+  const rollbackCallbacks: AfterCommitCallback[] = [];
   const afterCommitCallbacks: AfterCommitCallback[] = [];
   const jobTriggers: AfterCommitCallback[] = [];
   const onAfterCommit: OnAfterCommit = (callback) => {
@@ -125,7 +127,12 @@ async function inTransaction<R extends { readonly ok: boolean }>(
   try {
     committed = await database.transaction(async (db) => {
       await db.execute(setup);
-      const result = await run(db, { onAfterCommit, emitAfterCommit, triggerAfterCommit });
+      const result = await run(db, {
+        onRollback: (callback) => rollbackCallbacks.push(callback),
+        onAfterCommit,
+        emitAfterCommit,
+        triggerAfterCommit,
+      });
       if (!result.ok) {
         failed.result = result;
         db.rollback();
@@ -133,6 +140,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
       return result;
     }, config);
   } catch (error) {
+    for (const undo of rollbackCallbacks.reverse()) await undo();
     if (failed.result !== undefined) return failed.result;
     throw error;
   }

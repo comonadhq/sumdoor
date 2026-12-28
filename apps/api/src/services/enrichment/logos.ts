@@ -2,6 +2,7 @@ import type { spaceMerchantOverrides } from "@sumdoor/db/schema";
 import type { MerchantAliasProvider } from "@sumdoor/db/vocabularies";
 import { logoDomain } from "@sumdoor/merchants";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
 import type { approvedMerchantsByIds } from "../platform/read-contracts";
 import { brandfetchClientId } from "./env";
@@ -35,8 +36,10 @@ export function publicLogoPath(merchantId: string) {
   return `merchant-logos/${merchantId}.webp`;
 }
 
-export function privateLogoPath(spaceId: string, merchantId: string) {
-  return `${spaceId}/${publicLogoPath(merchantId)}`;
+export function privateLogoPath(spaceId: string, merchantId: string, version?: string) {
+  return version
+    ? `${spaceId}/merchant-logos/${merchantId}/${version}.webp`
+    : `${spaceId}/${publicLogoPath(merchantId)}`;
 }
 
 function ownPath(spaceId: string, { merchant, override }: LogoRow) {
@@ -48,8 +51,16 @@ function ownPath(spaceId: string, { merchant, override }: LogoRow) {
     override.merchantId !== merchant.id
   )
     return;
-  const path = privateLogoPath(spaceId, merchant.id);
-  return override.logoPath === path ? path : undefined;
+  const path = override.logoPath;
+  if (!path) return;
+  if (path === privateLogoPath(spaceId, merchant.id)) return path;
+  const version = z.uuid({ version: "v4" }).safeParse(
+    path
+      .split("/")
+      .at(-1)
+      ?.replace(/\.webp$/, ""),
+  );
+  if (version.success && path === privateLogoPath(spaceId, merchant.id, version.data)) return path;
 }
 
 function plaidLogoUrl(value: string | null | undefined) {

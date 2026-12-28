@@ -156,6 +156,41 @@
     "scope": "transactions.read"
   },
   {
+    "operationId": "merchants.assign",
+    "command": "merchants assign",
+    "method": "POST",
+    "path": "/merchants/assign",
+    "scope": "merchants.write"
+  },
+  {
+    "operationId": "merchants.get",
+    "command": "merchants get",
+    "method": "GET",
+    "path": "/merchants/{id}",
+    "scope": "merchants.read"
+  },
+  {
+    "operationId": "merchants.override",
+    "command": "merchants override",
+    "method": "POST",
+    "path": "/merchants/override",
+    "scope": "merchants.write"
+  },
+  {
+    "operationId": "merchants.search",
+    "command": "merchants search",
+    "method": "GET",
+    "path": "/merchants",
+    "scope": "merchants.read"
+  },
+  {
+    "operationId": "merchants.submit",
+    "command": "merchants submit",
+    "method": "POST",
+    "path": "/merchants/submit",
+    "scope": "merchants.write"
+  },
+  {
     "operationId": "onboarding.get",
     "command": "onboarding get",
     "method": "GET",

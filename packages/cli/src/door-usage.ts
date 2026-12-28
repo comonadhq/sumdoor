@@ -86,6 +86,7 @@ const CATEGORY_DETAILS = [
 ];
 
 export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+  ["merchants", "Find, correct and submit Merchants"],
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
@@ -281,6 +282,59 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     {
       description: "Replace the Splits of a Transaction with the splits array in JSON via --stdin",
       flags: flagsOf({ id: textFlag("Transaction id") }),
+    },
+  ],
+  [
+    "merchants.search",
+    {
+      description: "Find approved Merchants by name or domain",
+      flags: flagsOf({ query: textFlag("Name or domain") }),
+    },
+  ],
+  [
+    "merchants.get",
+    {
+      description: "Read an approved Merchant with your private name and logo",
+      flags: flagsOf({ id: textFlag("Merchant ID") }),
+    },
+  ],
+  [
+    "merchants.assign",
+    {
+      description: "Correct the Merchant and remember the match in your Space",
+      flags: flagsOf({
+        transactionId: textFlag("Transaction ID"),
+        merchantId: textFlag("Merchant ID"),
+        applyToSimilar: booleanFlag("Update similar unlocked Transactions"),
+      }),
+    },
+  ],
+  [
+    "merchants.override",
+    {
+      description: "Save a private Nice name or logo for this Merchant",
+      flags: flagsOf({
+        merchantId: textFlag("Merchant ID"),
+        displayName: textFlag("Private Nice name"),
+        file: textFlag("Base64 PNG, JPEG or WebP up to 1 MiB via --stdin"),
+        uploadPath: textFlag("Vault upload path in your Space"),
+      }),
+    },
+  ],
+  [
+    "merchants.submit",
+    {
+      description: "Submit the normalised bank description, name and optional website for review",
+      flags: flagsOf({
+        transactionId: textFlag("Transaction ID"),
+        proposedName: textFlag("Proposed Merchant name"),
+        domain: textFlag("Website domain"),
+        merchantId: textFlag("Merchant to correct"),
+        consent: booleanFlag("Agree to review and permanent publication if approved"),
+        wikidataId: textFlag("Wikidata QID for matching only"),
+        nsiId: textFlag("NSI ID for matching only"),
+        country: textFlag("Country code for matching only"),
+      }),
     },
   ],
   [

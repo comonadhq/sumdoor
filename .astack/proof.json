@@ -1,118 +1,462 @@
 {
   "version": 1,
-  "change": "P10 Sankey allocation on three months (#172)",
-  "base": "d0e2231ed47e47dbfc639fd2e67226ccc50b68db",
+  "change": "B18/S5 Merchant correction and submission preserve consent (#434)",
+  "base": "d4401ff3e1c7b702e89f9251f74801a757e55652",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/api/src/api/translate.ts",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "apps/api/src/rest/routers/mcp.ts",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/merchant-doors.test.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/submission-quotas.test.ts",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/aliases.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/enrich.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/events.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/logos.ts",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/merchants.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/overrides.ts",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/read-contracts.ts",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/submissions.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/merchant-patches.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/events.test.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/read-contracts.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/platform/read-contracts.ts",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/merchants.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "apps/dashboard/e2e/merchant-corrections.spec.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-picker__dark__1440.png",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-picker__dark__390.png",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-picker__light__1440.png",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-picker__light__390.png",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-refusal__dark__1440.png",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-refusal__dark__390.png",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-refusal__light__1440.png",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-refusal__light__390.png",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-submission__dark__1440.png",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-submission__dark__390.png",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-submission__light__1440.png",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--merchant-submission__light__390.png",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions__dark__1440.png",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions__dark__390.png",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions__light__1440.png",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions__light__390.png",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/src/components/merchants/merchant-section.tsx",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/cells.tsx",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/registry.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transaction-files.tsx",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transaction-sheet.tsx",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
+      "obligation": "B18-DIRECTORY",
+      "modelRefs": ["Private", "Protected", "Assignment"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "docs/product/pending/alex-s0-p10-sankey-balancing-proof.md",
-      "obligation": "P10-GOLDENS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/contract.md",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/pending/alex-b18-s5-merchant-corrections.md",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b18-s5-merchant-corrections/Consent.cfg",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "packages/ledger/goldens/sankey/goldens.json",
-      "obligation": "P10-GOLDENS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b18-s5-merchant-corrections/Consent.tla",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b18-s5-merchant-corrections/contract.md",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "packages/ledger/src/candidates.ts",
-      "obligation": "P10-ROWS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b18-s5-merchant-corrections/spec-drift.json",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "packages/ledger/src/sankey-basis.ts",
-      "obligation": "P10-CASH",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "packages/ledger/src/sankey-contract.ts",
-      "obligation": "P10-COVERAGE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/cli/src/cli.ts",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
     },
     {
-      "path": "packages/ledger/src/sankey-graph.ts",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "packages/ledger/src/sankey.test.ts",
-      "obligation": "P10-GOLDENS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     },
     {
-      "path": "packages/ledger/src/sankey.ts",
-      "obligation": "P10-REFUND",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/cli/src/errors.ts",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "P10-CI",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/cli/src/http.ts",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "P10-CI",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/ui/c.json",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "packages/mcp/src/guard.ts",
+      "obligation": "B18-ADMISSION",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "packages/merchants/package.json",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
+    },
+    {
+      "path": "packages/merchants/src/__tests__/resolve.test.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "packages/merchants/src/governance.test.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
+    },
+    {
+      "path": "packages/merchants/src/governance.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Protected"]
+    },
+    {
+      "path": "packages/merchants/src/index.ts",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+    },
+    {
+      "path": "packages/merchants/src/resolve.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228173000_version_private_merchant_logos.sql",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/38_space_merchant_overrides_logo_versions.sql",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/merchants.test.sql",
+      "obligation": "B18-VAULT-UPLOAD",
+      "modelRefs": ["Private"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B18-SUBMISSION",
+      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/sankey.ts",
-      "symbol": "projectSankeyReport"
+      "path": "apps/api/src/services/enrichment/submissions.ts",
+      "symbol": "submitMerchant"
     },
-    "terms": ["Space", "Account", "Transaction", "Transfer", "Split", "Flow type", "Merchant"],
+    "terms": ["Merchant", "Space", "Transaction"],
     "invariants": [
       {
-        "name": "GlobalBalance",
-        "modelRef": "GlobalBalance"
+        "name": "Disclosed",
+        "modelRef": "Disclosed"
       },
       {
-        "name": "Conservation",
-        "modelRef": "Conservation"
+        "name": "Quota",
+        "modelRef": "Quota"
       },
       {
-        "name": "PositiveWidths",
-        "modelRef": "PositiveWidths"
+        "name": "Assignment",
+        "modelRef": "Assignment"
       },
       {
-        "name": "Acyclic",
-        "modelRef": "Acyclic"
+        "name": "Protected",
+        "modelRef": "Protected"
+      },
+      {
+        "name": "Private",
+        "modelRef": "Private"
       }
     ],
     "adrs": [
@@ -122,20 +466,13 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
+      "matrix": "formal/b18-s5-merchant-corrections/spec-drift.json",
       "criteria": [
-        "P10-ROWS",
-        "P10-SPLIT",
-        "P10-NET",
-        "P10-REFUND",
-        "P10-FX",
-        "P10-CASH",
-        "P10-STATEMENT",
-        "P10-COVERAGE",
-        "P10-RANGE",
-        "P10-BALANCE",
-        "P10-GOLDENS",
-        "P10-CI"
+        "B18-DIRECTORY",
+        "B18-CORRECTION",
+        "B18-SUBMISSION",
+        "B18-ADMISSION",
+        "B18-VAULT-UPLOAD"
       ]
     }
   },
@@ -145,142 +482,156 @@
     },
     "objects": [
       {
-        "name": "SankeyQuery",
+        "name": "HostName",
         "link": {
-          "path": "packages/ledger/src/sankey-contract.ts",
-          "symbol": "SankeyQuery"
+          "path": "packages/merchants/src/governance.ts",
+          "symbol": "registrableDomain"
         }
       },
       {
-        "name": "SankeyReport",
+        "name": "OptionalDomain",
         "link": {
-          "path": "packages/ledger/src/sankey-contract.ts",
-          "symbol": "SankeyReport"
+          "path": "packages/merchants/src/governance.ts",
+          "symbol": "registrableDomain"
         }
       }
     ],
     "arrows": [
       {
-        "name": "projectSankeyReport",
-        "from": "SankeyQuery",
-        "to": "SankeyReport",
+        "name": "registrableDomain",
+        "from": "HostName",
+        "to": "OptionalDomain",
         "link": {
-          "path": "packages/ledger/src/sankey.ts",
-          "symbol": "projectSankeyReport"
+          "path": "packages/merchants/src/governance.ts",
+          "symbol": "registrableDomain"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Reversing canonical rows and Transfer pairs preserves the complete report, including ordered drill IDs.",
+    "equality": "Equal host names and the same Public Suffix List give the same registrable domain or no result.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The domain function defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The domain function defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The domain function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The domain function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The domain function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The domain function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The domain function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The domain function defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/sankey.test.ts"
+    "typedWitness": "packages/merchants/src/governance.test.ts"
   },
   "abstraction": {
-    "hides": "Split weights, purchase snapshots, class, band, Category and Merchant nets, residuals and directed widths.",
+    "hides": "Enrichment serialises Space changes and records the order of alias writes. Ledger protects the values and locks. Each private upload has a separate path.",
     "callersKnow": [
-      "Supply one Space, an inclusive period, the basis, snapshots, pairs and explicit Statement links.",
-      "Keep the coverage state and the estimate separate from cash flow."
+      "A Merchant correction is private to the Space.",
+      "The caller consents to a specific proposal.",
+      "The caller can supply a file or an upload path."
     ],
-    "deletionTest": "Each renderer would have to net the rows and balance the period again.",
+    "deletionTest": "Separate writes could admit both proposals for the last place or restore only part of a correction.",
     "alternatives": [
       {
-        "name": "Add monthly residuals",
-        "rejectedBecause": "A deficit in one month can cancel a surplus in another."
+        "name": "Count open proposals before the transaction",
+        "rejectedBecause": "Two callers can reserve the same place."
       },
       {
-        "name": "Use payment amounts as expenses",
-        "rejectedBecause": "The purchase and its payment would count twice."
+        "name": "Use the Transaction revert payload",
+        "rejectedBecause": "The strict payload has no Merchant evidence or alias."
       }
     ],
     "relation": [
       {
+        "modelAction": "Assign",
         "concrete": {
-          "path": "packages/ledger/src/sankey.ts",
-          "symbol": "projectSankeyReport"
-        },
-        "modelAction": "Balance"
+          "path": "apps/api/src/services/enrichment/merchants.ts",
+          "symbol": "assignMerchant"
+        }
       },
       {
+        "modelAction": "Undo",
         "concrete": {
-          "path": "packages/ledger/src/sankey-graph.ts",
-          "symbol": "balancePeriod"
-        },
-        "modelAction": "Balance"
+          "path": "apps/api/src/services/ledger/merchant-patches.ts",
+          "symbol": "restoreAssignmentRows"
+        }
+      },
+      {
+        "modelAction": "Override",
+        "concrete": {
+          "path": "apps/api/src/services/enrichment/overrides.ts",
+          "symbol": "overrideMerchant"
+        }
+      },
+      {
+        "modelAction": "Submit",
+        "concrete": {
+          "path": "apps/api/src/services/enrichment/submissions.ts",
+          "symbol": "submitMerchant"
+        }
       }
     ],
     "omitted": [
-      "Bun tests supply dates, multiple bands and classes, cash links, snapshots, coverage, amounts and row IDs.",
-      "Bun tests check cumulative refund values, paid and unpaid shares and Statement gaps across periods.",
-      "Tests cover the shared refund amount across Accounts, FX rounding, Split balances and the parent amount when Splits are invalid."
+      "The tests cover SQL windows, duplicate ranking, private name search, country evidence, delayed Activities and the exact logo bytes after rollback.",
+      "Browser tests cover the disclosure, keyboard controls, signed links and both themes."
     ]
   },
   "model": {
-    "module": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
-    "config": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
+    "module": "formal/b18-s5-merchant-corrections/Consent.tla",
+    "config": "formal/b18-s5-merchant-corrections/Consent.cfg",
     "dependencies": [],
     "bounds": [
-      "Income from 0 to 2, reversals from 0 to 1, spend and refunds from 0 to 3, one signed class net from -2 to 2 and a top Merchant from 0 to 3.",
-      "Three sources, four bands, two Categories and two Merchant leaves."
+      "One Space, one linked alias, one name, one protected field, three upload sources, two callers and one remaining place."
     ],
     "fairness": [],
-    "invariants": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"],
+    "invariants": ["Disclosed", "Quota", "Assignment", "Protected", "Private"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
-    "action": "Balance",
-    "original": "      deficit == Pos(cost - source)",
-    "replacement": "      deficit == 0",
-    "defect": "A missing deficit source leaves the sinks larger than the sources.",
+    "file": "formal/b18-s5-merchant-corrections/Consent.tla",
+    "action": "Submit",
+    "original": "       LET admit == owner /\\ eligible /\\ i \\in consent /\\ proposed = {}",
+    "replacement": "       LET admit == owner /\\ eligible /\\ proposed = {}",
+    "defect": "A proposal reaches review without consent.",
     "expect": {
       "kind": "invariant",
-      "name": "GlobalBalance"
+      "name": "Disclosed"
     }
   },
   "limits": [
-    "The model abstracts each input to a period total. It checks the layout of those totals and the residual.",
-    "The test labels and rates illustrate the contract. They cannot establish the actual card statements or historical exchange rates."
+    "The model represents the weekly window and pause by an eligibility flag. It serialises the two requests in both orders.",
+    "The model represents assignment and a successful Undo for one row. Tests exercise similar rows and stale Undo.",
+    "The model assumes that Storage completes cleanup. The tests cover a replacement that commits before rollback removes an earlier upload."
   ]
 }

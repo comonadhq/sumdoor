@@ -2,9 +2,10 @@ import type { MessageKey } from "@sumdoor/i18n";
 import type { ComponentType } from "react";
 
 import type { TransactionsQuery } from "../../lib/search-params/transactions";
-/* lane: C */
 import { TransactionsEmptyView } from "../empty/empty-view";
 import { ExportAction, ExportSelectionAction } from "../export/start-dialog";
+/* lane: C */
+import { MerchantLogo, MerchantSection } from "../merchants/merchant-section";
 import type { Transaction, TransactionDetail } from "./door-types";
 /* lane: A */
 import { SplitEditor } from "./split-editor";
@@ -100,6 +101,14 @@ export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
   },
   /* lane: B */
   /* lane: C */
+  { id: "merchant_logo", block: "B18", place: "name_cell", after: "logo", component: MerchantLogo },
+  {
+    id: "merchant",
+    block: "B18",
+    place: "sheet_section",
+    after: "amount",
+    component: MerchantSection,
+  },
   {
     id: "transactions_empty",
     block: "B09",

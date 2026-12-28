@@ -45,6 +45,7 @@ export type Answer =
       readonly refusal: Refusal;
       readonly text: string;
       readonly status?: number;
+      readonly retryAfter?: string | null;
       readonly confirmToken?: string | undefined;
     };
 
@@ -166,7 +167,14 @@ export async function openFourDoors(
     if (res.ok) return { ok: true, data: TRPC_OK.parse(JSON.parse(text)).result.data.json };
     const { confirmToken: minted, ...refusal } = TRPC_REFUSED.parse(JSON.parse(text)).error.json
       .data;
-    return { ok: false, refusal, text, status: res.status, confirmToken: minted };
+    return {
+      ok: false,
+      refusal,
+      text,
+      status: res.status,
+      retryAfter: res.headers.get("Retry-After"),
+      confirmToken: minted,
+    };
   }
 
   async function onRest(call: Call): Promise<Answer> {
@@ -199,7 +207,12 @@ export async function openFourDoors(
     const text = await res.text();
     if (res.ok) return { ok: true, data: JSON.parse(text) };
     const confirmToken = res.headers.get(CONFIRM_TOKEN_HEADER) ?? undefined;
-    return { ...refusedWith(text), status: res.status, confirmToken };
+    return {
+      ...refusedWith(text),
+      status: res.status,
+      retryAfter: res.headers.get("Retry-After"),
+      confirmToken,
+    };
   }
 
   async function onMcp(call: Call): Promise<Answer> {

@@ -12,6 +12,7 @@ export type ExitCode = (typeof EXIT_CODES)[keyof typeof EXIT_CODES];
 export type CliErrorOptions = Readonly<{
   readonly code?: string | undefined;
   readonly reason?: string | undefined;
+  readonly retryAfterSeconds?: number | undefined;
   readonly requiredScope?: string | undefined;
   readonly requestId?: string | undefined;
   readonly hint?: string | undefined;
@@ -23,6 +24,7 @@ export class CliError extends Error {
   readonly exitCode: ExitCode;
   readonly code?: string;
   readonly reason?: string;
+  readonly retryAfterSeconds?: number;
   readonly requiredScope?: string;
   readonly requestId?: string;
   readonly hint?: string;
@@ -31,6 +33,7 @@ export class CliError extends Error {
     super(message);
     this.exitCode = exitCode;
     if (options.code !== undefined) this.code = options.code;
+    if (options.retryAfterSeconds !== undefined) this.retryAfterSeconds = options.retryAfterSeconds;
     if (options.reason !== undefined) this.reason = options.reason;
     if (options.requiredScope !== undefined) this.requiredScope = options.requiredScope;
     if (options.requestId !== undefined) this.requestId = options.requestId;
@@ -62,7 +65,11 @@ export function flagHintFromReason(reason: string | undefined): string | undefin
 }
 
 /** Maps a REST API error status and JSON body into a CliError with ADR 0006 D7 exit codes. */
-export function cliErrorFromApiFailure(status: number, body: unknown): CliError {
+export function cliErrorFromApiFailure(
+  status: number,
+  body: unknown,
+  retryAfter?: string | null,
+): CliError {
   const record = isRecord(body) ? body : {};
   const error = stringField(record, "error") ?? `Request failed with HTTP ${status}`;
   const code = stringField(record, "code");
@@ -84,5 +91,10 @@ export function cliErrorFromApiFailure(status: number, body: unknown): CliError 
       hint: flagHintFromReason(reason),
     });
   }
-  return new CliError(EXIT_CODES.ERROR, error, { code, reason, requestId });
+  const delay = record.retryAfterSeconds ?? Number(retryAfter);
+  const retryAfterSeconds =
+    status === 429 && typeof delay === "number" && Number.isSafeInteger(delay) && delay > 0
+      ? delay
+      : undefined;
+  return new CliError(EXIT_CODES.ERROR, error, { code, reason, requestId, retryAfterSeconds });
 }

@@ -26,6 +26,7 @@ import { checkWalletUndo, restoreWallet, WALLET_UNDO } from "./wallets";
 
 const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ledger" });
 
+export { ASSIGNMENT_ROWS, checkAssignmentRows, restoreAssignmentRows } from "./merchant-patches";
 export type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
 
 /** Lane A Ledger domain events registered in the in-process activity handler registry (ADR 0019 D1). */

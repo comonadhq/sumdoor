@@ -69,9 +69,48 @@ import { LANE_C_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
 import { categoryChanged } from "../jobs/enrichment";
+import { ASSIGNMENT_ROWS, checkAssignmentRows, restoreAssignmentRows } from "../ledger/events";
 import { registerActivityConsumer } from "../notifications/events";
-
+import { ALIAS_CHANGE, checkAlias, restoreAlias } from "./aliases";
+const tMerchants = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
+const staleAlias = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
+  {
+    event: "merchant.submitted",
+    activities: [{ type: "merchant_submitted", band: "audit", priority: 4 }],
+  },
+  {
+    event: "merchant.assigned",
+    includeCorrelationIdInKey: true,
+    handler: defineUndo({
+      requiredScope: "merchants.write",
+      schema: z.object({
+        id: z.guid(),
+        payload: z.object({
+          alias: z
+            .object({
+              revision: z
+                .string()
+                .regex(/^[0-9]+$/)
+                .optional(),
+            })
+            .nullish(),
+        }),
+        undo: z.strictObject({ rows: ASSIGNMENT_ROWS, alias: ALIAS_CHANGE.nullable() }),
+      }),
+      effect: ({ undo }) => tMerchants("merchants.undo", { count: undo.rows.length }),
+      check: async (db, spaceId, { id, payload, undo }) => {
+        if (!(await checkAlias(db, spaceId, undo.alias, id, payload.alias?.revision)))
+          return staleAlias;
+        return checkAssignmentRows(db, spaceId, undo.rows);
+      },
+      inverse: async (db, spaceId, { undo }) => {
+        if (undo.alias) await restoreAlias(db, spaceId, undo.alias);
+        return restoreAssignmentRows(db, spaceId, undo.rows);
+      },
+    }),
+    activities: [{ type: "merchant_assigned", band: "audit", priority: 4 }],
+  },
   {
     event: "transaction.enriched",
     activities: [{ type: "transactions_enriched", band: "audit", priority: 4 }],
