@@ -1,0 +1,143 @@
+{
+  "back": "Back",
+  "cancel": "Cancel",
+  "choice": {
+    "apply": "Show preview",
+    "date": "Date order",
+    "decimal": "Decimal separator",
+    "hint": "Tell us how to read the file before we show the rows.",
+    "select": "Choose a format",
+    "sign": "How are payments shown?"
+  },
+  "confirm": {
+    "effect": "We’ll import the valid rows into {count, plural, one {# account} other {# accounts}}, including any possible duplicates.",
+    "open": "Confirm import",
+    "submit": "Import now",
+    "title": "Import transactions?"
+  },
+  "date": {
+    "day": "Day / month / year",
+    "month": "Month / day / year",
+    "year": "Year / month / day"
+  },
+  "decimal": {
+    "comma": "Comma",
+    "point": "Point"
+  },
+  "error": {
+    "access": "This import is unavailable.",
+    "already": "This file has already been imported into that account.",
+    "ambiguous": "Choose the date and number formats.",
+    "currency": "This currency is unavailable.",
+    "empty": "This file is empty. Choose a CSV with headings and data.",
+    "generic": "We could not process the import. Try again.",
+    "headers": "Column headings must be unique. Rename repeated headings and try again.",
+    "jobs": "We could not start the import. Confirm again to retry.",
+    "mapping": "Check your columns. Each column can only be used once.",
+    "model": "Column suggestions are unavailable. Try again later.",
+    "onboarding": "Finish setting up your profile first.",
+    "pending": "This import is no longer pending.",
+    "removed": "This file is no longer available. Choose it again.",
+    "sign": "Choose how payments appear in the file.",
+    "size": "Choose a file up to 5 MiB.",
+    "storage": "File storage is unavailable. Try again later.",
+    "targets": "Choose at least one account and check its currency.",
+    "unreadable": "We could not read this file. Choose a different CSV."
+  },
+  "fields": {
+    "amount": "Amount",
+    "balance": "Balance",
+    "code": "Currency code",
+    "counterparty": "Counterparty",
+    "currency": "Currency",
+    "date": "Date",
+    "description": "Description",
+    "fee": "Fee",
+    "in": "Money in",
+    "originalAmount": "Original amount",
+    "originalCurrency": "Original currency",
+    "out": "Money out",
+    "state": "Status"
+  },
+  "file": {
+    "busy": "Checking columns…",
+    "expired": "Choose the file again to continue this import.",
+    "heading": "Drop your statement here",
+    "hint": "Choose a CSV file up to {size} MiB.",
+    "pick": "Choose file",
+    "privacy": "If the columns do not match a known format, we send the headings and masked samples to our AI provider to suggest a match."
+  },
+  "invalid": {
+    "ambiguous": "Unclear amount",
+    "amountMissing": "Missing amount",
+    "amountUnreadable": "Unrecognised amount",
+    "dateFuture": "Date is too far in the future",
+    "dateMissing": "Missing date",
+    "dateUnreadable": "Unrecognised date",
+    "precision": "Too many decimal places",
+    "range": "Amount out of range"
+  },
+  "mapping": {
+    "checked": "These columns match your file.",
+    "continue": "Choose accounts",
+    "edit": "Edit columns",
+    "heading": "Check the columns",
+    "help": "Match the date and description, then choose one amount column or separate columns for money in and out. Choose a currency column or enter a currency code.",
+    "model": "Check the suggested matches before continuing.",
+    "noCurrencies": "No supported currencies were found. Check the currency column.",
+    "preset": "Matched the {name} preset.",
+    "presetOnly": "Manual matching leaves out the preset’s fee and status rules.",
+    "validate": "Check mapping"
+  },
+  "omitted": {
+    "leftOut": "{count, plural, one {# row uses a different currency.} other {# rows use a different currency.}}",
+    "missing": "{count, plural, one {# row has no currency.} other {# rows have no currency.}}",
+    "unknown": "{count, plural, one {# row uses an unknown currency.} other {# rows use an unknown currency.}}",
+    "unreadable": "{count, plural, one {# row has an unreadable currency.} other {# rows have an unreadable currency.}}"
+  },
+  "option": "Bring in transactions from a bank statement.",
+  "preview": {
+    "batch": "Batch {index}",
+    "batches": "Import batches",
+    "currency": "{currency} transactions",
+    "duplicates": "{count, plural, one {# possible duplicate} other {# possible duplicates}}",
+    "failed": "The import failed. Start again with a new file.",
+    "invalid": "{count, plural, one {# invalid row} other {# invalid rows}}",
+    "line": "Line {line}",
+    "loaded": "{count, plural, one {# row imported} other {# rows imported}}, {invalid, plural, one {# invalid row} other {# invalid rows}}.",
+    "return": "Return to previous page",
+    "rows": "{count, plural, one {# valid row} other {# valid rows}}",
+    "transactions": "View transactions"
+  },
+  "restart": "Start again",
+  "sign": {
+    "negative": "Payments are negative",
+    "positive": "Payments are positive"
+  },
+  "status": {
+    "completed": "Completed",
+    "failed": "Failed",
+    "pending": "Pending",
+    "running": "Running"
+  },
+  "steps": {
+    "file": "File",
+    "mapping": "Columns",
+    "preview": "Preview",
+    "targets": "Accounts"
+  },
+  "targets": {
+    "account": "Account for {currency}",
+    "busy": "Preparing preview…",
+    "error": "We could not load your accounts.",
+    "heading": "Choose your accounts",
+    "hint": "Choose an account for each currency or leave that currency out.",
+    "new": "New Account",
+    "none": "You have no account in {currency}.",
+    "pick": "Choose an account",
+    "preview": "Preview transactions",
+    "skip": "Leave out"
+  },
+  "title": "Import a CSV",
+  "unmapped": "Not mapped"
+}
