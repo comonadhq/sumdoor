@@ -63,6 +63,84 @@ test("[control:B18-GUESS] only canonical evidence leaves the resolver, including
   });
 });
 
+test.each([
+  ["csv", "BLUE TIT CAFE"],
+  ["csv", "Blue Tit"],
+  ["csv", "Olive Kitchen"],
+  ["saltedge", "Sage Bistro"],
+  ["plaid", "Cedar Grill"],
+] as const)(
+  "[control:B18-SPACE] %s correction for %s takes precedence over global results",
+  async (provider, pattern) => {
+    const canonicalName = "Olive Kitchen";
+    const roles = await openRoleTestDb();
+    try {
+      await roles.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+        const merchantId = crypto.randomUUID();
+        await db
+          .insert(merchants)
+          .values({ id: merchantId, slug: merchantId, canonicalName, status: "approved" });
+        await db.insert(merchantAliases).values({
+          merchantId,
+          spaceId: owner,
+          scope: "space",
+          provider,
+          kind: "normalized",
+          pattern,
+          weight: 1,
+        });
+        expect(await merchantGuess(db, owner, pattern)).toEqual({
+          resolved: true,
+          merchantId,
+          canonicalName,
+          source: "normalized",
+          confidence: 90,
+        });
+      });
+    } finally {
+      await roles.close();
+    }
+  },
+);
+
+test("[control:B18-TIERS] each Provider uses the resolver order before the receipt compares matches", async () => {
+  const roles = await openRoleTestDb();
+  try {
+    await roles.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+      const id = crypto.randomUUID();
+      await db
+        .insert(merchants)
+        .values({ id, slug: id, canonicalName: "Olive Kitchen", status: "approved" });
+      const global = { scope: "global", weight: 1, kind: "exact" } as const;
+      await db.insert(merchantAliases).values([
+        { ...global, merchantId: cafe, provider: "manual", pattern: "Blue Tit" },
+        { ...global, merchantId: cafe, pattern: "Oak House" },
+        { ...global, merchantId: id, provider: "csv", pattern: "Bay Tree" },
+        { ...global, merchantId: cafe, provider: "plaid", pattern: "Bay Tree" },
+        {
+          scope: "space",
+          spaceId: owner,
+          merchantId: id,
+          provider: "csv",
+          pattern: "Oak House",
+          kind: "normalized",
+          weight: 1,
+        },
+      ]);
+      for (const pattern of ["Blue Tit", "Oak House"]) {
+        expect(await merchantGuess(db, owner, pattern)).toMatchObject({
+          merchantId: cafe,
+          source: "exact",
+          confidence: 95,
+        });
+      }
+      expect(await merchantGuess(db, owner, "Bay Tree")).toMatchObject({ resolved: false });
+    });
+  } finally {
+    await roles.close();
+  }
+});
+
 test("[control:B18-CONFLICT] a receipt cannot decide between different private CSV and manual matches", async () => {
   const roles = await openRoleTestDb();
   try {

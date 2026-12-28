@@ -1,6 +1,7 @@
 export * from "./governance";
 export { matchingKey, monogram, normaliseDescriptor } from "./normalise";
 export {
+  ALIAS_TIERS,
   resolveMerchant,
   NORMALIZED_CONFIDENCE,
   USER_CONFIDENCE,

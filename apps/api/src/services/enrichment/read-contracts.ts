@@ -18,7 +18,7 @@ import type {
   CategoryMappingMatch,
   CategoryMappingProvider,
 } from "@sumdoor/db/vocabularies";
-import { normaliseDescriptor, resolveMerchant } from "@sumdoor/merchants";
+import { ALIAS_TIERS, normaliseDescriptor, resolveMerchant } from "@sumdoor/merchants";
 import { createClient } from "@supabase/supabase-js";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -195,6 +195,8 @@ function activeAliases(db: Db, spaceId: string) {
     );
 }
 
+const GUESS_TIERS: readonly string[] = [...ALIAS_TIERS.map(([source]) => source), "trigram"];
+
 export async function merchantGuess(db: Db, spaceId: string, descriptor: string) {
   const unresolved = {
     resolved: false,
@@ -211,16 +213,26 @@ export async function merchantGuess(db: Db, spaceId: string, descriptor: string)
     [{ id: "descriptor", name }],
     await activeAliases(db, spaceId),
   );
-  const match = (provider: "csv" | "manual") =>
+  const spaceAliasIds = new Set(
+    aliases.filter((alias) => alias.scope === "space").map((alias) => alias.id),
+  );
+  const matches = MERCHANT_ALIAS_PROVIDERS.map((provider) =>
     resolveMerchant(
       { rawDescriptor: descriptor, provider, spaceId, homeCountry: country, amountSign: "debit" },
       { merchants, aliases, trigramCandidates: trigrams },
-    );
-  const csv = match("csv");
-  const manual = match("manual");
-  if (csv.resolved && manual.resolved && csv.merchantId !== manual.merchantId) return unresolved;
-  const best = (manual.confidence ?? 0) > (csv.confidence ?? 0) ? manual : csv;
-  if (!best.resolved) return unresolved;
+    ),
+  ).filter((match) => match.resolved);
+  const corrections = matches.filter(
+    (match) => match.matchedAliasId !== null && spaceAliasIds.has(match.matchedAliasId),
+  );
+  const candidates = corrections.length ? corrections : matches;
+  const [best] = candidates.sort(
+    (a, b) =>
+      GUESS_TIERS.indexOf(a.source) - GUESS_TIERS.indexOf(b.source) ||
+      b.confidence - a.confidence ||
+      (a.matchedAliasId ?? "").localeCompare(b.matchedAliasId ?? ""),
+  );
+  if (!best || candidates.some((match) => match.merchantId !== best.merchantId)) return unresolved;
   const merchant = merchants.find((m) => m.id === best.merchantId);
   if (!merchant) return unresolved;
   return {
