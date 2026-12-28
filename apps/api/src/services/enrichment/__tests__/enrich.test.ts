@@ -13,11 +13,19 @@ import {
   spaces,
   transactions,
 } from "@sumdoor/db/schema";
+import type { FlowType } from "@sumdoor/db/vocabularies";
 import { enrichmentScope } from "@sumdoor/jobs";
 import { type ExtractionProvider, fakeProvider, goldenSchema } from "@sumdoor/llm";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 import golden from "../../../../../../packages/merchants/goldens/model.json";
+import {
+  dataOf,
+  DOORS,
+  type FourDoors,
+  openFourDoors,
+  type Person,
+} from "../../../__tests__/four-doors";
 import {
   contextFor,
   loginAs,
@@ -44,14 +52,16 @@ import { type ModelCache, modelNames } from "../model";
 import { candidateResult } from "../read-contracts";
 
 let api: Database, admin: Database, jobs: Database, user: MintedUser, spaceId: string;
+let doors: FourDoors, owner: Person;
 const accountId = crypto.randomUUID();
 
 beforeAll(async () => {
   api = openDatabase();
   admin = openDatabase(loginAs("postgres", "postgres"));
   jobs = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
-  user = await mintUser(`enrich-${crypto.randomUUID()}@sumdoor.localhost`);
-  spaceId = await spaceIdOf(api, user.id);
+  doors = await openFourDoors(api);
+  owner = await doors.mintPerson("enrich", { homeCountry: "IE", baseCurrency: "GBP" });
+  ({ user, spaceId } = owner);
   await admin.insert(accounts).values({
     spaceId,
     id: accountId,
@@ -65,6 +75,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await user?.drop();
+  await doors?.close();
   await admin?.$client.end();
   await jobs?.$client.end();
   await api?.$client.end();
@@ -339,6 +350,65 @@ test("[control:B18-SWITCH] the off switch stops both runtimes before any read", 
     else process.env.SUMDOOR_ENRICHMENT_ENABLED = previous;
   }
 });
+
+test.each(DOORS)(
+  "Category updates and undo commit the Flow type and actor through %s",
+  async (door) => {
+    const bearer =
+      door === "trpc"
+        ? owner.jwt
+        : await doors.mintKey(owner, ["categories.write", "notifications.write"]);
+    const categoryId = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    await admin.insert(categories).values({
+      id: categoryId,
+      spaceId,
+      name: `Daily ${door}`,
+      slug: categoryId,
+      flowTypeDefault: "discretionary_irregular",
+    });
+    await admin.insert(transactions).values({
+      ...fixture("Dunes"),
+      id,
+      categoryId,
+      merchantSource: "descriptor",
+      flowType: "discretionary_irregular",
+    });
+    const checkChange = async (
+      procedure: string,
+      input: Record<string, string>,
+      flowType: FlowType,
+    ) => {
+      const requestId = crypto.randomUUID();
+      dataOf(await doors.confirmed(door, { procedure, bearer, input, requestId }));
+      const [row] = await admin
+        .select({ flowType: transactions.flowType })
+        .from(transactions)
+        .where(eq(transactions.id, id));
+      const events = await admin
+        .select()
+        .from(activities)
+        .where(and(eq(activities.spaceId, spaceId), eq(activities.correlationId, requestId)));
+      expect(row?.flowType).toBe(flowType);
+      expect(events.filter((e) => e.type === "transactions_enriched")).toMatchObject([
+        {
+          actorKind: door === "trpc" ? "user" : "agent",
+          actorId: user.id,
+          door,
+          payload: { transactionIds: [id], resolved: [{ id, flowType }] },
+        },
+      ]);
+      return events.find((e) => e.type === "category_updated");
+    };
+    const update = await checkChange(
+      "categories.update",
+      { id: categoryId, flowTypeDefault: "essential_regular" },
+      "essential_regular",
+    );
+    if (!update) throw new Error("missing Category Activity");
+    await checkChange("activities.undo", { id: update.id }, "discretionary_irregular");
+  },
+);
 
 test("[control:B18-FLOW] I5_locked_fields_survive a Category default change on processed rows", async () => {
   const categoryId = crypto.randomUUID();

@@ -8,7 +8,7 @@ import type { ActivityEnvelope, ConsumerInlineRuntime } from "../notifications/e
 import { createRecordedTransaction, type ExplicitJobContext } from "./context";
 
 export async function categoryChanged(
-  { spaceId, correlationId }: ActivityEnvelope,
+  { spaceId, correlationId, ...actor }: ActivityEnvelope,
   categoryId: string,
   runtime: ConsumerInlineRuntime,
 ) {
@@ -16,7 +16,7 @@ export async function categoryChanged(
     spaceId,
     categoryId,
     correlationId,
-    createRecordedTransaction({ ...runtime, correlationId }),
+    createRecordedTransaction({ ...runtime, correlationId, actor }),
     writeMerchantPatches,
   );
 }
