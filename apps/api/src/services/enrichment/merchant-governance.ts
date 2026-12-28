@@ -17,12 +17,14 @@ async function openSubmission(db: Db, id: string) {
       id: submissions.id,
       spaceId: submissions.spaceId,
       merchantId: submissions.merchantId,
-      domain: submissions.domain,
+      country: submissions.country,
+      status: submissions.status,
     })
     .from(submissions)
-    .where(and(eq(submissions.id, id), eq(submissions.status, "open")))
+    .where(eq(submissions.id, id))
     .for("update");
-  if (!row) throw doorError({ code: "CONFLICT", reason: "submission_not_open" });
+  if (!row) throw doorError({ code: "NOT_FOUND" });
+  if (row.status !== "open") throw doorError({ code: "CONFLICT", reason: "submission_not_open" });
   return row;
 }
 

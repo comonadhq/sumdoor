@@ -854,3 +854,79 @@ test("rejection restores the name without unlocking the assigned Merchant", asyn
     }
   });
 }, 20000);
+
+async function hitsFor(bearer: string, submissionId: string) {
+  const queue = REVIEWED.parse(
+    dataOf(
+      await doors.call("trpc", {
+        bearer,
+        procedure: "merchants.reviewQueue",
+        input: {},
+      }),
+    ),
+  );
+  return queue.groups
+    .flatMap((group) => group.proposals)
+    .find((p) => p.submissionId === submissionId)
+    ?.dedupHits.map((hit) => hit.id);
+}
+
+test("review matches a submitted subdomain against the registrable domain", async () => {
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    const bearer = await enrolTotp();
+    const merchantId = await approvedMerchant("Stone Mill", "stone-mill.ie");
+    const submissionId = await submitForReview("West Garden", "orders.stone-mill.ie");
+    expect(await hitsFor(bearer, submissionId)).toContain(merchantId);
+  });
+});
+
+test("a country on a new proposal survives approval for later name matches", async () => {
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    const bearer = await enrolTotp();
+    const canonicalName = "Oak Street Market";
+    const submissionId = await submitForReview(canonicalName, null, undefined, "IE");
+    const result = dataOf(
+      await doors.confirmed("rest", {
+        bearer,
+        procedure: "merchants.approve",
+        input: { ...approveInput, submissionId, canonicalName, pattern: submissionId },
+      }),
+    );
+    const { merchantId } = z.object({ merchantId: z.guid() }).parse(result);
+    created.push(merchantId);
+    expect((await directoryRow(merchantId))?.countryCodes).toEqual(["IE"]);
+    const next = await submitForReview(canonicalName, null, undefined, "IE");
+    expect(await hitsFor(bearer, next)).toContain(merchantId);
+  });
+}, 20000);
+
+test("a missing or decided submission fails before confirmation", async () => {
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    const bearer = await enrolTotp();
+    const decided = await submitForReview("Aspen Hill", null);
+    dataOf(
+      await doors.confirmed("rest", {
+        bearer,
+        procedure: "merchants.reject",
+        input: { submissionId: decided },
+      }),
+    );
+    const answers = [];
+    for (const submissionId of [crypto.randomUUID(), decided]) {
+      for (const decision of ["approve", "reject"]) {
+        const answer = await doors.call("rest", {
+          bearer,
+          procedure: `merchants.${decision}`,
+          input: decision === "approve" ? { ...approveInput, submissionId } : { submissionId },
+        });
+        answers.push(answer.ok ? "success" : [answer.status, answer.refusal.code]);
+      }
+    }
+    expect(answers).toEqual([
+      [404, "NOT_FOUND"],
+      [404, "NOT_FOUND"],
+      [409, "CONFLICT"],
+      [409, "CONFLICT"],
+    ]);
+  });
+});

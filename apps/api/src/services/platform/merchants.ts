@@ -124,14 +124,19 @@ function refresh(ctx: Context, source: { merchantId: string } | { submissionId: 
 
 export async function approve(ctx: Context, input: z.output<typeof APPROVE>, helpers: Governance) {
   const { canonicalName, aliasKind, pattern, submissionId } = input;
+  const proposal = await helpers.openSubmission(ctx.db, submissionId);
   ctx.confirmation.confirm(
     t("governance.approvalEffect", { notice: t("merchants.notice.approved.body") }),
   );
-  const proposal = await helpers.openSubmission(ctx.db, submissionId);
   const merchantId = proposal.merchantId ?? crypto.randomUUID();
   const current = proposal.merchantId ? await approved(ctx.db, merchantId) : null;
   const domain = input.domain === undefined ? current?.domain : input.domain;
-  const fields = { canonicalName, domain: domain ?? null, status: "approved" as const };
+  const fields = {
+    canonicalName,
+    domain: domain ?? null,
+    status: "approved" as const,
+    ...(!current && proposal.country ? { countryCodes: [proposal.country] } : {}),
+  };
   const aliasId = crypto.randomUUID();
   await auditedWrite(
     ctx,
@@ -183,10 +188,10 @@ export async function reject(
   { submissionId }: z.output<typeof REJECT>,
   helpers: Governance,
 ) {
+  const { spaceId } = await helpers.openSubmission(ctx.db, submissionId);
   ctx.confirmation.confirm(
     t("governance.rejectionEffect", { notice: t("merchants.notice.rejected.body") }),
   );
-  const { spaceId } = await helpers.openSubmission(ctx.db, submissionId);
   const status = "rejected" as const;
   await auditedWrite(
     ctx,

@@ -57,7 +57,10 @@ export function privateCount(count: number) {
 
 async function groupedProposals(db: Db, read: ProposalsForReview) {
   const groups = new Map<string, { spaces: Set<string>; proposals: z.output<typeof proposal>[] }>();
-  const rows = await read(db);
+  const rows = (await read(db)).map((row) => ({
+    ...row,
+    matchDomain: row.domain && (registrableDomain(row.domain) ?? row.domain),
+  }));
   if (!rows.length) return [];
   const candidates = await db
     .select({
@@ -70,11 +73,11 @@ async function groupedProposals(db: Db, read: ProposalsForReview) {
     .from(merchants)
     .innerJoin(
       sql`jsonb_to_recordset(${JSON.stringify(
-        rows.map(({ id, merchantId, proposedName, domain, country }) => ({
+        rows.map(({ id, merchantId, proposedName, matchDomain, country }) => ({
           id,
           target: merchantId,
           name: proposedName,
-          domain,
+          domain: matchDomain,
           country,
         })),
       )}::jsonb) proposal(id uuid,target uuid,name text,domain text,country text)`,
@@ -90,8 +93,7 @@ async function groupedProposals(db: Db, read: ProposalsForReview) {
     hits.set(candidate.submissionId, group);
   }
   for (const row of rows) {
-    const domain = row.domain && (registrableDomain(row.domain) ?? row.domain);
-    const key = JSON.stringify([matchingKey(row.proposedName), domain]);
+    const key = JSON.stringify([matchingKey(row.proposedName), row.matchDomain]);
     const group = groups.get(key) ?? { spaces: new Set<string>(), proposals: [] };
     group.spaces.add(row.spaceId);
     group.proposals.push(
