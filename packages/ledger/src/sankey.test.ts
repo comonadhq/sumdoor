@@ -1385,6 +1385,57 @@ describe("P2-B historical Statement gaps", () => {
 
 const march = { from: "2026-03-01", to: "2026-03-31" };
 
+describe("Statement gaps across card purchases", () => {
+  const januaryRows = [
+    row("pJan", -100, { ...card, flowType: "essential_regular" }),
+    row("payJan", -100, { effectiveDate: january.to }),
+    row("inJan", 100, { ...card, effectiveDate: january.to }),
+  ];
+  const februaryRows = [
+    row("pFeb", -100, { ...card, effectiveDate: february.from }),
+    row("payFeb", -100, { effectiveDate: february.to }),
+    row("inFeb", 100, { ...card, effectiveDate: february.to }),
+  ];
+  const jan = pair("payJan", "inJan", "cc_payment");
+  const feb = pair("payFeb", "inFeb", "cc_payment");
+  const linked = { paymentId: "payFeb", purchaseIds: ["pJan", "pFeb"] };
+
+  function marchPayment(februaryStatement: typeof linked) {
+    const rows = [
+      ...januaryRows,
+      ...februaryRows,
+      row("pMar", -100, { ...card, effectiveDate: march.from, flowType: "fees_interest" }),
+      row("payMar", -100, { effectiveDate: march.to }),
+      row("inMar", 100, { ...card, effectiveDate: march.to }),
+    ];
+    return projectSankeyReport(
+      query(rows, {
+        basis: "cash",
+        period: march,
+        transfers: [jan, feb, pair("payMar", "inMar", "cc_payment")],
+        statements: [februaryStatement, { paymentId: "payMar", purchaseIds: ["pFeb", "pMar"] }],
+      }),
+    );
+  }
+
+  test("H4-I1 a February Statement carries the January gap into March", () => {
+    const report = marchPayment(linked);
+    expect(report.coverage).toMatchObject({
+      status: "partial",
+      reasons: ["statement_gap"],
+      omittedRows: 1,
+    });
+    checkGraph(report);
+  });
+
+  test("H4-I1 a February Statement without January purchases leaves March complete", () => {
+    const report = marchPayment({ ...linked, purchaseIds: ["pFeb"] });
+    expect(report.coverage).toMatchObject({ status: "complete", reasons: [], omittedRows: 0 });
+    expect(report.summary?.bands).toMatchObject({ discretionary_irregular: 0, fees_interest: 100 });
+    checkGraph(report);
+  });
+});
+
 function splitCardCash(fees: number, payments: number[], credits: SankeyRow[] = []) {
   const rows = [
     row("purchase", -(4 + fees), {

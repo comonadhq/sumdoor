@@ -289,9 +289,14 @@ export function cashShares(
   });
   const gaps = new Set<string>();
   const lastGapByCard = new Map<string, string>();
+  const tainted = new Set<string>();
+  function isTainted(purchase: SankeyRow) {
+    const lastGap = lastGapByCard.get(purchase.accountId);
+    return tainted.has(purchase.id) || (lastGap !== undefined && purchase.effectiveDate <= lastGap);
+  }
   function paymentGap({ out, incoming }: Pair) {
+    lastGapByCard.set(incoming.accountId, out.effectiveDate);
     if (out.effectiveDate >= query.period.from) gaps.add(out.id);
-    else lastGapByCard.set(incoming.accountId, out.effectiveDate);
   }
   let refundFxDelta = 0n;
   const missingRates: SankeyRow[] = [];
@@ -346,9 +351,10 @@ export function cashShares(
       paymentGap(pair);
       continue;
     }
-    const lastGap = lastGapByCard.get(incoming.accountId);
-    if (current && lastGap && purchases.some((row) => row.effectiveDate <= lastGap))
-      gaps.add(out.id);
+    if (purchases.some(isTainted)) {
+      for (const purchase of purchases) tainted.add(purchase.id);
+      if (current) gaps.add(out.id);
+    }
     const weights = purchases.map((row) => balanceFor(row).unpaid());
     const balance = weights.reduce((sum, n) => sum + BigInt(n), 0n);
     const payment = out.currency === incoming.currency ? -out.amountMinor : incoming.amountMinor;
