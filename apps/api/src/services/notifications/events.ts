@@ -405,6 +405,7 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
   if (row === undefined) return unwritten;
 
   const preferences = await readNotificationPreferences(db, input.spaceId);
+  if (preferences === null) throw new SpaceAccessError(input.spaceId);
   const overrides = await db
     .select({ channel: notificationSettings.channel, enabled: notificationSettings.enabled })
     .from(notificationSettings)

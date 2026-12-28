@@ -87,11 +87,12 @@ export async function spaceOwnerId(db: Db, spaceId: string): Promise<string | nu
 export async function readNotificationPreferences(db: Db, spaceId: string) {
   const [row] = await db
     .select({
-      preferences: sql<unknown>`coalesce(${spaces.settings} -> 'notifications', '{}'::jsonb)`,
+      preferences: sql<unknown>`coalesce(nullif(${spaces.settings} -> 'notifications', 'null'::jsonb), '{}'::jsonb)`,
     })
     .from(spaces)
     .where(eq(spaces.id, spaceId));
-  return notificationPreferences.parse(row?.preferences);
+  if (row === undefined) return null;
+  return notificationPreferences.parse(row.preferences);
 }
 
 export async function storedBaseCurrencyCode(

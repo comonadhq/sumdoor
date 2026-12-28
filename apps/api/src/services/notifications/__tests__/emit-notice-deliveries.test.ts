@@ -83,6 +83,20 @@ test("[control:B16B-MISSING] an unknown definition throws before either write ev
   expect(await totals()).toEqual({ notices: 0, deliveries: 0, audits: 0 });
 });
 
+test("a JSON null for notification settings queues the notice with minimal email detail", async () => {
+  await asServiceRole(
+    database,
+    sql`update public.spaces set settings='{"notifications":null}' where id=${spaceId}`,
+  );
+  const result = await write(notice("null-settings"));
+  expect(result.written).toBe(true);
+  const deliveries = await asServiceRole(
+    database,
+    sql`select channel, detail from public.notification_deliveries where activity_id=${result.activityId}`,
+  );
+  expect([...deliveries]).toEqual([{ channel: "email", detail: "minimal" }]);
+});
+
 test("[control:B16B-REPLAY] replay cannot enqueue twice or backfill a newly enabled channel", async () => {
   await asServiceRole(
     database,

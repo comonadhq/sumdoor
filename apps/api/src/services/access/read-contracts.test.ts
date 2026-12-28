@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import type { Db } from "@sumdoor/db/queries/db";
+import { notificationPreferences } from "@sumdoor/notifications/policy";
 import { sql } from "drizzle-orm";
 
 import {
@@ -14,7 +15,13 @@ import {
 } from "../../__tests__/harness";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../../api/roles";
-import { baseCurrency, homeCountry, spaceOwnerId, timeZone } from "./read-contracts";
+import {
+  baseCurrency,
+  homeCountry,
+  readNotificationPreferences,
+  spaceOwnerId,
+  timeZone,
+} from "./read-contracts";
 
 class RolledBack extends Error {}
 
@@ -78,6 +85,53 @@ describe("timeZone", () => {
       (error: unknown) => (error instanceof Error ? error.cause : error),
     );
     expect(refusal).toMatchObject({ code: "42501" });
+  });
+});
+
+describe("readNotificationPreferences", () => {
+  test.each(["{}", '{"notifications":null}'])(
+    "uses defaults for the owner's settings %s",
+    async (settings) => {
+      await asUser(traveller, async (db) => {
+        await db.execute(
+          sql`update public.spaces set settings = ${settings}::jsonb where id = ${traveller.spaceId}`,
+        );
+        expect(await readNotificationPreferences(db, traveller.spaceId)).toEqual(
+          notificationPreferences.parse({}),
+        );
+      });
+    },
+  );
+
+  test("reads the owner's saved notification settings", async () => {
+    await asUser(traveller, async (db) => {
+      await db.execute(sql`update public.spaces set settings = '{"notifications":{"quiet_hours":false,"email_detail":"full"}}'
+        where id = ${traveller.spaceId}`);
+      expect(await readNotificationPreferences(db, traveller.spaceId)).toEqual({
+        quiet_hours: false,
+        email_detail: "full",
+      });
+    });
+  });
+
+  test("returns null for another User's Space", async () => {
+    expect(
+      await asUser(newcomer, (db) => readNotificationPreferences(db, traveller.spaceId)),
+    ).toBeNull();
+  });
+
+  test("returns null for an unknown Space even under the service role", async () => {
+    expect(
+      await asService(database, "read only", (db) =>
+        readNotificationPreferences(db, crypto.randomUUID()),
+      ),
+    ).toBeNull();
+  });
+
+  test("refuses a direct read by sumdoor_api", async () => {
+    await expect(readNotificationPreferences(database, traveller.spaceId)).rejects.toMatchObject({
+      cause: { code: "42501" },
+    });
   });
 });
 
