@@ -44,29 +44,6 @@ function combine(key: string, parts: Amount[]): Part {
   return { key, amount: total(parts), ids: ids(parts) };
 }
 
-function net(parts: Allocation[], keyOf: (part: Allocation) => string) {
-  const groups = group(parts, keyOf);
-  const nets = [...groups].map(([key, rows]) => combine(key, rows)).sort(byKey);
-  const credits = nets.filter((item) => item.amount < 0n);
-  let offset = -total(credits);
-  const positive: Allocation[] = [];
-  for (const part of nets) {
-    if (part.amount <= 0n) continue;
-    const first = groups.get(part.key)?.[0];
-    if (!first) throw new RangeError("missing allocation");
-    const reduction = offset < part.amount ? offset : part.amount;
-    offset -= reduction;
-    if (reduction < part.amount) {
-      positive.push({
-        ...first,
-        amount: part.amount - reduction,
-        ids: reduction ? ids([part, ...credits]) : part.ids,
-      });
-    }
-  }
-  return positive;
-}
-
 function merchantParts(rows: Allocation[], cap: number) {
   const merchants = [...group(rows, (r) => r.merchant ?? "unresolved")].map(([key, items]) =>
     combine(key, items),
@@ -115,24 +92,30 @@ export function balancePeriod(
   cap = Number.MAX_SAFE_INTEGER,
 ) {
   const income = entries.filter((row) => row.band === "income");
-  const sources: Part[] = net(income, (r) => r.category).map((row) => ({
-    ...row,
-    key: "income:" + row.category,
-  }));
+  const sources: Part[] = [];
+  const reversals: Amount[] = [];
+  for (const [key, rows] of group(income, (r) => r.category)) {
+    const part = combine("income:" + key, rows);
+    if (part.amount > 0n) sources.push(part);
+    if (part.amount < 0n) reversals.push({ amount: -part.amount, ids: part.ids });
+  }
+  sources.sort(byKey);
   const refunds: Amount[] = [];
   const withdrawals: Amount[] = [];
   const positive: Allocation[] = [];
-  const categories = group(
+  const groups = group(
     entries.filter((r) => r.band !== "income"),
-    (r) => r.category,
+    (r) => JSON.stringify([r.band, r.category, r.merchant]),
   );
-  for (const [key, rows] of categories) {
-    const part = combine(key, rows);
-    if (part.amount < 0n) {
-      const target = rows[0]?.allocationClass ? withdrawals : refunds;
-      target.push({ ...part, amount: -part.amount });
-    } else if (part.amount > 0n) {
-      positive.push(...net(rows, (r) => r.band + ":" + (r.merchant ?? "unresolved")));
+  for (const rows of groups.values()) {
+    const first = rows[0];
+    if (!first) continue;
+    const amount = total(rows);
+    if (amount < 0n) {
+      const target = first.allocationClass ? withdrawals : refunds;
+      target.push({ amount: -amount, ids: ids(rows) });
+    } else if (amount > 0n) {
+      positive.push({ ...first, amount, ids: ids(rows) });
     }
   }
   if (refunds.length) sources.push(combine("refunds", refunds));
@@ -168,8 +151,7 @@ export function balancePeriod(
     }
   }
   const incomeMinor = total(income);
-  if (incomeMinor < 0n)
-    sinks.push({ key: "income_reversal", amount: -incomeMinor, ids: ids(income) });
+  if (reversals.length) sinks.push(combine("income_reversal", reversals));
   const residual = total(sources) + total(withdrawals) - total(sinks);
   if (residual < 0n) withdrawals.push({ amount: -residual, ids: ids(entries) });
   if (withdrawals.length) sources.push(combine("from_savings_credit", withdrawals));

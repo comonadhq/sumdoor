@@ -170,7 +170,18 @@ test("[control:P10-REFUND] a cross-Account refund reuses the purchase rate and e
     spendMinor: 37,
     refundFxDeltaMinor: 2,
   });
-  const report = projectSankeyReport(query([purchase, refund, unmatched]));
+  const unresolved = projectSankeyReport(query([purchase, refund, unmatched]));
+  expect(unresolved.summary).toMatchObject({
+    incomeMinor: 0,
+    spendMinor: 37,
+    refundsMinor: 60,
+    keptInAccountsMinor: 23,
+    refundFxDeltaMinor: 2,
+  });
+  checkGraph(unresolved);
+  const report = projectSankeyReport(
+    query([purchase, refund, { ...unmatched, merchantId: purchase.merchantId }]),
+  );
   expect(report.summary).toMatchObject({
     incomeMinor: 0,
     spendMinor: 0,
@@ -1128,5 +1139,59 @@ describe("I5 report inputs", () => {
       baseCurrencyRun: { status: "running", to: "EUR" },
     });
     expect(schemas.report.safeParse(projectSankeyReport(input)).success).toBe(true);
+  });
+});
+
+describe("I6 net amounts retain their original dimensions", () => {
+  test("a discretionary refund cannot reduce a fixed commitment in the same Category", () => {
+    const rows = [
+      row("purchase", -50),
+      row("refund", 50, { effectiveDate: february.from, kind: "refund", purchaseId: "purchase" }),
+      row("bill", -100, { effectiveDate: february.from, flowType: "essential_regular" }),
+    ];
+    const report = projectSankeyReport(query(rows, { period: february }));
+    expect(report.summary).toMatchObject({
+      refundsMinor: 50,
+      spendMinor: 100,
+      bands: { essential_regular: 100 },
+    });
+    expect(
+      report.links.find((link) => link.source === "band:essential_regular")?.transactionIds,
+    ).toEqual(["bill"]);
+    checkGraph(report);
+  });
+
+  test("a Merchant credit cannot reduce a different Merchant or change its drill IDs", () => {
+    const rows = [
+      row("groceries", -80, { merchantId: "a_grocer" }),
+      row("purchase", -20, { merchantId: "z_shop" }),
+      row("return", 70, { kind: "refund", merchantId: "z_shop" }),
+    ];
+    const report = projectSankeyReport(query(rows));
+    expect(report.links.find((link) => link.target.endsWith(":id:a_grocer"))).toMatchObject({
+      amountMinor: 80,
+      transactionIds: ["groceries"],
+    });
+    expect(report.summary).toMatchObject({ spendMinor: 80, refundsMinor: 50 });
+    checkGraph(report);
+  });
+
+  test("an income reversal cannot reduce a different income Category", () => {
+    const report = projectSankeyReport(
+      query([
+        row("salary", 80, { categoryId: "a_salary" }),
+        row("reversal", -50, { categoryId: "z_bonus", flowType: "income" }),
+      ]),
+    );
+    expect(report.nodes.find((node) => node.id === "source:income:id:a_salary")?.amountMinor).toBe(
+      80,
+    );
+    expect(report.nodes.find((node) => node.id === "band:income_reversal")?.amountMinor).toBe(50);
+    expect(report.summary).toMatchObject({
+      incomeMinor: 30,
+      spendMinor: 0,
+      keptInAccountsMinor: 30,
+    });
+    checkGraph(report);
   });
 });
