@@ -51,8 +51,19 @@ const LANE_A_INLINE_BODIES = {
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
 import { run as importCsv } from "../ledger/jobs/import-csv";
+import { deliver, dispatch } from "../notifications/jobs";
 
 const LANE_B_INLINE_BODIES = {
+  "notifications.dispatch": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      dispatch(TASK_PAYLOADS["notifications.dispatch"].parse(payload), ctx),
+  },
+  "notifications.deliver": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      deliver(TASK_PAYLOADS["notifications.deliver"].parse(payload), ctx),
+  },
   "ledger.import_csv": {
     transactionMode: "explicit",
     run: (payload: unknown, ctx: ExplicitJobContext) =>

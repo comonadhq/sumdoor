@@ -23,6 +23,7 @@
         "@sumdoor/cache": "workspace:*",
         "@sumdoor/categories": "workspace:*",
         "@sumdoor/db": "workspace:*",
+        "@sumdoor/email": "workspace:*",
         "@sumdoor/health": "workspace:*",
         "@sumdoor/i18n": "workspace:*",
         "@sumdoor/import": "workspace:*",
@@ -37,6 +38,7 @@
         "@supabase/supabase-js": "2.117.3",
         "@trpc/server": "catalog:",
         "drizzle-orm": "catalog:",
+        "emailjs": "6.1.0",
         "fflate": "0.8.3",
         "hono": "catalog:",
         "jose": "catalog:",
@@ -213,6 +215,7 @@
       "dependencies": {
         "@react-email/render": "2.1.0",
         "@sumdoor/i18n": "workspace:*",
+        "@sumdoor/notifications": "workspace:*",
         "react": "catalog:",
         "react-dom": "catalog:",
       },
@@ -1641,6 +1644,8 @@
     "eastasianwidth": ["eastasianwidth@0.2.0", "", {}, "sha512-I88TYZWc9XiYHRQ4/3c5rjjfgkjhLyW2luGIheGERbNQ6OY7yTybanSpDXZa8y7VUP9YmDcYa+eyq4ca7iLqWA=="],
 
     "electron-to-chromium": ["electron-to-chromium@1.5.493", "", {}, "sha512-/Wto2sKd0EpepzMqwSP2il2TNc+rnBDF6k1poCvhRKpaSSD4sLGRBE+FydqHs2QwcW9cXKLVDqnauzJy1oByYw=="],
+
+    "emailjs": ["emailjs@6.1.0", "", { "peerDependencies": { "typescript": ">=5.0.0" }, "optionalPeers": ["typescript"] }, "sha512-4PPvKwYiIUM0fhSXPpcETkE80Op5U2Iq++xGR/3qzW+TCJ0PndDdogvq5NLXOOix1Bjzhs6azkqUZkV9wLAC9g=="],
 
     "emoji-regex": ["emoji-regex@9.2.2", "", {}, "sha512-L18DaJsXSUk2+42pv8mLs5jJT2hqFkFE4j21wOmgbUqsZ2hL72NsUU785g9RXgo3s0ZNgVl42TiHp3ZtOv/Vyg=="],
 

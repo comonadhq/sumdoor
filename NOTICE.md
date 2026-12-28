@@ -42,21 +42,21 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 482 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 499 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 384 |
+| MIT | 397 |
 | Apache-2.0 | 58 |
 | ISC | 23 |
 | BSD-3-Clause | 6 |
+| BSD-2-Clause | 5 |
 | Unlicense | 2 |
 | (AFL-2.1 OR BSD-3-Clause) | 1 |
 | (Apache-2.0 AND BSD-3-Clause) | 1 |
 | (Apache-2.0 AND MIT) | 1 |
 | (MPL-2.0 OR Apache-2.0) | 1 |
 | 0BSD | 1 |
-| BSD-2-Clause | 1 |
 | CC-BY-4.0 | 1 |
 | MIT AND ISC AND BSD-3-Clause | 1 |
 | OFL-1.1 | 1 |

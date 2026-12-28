@@ -3,7 +3,7 @@ export type PortalOnlyRow = {
   readonly procedure: `${string}.${string}`;
   readonly kind: "portal_only" | "binary_deviation";
   readonly reason: string;
-  readonly lands: `B${number}`;
+  readonly lands: `B${number}` | "B16b";
 };
 
 export const PORTAL_ONLY = [
@@ -32,6 +32,12 @@ export const PORTAL_ONLY = [
 
   /* ═══ Lane B — connections & budgets (ADR 0006 D4) ════════════════════════════════════════════ */
 
+  {
+    procedure: "notifications.send",
+    kind: "portal_only",
+    reason: "jobs → API only",
+    lands: "B16b",
+  },
   {
     procedure: "imports.readFile",
     kind: "portal_only",

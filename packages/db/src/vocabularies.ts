@@ -304,6 +304,7 @@ export const LANE_B_ACTIVITY_TYPES = [
   "import_completed",
   "import_undone",
   "import_restored",
+  "notification_settings_changed",
 ] as const;
 export type LaneBActivityType = (typeof LANE_B_ACTIVITY_TYPES)[number];
 

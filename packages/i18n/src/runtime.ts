@@ -63,9 +63,9 @@ export function pageMessageHandlers(options: {
 }
 
 // Source: ADR 0023 D1 (server renders always throw on missing or unparsable keys).
-export function createServerTranslator<N extends Namespace>(options: {
+export function createServerTranslator<N extends Namespace = never>(options: {
   readonly locale: string;
-  readonly namespace: N;
+  readonly namespace?: N;
   readonly messages?: Messages;
 }) {
   return createTranslator<Messages, N>({

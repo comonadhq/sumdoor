@@ -2,6 +2,7 @@ import type { Database } from "@sumdoor/db";
 import type { ActivityDoor } from "@sumdoor/db/vocabularies";
 
 import type { SpacePrincipal } from "../api/resolve-principal";
+import type { EmailConfig } from "../services/notifications/transport";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -13,6 +14,7 @@ export type Context = {
   readonly entryDoor: EntryDoor;
   readonly principal: SpacePrincipal | null;
   readonly internalKeyPresented: string | undefined;
+  readonly emailConfig?: EmailConfig;
   readonly internalApiKey: string | undefined;
   readonly encryptionKey: string | undefined;
   readonly evictCredential: (credentialHash: string) => void;
@@ -26,6 +28,7 @@ export function createContext(input: {
   readonly entryDoor: EntryDoor;
   readonly principal: SpacePrincipal | null;
   readonly request: Request;
+  readonly emailConfig?: EmailConfig;
   readonly internalApiKey: string | undefined;
   readonly encryptionKey?: string | undefined;
   readonly evictCredential?: (credentialHash: string) => void;
@@ -36,6 +39,7 @@ export function createContext(input: {
     entryDoor: input.entryDoor,
     principal: input.principal,
     internalKeyPresented: input.request.headers.get("x-internal-key") ?? undefined,
+    emailConfig: input.emailConfig,
     internalApiKey: input.internalApiKey,
     encryptionKey: input.encryptionKey,
     evictCredential: input.evictCredential ?? NOOP_EVICT,

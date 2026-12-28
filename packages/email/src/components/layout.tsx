@@ -8,6 +8,7 @@ import {
   EMAIL_MARK_ALT,
   EMAIL_MARK_HEIGHT,
   EMAIL_MARK_WIDTH,
+  EMAIL_WORDMARK,
 } from "../brand";
 
 // Mail clients fill a short preview with the body text after it, so blanks pad the preview out.
@@ -110,7 +111,7 @@ export function Layout({
               style={MARK_IMG}
             />
             <span className="sumdoor-wordmark" style={WORDMARK}>
-              sumdoor
+              {EMAIL_WORDMARK}
             </span>
           </div>
           {children}

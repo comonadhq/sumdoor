@@ -57,6 +57,20 @@ const LANE_A_ROUTED_TASKS: readonly TaskId[] = [
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
 const LANE_B_TASK_DESCRIPTORS = {
+  "notifications.dispatch": {
+    id: "notifications.dispatch",
+    payload: TASK_PAYLOADS["notifications.dispatch"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
+  "notifications.deliver": {
+    id: "notifications.deliver",
+    payload: TASK_PAYLOADS["notifications.deliver"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
   "ledger.import_csv": {
     id: "ledger.import_csv",
     payload: TASK_PAYLOADS["ledger.import_csv"],
@@ -66,7 +80,11 @@ const LANE_B_TASK_DESCRIPTORS = {
   },
 } as const;
 
-const LANE_B_ROUTED_TASKS: readonly TaskId[] = ["ledger.import_csv"];
+const LANE_B_ROUTED_TASKS: readonly TaskId[] = [
+  "ledger.import_csv",
+  "notifications.dispatch",
+  "notifications.deliver",
+];
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
 const LANE_C_TASK_DESCRIPTORS = {

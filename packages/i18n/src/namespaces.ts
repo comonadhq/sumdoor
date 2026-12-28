@@ -8,6 +8,7 @@ import exportMessages from "../messages/en-GB/export.json" with { type: "json" }
 import fx from "../messages/en-GB/fx.json" with { type: "json" };
 import imports from "../messages/en-GB/imports.json" with { type: "json" };
 import ledger from "../messages/en-GB/ledger.json" with { type: "json" };
+import notifications from "../messages/en-GB/notifications.json" with { type: "json" };
 import onboarding from "../messages/en-GB/onboarding.json" with { type: "json" };
 import pushSpine from "../messages/en-GB/push/spine.json" with { type: "json" };
 import settings from "../messages/en-GB/settings.json" with { type: "json" };
@@ -120,6 +121,7 @@ export const enGB = {
   common: commonMessages,
   push: pushMessages,
   auth,
+  notifications,
   onboarding,
   export: exportMessages,
   fx,

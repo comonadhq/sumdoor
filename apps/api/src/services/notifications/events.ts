@@ -6,6 +6,7 @@ import {
   type ActivityBand,
   type ActivityDoor,
   LANE_A_ACTIVITY_TYPES,
+  LANE_B_ACTIVITY_TYPES,
 } from "@sumdoor/db/vocabularies";
 import { deliveryPlans, isNews, type NoticeSource } from "@sumdoor/notifications/policy";
 import { requireDefinition } from "@sumdoor/notifications/registry";
@@ -179,6 +180,14 @@ registerActivityEvents(LANE_A_ACTIVITY_TYPES, [
   {
     event: "activity.undone",
     activities: [{ type: "activity_undone", band: "audit", priority: 4 }],
+  },
+]);
+
+registerActivityEvents(LANE_B_ACTIVITY_TYPES, [
+  {
+    event: "notification.settings_changed",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "notification_settings_changed", band: "audit", priority: 4 }],
   },
 ]);
 

@@ -34,4 +34,5 @@ export const notificationDeliveries = pgTable("notification_deliveries", {
   sentAt: timestamp("sent_at", { withTimezone: true, mode: "string" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
   finishedAt: timestamp("finished_at", { withTimezone: true, mode: "string" }),
+  linkKeyVersion: integer("link_key_version"),
 });
