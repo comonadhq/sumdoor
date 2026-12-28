@@ -1,8 +1,9 @@
 import { type AccountFigure, listAccountFigures } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
+import { ENRICHMENT_FIELDS, visibleTransactionsWhere } from "@sumdoor/db/queries/transactions";
 import { transactions, transactionSplits } from "@sumdoor/db/schema";
 import type { DatedRate } from "@sumdoor/ledger/fx";
-import { sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { lookupRate } from "../fx/rate-read";
 import { NO_CURRENCY } from "./accounts";
@@ -58,4 +59,44 @@ export async function referencesCategory(db: Db, spaceId: string, categoryId: st
     or exists (select from ${transactionSplits} where ${transactionSplits.spaceId} = ${spaceId} and ${transactionSplits.categoryId} = ${categoryId})
     as used`);
   return row?.used !== false;
+}
+
+export {
+  MERCHANT_COLUMNS,
+  type EnrichmentRow,
+  type MerchantProposal,
+} from "@sumdoor/db/queries/transactions";
+export type MerchantWriter =
+  typeof import("@sumdoor/db/queries/transactions").applyMerchantProposals;
+
+export const ENRICHMENT_BATCH_SIZE = 50;
+export type EnrichmentSource =
+  { transactionId: string } | { importBatchId: string } | { categoryId: string };
+
+export async function enrichmentRows(
+  db: Db,
+  spaceId: string,
+  source: EnrichmentSource,
+  afterId?: string,
+) {
+  const target =
+    "categoryId" in source
+      ? eq(transactions.categoryId, source.categoryId)
+      : "importBatchId" in source
+        ? eq(transactions.importBatchId, source.importBatchId)
+        : eq(transactions.id, source.transactionId);
+  return db
+    .select(ENRICHMENT_FIELDS)
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        visibleTransactionsWhere(),
+        target,
+        "categoryId" in source ? undefined : isNull(transactions.merchantSource),
+        afterId ? gt(transactions.id, afterId) : undefined,
+      ),
+    )
+    .orderBy(asc(transactions.id))
+    .limit(ENRICHMENT_BATCH_SIZE);
 }
