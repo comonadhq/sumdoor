@@ -1,30 +1,47 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
 import { createLruCache } from "@sumdoor/cache";
 import type { Database } from "@sumdoor/db";
-import { accounts, activities, importBatches, transactions } from "@sumdoor/db/schema";
+import {
+  accounts,
+  activities,
+  categories,
+  importBatches,
+  merchantAliases,
+  merchants,
+  spaceMerchantOverrides,
+  spaces,
+  transactions,
+} from "@sumdoor/db/schema";
+import { enrichmentScope } from "@sumdoor/jobs";
 import { type ExtractionProvider, fakeProvider, goldenSchema } from "@sumdoor/llm";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import golden from "../../../../../../packages/merchants/goldens/model.json";
 import {
+  contextFor,
   loginAs,
   type MintedUser,
   mintUser,
   openDatabase,
   spaceIdOf,
+  userPrincipal,
 } from "../../../__tests__/harness";
 import { asService } from "../../../api/roles";
 import type { Transaction } from "../../../trpc/context";
+import { merchantsRouter } from "../../../trpc/routers/merchants";
+import { dispatchConsumers, type DomainEvent } from "../../emission";
 import {
   createGuardedExplicitContext,
   createRecordedTransaction,
   type JobLogEntry,
 } from "../../jobs/context";
-import { callInline } from "../../jobs/dispatcher-of";
+import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
+import { runInline, runTrigger } from "../../jobs/enrichment";
 import { writeMerchantPatches } from "../../ledger/merchant-patches";
 import { enrich } from "../enrich";
 import { type ModelCache, modelNames } from "../model";
+import { candidateResult } from "../read-contracts";
 
 let api: Database, admin: Database, jobs: Database, user: MintedUser, spaceId: string;
 const accountId = crypto.randomUUID();
@@ -236,13 +253,6 @@ test("[control:B18-AUDIT] an audit failure rolls the patch back and retry commit
   ]);
 });
 
-import { categories, merchantAliases, merchants, spaces } from "@sumdoor/db/schema";
-import { enrichmentScope } from "@sumdoor/jobs";
-
-import { dispatchConsumers, type DomainEvent } from "../../emission";
-import { jobDispatcherOf } from "../../jobs/dispatcher-of";
-import { runInline, runTrigger } from "../../jobs/enrichment";
-
 async function dispatch(event: DomainEvent) {
   const result = await dispatchConsumers(
     { door: "job", actorKind: "system", spaceId, correlationId: crypto.randomUUID() },
@@ -332,29 +342,25 @@ test("[control:B18-SWITCH] the off switch stops both runtimes before any read", 
 
 test("[control:B18-FLOW] I5_locked_fields_survive a Category default change on processed rows", async () => {
   const categoryId = crypto.randomUUID();
-  await admin
-    .insert(categories)
-    .values({
-      id: categoryId,
-      spaceId,
-      name: "Test daily",
-      slug: categoryId,
-      flowTypeDefault: "discretionary_irregular",
-    });
+  await admin.insert(categories).values({
+    id: categoryId,
+    spaceId,
+    name: "Test daily",
+    slug: categoryId,
+    flowTypeDefault: "discretionary_irregular",
+  });
   const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
-  await admin
-    .insert(transactions)
-    .values(
-      ids.map((id, index) => ({
-        ...fixture("Dunes"),
-        id,
-        categoryId,
-        merchantSource: "descriptor" as const,
-        flowType: index === 1 ? ("refund" as const) : ("discretionary_irregular" as const),
-        flowTypeOverride: index === 1 ? ("refund" as const) : null,
-        lockedFields: index === 2 ? ["flow_type"] : ["category_id"],
-      })),
-    );
+  await admin.insert(transactions).values(
+    ids.map((id, index) => ({
+      ...fixture("Dunes"),
+      id,
+      categoryId,
+      merchantSource: "descriptor" as const,
+      flowType: index === 1 ? ("refund" as const) : ("discretionary_irregular" as const),
+      flowTypeOverride: index === 1 ? ("refund" as const) : null,
+      lockedFields: index === 2 ? ["flow_type"] : ["category_id"],
+    })),
+  );
   const change = async (fields: string[]) =>
     dispatch({
       event: "category.updated",
@@ -410,16 +416,14 @@ test("[control:B18-COUNTRY] child hints stay under the parent for the home count
         flowTypeDefault: "essential_regular" as const,
       })),
     );
-    await admin
-      .insert(merchants)
-      .values({
-        id: merchantId,
-        slug: merchantId,
-        status: "approved",
-        countryCodes: ["IE"],
-        canonicalName: "Aqua",
-        defaultCategoryId: parent,
-      });
+    await admin.insert(merchants).values({
+      id: merchantId,
+      slug: merchantId,
+      status: "approved",
+      countryCodes: ["IE"],
+      canonicalName: "Aqua",
+      defaultCategoryId: parent,
+    });
     await admin
       .insert(merchantAliases)
       .values({ merchantId, pattern: "AQ SERVICE", kind: "exact", weight: 1, scope: "global" });
@@ -494,5 +498,192 @@ test("[control:B18-COUNTRY] child hints stay under the parent for the home count
     await admin
       .delete(categories)
       .where(inArray(categories.id, [child, wrongMarket, wrongParent, parent, other]));
+  }
+});
+
+test("[control:B18-PRIVATE] a warm cache cannot cross a Space alias, override or rejected match", async () => {
+  const second = await mintUser(`other-${crypto.randomUUID()}@sumdoor.localhost`);
+  const other = await spaceIdOf(api, second.id);
+  const foreign = crypto.randomUUID(),
+    foreignAccount = crypto.randomUUID(),
+    merchantId = crypto.randomUUID(),
+    pending = crypto.randomUUID();
+  const ownerId = crypto.randomUUID(),
+    similar = crypto.randomUUID();
+  const pattern = "Faro Club";
+  try {
+    await admin
+      .insert(accounts)
+      .values({
+        id: foreignAccount,
+        spaceId: other,
+        currency: "GBP",
+        name: "Synthetic",
+        kind: "checking",
+        classification: "asset",
+        manual: true,
+      });
+    await admin.insert(merchants).values([
+      {
+        id: merchantId,
+        canonicalName: "Fir Hardware",
+        slug: merchantId,
+        status: "approved",
+        countryCodes: ["IE", "DE"],
+      },
+      { id: pending, canonicalName: pattern, slug: pending, status: "pending" },
+    ]);
+    const match = { merchantId, kind: "exact" as const, pattern, weight: 1 };
+    await admin.insert(merchantAliases).values([
+      { ...match, scope: "space", spaceId, provider: "manual" },
+      { ...match, scope: "global", status: "rejected" },
+      { ...match, scope: "global", merchantId: pending },
+    ]);
+    await admin
+      .insert(spaceMerchantOverrides)
+      .values({ spaceId, merchantId, displayName: "Private choice" });
+    await admin.insert(transactions).values([
+      { ...fixture(pattern), id: ownerId, manual: true },
+      { ...fixture(pattern), id: foreign, manual: true, accountId: foreignAccount, spaceId: other },
+      { ...fixture("Fir Hardware"), id: similar, manual: true },
+    ]);
+    const input = { spaceId, transactionIds: [ownerId] };
+    const pool = candidateResult.parse(await callInline(api, "merchants.candidates", input));
+    expect(pool.aliases.filter((a) => a.pattern === pattern)).toMatchObject([
+      { merchantId, spaceId, scope: "space" },
+    ]);
+    expect(pool.merchants.map((m) => m.id)).not.toContain(pending);
+    expect(await callInline(api, "merchants.candidates", { ...input, spaceId: other })).toEqual({
+      merchants: [],
+      aliases: [],
+      trigrams: [],
+    });
+    for (const principal of [userPrincipal(user.id, spaceId), userPrincipal(second.id, other)]) {
+      await expect(
+        merchantsRouter.createCaller(contextFor(api, principal)).candidates(input),
+      ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    }
+    await expect(jobs.select({ id: merchants.id }).from(merchants).execute()).rejects.toMatchObject(
+      { cause: { code: "42501" } },
+    );
+    const cache = freshCache();
+    const provider: ExtractionProvider = {
+      extract: async () => {
+        throw new Error("private model miss");
+      },
+    };
+    const { ctx } = context(jobs);
+    await enrich(spaceId, { transactionId: ownerId }, ctx, {
+      write: writeMerchantPatches,
+      provider,
+      cache,
+    });
+    await enrich(other, { transactionId: foreign }, ctx, {
+      write: writeMerchantPatches,
+      provider: fakeProvider([]),
+      cache,
+    });
+    const source = { transactionId: similar };
+    await runTrigger({ ...source, scope: enrichmentScope(other, source) }, ctx);
+    expect(await audits([similar])).toEqual([]);
+    await runTrigger({ ...source, scope: enrichmentScope(spaceId, source) }, ctx);
+    const rows = await admin
+      .select()
+      .from(transactions)
+      .where(inArray(transactions.id, [ownerId, foreign, similar]));
+    expect(rows.find((r) => r.id === ownerId)).toMatchObject({
+      merchantId,
+      merchantSource: "exact",
+      displayName: "Private choice",
+      countryCode: null,
+    });
+    expect(rows.find((r) => r.id === foreign)).toMatchObject({
+      merchantId: null,
+      merchantSource: "descriptor",
+      displayName: pattern,
+    });
+    expect(rows.find((r) => r.id === similar)).toMatchObject({
+      merchantId,
+      merchantSource: "trigram",
+      merchantConfidence: 100,
+      countryCode: null,
+    });
+  } finally {
+    await second.drop();
+    await admin.delete(transactions).where(inArray(transactions.id, [ownerId, similar]));
+    await admin
+      .delete(spaceMerchantOverrides)
+      .where(eq(spaceMerchantOverrides.merchantId, merchantId));
+    await admin
+      .delete(merchantAliases)
+      .where(inArray(merchantAliases.merchantId, [merchantId, pending]));
+    await admin.delete(merchants).where(inArray(merchants.id, [merchantId, pending]));
+  }
+});
+
+test("[control:B18-GATEWAY] both runtimes use the configured fast model and zero retention", async () => {
+  const before = {
+    AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
+    SUMDOOR_MODEL_FAST: process.env.SUMDOOR_MODEL_FAST,
+  };
+  const model = "anthropic/claude-haiku-5.5";
+  const first = crypto.randomUUID(),
+    second = crypto.randomUUID();
+  await admin.insert(transactions).values([
+    { ...fixture("SQ *Escher Store #123"), manual: true, id: first },
+    { ...fixture("SQ *Cotton Press #342"), manual: true, id: second },
+  ]);
+  const sent: { headers: Headers; body: string }[] = [];
+  const network = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (_url: unknown, init?: RequestInit) => {
+        sent.push({ headers: new Headers(init?.headers), body: String(init?.body) });
+        return Response.json({
+          content: [
+            { type: "text", text: '{"rows":[{"id":"r0","name":"Test Brand","confidence":70}]}' },
+          ],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+          warnings: [],
+        });
+      },
+      { preconnect: () => {} },
+    ),
+  );
+  try {
+    process.env.AI_GATEWAY_API_KEY = "synthetic";
+    process.env.SUMDOOR_MODEL_FAST = model;
+    await runInline({ spaceId, transactionId: first }, context().ctx);
+    await runTrigger(
+      { transactionId: second, scope: enrichmentScope(spaceId, { transactionId: second }) },
+      context(jobs).ctx,
+    );
+    expect(sent).toHaveLength(2);
+    for (const { headers, body } of sent) {
+      expect(headers.get("ai-language-model-id")).toBe(model);
+      expect(headers.get("authorization")).toBe("Bearer synthetic");
+      expect(JSON.parse(body)).toMatchObject({
+        providerOptions: { gateway: { zeroDataRetention: true } },
+      });
+      for (const forbidden of [
+        "temperature",
+        "SQ *",
+        "@",
+        "#123",
+        "#342",
+        user.id,
+        spaceId,
+        first,
+        second,
+      ])
+        expect(body).not.toContain(forbidden);
+    }
+    expect(await audits([first, second])).toHaveLength(2);
+  } finally {
+    network.mockRestore();
+    for (const [key, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 });
