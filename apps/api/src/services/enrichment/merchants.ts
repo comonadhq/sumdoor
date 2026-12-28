@@ -9,14 +9,12 @@ import { homeCountry } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import {
   type AssignRows,
-  correctionCandidates,
   correctionSource,
-  ENRICHMENT_BATCH_SIZE,
   type EnrichmentRow,
   MERCHANT_COLUMNS,
 } from "../ledger/read-contracts";
 import { approvedMerchantsByIds, approvedSearch } from "../platform/read-contracts";
-import { descriptor, lockMerchantChanges } from "./aliases";
+import { aliasKey, aliasMatches, lockMerchantChanges } from "./aliases";
 import { categoryChoices, proposals } from "./enrich";
 import { merchantNames, merchantViews } from "./read-contracts";
 
@@ -59,13 +57,10 @@ export const ASSIGNED = z.object({ transactionId: z.guid(), merchantId: z.guid()
 async function remember(
   db: Db,
   spaceId: string,
-  source: EnrichmentRow,
+  { provider, country, pattern }: ReturnType<typeof aliasKey>,
   merchantId: string,
-  country: string | null,
 ) {
-  const pattern = descriptor(source);
   if (!pattern) return null;
-  const provider = source.importBatchId ? "csv" : "manual";
   const [previous] = await db
     .select()
     .from(merchantAliases)
@@ -79,6 +74,7 @@ async function remember(
       ),
     )
     .for("update");
+  if (previous?.merchantId === merchantId) return null;
   const id = previous?.id ?? crypto.randomUUID();
   if (previous)
     await db
@@ -100,34 +96,6 @@ async function remember(
   return { id, before: previous?.merchantId ?? null, after: merchantId, pattern };
 }
 
-function market(row: EnrichmentRow, home: string | null) {
-  return row.countrySource === "provider_location" ? (row.countryCode ?? home) : home;
-}
-async function matchingRows(
-  db: Db,
-  spaceId: string,
-  source: EnrichmentRow,
-  home: string | null,
-  pattern: string,
-) {
-  const similar: EnrichmentRow[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await correctionCandidates(db, spaceId, !!source.importBatchId, cursor);
-    for (const row of page) {
-      if (
-        row.id !== source.id &&
-        !MERCHANT_COLUMNS.some((key) => row.lockedFields.includes(key)) &&
-        market(row, home) === market(source, home) &&
-        descriptor(row) === pattern
-      )
-        similar.push(row);
-    }
-    cursor = page.length === ENRICHMENT_BATCH_SIZE ? page.at(-1)?.id : undefined;
-  } while (cursor);
-  return similar;
-}
-
 export async function assignMerchant(
   db: Db,
   spaceId: string,
@@ -140,9 +108,18 @@ export async function assignMerchant(
   const [merchant] = await approvedMerchantsByIds(db, [merchantId]);
   if (!merchant) throw doorError({ code: "NOT_FOUND" });
   const home = await homeCountry(db, spaceId);
-  const alias = await remember(db, spaceId, source, merchantId, market(source, home));
-  const similar =
-    applyToSimilar && alias ? await matchingRows(db, spaceId, source, home, alias.pattern) : [];
+  const key = aliasKey(source, home);
+  const alias = await remember(db, spaceId, key, merchant.id);
+  const similar: EnrichmentRow[] = [];
+  if (applyToSimilar && key.pattern) {
+    for await (const row of aliasMatches(db, spaceId, key, home)) {
+      if (
+        row.id !== source.id &&
+        !MERCHANT_COLUMNS.some((column) => row.lockedFields.includes(column))
+      )
+        similar.push(row);
+    }
+  }
   const displayName =
     (await merchantNames(db, spaceId, [merchantId])).get(merchantId) ?? merchant.canonicalName;
   const countryCode = merchant.countryCodes.length === 1 ? merchant.countryCodes[0] : undefined;
@@ -193,7 +170,7 @@ export async function assignMerchant(
     payload: {
       ...result,
       applyToSimilar,
-      alias: alias ? { kind: "normalized", pattern: alias.pattern, scope: "space" } : null,
+      alias: key.pattern ? { kind: "normalized", pattern: key.pattern, scope: "space" } : null,
     },
     undo: { rows, alias },
   };

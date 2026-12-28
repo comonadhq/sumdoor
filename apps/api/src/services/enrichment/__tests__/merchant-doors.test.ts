@@ -544,6 +544,99 @@ test("[control:B18-DUPLICATES] QID, NSI, domain and shared-country similarities 
   }
 });
 
+for (const oldestFirst of [true, false]) {
+  test("shared alias Undo, " + (oldestFirst ? "oldest first" : "newest first"), async () => {
+    const pattern = oldestFirst ? "bay market" : "hill market";
+    const first = await payment("SQ *" + pattern.toUpperCase());
+    const second = await payment(pattern);
+    const aliases = () =>
+      admin
+        .select()
+        .from(merchantAliases)
+        .where(
+          and(eq(merchantAliases.spaceId, owner.spaceId), eq(merchantAliases.pattern, pattern)),
+        );
+    const assigned = () =>
+      admin
+        .select({
+          id: transactions.id,
+          merchantId: transactions.merchantId,
+          lockedFields: transactions.lockedFields,
+        })
+        .from(transactions)
+        .where(inArray(transactions.id, [first, second]))
+        .orderBy(transactions.id);
+    const assign = async (transactionId: string, applyToSimilar: boolean) => {
+      const requestId = crypto.randomUUID();
+      const result = dataOf(
+        await doors.call("rest", {
+          bearer: owner.jwt,
+          procedure: "merchants.assign",
+          requestId,
+          input: { transactionId, merchantId, applyToSimilar },
+        }),
+      );
+      const [event] = await admin
+        .select()
+        .from(activities)
+        .where(
+          and(
+            eq(activities.spaceId, owner.spaceId),
+            eq(activities.correlationId, requestId),
+            eq(activities.type, "merchant_assigned"),
+          ),
+        );
+      if (!event) throw new Error("No assignment Activity");
+      return { event, result };
+    };
+    const undo = (id: string) =>
+      doors.confirmed("rest", {
+        bearer: owner.jwt,
+        procedure: "activities.undo",
+        input: { id },
+        requestId: crypto.randomUUID(),
+      });
+    const older = await assign(first, false);
+    const original = await aliases();
+    expect(original).toMatchObject([{ merchantId }]);
+    const similar = oldestFirst ? null : await payment(pattern);
+    const newer = await assign(second, !!similar);
+    expect(newer.result).toMatchObject({ count: similar ? 2 : 1 });
+    const both = await assigned();
+    expect(both.map((row) => row.merchantId)).toEqual([merchantId, merchantId]);
+    if (oldestFirst) {
+      const attempt = await undo(older.event.id);
+      expect(await aliases()).toEqual(original);
+      expect(attempt).toMatchObject({
+        status: 409,
+        refusal: { code: "CONFLICT", reason: "undo_stale" },
+      });
+      expect(await assigned()).toEqual(both);
+    }
+    expect(newer.event.undo).toMatchObject({ alias: null });
+    dataOf(await undo(newer.event.id));
+    expect(await aliases()).toEqual(original);
+    expect(await assigned()).toContainEqual({ id: second, merchantId: null, lockedFields: [] });
+    if (similar) {
+      expect(
+        dataOf(
+          await doors.call("trpc", {
+            bearer,
+            procedure: "transactions.get",
+            input: { id: similar },
+          }),
+        ),
+      ).toMatchObject({ merchantId: null, displayName: "Original" });
+    }
+    dataOf(await undo(older.event.id));
+    expect(await aliases()).toEqual([]);
+    expect(await assigned()).toMatchObject([
+      { merchantId: null, lockedFields: [] },
+      { merchantId: null, lockedFields: [] },
+    ]);
+  });
+}
+
 test("a later edit prevents partial Undo of the alias and similar Transactions", async () => {
   const transactionId = await payment("Harbour Books");
   const similar = await payment("SQ *HARBOUR BOOKS");

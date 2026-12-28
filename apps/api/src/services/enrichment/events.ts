@@ -89,7 +89,7 @@ export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
       }),
       effect: ({ undo }) => tMerchants("merchants.undo", { count: undo.rows.length }),
       check: async (db, spaceId, { undo }) => {
-        if (undo.alias && !(await checkAlias(db, spaceId, undo.alias))) return staleAlias;
+        if (!(await checkAlias(db, spaceId, undo.alias, undo.rows))) return staleAlias;
         return checkAssignmentRows(db, spaceId, undo.rows);
       },
       inverse: async (db, spaceId, { undo }) => {

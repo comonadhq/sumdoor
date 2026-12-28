@@ -145,6 +145,7 @@ export async function correctionCandidates(
   spaceId: string,
   fromImport: boolean,
   afterId?: string,
+  assignedMerchantId?: string,
 ) {
   return db
     .select(ENRICHMENT_FIELDS)
@@ -156,6 +157,12 @@ export async function correctionCandidates(
         fromImport
           ? sql`${transactions.importBatchId} is not null`
           : isNull(transactions.importBatchId),
+        assignedMerchantId
+          ? and(
+              eq(transactions.merchantId, assignedMerchantId),
+              eq(transactions.merchantSource, "user"),
+            )
+          : undefined,
         afterId ? gt(transactions.id, afterId) : undefined,
       ),
     )
