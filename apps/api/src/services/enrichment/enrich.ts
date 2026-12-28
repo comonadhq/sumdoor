@@ -252,7 +252,8 @@ export async function enrich(
         const suggestion = names.get(row.id);
         const displayName = merchant
           ? (overrides.get(merchant.id) ?? merchant.canonicalName)
-          : (suggestion?.name ?? (match.resolved ? null : match.tidyDescriptor || null));
+          : (suggestion?.name ??
+            (match.resolved || match.reason === "locked" ? null : match.tidyDescriptor));
         const countryCode =
           merchant?.countryCodes.length === 1 ? merchant.countryCodes[0] : undefined;
         const categoryId = selected.get(row.id);

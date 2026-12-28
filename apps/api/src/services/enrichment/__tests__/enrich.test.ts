@@ -804,3 +804,18 @@ test("[control:B18-GATEWAY] both runtimes use the configured fast model and zero
     }
   }
 });
+
+test("locked Merchant evidence keeps an existing Nice name", async () => {
+  const transactionId = crypto.randomUUID();
+  await admin.insert(transactions).values({
+    ...fixture("SQ *UGLY BANK DESC #999"),
+    id: transactionId,
+    manual: true,
+    displayName: "My Existing Nice Name",
+    lockedFields: ["merchant_id"],
+    merchantSource: null,
+  });
+  await runInline({ spaceId, transactionId }, context().ctx);
+  const [row] = await admin.select().from(transactions).where(eq(transactions.id, transactionId));
+  expect(row).toMatchObject({ displayName: "My Existing Nice Name", merchantSource: null });
+});
