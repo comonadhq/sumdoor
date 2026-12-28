@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "base": "8787fe0f128c2a33bff9c9a32cfa7cc737626427",
+  "base": "225a1f21808b751ee38da6a99002d1598ba4953b",
   "change": "B18/S7 Merchant Doors enforce quotas and scope (#436)",
   "scope": [
     {

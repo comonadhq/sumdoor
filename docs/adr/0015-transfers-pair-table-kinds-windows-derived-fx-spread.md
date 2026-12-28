@@ -7,6 +7,7 @@
 - **Amended:** 2026-10-08 by DZ-72 — Context evidence restated without reference to another codebase; the `method` values are listed as Sumdoor's own; no decision changed
 - **Amended by:** 0017 — budget effect of Transfers (D1; DZ-73)
 - **Builds on:** 0003 (minor units), 0012 (`effective_date`, FX rates), 0014 (identity, supersession)
+- **Landed:** in part · B14 — B14/S1 (#687) stores the §D1 pair and checks both links at commit. It stores the §D3 score, signals and review state and the §D5 refusal by ordered Transaction IDs (DS-234). S2 owns scoring. S3 owns detection, spread calculation and canonical moves.
 - **Context:** Ledger
 
 > **Note 2026-10-21, B03/S1 — forbidden words reworded.** The `forbidden-words` leg of `docs:check` refuses these words in docs prose (`docs/product/glossary.md` §Forbidden words). This record read `is excluded from the spread's own total`, `` `fee_txn_ids` entry ``, `excluded from reconciliation` and `Double-entry ledger`. It now reads `is left out of the spread's own total`, `` `fee_txn_ids` item ``, `left out of reconciliation` and `Debit-and-credit ledger`. The quoted decision sentence keeps its words, with `excluded` in a code span. No decision changed. Source: B03/S1, PR #296, the `forbidden-words` leg.

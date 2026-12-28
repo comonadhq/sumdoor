@@ -107,6 +107,9 @@ The tests link to the criteria in `formal/b16b-s1-notification-core/spec-drift.j
 For B16b/S2 (#659), `formal/b16b-s2-email-channel/Delivery.tla` and `formal/b16b-s2-email-channel/Delivery.cfg` check `CommittedSend`, `SingleClaim`, `FrozenGroup`, `SameRequest`, `BeforeDeadline`, `BoundedRetries` and `TerminalTime`.
 The tests link to the criteria in `formal/b16b-s2-email-channel/spec-drift.json`.
 
+For B14/S1 (#393), `formal/b14-s1-transfer-pairs/TransferPairs.tla` and `formal/b14-s1-transfer-pairs/TransferPairs.cfg` check `TypeOK`, `SameSpace`, `ExactLinks`, `CanonicalLegs` and `SingleFee`.
+The criteria and tests are in `formal/b14-s1-transfer-pairs/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -772,6 +775,10 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The same count and catalogue give the same number or the same privacy message. The function defines no custom composition, functor or monad.
 > The typed witness in `apps/api/src/services/platform/__tests__/merchants.test.ts` examines both sides of the threshold and repeat proposals from one Space.
 
+> **B14/S1 Transfer pairs (#393), 2026-12-28**
+> In `tooling/boundaries.test.ts`, `databaseTargets` maps schema imports to names and owners. Equal inputs give the same ordered results.
+> The typed witness checks that every schema export has one owner. The lookup defines no custom composition, functor or monad.
+
 > **B18/S7 Merchant Doors (#436), 2026-12-28**
 > In `packages/merchants/src/governance.ts`, `submissionQuota` maps a `SubmissionHistory` to a refusal or permission to submit.
 > Equal times and histories give the same result. The function defines no custom composition, functor or monad.
@@ -1320,6 +1327,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Commit` represents `auditedWrite`. `Deliver` represents the callback in `takedown`, private notices and the work of `reResolve` after commit.
 > `formal/b18-s6-merchant-governance/Governance.tla` and `formal/b18-s6-merchant-governance/Governance.cfg` model `Authorized`, `Private`, `Decided`, `Delivery` and `Followers`.
 > `formal/b18-s6-merchant-governance/spec-drift.json` links the tests. Allowing a write at AAL1 violates `Authorized`.
+
+> **B14/S1 Transfer pairs (#393), 2026-12-28**
+> `Link` and `Unlink` change the pair and both pointers in one commit. `Invalidate` and `RemoveFee` model the changes that `transfer_pair_guard` checks on the Transaction side.
+> `Review` uses an ordered key for both suggestions and refusals. The mutation permits a missing pointer and violates `ExactLinks`.
+> See `formal/b14-s1-transfer-pairs/contract.md` for the SQL checks and the two concurrent writers.
 
 > **B18/S7 Merchant Doors (#436), 2026-12-28**
 > `Submit` represents the Space lock and quota decision in `submitMerchant`. `Discover` and `Read` represent `registerIdResource`. `Review` represents `superAdminProcedure` and confirmation.

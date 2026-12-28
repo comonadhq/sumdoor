@@ -100,4 +100,5 @@ export const transactions = pgTable("transactions", {
   merchantId: uuid("merchant_id"),
   merchantSource: text("merchant_source", { enum: TRANSACTION_MERCHANT_SOURCES }),
   merchantConfidence: smallint("merchant_confidence"),
+  transferId: uuid("transfer_id"),
 });

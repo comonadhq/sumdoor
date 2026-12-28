@@ -186,6 +186,7 @@ describe("the one insert of Transactions", () => {
           merchantId: null,
           merchantSource: "descriptor",
           merchantConfidence: 60,
+          transferId: null,
           countryCode: "GB",
           countrySource: "mcc",
           countryConfidence: 60,
