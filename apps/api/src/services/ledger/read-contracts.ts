@@ -117,3 +117,22 @@ export async function descriptorsByIds(db: Db, spaceId: string, ids: readonly st
       ),
     );
 }
+
+export async function sourceSpace(
+  db: Db,
+  source: { transactionId: string } | { importBatchId: string },
+) {
+  const [row] = await db
+    .select({ spaceId: transactions.spaceId })
+    .from(transactions)
+    .where(
+      and(
+        visibleTransactionsWhere(),
+        "transactionId" in source
+          ? eq(transactions.id, source.transactionId)
+          : eq(transactions.importBatchId, source.importBatchId),
+      ),
+    )
+    .limit(1);
+  return row?.spaceId;
+}

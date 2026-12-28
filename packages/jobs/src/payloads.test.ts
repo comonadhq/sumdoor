@@ -216,3 +216,45 @@ describe("[control:B04-JOBS-PAYLOADS] packages/jobs payload schema gate (ADR 000
     );
   });
 });
+
+test("[control:B18-SCALARS] enrichment has exactly one source and keeps the Space out of Trigger", async () => {
+  const spaceId = crypto.randomUUID(),
+    transactionId = crypto.randomUUID(),
+    importBatchId = crypto.randomUUID(),
+    syncRunId = crypto.randomUUID();
+  const schema = TASK_PAYLOADS["ledger.enrich"];
+  for (const source of [{ transactionId }, { importBatchId }, { syncRunId }]) {
+    expect(schema.parse({ spaceId, ...source })).toEqual({ spaceId, ...source });
+  }
+  for (const invalid of [
+    {},
+    { transactionId, importBatchId },
+    { transactionId, syncRunId },
+    { importBatchId, syncRunId },
+    { transactionId: [transactionId] },
+    { transactionId, postedIds: [transactionId] },
+    { importBatchId, rawDescription: "secret" },
+  ]) {
+    expect(schema.safeParse({ spaceId, ...invalid }).success).toBe(false);
+  }
+  const payload = { spaceId, transactionId };
+  const idempotencyKey = `ledger.enrich:${spaceId}:test`;
+  let sent: unknown;
+  await triggerTask("ledger.enrich", payload, { idempotencyKey }, async (taskId, data, options) => {
+    sent = { data, options };
+    return { mode: "trigger", runId: "opaque", taskId };
+  });
+  expect(JSON.stringify(sent)).not.toContain(spaceId);
+  expect(sent).toMatchObject({
+    data: { transactionId, scope: expect.stringMatching(/^[a-f0-9]{64}$/) },
+  });
+  const result = await triggerChildrenAndWaitOnTrigger(
+    [{ id: "ledger.enrich", entityId: spaceId, payload, idempotencyKey }],
+    async (taskIdentifier, items) => {
+      expect(JSON.stringify(items)).not.toContain(spaceId);
+      expect({ data: items[0]?.payload, options: items[0]?.options }).toEqual(sent);
+      return { id: "batch", runs: [{ ok: true, id: "run", taskIdentifier, output: null }] };
+    },
+  );
+  expect(result.failedEntityIds).toEqual([]);
+});
