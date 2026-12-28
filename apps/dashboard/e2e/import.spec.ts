@@ -302,6 +302,13 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       await button(page, "Check mapping").click();
       const error = page.getByRole("alert").filter({ hasText: "Check your columns" });
       await expect(error).toBeVisible();
+      const details = error.getByRole("button", { name: "Error" });
+      await details.press("Enter");
+      const popover = page.getByRole("dialog", { name: "Error" });
+      await expect(popover.locator("code")).toHaveText(/^[0-9a-f-]{36}$/);
+      await page.keyboard.press("Escape");
+      await expect(popover).toHaveCount(0);
+      await expect(details).toBeFocused();
       await button(page, "Cancel").click();
       await expect.soft(error).toHaveCount(0);
       await button(page, "Choose accounts").click();

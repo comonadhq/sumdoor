@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TRPCProvider } from "../../trpc/client";
 import type { Draft, Preview, Proposal } from "./contract";
 import { ImportFlow } from "./import-flow";
+import { ImportError } from "./refusal";
 
 const batch = "10000000-0000-4000-8000-000000000001";
 
@@ -144,4 +145,21 @@ test("an answered batch shows its rows while another still needs a choice", () =
   expect(html).toContain("Island ferry");
   expect(html).not.toContain("Confirm import");
   expect(renderPreview(answered, {})).toContain("Confirm import");
+});
+
+test("only an import refusal with a request ID offers error details", () => {
+  function renderError(error: unknown) {
+    return renderToStaticMarkup(
+      <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
+        <ImportError error={error} />
+      </NextIntlClientProvider>,
+    );
+  }
+  const html = renderError({
+    data: { code: "BAD_REQUEST", reason: "invalid_mapping", requestId: "synthetic-id" },
+  });
+  expect(html).toContain("Check your columns");
+  expect(html).toContain('aria-haspopup="dialog"');
+  expect(html).toContain('aria-expanded="false"');
+  expect(renderError("file")).not.toContain("aria-haspopup");
 });
