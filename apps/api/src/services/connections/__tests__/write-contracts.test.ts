@@ -137,27 +137,44 @@ describe("[control:CALLBACK-VALIDATE] invalid callbacks fail before SQL", () => 
   });
 });
 
-test("[control:CALLBACK-READ] only Resend matches an email ID, even when senders share a key", async () => {
-  const input = delivery();
-  const emailId = input.payload.data.email_id;
-  await asService(api, "read write", async (tx) => {
-    for (const provider of ["plaid", "saltedge"] satisfies ProviderWebhookSender[]) {
-      const other = delivery(emailId, input.senderKey, provider);
-      expect(await storeProviderCallback(tx, { ...other, subjectRef: null })).toBe("stored");
-    }
-    expect(await resendCallbackByEmailId(tx, emailId)).toBeNull();
-    expect(await storeProviderCallback(tx, input)).toBe("stored");
-  });
-  await asService(api, "read only", async (tx) => {
-    expect(await resendCallbackByEmailId(tx, emailId)).toEqual({
-      idempotencyKey: `resend:${input.senderKey}`,
-      eventType: "email.received",
-      subjectRef: input.subjectRef,
-      payload: input.payload,
-      receivedAt: expect.any(String),
+describe("[control:CALLBACK-READ] lookup by Resend email ID", () => {
+  const malformed = [
+    { payload: "x", lookup: "x" },
+    { payload: { data: ["x"] }, lookup: "x" },
+    { payload: { data: { email_id: 12345 } }, lookup: "12345" },
+    { payload: { data: { email_id: ["x"] } }, lookup: '["x"]' },
+    { payload: { data: { email_id: { x: 1 } } }, lookup: '{"x": 1}' },
+  ];
+
+  test.each(malformed)("ignores a malformed callback %p", async ({ payload, lookup }) => {
+    await asService(api, "read write", async (tx) => {
+      expect(await storeProviderCallback(tx, { ...delivery(), payload })).toBe("stored");
+      expect(await resendCallbackByEmailId(tx, lookup)).toBeNull();
     });
-    expect(await resendCallbackByEmailId(tx, input.senderKey)).toBeNull();
-    expect(await resendCallbackByEmailId(tx, " ")).toBeNull();
+  });
+
+  test("only Resend matches an email ID, even when senders share a key", async () => {
+    const input = delivery();
+    const emailId = input.payload.data.email_id;
+    await asService(api, "read write", async (tx) => {
+      for (const provider of ["plaid", "saltedge"] satisfies ProviderWebhookSender[]) {
+        const other = delivery(emailId, input.senderKey, provider);
+        expect(await storeProviderCallback(tx, { ...other, subjectRef: null })).toBe("stored");
+      }
+      expect(await resendCallbackByEmailId(tx, emailId)).toBeNull();
+      expect(await storeProviderCallback(tx, input)).toBe("stored");
+    });
+    await asService(api, "read only", async (tx) => {
+      expect(await resendCallbackByEmailId(tx, emailId)).toEqual({
+        idempotencyKey: `resend:${input.senderKey}`,
+        eventType: "email.received",
+        subjectRef: input.subjectRef,
+        payload: input.payload,
+        receivedAt: expect.any(String),
+      });
+      expect(await resendCallbackByEmailId(tx, input.senderKey)).toBeNull();
+      expect(await resendCallbackByEmailId(tx, " ")).toBeNull();
+    });
   });
 });
 

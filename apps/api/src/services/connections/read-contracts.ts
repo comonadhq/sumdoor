@@ -11,7 +11,7 @@ export async function resendCallbackByEmailId(db: Db, emailId: string) {
     .where(
       and(
         eq(providerWebhooks.provider, "resend"),
-        sql`${payload}->'data'->>'email_id' = ${emailId}`,
+        sql`${payload}->'data'->'email_id' = to_jsonb(${emailId}::text)`,
       ),
     )
     .orderBy(asc(receivedAt), asc(idempotencyKey))
