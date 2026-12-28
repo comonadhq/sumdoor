@@ -168,7 +168,7 @@ begin
     -- ADR 0015 D4: at REPEATABLE READ a row lock alone lets an older snapshot claim or remove the same fee.
     -- Advance the fee row version only for new claims, without changing its Ledger values.
     if cardinality(claimed_fees) > 0 then
-      update public.transactions f set flow_type = f.flow_type
+      update public.transactions f set notes = f.notes
       where f.space_id = pair.space_id and f.id = any(claimed_fees) and f.id = any(pair.fee_txn_ids);
     end if;
   end loop;

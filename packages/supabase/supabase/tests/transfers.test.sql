@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 grant usage on schema extensions to sumdoor_api;
 
-select plan(114);
+select plan(116);
 
 create function pg_temp.tx(n integer) returns uuid language sql immutable as $$
   select ('00000000-0000-4000-8141-' || lpad(n::text, 12, '0'))::uuid
@@ -73,6 +73,26 @@ begin
 end;
 $$;
 grant execute on function pg_temp.link(integer, boolean) to authenticated, sumdoor_service, sumdoor_jobs;
+
+select results_eq(
+  $$ select a.attname from pg_trigger g
+     join pg_attribute a on a.attrelid = g.tgrelid and a.attnum = any(g.tgattr)
+     where g.tgrelid = 'public.transactions'::regclass and g.tgname = 'transactions_pair_guard'
+       and a.attname in ('notes', 'flow_type') $$,
+  $$ values ('flow_type'::name) $$, 'the pair guard watches flow_type and leaves notes unwatched');
+
+create temp table fee_writes (target text) on commit drop;
+grant insert on fee_writes to sumdoor_service;
+create function pg_temp.record_fee_write() returns trigger language plpgsql as $$
+begin
+  insert into pg_temp.fee_writes values (tg_argv[0]);
+  return null;
+end;
+$$;
+create trigger fee_flow_write after update of flow_type on public.transactions
+  for each row when (new.id = pg_temp.tx(3)) execute function pg_temp.record_fee_write('flow_type');
+create trigger fee_notes_write after update of notes on public.transactions
+  for each row when (new.id = pg_temp.tx(3)) execute function pg_temp.record_fee_write('notes');
 
 set local role sumdoor_service;
 select throws_ok($$
@@ -288,6 +308,8 @@ select is((select b_id from public.rejected_transfers where a_id = pg_temp.tx(1)
   'service can move the canonical key');
 
 reset role;
+select results_eq('select target from pg_temp.fee_writes', $$ values ('notes') $$,
+  'I2: claiming a fee writes notes once without another flow_type update');
 set constraints all deferred;
 delete from public.spaces where id = (select space_id from fixture where n = 1);
 set constraints all immediate;
