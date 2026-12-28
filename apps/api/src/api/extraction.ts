@@ -3,7 +3,7 @@ import { type ExtractionProvider, fakeProvider } from "@sumdoor/llm";
 import { gatewayProvider } from "@sumdoor/llm/gateway";
 import { z } from "zod";
 
-const extractionEnv = z.object({
+export const extractionEnv = z.object({
   NODE_ENV: z.string().optional(),
   SUMDOOR_MODEL_FAST: z.string().trim().optional(),
   AI_GATEWAY_API_KEY: z.string().trim().optional(),

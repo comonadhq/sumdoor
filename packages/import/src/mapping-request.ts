@@ -13,9 +13,11 @@ const instructions = [
 ].join(" ");
 
 function mask(cell: string, sample: boolean) {
-  const text = cell.replace(/\S+/gu, (token) => (token.includes("@") ? "[email]" : token));
+  const text = cell.replace(/[^\s<>,;:]+/gu, (token) =>
+    /^.+@.+$/u.test(token) ? "[email]" : token,
+  );
   const masked = sample ? text.replace(/\p{Nd}/gu, "0") : text;
-  return Array.from(masked).slice(0, 80).join("");
+  return masked.match(/^.{0,80}/su)?.[0] ?? "";
 }
 
 export function mappingRequest({ header, records }: Pick<CsvFile, "header" | "records">) {
