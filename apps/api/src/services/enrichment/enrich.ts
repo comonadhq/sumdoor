@@ -32,7 +32,7 @@ interface Dependencies {
   cache?: ModelCache;
 }
 
-function resolve(
+export function resolve(
   row: EnrichmentRow,
   spaceId: string,
   country: string | null,
@@ -137,7 +137,7 @@ export async function proposals(
   }));
 }
 
-async function commitPage(
+export async function commitPage(
   db: Db,
   spaceId: string,
   keyParts: readonly [string, ...string[]],

@@ -70,6 +70,13 @@ const LANE_B_ROUTED_TASKS: readonly TaskId[] = ["ledger.import_csv"];
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
 const LANE_C_TASK_DESCRIPTORS = {
+  "merchants.re_resolve": {
+    id: "merchants.re_resolve",
+    payload: TASK_PAYLOADS["merchants.re_resolve"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
   "ledger.enrich": {
     id: "ledger.enrich",
     payload: TASK_PAYLOADS["ledger.enrich"],
@@ -121,6 +128,7 @@ const LANE_C_ROUTED_TASKS: readonly TaskId[] = [
   "ledger.recompute_base_account",
   "ledger.export",
   "ledger.enrich",
+  "merchants.re_resolve",
 ];
 
 export const TASK_DESCRIPTORS = {

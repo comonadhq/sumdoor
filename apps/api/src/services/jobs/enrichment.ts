@@ -43,3 +43,13 @@ export async function runTrigger(payload: EnrichmentRun, ctx: ExplicitJobContext
   if (!spaceId || enrichmentScope(spaceId, source) !== payload.scope) return;
   await enrich(spaceId, source, ctx, { write: writeMerchantPatches });
 }
+
+import { reResolve } from "../enrichment/jobs/re-resolve";
+
+export async function resolveDecision(
+  payload: TaskPayload<"merchants.re_resolve">,
+  ctx: ExplicitJobContext,
+) {
+  if (!enrichmentEnabled()) throw new Error("not_enabled");
+  await reResolve(payload, ctx, writeMerchantPatches);
+}

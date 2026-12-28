@@ -1,6 +1,11 @@
 import type { Database } from "@sumdoor/db";
+import { TASK_PAYLOADS } from "@sumdoor/jobs";
 
-import { CANDIDATE_PROCEDURE, candidateInput } from "../enrichment/read-contracts";
+import {
+  CANDIDATE_PROCEDURE,
+  candidateInput,
+  DECISION_PROCEDURE,
+} from "../enrichment/read-contracts";
 import { EXPORT_PROCEDURE } from "../ledger/export-contract";
 import { RANGE_INPUT, READ_FILE } from "../ledger/import-contract";
 import { createJobDispatcher } from "./dispatch";
@@ -42,6 +47,12 @@ export async function callInline(database: Database, procedure: string, input: u
     case READ_FILE: {
       const { importsRouter } = await import("../../trpc/routers/imports");
       return importsRouter.createCaller(context).readFile(RANGE_INPUT.parse(input));
+    }
+    case DECISION_PROCEDURE: {
+      const { merchantsRouter } = await import("../../trpc/routers/merchants");
+      return merchantsRouter
+        .createCaller(context)
+        .resolutionSource(TASK_PAYLOADS["merchants.re_resolve"].parse(input));
     }
     case CANDIDATE_PROCEDURE: {
       const { merchantsRouter } = await import("../../trpc/routers/merchants");
