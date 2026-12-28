@@ -14,7 +14,7 @@ import { Input } from "@sumdoor/ui/components/input";
 import { useMutation } from "@tanstack/react-query";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { Field, SelectField } from "../../../../components/accounts/field";
 import { encodeFile } from "../../../../components/import/contract";
@@ -32,7 +32,13 @@ function useDecision() {
   const t = useTranslations("ui.governance");
   const [pending, setPending] = useState<Pending | null>(null);
   const [state, setState] = useState<"idle" | "busy" | "failed" | "done">("idle");
+  const busyRef = useRef(false);
+  function clearStatus() {
+    if (!busyRef.current) setState("idle");
+  }
   async function run(send: Confirmable, token?: string) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setState("busy");
     try {
       await send(token);
@@ -52,11 +58,13 @@ function useDecision() {
         setPending(null);
         setState("failed");
       }
+    } finally {
+      busyRef.current = false;
     }
   }
   const busy = state === "busy";
   function cancel() {
-    if (!busy) setPending(null);
+    if (!busyRef.current) setPending(null);
   }
   const dialog = (
     <>
@@ -93,7 +101,7 @@ function useDecision() {
       </Dialog>
     </>
   );
-  return { run, busy, dialog };
+  return { run, busy, dialog, clearStatus };
 }
 
 export function ProposalForm({ proposal }: { proposal: Proposal }) {
@@ -107,15 +115,17 @@ export function ProposalForm({ proposal }: { proposal: Proposal }) {
   const [domain, setDomain] = useState(existingDomain);
   const [pattern, setPattern] = useState(proposal.submitted.descriptor);
   const [aliasKind, setKind] = useState<InputOf["approve"]["aliasKind"]>("normalized");
-  const { run, busy, dialog } = useDecision();
+  const { run, busy, dialog, clearStatus } = useDecision();
   const trpc = useTRPC();
   const approve = useMutation(trpc.merchants.approve.mutationOptions());
   const reject = useMutation(trpc.merchants.reject.mutationOptions());
   return (
     <form
       className="grid min-w-0 gap-4"
+      onChange={clearStatus}
       onSubmit={(e) => {
         e.preventDefault();
+        if (busy || !canonicalName.trim() || !pattern.trim()) return;
         void run((confirmToken) => {
           const input = {
             submissionId,
@@ -153,7 +163,10 @@ export function ProposalForm({ proposal }: { proposal: Proposal }) {
         id={id + "-kind"}
         label={t("kind")}
         value={aliasKind}
-        onChange={setKind}
+        onChange={(value) => {
+          clearStatus();
+          setKind(value);
+        }}
         items={[
           { value: "normalized", label: t("kinds.normalized") },
           { value: "exact", label: t("kinds.exact") },
@@ -199,8 +212,11 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
   const formats = useTranslations("ui.merchants");
   const id = useId();
   const { id: merchantId, takedown: lifted } = merchant;
-  const [canonicalName, setName] = useState(merchant.canonicalName);
-  const [domain, setDomain] = useState(merchant.domain ?? "");
+  const [nameDraft, setName] = useState<string>();
+  const [domainDraft, setDomain] = useState<string>();
+  const canonicalName = nameDraft ?? merchant.canonicalName;
+  const domain = domainDraft ?? merchant.domain ?? "";
+  const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
   const [permission, setPermission] = useState<NonNullable<InputOf["update"]["permission"]> | null>(
     null,
@@ -208,22 +224,34 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
   const [sourceUrl, setSource] = useState("");
   const [termsUrl, setTerms] = useState("");
   const [reason, setReason] = useState<InputOf["retire"]["reason"] | null>(null);
-  const { run, busy, dialog } = useDecision();
+  const { run, busy, dialog, clearStatus } = useDecision();
   const trpc = useTRPC();
   const update = useMutation(trpc.merchants.update.mutationOptions());
   const retire = useMutation(trpc.merchants.retire.mutationOptions());
   const remove = useMutation(trpc.merchants.takedown.mutationOptions());
   const renamed = canonicalName.trim() !== merchant.canonicalName;
   const domainChanged = domain.trim() !== (merchant.domain ?? "");
-  const changed = renamed || domainChanged;
+  const changed =
+    canonicalName.trim().length > 0 && (renamed || domainChanged || (!!file && !lifted));
+  const canUpdate = changed && (!file || (!!permission && !lifted)) && !busy;
+  function resetLogo() {
+    if (fileInput.current) fileInput.current.value = "";
+    setFile(undefined);
+    setPermission(null);
+    setSource("");
+    setTerms("");
+  }
   return (
     <div className="grid gap-5 border-t border-border bg-background p-4 md:grid-cols-2 md:gap-10 md:p-6">
       <form
         className="grid min-w-0 gap-4"
+        onChange={clearStatus}
         onSubmit={(e) => {
           e.preventDefault();
-          const bytes = file ? encodeFile(file) : undefined;
+          if (!canUpdate) return;
+          let bytes: Promise<string> | undefined;
           void run(async (confirmToken) => {
+            if (file) bytes ??= encodeFile(file);
             const input = {
               merchantId,
               ...(renamed ? { canonicalName } : {}),
@@ -233,7 +261,10 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
                 : {}),
               confirmToken,
             };
-            return update.mutateAsync(input);
+            await update.mutateAsync(input);
+            setName(undefined);
+            setDomain(undefined);
+            resetLogo();
           });
         }}
       >
@@ -256,6 +287,7 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
         {!lifted ? (
           <Field id={id + "-logo"} label={t("logo")} hint={formats("formats")}>
             <Input
+              ref={fileInput}
               type="file"
               id={id + "-logo"}
               accept="image/png,image/jpeg,image/webp"
@@ -269,7 +301,10 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
               id={id + "-rights"}
               label={t("rights")}
               value={permission}
-              onChange={setPermission}
+              onChange={(value) => {
+                clearStatus();
+                setPermission(value);
+              }}
               items={[
                 { value: "brand_kit", label: t("brandKit") },
                 { value: "written_permission", label: t("written") },
@@ -295,11 +330,7 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
             </Field>
           </>
         ) : null}
-        <Button
-          type="submit"
-          className="justify-self-start"
-          disabled={busy || (!changed && !file) || (!!file && !permission)}
-        >
+        <Button type="submit" className="justify-self-start" disabled={!canUpdate}>
           {t("actions.update")}
         </Button>
       </form>
@@ -308,9 +339,10 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
           variant="outline"
           disabled={busy}
           onClick={() =>
-            run((confirmToken) => {
+            run(async (confirmToken) => {
               const input = { merchantId, lifted, confirmToken };
-              return remove.mutateAsync(input);
+              await remove.mutateAsync(input);
+              resetLogo();
             })
           }
         >
@@ -320,7 +352,10 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
           id={id + "-reason"}
           label={t("reason")}
           value={reason}
-          onChange={setReason}
+          onChange={(value) => {
+            clearStatus();
+            setReason(value);
+          }}
           items={[
             { value: "invalid", label: t("invalid") },
             { value: "erasure", label: t("erasure") },

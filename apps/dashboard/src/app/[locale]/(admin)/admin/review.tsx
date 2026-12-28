@@ -73,9 +73,7 @@ function Directory({ rows }: { rows: Queue["directory"] }) {
                 </Button>
               ) : null}
             </div>
-            {open && m.status === "approved" ? (
-              <MerchantForm key={m.id + String(m.takedown) + m.canonicalName} merchant={m} />
-            ) : null}
+            {open && m.status === "approved" ? <MerchantForm key={m.id} merchant={m} /> : null}
           </li>
         );
       })}
