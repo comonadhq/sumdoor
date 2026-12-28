@@ -58,6 +58,17 @@ export const TRANSACTIONS_SHORTCUTS = [
   },
 ] as const satisfies readonly TransactionShortcut[];
 
+export const TRANSACTION_HELP_SHORTCUTS = [
+  {
+    id: "command",
+    key: "⌘K",
+    keyLabelKey: "ledger.transactions.shortcuts.commandKey",
+    descriptionKey: "ledger.transactions.shortcuts.command",
+  },
+  ...TRANSACTIONS_SHORTCUTS,
+  CLOSE,
+] as const satisfies readonly TransactionShortcut[];
+
 export type PeriodBounds = {
   readonly from: string;
   readonly to: string;

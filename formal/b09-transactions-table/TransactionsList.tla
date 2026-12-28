@@ -37,12 +37,22 @@ VARIABLES
   override,
   manual,
   file,
-  stored
+  stored,
+  holder,
+  receipt,
+  commits,
+  drift,
+  staleCommit,
+  emitted,
+  accountsRead,
+  accountHit
 
 listVars == <<starts, filter, hasRows, rowAmount, rowRate, answer, surface, edits, locks>>
 
 detailVars == <<activity, parts, flows, stale, override, manual, file, stored>>
-vars == <<listVars, detailVars>>
+undoVars == <<holder, receipt, commits, drift, staleCommit, emitted>>
+searchVars == <<accountsRead, accountHit>>
+vars == <<listVars, detailVars, undoVars, searchVars>>
 
 Drafts == {<<>>, <<-3>>, <<0, -3>>, <<-1, -1>>, <<-1, -2>>, <<1, -4>>}
 Balanced(lines) ==
@@ -91,6 +101,14 @@ SurfaceOf ==
   ELSE "table"
 
 Init ==
+  /\ holder = 0
+  /\ receipt = FALSE
+  /\ commits = 0
+  /\ drift = FALSE
+  /\ staleCommit = FALSE
+  /\ emitted = FALSE
+  /\ accountsRead = FALSE
+  /\ accountHit = FALSE
   /\ activity = "list"
   /\ parts = <<>>
   /\ flows = <<>>
@@ -206,7 +224,7 @@ Detach(confirmed) ==
   /\ file' = IF confirmed THEN "removed" ELSE "attached"
   /\ UNCHANGED <<listVars, activity, parts, flows, stale, override, manual>>
 
-Next ==
+LedgerStep ==
   \/ /\ activity = "list"
      /\ ListStep
      /\ UNCHANGED detailVars
@@ -221,10 +239,63 @@ Next ==
         \/ \E inserted \in BOOLEAN : Attach(inserted)
         \/ \E confirmed \in BOOLEAN : Detach(confirmed)
 
+Reserve(writer) ==
+  /\ holder = 0
+  /\ ~receipt
+  /\ holder' = writer
+  /\ UNCHANGED <<receipt, commits, drift, staleCommit, emitted>>
+
+CommitInverse(writer) ==
+  /\ holder = writer
+  /\ ~drift
+  /\ holder' = 0
+  /\ commits' = commits + 1
+  /\ receipt' = TRUE
+  /\ staleCommit' = drift
+  /\ UNCHANGED <<drift, emitted>>
+
+RollbackOrRestart ==
+  /\ holder' = 0
+  /\ UNCHANGED <<receipt, commits, drift, staleCommit, emitted>>
+
+ChangeTarget ==
+  /\ drift' = TRUE
+  /\ UNCHANGED <<holder, receipt, commits, staleCommit, emitted>>
+
+EmitAudit ==
+  /\ receipt
+  /\ emitted' = TRUE
+  /\ UNCHANGED <<holder, receipt, commits, drift, staleCommit>>
+
+Search(allowed, matched) ==
+  /\ accountsRead' = allowed
+  /\ accountHit' = (allowed /\ matched)
+
+Next ==
+  \/ /\ LedgerStep
+     /\ UNCHANGED <<undoVars, searchVars>>
+  \/ /\ Init
+     /\ activity' = "undo"
+     /\ UNCHANGED <<listVars, parts, flows, stale, override, manual, file, stored, undoVars, searchVars>>
+  \/ /\ activity = "undo"
+     /\ UNCHANGED <<listVars, detailVars>>
+     /\ \/ /\ UNCHANGED searchVars
+           /\ \/ \E writer \in 1..2 : Reserve(writer) \/ CommitInverse(writer)
+              \/ RollbackOrRestart
+              \/ ChangeTarget
+              \/ EmitAudit
+        \/ /\ UNCHANGED undoVars
+           /\ \E allowed, matched \in BOOLEAN : Search(allowed, matched)
+
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
-  /\ activity \in {"list", "create", "detail", "saved"}
+  /\ activity \in {"list", "create", "detail", "saved", "undo"}
+  /\ holder \in 0..2
+  /\ commits \in 0..2
+  /\ receipt \in BOOLEAN /\ drift \in BOOLEAN
+  /\ staleCommit \in BOOLEAN /\ emitted \in BOOLEAN
+  /\ accountsRead \in BOOLEAN /\ accountHit \in BOOLEAN
   /\ parts \in Drafts
   /\ flows \in [DOMAIN parts -> {"income", "expense", "override"}]
   /\ stale \in BOOLEAN /\ manual \in BOOLEAN /\ override \in BOOLEAN
@@ -278,5 +349,17 @@ ManualCreateOnly ==
 
 VaultMatchesRow ==
   stored = (file = "attached")
+
+UndoAtMostOnce ==
+  commits <= 1 /\ (receipt = (commits = 1))
+
+NoStaleUndo ==
+  ~staleCommit
+
+AuditRequiresReceipt ==
+  emitted => receipt
+
+AccountScope ==
+  accountHit => accountsRead
 
 ====

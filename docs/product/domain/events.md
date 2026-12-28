@@ -191,7 +191,7 @@ Columns: **Event** · **Producer** (context · command or job · block) · **Pay
 
 | Event | Producer | Payload | Consumers | Activity | Key |
 |---|---|---|---|---|---|
-| `activity.undone` | Notifications & Audit · `activities.undo` door (confirm token) · B09 | `activityId`, `type`, `undo` | the producing context's undo handler (Ledger, Enrichment, Inbox, Budgets, Credit, Investments, Trips) reverts and emits its own audit row | `activity_undone` (audit; never undoable) | `activityId` |
+| `activity.undone` | Notifications & Audit · `activities.undo` door (confirm token) · B09 | `activityId`, `type` | None. The producing context runs the inverse before commit. Its events follow commit alongside this event. | `activity_undone` (audit · 4, never undoable) | `activityId` |
 | `notification.settings_changed` | Notifications & Audit · `notifications.settingsUpdate` door (B16/S11) and `/email/unsubscribe` (B16/S10) · B16 | `type`, `channel`, `enabled` | Notifications → the dispatcher re-reads the cell; audit | `notification_settings_changed` (audit) | `type` + `channel` + `correlationId` |
 | `notification.delivery_stopped` | Notifications & Audit · `/webhook/resend-events` · B29 | `reason` | Notifications → owner (in-app) | `notification_delivery_stopped` (notify · 2; owner) | `spaceId` + `reason` + `day` |
 

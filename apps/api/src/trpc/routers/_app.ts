@@ -3,6 +3,7 @@ import { mcpDescriptors } from "../../api/translate";
 import type { DeveloperToolDescriptor } from "../../services/access/api-keys";
 import { router } from "../init";
 import { accountsRouter } from "./accounts";
+import { activitiesRouter } from "./activities";
 import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
 import { exportRouter } from "./export";
@@ -11,6 +12,7 @@ import { jobRouter } from "./job";
 import { onboardingRouter } from "./onboarding";
 import { profileRouter } from "./profile";
 import { reportsRouter } from "./reports";
+import { searchRouter } from "./search";
 import { tagsRouter } from "./tags";
 import { transactionsRouter } from "./transactions";
 import { walletsRouter } from "./wallets";
@@ -38,6 +40,8 @@ export const appRouter = router({
   fx: fxRouter,
   transactions: transactionsRouter,
   tags: tagsRouter,
+  search: searchRouter,
+  activities: activitiesRouter,
   export: exportRouter,
   job: jobRouter,
   /* lane: C */

@@ -16,6 +16,7 @@ const DATABASE_BACKED = [
   "__tests__/invariants/I7_balance_roll_forward.test.ts",
   "src/client.test.ts",
   "src/queries/accounts.test.ts",
+  "src/queries/activity-undo.test.ts",
   "src/queries/attachments.test.ts",
   "src/queries/balances.test.ts",
   "src/queries/base_currency_runs.test.ts",

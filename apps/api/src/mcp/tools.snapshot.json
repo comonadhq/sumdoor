@@ -1482,6 +1482,66 @@
     "operationId": "tags.list"
   },
   {
+    "name": "search_global",
+    "title": "Search Transactions and Accounts",
+    "description": "Find recent matching Transactions and, with accounts.read, Accounts by Account or Wallet name. Returns up to 5 hits per kind by default, at most 20. Use transactions_search for filters or pagination. Amounts use integer amountMinor and currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "limit": {
+          "default": 5,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "required": ["query"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.read",
+    "operationId": "search.global"
+  },
+  {
+    "name": "activities_undo",
+    "title": "Undo an Activity",
+    "description": "Reverse a supported Activity once. Requires the original write scope. Review the effect sentence and repeat with the confirmToken to apply the inverse. A stale or previously undone change returns a conflict. Returns the original Activity id and type.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "confirmToken": {
+          "type": "string",
+          "description": "Signed confirmation token returned by a prior call to this tool."
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    },
+    "confirm": true,
+    "scope": "notifications.write",
+    "operationId": "activities.undo"
+  },
+  {
     "name": "export_transactions",
     "title": "Export Transactions",
     "description": "Start a CSV and JSON export with Attachments. Pass either 1 to 200 Transaction ids or a filter for up to 50,000 rows. Use filter.query to search or an empty filter for all rows. Amounts include integer minor units, decimal strings and currency. Read job_status with kind export and the returned jobId to download the zip.",

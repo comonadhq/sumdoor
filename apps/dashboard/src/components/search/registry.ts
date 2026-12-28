@@ -44,6 +44,24 @@ export type SearchRegistration = ResultSourceRegistration | CommandPageRegistrat
 export const SEARCH_REGISTRY: readonly SearchRegistration[] = [
   /* lane: spine */
   /* lane: A */
+  ...((): SearchRegistration[] => {
+    const { lazy }: typeof import("react") = require("react");
+    return [
+      {
+        kind: "results",
+        id: "global",
+        block: "B09",
+        component: lazy(() => import("../transactions/global-results")),
+      },
+      {
+        kind: "page",
+        id: "shortcuts",
+        block: "B09",
+        labelKey: "ledger.transactions.shortcuts.footerAria",
+        component: lazy(() => import("../transactions/shortcuts-help")),
+      },
+    ];
+  })(),
   /* lane: B */
   /* lane: C */
 ];

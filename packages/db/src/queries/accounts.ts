@@ -1,4 +1,4 @@
-import { asc, eq, isNotNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, isNotNull, or, type SQL, sql } from "drizzle-orm";
 
 import {
   accountBalancesDaily,
@@ -17,7 +17,7 @@ import {
 } from "../vocabularies";
 import type { Db } from "./db";
 import type { DomainEvent, JsonObject, JsonValue } from "./events";
-import { visibleTransactionsWhere } from "./transactions";
+import { normalizeSearchQuery, visibleTransactionsWhere } from "./transactions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -208,7 +208,32 @@ export async function listAccounts(db: Db, spaceId: string): Promise<readonly Ac
     .select()
     .from(accounts)
     .where(eq(accounts.spaceId, validSpaceId))
-    .orderBy(sql`lower(${accounts.name}) asc`, asc(accounts.id));
+    .orderBy(...accountOrder());
+}
+
+const accountOrder = () => [sql`lower(${accounts.name}) asc`, asc(accounts.id)];
+
+export async function searchAccounts(db: Db, spaceId: string, query: string, limit: number) {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const needle = sql`btrim(lower(util.immutable_unaccent(${normalizeSearchQuery(query)})))`;
+  const contains = (name: typeof accounts.name | typeof wallets.name) =>
+    sql`strpos(lower(util.immutable_unaccent(${name})), ${needle}) > 0`;
+  return db
+    .select(getTableColumns(accounts))
+    .from(accounts)
+    .leftJoin(
+      wallets,
+      and(eq(wallets.spaceId, accounts.spaceId), eq(wallets.id, accounts.walletId)),
+    )
+    .where(
+      and(
+        eq(accounts.spaceId, validSpaceId),
+        sql`length(${needle}) > 0`,
+        or(contains(accounts.name), contains(wallets.name)),
+      ),
+    )
+    .orderBy(...accountOrder())
+    .limit(limit);
 }
 
 /** Reads one Account of a Space by id, preserving stored balance sign and null amounts (I7). */

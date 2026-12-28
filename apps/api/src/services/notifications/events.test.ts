@@ -47,6 +47,7 @@ beforeAll(async () => {
   registerActivityEvents(FIXTURE_ACTIVITY_TYPES, [
     {
       event: "s3_fixture.audited",
+      handler: { requiredScope: "transactions.write", prepare: () => null },
       activities: [{ type: "s3_fixture_audit", band: "audit", priority: 4 }],
     },
     {

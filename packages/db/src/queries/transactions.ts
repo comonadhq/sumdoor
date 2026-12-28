@@ -681,6 +681,10 @@ async function runSearchPage(
   return { items, nextCursor };
 }
 
+export function normalizeSearchQuery(query: string) {
+  return query.replaceAll("\0", " ").trim();
+}
+
 /** Searches visible Transactions of one Space: `private.search_transaction_ids()` matches by full text, then by trigram on `raw_description`, and the caller's own role reads the rows (ADR 0009 D4). */
 export async function searchTransactions(
   db: Db,
@@ -704,7 +708,7 @@ export async function searchTransactions(
   const cursor = options.cursor === undefined ? undefined : decodeSearchCursor(options.cursor);
   const filterConditions = buildFilterConditions(validSpaceId, options.filters);
 
-  const sanitizedQuery = options.query.replaceAll("\0", " ").trim();
+  const sanitizedQuery = normalizeSearchQuery(options.query);
   if (!LETTER_OR_DIGIT_PATTERN.test(sanitizedQuery)) {
     return cursor === undefined
       ? { items: [], nextCursor: null, matchMode: null }
@@ -2128,4 +2132,71 @@ export async function removeTransactions(
       events: updated.events,
     };
   });
+}
+
+type RestoreValues = Partial<
+  Pick<
+    TransactionRow,
+    | "categoryId"
+    | "flowType"
+    | "flowTypeOverride"
+    | "notes"
+    | "status"
+    | "removedAt"
+    | "splitsStale"
+  >
+> &
+  Pick<TransactionRow, "lockedFields">;
+
+function restorePredicate(spaceId: string, id: string, expected: RestoreValues) {
+  const checks: [SQL, ...SQL[]] = [
+    eq(transactions.spaceId, spaceId),
+    eq(transactions.id, id),
+    isNull(transactions.mergedIntoId),
+    isNull(transactions.supersededById),
+    eq(transactions.lockedFields, expected.lockedFields),
+  ];
+  if (expected.removedAt === undefined) checks.push(isNull(transactions.removedAt));
+  for (const key of [
+    "notes",
+    "categoryId",
+    "flowType",
+    "flowTypeOverride",
+    "status",
+    "removedAt",
+    "splitsStale",
+  ] as const) {
+    const value = expected[key];
+    if (value !== undefined) checks.push(sql`${transactions[key]} is not distinct from ${value}`);
+  }
+  return combineAnd(checks);
+}
+
+export async function lockTransactionForRestore(
+  db: Db,
+  spaceId: string,
+  id: string,
+  expected: RestoreValues,
+) {
+  const [row] = await db
+    .select()
+    .from(transactions)
+    .where(restorePredicate(spaceId, id, expected))
+    .for("update");
+  return row;
+}
+
+export async function restoreTransaction(
+  db: Db,
+  spaceId: string,
+  id: string,
+  expected: RestoreValues,
+  before: RestoreValues,
+) {
+  const [row] = await db
+    .update(transactions)
+    .set(before)
+    .where(restorePredicate(spaceId, id, expected))
+    .returning();
+  return row;
 }

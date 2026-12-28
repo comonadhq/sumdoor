@@ -37,6 +37,8 @@ export const SCOPES = [
   "webhooks.read",
   "webhooks.write",
   "merchants.admin",
+  "notifications.read",
+  "notifications.write",
 ] as const;
 
 export type Scope = (typeof SCOPES)[number];
@@ -87,6 +89,8 @@ const ALIAS_MEMBERSHIP = {
   "webhooks.read": READ_AND_ALL,
   "webhooks.write": ALL_ONLY,
   "merchants.admin": NEITHER,
+  "notifications.read": READ_AND_ALL,
+  "notifications.write": ALL_ONLY,
 } as const satisfies Record<Scope, Record<ScopeAlias, boolean>>;
 
 export const NON_GRANTABLE_ADMIN_SCOPES: ReadonlySet<string> = new Set([

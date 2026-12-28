@@ -131,7 +131,7 @@ beforeEach(async () => {
   );
   const key = await caller.developer.apiKeys.create({
     name: "Attachment test",
-    scopes: ["transactions.read", "transactions.write"],
+    scopes: ["transactions.read", "transactions.write", "notifications.write"],
   });
   bearer = key.secret;
   revoke = () => caller.developer.apiKeys.revoke({ id: key.key.id });
@@ -415,3 +415,48 @@ test("[control:B09-S5-CLEANUP] upload cleanup failure preserves the committed At
     );
   }
 }, 30000);
+
+test("[control:B09-S6-VAULT] undo of attach keeps the file until confirmed, rolls back on 503 and removes the object before its row", async () => {
+  const initial = await readAll();
+  const result = ATTACHMENT_RESULT.parse(dataOf(await attach(await upload(png))));
+  const path = `${spaceId}/attachments/${result.attachmentId}.png`;
+  const source = (await audit()).at(-1);
+  if (!source) throw new Error("no source Activity");
+  const call = {
+    procedure: "activities.undo",
+    bearer,
+    input: { id: source.id },
+    requestId: requestId(),
+  };
+  const ask = await doors.call("rest", call);
+  if (ask.ok || !ask.confirmToken) throw new Error("missing token");
+  const replay = { ...call, confirmToken: ask.confirmToken };
+  try {
+    delete process.env.SUPABASE_SECRET_KEY;
+    for (const request of [call, replay])
+      expect(await doors.call("rest", request)).toMatchObject({
+        status: 503,
+        refusal: { code: "SERVICE_UNAVAILABLE" },
+      });
+  } finally {
+    process.env.SUPABASE_SECRET_KEY = stack.SUPABASE_SECRET_KEY;
+  }
+  expect(await exists(path)).toBe(true);
+  const original = queries.deleteAttachment;
+  let present = true;
+  const removal = spyOn(queries, "deleteAttachment").mockImplementation(async (...args) => {
+    present = await exists(path);
+    return original(...args);
+  });
+  try {
+    expect(dataOf(await doors.call("rest", replay))).toEqual({
+      id: source.id,
+      type: "transaction_updated",
+    });
+  } finally {
+    removal.mockRestore();
+  }
+  expect(present).toBe(false);
+  expect(await readAll()).toEqual(initial);
+  expect(await exists(path)).toBe(false);
+});
