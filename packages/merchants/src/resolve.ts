@@ -165,8 +165,9 @@ function matches(
       const key = matchingKey(pattern);
       return (
         key !== "" &&
-        names.some((name) =>
-          kind === "prefix" ? name.normalized.startsWith(key) : name.normalized === key,
+        names.some(
+          (name) =>
+            name.normalized === key || (kind === "prefix" && name.normalized.startsWith(`${key} `)),
         )
       );
     }

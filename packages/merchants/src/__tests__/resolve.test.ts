@@ -238,3 +238,18 @@ test("[control:B18-SPACE-ID] two blank Space IDs cannot establish ownership", ()
     expect(resolveMerchant({ ...input, spaceId }, candidates).matchedAliasId).toBe(alias.id);
   }
 });
+
+for (const [pattern, rawDescriptor, resolved] of [
+  ["Blue", "BLUEBIRD CAFE", false],
+  ["Bar", "BARCLAYS", false],
+  ["Blue", "Blue", true],
+  ["Blue", "Blue Tit", true],
+  ["Blue", "BLUE-TIT", true],
+] as const) {
+  test(`[control:B18-PREFIX] compare whole words for ${pattern} in ${rawDescriptor}`, () => {
+    const aliases: MerchantAlias[] = [{ ...alias, kind: "prefix", pattern }];
+    expect(resolveMerchant({ ...input, rawDescriptor }, { ...pool, aliases }).resolved).toBe(
+      resolved,
+    );
+  });
+}
