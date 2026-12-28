@@ -123,10 +123,10 @@ export const enGB = {
   onboarding,
   export: exportMessages,
   fx,
-  imports,
   shell,
   settings,
   categories,
+  imports,
   ledger,
 } as const;
 
@@ -153,6 +153,7 @@ export const CLIENT_NAMESPACES = [
   "shell",
   "settings",
   "categories",
+  "imports",
   "ledger",
 ] as const satisfies readonly Namespace[];
 export type ClientNamespace = (typeof CLIENT_NAMESPACES)[number];
@@ -168,6 +169,7 @@ export function selectClientMessages(messages: Messages): Pick<Messages, ClientN
     shell: messages.shell,
     settings: messages.settings,
     categories: messages.categories,
+    imports: messages.imports,
     ledger: messages.ledger,
   };
 }

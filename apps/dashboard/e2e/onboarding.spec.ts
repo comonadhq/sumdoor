@@ -317,7 +317,9 @@ test.describe(
             { exact: true },
           ),
         ).toBeVisible();
-        await expect(page.getByRole("button", { name: "Import a CSV" })).toBeDisabled();
+        const csv = page.getByRole("link", { name: "Import a CSV" });
+        await expect(csv).toBeEnabled();
+        await expect(csv).toHaveAttribute("href", "/import?next=%2Fonboarding%3Fstep%3Dfirst_data");
         await checkSurface(page, "onboarding--state-first_data");
         await page.getByRole("button", { name: "Add an account by hand" }).click();
         const sheet = page.getByRole("dialog", { name: "Add an account by hand" });
@@ -451,7 +453,7 @@ test.describe(
       await checkSurface(page, "transactions--state-none_yet");
       expect(reads).toHaveLength(2);
       await empty.getByText("Import a CSV", { exact: true }).click();
-      await expect(page.getByRole("dialog", { name: "Add data" })).toBeVisible();
+      await expect(page).toHaveURL("/import?next=%2Ftransactions");
     });
   },
 );
