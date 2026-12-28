@@ -17,7 +17,8 @@
     {
       "criterion": "P10-SPLIT",
       "controls": [
-        "P10-SPLIT"
+        "P10-SPLIT",
+        "P10-INVALID-SPLIT"
       ]
     },
     {

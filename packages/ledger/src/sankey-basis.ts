@@ -115,6 +115,17 @@ export function splitAmounts(row: SankeyRow, value: number): SplitAmount[] | nul
   return parts.map((part, index) => ({ part, value: amounts[index] ?? 0 }));
 }
 
+export function refundableAmounts(purchase: SankeyRow, baseCurrency: string) {
+  const value =
+    purchase.snapshot.baseCurrency === baseCurrency ? -purchase.snapshot.baseAmountMinor : null;
+  const parts = value === null ? null : splitAmounts(purchase, value);
+  return {
+    value,
+    remaining: parts ?? (value === null ? null : [{ part: purchase, value }]),
+    splitUnavailable: !!purchase.splits?.length && !parts,
+  };
+}
+
 export function refundValues(purchase: SankeyRow, base: SankeyQuery["baseCurrency"]) {
   let credited = 0n;
   let creditedBase = 0;
@@ -262,12 +273,8 @@ function creditSplits(
 
 function cardBalance(row: SankeyRow, baseCurrency: SankeyQuery["baseCurrency"]) {
   const total = -row.amountMinor;
-  const base =
-    row.snapshot.baseCurrency === baseCurrency.code ? -row.snapshot.baseAmountMinor : null;
-  const targets = base === null ? null : splitAmounts(row, base);
-  const splits: SplitBalance[] = (
-    targets ?? (base === null ? [] : [{ part: row, value: base }])
-  ).map(({ part, value }) => ({
+  const { value: base, remaining, splitUnavailable } = refundableAmounts(row, baseCurrency.code);
+  const splits: SplitBalance[] = (remaining ?? []).map(({ part, value }) => ({
     part,
     unpaid: value,
     paid: 0,
@@ -291,7 +298,7 @@ function cardBalance(row: SankeyRow, baseCurrency: SankeyQuery["baseCurrency"]) 
     unpaidBase -= step;
     paidBase += step;
     const parts = paySplits(splits, step, credited ? null : paidBase);
-    return { value: -step, parts: targets ? parts : null };
+    return { value: -step, parts: splitUnavailable ? null : parts };
   }
 
   function credit(source: SankeyRow, sameCard: boolean) {
@@ -308,10 +315,10 @@ function cardBalance(row: SankeyRow, baseCurrency: SankeyQuery["baseCurrency"]) 
     unpaidBase -= absorbed;
     const cash = refund.value - absorbed;
     const settled = creditSplits(splits, absorbed, cash, refund.fxDelta);
-    if (!targets) settled.parts = null;
+    if (splitUnavailable) settled.parts = null;
     return settled;
   }
-  return { unpaid, pay, credit };
+  return { unpaid, pay, credit, splitUnavailable };
 }
 
 export function cashShares(
@@ -357,6 +364,7 @@ export function cashShares(
     return left < right ? -1 : left > right ? 1 : 0;
   });
   const gaps = new Set<string>();
+  const unavailableSplits = new Set<string>();
   const lastGapByCard = new Map<string, string>();
   const tainted = new Set<string>();
   function isTainted(purchase: SankeyRow) {
@@ -392,8 +400,10 @@ export function cashShares(
       const sameCard = onCard && purchase.accountId === credit.accountId;
       if (sameCard && purchase.currency !== credit.currency)
         throw new RangeError("invalid credited purchase");
-      const settled = balanceFor(purchase).credit(credit, sameCard);
+      const balance = balanceFor(purchase);
+      const settled = balance.credit(credit, sameCard);
       if (event.date < query.period.from) continue;
+      if (balance.splitUnavailable) unavailableSplits.add(purchase.id);
       if (onCard && (!sameCard || isTainted(purchase))) {
         gaps.add(credit.id);
         continue;
@@ -439,5 +449,5 @@ export function cashShares(
       else shares.push({ row, paymentId: out.id, countedId: row.id, settled });
     }
   }
-  return { gaps, shares, missingRates, refundFxDelta };
+  return { gaps, shares, missingRates, refundFxDelta, unavailableSplits };
 }

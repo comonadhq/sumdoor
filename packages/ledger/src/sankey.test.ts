@@ -1163,6 +1163,60 @@ describe("H5-I1 mixed refunds on a card purchase", () => {
   );
 });
 
+describe("H5-M1 [control:P10-INVALID-SPLIT] refunds with an invalid Split", () => {
+  const purchase = row("p1", -100, {
+    ...card,
+    splits: [{ id: "bad", amountMinor: -50, categoryId: "bill", flowType: "essential_regular" }],
+  });
+  const match = { ...card, kind: "refund", purchaseId: purchase.id } as const;
+  const first = row("first", 75, { ...match, effectiveDate: february.from });
+  const second = row("second", 75, { ...match, effectiveDate: february.to });
+
+  test("the parent amount protects unrelated spend on both bases", () => {
+    const rows = [purchase, row("p2", -100, card), first, second, ...cardPayment(200)];
+    for (const basis of ["cash", "accrual"] as const) {
+      const report = projectSankeyReport(
+        query(rows, {
+          basis,
+          period: { from: january.from, to: february.to },
+          transfers: [payment],
+          statements: [{ paymentId: "payment", purchaseIds: ["p1", "p2"] }],
+        }),
+      );
+      expect(report.coverage).toMatchObject({
+        status: "partial",
+        reasons: ["split_unavailable"],
+        unavailableSplitIds: [purchase.id],
+      });
+      expect(report.summary).toMatchObject({ spendMinor: 100, refundsMinor: 50 });
+      checkGraph(report);
+    }
+  });
+
+  test("a prior refund leaves only 25 of the parent for February", () => {
+    const rows = [
+      purchase,
+      { ...first, effectiveDate: january.to },
+      second,
+      row("p2", -100, { effectiveDate: february.from }),
+    ];
+    const report = projectSankeyReport(query(rows, { period: february }));
+    expect(report.coverage.unavailableSplitIds).toEqual([purchase.id]);
+    expect(report.summary).toMatchObject({ spendMinor: 75, refundsMinor: 50 });
+    checkGraph(report);
+  });
+
+  test("an absorbed credit flags the invalid Split only in its own period on cash", () => {
+    const input = query([purchase, first], { basis: "cash" });
+    expect(projectSankeyReport(input).coverage.reasons).toEqual([]);
+    const report = projectSankeyReport({ ...input, period: february });
+    expect(report.coverage.reasons).toEqual(["split_unavailable"]);
+    expect(report.coverage.unavailableSplitIds).toEqual([purchase.id]);
+    expect(report.summary).toMatchObject({ spendMinor: 0, refundsMinor: 0 });
+    checkGraph(report);
+  });
+});
+
 describe("P2-D stored Flow types for fees and loan interest", () => {
   const loan = { accountKind: "loan", accountId: "loan" };
   const interest = { ...loan, kind: "loan_interest", flowType: "fees_interest" } as const;

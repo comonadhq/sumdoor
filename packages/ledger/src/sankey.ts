@@ -7,6 +7,7 @@ import {
   isCardSpend,
   isRefund,
   pairedRows,
+  refundableAmounts,
   refundSplits,
   refundValues,
   splitAmounts,
@@ -128,12 +129,6 @@ function canonicalRows(query: SankeyQuery) {
     if (purchase && purchase.amountMinor >= 0) throw new RangeError("invalid refund purchase");
   }
   return rows;
-}
-
-function refundableAmounts(purchase: SankeyRow, baseCurrency: string) {
-  if (purchase.snapshot.baseCurrency !== baseCurrency) return null;
-  const value = -purchase.snapshot.baseAmountMinor;
-  return purchase.splits?.length ? splitAmounts(purchase, value) : [{ part: purchase, value }];
 }
 
 function dimension(id: string | null) {
@@ -301,7 +296,8 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
   }
   for (const [purchase, credits] of refunds) {
     if (!credits.some((row) => inPeriod(row.effectiveDate))) continue;
-    const remaining = refundableAmounts(purchase, baseCurrency.code);
+    const { remaining, splitUnavailable } = refundableAmounts(purchase, baseCurrency.code);
+    if (splitUnavailable) unavailable.add(purchase.id);
     const refundValue = refundValues(purchase, baseCurrency);
     credits.sort((a, b) => {
       const left = a.effectiveDate + a.id;
@@ -333,6 +329,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
   }
   if (basis === "cash") {
     const cash = cashShares(query, rows, legs, pairs, cardCredits);
+    for (const id of cash.unavailableSplits) unavailable.add(id);
     refundFxDelta += cash.refundFxDelta;
     for (const row of cash.missingRates) missing(row);
     for (const id of cash.gaps) statementGap(id);

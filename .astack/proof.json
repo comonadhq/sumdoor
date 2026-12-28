@@ -75,7 +75,7 @@
     },
     {
       "path": "packages/ledger/src/sankey.ts",
-      "obligation": "P10-NET",
+      "obligation": "P10-REFUND",
       "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
@@ -252,7 +252,8 @@
     ],
     "omitted": [
       "Bun tests supply dates, multiple bands and classes, cash links, snapshots, coverage, amounts and row IDs.",
-      "Bun tests check cumulative refund values, paid and unpaid shares and Statement gaps across periods."
+      "Bun tests check cumulative refund values, paid and unpaid shares and Statement gaps across periods.",
+      "Tests cover the shared refund amount across Accounts, FX rounding, Split balances and the parent amount when Splits are invalid."
     ]
   },
   "model": {
