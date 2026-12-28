@@ -25,10 +25,19 @@ const SIGNED_SECONDS = 3600;
 
 type Attachment = TransactionDetail["attachments"][number];
 
-function AttachmentLink({ file, index }: { readonly file: Attachment; readonly index: number }) {
+function AttachmentLink({
+  file,
+  index,
+  removing,
+}: {
+  readonly file: Attachment;
+  readonly index: number;
+  readonly removing: boolean;
+}) {
   const t = useTranslations("ledger.transactions.files");
   const link = useQuery({
     queryKey: ["transaction-attachment", file.path],
+    enabled: !removing,
     queryFn: async () => {
       const { data, error } = await vault().createSignedUrl(file.path, SIGNED_SECONDS);
       if (error) throw error;
@@ -147,7 +156,11 @@ export function TransactionFiles({ transaction }: { readonly transaction: Transa
       ) : null}
       {transaction.attachments.map((file, index) => (
         <div key={file.id} className="flex items-center justify-between gap-2">
-          <AttachmentLink file={file} index={index + 1} />
+          <AttachmentLink
+            file={file}
+            index={index + 1}
+            removing={detach.isPending && confirmation?.attachmentId === file.id}
+          />
           <Button
             type="button"
             variant="outline"

@@ -7,6 +7,7 @@ import {
   principalHoldsDescriptorScope,
   validateMcpHostAndOrigin,
 } from "@sumdoor/mcp";
+import { LOGO_BASE64_MAX } from "@sumdoor/merchants";
 import { Hono } from "hono";
 
 import { type DoorError, refusal } from "../../api/errors";
@@ -32,6 +33,7 @@ const INLINE_FILES = new Map([
   ["transactions_attach", MAX_ATTACHMENT_BASE64_LENGTH],
   ["imports_propose_mapping", MAX_CSV_BASE64_LENGTH],
   ["imports_create", MAX_CSV_BASE64_LENGTH],
+  ["merchants_override", LOGO_BASE64_MAX],
 ]);
 const LOCAL_HOSTS = [
   "localhost",

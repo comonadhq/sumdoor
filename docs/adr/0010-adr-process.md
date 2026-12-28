@@ -744,6 +744,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `packages/ledger/src/sankey.test.ts` compares the complete reports after reversal of the rows and pairs.
 > The function defines no custom composition, functor or monad.
 
+> **B18/S5 Merchant corrections (#434), 2026-12-28**
+> In `packages/merchants/src/governance.ts`, `registrableDomain` maps a host name to its registrable domain or no result.
+> Equal inputs give the same result with the same Public Suffix List. The helper defines no custom composition, functor or monad.
+> The typed witness in `packages/merchants/src/governance.test.ts` compares ASCII and international names and rejects invalid hosts.
+
 > **B16b/S1 notification core (#658), 2026-12-28**
 > For a given matrix row, `deliveryPlans` maps a `DeliveryContext` to one `DeliveryPlan` per eligible channel.
 > `packages/notifications/src/policy.test.ts` compares the channels and release times for fixed inputs.
@@ -1265,6 +1270,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Balance` represents `projectSankeyReport` after the choice of basis and before layout.
 > The mutation omits the deficit source and violates `GlobalBalance`.
 > See `formal/s0-p10-sankey-balancing-proof/contract.md` for the criteria.
+
+> **B18/S5 Merchant corrections (#434), 2026-12-28**
+> `Assign` and `Undo` represent `assignMerchant` and `restoreAssignmentRows`. `Override` and `Submit` represent `overrideMerchant` and `submitMerchant`.
+> `formal/b18-s5-merchant-corrections/Consent.tla` and `formal/b18-s5-merchant-corrections/Consent.cfg` check `Disclosed`, `Quota`, `Assignment`, `Protected` and `Private`.
+> `formal/b18-s5-merchant-corrections/spec-drift.json` links the tests. The mutation admits a proposal without consent and violates `Disclosed`.
 
 > **B16b/S1 notification core (#658), 2026-12-28**
 > `Enqueue` represents `emitNotice` and `deliveryPlans`. `Dispatch` represents `dispatchConsumers` after commit.

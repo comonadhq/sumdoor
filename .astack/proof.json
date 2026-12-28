@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B16b/S1 notification core, data and policy (#658)",
-  "base": "d4401ff3e1c7b702e89f9251f74801a757e55652",
+  "base": "e54e4ce676903a6c89ece5a247cddba7ee5282ab",
   "scope": [
     {
       "path": ".astack/proof.json",

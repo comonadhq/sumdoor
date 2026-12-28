@@ -1,11 +1,11 @@
 import type { Db } from "@sumdoor/db/queries/db";
-import { activities } from "@sumdoor/db/schema";
+import { activities, activityUndoReceipts } from "@sumdoor/db/schema";
 import type {
   LaneAActivityType,
   LaneBActivityType,
   LaneCActivityType,
 } from "@sumdoor/db/vocabularies";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 
 /** Looks up edits by the first key part, the row UUID, for a creation. */
 export async function hasRowActivity(
@@ -27,4 +27,41 @@ export async function hasRowActivity(
     )
     .limit(1);
   return row !== undefined;
+}
+
+export async function hasLaterAliasAssignment(
+  db: Db,
+  spaceId: string,
+  activityId: string,
+  aliasId: string,
+  aliasRevision: string | undefined,
+) {
+  const revision = sql`${activities.payload} #>> '{alias,revision}'`;
+  const [later] = await db
+    .select({ id: activities.id })
+    .from(activities)
+    .leftJoin(
+      activityUndoReceipts,
+      and(
+        eq(activityUndoReceipts.spaceId, activities.spaceId),
+        eq(activityUndoReceipts.activityId, activities.id),
+      ),
+    )
+    .where(
+      and(
+        eq(activities.spaceId, spaceId),
+        eq(activities.band, "audit"),
+        eq(activities.type, "merchant_assigned"),
+        sql`${activities.payload} #>> '{alias,id}' = ${aliasId}`,
+        ne(activities.id, activityId),
+        aliasRevision === undefined
+          ? undefined
+          : sql`case when ${revision} ~ '^[0-9]+$'
+              then (${revision})::numeric > ${aliasRevision}::numeric
+              else false end`,
+        isNull(activityUndoReceipts.activityId),
+      ),
+    )
+    .limit(1);
+  return later !== undefined;
 }

@@ -23,6 +23,7 @@ import {
   SpaceAccessError,
   UnregisteredActivityEventError,
 } from "./events";
+import { hasLaterAliasAssignment } from "./read-contracts";
 import { defaultActivityRegistry } from "./registry";
 
 const FIXTURE_ACTIVITY_TYPES = [
@@ -112,6 +113,51 @@ describe("notifications events surface and @sumdoor/db export boundaries", () =>
       "space-1:2026-11-29T12%3A00%3A00Z",
     );
     expect(() => joinDedupKey(["ok", "  "])).toThrow(ActivityValidationError);
+  });
+});
+
+test("Merchant assignments with identical timestamps use the alias revision across Activity IDs", async () => {
+  const { userId, spaceId } = personas.owner;
+  const aliasId = crypto.randomUUID();
+  const first = "00000000-0000-4000-8000-000000000001";
+  const second = "00000000-0000-4000-8000-000000000002";
+  await helper.withRolledBackRole({ role: "authenticated", userId }, async (db) => {
+    const assignment = {
+      spaceId,
+      type: "merchant_assigned",
+      band: "audit",
+      priority: 4,
+      actorKind: "user",
+      actorId: userId,
+      dedupKey: aliasId,
+    } as const;
+    await db.insert(activities).values([
+      {
+        ...assignment,
+        id: first,
+        correlationId: first,
+        payload: { alias: { id: aliasId, revision: "10000000000000000" } },
+      },
+      {
+        ...assignment,
+        id: second,
+        correlationId: second,
+        payload: { alias: { id: aliasId, revision: "9999999999999999" } },
+      },
+    ]);
+    expect(await hasLaterAliasAssignment(db, spaceId, first, aliasId, "10000000000000000")).toBe(
+      false,
+    );
+    expect(await hasLaterAliasAssignment(db, spaceId, second, aliasId, "9999999999999999")).toBe(
+      true,
+    );
+    expect(await hasLaterAliasAssignment(db, spaceId, first, crypto.randomUUID(), undefined)).toBe(
+      false,
+    );
+    expect(await hasLaterAliasAssignment(db, spaceId, first, aliasId, undefined)).toBe(true);
+    expect(await hasLaterAliasAssignment(db, personas.other.spaceId, second, aliasId, "1")).toBe(
+      false,
+    );
   });
 });
 

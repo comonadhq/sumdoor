@@ -283,6 +283,41 @@ export const CLI_COMMANDS = [
   },
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D8) ═════════════════════════════════ */
   {
+    operationId: "merchants.search",
+    command: "merchants search",
+    method: "GET",
+    path: "/merchants",
+    scope: "merchants.read",
+  },
+  {
+    operationId: "merchants.get",
+    command: "merchants get",
+    method: "GET",
+    path: "/merchants/{id}",
+    scope: "merchants.read",
+  },
+  {
+    operationId: "merchants.assign",
+    command: "merchants assign",
+    method: "POST",
+    path: "/merchants/assign",
+    scope: "merchants.write",
+  },
+  {
+    operationId: "merchants.override",
+    command: "merchants override",
+    method: "POST",
+    path: "/merchants/override",
+    scope: "merchants.write",
+  },
+  {
+    operationId: "merchants.submit",
+    command: "merchants submit",
+    method: "POST",
+    path: "/merchants/submit",
+    scope: "merchants.write",
+  },
+  {
     operationId: "fx.ratesGet",
     command: "fx rates-get",
     method: "GET",

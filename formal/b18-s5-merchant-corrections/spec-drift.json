@@ -1,0 +1,18 @@
+{
+ "version":1,
+ "specs":["formal/b18-s5-merchant-corrections/contract.md"],
+ "tests":[
+ "packages/merchants/src/governance.test.ts",
+ "apps/api/src/services/enrichment/__tests__/merchant-doors.test.ts",
+ "apps/api/src/services/enrichment/__tests__/submission-quotas.test.ts",
+ "apps/dashboard/e2e/merchant-corrections.spec.ts"
+ ],
+ "links":[
+ {"criterion":"B18-DIRECTORY","controls":["B18-READ","B18-DUPLICATES","B18-NAME-SEARCH"]},
+ {"criterion":"B18-CORRECTION","controls":["B18-ASSIGN","B18-ALIAS-ORDER","B18-ASSIGN-COUNTRY","B18-PICKER"]},
+ {"criterion":"B18-SUBMISSION","controls":["B18-CONSENT","B18-PICKER","B18-PLAIN","B18-PSL"]},
+ {"criterion":"B18-ADMISSION","controls":["B18-QUOTA","B18-WINDOW"]},
+ {"criterion":"B18-VAULT-UPLOAD","controls":["B18-PRIVATE-LOGO","B18-LOGO-RACE","B18-PICKER"]}
+ ],
+ "exemptions":[]
+}

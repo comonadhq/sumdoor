@@ -7,8 +7,8 @@ import {
 } from "@sumdoor/db/schema";
 import type { AccountKind } from "@sumdoor/db/vocabularies";
 import { ACCOUNT_KINDS } from "@sumdoor/db/vocabularies";
-import type { MerchantAlias } from "@sumdoor/merchants";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { DEDUP_TRGM_MIN, type MerchantAlias } from "@sumdoor/merchants";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 export type CountryDefaults = {
@@ -152,4 +152,48 @@ export async function approvedCandidates(
       .map((a) => ({ ...a, status: "active" as const })),
     trigrams: trigrams.filter((t) => allowed.has(t.merchantId)),
   };
+}
+
+export async function approvedSearch(db: Db, query: string, privateIds: string[]) {
+  const hits = await db
+    .select({ id: merchants.id })
+    .from(merchants)
+    .where(
+      and(
+        eq(merchants.status, "approved"),
+        or(
+          sql`strpos(lower(${merchants.canonicalName}),lower(${query}))>0`,
+          sql`strpos(lower(${merchants.domain}),lower(${query}))>0`,
+          inArray(merchants.id, privateIds),
+        ),
+      ),
+    )
+    .orderBy(asc(merchants.canonicalName), asc(merchants.id))
+    .limit(50);
+  return hits.map((hit) => hit.id);
+}
+
+export async function approvedDuplicates(
+  db: Db,
+  input: {
+    wikidataId?: string | undefined;
+    nsiId?: string | undefined;
+    domain?: string | undefined;
+    proposedName: string;
+    country: string | null;
+  },
+) {
+  const rank = sql`case
+    when ${merchants.wikidataId} = ${input.wikidataId ?? null} then 1
+    when ${merchants.nsiId} = ${input.nsiId ?? null} then 2
+    when ${merchants.domain} = ${input.domain ?? null} then 3
+    when ${input.country} = any(${merchants.countryCodes})
+      and extensions.similarity(${merchants.canonicalName}, ${input.proposedName}) >= ${DEDUP_TRGM_MIN}::real then 4
+  end`;
+  return db
+    .select({ id: merchants.id, canonicalName: merchants.canonicalName })
+    .from(merchants)
+    .where(and(eq(merchants.status, "approved"), sql`(${rank}) is not null`))
+    .orderBy(rank, asc(merchants.id))
+    .limit(50);
 }

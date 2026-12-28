@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(137);
+select plan(141);
 
 select columns_are('public', 'merchants', array[
   'id','canonical_name','slug','domain','wikidata_id','nsi_id','country_codes','mcc','default_category_id',
@@ -169,6 +169,18 @@ select throws_ok($$update space_merchant_overrides set logo_path =
 select throws_ok($$update space_merchant_overrides set logo_path =
   space_id || '/merchant-logos/b1800000-0000-4000-8000-000000000002.webp'$$, '23514', null,
   'I9b_directory_admits_space_data_by_submission_or_three_spaces: another Merchant cannot supply the logo');
+select lives_ok($$update space_merchant_overrides set logo_path =
+  space_id || '/merchant-logos/' || merchant_id || '/' || gen_random_uuid() || '.webp'$$,
+  'the owner can replace a private logo with a new version');
+select throws_ok($$update space_merchant_overrides set logo_path =
+  (select space_id from people where who = 'other') || '/merchant-logos/' || merchant_id || '/' || gen_random_uuid() || '.webp'$$,
+  '23514', null, 'another Space cannot supply a versioned logo');
+select throws_ok($$update space_merchant_overrides set logo_path =
+  space_id || '/merchant-logos/' || gen_random_uuid() || '/' || gen_random_uuid() || '.webp'$$,
+  '23514', null, 'another Merchant cannot supply a versioned logo');
+select throws_ok($$update space_merchant_overrides set logo_path =
+  space_id || '/merchant-logos/' || merchant_id || '/../' || gen_random_uuid() || '.webp'$$,
+  '23514', null, 'a versioned logo has one filename under its Merchant');
 select throws_ok($$insert into space_merchant_overrides (space_id,merchant_id,display_name)
   select space_id,merchant_id,'Duplicate' from space_merchant_overrides$$, '23505', null,
   'I9b_directory_admits_space_data_by_submission_or_three_spaces: one preference per Merchant and Space');

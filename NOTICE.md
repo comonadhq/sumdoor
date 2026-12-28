@@ -24,6 +24,7 @@ The licence is confirmed from the installed package by the block named in the la
 | `@modelcontextprotocol/ext-apps` 2.x | MIT per package metadata (npm registry, 2026-10-08, [R6](https://github.com/comonadhq/sumdoor/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | MCP Apps views `ui://sumdoor/*` (B33) | copyright and licence notice | B33/S3 |
 | Geist, Geist Mono (`geist` 1.7.x) | SIL OFL 1.1 (confirmed from the installed `geist` 1.7.2: its `package.json` declares `SIL OPEN FONT LICENSE`, and its `LICENSE.txt` is the OFL 1.1 text under `Copyright (c) 2023 Vercel, in collaboration with basement.studio`, with no Reserved Font Name; the `EXCEPTIONS` row in `tooling/licenses.ts` reads it as `OFL-1.1`) | type for the dashboard, website, emails and CLI banner (D24, D61) | the copyright line and the OFL 1.1 text, kept with the shipped third-party licences, because `next build` ships the font files in `.next/static/media` | B06/S1 |
 | lucide (`lucide-react` 1.x) | ISC, and MIT for the icons that lucide derives from Feather (confirmed from the installed `lucide-react` 1.55.0: its `package.json` declares `ISC`, and its `LICENSE` holds the ISC notice `Copyright (c) 2026 Lucide Icons and Contributors` and the MIT notice `Copyright (c) 2013-present Cole Bemis` for the Feather icons, of which the map `packages/ui/src/components/icons.tsx` uses `check`, `search`, `x` and more) | icons (D24) | both copyright and licence notices of that `LICENSE` | B06/S1 |
+| `tldts` and `tldts-core` 7.6.10 | MIT | Find the registrable domain for Merchant submissions. | Keep the MIT permission notice and copyright © 2017 Thomas Parisot, 2018 Rémi Berson. | B18/S5 |
 | d3-sankey | ISC | the Sankey allocation view behind `SankeyProps` (D41, ADR 0013) | copyright and licence notice | B15/S3 |
 | `@vis.gl/react-google-maps` | MIT per package metadata (npm registry, 2026-10-08) | React wrapper for the trips map (B28, [R7](https://github.com/comonadhq/sumdoor/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | copyright and licence notice | B28/S6 |
 | `@googlemaps/markerclusterer` | Apache-2.0 per package metadata (npm registry, 2026-10-08) | clustering of Merchant `AdvancedMarker`s on the trips map (B28) | the licence text and any NOTICE file the package ships | B28/S6 |
@@ -41,11 +42,11 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 480 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 482 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 382 |
+| MIT | 384 |
 | Apache-2.0 | 58 |
 | ISC | 23 |
 | BSD-3-Clause | 6 |

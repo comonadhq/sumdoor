@@ -17,23 +17,25 @@ export type ConfirmRequired = {
 export type DoorError =
   | {
       readonly code:
-        | "UNAUTHORIZED"
-        | "FORBIDDEN"
-        | "CAPABILITY_REQUIRED"
-        | "NOT_FOUND"
-        | "RATE_LIMITED"
-        | "INTERNAL";
+        "UNAUTHORIZED" | "FORBIDDEN" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INTERNAL";
     }
   | { readonly code: "BAD_REQUEST"; readonly reason: string }
   | { readonly code: "CONFLICT"; readonly reason: string; readonly error?: string }
   | { readonly code: "SERVICE_UNAVAILABLE"; readonly reason?: string }
   | { readonly code: "SCOPE_REQUIRED"; readonly requiredScope: string | null }
+  | {
+      readonly code: "RATE_LIMITED";
+      readonly reason?: string;
+      readonly error?: string;
+      readonly retryAfterSeconds?: number;
+    }
   | ConfirmRequired;
 
 export type ErrorBody = {
   readonly error: string;
   readonly code: DoorError["code"];
   readonly reason?: string;
+  readonly retryAfterSeconds?: number;
   readonly requiredScope?: string;
   readonly requestId: string;
 };
@@ -152,6 +154,9 @@ function bodyOf(door: DoorError, requestId: string): ErrorBody {
   return {
     error: messageOf(door),
     code: door.code,
+    ...(door.code === "RATE_LIMITED" && door.retryAfterSeconds !== undefined
+      ? { retryAfterSeconds: door.retryAfterSeconds }
+      : {}),
     ...(reason !== undefined ? { reason } : {}),
     ...(door.code === "SCOPE_REQUIRED" && door.requiredScope !== null
       ? { requiredScope: door.requiredScope }

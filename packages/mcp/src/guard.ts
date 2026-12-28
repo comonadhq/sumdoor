@@ -24,6 +24,7 @@ export type McpErrorBody = {
   readonly error: string;
   readonly code: string;
   readonly reason?: string;
+  readonly retryAfterSeconds?: number;
   readonly requiredScope?: string;
   readonly requestId: string;
 };

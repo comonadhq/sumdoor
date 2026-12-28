@@ -252,7 +252,7 @@ function Details({ transaction, format }: Detail & { readonly format: MoneyForma
       className="flex min-h-full flex-col text-sm"
     >
       <SheetHeader className="flex-row items-center gap-3 pr-14">
-        {name === null ? null : <LogoImg name={name} size={40} />}
+        {name === null ? null : <LogoImg {...transaction.logo} name={name} size={40} />}
         <div className="min-w-0 space-y-1">
           <SheetTitle className="text-base wrap-anywhere">{name ?? t("title")}</SheetTitle>
           <SheetDescription className="wrap-anywhere">
