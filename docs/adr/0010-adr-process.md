@@ -772,6 +772,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The same count and catalogue give the same number or the same privacy message. The function defines no custom composition, functor or monad.
 > The typed witness in `apps/api/src/services/platform/__tests__/merchants.test.ts` examines both sides of the threshold and repeat proposals from one Space.
 
+> **B18/S7 Merchant Doors (#436), 2026-12-28**
+> In `packages/merchants/src/governance.ts`, `submissionQuota` maps a `SubmissionHistory` to a refusal or permission to submit.
+> Equal times and histories give the same result. The function defines no custom composition, functor or monad.
+> The typed witness in `packages/merchants/src/governance.test.ts` checks the rejection window and pause expiry.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1315,6 +1320,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Commit` represents `auditedWrite`. `Deliver` represents the callback in `takedown`, private notices and the work of `reResolve` after commit.
 > `formal/b18-s6-merchant-governance/Governance.tla` and `formal/b18-s6-merchant-governance/Governance.cfg` model `Authorized`, `Private`, `Decided`, `Delivery` and `Followers`.
 > `formal/b18-s6-merchant-governance/spec-drift.json` links the tests. Allowing a write at AAL1 violates `Authorized`.
+
+> **B18/S7 Merchant Doors (#436), 2026-12-28**
+> `Submit` represents the Space lock and quota decision in `submitMerchant`. `Discover` and `Read` represent `registerIdResource`. `Review` represents `superAdminProcedure` and confirmation.
+> `formal/b18-s7-merchant-doors/MerchantDoors.tla` and `formal/b18-s7-merchant-doors/MerchantDoors.cfg` check `Quota`, `Scoped`, `Private` and `Governance`.
+> `formal/b18-s7-merchant-doors/spec-drift.json` links the tests. A second call that uses the first count violates `Quota`.
 
 #### Verification
 
