@@ -80,9 +80,13 @@ async function readUpload(path: string) {
     redirect: "error",
     signal: AbortSignal.timeout(60000),
   });
-  if (!response.body) return null;
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    if (response.status === 400 || response.status === 404) return null;
+    throw new Error("Vault read failed");
+  }
   const reader = response.body.getReader();
-  if (!response.ok || Number(response.headers.get("content-length")) > LOGO_UPLOAD_MAX_BYTES) {
+  if (Number(response.headers.get("content-length")) > LOGO_UPLOAD_MAX_BYTES) {
     await reader.cancel();
     return null;
   }
@@ -103,13 +107,10 @@ async function readUpload(path: string) {
 async function temporary(vault: Vault, spaceId: string, path: string) {
   const prefix = `${spaceId}/uploads/`;
   if (!path.startsWith(prefix) || !z.uuid().safeParse(path.slice(prefix.length)).success) invalid();
-  try {
-    const bytes = await readUpload(path).catch(unavailable);
-    if (!bytes) invalid();
-    return bytes;
-  } finally {
-    await remove(vault, path);
-  }
+  const bytes = await readUpload(path).catch(unavailable);
+  await remove(vault, path);
+  if (!bytes) invalid();
+  return bytes;
 }
 
 export async function overrideMerchant(

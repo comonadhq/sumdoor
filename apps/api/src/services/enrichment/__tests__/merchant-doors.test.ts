@@ -362,6 +362,52 @@ test("[control:B18-PRIVATE-LOGO] both upload forms stay private, clean up and re
   }
 }, 20000);
 
+for (const status of [400, 404, 401, 403, 500, 502, 503, 504, 204, "network"] as const) {
+  test(`Vault read failure (${status}) only discards a missing upload`, async () => {
+    const uploadPath = `${owner.spaceId}/uploads/${crypto.randomUUID()}`;
+    const original = globalThis.fetch;
+    let tempDeleted = false;
+    const storage = async (...[input, init]: Parameters<typeof fetch>) => {
+      if (String(input).endsWith(`/vault/${uploadPath}`) && (init?.method ?? "GET") === "GET") {
+        if (status === "network") throw new Error("Vault read failed");
+        return new Response(status === 204 ? null : "Storage error", { status });
+      }
+      if (init?.method === "DELETE" && String(init.body).includes(uploadPath)) {
+        tempDeleted = true;
+        return new Response("[]", { status: 200 });
+      }
+      return original(input, init);
+    };
+    const network = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(storage, { preconnect: original.preconnect }),
+    );
+    try {
+      const response = await doors.call("rest", {
+        bearer: owner.jwt,
+        procedure: "merchants.override",
+        input: { merchantId, uploadPath },
+        requestId: crypto.randomUUID(),
+      });
+      expect({ response, tempDeleted }).toMatchObject(
+        status === 400 || status === 404
+          ? {
+              response: { status: 400, refusal: { code: "BAD_REQUEST", reason: "invalid_logo" } },
+              tempDeleted: true,
+            }
+          : {
+              response: {
+                status: 503,
+                refusal: { code: "SERVICE_UNAVAILABLE", reason: "logo_storage" },
+              },
+              tempDeleted: false,
+            },
+      );
+    } finally {
+      network.mockRestore();
+    }
+  });
+}
+
 for (const declared of [true, false]) {
   test(
     "an oversized Vault upload stops " + (declared ? "at the header" : "at the first excess byte"),
