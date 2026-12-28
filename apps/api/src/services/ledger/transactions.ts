@@ -29,6 +29,7 @@ import {
   getTransactionById,
   getTransactionSpaceId,
   insertTransactions,
+  isRemovableTransaction,
   listTransactions,
   lockTransactionForRestore,
   lockVisibleTransactionsByIds,
@@ -36,6 +37,7 @@ import {
   restoreTransaction,
   searchTransactions,
   splitCounts,
+  type TransactionDetail,
   type TransactionFilters,
   type TransactionRow,
   TRANSACTIONS_LIST_MAX_LIMIT,
@@ -59,7 +61,17 @@ import { z } from "zod";
 import { databaseRefusalOf } from "../../api/sqlstate";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds, type ResolvedCategory } from "../enrichment/read-contracts";
-import { LEDGER_DATE, LEDGER_NAME, MONEY, type Refused, refused, UNDO_STALE } from "./accounts";
+import { CREATION_DIGEST, creationDigest } from "../notifications/events";
+import { hasRowActivity } from "../notifications/read-contracts";
+import {
+  LEDGER_DATE,
+  LEDGER_NAME,
+  MONEY,
+  type Refused,
+  refused,
+  UNDO_STALE,
+  withNullUndo,
+} from "./accounts";
 import { snapshotBase } from "./fx";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 import { prepareAttachmentRemoval } from "./transaction-attachments";
@@ -492,7 +504,10 @@ export async function getTransaction(
   id: string,
 ): Promise<z.output<typeof TRANSACTION_DETAIL> | null> {
   const row = await getTransactionById(db, spaceId, id);
-  if (row === null) return null;
+  return row === null ? null : detailOf(db, spaceId, row);
+}
+
+async function detailOf(db: Db, spaceId: string, row: TransactionDetail) {
   const account = await getAccountById(db, spaceId, row.accountId);
   if (account === null) throw new Error(`transaction ${row.id}: no Account`);
   const [category] =
@@ -915,6 +930,13 @@ export const TRANSACTIONS_CREATE = z.strictObject({
   notes: NOTE.optional(),
 });
 
+function initialLocks(categoryId: string | null | undefined, notes: string | null | undefined) {
+  const fields: string[] = [];
+  if (categoryId != null) fields.push("category_id");
+  if (notes != null) fields.push("notes");
+  return fields;
+}
+
 export async function createTransaction(
   db: Db,
   spaceId: string,
@@ -938,9 +960,7 @@ export async function createTransaction(
       code: "BAD_REQUEST",
       reason: "categoryId: no Category of this Space has this id",
     });
-  const lockedFields: string[] = [];
-  if (categoryId !== undefined) lockedFields.push("category_id");
-  if (notes !== undefined) lockedFields.push("notes");
+  const lockedFields = initialLocks(categoryId, notes);
   const flowType = derivedFlow(
     {
       flowTypeOverride: null,
@@ -979,8 +999,9 @@ export async function createTransaction(
     },
   ]);
   if (!id) throw new Error("missing inserted Transaction");
-  const result = await getTransaction(db, spaceId, id);
-  if (!result) throw new Error("cannot read inserted Transaction");
+  const row = await getTransactionById(db, spaceId, id);
+  if (!row) throw new Error("cannot read inserted Transaction");
+  const result = await detailOf(db, spaceId, row);
   await triggerSnapshot(db, spaceId, hooks);
   const event: DomainEvent = {
     event: "transaction.posted",
@@ -992,9 +1013,72 @@ export async function createTransaction(
       supersededIds: [],
       needsReviewIds: [],
     },
-    undo: { op: "transactions_delete", ids: [id] },
+    undo: { op: "transactions_delete", ids: [id], afterDigest: creationDigest(row) },
   };
   return { ok: true as const, result, events: [event] };
+}
+
+export const POSTED_UNDO = z
+  .object({
+    undo: z.strictObject({
+      op: z.literal("transactions_delete"),
+      ids: z.tuple([z.guid()]),
+      afterDigest: CREATION_DIGEST.optional(),
+    }),
+    payload: z.object({
+      transactionId: z.guid(),
+      accountIds: z.tuple([z.guid()]),
+      postedIds: z.tuple([z.guid()]),
+      supersededIds: z.tuple([]),
+      needsReviewIds: z.tuple([]),
+    }),
+  })
+  .refine(
+    ({ undo, payload }) =>
+      undo.ids[0] === payload.transactionId && undo.ids[0] === payload.postedIds[0],
+  );
+
+type PostedUndo = z.output<typeof POSTED_UNDO>;
+
+export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }: PostedUndo) {
+  const [id] = undo.ids;
+  const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
+  if (!locked.ok) return UNDO_STALE;
+  const row = await getTransactionById(db, spaceId, id);
+  if (
+    !row ||
+    row.accountId !== payload.accountIds[0] ||
+    !row.manual ||
+    row.importBatchId !== null ||
+    row.status !== "posted" ||
+    !isRemovableTransaction(row) ||
+    row.splits.length ||
+    row.tags.length ||
+    row.attachments.length
+  )
+    return UNDO_STALE;
+  if (undo.afterDigest !== undefined) {
+    if (creationDigest(row) !== undo.afterDigest) return UNDO_STALE;
+  } else {
+    if (
+      row.kind !== "standard" ||
+      row.splitsStale ||
+      row.flowTypeOverride !== null ||
+      row.reconciledAt !== null ||
+      !isDeepStrictEqual(row.lockedFields, initialLocks(row.categoryId, row.notes)) ||
+      row.fingerprint !== fingerprint({ ...row, description: row.rawDescription }) ||
+      (await hasRowActivity(db, spaceId, id, ["transaction_updated"]))
+    )
+      return UNDO_STALE;
+  }
+  return { ok: true as const, prepared: null };
+}
+
+export async function undoPosted(db: Db, spaceId: string, { undo }: PostedUndo, hooks: WriteHooks) {
+  const removed = await removeTransactions(db, spaceId, { ids: undo.ids });
+  if (!removed.ok) return UNDO_STALE;
+  await triggerSnapshot(db, spaceId, hooks);
+  return { ok: true as const, events: withNullUndo(removed.events) };
 }
 
 const LOCKS = z.array(z.string());

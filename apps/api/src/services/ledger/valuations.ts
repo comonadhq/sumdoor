@@ -12,6 +12,7 @@ import {
   hasFlowAfter,
   hasValuationOnAnotherDay,
   listValuations,
+  lockValuation,
   saveValuation,
   type ValuationRow,
 } from "@sumdoor/db/queries/valuations";
@@ -83,10 +84,25 @@ const UNDO_FIELDS = {
   otherDays: z.boolean(),
 };
 
-const VALUATION_UNDO = z.discriminatedUnion("op", [
+const REVERT_VALUATION = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("valuation.remove"), before: z.null(), ...UNDO_FIELDS }),
   z.strictObject({ op: z.literal("valuation.restore"), before: STORED, ...UNDO_FIELDS }),
 ]);
+
+export const VALUATION_UNDO = z
+  .object({
+    undo: REVERT_VALUATION,
+    payload: z.object({ accountId: z.guid(), date: z.iso.date(), value: MONEY, kind: KIND }),
+  })
+  .refine(
+    ({ undo, payload }) =>
+      undo.accountId === payload.accountId &&
+      undo.date === payload.date &&
+      undo.after.valueMinor === payload.value.amountMinor &&
+      undo.after.kind === payload.kind,
+  );
+
+type ValuationUndo = z.output<typeof REVERT_VALUATION>;
 
 type Applied = { readonly ok: true; readonly events: readonly DomainEvent[] };
 
@@ -137,7 +153,10 @@ export function judgeValuation(
   return null;
 }
 
-function anchored(row: ValuationRow, undo: DomainEvent["undo"]): readonly [DomainEvent] {
+function anchored<T extends NonNullable<DomainEvent["undo"]> | null>(
+  row: ValuationRow,
+  undo: T,
+): readonly [DomainEvent & { undo: T }] {
   const { accountId, date, valueMinor, currency, kind } = row;
   return [
     {
@@ -214,29 +233,51 @@ async function settleCurrentBalance(
   }
 }
 
+async function prepareValuation(db: Db, spaceId: string, undo: ValuationUndo, missing: Refused) {
+  const { accountId, date, before, after, otherDays } = undo;
+  const account = await lockAccount(db, spaceId, accountId);
+  if (!account) return missing;
+  const standing = await lockValuation(db, spaceId, accountId, date);
+  if (!standing || !isSame(storedOf(standing), after)) return UNDO_STALE;
+  if (!before && otherDays && !(await hasValuationOnAnotherDay(db, spaceId, accountId, date)))
+    return UNDO_STALE;
+  return { ok: true as const, prepared: { account, standing } };
+}
+
+export async function checkValuationUndo(
+  db: Db,
+  spaceId: string,
+  { undo, payload }: z.output<typeof VALUATION_UNDO>,
+) {
+  const checked = await prepareValuation(db, spaceId, undo, UNDO_STALE);
+  return checked.ok && checked.prepared.standing.currency === payload.value.currency
+    ? checked
+    : UNDO_STALE;
+}
+
+export async function restoreValuation(
+  db: Db,
+  spaceId: string,
+  { undo }: { undo: ValuationUndo },
+  hooks: WriteHooks,
+  { account, standing }: { account: AccountRow; standing: ValuationRow },
+) {
+  const { accountId, date, before, currentMinor } = undo;
+  const restored = before === null ? null : { ...standing, ...before };
+  if (restored === null) await deleteValuation(db, spaceId, accountId, date);
+  else await saveValuation(db, restored);
+  if (account.connectionId === null) await settleCurrentBalance(db, account, currentMinor);
+  await triggerSnapshot(db, spaceId, hooks);
+  return { ok: true as const, events: restored === null ? [] : anchored(restored, null) };
+}
+
 export async function revertValuation(
   db: Db,
   spaceId: string,
   undo: unknown,
   hooks: WriteHooks,
 ): Promise<ValuationReverted> {
-  const { accountId, date, before, after, currentMinor, otherDays } = VALUATION_UNDO.parse(undo);
-  const account = await lockAccount(db, spaceId, accountId);
-  if (account === null) return refused({ code: "FORBIDDEN" });
-  const standing = await getValuation(db, spaceId, accountId, date);
-  if (standing === null || !isSame(storedOf(standing), after)) return UNDO_STALE;
-
-  const restored = before === null ? null : { ...standing, ...before };
-  if (restored === null) {
-    if (otherDays && !(await hasValuationOnAnotherDay(db, spaceId, accountId, date))) {
-      return UNDO_STALE;
-    }
-    await deleteValuation(db, spaceId, accountId, date);
-  } else {
-    await saveValuation(db, restored);
-  }
-  if (account.connectionId === null) await settleCurrentBalance(db, account, currentMinor);
-  await triggerSnapshot(db, spaceId, hooks);
-
-  return { ok: true, events: restored === null ? [] : anchored(restored, null) };
+  const change = { undo: REVERT_VALUATION.parse(undo) };
+  const checked = await prepareValuation(db, spaceId, change.undo, refused({ code: "FORBIDDEN" }));
+  return checked.ok ? restoreValuation(db, spaceId, change, hooks, checked.prepared) : checked;
 }

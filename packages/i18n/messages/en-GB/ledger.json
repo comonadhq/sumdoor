@@ -15,6 +15,7 @@
     "statusDisabled": "Not in use",
     "statusEnabled": "In use",
     "tableAria": "Accounts by Wallet",
+    "undoEffect": "Restore the previous values for account {id}?",
     "withoutWallet": "Without a Wallet"
   },
   "addData": {
@@ -325,6 +326,7 @@
     "tableAria": "Transactions, newest first",
     "undoEffect": "Restore the previous values for transaction {id}?",
     "undoFileEffect": "Permanently delete the attached file from transaction {id}?",
+    "undoPostedEffect": "Remove transaction {id} from every list?",
     "unnamed": "Transaction without a description",
     "views": "Views of your transactions"
   },
@@ -352,10 +354,13 @@
     "saveError": "The Valuation was not saved. Check the fields and try again.",
     "saved": "Valuation saved.",
     "saving": "Saving",
-    "unavailable": "A bank connection sets the balance of this account."
+    "unavailable": "A bank connection sets the balance of this account.",
+    "undoRemoveEffect": "Remove the Valuation for account {id} on {date}?",
+    "undoRestoreEffect": "Restore the previous Valuation for account {id} on {date}?"
   },
   "wallet": {
     "new": "New Wallet",
-    "none": "No Wallet"
+    "none": "No Wallet",
+    "undoEffect": "Restore the previous name for Wallet {id}?"
   }
 }

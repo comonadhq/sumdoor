@@ -4,18 +4,27 @@ import {
   type LaneAActivityType,
   type LaneCActivityType,
 } from "@sumdoor/db/vocabularies";
+import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 
 import {
   defineUndo,
   type EventRegistration,
   registerActivityEvents,
 } from "../notifications/events";
+import { ACCOUNT_UNDO, checkAccountUndo, restoreAccount } from "./accounts";
 import {
+  checkPostedUndo,
   checkTransactionUndo,
+  POSTED_UNDO,
   revertTransaction,
   TRANSACTION_UNDO,
   transactionUndoEffect,
+  undoPosted,
 } from "./transactions";
+import { checkValuationUndo, restoreValuation, VALUATION_UNDO } from "./valuations";
+import { checkWalletUndo, restoreWallet, WALLET_UNDO } from "./wallets";
+
+const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ledger" });
 
 export type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
 
@@ -27,6 +36,13 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
   },
   {
     event: "account.updated",
+    handler: defineUndo({
+      requiredScope: "accounts.write",
+      schema: ACCOUNT_UNDO,
+      effect: ({ undo }) => t("accounts.undoEffect", { id: undo.accountId }),
+      check: checkAccountUndo,
+      inverse: restoreAccount,
+    }),
     includeCorrelationIdInKey: true,
     activities: [{ type: "account_updated", band: "audit", priority: 4 }],
   },
@@ -36,6 +52,13 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
   },
   {
     event: "wallet.updated",
+    handler: defineUndo({
+      requiredScope: "accounts.write",
+      schema: WALLET_UNDO,
+      effect: ({ undo }) => t("wallet.undoEffect", { id: undo.walletId }),
+      check: checkWalletUndo,
+      inverse: restoreWallet,
+    }),
     includeCorrelationIdInKey: true,
     activities: [{ type: "wallet_updated", band: "audit", priority: 4 }],
   },
@@ -57,6 +80,16 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
   },
   {
     event: "valuation.anchored",
+    handler: defineUndo({
+      requiredScope: "accounts.write",
+      schema: VALUATION_UNDO,
+      effect: ({ undo }) =>
+        undo.before === null
+          ? t("valuation.undoRemoveEffect", { id: undo.accountId, date: undo.date })
+          : t("valuation.undoRestoreEffect", { id: undo.accountId, date: undo.date }),
+      check: checkValuationUndo,
+      inverse: restoreValuation,
+    }),
     includeCorrelationIdInKey: true,
     activities: [{ type: "valuation_anchored", band: "audit", priority: 4 }],
   },
@@ -67,6 +100,13 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
   },
   {
     event: "transaction.posted",
+    handler: defineUndo({
+      requiredScope: "transactions.write",
+      schema: POSTED_UNDO,
+      effect: ({ payload }) => t("transactions.undoPostedEffect", { id: payload.transactionId }),
+      check: checkPostedUndo,
+      inverse: undoPosted,
+    }),
     activities: [{ type: "transactions_posted", band: "audit", priority: 4 }],
   },
 ] as const satisfies readonly EventRegistration<LaneAActivityType>[];

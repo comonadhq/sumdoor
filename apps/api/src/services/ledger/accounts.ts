@@ -12,6 +12,7 @@ import {
   type UpdateAccountPatch,
 } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
+import { lockWallet } from "@sumdoor/db/queries/wallets";
 import { ACCOUNT_CLASSIFICATIONS, ACCOUNT_KINDS, type AccountKind } from "@sumdoor/db/vocabularies";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import {
@@ -146,12 +147,30 @@ const UNDO_VALUES = z
   .partial()
   .transform(({ wallet_id: walletId, ...values }): UpdateAccountPatch => ({ ...values, walletId }));
 
-const ACCOUNT_UPDATE_UNDO = z.object({
-  op: z.literal("account.update"),
-  accountId: z.guid(),
-  before: UNDO_VALUES,
-  after: UNDO_VALUES,
-});
+const ACCOUNT_UPDATE_UNDO = z
+  .strictObject({
+    op: z.literal("account.update"),
+    accountId: z.guid(),
+    before: UNDO_VALUES,
+    after: UNDO_VALUES,
+  })
+  .refine(
+    ({ before, after }) =>
+      CHANGE_FIELD.options.some((field) => before[field] !== undefined) &&
+      CHANGE_FIELD.options.every((field) =>
+        before[field] === undefined
+          ? after[field] === undefined
+          : after[field] !== undefined && before[field] !== after[field],
+      ),
+  );
+
+export const ACCOUNT_UNDO = z
+  .object({
+    undo: ACCOUNT_UPDATE_UNDO,
+    payload: z.object({ accountId: z.guid() }),
+  })
+  .refine(({ undo, payload }) => undo.accountId === payload.accountId);
+type AccountUndo = z.output<typeof ACCOUNT_UNDO>["undo"];
 
 export type Refused = { readonly ok: false; readonly refusal: DoorError };
 
@@ -161,7 +180,7 @@ export type AccountWritten =
 
 export const refused = (refusal: DoorError): Refused => ({ ok: false, refusal });
 
-export const withNullUndo = (events: readonly DomainEvent[]): readonly DomainEvent[] =>
+export const withNullUndo = (events: readonly DomainEvent[]) =>
   events.map((event) => ({ ...event, undo: null }));
 
 export const UNDO_STALE = refused({ code: "CONFLICT", reason: "undo_stale" });
@@ -297,6 +316,33 @@ function changeOf(stored: AccountRow, patch: UpdateAccountPatch): AccountChange 
   return { fields, becomesCash: fields.includes("kind") && patch.kind === "cash" };
 }
 
+async function accountRefusal(db: Db, stored: AccountRow, patch: UpdateAccountPatch) {
+  const { refusal } = judgeAccountChange(
+    {
+      connectionFed: stored.connectionId !== null,
+      manual: stored.manual,
+      hasRows: await accountHasRows(db, stored.spaceId, stored.id),
+    },
+    changeOf(stored, patch),
+  );
+  return refusal === null ? null : refused({ code: "CONFLICT", reason: refusal });
+}
+
+function writeAccountChange(
+  db: Db,
+  spaceId: string,
+  id: string,
+  patch: UpdateAccountPatch,
+  hooks: WriteHooks,
+) {
+  return writeRefusingUnknownWallet(async () => {
+    const updated = await updateAccount(db, spaceId, id, patch);
+    if (updated === null) return refused({ code: "FORBIDDEN" });
+    if (patch.enabled === true) await triggerSnapshot(db, spaceId, hooks);
+    return { ok: true, account: accountOf(updated.account), events: updated.events };
+  });
+}
+
 export async function changeAccount(
   db: Db,
   spaceId: string,
@@ -306,21 +352,27 @@ export async function changeAccount(
 ): Promise<AccountWritten> {
   const stored = await lockAccount(db, spaceId, id);
   if (stored === null) return refused({ code: "FORBIDDEN" });
-  const { refusal } = judgeAccountChange(
-    {
-      connectionFed: stored.connectionId !== null,
-      manual: stored.manual,
-      hasRows: await accountHasRows(db, spaceId, id),
-    },
-    changeOf(stored, patch),
+  return (
+    (await accountRefusal(db, stored, patch)) ?? writeAccountChange(db, spaceId, id, patch, hooks)
   );
-  if (refusal !== null) return refused({ code: "CONFLICT", reason: refusal });
-  return writeRefusingUnknownWallet(async () => {
-    const updated = await updateAccount(db, spaceId, id, patch);
-    if (updated === null) return refused({ code: "FORBIDDEN" });
-    if (patch.enabled === true) await triggerSnapshot(db, spaceId, hooks);
-    return { ok: true, account: accountOf(updated.account), events: updated.events };
-  });
+}
+
+export async function checkAccountUndo(db: Db, spaceId: string, { undo }: { undo: AccountUndo }) {
+  const { accountId, before, after } = undo;
+  const stored = await lockAccount(db, spaceId, accountId);
+  if (!stored || changeOf(stored, after).fields.length > 0) return UNDO_STALE;
+  if (before.walletId && !(await lockWallet(db, spaceId, before.walletId))) return UNDO_STALE;
+  return (await accountRefusal(db, stored, before)) ?? { ok: true as const, prepared: null };
+}
+
+export async function restoreAccount(
+  db: Db,
+  spaceId: string,
+  { undo }: { undo: AccountUndo },
+  hooks: WriteHooks,
+) {
+  const reverted = await writeAccountChange(db, spaceId, undo.accountId, undo.before, hooks);
+  return reverted.ok ? { ...reverted, events: withNullUndo(reverted.events) } : UNDO_STALE;
 }
 
 export async function revertAccountChange(
@@ -329,10 +381,7 @@ export async function revertAccountChange(
   undo: unknown,
   hooks: WriteHooks,
 ): Promise<AccountWritten> {
-  const { accountId, before, after } = ACCOUNT_UPDATE_UNDO.parse(undo);
-  const stored = await lockAccount(db, spaceId, accountId);
-  if (stored === null) return refused({ code: "FORBIDDEN" });
-  if (changeOf(stored, after).fields.length > 0) return UNDO_STALE;
-  const reverted = await changeAccount(db, spaceId, accountId, before, hooks);
-  return reverted.ok ? { ...reverted, events: withNullUndo(reverted.events) } : reverted;
+  const change = { undo: ACCOUNT_UPDATE_UNDO.parse(undo) };
+  const checked = await checkAccountUndo(db, spaceId, change);
+  return checked.ok ? restoreAccount(db, spaceId, change, hooks) : checked;
 }
