@@ -43,7 +43,7 @@ function renderFlow(
   );
 }
 
-function renderPreview(data: Partial<Preview>) {
+function renderPreview(...previews: Partial<Preview>[]) {
   const queryClient = new QueryClient();
   const trpcClient = createTRPCClient<AppRouter>({ links: [] });
   const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
@@ -62,25 +62,29 @@ function renderPreview(data: Partial<Preview>) {
     countries: [],
     currencies: [{ code: "EUR", exponent: 2 }],
   });
-  queryClient.setQueryData(trpc.imports.preview.queryKey({ id: batch }), {
-    state: "ready",
-    data: {
-      status: "pending",
-      row_count: 0,
-      invalid_row_count: 0,
-      source: "caller",
-      mapping,
-      signage: "outflow_negative",
-      signageNeedsChoice: false,
-      choices: [],
-      rows: [],
-      invalid: [],
-      omitted: [],
-      duplicateCount: 0,
-      ...data,
-    },
+  const ids = previews.map((data, index) => {
+    const id = index === 0 ? batch : crypto.randomUUID();
+    queryClient.setQueryData(trpc.imports.preview.queryKey({ id }), {
+      state: "ready",
+      data: {
+        status: "pending",
+        row_count: 0,
+        invalid_row_count: 0,
+        source: "caller",
+        mapping,
+        signage: "outflow_negative",
+        signageNeedsChoice: false,
+        choices: [],
+        rows: [],
+        invalid: [],
+        omitted: [],
+        duplicateCount: 0,
+        ...data,
+      },
+    });
+    return id;
   });
-  return renderFlow("?batch=" + batch, queryClient, trpcClient);
+  return renderFlow("?batch=" + ids.join(","), queryClient, trpcClient);
 }
 
 function renderDraft(proposal: Proposal, step = "targets") {
@@ -114,4 +118,30 @@ test("an incomplete draft stays on Columns when the URL requests Accounts", () =
     expect(html).toContain("statement.csv");
     expect(html).not.toContain("Choose the file again");
   }
+});
+
+test("two ambiguous batches have one primary action in the active tab", () => {
+  const html = renderPreview({ choices: ["date_format"] }, { choices: ["signage"] });
+  expect(html.match(/Show preview/g)).toHaveLength(1);
+  expect(html).toContain("Date order");
+  expect(html).not.toContain("Confirm import");
+});
+
+test("an answered batch shows its rows while another still needs a choice", () => {
+  const answered = {
+    rows: [
+      {
+        line: 2,
+        bookedDate: "2026-10-05",
+        amountMinor: -1200,
+        currency: "EUR",
+        description: "Island ferry",
+        counterparty: null,
+      },
+    ],
+  };
+  const html = renderPreview(answered, { choices: ["signage"] });
+  expect(html).toContain("Island ferry");
+  expect(html).not.toContain("Confirm import");
+  expect(renderPreview(answered, {})).toContain("Confirm import");
 });

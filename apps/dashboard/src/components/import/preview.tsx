@@ -97,14 +97,12 @@ function Batch({
   format,
   apply,
   index,
-  showRows,
 }: {
   readonly data: Preview;
   readonly input: BatchInput;
   readonly format: MoneyFormat;
   readonly apply: (value: BatchInput) => void;
   readonly index: number;
-  readonly showRows: boolean;
 }) {
   const t = useTranslations();
   const [key, variant] = status[data.status];
@@ -142,7 +140,7 @@ function Batch({
         (needsChoice(data) ? (
           <Choices data={data} input={input} apply={apply} />
         ) : (
-          showRows && <Rows data={data} format={format} />
+          <Rows data={data} format={format} />
         ))}
     </section>
   );
@@ -240,7 +238,6 @@ export function PreviewStep({ ids, spaceId, next }: PreviewProps) {
           index={i + 1}
           data={data}
           format={format}
-          showRows={ready}
           apply={(value) =>
             setInputs((current) => current.map((item) => (item.id === value.id ? value : item)))
           }
@@ -265,7 +262,7 @@ export function PreviewStep({ ids, spaceId, next }: PreviewProps) {
   });
   return (
     <div className="space-y-8">
-      {ready && tabs.length > 1 ? (
+      {tabs.length > 1 ? (
         <>
           {panels.filter((_, i) => results[i]?.data?.data.status !== "pending")}
           <BatchTabs tabs={tabs} />
