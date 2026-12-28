@@ -1866,14 +1866,19 @@ function buildRowUpdateEvent(
     throw new Error(`transactions query: expected at least one changed column for ${after.id}`);
   }
 
+  const changedEvidence = [...MERCHANT_COLUMNS, ...COUNTRY_COLUMNS].some((field) =>
+    changedColumns.includes(field),
+  );
   return buildTransactionUpdatedEvent({
     transactionId: after.id,
     diff: [firstDiff, ...restDiff],
     lockedFields: after.lockedFields,
-    undo: {
-      transactionId: after.id,
-      columns: { before: undoBefore, after: undoAfter },
-    },
+    undo: changedEvidence
+      ? null
+      : {
+          transactionId: after.id,
+          columns: { before: undoBefore, after: undoAfter },
+        },
   });
 }
 
@@ -2402,6 +2407,12 @@ export async function applyMerchantProposals(
     for (const row of locked.rows) {
       const proposal = byId.get(row.id);
       if (!proposal) throw new TransactionsQueryError("invalid_ids", "missing proposal");
+      if (
+        proposal.expected.merchantSource === null &&
+        proposal.patch.merchantSource !== undefined &&
+        row.merchantSource !== null
+      )
+        continue;
       if (!sameInputs(row, proposal.expected)) {
         staleIds.push(row.id);
         continue;

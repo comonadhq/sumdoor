@@ -175,17 +175,7 @@ export async function merchantCandidates(
       return name ? [{ id: row.id, name }] : [];
     }),
   );
-  const { approved, trigrams } = await approvedCandidates(
-    db,
-    names,
-    aliases.map((a) => a.merchantId),
-  );
-  const ids = new Set(approved.map((m) => m.id));
-  return {
-    merchants: approved.map((m) => ({ ...m, status: "approved" })),
-    aliases: aliases.filter((a) => ids.has(a.merchantId)).map((a) => ({ ...a, status: "active" })),
-    trigrams: trigrams.filter((t) => ids.has(t.merchantId)),
-  };
+  return approvedCandidates(db, names, aliases);
 }
 
 export async function merchantNames(db: Db, spaceId: string, ids: readonly string[]) {

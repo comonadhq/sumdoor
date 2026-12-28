@@ -40,15 +40,16 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 447 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 475 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 367 |
-| Apache-2.0 | 44 |
-| ISC | 20 |
+| MIT | 382 |
+| Apache-2.0 | 53 |
+| ISC | 23 |
 | BSD-3-Clause | 6 |
 | Unlicense | 2 |
+| (AFL-2.1 OR BSD-3-Clause) | 1 |
 | (Apache-2.0 AND BSD-3-Clause) | 1 |
 | (Apache-2.0 AND MIT) | 1 |
 | (MPL-2.0 OR Apache-2.0) | 1 |
@@ -62,6 +63,9 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 
 | Package | Licence |
 |---|---|
+| `@ai-sdk/gateway` | Apache-2.0 |
+| `@ai-sdk/provider` | Apache-2.0 |
+| `@ai-sdk/provider-utils` | Apache-2.0 |
 | `@apm-js-collab/code-transformer` | Apache-2.0 |
 | `@electric-sql/client` | Apache-2.0 |
 | `@google-cloud/precise-date` | Apache-2.0 |
@@ -92,6 +96,11 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `@swc/types` | Apache-2.0 |
 | `@ui-sdk/core` | Apache-2.0 |
 | `@ui-sdk/react` | Apache-2.0 |
+| `@vercel/cli-config` | Apache-2.0 |
+| `@vercel/cli-exec` | Apache-2.0 |
+| `@vercel/oidc` | Apache-2.0 |
+| `@workflow/serde` | Apache-2.0 |
+| `ai` | Apache-2.0 |
 | `baseline-browser-mapping` | Apache-2.0 |
 | `caniuse-lite` | CC-BY-4.0 |
 | `class-variance-authority` | Apache-2.0 |
@@ -99,7 +108,9 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `dompurify` | (MPL-2.0 OR Apache-2.0) |
 | `drizzle-orm` | Apache-2.0 |
 | `geist` | OFL-1.1 |
+| `human-signals` | Apache-2.0 |
 | `import-in-the-middle` | Apache-2.0 |
+| `json-schema` | (AFL-2.1 OR BSD-3-Clause) |
 | `posthog-js` | (Apache-2.0 AND MIT) |
 | `prom-client` | Apache-2.0 |
 | `semifies` | Apache-2.0 |

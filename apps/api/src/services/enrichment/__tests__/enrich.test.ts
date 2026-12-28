@@ -15,7 +15,7 @@ import {
 } from "@sumdoor/db/schema";
 import { enrichmentScope } from "@sumdoor/jobs";
 import { type ExtractionProvider, fakeProvider, goldenSchema } from "@sumdoor/llm";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 import golden from "../../../../../../packages/merchants/goldens/model.json";
 import {
@@ -385,6 +385,27 @@ test("[control:B18-FLOW] I5_locked_fields_survive a Category default change on p
   expect(await audits(ids)).toMatchObject([{ payload: { transactionIds: [ids[0]], count: 1 } }]);
 });
 
+test("[control:B18-MAPPING] a late Provider hint selects its Category when the Merchant has no default", async () => {
+  const [taxes] = await admin
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(isNull(categories.spaceId), eq(categories.slug, "taxes")));
+  if (!taxes) throw new Error("missing taxes Category");
+  const { importBatchId, ids } = await batch(["Cedar"]);
+  await admin
+    .update(transactions)
+    .set({ providerCategory: "GOVERNMENT_AND_NON_PROFIT_TAX_PAYMENT" })
+    .where(inArray(transactions.id, ids));
+  await enrich(spaceId, { importBatchId }, context(jobs).ctx, {
+    write: writeMerchantPatches,
+    provider: fakeProvider([]),
+    cache: freshCache(),
+  });
+  expect(await audits(ids)).toMatchObject([
+    { payload: { resolved: [{ categoryId: taxes.id, source: "descriptor" }] } },
+  ]);
+});
+
 test("[control:B18-COUNTRY] child hints stay under the parent for the home country and cannot replace a User choice", async () => {
   await admin.update(spaces).set({ homeCountry: "IE" }).where(eq(spaces.id, spaceId));
   const parent = crypto.randomUUID(),
@@ -508,21 +529,20 @@ test("[control:B18-PRIVATE] a warm cache cannot cross a Space alias, override or
     foreignAccount = crypto.randomUUID(),
     merchantId = crypto.randomUUID(),
     pending = crypto.randomUUID();
-  const ownerId = crypto.randomUUID(),
+  const warmed = crypto.randomUUID(),
+    ownerId = crypto.randomUUID(),
     similar = crypto.randomUUID();
   const pattern = "Faro Club";
   try {
-    await admin
-      .insert(accounts)
-      .values({
-        id: foreignAccount,
-        spaceId: other,
-        currency: "GBP",
-        name: "Synthetic",
-        kind: "checking",
-        classification: "asset",
-        manual: true,
-      });
+    await admin.insert(accounts).values({
+      id: foreignAccount,
+      spaceId: other,
+      currency: "GBP",
+      name: "Synthetic",
+      kind: "checking",
+      classification: "asset",
+      manual: true,
+    });
     await admin.insert(merchants).values([
       {
         id: merchantId,
@@ -583,6 +603,33 @@ test("[control:B18-PRIVATE] a warm cache cannot cross a Space alias, override or
       provider: fakeProvider([]),
       cache,
     });
+    await admin.insert(transactions).values({ ...fixture(pattern), id: warmed, manual: true });
+    const model = fakeProvider([
+      goldenSchema.parse({
+        request: {
+          ...golden.request,
+          parts: [{ type: "text", text: '[{"id":"r0","fragment":"faro club"}]' }],
+        },
+        answer: { rows: [{ id: "r0", name: "Shared candidate", confidence: 88 }] },
+      }),
+    ]);
+    expect(
+      (await modelNames(new Map([[foreign, pattern]]), model, cache, ctx.log)).get(foreign),
+    ).toEqual({ name: "Shared candidate", confidence: 88 });
+    await enrich(spaceId, { transactionId: warmed }, ctx, {
+      write: writeMerchantPatches,
+      provider,
+      cache,
+    });
+    const [privateMatch] = await admin
+      .select()
+      .from(transactions)
+      .where(eq(transactions.id, warmed));
+    expect(privateMatch).toMatchObject({
+      merchantId,
+      merchantSource: "exact",
+      displayName: "Private choice",
+    });
     const source = { transactionId: similar };
     await runTrigger({ ...source, scope: enrichmentScope(other, source) }, ctx);
     expect(await audits([similar])).toEqual([]);
@@ -610,7 +657,7 @@ test("[control:B18-PRIVATE] a warm cache cannot cross a Space alias, override or
     });
   } finally {
     await second.drop();
-    await admin.delete(transactions).where(inArray(transactions.id, [ownerId, similar]));
+    await admin.delete(transactions).where(inArray(transactions.id, [ownerId, similar, warmed]));
     await admin
       .delete(spaceMerchantOverrides)
       .where(eq(spaceMerchantOverrides.merchantId, merchantId));

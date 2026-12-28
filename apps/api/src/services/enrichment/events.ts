@@ -86,9 +86,12 @@ registerActivityConsumer({
   id: "ledger.enrich",
   kind: "task",
   payload({ envelope: { spaceId }, event: { payload } }) {
-    if (payload.importBatchId !== undefined)
-      return { spaceId, importBatchId: payload.importBatchId };
-    if (payload.syncRunId !== undefined) return { spaceId, syncRunId: payload.syncRunId };
+    const { importBatchId, syncRunId } = payload;
+    if (importBatchId !== undefined && syncRunId !== undefined)
+      throw new Error("ambiguous posted Transaction source");
+    if (importBatchId !== undefined)
+      return { spaceId, importBatchId: z.string().parse(importBatchId) };
+    if (syncRunId !== undefined) return { spaceId, syncRunId: z.string().parse(syncRunId) };
     const posted = payload.postedIds;
     const transactionId =
       payload.transactionId ??

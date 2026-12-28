@@ -1,7 +1,11 @@
-import { refreshCategory } from "../enrichment/enrich";
+import { type EnrichmentRun, enrichmentScope, type TaskPayload } from "@sumdoor/jobs";
+
+import { enrich, refreshCategory } from "../enrichment/enrich";
+import { enrichmentEnabled } from "../enrichment/env";
 import { writeMerchantPatches } from "../ledger/merchant-patches";
+import { sourceSpace } from "../ledger/read-contracts";
 import type { ActivityEnvelope, ConsumerInlineRuntime } from "../notifications/events";
-import { createRecordedTransaction } from "./context";
+import { createRecordedTransaction, type ExplicitJobContext } from "./context";
 
 export async function categoryChanged(
   { spaceId, correlationId }: ActivityEnvelope,
@@ -16,13 +20,6 @@ export async function categoryChanged(
     writeMerchantPatches,
   );
 }
-
-import { type EnrichmentRun, enrichmentScope, type TaskPayload } from "@sumdoor/jobs";
-
-import { enrich } from "../enrichment/enrich";
-import { enrichmentEnabled } from "../enrichment/env";
-import { sourceSpace } from "../ledger/read-contracts";
-import type { ExplicitJobContext } from "./context";
 
 export { enrichmentEnabled };
 

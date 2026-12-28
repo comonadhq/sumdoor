@@ -252,7 +252,7 @@ test("[control:B18-SCALARS] enrichment has exactly one source and keeps the Spac
     [{ id: "ledger.enrich", entityId: spaceId, payload, idempotencyKey }],
     async (taskIdentifier, items) => {
       expect(JSON.stringify(items)).not.toContain(spaceId);
-      expect({ data: items[0]?.payload, options: items[0]?.options }).toEqual(sent);
+      expect(sent).toEqual({ data: items[0]?.payload, options: items[0]?.options });
       return { id: "batch", runs: [{ ok: true, id: "run", taskIdentifier, output: null }] };
     },
   );

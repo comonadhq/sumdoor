@@ -6,6 +6,7 @@ import { accounts, merchants, transactions } from "../schema";
 import { openRoleTestDb, type RoleTestDb } from "../test/roles";
 import {
   applyMerchantProposals,
+  type LockableTransactionColumn,
   MERCHANT_COLUMNS,
   planTransactionUpdateColumns,
   updateTransactions,
@@ -19,7 +20,7 @@ afterAll(async () => {
   await helper?.close();
 });
 
-test("I5_locked_fields_survive protects the whole assignment and country evidence", () => {
+test("[control:B18-LOCKS] I5_locked_fields_survive protects the whole assignment and country evidence", () => {
   const country = ["country_code", "country_source", "country_confidence"] as const;
   for (const group of [MERCHANT_COLUMNS, country]) {
     for (const lock of group) {
@@ -30,7 +31,7 @@ test("I5_locked_fields_survive protects the whole assignment and country evidenc
   }
 });
 
-test("Ledger locks visible rows, checks the original inputs and returns only actual per-ID changes", async () => {
+test("[control:B18-WRITE] Ledger locks visible rows, checks the original inputs and returns only actual per-ID changes", async () => {
   const {
     owner: { spaceId },
   } = await helper.seededPersonas();
@@ -94,21 +95,24 @@ test("Ledger locks visible rows, checks the original inputs and returns only act
     expect(result.changed).toMatchObject([
       { ...patch, ...snapshot, id: second.id, flowType: "income" },
     ]);
-    expect([...(result.skippedLockedFields.get(first.id) ?? [])].sort()).toEqual(
-      [
-        ...MERCHANT_COLUMNS,
-        "country_code",
-        "country_source",
-        "country_confidence",
-        "category_id",
-        "display_name",
-        "flow_type",
-      ].sort(),
-    );
+    const skipped: LockableTransactionColumn[] = [
+      ...MERCHANT_COLUMNS,
+      "country_code",
+      "country_source",
+      "country_confidence",
+      "category_id",
+      "display_name",
+      "flow_type",
+    ];
+    expect([...(result.skippedLockedFields.get(first.id) ?? [])].sort()).toEqual(skipped.sort());
     expect(result.events).toMatchObject([
       { event: "transaction.updated", keyParts: [second.id], undo: null },
     ]);
-    const stale = await applyMerchantProposals(db, spaceId, [proposal]);
+    const replay = await applyMerchantProposals(db, spaceId, [proposal]);
+    expect(replay).toMatchObject({ staleIds: [], changed: [], events: [] });
+    const stale = await applyMerchantProposals(db, spaceId, [
+      { ...proposal, expected: { ...second, merchantSource: "user" } },
+    ]);
     expect(stale).toMatchObject({ staleIds: [second.id], changed: [], events: [] });
     for (const invalid of [
       { merchantConfidence: 101 },
@@ -131,6 +135,7 @@ test("Ledger locks visible rows, checks the original inputs and returns only act
       actor: "user",
       patch: { merchantId, merchantSource: "user", merchantConfidence: 100 },
     });
+    expect(assigned.events[0]?.undo).toBeNull();
     expect(assigned.items[0]?.addedLockedFields).toEqual([...MERCHANT_COLUMNS]);
     expect(assigned.events[0]?.payload.diff).toContainEqual({
       field: "merchant_source",

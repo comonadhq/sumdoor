@@ -20,6 +20,7 @@ import { registerActivityConsumer } from "../../api/src/services/notifications/e
 import { runFxDailyTask } from "./tasks/fx/daily";
 import {
   createTriggerExplicitContext,
+  createTriggerJobLogger,
   type FetchLike,
   runTriggerAmbientBody,
   runTriggerExplicitBody,
@@ -56,6 +57,27 @@ async function thrownBy(run: () => Promise<unknown>): Promise<unknown> {
   }
   throw new Error("expected the run to fail");
 }
+
+test("[control:B18-RUN-LOG] a failed enrichment dispatch keeps the Space and dispatch key out of Trigger logs", () => {
+  const logged = spyOn(logger, "error").mockImplementation(() => {});
+  const spaceId = crypto.randomUUID();
+  try {
+    createTriggerJobLogger().error({
+      event: "activity_consumer_failed",
+      ids: {
+        consumerId: "ledger.enrich",
+        spaceId,
+        idempotencyKey: "ledger.enrich:" + spaceId,
+        correlationId: "run_1",
+      },
+    });
+    expect(logged.mock.calls).toEqual([
+      ["activity_consumer_failed", { consumerId: "ledger.enrich", correlationId: "run_1" }],
+    ]);
+  } finally {
+    logged.mockRestore();
+  }
+});
 
 type BlockedRetry = { readonly raw: unknown; readonly reported: unknown };
 

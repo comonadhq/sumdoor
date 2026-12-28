@@ -76,18 +76,16 @@ test("[control:B18-ACCESS] owner sees the manual row while the other User cannot
           .where(eq(accounts.spaceId, spaceId))
           .limit(1);
         if (!account) throw new Error("missing Account");
-        await db
-          .insert(transactions)
-          .values({
-            id: transactionId,
-            spaceId,
-            accountId: account.id,
-            currency: account.currency,
-            amountMinor: -105,
-            manual: true,
-            status: "posted",
-            bookedDate: "2026-12-11",
-          });
+        await db.insert(transactions).values({
+          id: transactionId,
+          spaceId,
+          accountId: account.id,
+          currency: account.currency,
+          amountMinor: -105,
+          manual: true,
+          status: "posted",
+          bookedDate: "2026-12-11",
+        });
       });
       const [expected] = await inRole(db, { role: "authenticated", userId: owner.userId }, () =>
         enrichmentRows(db, spaceId, { transactionId }),
