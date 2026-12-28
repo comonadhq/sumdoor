@@ -1,6 +1,6 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, expectTypeOf, test } from "bun:test";
 
-import { providerWebhooksInPrivate as callbacks } from "@sumdoor/db";
+import { type ProviderWebhookSender, providerWebhooksInPrivate as callbacks } from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
@@ -24,7 +24,7 @@ const keys = new Set<string>();
 function delivery(
   emailId = crypto.randomUUID(),
   senderKey: string = crypto.randomUUID(),
-  provider = "resend",
+  provider: ProviderWebhookSender = "resend",
 ) {
   keys.add(`${provider}:${senderKey}`);
   return {
@@ -104,9 +104,18 @@ test("[control:CALLBACK-ROLLBACK] the caller can roll back a successful insert",
 });
 
 describe("[control:CALLBACK-VALIDATE] invalid callbacks fail before SQL", () => {
-  test("unknown senders and blank fields", async () => {
+  test("only known senders are valid at compile time and runtime", async () => {
+    expectTypeOf<
+      Parameters<typeof storeProviderCallback>[1]["provider"]
+    >().toEqualTypeOf<ProviderWebhookSender>();
+    await expect(
+      Reflect.apply(storeProviderCallback, undefined, [api, { ...delivery(), provider: "csv" }]),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
+  test("blank fields", async () => {
     const input = delivery();
-    for (const invalid of [{ provider: "csv" }, { senderKey: " \t" }, { eventType: "\n" }]) {
+    for (const invalid of [{ senderKey: " \t" }, { eventType: "\n" }]) {
       await expect(storeProviderCallback(api, { ...input, ...invalid })).rejects.toBeInstanceOf(
         ZodError,
       );
@@ -132,7 +141,7 @@ test("[control:CALLBACK-READ] only Resend matches an email ID, even when senders
   const input = delivery();
   const emailId = input.payload.data.email_id;
   await asService(api, "read write", async (tx) => {
-    for (const provider of ["plaid", "saltedge"]) {
+    for (const provider of ["plaid", "saltedge"] satisfies ProviderWebhookSender[]) {
       const other = delivery(emailId, input.senderKey, provider);
       expect(await storeProviderCallback(tx, { ...other, subjectRef: null })).toBe("stored");
     }

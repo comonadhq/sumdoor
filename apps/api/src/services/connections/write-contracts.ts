@@ -7,7 +7,7 @@ import type { Db } from "@sumdoor/db/queries/db";
 import { z } from "zod";
 
 const callback = z.object({
-  provider: z.string().pipe(z.enum(PROVIDER_WEBHOOK_SENDERS)),
+  provider: z.enum(PROVIDER_WEBHOOK_SENDERS),
   eventType: z.string().regex(/\S/),
   subjectRef: z.string().nullable(),
   payload: z.union([
