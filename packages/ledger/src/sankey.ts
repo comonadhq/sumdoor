@@ -2,7 +2,14 @@ import { calendarDay, isVisibleRow } from "./candidates";
 import { snapshotAtPurchaseRate } from "./fx";
 import { allocate } from "./money";
 import { assertExponent, assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
-import { cashShares, hidden, isCardRefund, isCardSpend, pairedRows } from "./sankey-basis";
+import {
+  cashShares,
+  hidden,
+  isCardRefund,
+  isCardSpend,
+  isRefund,
+  pairedRows,
+} from "./sankey-basis";
 import {
   type Gap,
   type SankeyProps,
@@ -112,6 +119,12 @@ function canonicalRows(query: SankeyQuery) {
       throw new RangeError("invalid report row");
     assertSafeInteger(row.amountMinor, "amountMinor");
     rows.set(row.id, row);
+  }
+  for (const row of rows.values()) {
+    if (!isRefund(row)) continue;
+    if (row.amountMinor < 0 || row.purchaseId === row.id) throw new RangeError("invalid refund");
+    const purchase = row.purchaseId && rows.get(row.purchaseId);
+    if (purchase && purchase.amountMinor >= 0) throw new RangeError("invalid refund purchase");
   }
   return rows;
 }
@@ -233,8 +246,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     if (out.currency !== incoming.currency) {
       if (transfer.fxSpreadCurrency !== baseCurrency.code || transfer.fxSpreadMinor === null)
         spread = null;
-      else if (spread !== null)
-        spread += BigInt(assertSafeInteger(transfer.fxSpreadMinor, "fxSpreadMinor"));
+      else if (spread !== null) spread += BigInt(transfer.fxSpreadMinor);
     }
     if (transfer.kind === "cc_payment" || classOf(out) === classOf(incoming)) continue;
     for (const leg of [out, incoming]) {
@@ -263,7 +275,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
       continue;
     }
     const value = row.snapshot.baseAmountMinor;
-    const refund = row.kind === "refund" || row.flowType === "refund";
+    const refund = isRefund(row);
     if (refund && row.purchaseId) {
       const purchase = rows.get(row.purchaseId);
       if (

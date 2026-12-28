@@ -1,5 +1,5 @@
 import { allocate, roundHalfEven } from "./money";
-import { bigintToSafeNumber as safe } from "./money/errors";
+import { assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
 import type { SankeyQuery, SankeyRow, SankeyTransfer } from "./sankey-contract";
 
 export interface Pair {
@@ -13,7 +13,8 @@ export function pairedRows(rows: Map<string, SankeyRow>, transfers: readonly San
   const fees = new Set<string>();
   const pairs: Pair[] = [];
   for (const transfer of transfers) {
-    const { outflowId, inflowId, feeTxnIds } = transfer;
+    const { outflowId, inflowId, feeTxnIds, fxSpreadMinor } = transfer;
+    if (fxSpreadMinor !== null) assertSafeInteger(fxSpreadMinor, "fxSpreadMinor");
     if (legs.has(outflowId) || legs.has(inflowId) || outflowId === inflowId)
       throw new RangeError("duplicate transfer leg");
     legs.add(outflowId);
@@ -29,8 +30,12 @@ export function pairedRows(rows: Map<string, SankeyRow>, transfers: readonly San
   return { legs, fees, pairs };
 }
 
+export function isRefund(row: SankeyRow) {
+  return row.kind === "refund" || row.flowType === "refund";
+}
+
 export function isCardRefund(row: SankeyRow) {
-  return row.accountKind === "credit_card" && (row.kind === "refund" || row.flowType === "refund");
+  return row.accountKind === "credit_card" && isRefund(row);
 }
 
 export function isCardSpend(row: SankeyRow) {
@@ -95,12 +100,15 @@ export function cashShares(
   legs: Set<string>,
   pairs: Pair[],
 ) {
+  const payments = pairs.filter((pair) => pair.transfer.kind === "cc_payment");
+  const paymentIds = new Set(payments.map(({ out }) => out.id));
   const statements = new Map<string, readonly string[]>();
   const credits = [...rows.values()].filter(
     (row) => isCardRefund(row) && !hidden(row) && !legs.has(row.id) && row.flowType !== "transfer",
   );
   const listed = new Set<string>();
   for (const statement of query.statements ?? []) {
+    if (!paymentIds.has(statement.paymentId)) throw new RangeError("orphan Statement");
     if (statements.has(statement.paymentId)) throw new RangeError("duplicate payment");
     statements.set(statement.paymentId, statement.purchaseIds);
     for (const id of statement.creditIds ?? []) {
@@ -122,9 +130,7 @@ export function cashShares(
       key: "0:" + credit.id,
       credit,
     })),
-    ...pairs
-      .filter((pair) => pair.transfer.kind === "cc_payment")
-      .map((pair) => ({ date: pair.out.effectiveDate, key: "1:" + pair.out.id, pair })),
+    ...payments.map((pair) => ({ date: pair.out.effectiveDate, key: "1:" + pair.out.id, pair })),
   ].sort((a, b) => {
     const left = a.date + a.key;
     const right = b.date + b.key;

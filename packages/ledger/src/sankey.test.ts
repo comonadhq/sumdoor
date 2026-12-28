@@ -1221,3 +1221,42 @@ describe("M7 report invariants", () => {
     expect(schemas.report.safeParse({ ...report, summary }).success).toBe(false);
   });
 });
+
+describe("M8 invalid links and amounts", () => {
+  test.each(["absent", "transfer"])("rejects a Statement credit when the payment is %s", (kind) => {
+    const rows = [row("purchase", -100, card), row("credit", 50, cardRefund), ...cardPayment(50)];
+    const statements = [{ paymentId: "payment", purchaseIds: ["purchase"], creditIds: ["credit"] }];
+    const transfers = kind === "absent" ? [] : [pair("payment", "receipt")];
+    expect(() =>
+      projectSankeyReport(query(rows, { basis: "cash", statements, transfers })),
+    ).toThrow(RangeError);
+  });
+
+  test("an unknown FX spread cannot hide a later invalid spread", () => {
+    const euro = { currency: "EUR", accountId: "euro" };
+    const rows = [row("a", -1), row("b", 1, euro), row("c", -1), row("d", 1, euro)];
+    const transfers = [
+      pair("a", "b"),
+      { ...pair("c", "d"), fxSpreadCurrency: "GBP", fxSpreadMinor: 1.5 },
+    ];
+    expect(() => projectSankeyReport(query(rows, { transfers }))).toThrow(
+      expect.objectContaining({ code: "not_safe_integer" }),
+    );
+  });
+
+  test("a refund cannot reference itself", () => {
+    const refund = row("refund", 1, { kind: "refund", purchaseId: "refund" });
+    expect(() => projectSankeyReport(query([refund]))).toThrow(RangeError);
+  });
+  test.each([0, 1])("a refund cannot reference a purchase of %i", (amount) => {
+    const rows = [
+      row("purchase", amount),
+      row("refund", 1, { kind: "refund", purchaseId: "purchase" }),
+    ];
+    expect(() => projectSankeyReport(query(rows))).toThrow(RangeError);
+  });
+  test.each(["accrual", "cash"] as const)("rejects a negative refund on %s", (basis) => {
+    const refund = row("refund", -1, { ...card, kind: "refund" });
+    expect(() => projectSankeyReport(query([refund], { basis }))).toThrow(RangeError);
+  });
+});
