@@ -1,78 +1,258 @@
 {
   "version": 1,
-  "change": "S0 T10 anonymiser (#134)",
-  "base": "677e58ed810f9deb69f75972901e695d69ada8f2",
+  "change": "B18/S1 Merchant ownership (#430)",
+  "base": "d91b9d3be42974e384bb2321001bc2b821a9f17e",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+    },
+    {
+      "path": "apps/api/src/services/platform/__tests__/read-contracts.test.ts",
+      "obligation": "B18-APPROVAL",
+      "modelRefs": ["ApprovedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/platform/read-contracts.ts",
+      "obligation": "B18-APPROVAL",
+      "modelRefs": ["ApprovedOnly"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
     },
     {
-      "path": "docs/product/pending/alex-s0-t10-anonymiser.md",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
     },
     {
-      "path": "formal/s0-t10-anonymiser/Anonymise.cfg",
-      "obligation": "T10-FILES",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
     },
     {
-      "path": "formal/s0-t10-anonymiser/Anonymise.tla",
-      "obligation": "T10-FILES",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "docs/product/pending/alex-b18-s1-merchant-schema.md",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
     },
     {
-      "path": "formal/s0-t10-anonymiser/contract.md",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "formal/b18-s1-merchant-schema/MerchantOwnership.cfg",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
     },
     {
-      "path": "formal/s0-t10-anonymiser/spec-drift.json",
-      "obligation": "T10-FORMAT",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "formal/b18-s1-merchant-schema/MerchantOwnership.tla",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
     },
     {
-      "path": "tooling/fixtures/anonymise.test.ts",
-      "obligation": "T10-FORMAT",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "formal/b18-s1-merchant-schema/contract.md",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
     },
     {
-      "path": "tooling/fixtures/anonymise.ts",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "formal/b18-s1-merchant-schema/spec-drift.json",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.insert.test.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/db/src/schema/categories.ts",
+      "obligation": "B18-ARRAYS",
+      "modelRefs": ["ArrayNote"]
+    },
+    {
+      "path": "packages/db/src/schema/exports.ts",
+      "obligation": "B18-ARRAYS",
+      "modelRefs": ["ArrayNote"]
+    },
+    {
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/db/src/schema/merchant_aliases.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/db/src/schema/merchant_submissions.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/db/src/schema/merchants.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+    },
+    {
+      "path": "packages/db/src/schema/private.ts",
+      "obligation": "B18-ARRAYS",
+      "modelRefs": ["ArrayNote"]
+    },
+    {
+      "path": "packages/db/src/schema/space_merchant_overrides.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/db/src/schema/spaces.ts",
+      "obligation": "B18-ARRAYS",
+      "modelRefs": ["ArrayNote"]
+    },
+    {
+      "path": "packages/db/src/schema/transactions.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228113000_transactions_merchants.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228113100_merchants.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228113200_merchant_aliases.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228113300_merchant_submissions.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228113400_space_merchant_overrides.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/17_transactions_merchants.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/35_merchants.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/36_merchant_aliases.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/37_merchant_submissions.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/38_space_merchant_overrides.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/c.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/merchants.test.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/retention.test.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/transactions.test.sql",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B18-OWNERSHIP",
+      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+    },
+    {
+      "path": "tooling/stack/derive-schema.test.ts",
+      "obligation": "B18-ARRAYS",
+      "modelRefs": ["ArrayNote"]
+    },
+    {
+      "path": "tooling/stack/derive-schema.ts",
+      "obligation": "B18-ARRAYS",
+      "modelRefs": ["ArrayNote"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/fixtures/anonymise.ts",
-      "symbol": "anonymiseCsv"
+      "path": "tooling/boundaries.test.ts",
+      "symbol": "globalWriteProblem"
     },
-    "terms": ["Import batch", "Transaction"],
+    "terms": ["Merchant", "Merchant alias", "Merchant submission"],
     "invariants": [
       {
-        "name": "PrivateMasked",
-        "modelRef": "PrivateMasked"
+        "name": "GlobalProtected",
+        "modelRef": "GlobalProtected"
       },
       {
-        "name": "KeptIntact",
-        "modelRef": "KeptIntact"
+        "name": "SpaceAllowed",
+        "modelRef": "SpaceAllowed"
       },
       {
-        "name": "NewFileOnly",
-        "modelRef": "NewFileOnly"
+        "name": "ApprovedOnly",
+        "modelRef": "ApprovedOnly"
       },
       {
-        "name": "CountsOnly",
-        "modelRef": "CountsOnly"
+        "name": "ArrayNote",
+        "modelRef": "ArrayNote"
       }
     ],
     "adrs": [
@@ -82,8 +262,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-t10-anonymiser/spec-drift.json",
-      "criteria": ["T10-PRIVACY", "T10-FORMAT", "T10-FILES"]
+      "matrix": "formal/b18-s1-merchant-schema/spec-drift.json",
+      "criteria": ["B18-OWNERSHIP", "B18-APPROVAL", "B18-ARRAYS"]
     }
   },
   "category": {
@@ -92,149 +272,149 @@
     },
     "objects": [
       {
-        "name": "StatementAndOptions",
+        "name": "TableAndStatement",
         "link": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "anonymiseCsv"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "globalWriteProblem"
         }
       },
       {
-        "name": "CopyAndSummary",
+        "name": "RefusalOrNull",
         "link": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "anonymiseCsv"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "globalWriteProblem"
         }
       }
     ],
     "arrows": [
       {
-        "name": "anonymiseCsv",
-        "from": "StatementAndOptions",
-        "to": "CopyAndSummary",
+        "name": "globalWriteProblem",
+        "from": "TableAndStatement",
+        "to": "RefusalOrNull",
         "link": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "anonymiseCsv"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "globalWriteProblem"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "For the same bytes, options and key the copy bytes and every summary field must match.",
+    "equality": "The same table and statement give the same reason or null.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The pure write rule defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The pure write rule defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The pure write rule defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The pure write rule defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The pure write rule defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The pure write rule defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The pure write rule defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The pure write rule defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/fixtures/anonymise.test.ts"
+    "typedWitness": "tooling/boundaries.test.ts"
   },
   "abstraction": {
-    "hides": "The parser preserves field spelling and record boundaries while the tool masks unselected values.",
+    "hides": "The gate classifies writes by table and Space key before a service reaches the database.",
     "callersKnow": [
-      "The owner selects a header, safe columns and a new output path.",
-      "The CLI combines all --keep lists and exact --keep-col names into one list that replaces the profile defaults.",
-      "A stable key groups equal values in the same column across runs."
+      "Platform owns the directory and global alias writes.",
+      "Space services must supply a Space key for a private alias.",
+      "Platform reads expose only requested Merchants with approval."
     ],
-    "deletionTest": "Without this tool the owner would have to redact cells and check the file format by hand before sharing each fixture.",
+    "deletionTest": "Without the guard a Space service could request a global alias write with a null Space key.",
     "alternatives": [
       {
-        "name": "Remove columns",
-        "rejectedBecause": "The header and the positions of the bank fields would change."
+        "name": "Treat every alias as global",
+        "rejectedBecause": "This would reject an explicit Space alias write."
       },
       {
-        "name": "Use one constant for all private cells",
-        "rejectedBecause": "Different counterparties would collapse into a single group."
+        "name": "Test only for the presence of the key",
+        "rejectedBecause": "A null value names a global alias."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "anonymiseCsv"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "globalWriteProblem"
         },
-        "modelAction": "Transform"
+        "modelAction": "Decide"
       },
       {
         "concrete": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "main"
+          "path": "apps/api/src/services/platform/read-contracts.ts",
+          "symbol": "approvedMerchantsByIds"
         },
-        "modelAction": "Write"
+        "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "main"
+          "path": "tooling/stack/derive-schema.ts",
+          "symbol": "renderDerived"
         },
-        "modelAction": "Report"
+        "modelAction": "Render"
       }
     ],
     "omitted": [
-      "The model takes validity as input. CLI tests cover decimal header lines, repeated options and names with commas.",
-      "Tests cover HMAC grouping, individual encodings, quoting, the profile lists and currency counts.",
-      "The existing destination class covers directories and dangling symbolic links. File tests also cover hard and symbolic links to the source."
+      "The model starts after the gate identifies a writer outside Platform. Tests cover job paths and syntax.",
+      "Database tests cover role grants, row policies, constraints, merge targets and erasure.",
+      "Generator tests compare the two header lines and the text of the array warning."
     ]
   },
   "model": {
-    "module": "formal/s0-t10-anonymiser/Anonymise.tla",
-    "config": "formal/s0-t10-anonymiser/Anonymise.cfg",
+    "module": "formal/b18-s1-merchant-schema/MerchantOwnership.tla",
+    "config": "formal/b18-s1-merchant-schema/MerchantOwnership.cfg",
     "dependencies": [],
     "bounds": [
-      "One representative part of a file, five classes of content, two validity states and three destination classes."
+      "Two tables, five Space key forms, four directory states, a request flag and an array flag."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"],
+    "invariants": ["TypeOK", "GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-t10-anonymiser/Anonymise.tla",
-    "action": "Transform",
-    "original": "                [] part = \"private\" -> \"pseudonym\"",
-    "replacement": "                [] part = \"private\" -> \"original\"",
-    "defect": "A private value reaches the copy in plain text.",
+    "file": "formal/b18-s1-merchant-schema/MerchantOwnership.tla",
+    "action": "Decide",
+    "original": "  /\\ allowed' = (target = \"alias\" /\\ scope = \"own\")",
+    "replacement": "  /\\ allowed' = (target = \"alias\" /\\ scope \\in {\"own\", \"snakeNull\"})",
+    "defect": "A Space service can write a global alias with a null space_id.",
     "expect": {
       "kind": "invariant",
-      "name": "PrivateMasked"
+      "name": "GlobalProtected"
     }
   },
   "limits": [
-    "The model assumes the owner selects a safe header and keep list. It checks the disposition of one part at a time.",
-    "The write models exclusive file creation. It omits disk errors after creation and interruption of the process."
+    "The model classifies representative inputs. It does not parse source text or evaluate SQL.",
+    "The model treats the array note as one value and leaves the exact words to the generator tests."
   ]
 }

@@ -676,6 +676,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares the bytes and each summary field. The function defines no custom composition, functor or monad.
 > `tooling/fixtures/anonymise.test.ts` supplies the typed witness.
 
+> **Note 2026-12-28, B18/S1, Merchant ownership (#430).**
+> B18/S1 and `formal/b18-s1-merchant-schema/contract.md` define which writes require Platform.
+> In `tooling/boundaries.test.ts`, `globalWriteProblem` takes a table and a write statement. It returns a reason or null.
+> Equality compares the result for the same input. The function defines no custom composition, functor or monad.
+> The same file supplies the typed witness for both forms of the Space key.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1126,6 +1132,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `anonymiseCsv` implements `Transform`. In `main`, `Write` creates a new file and `Report` prints the summary after the write.
 > `formal/s0-t10-anonymiser/Anonymise.tla` and `formal/s0-t10-anonymiser/Anonymise.cfg` check `PrivateMasked`, `KeptIntact`, `NewFileOnly` and `CountsOnly`.
 > `formal/s0-t10-anonymiser/spec-drift.json` links the controls. The negative control copies a private cell and violates `PrivateMasked`.
+
+> **Note 2026-12-28, B18/S1, Merchant ownership (#430).**
+> `globalWriteProblem` implements `Decide`. The model also maps `approvedMerchantsByIds` to `Read` and `renderDerived` to `Render`.
+> `formal/b18-s1-merchant-schema/MerchantOwnership.tla` and `formal/b18-s1-merchant-schema/MerchantOwnership.cfg` cover `GlobalProtected`, `SpaceAllowed`, `ApprovedOnly` and `ArrayNote`.
+> `formal/b18-s1-merchant-schema/spec-drift.json` links the controls. The negative control accepts `space_id: null` and violates `GlobalProtected`.
 
 #### Verification
 

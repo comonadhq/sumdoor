@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(107);
+select plan(110);
 
 select columns_are('public', 'merchants', array[
   'id','canonical_name','slug','domain','wikidata_id','nsi_id','country_codes','mcc','default_category_id',
@@ -128,6 +128,12 @@ from (values
   ('delete a Merchant', 'delete from merchants'),
   ('insert a global alias', $$insert into merchant_aliases (merchant_id,kind,pattern,weight,scope)
     values ('b1800000-0000-4000-8000-000000000001','exact','CAFE',1,'global')$$),
+  ('update a matched global alias', $$merge into merchant_aliases a using
+    (values ('b1810000-0000-4000-8000-000000000001'::uuid)) source(id)
+    on a.id = source.id when matched then update set weight = 9$$),
+  ('delete a matched global alias', $$merge into merchant_aliases a using
+    (values ('b1810000-0000-4000-8000-000000000001'::uuid)) source(id)
+    on a.id = source.id when matched then delete$$),
   ('promote a private alias', $$update merchant_aliases set space_id = null, scope = 'global' where pattern = 'Morning cafe'$$),
   ('move an alias', $$update merchant_aliases set space_id = (select space_id from people where who = 'other') where pattern = 'Morning cafe'$$),
   ('insert a foreign alias', $$insert into merchant_aliases (merchant_id,kind,pattern,weight,scope,space_id,provider)
@@ -216,6 +222,13 @@ select is((select array_agg(status order by id) from merchants where id::text li
   array['approved','pending','rejected','retired'], 'I9_merchant_approval_is_platform_only: service sees every state');
 select is((select array_agg(weight order by id) from merchant_aliases where id::text like 'b1810000-%' and space_id is null),
   array[1,1], 'I9_merchant_approval_is_platform_only: both global aliases survive unchanged');
+insert into merchant_aliases (id, merchant_id, kind, pattern, weight, scope)
+  values ('b1840000-0000-4000-8000-000000000001','b1800000-0000-4000-8000-000000000001','regex','^BLUE ',1,'global');
+update merchant_aliases set status = 'rejected' where id = 'b1840000-0000-4000-8000-000000000001';
+select results_eq(
+  $$delete from merchant_aliases where id = 'b1840000-0000-4000-8000-000000000001' returning status$$,
+  $$values ('rejected'::text)$$,
+  'I9_merchant_approval_is_platform_only: service creates, rejects and removes a global regex alias');
 select throws_ok($$update merchant_aliases set scope = 'space' where space_id is null$$,'23514',null,
   'I9b_directory_admits_space_data_by_submission_or_three_spaces: a Space alias must have a Space');
 select throws_ok($$update merchant_aliases set space_id = (select space_id from people where who = 'owner')
