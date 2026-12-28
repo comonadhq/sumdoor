@@ -5,6 +5,7 @@ export type CliCommandEntry = Readonly<{
   readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   readonly path: string;
   readonly scope: string;
+  readonly exactlyOneOf?: readonly [string, string];
   readonly confirm?: boolean | "conditional";
 }>;
 
@@ -181,6 +182,7 @@ export const CLI_COMMANDS = [
     method: "POST",
     path: "/transactions/{id}/attach",
     scope: "transactions.write",
+    exactlyOneOf: ["file", "uploadPath"],
   },
   {
     operationId: "transactions.create",

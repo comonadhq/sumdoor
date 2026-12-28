@@ -2,6 +2,7 @@ import type { Database } from "@sumdoor/db";
 import {
   isJsonMediaType,
   isToolDisabled,
+  isToolVisible,
   type McpToolCallEvent,
   principalHoldsDescriptorScope,
   validateMcpHostAndOrigin,
@@ -13,6 +14,7 @@ import type { Door } from "../../api/registry";
 import type { PrincipalResolver, SpacePrincipal } from "../../api/resolve-principal";
 import { createApiMcpRuntime } from "../../mcp/server";
 import { allowedOAuthOrigins } from "../../services/access/oauth";
+import { MAX_ATTACHMENT_BASE64_LENGTH } from "../../services/ledger/attachment-file";
 import type { LadderRouter } from "../../trpc/init";
 import { type AuthVariables, bearerAuth } from "../middleware/auth";
 import { bearerChallenge } from "./well-known";
@@ -25,6 +27,7 @@ type McpEnv = Readonly<{
 }>;
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
+const ATTACH_TOOL = "transactions_attach";
 const LOCAL_HOSTS = [
   "localhost",
   "127.0.0.1",
@@ -57,6 +60,14 @@ export function allowedMcpHosts(serverUrl: string, env: McpEnv): ReadonlySet<str
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function inlineFileLength(body: unknown): number {
+  if (!isRecord(body) || body.method !== "tools/call" || !isRecord(body.params)) return 0;
+  const { name, arguments: args } = body.params;
+  return name === ATTACH_TOOL && isRecord(args) && typeof args.file === "string"
+    ? args.file.length
+    : 0;
 }
 
 function calledToolNames(parsedBody: unknown): string[] {
@@ -97,7 +108,8 @@ async function readBoundedText(
   request: Request,
   maxBytes: number,
 ): Promise<
-  { readonly ok: true; readonly text: string } | { readonly ok: false; readonly tooLarge: true }
+  | { readonly ok: true; readonly text: string; readonly size: number }
+  | { readonly ok: false; readonly tooLarge: true }
 > {
   const headerLength = request.headers.get("content-length");
   if (headerLength !== null) {
@@ -107,7 +119,7 @@ async function readBoundedText(
     }
   }
   const stream = request.body;
-  if (stream === null) return { ok: true, text: "" };
+  if (stream === null) return { ok: true, text: "", size: 0 };
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -132,7 +144,7 @@ async function readBoundedText(
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return { ok: true, text: new TextDecoder().decode(merged) };
+  return { ok: true, text: new TextDecoder().decode(merged), size: total };
 }
 
 export function mcpRouter(deps: {
@@ -154,6 +166,7 @@ export function mcpRouter(deps: {
     onToolCalled: deps.onToolCalled,
     now: deps.now,
   });
+  const attachDescriptor = runtime.descriptorsByName.get(ATTACH_TOOL);
   const hostOriginPolicy = {
     allowedHosts: allowedMcpHosts(deps.serverUrl, deps.env),
     allowedOrigins: allowedOAuthOrigins(deps.serverUrl, deps.appUrl, deps.env),
@@ -181,10 +194,21 @@ export function mcpRouter(deps: {
 
       let parsedBody: unknown;
       if (c.req.method === "POST" && isJsonMediaType(c.req.header("content-type") ?? null)) {
-        const bounded = await readBoundedText(c.req.raw, MAX_BODY_BYTES);
-        if (!bounded.ok) {
-          return c.json({ error: "Payload too large", code: "BAD_REQUEST", requestId }, 413);
-        }
+        const canAttach =
+          attachDescriptor !== undefined && isToolVisible(attachDescriptor, principal);
+        const modern = c.req.header("mcp-protocol-version") === "2026-07-28";
+        const mayAttach =
+          canAttach &&
+          (!modern ||
+            (c.req.header("mcp-method") === "tools/call" &&
+              c.req.header("mcp-name") === ATTACH_TOOL));
+        const bounded = await readBoundedText(
+          c.req.raw,
+          MAX_BODY_BYTES + (mayAttach ? MAX_ATTACHMENT_BASE64_LENGTH : 0),
+        );
+        const tooLarge = () =>
+          c.json({ error: "Payload too large", code: "BAD_REQUEST", requestId }, 413);
+        if (!bounded.ok) return tooLarge();
         if (bounded.text.trim() === "") {
           const { status, body } = refusal(
             { code: "BAD_REQUEST", reason: "the body is empty" },
@@ -201,6 +225,7 @@ export function mcpRouter(deps: {
           );
           return c.json(body, status);
         }
+        if (bounded.size - inlineFileLength(parsedBody) > MAX_BODY_BYTES) return tooLarge();
       }
 
       if (parsedBody !== undefined) {

@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { crc32 } from "node:zlib";
 
-import { checkAttachment, MAX_ATTACHMENT_BYTES } from "../attachment-file";
+import { checkAttachment, decodeAttachmentBase64, MAX_ATTACHMENT_BYTES } from "../attachment-file";
 import {
   gps,
   jpeg,
@@ -12,6 +12,77 @@ import {
   taggedPng,
   taggedWebp,
 } from "./attachment-fixtures";
+
+function expectRejectedBeforeDecode(file: string) {
+  const decode = spyOn(Buffer, "from");
+  try {
+    expect(decodeAttachmentBase64(file)).toBeNull();
+    expect(decode).not.toHaveBeenCalled();
+  } finally {
+    decode.mockRestore();
+  }
+}
+
+test.each([
+  "",
+  "    ",
+  "A A=",
+  "AA$A",
+  "AA*A",
+  "AAA\n",
+  "AA\r\n",
+  "AĀAA",
+  "AA-A",
+  "AA_A",
+  "data:application/pdf;base64,AAAA",
+  "A",
+  "AA",
+  "AAA",
+  "AA=",
+  "AAAAA",
+  "A===",
+  "====",
+  "AA==AAAA",
+  "AA=A",
+  "A=A=",
+  "AB==",
+  "AAB=",
+])("decodeAttachmentBase64 rejects %j before decode", expectRejectedBeforeDecode);
+
+test.each([
+  ["AA==", [0]],
+  ["/w==", [255]],
+  ["//8=", [255, 255]],
+  ["+/8A", [251, 255, 0]],
+] as const)("decodeAttachmentBase64 accepts %s", (file, bytes) => {
+  expect(decodeAttachmentBase64(file)).toEqual(Buffer.from(bytes));
+});
+
+test("decodeAttachmentBase64 accepts exactly 10 MiB", () => {
+  const bytes = Buffer.alloc(MAX_ATTACHMENT_BYTES, 0xff);
+  expect(decodeAttachmentBase64(bytes.toString("base64"))?.equals(bytes)).toBe(true);
+});
+
+test.each([1, 2, 3])(
+  "decodeAttachmentBase64 rejects 10 MiB plus %i bytes before decode",
+  (extra) => {
+    expectRejectedBeforeDecode(Buffer.alloc(MAX_ATTACHMENT_BYTES + extra).toString("base64"));
+  },
+);
+
+test("canonical base64 decodes once without a second encoded copy", () => {
+  const decode = spyOn(Buffer, "from");
+  const encode = spyOn(Buffer.prototype, "toString");
+  try {
+    const bytes = decodeAttachmentBase64("AQI=");
+    expect(decode).toHaveBeenCalledTimes(1);
+    expect(encode).not.toHaveBeenCalled();
+    expect(bytes?.length).toBe(2);
+  } finally {
+    encode.mockRestore();
+    decode.mockRestore();
+  }
+});
 
 test("[control:B09-S5-IMAGE] strip EXIF, GPS, text and XMP without changing image data", () => {
   expect(gps.includes("Exif")).toBe(true);

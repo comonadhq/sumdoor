@@ -612,6 +612,14 @@ describe("an input whose root schema has an id", () => {
 });
 
 describe("mcpDescriptors", () => {
+  test.each(["oneOf", "anyOf", "allOf"])("omits %s only at the schema root", (keyword) => {
+    const choice = { [keyword]: [{ type: "string" }] };
+    const input = z.object({ value: z.string().meta(choice) }).meta(choice);
+    const [tool] = mcpDescriptors([{ ...doorAt("things.list"), input }]);
+    expect(tool?.inputSchema).toMatchObject({ properties: { value: choice } });
+    expect(tool?.inputSchema).not.toHaveProperty(keyword);
+  });
+
   test("describe a tool by the object its optional input wraps", () => {
     expect(mcpDescriptors(doors)).toEqual([
       {

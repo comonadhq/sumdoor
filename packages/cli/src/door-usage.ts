@@ -18,7 +18,8 @@ type FlagSpec = Readonly<{
   readonly within?: string;
 }>;
 
-const kebab = (field: string) => field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+export const kebab = (field: string) =>
+  field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
 const flagsOf = (specs: Readonly<Record<string, FlagSpec>>): readonly DoorFlag[] =>
   Object.entries(specs).map(([field, { flag, ...rest }]) => ({
@@ -253,10 +254,13 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
   [
     "transactions.attach",
     {
-      description: "Attach an uploaded file to a Transaction",
+      description: "Attach a file to a Transaction with either --file or --upload-path",
       flags: flagsOf({
         id: textFlag("Transaction id"),
         uploadPath: textFlag("Vault upload path"),
+        file: textFlag(
+          "Base64 PDF, PNG, JPEG or WebP up to 10 MiB. Use JSON via --stdin for large files",
+        ),
         kind: textFlag("receipt, invoice or statement"),
       }),
     },

@@ -182,7 +182,8 @@
     "command": "tx attach",
     "method": "POST",
     "path": "/transactions/{id}/attach",
-    "scope": "transactions.write"
+    "scope": "transactions.write",
+    "exactlyOneOf": ["file", "uploadPath"]
   },
   {
     "operationId": "transactions.create",

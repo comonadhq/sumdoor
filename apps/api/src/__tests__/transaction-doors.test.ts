@@ -2765,9 +2765,11 @@ describe("B09/S5", () => {
         bodies.add(reply.text);
       };
       const uploadPath = `${person.spaceId}/uploads/${crypto.randomUUID()}`;
+      const file = Buffer.from("%PDF-1.7\n%%EOF").toString("base64");
       for (const target of [crypto.randomUUID(), ids.foreign, removed]) {
         await forbidden(bearer, "transactions.split", { id: target, splits: [] });
         await forbidden(bearer, "transactions.attach", { id: target, uploadPath });
+        await forbidden(bearer, "transactions.attach", { id: target, file });
         await forbidden(bearer, "transactions.detach", { id: target, attachmentId });
       }
       const own = await write(owner);
@@ -3145,6 +3147,10 @@ describe("B09/S5", () => {
         ],
         ["transactions.split", { id: ids.pending, splits: [] }],
         ["transactions.attach", { id: ids.pending, uploadPath: "x" }],
+        [
+          "transactions.attach",
+          { id: ids.pending, file: Buffer.from("%PDF-1.7\n%%EOF").toString("base64") },
+        ],
         ["transactions.detach", { id: ids.pending, attachmentId: crypto.randomUUID() }],
       ] as const) {
         for (const door of DOORS) {

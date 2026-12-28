@@ -3,16 +3,24 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from 
 import * as queries from "@sumdoor/db/queries/attachments";
 import { activities, attachments } from "@sumdoor/db/schema";
 import { and, eq } from "drizzle-orm";
+import superjson from "superjson";
 import { z } from "zod";
 
 import { rlsContextStatement } from "../api/roles";
-import { gps, jpeg, lossless, png } from "../services/ledger/__tests__/attachment-fixtures";
+import { createApp } from "../app";
+import {
+  gps,
+  jpeg,
+  lossless,
+  png,
+  taggedPng,
+} from "../services/ledger/__tests__/attachment-fixtures";
 import { MAX_ATTACHMENT_BYTES } from "../services/ledger/attachment-file";
 import { ATTACHMENT_RESULT } from "../services/ledger/transaction-attachments";
 import { TRANSACTION_DETAIL } from "../services/ledger/transactions";
 import { createCallerFactory } from "../trpc/init";
 import { appRouter } from "../trpc/routers/_app";
-import { dataOf, DOORS, type FourDoors, openFourDoors } from "./four-doors";
+import { dataOf, type DoorName, DOORS, type FourDoors, openFourDoors } from "./four-doors";
 import {
   contextFor,
   loginAs,
@@ -86,13 +94,15 @@ const exists = async (path: string, token?: string) => {
   return result.ok;
 };
 const requestId = () => crypto.randomUUID();
-const attach = (uploadPath: string, patch: Record<string, unknown> = {}) =>
+const attachInput = (input: Record<string, unknown>) =>
   doors.call("rest", {
     procedure: "transactions.attach",
     bearer,
-    input: { id: transactionId, uploadPath, ...patch },
+    input: { id: transactionId, ...input },
     requestId: requestId(),
   });
+const attach = (uploadPath: string, patch: Record<string, unknown> = {}) =>
+  attachInput({ uploadPath, ...patch });
 const audit = () =>
   admin
     .select()
@@ -206,6 +216,10 @@ test("[control:B09-S5-VAULT] signed-in owner upload, metadata stripping, isolati
       status: 503,
       refusal: { code: "SERVICE_UNAVAILABLE" },
     });
+    expect(await attachInput({ file: gps.toString("base64") })).toMatchObject({
+      status: 503,
+      refusal: { code: "SERVICE_UNAVAILABLE" },
+    });
   } finally {
     process.env.SUPABASE_SECRET_KEY = stack.SUPABASE_SECRET_KEY;
   }
@@ -221,6 +235,67 @@ test("[control:B09-S5-VAULT] signed-in owner upload, metadata stripping, isolati
   const removed = await audit();
   expect(removed).toHaveLength(before + 2);
   expect(removed.at(-1)).toMatchObject({ band: "audit", undo: null });
+}, 30000);
+
+test("attach requires exactly one source before looking up a Transaction or consuming an upload", async () => {
+  const initial = await readAll();
+  const before = await audit();
+  const uploadPath = await upload(png);
+  for (const id of [transactionId, crypto.randomUUID()]) {
+    for (const input of [{ id }, { id, uploadPath, file: png.toString("base64") }]) {
+      for (const door of ["rest", "trpc", "mcp"] as const) {
+        const answer = await doors.call(door, { procedure: "transactions.attach", bearer, input });
+        expect(answer).toMatchObject({
+          ok: false,
+          refusal: { code: "BAD_REQUEST", reason: "provide exactly one of file and uploadPath" },
+        });
+        if (door !== "mcp") expect(answer).toMatchObject({ status: 400 });
+      }
+    }
+  }
+  expect(await exists(uploadPath)).toBe(true);
+  expect(await readAll()).toEqual(initial);
+  expect(await audit()).toEqual(before);
+});
+
+test.each(["", "   "])(
+  "attach rejects a blank uploadPath (%j) before Transaction lookup",
+  async (uploadPath) => {
+    const input = { id: crypto.randomUUID(), uploadPath };
+    for (const door of ["rest", "trpc"] as const) {
+      const answer = await doors.call(door, { procedure: "transactions.attach", bearer, input });
+      expect(answer).toMatchObject({
+        status: 400,
+        refusal: { code: "BAD_REQUEST", reason: expect.stringContaining("uploadPath:") },
+      });
+    }
+  },
+);
+
+test("attach rejects malformed or oversized base64 without a write", async () => {
+  const initial = await readAll();
+  const before = await audit();
+  const pdf = Buffer.from("%PDF-1.7\n%%EOF").toString("base64");
+  for (const file of [
+    null,
+    1,
+    "",
+    "    ",
+    pdf.slice(0, -1),
+    pdf + "====",
+    pdf + "!!!!",
+    pdf.slice(0, -2) + "Z=",
+    pdf.slice(0, 4) + "    " + pdf.slice(4),
+    Buffer.alloc(MAX_ATTACHMENT_BYTES + 1).toString("base64"),
+    Buffer.alloc(MAX_ATTACHMENT_BYTES + 3).toString("base64"),
+  ]) {
+    expect(await attachInput({ id: crypto.randomUUID(), file })).toMatchObject({
+      status: 400,
+      refusal: { code: "BAD_REQUEST", reason: expect.stringContaining("file:") },
+    });
+  }
+  expect(await readAll()).toEqual(initial);
+  expect(await audit()).toEqual(before);
 }, 30000);
 
 test("[control:B09-S5-REJECT] invalid files are removed, foreign and unrelated paths are untouched", async () => {
@@ -269,39 +344,53 @@ test("[control:B09-S5-REJECT] invalid files are removed, foreign and unrelated p
     const path = await upload(bytes);
     expect(await attach(path)).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
     expect(await exists(path)).toBe(false);
+    expect(await attachInput({ file: bytes.toString("base64") })).toMatchObject({
+      status: 400,
+      refusal: { code: "BAD_REQUEST" },
+    });
   }
   expect(await readAll()).toEqual(initial);
   expect(await audit()).toEqual(before);
 }, 30000);
 
-test("[control:B09-S5-COMPENSATE] the final object exists at INSERT and is removed if that INSERT fails", async () => {
-  const initial = await readAll();
-  const before = await audit();
-  const path = await upload(png);
-  const original = queries.createAttachment;
-  let final = "";
-  let present = false;
-  const insert = spyOn(queries, "createAttachment").mockImplementation(async (db, space, input) => {
-    final = input.path;
-    paths.add(final);
-    present = await exists(final);
-    const row = await original(db, space, input);
-    await db
-      .insert(attachments)
-      .values({ spaceId: space, transactionId, id: input.id, kind: input.kind, path: input.path });
-    return row;
-  });
-  try {
-    expect(await attach(path)).toMatchObject({ status: 500 });
-  } finally {
-    insert.mockRestore();
-  }
-  expect(present).toBe(true);
-  expect(await exists(final)).toBe(false);
-  expect(await exists(path)).toBe(true);
-  expect(await readAll()).toEqual(initial);
-  expect(await audit()).toEqual(before);
-}, 30000);
+test.each(["file", "uploadPath"])(
+  "[control:B09-S5-COMPENSATE] %s creates the final object before INSERT and removes it if INSERT fails",
+  async (source) => {
+    const initial = await readAll();
+    const before = await audit();
+    const value = source === "file" ? png.toString("base64") : await upload(png);
+    const original = queries.createAttachment;
+    let final = "";
+    let present = false;
+    const insert = spyOn(queries, "createAttachment").mockImplementation(
+      async (db, space, input) => {
+        final = input.path;
+        paths.add(final);
+        present = await exists(final);
+        const row = await original(db, space, input);
+        await db.insert(attachments).values({
+          spaceId: space,
+          transactionId,
+          id: input.id,
+          kind: input.kind,
+          path: input.path,
+        });
+        return row;
+      },
+    );
+    try {
+      expect(await attachInput({ [source]: value })).toMatchObject({ status: 500 });
+    } finally {
+      insert.mockRestore();
+    }
+    expect(present).toBe(true);
+    expect(await exists(final)).toBe(false);
+    if (source === "uploadPath") expect(await exists(value)).toBe(true);
+    expect(await readAll()).toEqual(initial);
+    expect(await audit()).toEqual(before);
+  },
+  30000,
+);
 
 test("[control:B09-S5-DELETE] authenticated DELETE sees only the owner's Attachment", async () => {
   const id = crypto.randomUUID();
@@ -323,43 +412,121 @@ test("[control:B09-S5-DELETE] authenticated DELETE sees only the owner's Attachm
   });
 });
 
-test("[control:B09-S5-FILES] each Door can attach and confirm removal", async () => {
-  const initial = await readAll();
-  for (const door of DOORS) {
-    const pdf = door === "mcp" || door === "cli";
-    const kind = pdf ? "invoice" : "statement";
-    const bytes = pdf ? Buffer.from("%PDF-1.7\n% metadata\n%%EOF") : lossless;
-    const uploadPath = await upload(bytes);
-    const result = ATTACHMENT_RESULT.parse(
-      dataOf(
+const removeAttachment = async (door: DoorName, attachmentId: string) =>
+  dataOf(
+    await doors.confirmed(door, {
+      procedure: "transactions.detach",
+      bearer,
+      input: { id: transactionId, attachmentId },
+      requestId: requestId(),
+    }),
+  );
+
+test.each(["file", "uploadPath"])(
+  "[control:B09-S5-FILES] each Door can attach via %s and confirm removal",
+  async (source) => {
+    const initial = await readAll();
+    const pdf = Buffer.from("%PDF-1.7\n% metadata\n%%EOF");
+    const samples = {
+      trpc: [gps, jpeg, "jpg", "image/jpeg"],
+      rest: [lossless, lossless, "webp", "image/webp"],
+      mcp: [taggedPng, png, "png", "image/png"],
+      cli: [pdf, pdf, "pdf", "application/pdf"],
+    } as const;
+    for (const door of DOORS) {
+      const [bytes, expected, ext, mediaType] = samples[door];
+      const kind = ext === "pdf" ? "invoice" : "statement";
+      const value = source === "file" ? bytes.toString("base64") : await upload(bytes);
+      const reply = dataOf(
         await doors.call(door, {
           procedure: "transactions.attach",
           bearer,
-          input: { id: transactionId, uploadPath, kind },
+          input: { id: transactionId, [source]: value, kind },
+          requestId: requestId(),
+        }),
+      );
+      const result = ATTACHMENT_RESULT.parse(reply);
+      expect(reply).toEqual(result);
+      const { attachmentId } = result;
+      const name = `${attachmentId}.${ext}`;
+      const path = `${spaceId}/attachments/${name}`;
+      paths.add(path);
+      expect((await readAll()).find((file) => file.id === attachmentId)).toEqual({
+        id: attachmentId,
+        name,
+        path,
+        kind,
+      });
+      if (source === "uploadPath") expect(await exists(value)).toBe(false);
+      expect((await audit()).at(-1)).toMatchObject({
+        band: "audit",
+        door,
+        undo: {
+          attachments: { door: "transactions_detach", remove: [{ id: attachmentId, path, kind }] },
+        },
+      });
+      const stored = await object(path, owner);
+      expect(stored.headers.get("content-type")).toContain(mediaType);
+      expect(Buffer.from(await stored.arrayBuffer()).equals(expected)).toBe(true);
+      expect(await removeAttachment(door, attachmentId)).toEqual(result);
+      expect(await exists(path)).toBe(false);
+      expect(await readAll()).toEqual(initial);
+    }
+  },
+  30000,
+);
+
+test.each(["uploadPath", "file"])(
+  "tRPC superjson accepts %s: undefined with the other source",
+  async (missing) => {
+    const app = createApp({ database, env: {}, router: appRouter });
+    const input =
+      missing === "uploadPath"
+        ? { id: transactionId, file: png.toString("base64"), uploadPath: undefined }
+        : { id: transactionId, uploadPath: await upload(png), file: undefined };
+    const response = await app.request("/trpc/transactions.attach", {
+      method: "POST",
+      headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+      body: JSON.stringify(superjson.serialize(input)),
+    });
+    expect(response.status).toBe(200);
+    const result = z
+      .object({ result: z.object({ data: z.object({ json: ATTACHMENT_RESULT }) }) })
+      .parse(await response.json()).result.data.json;
+    const path = `${spaceId}/attachments/${result.attachmentId}.png`;
+    paths.add(path);
+    try {
+      expect(result.transactionId).toBe(transactionId);
+      const stored = await object(path, owner);
+      expect(Buffer.from(await stored.arrayBuffer()).equals(png)).toBe(true);
+      if (input.uploadPath !== undefined) expect(await exists(input.uploadPath)).toBe(false);
+    } finally {
+      expect(await removeAttachment("trpc", result.attachmentId)).toEqual(result);
+    }
+  },
+);
+
+test("all four Doors accept a 10 MiB PDF as base64", async () => {
+  const pdf = Buffer.alloc(MAX_ATTACHMENT_BYTES, 32);
+  pdf.write("%PDF-1.7\n");
+  pdf.write("%%EOF", pdf.length - 5);
+  const file = pdf.toString("base64");
+  for (const door of DOORS) {
+    const result = ATTACHMENT_RESULT.parse(
+      dataOf(
+        await doors.call(door, {
+          bearer,
+          procedure: "transactions.attach",
+          input: { id: transactionId, file },
           requestId: requestId(),
         }),
       ),
     );
-    const { attachmentId } = result;
-    const path = `${spaceId}/attachments/${attachmentId}.${pdf ? "pdf" : "webp"}`;
+    const path = `${spaceId}/attachments/${result.attachmentId}.pdf`;
     paths.add(path);
-    expect((await readAll()).find((file) => file.id === attachmentId)).toMatchObject({
-      path,
-      kind,
-    });
-    expect(Buffer.from(await (await object(path, owner)).arrayBuffer()).equals(bytes)).toBe(true);
-    expect(
-      dataOf(
-        await doors.confirmed(door, {
-          procedure: "transactions.detach",
-          bearer,
-          input: { id: transactionId, attachmentId },
-          requestId: requestId(),
-        }),
-      ),
-    ).toEqual(result);
-    expect(await exists(path)).toBe(false);
-    expect(await readAll()).toEqual(initial);
+    const stored = await object(path, owner);
+    expect(Buffer.from(await stored.arrayBuffer()).equals(pdf)).toBe(true);
+    expect(await removeAttachment(door, result.attachmentId)).toEqual(result);
   }
 }, 30000);
 

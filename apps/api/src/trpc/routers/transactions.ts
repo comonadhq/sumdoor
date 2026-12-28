@@ -233,13 +233,13 @@ export const transactionsRouter = router({
       rest: {
         method: "POST",
         path: "/transactions/{id}/attach",
-        summary: "Attach an uploaded file to a Transaction",
+        summary: "Attach a file to a Transaction",
       },
       mcp: {
         tool: "transactions_attach",
-        title: "Attach an uploaded file to a Transaction",
+        title: "Attach a file to a Transaction",
         description:
-          "Attach an uploaded file to a Transaction. Pass the path of a PDF, PNG, JPEG or WebP in your Space under uploads/. The default kind is receipt. Read the resulting path with transactions_get.",
+          "Attach a PDF, PNG, JPEG or WebP up to 10 MiB. Pass exactly one of file (base64) and uploadPath (a path under uploads/ in your Space). The default kind is receipt. Read the resulting path with transactions_get.",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,

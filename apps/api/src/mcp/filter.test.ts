@@ -7,11 +7,14 @@ import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { z } from "zod";
 
+import { dataOf, openFourDoors } from "../__tests__/four-doors";
 import {
   asServiceRole,
+  keepPatReadLastUsed,
   openDatabase,
   OTHER_ID,
   OWNER_ID,
+  SEED_PAT_READ,
   serveJwks,
   spaceIdOf,
   type TestJwks,
@@ -24,6 +27,7 @@ import { createApp } from "../app";
 import type { AuthVariables } from "../rest/middleware/auth";
 import { mcpRouter } from "../rest/routers/mcp";
 import { readMcpInstructionContext } from "../services/access/read-contracts";
+import { ATTACHMENT_RESULT } from "../services/ledger/transaction-attachments";
 import { appRouter } from "../trpc/routers/_app";
 import { resolveMcpInstructions } from "./server";
 
@@ -53,16 +57,18 @@ const DISCOVER = z.object({
 });
 
 function mcpPost(body: unknown, headers: Record<string, string>) {
+  const json = JSON.stringify(body);
   return new Request("https://api.sumdoor.com/mcp", {
     method: "POST",
     headers: {
       host: "api.sumdoor.com",
       origin: "https://claude.ai",
       "content-type": "application/json",
+      "content-length": String(Buffer.byteLength(json)),
       accept: "application/json, text/event-stream",
       ...headers,
     },
-    body: JSON.stringify(body),
+    body: json,
   });
 }
 
@@ -446,6 +452,134 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(errBody).toMatchObject({
       code: "BAD_REQUEST",
       error: "Invalid input",
+    });
+  });
+
+  test.each(["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "omitted"])(
+    "a writer can attach a 5 MiB PDF with legacy protocol %s",
+    async (version) => {
+      const [row] = await asServiceRole(
+        db,
+        sql`select id from public.transactions
+        where space_id = ${ownerSpaceId} and removed_at is null order by id limit 1`,
+      );
+      const id = z.guid().parse(row?.id);
+      const key = await insertKey(db, {
+        userId: OWNER_ID,
+        spaceId: ownerSpaceId,
+        scopes: ["transactions.write"],
+      });
+      createdKeyIds.push(key.id);
+      const pdf = Buffer.alloc(5 * 1024 * 1024, 32);
+      pdf.write("%PDF-1.7\n");
+      pdf.write("%%EOF", pdf.length - 5);
+      const res = await app.fetch(
+        mcpPost(
+          {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: {
+              name: "transactions_attach",
+              arguments: { id, file: pdf.toString("base64") },
+            },
+          },
+          {
+            authorization: `Bearer ${key.token}`,
+            ...(version === "omitted" ? {} : { "mcp-protocol-version": version }),
+          },
+        ),
+      );
+      expect(res.status).toBe(200);
+      const event = (await res.text()).match(/^data: (.+)$/m);
+      const { result } = TOOL_CALL.parse(JSON.parse(event?.[1] ?? "{}"));
+      expect(result.isError).toBeUndefined();
+      const attached = ATTACHMENT_RESULT.parse(JSON.parse(result.content[0]?.text ?? "{}"));
+      const doors = await openFourDoors(db);
+      try {
+        const removed = await doors.confirmed("rest", {
+          procedure: "transactions.detach",
+          bearer: key.token,
+          input: { id, attachmentId: attached.attachmentId },
+          requestId: crypto.randomUUID(),
+        });
+        expect(dataOf(removed)).toEqual(attached);
+      } finally {
+        await doors.close();
+      }
+    },
+  );
+
+  test.each(["2026-07-28", "2025-11-25"])(
+    "rejects oversized read-only and disabled calls before reading the body on %s",
+    async (version) => {
+      const restore = await keepPatReadLastUsed(db);
+      const disabled = await insertKey(db, {
+        userId: OWNER_ID,
+        spaceId: ownerSpaceId,
+        scopes: ["transactions.write"],
+        disabledTools: ["transactions_attach"],
+      });
+      createdKeyIds.push(disabled.id);
+      try {
+        const file = "A".repeat(4 * 1024 * 1024);
+        for (const token of [SEED_PAT_READ, disabled.token]) {
+          for (const method of ["tools/list", "tools/call"]) {
+            const name = "transactions_attach";
+            const params =
+              method === "tools/call" ? { name, arguments: { file } } : { cursor: file };
+            const body = { jsonrpc: "2.0", id: 1, method, params };
+            const request = mcpPost(body, {
+              authorization: `Bearer ${token}`,
+              "mcp-protocol-version": version,
+              ...(version === "2026-07-28" ? { "mcp-method": method, "mcp-name": name } : {}),
+            });
+            expect((await app.fetch(request)).status).toBe(413);
+            expect(request.bodyUsed).toBe(false);
+          }
+        }
+      } finally {
+        await restore();
+      }
+    },
+  );
+
+  test("a modern writer needs both attach headers before the router reads a large body", async () => {
+    for (const [method, name] of [
+      ["tools/list", "transactions_attach"],
+      ["tools/call", "profile_update"],
+    ] as const) {
+      const request = mcpPost(
+        { jsonrpc: "2.0", id: 1, method, params: { name } },
+        {
+          authorization: `Bearer ${ownerJwt}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": method,
+          "mcp-name": name,
+          "content-length": String(4 * 1024 * 1024 + 1),
+        },
+      );
+      expect((await app.fetch(request)).status).toBe(413);
+      expect(request.bodyUsed).toBe(false);
+    }
+  });
+
+  test("only the file in a transactions_attach call has room beyond the MCP body limit", async () => {
+    const large = "A".repeat(4 * 1024 * 1024);
+    const send = (name: string, args: object, bearer = ownerJwt) =>
+      app.fetch(
+        mcpPost(
+          { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+          { authorization: `Bearer ${bearer}`, "mcp-protocol-version": "2025-11-25" },
+        ),
+      );
+    expect((await send("profile_update", { file: large })).status).toBe(413);
+    expect((await send("transactions_attach", { uploadPath: large })).status).toBe(413);
+    const denied = await send("transactions_attach", { file: "YQ==" }, readOnlyKey);
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({
+      code: "SCOPE_REQUIRED",
+      requiredScope: "transactions.write",
     });
   });
 
