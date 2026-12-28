@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 — Shared provider_webhooks callback store for B19/S2 and B13/S4",
-  "base": "fd88074407b30ad6422500a1428a015a1642eb67",
+  "base": "9932669054330c1d36281dbec754518dcd999967",
   "scope": [
     {
       "path": ".astack/proof.json",
