@@ -222,6 +222,17 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
     expect(verdict({ a, b })).toMatchObject({ status: "refused", reason: "window" });
   });
 
+  test("a fee dated 2024-02-30 cannot explain a difference or reduce an FX spread", () => {
+    const fees = [{ ...fee, effectiveDate: "2024-02-30" }];
+    for (const pair of [
+      { a: debit, b: { ...credit, amountMinor: 9950 }, fees },
+      { ...conversion, fees },
+    ]) {
+      expect(verdict(pair)).toMatchObject({ status: "refused", reason: "invalid_fee" });
+      expect(deriveFxSpreadMinor(pair)).toBeNull();
+    }
+  });
+
   test("inclusive day limits span leap day and missing Institution IDs do not prove equality", () => {
     for (const [institutionId, international, last, outside] of [
       ["one", false, "2024-02-29", "2024-03-01"],
@@ -974,6 +985,44 @@ describe("Transfer detection across both candidate sets", () => {
     );
     expect(result).toMatchObject({
       verdicts: [{ status: "refused" }, { status: "refused" }],
+      withdrawals: [],
+    });
+  });
+
+  test.each([{ method: "transfer" }, { amountMinor: 10000 }, { accountId: "different" }])(
+    "conflicting leg snapshots refuse both pairs when one row changes by %o",
+    (change) => {
+      const original = { ...debit, method: "card_atm" };
+      const changed = { ...original, ...change };
+      const other =
+        changed.amountMinor !== null && changed.amountMinor > 0
+          ? { ...debit, id: "c", accountId: "third" }
+          : { ...credit, id: "c" };
+      const pairs = [
+        { a: original, b: real },
+        { a: changed, b: other },
+      ];
+      const batch = { ...input, pairs, cashAccounts: [cash] };
+      const result = scoreTransfers(batch);
+      expect(result).toMatchObject({
+        verdicts: [
+          { status: "refused", reason: "conflicting_pair" },
+          { status: "refused", reason: "conflicting_pair" },
+        ],
+        withdrawals: [],
+      });
+      expect(scoreTransferCandidates(pairs)).toEqual(result.verdicts);
+      expect(scoreTransfers({ ...batch, pairs: pairs.slice().reverse().map(reverse) })).toEqual(
+        result,
+      );
+    },
+  );
+
+  test("conflicting leg snapshots include unmatched outflows", () => {
+    const original = { ...debit, method: "card_atm" };
+    const pairs = [{ a: { ...original, method: "transfer" }, b: credit }];
+    expect(scoreTransfers({ ...input, pairs, unmatchedOutflows: [original] })).toMatchObject({
+      verdicts: [{ status: "refused", reason: "conflicting_pair" }],
       withdrawals: [],
     });
   });

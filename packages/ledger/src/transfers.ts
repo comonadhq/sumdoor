@@ -198,6 +198,7 @@ function validFees({ a, b, fees = [] }: TransferPair, used?: ReadonlySet<string>
       ids.has(fee.id) ||
       used?.has(fee.id) ||
       !isCandidate(fee) ||
+      !Number.isFinite(calendarDay(fee.effectiveDate)) ||
       !validUnits(fee.currency, fee.exponent) ||
       fee.amountMinor === null ||
       fee.amountMinor >= 0
@@ -461,6 +462,7 @@ type CashPlan = Exclude<ReturnType<typeof planCashWithdrawal>, { action: "none" 
 interface ScoringContext {
   readonly rejected: ReadonlySet<string>;
   readonly used: ReadonlySet<string>;
+  readonly conflicts: ReadonlySet<string>;
   readonly batch?: TransferBatch;
 }
 
@@ -470,11 +472,12 @@ interface ScoredCandidate extends Scored {
 
 function scorePair(
   pair: TransferPair,
-  { rejected, used, batch }: ScoringContext,
+  { rejected, used, conflicts, batch }: ScoringContext,
 ): Refused | ScoredCandidate {
   const { a, b } = pair;
   const [aId, bId] = orderedIds(a.id, b.id);
   const refuse = (reason: Refusal): Refused => ({ aId, bId, status: "refused", reason });
+  if (aId !== bId && (conflicts.has(aId) || conflicts.has(bId))) return refuse("conflicting_pair");
   const directed = directedLegs(pair);
   if (
     !directed ||
@@ -520,7 +523,8 @@ export function scoreTransferCandidates(
   pairs: readonly TransferPair[],
   rejected: ReadonlySet<string> = new Set(),
 ): TransferVerdict[] {
-  return rankPairs(pairs, { rejected, used: new Set() });
+  const { conflicts } = indexLegs(pairs);
+  return rankPairs(pairs, { rejected, used: new Set(), conflicts });
 }
 
 type LinkedPair = Pick<Scored, "outflowId" | "inflowId" | "feeTxnIds">;
@@ -535,25 +539,34 @@ export interface TransferBatch {
   readonly linked?: readonly LinkedPair[];
 }
 
+function indexLegs(pairs: readonly TransferPair[], unmatched: readonly TransferLeg[] = []) {
+  const legs = new Map<string, TransferLeg>();
+  const conflicts = new Set<string>();
+  function record(leg: TransferLeg) {
+    const previous = legs.get(leg.id);
+    if (!previous) legs.set(leg.id, leg);
+    else if (!sameRow(previous, leg)) conflicts.add(leg.id);
+  }
+  for (const { a, b } of pairs) {
+    record(a);
+    record(b);
+  }
+  for (const leg of unmatched) record(leg);
+  return { legs, conflicts };
+}
+
 /** Scores both directions in one Space. Only S3 writes the chosen pairs or mirrors (ADR 0015 D3, D6). */
 export function scoreTransfers(input: TransferBatch) {
   if (!input.cashCategoryId?.trim()) throw new RangeError("missing system Cash category");
   const used = new Set((input.linked ?? []).flatMap(pairRows));
   const rejected = input.rejected ?? new Set<string>();
   const cash = new Map<string, CashPlan>();
-  const legs = new Map<string, TransferLeg>();
-  function plan(leg: TransferLeg) {
-    legs.set(leg.id, leg);
-    if (leg.spaceId !== input.spaceId || used.has(leg.id) || !isAtm(leg)) return;
+  const { legs, conflicts } = indexLegs(input.pairs, input.unmatchedOutflows);
+  for (const leg of legs.values()) {
+    if (leg.spaceId !== input.spaceId || used.has(leg.id) || conflicts.has(leg.id) || !isAtm(leg))
+      continue;
     const next = planCashWithdrawal(leg, input.cashAccounts, input.cashCategoryId);
-    if (next.action === "none") return;
-    const previous = cash.get(leg.id);
-    if (previous && JSON.stringify(previous) !== JSON.stringify(next)) {
-      used.add(leg.id);
-      cash.delete(leg.id);
-      return;
-    }
-    cash.set(leg.id, next);
+    if (next.action !== "none") cash.set(leg.id, next);
   }
   function suppressRejectedMirror(outflowId: string, otherId: string) {
     const target = cash.get(outflowId);
@@ -568,12 +581,7 @@ export function scoreTransfers(input: TransferBatch) {
     )
       cash.delete(outflowId);
   }
-  for (const { a, b } of input.pairs) {
-    plan(a);
-    plan(b);
-  }
-  for (const outflow of input.unmatchedOutflows ?? []) plan(outflow);
-  const ranked = rankPairs(input.pairs, { rejected, used, batch: input });
+  const ranked = rankPairs(input.pairs, { rejected, used, conflicts, batch: input });
   const claimed = new Set(
     ranked.flatMap((verdict) => (verdict.status === "auto" ? pairRows(verdict) : [])),
   );
@@ -634,16 +642,6 @@ function sameFx(left?: TransferFx, right?: TransferFx): boolean {
   return true;
 }
 
-function samePairSnapshot(left: TransferPair, right: TransferPair): boolean {
-  const reversed = left.a.id !== right.a.id;
-  return (
-    sameRow(left.a, reversed ? right.b : right.a) &&
-    sameRow(left.b, reversed ? right.a : right.b) &&
-    Boolean(left.international) === Boolean(right.international) &&
-    sameFx(left.fx, right.fx)
-  );
-}
-
 interface PairAssessment {
   readonly result: Refused | ScoredCandidate;
   readonly disputedFees?: ReadonlySet<string>;
@@ -657,7 +655,12 @@ function assessPair(
   const initial = scorePair(first, context);
   if (variants.length === 1) return { result: initial };
   const [aId, bId] = orderedIds(first.a.id, first.b.id);
-  if (variants.some((pair) => !samePairSnapshot(first, pair)))
+  if (
+    variants.some(
+      (pair) =>
+        Boolean(first.international) !== Boolean(pair.international) || !sameFx(first.fx, pair.fx),
+    )
+  )
     return { result: { aId, bId, status: "refused", reason: "conflicting_pair" } };
 
   const fees = new Map<string, TransferFee>();
