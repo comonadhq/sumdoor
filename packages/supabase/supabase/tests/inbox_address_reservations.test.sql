@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(34);
+select plan(43);
 
 select columns_are('private', 'inbox_address_reservations', array['slug_hash'],
   '[control:T42-SHAPE] no routing, identity or time column');
@@ -30,7 +30,14 @@ select ok(
 select set_eq(
   $$ select distinct grantee::regrole::text from pg_proc cross join lateral aclexplode(proacl)
      where oid = 'private.allocate_inbox_slug()'::regprocedure $$,
-  array['postgres', 'sumdoor_service'], 'only the owner and service can execute the allocator'
+  array['postgres'], 'only the owner can execute the allocator'
+);
+
+select ok(
+  (select prosecdef and provolatile = 'v' and proconfig = array['search_path=""']
+          and proowner = 'postgres'::regrole
+   from pg_proc where oid = 'private.rotate_inbox_slug(uuid)'::regprocedure),
+  'rotation runs as postgres with an empty search path'
 );
 
 set local role anon;
@@ -100,10 +107,18 @@ select results_eq(
   '[control:T42-SIGNUP] sign-up reserves the slug and records no address in the Activity'
 );
 
+select set_config('test.space_id', id::text, true) from public.spaces
+where owner_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+set local role sumdoor_service;
+select is_empty($$ select * from private.rotate_inbox_slug(gen_random_uuid()) $$,
+  '[control:T42-MISSING] an unknown Space has no rotation result');
+select is_empty($$ select * from private.rotate_inbox_slug(null) $$, 'a null Space has no rotation result');
+reset role;
+select is((select last_value from draws), 1::bigint, 'missing Spaces never draw or reserve a slug');
+
 savepoint before_rotation;
 set local role sumdoor_service;
-update public.spaces set inbox_slug = private.allocate_inbox_slug(), inbox_slug_rotated_at = now()
-where owner_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+select * from private.rotate_inbox_slug(current_setting('test.space_id')::uuid);
 reset role;
 rollback to before_rotation;
 select is_empty(
@@ -120,8 +135,7 @@ select results_eq(
 alter sequence draws restart;
 set local test.draws = 't420000001,t420000002';
 set local role sumdoor_service;
-update public.spaces set inbox_slug = private.allocate_inbox_slug(), inbox_slug_rotated_at = now()
-where owner_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+select * from private.rotate_inbox_slug(current_setting('test.space_id')::uuid);
 reset role;
 select is((select last_value from draws), 2::bigint, 'rotation retries one collision');
 select is((select inbox_slug from public.spaces where owner_id = 'aaaaaaaa-0000-4000-8000-000000000001'),
@@ -142,6 +156,35 @@ select is_empty(
 );
 
 alter sequence draws restart;
+set local test.draws = 't420000001,t420000007';
+set local role sumdoor_service;
+select throws_ok(
+  $$ update public.spaces set inbox_slug = 't420000001' where id = current_setting('test.space_id')::uuid $$,
+  '42501', null, '[control:T42-WRITER] the service cannot restore a retired address'
+);
+select results_eq(
+  $$ select * from private.rotate_inbox_slug(current_setting('test.space_id')::uuid) $$,
+  $$ values ('t420000007', now() + interval '1 microsecond') $$,
+  '[control:T42-TIME] a second rotation skips the retired slug and advances the event time'
+);
+reset role;
+alter sequence draws restart;
+set local test.draws = 't420000001,t420000002,t420000007,t420000008';
+set local role sumdoor_service;
+select throws_ok(
+  $$ select * from private.rotate_inbox_slug(current_setting('test.space_id')::uuid) $$,
+  '23505', 'could not allocate an unused inbox slug after 3 attempts',
+  'rotation stops after three collisions with retired or current addresses'
+);
+reset role;
+select is((select last_value from draws), 3::bigint, 'rotation draws no fourth candidate');
+select results_eq(
+  $$ select inbox_slug, inbox_slug_rotated_at from public.spaces where id = current_setting('test.space_id')::uuid $$,
+  $$ values ('t420000007', now() + interval '1 microsecond') $$,
+  'a failed rotation leaves the last assignment and timestamp intact'
+);
+
+alter sequence draws restart;
 set local test.draws = 't420000001,t420000001,t420000003';
 insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-000000000002', 't42-next@test.sumdoor.localhost');
 select is((select last_value from draws), 3::bigint, 'sign-up retries two retired draws');
@@ -156,8 +199,8 @@ select is_empty(
 );
 select is(
   (select count(*)::int from private.inbox_address_reservations
-   where slug_hash in (digest('t420000001', 'sha256'), digest('t420000002', 'sha256'))),
-  2, '[control:T42-ERASURE] erasure retains the current and retired reservations'
+   where slug_hash in (digest('t420000001', 'sha256'), digest('t420000002', 'sha256'), digest('t420000007', 'sha256'))),
+  3, '[control:T42-ERASURE] erasure retains the current and retired reservations'
 );
 
 alter sequence draws restart;

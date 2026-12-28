@@ -398,13 +398,23 @@ function projectPreRenameStatement(
   return statement;
 }
 
-// ADR 0031 replaces these triggers in the same transaction as the backfill.
+const SPACE_SERVICE_UPDATE = /^grant update \([^)]+\) on table public\.spaces to sumdoor_service$/;
+
+// ADR 0031 replaces the Space grant and triggers in the same transaction as the backfill.
 // Compare each replacement at its original declaration, leaving all other DDL in order.
 function inboxAmendments(statements: string[], problems: string[]) {
   const replacements = new Map<string, string>();
+  const spaceUpdates: string[] = [];
   const ddl: string[] = [];
   let backfills = 0;
   for (const statement of statements) {
+    if (
+      statement === "revoke update on table public.spaces from sumdoor_service" ||
+      SPACE_SERVICE_UPDATE.test(statement)
+    ) {
+      spaceUpdates.push(statement);
+      continue;
+    }
     if (statement.startsWith("do $backfill$ ")) {
       backfills++;
       continue;
@@ -432,7 +442,7 @@ function inboxAmendments(statements: string[], problems: string[]) {
       `${INBOX_MIGRATION}: expected one backfill, three trigger replacements and one comment`,
     );
   }
-  return { ddl, replacements };
+  return { ddl, replacements, spaceUpdates };
 }
 
 function checkHandWritten(root: string, problems: string[]): void {
@@ -465,9 +475,11 @@ function checkHandWritten(root: string, problems: string[]): void {
     const applied =
       name === INBOX_MIGRATION
         ? inbox.ddl
-        : statements(join(dir, name)).map((stmt) => {
+        : statements(join(dir, name)).flatMap((stmt) => {
             const current =
               name < RENAME_MIGRATION ? projectPreRenameStatement(stmt, overlay) : stmt;
+            if (name < INBOX_MIGRATION && SPACE_SERVICE_UPDATE.test(current))
+              return inbox.spaceUpdates;
             for (const [target, replacement] of inbox.replacements) {
               if (current.startsWith(target + " ")) return replacement;
             }
@@ -582,6 +594,12 @@ describe("supabase layout", () => {
       `supabase/migrations/${INBOX_MIGRATION}`,
       (s) => s.replace("'{}'::jsonb, new.id::text", "'null'::jsonb, new.id::text"),
       "20261224190000_space_created_activity.sql: statement",
+    ],
+    [
+      "the service keeps direct access to the Inbox columns",
+      `supabase/migrations/${INBOX_MIGRATION}`,
+      (s) => s.replace("revoke update on table public.spaces from sumdoor_service;", ""),
+      "20261009100400_users_spaces.sql: statement",
     ],
     [
       "allocator installed without its backfill",

@@ -90,17 +90,28 @@ test("[control:T42-DENY] the owner and jobs cannot rotate", async () => {
   });
 });
 
+test("an unknown Space makes no reservation", async () => {
+  await asService(api, "read write", async (tx) => {
+    expect(await rotateInboxAddress(tx, crypto.randomUUID())).toBeNull();
+    const [writes] =
+      await tx.execute(sql`select n_tup_ins::int as reservations from pg_stat_xact_user_tables
+      where schemaname = 'private' and relname = 'inbox_address_reservations'`);
+    expect(writes?.reservations).toBe(0);
+  });
+});
+
 test("[control:T42-EVENT] rotationEvent retains only the Space and rotation time", async () => {
   const before = await asService(api, "read only", (tx) => currentInboxAddress(tx, first));
   if (!before) throw new Error("Missing initial address");
   const changes = await asService(api, "read write", async (tx) => {
-    expect(await rotateInboxAddress(tx, crypto.randomUUID())).toBeNull();
     return [await rotate(tx, first), await rotate(tx, first)] as const;
   });
   const [one, two] = changes;
   for (const change of changes) {
     fixtureSlugs.add(change.inboxSlug);
-    const rotatedAt = change.rotatedAt.toISOString();
+    const { rotatedAt } = change.event.payload;
+    expect(rotatedAt).toMatch(/\.\d{6}Z$/);
+    expect(new Date(rotatedAt)).toEqual(change.rotatedAt);
     expect(change.event).toEqual({
       event: "inbox.address_rotated",
       keyParts: [first, rotatedAt],
@@ -110,7 +121,7 @@ test("[control:T42-EVENT] rotationEvent retains only the Space and rotation time
   }
   expect(await reserved(maintenance, before.inboxSlug)).toBe(true);
   expect(new Set([before.inboxSlug, one.inboxSlug, two.inboxSlug]).size).toBe(3);
-  expect(two.rotatedAt.getTime()).toBeGreaterThan(one.rotatedAt.getTime());
+  expect(two.event.payload.rotatedAt > one.event.payload.rotatedAt).toBe(true);
   await api.transaction(async (tx) => {
     await tx.execute(rlsContextStatement(userPrincipal(owner.id, first)));
     expect(await currentInboxAddress(tx, first)).toEqual({

@@ -17,6 +17,7 @@
       "controls": [
         "T42-SHAPE",
         "T42-GRANTS",
+        "T42-WRITER",
         "T42-READ",
         "T42-DENY",
         "T42-ACCESS"
@@ -37,6 +38,7 @@
       "controls": [
         "T42-SIGNUP",
         "T42-ROLLBACK",
+        "T42-MISSING",
         "T42-UNIQUE"
       ]
     },
@@ -51,6 +53,7 @@
       "criterion": "T42-PRIVACY",
       "controls": [
         "T42-EVENT",
+        "T42-TIME",
         "T42-CREATION"
       ]
     }

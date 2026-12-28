@@ -81,8 +81,8 @@ create policy spaces_update_own on public.spaces
 --                  never flags; never last_active_at, which the principal resolver writes
 --                  (ADR 0022 D5).
 --   sumdoor_jobs      the same plus flags and last_active_at; never plan or the Inbox slug.
---   sumdoor_service   every writable column: the service rungs set plan (billing, the superadmin door)
---                  and rotate the Inbox slug via private.allocate_inbox_slug() (ADR 0031 D2).
+--   sumdoor_service   the same as jobs plus plan. Only private.rotate_inbox_slug(uuid) can
+--                     change the Inbox address and rotation time (ADR 0031 D2).
 -- `service_role` is no runtime role: owner-run tooling only, it keeps Supabase's table-wide default
 -- grants in `public` (ADR 0009 D4).
 revoke all on table public.spaces from public, anon;
@@ -91,9 +91,9 @@ grant update (name, base_currency, home_country, settings) on table public.space
 grant update (
   name, base_currency, home_country, flags, settings, last_active_at
 ) on table public.spaces to sumdoor_jobs;
+revoke update on table public.spaces from sumdoor_service;
 grant update (
-  name, base_currency, home_country, inbox_slug, inbox_slug_rotated_at, plan, flags, settings,
-  last_active_at
+  name, base_currency, home_country, plan, flags, settings, last_active_at
 ) on table public.spaces to sumdoor_service;
 
 -- GoTrue needs no table grants. The allocator reserves a slug in the sign-up transaction (ADR 0031 D2).

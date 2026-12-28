@@ -14,7 +14,7 @@ grant usage on schema extensions to sumdoor_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(130);
+select plan(135);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'pp-owner@test.sumdoor.localhost'),
@@ -90,6 +90,8 @@ select pg_temp.as_user('owner');
 set local role authenticated;
 select throws_ok(format('select * from private.%I', name), '42501', null, 'DENY owner · private.' || name || ' SELECT')
 from private_table order by name;
+select throws_ok($$ select * from private.rotate_inbox_slug((select space_id from persona where who = 'owner')) $$,
+  '42501', null, 'DENY authenticated · Inbox rotation');
 select * from pg_temp.deny_reservation_writes();
 reset role;
 select pg_temp.as_user('other');
@@ -110,17 +112,23 @@ set local role sumdoor_jobs;
 select throws_ok(format('select * from private.%I', name), '42501', null,
   'DENY sumdoor_jobs · private.' || name || ' SELECT')
 from private_table order by name;
+select throws_ok($$ select * from private.rotate_inbox_slug((select space_id from persona where who = 'owner')) $$,
+  '42501', null, 'DENY sumdoor_jobs · Inbox rotation');
 select * from pg_temp.deny_reservation_writes();
 reset role;
 set local role anon;
 select throws_ok(format('select * from private.%I', name), '42501', null, 'DENY anon · private.' || name || ' SELECT')
 from private_table order by name;
+select throws_ok($$ select * from private.rotate_inbox_slug((select space_id from persona where who = 'owner')) $$,
+  '42501', null, 'DENY anon · Inbox rotation');
 select * from pg_temp.deny_reservation_writes();
 reset role;
 set local role sumdoor_api;
 select throws_ok(format('select * from private.%I', name), '42501', null,
   'DENY sumdoor_api without its role switch · private.' || name || ' SELECT')
 from private_table order by name;
+select throws_ok($$ select * from private.rotate_inbox_slug((select space_id from persona where who = 'owner')) $$,
+  '42501', null, 'DENY sumdoor_api · Inbox rotation');
 select * from pg_temp.deny_reservation_writes();
 reset role;
 set local role sumdoor_service;
@@ -128,6 +136,8 @@ select lives_ok(format('select * from private.%I', name), 'ALLOW sumdoor_service
 from private_table where name <> 'inbox_address_reservations' order by name;
 select throws_ok('select * from private.inbox_address_reservations', '42501', null,
   '[control:T42-GRANTS] DENY sumdoor_service · private.inbox_address_reservations SELECT');
+select throws_ok($$ select private.allocate_inbox_slug() $$,
+  '42501', null, 'DENY sumdoor_service · direct allocation');
 select * from pg_temp.deny_reservation_writes();
 select is(
   (select count(*)::int from private.api_keys where hash like 'pp-hash-%'), 2,
@@ -319,7 +329,7 @@ select results_eq(
   $$ values ('private.accounts_currency_fixed()', ''),
             ('private.accounts_history_earlier_only()', ''),
             ('private.activities_append_only()', ''),
-            ('private.allocate_inbox_slug()', 'sumdoor_service'),
+            ('private.allocate_inbox_slug()', ''),
             ('private.broadcast_space_change()', ''),
             ('private.categories_lineage()', ''),
             ('private.categories_slug()', ''),
@@ -333,6 +343,7 @@ select results_eq(
             ('private.owns_space(uuid)', 'authenticated'),
             ('private.platform_audit_append_only()', ''),
             ('private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)', 'sumdoor_service'),
+            ('private.rotate_inbox_slug(uuid)', 'sumdoor_service'),
             ('private.search_transaction_ids(uuid,text,text)', 'authenticated,sumdoor_service'),
             ('private.space_has_active_client(uuid)', 'authenticated'),
             ('private.space_ids_for_user()', 'authenticated'),

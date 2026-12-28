@@ -1,8 +1,13 @@
-import { spaces } from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
+
+const rotation = z.object({
+  inbox_slug: z.string(),
+  rotated_at: z.iso.datetime({ precision: 6 }),
+});
 
 function rotationEvent(spaceId: string, rotatedAt: string) {
   return {
@@ -20,23 +25,15 @@ export async function rotateInboxAddress(
   readonly rotatedAt: Date;
   readonly event: ReturnType<typeof rotationEvent>;
 } | null> {
-  const target = eq(spaces.id, spaceId);
-  const [space] = await db.select({ id: spaces.id }).from(spaces).where(target).for("update");
-  if (!space) return null;
-
-  const [updated] = await db
-    .update(spaces)
-    .set({
-      inboxSlug: sql`private.allocate_inbox_slug()`,
-      inboxSlugRotatedAt: sql`greatest(now(), ${spaces.inboxSlugRotatedAt} + interval '1 millisecond')`,
-    })
-    .where(target)
-    .returning({ inboxSlug: spaces.inboxSlug, rotatedAt: spaces.inboxSlugRotatedAt });
-  if (!updated?.rotatedAt) throw new Error("Inbox rotation did not stamp the locked Space");
-  const rotatedAt = new Date(updated.rotatedAt);
+  const [row] = await db.execute(sql`
+    select inbox_slug, to_char(rotated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as rotated_at
+    from private.rotate_inbox_slug(${spaceId})
+  `);
+  if (!row) return null;
+  const { inbox_slug, rotated_at } = rotation.parse(row);
   return {
-    inboxSlug: updated.inboxSlug,
-    rotatedAt,
-    event: rotationEvent(space.id, rotatedAt.toISOString()),
+    inboxSlug: inbox_slug,
+    rotatedAt: new Date(rotated_at),
+    event: rotationEvent(spaceId, rotated_at),
   };
 }
