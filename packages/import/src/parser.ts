@@ -81,13 +81,14 @@ function classify(
   const exponent = options.currencies.get(currency);
   if (exponent === undefined) return "currency_unknown";
   if (options.leftOut?.has(currency)) return "currency_left_out";
+  const rawCounterparty = cell(mapping.counterparty);
   return {
     line: record.line,
     currency,
     exponent,
     date: cell(mapping.date).trim(),
     description: cell(mapping.description),
-    counterparty: mapping.counterparty ? cell(mapping.counterparty) : null,
+    counterparty: rawCounterparty.trim() ? rawCounterparty : null,
     out: cell(mapping.amount ?? mapping.amount_out),
     incoming: cell(mapping.amount_in),
     fee: cell(mapping.fee),

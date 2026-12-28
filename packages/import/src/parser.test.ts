@@ -232,6 +232,20 @@ test("an unsettled batch omits its pending choices and preset from the JSON obje
   );
 });
 
+test("[control:B11-COUNTERPARTY] blank names become null and other names keep their spacing", () => {
+  const result = parse(
+    [
+      "D,Text,A,C,Name",
+      "2026-01-01,Tea,-1,EUR,",
+      "2026-01-02,Tea,-2,EUR,   ",
+      "2026-01-03,Tea,-3,EUR,  Corner Cafe  ",
+    ].join("\n"),
+    { ...columns, counterparty: "Name" },
+  );
+  if (result.kind !== "preview") throw Error(result.kind);
+  expect(result.rows.map((row) => row.counterparty)).toEqual([null, null, "  Corner Cafe  "]);
+});
+
 test("a valid row keeps an empty description while an unmapped note alone is skipped", () => {
   const result = parse(
     "D,Text,A,C,Note\n,,,,memo\n2026-01-02,,1,EUR,",
