@@ -3,7 +3,7 @@ import type { Db } from "@sumdoor/db/queries/db";
 import { and, asc, eq, sql } from "drizzle-orm";
 
 export async function resendCallbackByEmailId(db: Db, emailId: string) {
-  if (!emailId.trim()) return null;
+  if (!emailId.trim() || emailId.includes("\0")) return null;
   const { idempotencyKey, eventType, subjectRef, payload, receivedAt } = providerWebhooks;
   const [callback] = await db
     .select({ idempotencyKey, eventType, subjectRef, payload, receivedAt })

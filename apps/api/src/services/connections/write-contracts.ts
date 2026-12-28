@@ -6,10 +6,15 @@ import {
 import type { Db } from "@sumdoor/db/queries/db";
 import { z } from "zod";
 
+const callbackText = z
+  .string()
+  .regex(/\S/)
+  .refine((value) => !value.includes("\0"));
+
 const callback = z.object({
   provider: z.enum(PROVIDER_WEBHOOK_SENDERS),
-  eventType: z.string().regex(/\S/),
-  subjectRef: z.string().nullable(),
+  eventType: callbackText,
+  subjectRef: callbackText.nullable(),
   payload: z.union([
     z.string(),
     z.number(),
@@ -17,7 +22,7 @@ const callback = z.object({
     z.array(z.json()),
     z.record(z.string(), z.json()),
   ]),
-  senderKey: z.string().regex(/\S/),
+  senderKey: callbackText,
 });
 
 export function providerCallbackKey(provider: ProviderWebhookSender, senderKey: string): string {

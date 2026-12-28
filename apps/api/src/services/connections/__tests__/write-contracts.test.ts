@@ -103,7 +103,16 @@ test("[control:CALLBACK-ROLLBACK] the caller can roll back a successful insert",
   ).toBeNull();
 });
 
-describe("[control:CALLBACK-VALIDATE] invalid callbacks fail before SQL", () => {
+describe("[control:CALLBACK-VALIDATE] callback validation before SQL", () => {
+  test("spaces in a sender key distinguish two deliveries", async () => {
+    const input = delivery();
+    const padded = delivery(input.payload.data.email_id, ` ${input.senderKey} `);
+    await asService(api, "read write", async (tx) => {
+      expect(await storeProviderCallback(tx, input)).toBe("stored");
+      expect(await storeProviderCallback(tx, padded)).toBe("stored");
+    });
+  });
+
   test("only known senders are valid at compile time and runtime", async () => {
     expectTypeOf<
       Parameters<typeof storeProviderCallback>[1]["provider"]
@@ -113,13 +122,17 @@ describe("[control:CALLBACK-VALIDATE] invalid callbacks fail before SQL", () => 
     ).rejects.toBeInstanceOf(ZodError);
   });
 
-  test("blank fields", async () => {
-    const input = delivery();
-    for (const invalid of [{ senderKey: " \t" }, { eventType: "\n" }]) {
-      await expect(storeProviderCallback(api, { ...input, ...invalid })).rejects.toBeInstanceOf(
-        ZodError,
-      );
-    }
+  test.each([
+    { senderKey: " \t" },
+    { eventType: "\n" },
+    { subjectRef: " \t" },
+    { senderKey: "message\0id" },
+    { eventType: "email\0received" },
+    { subjectRef: "old\0slug" },
+  ])("rejects blank text and NUL bytes in %p", async (invalid) => {
+    await expect(storeProviderCallback(api, { ...delivery(), ...invalid })).rejects.toBeInstanceOf(
+      ZodError,
+    );
   });
 
   test.each([
@@ -138,6 +151,10 @@ describe("[control:CALLBACK-VALIDATE] invalid callbacks fail before SQL", () => 
 });
 
 describe("[control:CALLBACK-READ] lookup by Resend email ID", () => {
+  test("an email ID with a NUL byte returns null before SQL", async () => {
+    expect(await resendCallbackByEmailId(api, "email\0id")).toBeNull();
+  });
+
   const malformed = [
     { payload: "x", lookup: "x" },
     { payload: { data: ["x"] }, lookup: "x" },
