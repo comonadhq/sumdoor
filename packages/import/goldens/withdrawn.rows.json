@@ -1,0 +1,54 @@
+[
+  {
+    "line": 2,
+    "bookedDate": "2026-01-01",
+    "description": "Sample",
+    "counterparty": null,
+    "amountMinor": -400,
+    "currency": "EUR"
+  },
+  {
+    "line": 3,
+    "bookedDate": "2026-01-02",
+    "description": "Sample",
+    "counterparty": null,
+    "amountMinor": -400,
+    "currency": "EUR",
+    "originalAmountMinor": -123,
+    "originalCurrency": "JPY"
+  },
+  {
+    "line": 4,
+    "bookedDate": "2026-01-03",
+    "description": "Sample",
+    "counterparty": null,
+    "amountMinor": 400,
+    "currency": "EUR",
+    "originalAmountMinor": 123,
+    "originalCurrency": "JPY"
+  },
+  {
+    "line": 5,
+    "bookedDate": "2026-01-04",
+    "description": "Sample",
+    "counterparty": null,
+    "amountMinor": 400,
+    "currency": "EUR"
+  },
+  {
+    "line": 6,
+    "bookedDate": "2026-01-05",
+    "description": "Sample",
+    "counterparty": null,
+    "amountMinor": 400,
+    "currency": "EUR"
+  },
+  {
+    "line": 7,
+    "bookedDate": "2026-01-06",
+    "description": "Sample",
+    "counterparty": null,
+    "amountMinor": 400,
+    "currency": "EUR"
+  }
+]

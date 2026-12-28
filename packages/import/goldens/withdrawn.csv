@@ -1,0 +1,7 @@
+D,Text,A,C,Value,Code
+2026-01-01,Sample,-4.00,EUR,123,BEF
+2026-01-02,Sample,-4.00,EUR,123,jpy
+2026-01-03,Sample,4.00,EUR,-123,JPY
+2026-01-04,Sample,4.00,EUR,4.00,eur
+2026-01-05,Sample,4.00,EUR,3.14,JPY
+2026-01-06,Sample,4.00,EUR,?,JPY
