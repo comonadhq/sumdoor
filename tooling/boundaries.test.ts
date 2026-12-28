@@ -1355,7 +1355,7 @@ function sqlWriteAt(source: string, start: number): WriteStatement {
   if (keptFrom !== null) kept.push(source.slice(keptFrom, end));
   const scopeText = kept.join(" ").replace(SQL_LITERAL, "''").replace(SQL_BOUND_VALUE, "?");
   return {
-    inserts: /^insert/i.test(source.slice(start)),
+    inserts: /^(?:insert|merge|copy)/i.test(source.slice(start)),
     text: source.slice(start, end),
     scopeText,
   };
@@ -1527,6 +1527,17 @@ function callbackWriters(repoRoot: string): string[] {
       ? "inserts into provider_webhooks"
       : null,
   );
+}
+
+function callbackSqlWriters(root: string): string[] {
+  const writers: string[] = [];
+  const insert =
+    /\b(?:insert\s+into|merge\s+into|copy)\s+(?:only\s+)?(?:"?private"?\s*\.\s*)?"?provider_webhooks\b/i;
+  for (const path of new Bun.Glob("**/*.sql").scanSync({ cwd: root })) {
+    if (path.startsWith("tests/")) continue;
+    if (insert.test(readFileSync(join(root, path), "utf8"))) writers.push(path);
+  }
+  return writers.sort();
 }
 
 export type ServiceContext =
@@ -3421,27 +3432,49 @@ export const refs = [leak, x, y];`,
     });
   });
 
-  test("[control:CALLBACK-WRITER] only the Connections writer inserts verified callbacks", () => {
-    expect(callbackWriters(REPO_ROOT)).toEqual([
-      "apps/api/src/services/connections/write-contracts.ts: inserts into provider_webhooks",
-    ]);
-    const planted = plantFiles("sumdoor-boundary-callback-writes-", {
-      "apps/api/src/services/platform/other.ts":
-        'import { providerWebhooksInPrivate as rows } from "@sumdoor/db"; db.insert(rows).values({});',
-      "packages/db/src/queries/other.ts":
-        "db.execute(sql`insert into private.provider_webhooks values (...)`);",
+  describe("[control:CALLBACK-WRITER] only the Connections writer inserts verified callbacks", () => {
+    test("the repository has one writer", () => {
+      expect(callbackWriters(REPO_ROOT)).toEqual([
+        "apps/api/src/services/connections/write-contracts.ts: inserts into provider_webhooks",
+      ]);
+      expect(callbackSqlWriters(join(REPO_ROOT, "packages/supabase/supabase"))).toEqual([]);
     });
-    expect(callbackWriters(planted)).toEqual([
-      "apps/api/src/services/platform/other.ts: inserts into provider_webhooks",
-      "packages/db/src/queries/other.ts: inserts into provider_webhooks",
-    ]);
-    const root = join(REPO_ROOT, "packages/supabase/supabase");
-    for (const path of new Bun.Glob("**/*.sql").scanSync({ cwd: root })) {
-      if (path.startsWith("tests/")) continue;
-      expect(readFileSync(join(root, path), "utf8"), path).not.toMatch(
-        /\binsert\s+into\s+(?:"?private"?\s*\.\s*)?"?provider_webhooks\b/i,
-      );
-    }
+
+    const merge =
+      'MERGE INTO "private"."provider_webhooks" USING incoming ON false WHEN NOT MATCHED THEN INSERT DEFAULT VALUES';
+    const copy = "COPY private.provider_webhooks FROM STDIN";
+
+    test("detects application writes", () => {
+      const planted = plantFiles("sumdoor-boundary-callback-writes-", {
+        "apps/api/src/services/platform/other.ts":
+          'import { providerWebhooksInPrivate as rows } from "@sumdoor/db"; db.insert(rows).values({});',
+        "packages/db/src/queries/other.ts":
+          "db.execute(sql`insert into private.provider_webhooks values (...)`);",
+        "packages/db/src/queries/merge.ts": `db.execute(sql\`${merge}\`);`,
+        "packages/db/src/queries/copy.ts": `db.execute(sql\`${copy}\`);`,
+      });
+      expect(callbackWriters(planted)).toEqual([
+        "apps/api/src/services/platform/other.ts: inserts into provider_webhooks",
+        "packages/db/src/queries/copy.ts: inserts into provider_webhooks",
+        "packages/db/src/queries/merge.ts: inserts into provider_webhooks",
+        "packages/db/src/queries/other.ts: inserts into provider_webhooks",
+      ]);
+    });
+
+    test("detects SQL writes outside database tests", () => {
+      const planted = plantFiles("sumdoor-boundary-callback-sql-", {
+        "migrations/insert.sql": "insert into private.provider_webhooks default values",
+        "migrations/merge.sql": merge,
+        "schemas/copy.sql": copy,
+        "schemas/read.sql": "select * from private.provider_webhooks",
+        "tests/fixture.sql": copy,
+      });
+      expect(callbackSqlWriters(planted)).toEqual([
+        "migrations/insert.sql",
+        "migrations/merge.sql",
+        "schemas/copy.sql",
+      ]);
+    });
   });
 
   test("[control:T42-ACCESS] only the Access contract publishes Inbox rotation", () => {
