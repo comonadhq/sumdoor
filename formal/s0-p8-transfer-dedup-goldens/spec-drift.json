@@ -1,14 +1,241 @@
 {
   "version": 1,
-  "specs": ["formal/s0-p8-transfer-dedup-goldens/contract.md"],
-  "tests": ["packages/ledger/src/transfers.test.ts", "packages/matching/src/dedup.test.ts", "packages/matching/src/purity.test.ts"],
-  "links": [
-    {"criterion":"P8-PAIR","controls":["P8-PAIR"]},
-    {"criterion":"P8-UNIQUE","controls":["P8-UNIQUE"]},
-    {"criterion":"P8-SPREAD","controls":["P8-SPREAD"]},
-    {"criterion":"P8-DEDUP","controls":["P8-DEDUP"]},
-    {"criterion":"P8-GOLDENS","controls":["P8-GOLDENS","P8-DUPLICATES"]},
-    {"criterion":"P8-PURE","controls":["P8-PURE"]}
+  "specs": [
+    "formal/s0-p8-transfer-dedup-goldens/contract.md"
   ],
-  "exemptions": []
+  "tests": [
+    "packages/ledger/src/transfers.test.ts",
+    "packages/matching/src/dedup.test.ts",
+    "packages/matching/src/purity.test.ts",
+    "tooling/boundaries.test.ts",
+    "tooling/ci/select-affected.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "P8-PAIR",
+      "controls": [
+        "P8-PAIR"
+      ]
+    },
+    {
+      "criterion": "P8-UNIQUE",
+      "controls": [
+        "P8-UNIQUE"
+      ]
+    },
+    {
+      "criterion": "P8-SPREAD",
+      "controls": [
+        "P8-SPREAD"
+      ]
+    },
+    {
+      "criterion": "P8-DEDUP",
+      "controls": [
+        "P8-DEDUP"
+      ]
+    },
+    {
+      "criterion": "P8-GOLDENS",
+      "controls": [
+        "P8-GOLDENS",
+        "P8-DUPLICATES"
+      ]
+    },
+    {
+      "criterion": "P8-PURE",
+      "controls": [
+        "P8-PURE",
+        "P8-BOUNDARY"
+      ]
+    },
+    {
+      "criterion": "P8-CI",
+      "controls": [
+        "P8-CI"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B08-S2-KIND-CONTRACTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B11-BOUNDARY",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B18-OWNERSHIP",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "B18-PURE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-ADMIT",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-ASSIGNMENTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-CONTRACTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-DEFAULTS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-FIXTURES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-LOADERS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-NAMESPACES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-OWNERS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-PATHS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-QUERIES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-SCOPES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "S551-TABLES",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "T42-ACCESS",
+      "kind": "shared",
+      "reason": "This control covers a separate boundary rule."
+    },
+    {
+      "control": "CI-AFFECTED-FULL",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P8."
+    },
+    {
+      "control": "CI-AFFECTED-GRAPH",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P8."
+    },
+    {
+      "control": "CI-AFFECTED-GUARD",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P8."
+    },
+    {
+      "control": "CI-AFFECTED-SIDE-EFFECT",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P8."
+    },
+    {
+      "control": "S553-UNIT",
+      "kind": "shared",
+      "reason": "This control covers test selection outside P8."
+    }
+  ]
 }

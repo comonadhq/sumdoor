@@ -20,6 +20,7 @@ import { registerActivityConsumer } from "../../api/src/services/notifications/e
 import { runFxDailyTask } from "./tasks/fx/daily";
 import {
   createTriggerExplicitContext,
+  createTriggerJobLogger,
   type FetchLike,
   runTriggerAmbientBody,
   runTriggerExplicitBody,
@@ -56,6 +57,27 @@ async function thrownBy(run: () => Promise<unknown>): Promise<unknown> {
   }
   throw new Error("expected the run to fail");
 }
+
+test("[control:B18-RUN-LOG] a failed enrichment dispatch keeps the Space and dispatch key out of Trigger logs", () => {
+  const logged = spyOn(logger, "error").mockImplementation(() => {});
+  const spaceId = crypto.randomUUID();
+  try {
+    createTriggerJobLogger().error({
+      event: "activity_consumer_failed",
+      ids: {
+        consumerId: "ledger.enrich",
+        spaceId,
+        idempotencyKey: "ledger.enrich:" + spaceId,
+        correlationId: "run_1",
+      },
+    });
+    expect(logged.mock.calls).toEqual([
+      ["activity_consumer_failed", { consumerId: "ledger.enrich", correlationId: "run_1" }],
+    ]);
+  } finally {
+    logged.mockRestore();
+  }
+});
 
 type BlockedRetry = { readonly raw: unknown; readonly reported: unknown };
 
@@ -120,6 +142,8 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
         "Failed query: update transactions set amount_minor = -6382173 for user@example.com";
       const batchWaiter: TriggerBatchWaiter = async (taskIdentifier) => {
         calls.push(taskIdentifier);
+        if (taskIdentifier === "ledger.enrich")
+          return { id: "batch", runs: [{ ok: true, id: "child", taskIdentifier, output: null }] };
         return {
           id: "batch",
           runs: [{ ok: false, id: "child", taskIdentifier, error: privateText }],
@@ -139,10 +163,10 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
       });
       const inline = registerActivityConsumer({
         event: "transaction.posted",
-        id: "ledger.enrich",
+        id: "ledger.detect_transfers",
         kind: "inline",
         run: async () => {
-          calls.push("ledger.enrich");
+          calls.push("ledger.detect_transfers");
           throw Object.assign(new Error(privateText), { name: "PostgresError", code: "22003" });
         },
       });
@@ -166,7 +190,11 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
             { event: "profile.home_country_changed", keyParts: ["first"], payload: {} },
           ]);
           recordEvents(spaceId, [
-            { event: "transaction.posted", keyParts: ["second"], payload: {} },
+            {
+              event: "transaction.posted",
+              keyParts: ["second"],
+              payload: { transactionId: crypto.randomUUID() },
+            },
           ]);
         };
         const reported = await thrownBy(() =>
@@ -174,10 +202,14 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
             ? runTriggerAmbientBody(deps, (ctx) => work(ctx.db, ctx.recordEvents))
             : runTriggerExplicitBody(deps, (ctx) => ctx.withTransaction(work)),
         );
-        expect(calls).toEqual(["ledger.snapshot_balances", "ledger.enrich"]);
+        expect(calls).toEqual([
+          "ledger.snapshot_balances",
+          "ledger.enrich",
+          "ledger.detect_transfers",
+        ]);
         const failures = [
           { event: "profile.home_country_changed", consumerId: "ledger.snapshot_balances" },
-          { event: "transaction.posted", consumerId: "ledger.enrich" },
+          { event: "transaction.posted", consumerId: "ledger.detect_transfers" },
         ].map(({ event, consumerId }) => ({
           event,
           consumerId,

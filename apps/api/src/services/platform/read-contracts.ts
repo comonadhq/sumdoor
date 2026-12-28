@@ -7,7 +7,8 @@ import {
 } from "@sumdoor/db/schema";
 import type { AccountKind } from "@sumdoor/db/vocabularies";
 import { ACCOUNT_KINDS } from "@sumdoor/db/vocabularies";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import type { MerchantAlias } from "@sumdoor/merchants";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 export type CountryDefaults = {
@@ -98,4 +99,57 @@ export async function approvedMerchantsByIds(db: Db, ids: readonly string[]) {
     .from(merchants)
     .where(and(eq(merchants.status, "approved"), inArray(merchants.id, ids)))
     .orderBy(asc(merchants.id));
+}
+
+export async function approvedCandidates(
+  db: Db,
+  names: readonly { id: string; name: string }[],
+  aliases: readonly MerchantAlias[],
+) {
+  const trigrams = names.length
+    ? await db
+        .select({
+          id: sql<string>`input.id`,
+          merchantId: merchants.id,
+          similarity: sql<number>`extensions.similarity(${merchants.canonicalName}, input.name)`,
+        })
+        .from(merchants)
+        .innerJoin(
+          sql`(values ${sql.join(
+            names.map(({ id, name }) => sql`(${id}::text,${name}::text)`),
+            sql`,`,
+          )}) as input(id,name)`,
+          sql`extensions.similarity(${merchants.canonicalName}, input.name) >= 0.55`,
+        )
+        .where(and(eq(merchants.status, "approved"), isNull(merchants.mergedInto)))
+    : [];
+  const ids = [
+    ...new Set([...aliases.map((a) => a.merchantId), ...trigrams.map((t) => t.merchantId)]),
+  ];
+  const approved = ids.length
+    ? await db
+        .select({
+          id: merchants.id,
+          canonicalName: merchants.canonicalName,
+          defaultCategoryId: merchants.defaultCategoryId,
+          countryCodes: merchants.countryCodes,
+          mcc: merchants.mcc,
+        })
+        .from(merchants)
+        .where(
+          and(
+            eq(merchants.status, "approved"),
+            isNull(merchants.mergedInto),
+            inArray(merchants.id, ids),
+          ),
+        )
+    : [];
+  const allowed = new Set(approved.map((m) => m.id));
+  return {
+    merchants: approved.map((m) => ({ ...m, status: "approved" as const })),
+    aliases: aliases
+      .filter((a) => a.status === "active" && allowed.has(a.merchantId))
+      .map((a) => ({ ...a, status: "active" as const })),
+    trigrams: trigrams.filter((t) => allowed.has(t.merchantId)),
+  };
 }

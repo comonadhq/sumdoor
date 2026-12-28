@@ -7,12 +7,13 @@ VARIABLES task, input, result
 vars == <<task, input, result>>
 Init == task = "ready" /\ input = 0 /\ result = 0
 
-Rank(scores, rejected) ==
-  LET allowed == {p \in Pairs : scores[p] > 0 /\ p \notin rejected}
+Rank(core, named, rejected) ==
+  LET allowed == {p \in Pairs : core[p] > 0 /\ p \notin rejected}
+      scores == [p \in Pairs |-> IF p \in named /\ core[p] < 89 THEN core[p] + 1 ELSE core[p]]
       best(p) == \A q \in allowed : Competes(p,q) => scores[p] > scores[q]
       linked == {p \in allowed : scores[p] >= 90 /\ best(p)}
   IN /\ task' = "rank"
-     /\ input' = [score |-> scores, refused |-> rejected]
+     /\ input' = [score |-> core, names |-> named, refused |-> rejected]
      /\ result' = [auto |-> linked, suggested |-> allowed \ linked]
 
 Convert(outflow, incoming, fee, rates, originals) ==
@@ -32,7 +33,7 @@ Review(flags, days, similarity) ==
 
 Next ==
   \/ /\ task = "ready"
-     /\ \/ \E s \in [Pairs -> {0,89,90,100}], r \in SUBSET Pairs : Rank(s,r)
+     /\ \/ \E s \in [Pairs -> {0,80,89,90,100}], n,r \in SUBSET Pairs : Rank(s,n,r)
         \/ \E o \in {500,10000}, i \in {399,400,600,9699,9700,10300,10301},
               f \in {0,50}, r \in BOOLEAN, a \in BOOLEAN : Convert(o,i,f,r,a)
         \/ \E x \in SUBSET {"synthetic","dismissed","changed","foreign","equal"},

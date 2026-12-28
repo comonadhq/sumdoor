@@ -10,7 +10,7 @@ import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
 import { emit } from "../services/emission";
 import { createJobDispatcher } from "../services/jobs/dispatch";
-import { jobDispatcherOf } from "../services/jobs/dispatcher-of";
+import { callInline, jobDispatcherOf } from "../services/jobs/dispatcher-of";
 import { openRecomputeStores } from "../services/ledger/__tests__/recompute-commits";
 import { insertRow, mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
 import { EXPORT_INPUT, selectExport } from "../services/ledger/export";
@@ -19,7 +19,6 @@ import { JOB_STATUS } from "../services/ledger/job-status";
 import { run } from "../services/ledger/jobs/export";
 import { router } from "../trpc/init";
 import { appRouter } from "../trpc/routers/_app";
-import { callInline } from "../trpc/routers/export";
 import {
   dataOf,
   type DoorName,

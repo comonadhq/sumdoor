@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "P8 Transfer and duplicate scorer goldens (#170)",
-  "base": "284db26ea29277f3ac4cffcc044fac5df5484929",
+  "base": "e60858673e1e7dc047b3a33705da0c2c2e6429e2",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -16,6 +16,11 @@
     {
       "path": "docs/adr/0010-adr-process.md",
       "obligation": "P8-PAIR",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+    },
+    {
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "P8-PURE",
       "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     },
     {
@@ -112,6 +117,21 @@
       "path": "packages/matching/tsconfig.json",
       "obligation": "P8-PURE",
       "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "P8-PURE",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+    },
+    {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "P8-CI",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "P8-CI",
+      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
     }
   ],
   "domain": {
@@ -148,7 +168,15 @@
     ],
     "controls": {
       "matrix": "formal/s0-p8-transfer-dedup-goldens/spec-drift.json",
-      "criteria": ["P8-PAIR", "P8-UNIQUE", "P8-SPREAD", "P8-DEDUP", "P8-GOLDENS", "P8-PURE"]
+      "criteria": [
+        "P8-PAIR",
+        "P8-UNIQUE",
+        "P8-SPREAD",
+        "P8-DEDUP",
+        "P8-GOLDENS",
+        "P8-PURE",
+        "P8-CI"
+      ]
     }
   },
   "category": {
@@ -278,7 +306,7 @@
     "config": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg",
     "dependencies": [],
     "bounds": [
-      "Three pairs, two competing sides, scores of 0, 89, 90 and 100, all refusal sets.",
+      "Three pairs, two competing sides, core scores of 0, 80, 89, 90 and 100, all sets of name hints and refusals.",
       "Two converted debits, seven credits, two fees, missing rates and originals.",
       "Five duplicate flags, days 0, 3 and 4, similarities 59, 60 and 100."
     ],
@@ -298,7 +326,7 @@
     }
   },
   "limits": [
-    "Zero represents an ineligible pair. The model starts with converted amounts and scores.",
+    "Zero represents an ineligible pair. The model starts with converted amounts and scores before the name bonus.",
     "Bun tests cover monetary rounding, eligibility, date arithmetic, corpus labels and input order. The model cannot establish precision on unseen data."
   ]
 }
