@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 
+import * as splitQueries from "@sumdoor/db/queries/splits";
 import * as transactionQueries from "@sumdoor/db/queries/transactions";
 import { accounts, activities, activityUndoReceipts, transactions } from "@sumdoor/db/schema";
 import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import {
   dataOf,
@@ -290,6 +292,87 @@ test("missing and foreign ids, both scopes and stale edits fail before confirmat
   expect(await audit(call.requestId)).toEqual([]);
   expect((await readBack(id)).notes).toBe("two");
 });
+
+async function clearCategory(target: "Transaction" | "Split") {
+  const id = await insert();
+  const { id: categoryId } = z.object({ id: z.guid() }).parse(
+    dataOf(
+      await doors.call("rest", {
+        procedure: "categories.create",
+        bearer: person.jwt,
+        input: { name: crypto.randomUUID() },
+      }),
+    ),
+  );
+  const remove = async () => {
+    const result = await doors.confirmed("rest", {
+      procedure: "categories.delete",
+      bearer: person.jwt,
+      input: { id: categoryId },
+    });
+    expect(dataOf(result)).toEqual({ id: categoryId });
+  };
+  if (target === "Transaction") {
+    await change("transactions.update", { id, categoryId });
+    return { id, remove, source: await change("transactions.update", { id, categoryId: null }) };
+  }
+  await change("transactions.split", {
+    id,
+    splits: [
+      { amountMinor: -20, categoryId: null },
+      { amountMinor: -80, categoryId },
+    ],
+  });
+  return { id, remove, source: await change("transactions.split", { id, splits: [] }) };
+}
+
+const staleCategory = {
+  status: 409,
+  refusal: { code: "CONFLICT", reason: "undo_stale" },
+  confirmToken: undefined,
+};
+
+for (const target of ["Transaction", "Split"] as const) {
+  test(`a deleted ${target} Category prevents confirmation and replay`, async () => {
+    const { source, remove } = await clearCategory(target);
+    const confirmed = await token(source);
+    await remove();
+    const ask = await doors.call("rest", undo(source));
+    const replay = await doors.call("rest", confirmed);
+    expect([ask, replay]).toMatchObject([staleCategory, staleCategory]);
+    expect(await receipts(source)).toEqual([]);
+  });
+
+  test(`a concurrent ${target} Category deletion rolls back undo and its receipt`, async () => {
+    const { id, source, remove } = await clearCategory(target);
+    const before = await readBack(id);
+    const confirmed = await token(source);
+    const restore = transactionQueries.restoreTransaction;
+    const replace = splitQueries.replaceTransactionSplits;
+    const write =
+      target === "Transaction"
+        ? spyOn(transactionQueries, "restoreTransaction").mockImplementationOnce(
+            async (...args) => {
+              await remove();
+              return restore(...args);
+            },
+          )
+        : spyOn(splitQueries, "replaceTransactionSplits").mockImplementationOnce(
+            async (...args) => {
+              await remove();
+              return replace(...args);
+            },
+          );
+    try {
+      expect(await doors.call("rest", confirmed)).toMatchObject(staleCategory);
+    } finally {
+      write.mockRestore();
+    }
+    expect(await receipts(source)).toEqual([]);
+    expect(await audit(confirmed.requestId)).toEqual([]);
+    expect(await readBack(id)).toEqual(before);
+  });
+}
 
 test("unhandled and service-only changes refuse undo before confirmation", async () => {
   for (const type of ["account_updated", "transaction_updated"]) {

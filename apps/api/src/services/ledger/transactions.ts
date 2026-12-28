@@ -10,7 +10,11 @@ import {
 import type { Db } from "@sumdoor/db/queries/db";
 import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
 import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
-import { listSplitsByTransaction, replaceTransactionSplits } from "@sumdoor/db/queries/splits";
+import {
+  listSplitsByTransaction,
+  replaceTransactionSplits,
+  SplitsQueryError,
+} from "@sumdoor/db/queries/splits";
 import {
   addTransactionTags,
   findOrCreateTagByName,
@@ -52,6 +56,7 @@ import { MoneyError } from "@sumdoor/ledger/money";
 import type { Read } from "@sumdoor/permissions/read";
 import { z } from "zod";
 
+import { databaseRefusalOf } from "../../api/errors";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds, type ResolvedCategory } from "../enrichment/read-contracts";
 import { LEDGER_DATE, LEDGER_NAME, MONEY, type Refused, refused, UNDO_STALE } from "./accounts";
@@ -829,10 +834,14 @@ export const TRANSACTIONS_SPLIT = TRANSACTIONS_GET.extend({
 
 type Split = z.output<typeof TRANSACTIONS_SPLIT>["splits"][number] & { readonly id?: string };
 
-async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits: readonly Split[]) {
-  const ids = new Set(
+function splitCategoryIds(splits: readonly Pick<Split, "categoryId">[]) {
+  return new Set(
     splits.flatMap(({ categoryId }) => (categoryId === null ? [] : [categoryId.toLowerCase()])),
   );
+}
+
+async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits: readonly Split[]) {
+  const ids = splitCategoryIds(splits);
   const categories = await categoriesByIds(db, spaceId, [...ids]);
   if (categories.length !== ids.size)
     return refused({
@@ -1089,6 +1098,10 @@ export async function checkTransactionUndo(
       return UNDO_STALE;
     return { ok: true as const, prepared: removal.remove };
   }
+  const ids = splitCategoryIds(splits?.before ?? []);
+  if (columns?.before.category_id) ids.add(columns.before.category_id.toLowerCase());
+  const categories = await categoriesByIds(db, spaceId, [...ids]);
+  if (categories.length !== ids.size) return UNDO_STALE;
   if (splits) {
     const rows = await listSplitsByTransaction(db, spaceId, id);
     const current = SPLIT_SNAPSHOTS.parse(rows);
@@ -1116,18 +1129,31 @@ export async function revertTransaction(
   const { transactionId: id, columns, splits, tags } = undo;
   const before = restoreValues(columns?.before, payload.lockedFields);
   if (removeFile) await removeFile();
-  if (columns) {
-    const row = await restoreTransaction(
-      db,
-      spaceId,
-      id,
-      restoreValues(columns.after, payload.lockedFields),
-      before,
-    );
-    if (!row) return UNDO_STALE;
+  try {
+    if (columns) {
+      const row = await restoreTransaction(
+        db,
+        spaceId,
+        id,
+        restoreValues(columns.after, payload.lockedFields),
+        before,
+      );
+      if (!row) return UNDO_STALE;
+    }
+    if (splits && !(await replaceTransactionSplits(db, spaceId, id, splits.before)))
+      return UNDO_STALE;
+  } catch (error) {
+    if (error instanceof SplitsQueryError && error.code === "invalid_category_id")
+      return UNDO_STALE;
+    const refusal = databaseRefusalOf(error);
+    if (
+      refusal?.sqlstate === "23503" &&
+      (refusal.constraint === "transactions_category_id_fkey" ||
+        refusal.constraint === "transaction_splits_category_id_fkey")
+    )
+      return UNDO_STALE;
+    throw error;
   }
-  if (splits && !(await replaceTransactionSplits(db, spaceId, id, splits.before)))
-    return UNDO_STALE;
   if (tags) {
     switch (tags.op) {
       case "set":
