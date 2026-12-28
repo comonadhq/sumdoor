@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S3 Enrichment commits id-matched protected updates (#432)",
-  "base": "ac795a2bcc88e95fbce582c6fb0427bf2a6fdd64",
+  "base": "5e17322f731e943a40b1566cf77aad15e359c1e1",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -10,11 +10,6 @@
     },
     {
       "path": ".github/workflows/production.yml",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
-    },
-    {
-      "path": "NOTICE.md",
       "obligation": "B18-COMMIT",
       "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
     },
@@ -30,6 +25,16 @@
     },
     {
       "path": "apps/api/src/__tests__/transaction-doors.test.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.test.ts",
       "obligation": "B18-PROTECT",
       "modelRefs": ["Protected", "Complete"]
     },
@@ -62,6 +67,11 @@
       "path": "apps/api/src/services/enrichment/read-contracts.ts",
       "obligation": "B18-SPACE",
       "modelRefs": ["Scoped"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/context.ts",
+      "obligation": "B18-COMMIT",
+      "modelRefs": ["Scoped", "SingleAudit"]
     },
     {
       "path": "apps/api/src/services/jobs/dispatch.ts",
@@ -132,6 +142,11 @@
       "path": "apps/api/src/trpc/routers/_app.ts",
       "obligation": "B18-SPACE",
       "modelRefs": ["Scoped"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/categories.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
     },
     {
       "path": "apps/api/src/trpc/routers/export.ts",
@@ -277,6 +292,11 @@
       "path": "packages/merchants/goldens/model.json",
       "obligation": "B18-MATCH",
       "modelRefs": ["MatchedById", "Complete"]
+    },
+    {
+      "path": "packages/merchants/src/index.ts",
+      "obligation": "B18-PROTECT",
+      "modelRefs": ["Protected", "Complete"]
     },
     {
       "path": "packages/permissions/src/portal-only.ts",

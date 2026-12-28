@@ -3,6 +3,7 @@ import {
   type Delimiter,
   delimiter,
   type Encoding,
+  headerNames,
   type TransactionPreset,
 } from "./mapping";
 
@@ -79,7 +80,7 @@ function records(text: string, separator: string): CsvRecord[] | null {
 }
 
 function match(cells: string[], presets: readonly TransactionPreset[]) {
-  const names = new Set(cells.map((value) => value.trim()));
+  const names = headerNames(cells);
   if (names.size !== cells.length) return undefined;
   return presets.find(
     ({ target, mapping }) =>
@@ -146,7 +147,7 @@ export function readCsv(
     }
   }
   if (!best) return { kind: "refused", reason: "unreadable_file" };
-  if (new Set(best.header).size !== best.header.length)
+  if (headerNames(best.header).size !== best.header.length)
     return { kind: "refused", reason: "duplicate_headers" };
   return best;
 }

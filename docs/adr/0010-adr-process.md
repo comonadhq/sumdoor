@@ -697,6 +697,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares all result fields. The function defines no custom composition, functor or monad.
 > The typed witness in `packages/merchants/src/__tests__/resolve.test.ts` reverses the candidate order.
 
+> **Note 2026-12-28, B11/S2, CSV mapping (#335).**
+> `mappingRequest` takes the selected header and records. It returns a masked request or a refusal.
+> Equality compares the instructions and text or the refusal reason. The function defines no custom composition, functor or monad.
+> `packages/import/src/mapping-request.test.ts` supplies the typed witness.
+
 > **B18/S3 Enrichment (#432), 2026-12-28**
 > In `packages/db/src/queries/transactions.ts`, `planTransactionUpdateColumns` maps locks, patch fields and actor to a write plan.
 > Equality compares each list in order. The function defines no custom composition, functor or monad.
@@ -1174,6 +1179,14 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Filter` represents `eligibleAlias` and the import rule in `checkPurePackageHasNoIo`. `Select` represents `resolveMerchant`.
 > `formal/b18-s2-merchants-resolution/MerchantResolution.tla` and `formal/b18-s2-merchants-resolution/MerchantResolution.cfg` cover `Pure`, `ApprovedOnly`, `SpaceOnly`, `Ordered`, `OwnFirst` and `Unresolved`.
 > `formal/b18-s2-merchants-resolution/spec-drift.json` links the tests. The mutation admits a foreign Space and violates `SpaceOnly`.
+
+> **Note 2026-12-28, B11/S2, CSV mapping (#335).**
+> ADR 0010 D4 governs `formal/b11-s2-model-mapping/contract.md`.
+> `Propose` represents `mappingRequest`, `mappingAnswerSchema`, `createExtractionProvider`, `proposeMapping` and `verifyDeployPipeline`.
+> `Persist` represents `storeImportMapping`.
+>
+> `formal/b11-s2-model-mapping/Mapping.tla` and `formal/b11-s2-model-mapping/Mapping.cfg` check `BuildAllowed`, `LimitedRequest`, `SourceChoice` and `WriteScope`.
+> `formal/b11-s2-model-mapping/spec-drift.json` links the tests, including the third sample row that violates `LimitedRequest`.
 
 > **B18/S3 Enrichment (#432), 2026-12-28**
 > `Match` represents `modelNames`. `Commit` represents `planTransactionUpdateColumns`, `applyMerchantProposals` and `commitPage`.

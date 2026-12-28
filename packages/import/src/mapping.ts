@@ -21,7 +21,7 @@ export type DecimalSeparator = (typeof separators)[number];
 export type Currencies = ReadonlyMap<string, number>;
 
 const slug = z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
-const column = z.string().trim().min(1);
+const column = z.string().min(1);
 const columns = {
   date: column,
   description: column,
@@ -51,8 +51,13 @@ const keys = z.strictObject(fields);
 export type Columns = z.infer<typeof keys>;
 export const columnKeys = z.strictObject(columns).keyof().options;
 
+export function headerNames(header: readonly string[]) {
+  return new Set(header.map((cell) => cell.trim()));
+}
+
 function validMapping(mapping: Columns, header: readonly string[], currencies: Currencies) {
-  const names = new Set(header);
+  const names = headerNames(header);
+  const mapped = columnKeys.map((key) => mapping[key]).filter((name) => name !== undefined);
   const {
     amount,
     amount_out,
@@ -66,10 +71,11 @@ function validMapping(mapping: Columns, header: readonly string[], currencies: C
   } = mapping;
   return (
     names.size === header.length &&
-    columnKeys.every((key) => mapping[key] === undefined || names.has(mapping[key])) &&
+    new Set(mapped).size === mapped.length &&
+    mapped.every((name) => names.has(name)) &&
     (amount !== undefined
       ? amount_out === undefined && amount_in === undefined
-      : amount_out !== undefined && amount_in !== undefined && amount_out !== amount_in) &&
+      : amount_out !== undefined && amount_in !== undefined) &&
     (currency !== undefined
       ? currency_code === undefined
       : currency_code !== undefined && currencies.has(currency_code)) &&
@@ -78,9 +84,28 @@ function validMapping(mapping: Columns, header: readonly string[], currencies: C
   );
 }
 
+const answer = keys.omit({ fee: true, state: true, state_completed: true });
+const choices = {
+  date_format: z.enum(dateFormats).optional(),
+  decimal_separator: z.enum(separators).optional(),
+};
+
+function validAnswer(mapping: Columns, header: readonly string[], currencies: Currencies) {
+  const holder = /(?:account|card)[\s_\p{Pd}]*(?:holder|owner|member)/iu;
+  return validMapping(mapping, header, currencies) && !holder.test(mapping.counterparty ?? "");
+}
+
+export function mappingAnswerSchema(header: readonly string[], currencies: Currencies) {
+  return answer.refine((mapping) => validAnswer(mapping, header, currencies));
+}
+
+export function callerMappingSchema(header: readonly string[], currencies: Currencies) {
+  return answer.extend(choices).refine((mapping) => validAnswer(mapping, header, currencies));
+}
+
 export function presetMappingSchema(currencies: Currencies) {
   return keys
-    .extend({ header: z.array(column).min(1) })
+    .extend({ header: z.array(z.string().trim().min(1)).min(1) })
     .refine((mapping) => validMapping(mapping, mapping.header, currencies));
 }
 
@@ -103,8 +128,7 @@ export function batchMappingSchema(header: readonly string[], currencies: Curren
       header_line: z.int().positive(),
       delimiter,
       encoding,
-      date_format: z.enum(dateFormats).optional(),
-      decimal_separator: z.enum(separators).optional(),
+      ...choices,
       preset: slug.optional(),
     })
     .refine((mapping) => validMapping(mapping, header, currencies));

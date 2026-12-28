@@ -245,6 +245,7 @@
       "dependencies": {
         "@sumdoor/db": "workspace:*",
         "@sumdoor/ledger": "workspace:*",
+        "@sumdoor/llm": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {

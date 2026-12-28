@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./goldens": "./goldens/mappings.ts"
   },
   "scripts": {
     "typecheck": "bun check",
@@ -14,6 +15,7 @@
   "dependencies": {
     "@sumdoor/db": "workspace:*",
     "@sumdoor/ledger": "workspace:*",
+    "@sumdoor/llm": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -31,7 +31,7 @@ function violations(source: string) {
   const { program, errors } = parseSync("module.ts", source);
   const issues = errors.map((e) => e.message);
   function checkModule(name: string, typeOnly: boolean) {
-    if (name === "@sumdoor/db/vocabularies" && typeOnly) return;
+    if (typeOnly && (name === "@sumdoor/db/vocabularies" || name === "@sumdoor/llm")) return;
     if (name === "zod" || name === "@sumdoor/ledger/money" || /^\.\/[a-z-]+$/.test(name)) return;
     issues.push(name);
   }
@@ -70,6 +70,8 @@ test.each([
   'import type {accounts} from "@sumdoor/db/schema"',
   'import {SIGN} from "@sumdoor/db/vocabularies"',
   'import "@sumdoor/supabase"',
+  'import "@sumdoor/llm/gateway"',
+  'import "@ai-sdk/gateway"',
   'import "node:fs"',
   'export * from "@ai-sdk/provider"',
   'import "cross-fetch"',

@@ -36,7 +36,7 @@ Lawful bases: contract for the service; legitimate interests, each with a legiti
 | Dashboard browser analytics | understand how the dashboard is used | consent (`users.analytics_consent = 'granted'`) | the browser | PostHog | §4 (PostHog) | EEA |
 | Website statistics (sumdoor.com, cookieless) | count visits to the public site | legitimate interests (PECR Sch A1 ¶5) | the browser | PostHog, Plausible | §4 (PostHog, Plausible) | EEA |
 | Billing records | sell and account for Plans | contract; legal obligation for billing records | the User through Checkout; Stripe | Stripe | `space_billing` the Space's life; `private.billing_events` 30 d; Stripe keeps its own tax records | §4 (Stripe) |
-| Exports and CSV source files | give the User their data; import their history | contract | Sumdoor; the User | Supabase Storage | export zips 7 d; CSV files 90 d | none (UK) |
+| Exports and CSV source files | give the User their data; import their history | contract | Sumdoor and the User | Supabase Storage, Fly and Trigger.dev (compute only, IDs only in run data). If no preset matches and the caller gives no mapping, Vercel AI Gateway and Anthropic receive the header and up to two sample rows. Sumdoor replaces email addresses with `[email]` in all cells. It replaces each digit in the samples with `0`. Names stay. Each cell has at most 80 characters. Neither processor retains the request. | export zips 7 d and CSV files 90 d | §4 (Trigger.dev, Vercel and Anthropic) |
 | Waitlist and support mail | answer the person who wrote | consent (waitlist); legitimate interests (support) | the person | Resend | waitlist until removed, its Resend contact deleted with it; support mail 24 months | §4 (Resend) |
 
 ## 3. Retention schedule
@@ -74,6 +74,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `chats`, `messages`, `tool_calls` | P12M from the chat's last activity, delete · export | B24/S6 |
 | `private.platform_admin`, `private.provider_credentials` | `space_life`, delete · no export | B02/S3 (`provider_credentials` written from B13) |
 | `private.platform_settings`, `private.oauth_clients` | `global`, delete · no export | B02/S3 |
+| `private.inbox_address_reservations` | `global`, delete · no export (a non-routing hash with no Space or email link, ADR 0031 D1) | T42 before B19/S6 |
 | `private.api_keys` | revoked: P90D from `revoked_at`; not revoked with an expiry: P90D from `expires_at`; neither: `space_life`; delete · no export | B02/S3 (written from B05) |
 | `private.oauth_codes` | P1D from `expires_at`, delete · no export | B02/S3 |
 | `private.oauth_tokens` | revoked: P30D from `revoked_at`; otherwise P30D from `refresh_expires_at`; delete · no export | B02/S3 |
