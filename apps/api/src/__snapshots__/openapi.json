@@ -12659,12 +12659,15 @@
                                       "canonicalName": {
                                         "type": "string"
                                       },
+                                      "domain": {
+                                        "type": ["string", "null"]
+                                      },
                                       "status": {
                                         "type": "string",
                                         "enum": ["pending", "approved", "rejected", "retired"]
                                       }
                                     },
-                                    "required": ["id", "canonicalName", "status"],
+                                    "required": ["id", "canonicalName", "domain", "status"],
                                     "additionalProperties": false
                                   }
                                 }
@@ -12697,18 +12700,18 @@
                           "canonicalName": {
                             "type": "string"
                           },
+                          "domain": {
+                            "type": ["string", "null"]
+                          },
                           "status": {
                             "type": "string",
                             "enum": ["pending", "approved", "rejected", "retired"]
-                          },
-                          "domain": {
-                            "type": ["string", "null"]
                           },
                           "takedown": {
                             "type": "boolean"
                           }
                         },
-                        "required": ["id", "canonicalName", "status", "domain", "takedown"],
+                        "required": ["id", "canonicalName", "domain", "status", "takedown"],
                         "additionalProperties": false
                       }
                     },
@@ -12806,6 +12809,9 @@
                   },
                   "canonicalName": {
                     "type": "string"
+                  },
+                  "domain": {
+                    "type": ["string", "null"]
                   },
                   "aliasKind": {
                     "type": "string",
@@ -12977,7 +12983,7 @@
     "/v1/merchants/update": {
       "post": {
         "operationId": "merchants.update",
-        "summary": "Update a public name or licensed logo",
+        "summary": "Update a public name, domain or licensed logo",
         "x-sumdoor-scope": "merchants.admin",
         "parameters": [
           {
@@ -13004,6 +13010,9 @@
                   },
                   "canonicalName": {
                     "type": "string"
+                  },
+                  "domain": {
+                    "type": ["string", "null"]
                   },
                   "file": {
                     "type": "string",
@@ -13033,7 +13042,7 @@
         },
         "responses": {
           "200": {
-            "description": "Update a public name or licensed logo",
+            "description": "Update a public name, domain or licensed logo",
             "content": {
               "application/json": {
                 "schema": {

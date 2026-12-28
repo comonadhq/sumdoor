@@ -32,6 +32,8 @@
     "description": "Bank description",
     "directory": "Merchants",
     "directoryInfo": "Manage public names, logo permissions and retirement.",
+    "domain": "Public domain",
+    "domainHint": "Clear this field to remove the current domain.",
     "done": "Decision saved.",
     "empty": "No results.",
     "erasure": "Erasure request",

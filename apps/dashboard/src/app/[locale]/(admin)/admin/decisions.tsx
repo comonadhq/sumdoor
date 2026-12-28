@@ -101,6 +101,10 @@ export function ProposalForm({ proposal }: { proposal: Proposal }) {
   const id = useId();
   const { submissionId } = proposal;
   const [canonicalName, setName] = useState("");
+  const existingDomain =
+    proposal.dedupHits.find((hit) => hit.id === proposal.merchantId && hit.status === "approved")
+      ?.domain ?? "";
+  const [domain, setDomain] = useState(existingDomain);
   const [pattern, setPattern] = useState(proposal.submitted.descriptor);
   const [aliasKind, setKind] = useState<InputOf["approve"]["aliasKind"]>("normalized");
   const { run, busy, dialog } = useDecision();
@@ -113,7 +117,14 @@ export function ProposalForm({ proposal }: { proposal: Proposal }) {
       onSubmit={(e) => {
         e.preventDefault();
         void run((confirmToken) => {
-          const input = { submissionId, canonicalName, aliasKind, pattern, confirmToken };
+          const input = {
+            submissionId,
+            canonicalName,
+            aliasKind,
+            pattern,
+            ...(domain.trim() !== existingDomain ? { domain: domain.trim() || null } : {}),
+            confirmToken,
+          };
           return approve.mutateAsync(input);
         });
       }}
@@ -125,6 +136,17 @@ export function ProposalForm({ proposal }: { proposal: Proposal }) {
           onChange={(e) => setName(e.currentTarget.value)}
           required
           maxLength={80}
+        />
+      </Field>
+      <Field
+        id={id + "-domain"}
+        label={t("domain")}
+        hint={existingDomain ? t("domainHint") : undefined}
+      >
+        <Input
+          id={id + "-domain"}
+          value={domain}
+          onChange={(e) => setDomain(e.currentTarget.value)}
         />
       </Field>
       <SelectField
@@ -178,6 +200,7 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
   const id = useId();
   const { id: merchantId, takedown: lifted } = merchant;
   const [canonicalName, setName] = useState(merchant.canonicalName);
+  const [domain, setDomain] = useState(merchant.domain ?? "");
   const [file, setFile] = useState<File>();
   const [permission, setPermission] = useState<NonNullable<InputOf["update"]["permission"]> | null>(
     null,
@@ -190,7 +213,9 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
   const update = useMutation(trpc.merchants.update.mutationOptions());
   const retire = useMutation(trpc.merchants.retire.mutationOptions());
   const remove = useMutation(trpc.merchants.takedown.mutationOptions());
-  const changed = canonicalName.trim() !== merchant.canonicalName;
+  const renamed = canonicalName.trim() !== merchant.canonicalName;
+  const domainChanged = domain.trim() !== (merchant.domain ?? "");
+  const changed = renamed || domainChanged;
   return (
     <div className="grid gap-5 border-t border-border bg-background p-4 md:grid-cols-2 md:gap-10 md:p-6">
       <form
@@ -201,7 +226,8 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
           void run(async (confirmToken) => {
             const input = {
               merchantId,
-              ...(changed ? { canonicalName } : {}),
+              ...(renamed ? { canonicalName } : {}),
+              ...(domainChanged ? { domain: domain.trim() || null } : {}),
               ...(bytes && permission
                 ? { file: await bytes, permission, sourceUrl, termsUrl }
                 : {}),
@@ -218,6 +244,13 @@ export function MerchantForm({ merchant }: { merchant: Merchant }) {
             onChange={(e) => setName(e.currentTarget.value)}
             required
             maxLength={80}
+          />
+        </Field>
+        <Field id={id + "-domain"} label={t("domain")}>
+          <Input
+            id={id + "-domain"}
+            value={domain}
+            onChange={(e) => setDomain(e.currentTarget.value)}
           />
         </Field>
         {!lifted ? (

@@ -136,6 +136,11 @@ function Submissions({ groups }: { groups: Queue["groups"] }) {
                       p.dedupHits.map((hit) => (
                         <div key={hit.id} className="flex flex-wrap items-center gap-2">
                           <span className="wrap-anywhere">{hit.canonicalName}</span>
+                          {hit.domain ? (
+                            <span className="wrap-anywhere text-muted-foreground">
+                              {hit.domain}
+                            </span>
+                          ) : null}
                           <Status status={hit.status} />
                         </div>
                       ))

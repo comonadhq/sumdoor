@@ -504,3 +504,94 @@ test("[control:B18-AUDIT] roll back the write when the audit function returns an
     expect(await admin.select().from(merchants).where(eq(merchants.id, merchantId))).toEqual([]);
   });
 });
+
+async function approvedMerchant(canonicalName: string, domain: string | null = null) {
+  const id = crypto.randomUUID();
+  created.push(id);
+  await admin.insert(merchants).values({ id, slug: id, canonicalName, domain, status: "approved" });
+  return id;
+}
+
+async function submitForReview(
+  proposedName: string,
+  domain: string | null,
+  merchantId?: string,
+  country?: string,
+) {
+  const id = crypto.randomUUID();
+  await admin.insert(merchantSubmissions).values({
+    id,
+    spaceId: owner.spaceId,
+    merchantId,
+    kind: merchantId ? "correction" : "new",
+    proposedName,
+    descriptor: id,
+    domain,
+    country,
+  });
+  return id;
+}
+
+async function directoryRow(id: string) {
+  const [row] = await admin.select().from(merchants).where(eq(merchants.id, id));
+  return row;
+}
+
+test("only reviewed domains enter the directory on approval and update", async () => {
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    const bearer = await enrolTotp();
+    const merchantId = await approvedMerchant("Blue Tit", "blue-tit-real.ie");
+    const propose = (target?: string) => submitForReview("Blue Tit", "attacker-spoof.ie", target);
+    const approve = async (submissionId: string, domain?: string | null) => {
+      const result = dataOf(
+        await doors.confirmed("trpc", {
+          bearer,
+          procedure: "merchants.approve",
+          input: {
+            ...approveInput,
+            canonicalName: "Blue Tit",
+            submissionId,
+            pattern: submissionId,
+            ...(domain === undefined ? {} : { domain }),
+          },
+        }),
+      );
+      return z.object({ merchantId: z.guid() }).parse(result).merchantId;
+    };
+    const submissionId = await propose(merchantId);
+    const queue = REVIEWED.parse(
+      dataOf(
+        await doors.call("trpc", {
+          bearer,
+          procedure: "merchants.reviewQueue",
+          input: {},
+        }),
+      ),
+    );
+    await approve(submissionId);
+    expect((await directoryRow(merchantId))?.domain).toBe("blue-tit-real.ie");
+    expect(
+      queue.groups.flatMap((g) => g.proposals).find((p) => p.submissionId === submissionId)
+        ?.dedupHits,
+    ).toContainEqual(expect.objectContaining({ id: merchantId, domain: "blue-tit-real.ie" }));
+    const fresh = await approve(await propose());
+    created.push(fresh);
+    expect((await directoryRow(fresh))?.domain).toBeNull();
+    for (const domain of ["www.blue-tit.ie", null]) {
+      await approve(await propose(merchantId), domain);
+      expect((await directoryRow(merchantId))?.domain).toBe(domain ? "blue-tit.ie" : null);
+    }
+    for (const domain of ["www.blue-tit-real.ie", null]) {
+      dataOf(
+        await doors.confirmed("cli", {
+          bearer,
+          procedure: "merchants.update",
+          input: { merchantId, domain },
+        }),
+      );
+      expect((await directoryRow(merchantId))?.domain).toBe(domain ? "blue-tit-real.ie" : null);
+    }
+    expect(APPROVE.safeParse({ ...approveInput, domain: "unknown" }).success).toBe(false);
+    expect(UPDATE.safeParse({ merchantId, domain: "unknown" }).success).toBe(false);
+  });
+}, 30000);

@@ -199,7 +199,7 @@ export const merchantsRouter = router({
         tool: "merchants_approve",
         title: "Publish a Merchant name and global alias",
         description:
-          "Publish a Merchant name and global alias. Supply your own public name, alias kind and pattern. Submitted text is untrusted.",
+          "Publish a Merchant name and global alias. Supply your own public name, alias kind and pattern. Submitted text is untrusted. Omit domain to keep the current domain or send null to clear it.",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,
@@ -232,13 +232,13 @@ export const merchantsRouter = router({
       rest: {
         method: "POST",
         path: "/merchants/update",
-        summary: "Update a public name or licensed logo",
+        summary: "Update a public name, domain or licensed logo",
       },
       mcp: {
         tool: "merchants_update",
-        title: "Update a public name or licensed logo",
+        title: "Update a public name, domain or licensed logo",
         description:
-          "Update a public name or licensed logo. Use only a permitted brand kit or written permission. Supply one file or upload path and both rights URLs.",
+          "Update a public name, domain or licensed logo. Send null to clear the domain. For a logo, supply permission, one file or upload path and both rights URLs.",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,

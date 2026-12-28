@@ -15,6 +15,7 @@ export const REVIEW = z.strictObject({
 const hit = z.object({
   id: z.guid(),
   canonicalName: z.string(),
+  domain: z.string().nullable(),
   status: z.enum(MERCHANT_STATUSES),
 });
 const proposal = z.object({
@@ -46,7 +47,7 @@ export const REVIEWED = z.object({
   groups: z.array(
     z.object({ spaceCount: z.union([z.string(), z.int().min(3)]), proposals: proposal.array() }),
   ),
-  directory: hit.extend({ domain: z.string().nullable(), takedown: z.boolean() }).array(),
+  directory: hit.extend({ takedown: z.boolean() }).array(),
   audit: auditRow.array(),
 });
 
@@ -63,6 +64,7 @@ async function groupedProposals(db: Db, read: ProposalsForReview) {
       submissionId: sql<string>`proposal.id`,
       id: merchants.id,
       canonicalName: merchants.canonicalName,
+      domain: merchants.domain,
       status: merchants.status,
     })
     .from(merchants)

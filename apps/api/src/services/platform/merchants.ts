@@ -34,9 +34,21 @@ type Context = SuperAdminContext & {
   triggerAfterCommit: TriggerAfterCommit;
 };
 const canonicalName = z.string().refine(validProposedName).trim();
+const reviewedDomain = z
+  .string()
+  .trim()
+  .transform((value, ctx) => {
+    const domain = registrableDomain(value);
+    if (domain) return domain;
+    ctx.addIssue({ code: "custom", message: "Expected a registrable domain" });
+    return z.NEVER;
+  })
+  .nullable()
+  .optional();
 export const REJECT = z.strictObject({ submissionId: z.guid() });
 export const APPROVE = REJECT.extend({
   canonicalName,
+  domain: reviewedDomain,
   aliasKind: z.enum(MERCHANT_ALIAS_KINDS),
   pattern: z.string().trim().min(1).max(256).refine(validMerchantText),
 }).refine(({ aliasKind, pattern }) =>
@@ -56,16 +68,17 @@ const rightsUrl = z.url({ protocol: /^https$/ }).refine((value) => {
 export const UPDATE = target
   .extend({
     canonicalName: canonicalName.optional(),
+    domain: reviewedDomain,
     file: z.string().max(LOGO_BASE64_MAX).meta({ contentEncoding: "base64" }).optional(),
     uploadPath: z.string().optional(),
     permission: z.enum(["brand_kit", "written_permission"]).optional(),
     sourceUrl: rightsUrl.optional(),
     termsUrl: rightsUrl.optional(),
   })
-  .refine(({ canonicalName, file, uploadPath, permission, sourceUrl, termsUrl }) => {
+  .refine(({ canonicalName, domain, file, uploadPath, permission, sourceUrl, termsUrl }) => {
     const rights = [permission, sourceUrl, termsUrl];
     if (file === undefined && uploadPath === undefined)
-      return !!canonicalName && rights.every((v) => v === undefined);
+      return (!!canonicalName || domain !== undefined) && rights.every((v) => v === undefined);
     return (file === undefined || uploadPath === undefined) && rights.every((v) => v !== undefined);
   });
 export const RETIRE = target.extend({ reason: z.enum(["invalid", "erasure"]) });
@@ -116,9 +129,7 @@ export async function approve(ctx: Context, input: z.output<typeof APPROVE>, hel
   const proposal = await helpers.openSubmission(ctx.db, submissionId);
   const merchantId = proposal.merchantId ?? crypto.randomUUID();
   const current = proposal.merchantId ? await approved(ctx.db, merchantId) : null;
-  const domain = proposal.domain ? registrableDomain(proposal.domain) : current?.domain;
-  if (proposal.domain && !domain)
-    throw doorError({ code: "BAD_REQUEST", reason: "invalid_domain" });
+  const domain = input.domain === undefined ? current?.domain : input.domain;
   const fields = { canonicalName, domain: domain ?? null, status: "approved" as const };
   const aliasId = crypto.randomUUID();
   await auditedWrite(
@@ -237,6 +248,7 @@ export async function update(ctx: Context, input: z.output<typeof UPDATE>, helpe
   const logoPath = helpers.publicLogoPath(merchantId);
   const changes = {
     ...(canonicalName ? { canonicalName } : {}),
+    ...(input.domain !== undefined ? { domain: input.domain } : {}),
     ...(logo ? { logoPath, logoSource: "admin" as const, logoEtag: logo.etag } : {}),
   };
   await auditedWrite(
@@ -245,7 +257,7 @@ export async function update(ctx: Context, input: z.output<typeof UPDATE>, helpe
       targetKind: "merchant",
       targetId: merchantId,
       spaceId: null,
-      before: { canonicalName: row.canonicalName, logoEtag: row.logoEtag },
+      before: { canonicalName: row.canonicalName, domain: row.domain, logoEtag: row.logoEtag },
       after: {
         ...changes,
         ...(permission && sourceUrl && termsUrl ? { permission, sourceUrl, termsUrl } : {}),

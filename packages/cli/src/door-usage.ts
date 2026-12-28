@@ -298,6 +298,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       flags: flagsOf({
         submissionId: textFlag("Submission ID"),
         canonicalName: textFlag("Public name written by the reviewer"),
+        domain: textOrNullFlag("Reviewed domain or --no-domain to clear it"),
         aliasKind: textFlag("Global alias type"),
         pattern: textFlag("Reviewed pattern"),
       }),
@@ -313,10 +314,11 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
   [
     "merchants.update",
     {
-      description: "Update a public name or licensed logo",
+      description: "Update a public name, domain or licensed logo",
       flags: flagsOf({
         merchantId: textFlag("Merchant ID"),
         canonicalName: textFlag("Public name"),
+        domain: textOrNullFlag("Reviewed domain or --no-domain to clear it"),
         file: textFlag("Base64 PNG, JPEG or WebP up to 1 MiB via --stdin"),
         uploadPath: textFlag("Temporary Vault path"),
         permission: textFlag("brand_kit or written_permission"),
