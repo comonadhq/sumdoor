@@ -359,7 +359,9 @@ function addNonImportAffectedTests(
   const isImportHistory =
     changedFile.startsWith("packages/import/goldens/") && changedFile.endsWith(".rows.json");
   for (const [prefix, suite] of [
-    ["packages/ledger/goldens/", "packages/ledger/src/transfers.test.ts"],
+    ["packages/ledger/goldens/transfers/", "packages/ledger/src/transfers.test.ts"],
+    ["packages/ledger/goldens/sankey/", "packages/ledger/src/sankey.test.ts"],
+    ["packages/ledger/goldens/transfers/goldens.json", "packages/ledger/src/sankey.test.ts"],
     ["packages/matching/goldens/", "packages/matching/src/dedup.test.ts"],
   ] as const) {
     if ((isImportHistory || changedFile.startsWith(prefix)) && allTestSet.has(suite)) {

@@ -1,393 +1,118 @@
 {
   "version": 1,
-  "change": "B11/S3 CSV import pipeline (#336)",
-  "base": "c241edf77d47c5f1a487abaa6dcb07e3a139d2af",
+  "change": "P10 Sankey allocation on three months (#172)",
+  "base": "d0e2231ed47e47dbfc639fd2e67226ccc50b68db",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
-      "obligation": "B11-LOAD",
-      "modelRefs": ["AtomicLoad"]
-    },
-    {
-      "path": "apps/api/src/instrument.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/logger.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/mcp/limits.test.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/mcp/limits.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/rest/routers/mcp.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/events.test.ts",
-      "obligation": "B11-LOAD",
-      "modelRefs": ["AtomicLoad"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatcher-of.test.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/import-context.ts",
-      "obligation": "B11-LOAD",
-      "modelRefs": ["AtomicLoad"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/import-doors.test.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/import-job.test.ts",
-      "obligation": "B11-LOAD",
-      "modelRefs": ["AtomicLoad"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/import-mapping.test.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/import-storage.test.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B11-LOAD",
-      "modelRefs": ["AtomicLoad"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/import-contract.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/import-mapping.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/import-storage.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/import.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/job-status.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/imports.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/import-csv.test.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/import-csv.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "docs/product/blocks/B11.md",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
+      "path": "docs/product/pending/alex-s0-p10-sankey-balancing-proof.md",
+      "obligation": "P10-GOLDENS",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B11-LOAD",
-      "modelRefs": ["AtomicLoad"]
+      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s3-import-pipeline.md",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
+      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "formal/b11-s3-import-pipeline/Import.cfg",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
+      "path": "formal/s0-p10-sankey-balancing-proof/contract.md",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "formal/b11-s3-import-pipeline/Import.tla",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
+      "path": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "formal/b11-s3-import-pipeline/contract.md",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
+      "path": "packages/ledger/goldens/sankey/goldens.json",
+      "obligation": "P10-GOLDENS",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "formal/b11-s3-import-pipeline/spec-drift.json",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
+      "path": "packages/ledger/package.json",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
+      "path": "packages/ledger/src/candidates.ts",
+      "obligation": "P10-ROWS",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/cli/src/cli.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
+      "path": "packages/ledger/src/sankey-basis.ts",
+      "obligation": "P10-CASH",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
+      "path": "packages/ledger/src/sankey-contract.ts",
+      "obligation": "P10-COVERAGE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
+      "path": "packages/ledger/src/sankey-graph.ts",
+      "obligation": "P10-BALANCE",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/db/src/queries/import-batches.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
+      "path": "packages/ledger/src/sankey.test.ts",
+      "obligation": "P10-GOLDENS",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/db/src/queries/imports.test.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
+      "path": "packages/ledger/src/sankey.ts",
+      "obligation": "P10-REFUND",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/db/src/queries/imports.ts",
-      "obligation": "B11-ONCE",
-      "modelRefs": ["AtMostOnce"]
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "P10-CI",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     },
     {
-      "path": "packages/db/src/queries/transactions.insert.test.ts",
-      "obligation": "B11-LOAD",
-      "modelRefs": ["AtomicLoad"]
-    },
-    {
-      "path": "packages/db/src/schema/import_batches.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B11-LOAD",
-      "modelRefs": ["AtomicLoad"]
-    },
-    {
-      "path": "packages/import/src/csv.test.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/import/src/csv.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/import/src/index.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/import/src/mapping.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "packages/import/src/parser.test.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "packages/import/src/parser.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/permissions/src/portal-only.ts",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228142000_import_started_at.sql",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/18_import_batches.sql",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/19_import_started_at.sql",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/b.sql",
-      "obligation": "B11-LOAD",
-      "modelRefs": ["AtomicLoad"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/import_batches.test.sql",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/import_started_at.test.sql",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "B11-TARGET",
-      "modelRefs": ["TargetScope"]
-    },
-    {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "B11-ORDER",
-      "modelRefs": ["OrderedReads"]
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "P10-CI",
+      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/import/src/csv.ts",
-      "symbol": "replayCsv"
+      "path": "packages/ledger/src/sankey.ts",
+      "symbol": "projectSankeyReport"
     },
-    "terms": ["Import batch", "Transaction", "Account"],
+    "terms": ["Space", "Account", "Transaction", "Transfer", "Split", "Flow type", "Merchant"],
     "invariants": [
       {
-        "name": "TargetScope",
-        "modelRef": "TargetScope"
+        "name": "GlobalBalance",
+        "modelRef": "GlobalBalance"
       },
       {
-        "name": "OrderedReads",
-        "modelRef": "OrderedReads"
+        "name": "Conservation",
+        "modelRef": "Conservation"
       },
       {
-        "name": "AtomicLoad",
-        "modelRef": "AtomicLoad"
+        "name": "PositiveWidths",
+        "modelRef": "PositiveWidths"
       },
       {
-        "name": "AtMostOnce",
-        "modelRef": "AtMostOnce"
+        "name": "Acyclic",
+        "modelRef": "Acyclic"
       }
     ],
     "adrs": [
@@ -397,8 +122,21 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b11-s3-import-pipeline/spec-drift.json",
-      "criteria": ["B11-TARGET", "B11-ORDER", "B11-LOAD", "B11-ONCE"]
+      "matrix": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
+      "criteria": [
+        "P10-ROWS",
+        "P10-SPLIT",
+        "P10-NET",
+        "P10-REFUND",
+        "P10-FX",
+        "P10-CASH",
+        "P10-STATEMENT",
+        "P10-COVERAGE",
+        "P10-RANGE",
+        "P10-BALANCE",
+        "P10-GOLDENS",
+        "P10-CI"
+      ]
     }
   },
   "category": {
@@ -407,189 +145,142 @@
     },
     "objects": [
       {
-        "name": "BufferedCsv",
+        "name": "SankeyQuery",
         "link": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "replayCsv"
+          "path": "packages/ledger/src/sankey-contract.ts",
+          "symbol": "SankeyQuery"
         }
       },
       {
-        "name": "RecordChunks",
+        "name": "SankeyReport",
         "link": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "replayCsv"
+          "path": "packages/ledger/src/sankey-contract.ts",
+          "symbol": "SankeyReport"
         }
       }
     ],
     "arrows": [
       {
-        "name": "replayCsv",
-        "from": "BufferedCsv",
-        "to": "RecordChunks",
+        "name": "projectSankeyReport",
+        "from": "SankeyQuery",
+        "to": "SankeyReport",
         "link": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "replayCsv"
+          "path": "packages/ledger/src/sankey.ts",
+          "symbol": "projectSankeyReport"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal bytes, format and chunk size yield the same ordered records with the same line numbers.",
+    "equality": "Reversing canonical rows and Transfer pairs preserves the complete report, including ordered drill IDs.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "CSV replay defines no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "CSV replay defines no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "CSV replay defines no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "CSV replay defines no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "CSV replay defines no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "CSV replay defines no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "CSV replay defines no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "CSV replay defines no custom composition, functor or monad."
+        "reason": "The pure projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/ledger/__tests__/import-job.test.ts"
+    "typedWitness": "packages/ledger/src/sankey.test.ts"
   },
   "abstraction": {
-    "hides": "A batch owns a private file. Loading commits at most once for an Account and hash, even if workers overlap.",
+    "hides": "Split weights, purchase snapshots, class, band, Category and Merchant nets, residuals and directed widths.",
     "callersKnow": [
-      "Supply the mapping, file bytes and one choice per currency.",
-      "Confirm a pending batch and read its state through preview."
+      "Supply one Space, an inclusive period, the basis, snapshots, pairs and explicit Statement links.",
+      "Keep the coverage state and the estimate separate from cash flow."
     ],
-    "deletionTest": "Without serialization at commit, two pending batches can each pass the initial duplicate check and post twice.",
+    "deletionTest": "Each renderer would have to net the rows and balance the period again.",
     "alternatives": [
       {
-        "name": "Hold the load lock during file reads",
-        "rejectedBecause": "Waiting callbacks can exhaust the API pool needed for the next range."
+        "name": "Add monthly residuals",
+        "rejectedBecause": "A deficit in one month can cancel a surplus in another."
       },
       {
-        "name": "Commit one chunk at a time",
-        "rejectedBecause": "A failed batch would leave visible Transactions."
+        "name": "Use payment amounts as expenses",
+        "rejectedBecause": "The purchase and its payment would count twice."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/import.ts",
-          "symbol": "create"
+          "path": "packages/ledger/src/sankey.ts",
+          "symbol": "projectSankeyReport"
         },
-        "modelAction": "Create"
+        "modelAction": "Balance"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/import.ts",
-          "symbol": "confirm"
+          "path": "packages/ledger/src/sankey-graph.ts",
+          "symbol": "balancePeriod"
         },
-        "modelAction": "Confirm"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/imports.ts",
-          "symbol": "startImport"
-        },
-        "modelAction": "Start"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/import-storage.ts",
-          "symbol": "readFile"
-        },
-        "modelAction": "ReadRange"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
-          "symbol": "bufferFile"
-        },
-        "modelAction": "ReadRange"
-      },
-      {
-        "concrete": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "replayCsv"
-        },
-        "modelAction": "Commit"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
-          "symbol": "load"
-        },
-        "modelAction": "Commit"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/imports.ts",
-          "symbol": "failImport"
-        },
-        "modelAction": "Fail"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
-          "symbol": "endUnfinishedRun"
-        },
-        "modelAction": "Fail"
+        "modelAction": "Balance"
       }
     ],
     "omitted": [
-      "Eligibility summarises authorization, mapping, sign, currency and file checks. Controls exercise them at the Doors.",
-      "A committed batch represents all its valid rows and its event registrations. The tests check FX, counts, balances, invalid rows and delivery.",
-      "The model treats each callback as atomic. Role tests and concurrent loads check the actual locks and rollback."
+      "Bun tests supply dates, multiple bands and classes, cash links, snapshots, coverage, amounts and row IDs.",
+      "Bun tests check cumulative refund values, paid and unpaid shares and Statement gaps across periods.",
+      "Tests cover the shared refund amount across Accounts, FX rounding, Split balances and the parent amount when Splits are invalid."
     ]
   },
   "model": {
-    "module": "formal/b11-s3-import-pipeline/Import.tla",
-    "config": "formal/b11-s3-import-pipeline/Import.cfg",
+    "module": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
+    "config": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
     "dependencies": [],
     "bounds": [
-      "Two batches for one Account and file hash. Each needs two ranges before one atomic commit."
+      "Income from 0 to 2, reversals from 0 to 1, spend and refunds from 0 to 3, one signed class net from -2 to 2 and a top Merchant from 0 to 3.",
+      "Three sources, four bands, two Categories and two Merchant leaves."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "TargetScope", "OrderedReads", "AtomicLoad", "AtMostOnce"],
+    "invariants": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b11-s3-import-pipeline/Import.tla",
-    "action": "Commit",
-    "original": "  /\\ posted = {}",
-    "replacement": "  /\\ TRUE",
-    "defect": "A second load ignores the completed batch for the same Account and hash.",
+    "file": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
+    "action": "Balance",
+    "original": "      deficit == Pos(cost - source)",
+    "replacement": "      deficit == 0",
+    "defect": "A missing deficit source leaves the sinks larger than the sources.",
     "expect": {
       "kind": "invariant",
-      "name": "AtMostOnce"
+      "name": "GlobalBalance"
     }
   },
   "limits": [
-    "No liveness claim. The model omits undo, process memory, provider behavior and storage failures. Tests cover range cuts, capacity, cleanup and stale reads."
+    "The model abstracts each input to a period total. It checks the layout of those totals and the residual.",
+    "The test labels and rates illustrate the contract. They cannot establish the actual card statements or historical exchange rates."
   ]
 }

@@ -98,6 +98,9 @@ For T42 (#392), `formal/s0-t42-inbox-address-reservation/Reservation.tla` and `f
 For P8 (#170), `formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla` and `formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg` test `Admissible`, `UniqueBest`, `BoundedCost` and `DuplicateScope`.
 The control list is in `formal/s0-p8-transfer-dedup-goldens/spec-drift.json`.
 
+For P10 (#172), `formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla` and `formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg` check `GlobalBalance`, `Conservation`, `PositiveWidths` and `Acyclic`.
+The tests link to the criteria in `formal/s0-p10-sankey-balancing-proof/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -733,6 +736,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares each record and its line number. The function defines no custom composition, functor or monad.
 > `apps/api/src/services/ledger/__tests__/import-job.test.ts` compares the chunks with the preview.
 
+> **P10 Sankey allocation (#172), 2026-12-28**
+> `projectSankeyReport` maps a `SankeyQuery` to a `SankeyReport`.
+> `packages/ledger/src/sankey.test.ts` compares the complete reports after reversal of the rows and pairs.
+> The function defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1244,6 +1252,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 
 > `formal/b11-s3-import-pipeline/Import.tla` and `formal/b11-s3-import-pipeline/Import.cfg` check `TargetScope`, `OrderedReads`, `AtomicLoad` and `AtMostOnce`.
 > `formal/b11-s3-import-pipeline/spec-drift.json` links the tests. Removing the check at commit violates `AtMostOnce`.
+
+> **P10 Sankey allocation (#172), 2026-12-28**
+> `Balance` represents `projectSankeyReport` after the choice of basis and before layout.
+> The mutation omits the deficit source and violates `GlobalBalance`.
+> See `formal/s0-p10-sankey-balancing-proof/contract.md` for the criteria.
 
 #### Verification
 

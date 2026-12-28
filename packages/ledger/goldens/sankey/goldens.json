@@ -1,0 +1,1312 @@
+{
+  "historyCount": 814,
+  "paired": 353,
+  "results": [
+    {
+      "nodes": [
+        {
+          "id": "source:income:id:receipts",
+          "column": "source",
+          "amountMinor": 4011605
+        },
+        {
+          "id": "band:essential_regular",
+          "column": "band",
+          "amountMinor": 117000
+        },
+        {
+          "id": "band:discretionary_irregular",
+          "column": "band",
+          "amountMinor": 2935564
+        },
+        {
+          "id": "band:fees_interest",
+          "column": "band",
+          "amountMinor": 593
+        },
+        {
+          "id": "band:savings_investment",
+          "column": "band",
+          "amountMinor": 3340
+        },
+        {
+          "id": "band:loan_principal",
+          "column": "band",
+          "amountMinor": 9520
+        },
+        {
+          "id": "band:kept_in_accounts",
+          "column": "band",
+          "amountMinor": 945588
+        },
+        {
+          "id": "category:essential_regular:id:bills",
+          "column": "category",
+          "amountMinor": 117000
+        },
+        {
+          "id": "category:discretionary_irregular:id:purchases",
+          "column": "category",
+          "amountMinor": 2935564
+        },
+        {
+          "id": "category:fees_interest:id:charges",
+          "column": "category",
+          "amountMinor": 593
+        },
+        {
+          "id": "category:savings_investment:class:savings",
+          "column": "category",
+          "amountMinor": 3340
+        },
+        {
+          "id": "category:loan_principal:class:debt",
+          "column": "category",
+          "amountMinor": 9520
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m178",
+          "column": "merchant",
+          "amountMinor": 106250
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m169",
+          "column": "merchant",
+          "amountMinor": 6500
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m160",
+          "column": "merchant",
+          "amountMinor": 4250
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m19",
+          "column": "merchant",
+          "amountMinor": 827519
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m57",
+          "column": "merchant",
+          "amountMinor": 369520
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m25",
+          "column": "merchant",
+          "amountMinor": 300000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:other",
+          "column": "merchant",
+          "amountMinor": 1438525
+        },
+        {
+          "id": "merchant:fees_interest:id:charges:id:m172",
+          "column": "merchant",
+          "amountMinor": 375
+        },
+        {
+          "id": "merchant:fees_interest:id:charges:id:m174",
+          "column": "merchant",
+          "amountMinor": 218
+        }
+      ],
+      "links": [
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:essential_regular",
+          "amountMinor": 117000,
+          "count": 30
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:discretionary_irregular",
+          "amountMinor": 2935564,
+          "count": 240
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:fees_interest",
+          "amountMinor": 593,
+          "count": 29
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:savings_investment",
+          "amountMinor": 3340,
+          "count": 355
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:loan_principal",
+          "amountMinor": 9520,
+          "count": 29
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:kept_in_accounts",
+          "amountMinor": 945588,
+          "count": 577
+        },
+        {
+          "source": "band:essential_regular",
+          "target": "category:essential_regular:id:bills",
+          "amountMinor": 117000,
+          "count": 3
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m178",
+          "amountMinor": 106250,
+          "count": 1
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m169",
+          "amountMinor": 6500,
+          "count": 1
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m160",
+          "amountMinor": 4250,
+          "count": 1
+        },
+        {
+          "source": "band:discretionary_irregular",
+          "target": "category:discretionary_irregular:id:purchases",
+          "amountMinor": 2935564,
+          "count": 213
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m19",
+          "amountMinor": 827519,
+          "count": 2
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m57",
+          "amountMinor": 369520,
+          "count": 1
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m25",
+          "amountMinor": 300000,
+          "count": 2
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:other",
+          "amountMinor": 1438525,
+          "count": 208
+        },
+        {
+          "source": "band:fees_interest",
+          "target": "category:fees_interest:id:charges",
+          "amountMinor": 593,
+          "count": 2
+        },
+        {
+          "source": "category:fees_interest:id:charges",
+          "target": "merchant:fees_interest:id:charges:id:m172",
+          "amountMinor": 375,
+          "count": 1
+        },
+        {
+          "source": "category:fees_interest:id:charges",
+          "target": "merchant:fees_interest:id:charges:id:m174",
+          "amountMinor": 218,
+          "count": 1
+        },
+        {
+          "source": "band:savings_investment",
+          "target": "category:savings_investment:class:savings",
+          "amountMinor": 3340,
+          "count": 328
+        },
+        {
+          "source": "band:loan_principal",
+          "target": "category:loan_principal:class:debt",
+          "amountMinor": 9520,
+          "count": 2
+        }
+      ],
+      "summary": {
+        "incomeMinor": 4011605,
+        "spendMinor": 3053157,
+        "refundsMinor": 0,
+        "fromSavingsCreditMinor": 0,
+        "keptInAccountsMinor": 945588,
+        "sourcesMinor": 4011605,
+        "sinksMinor": 4011605,
+        "refundFxDeltaMinor": 0,
+        "bands": {
+          "essential_regular": 117000,
+          "discretionary_irregular": 2935564,
+          "fees_interest": 593,
+          "savings_investment": 3340,
+          "loan_principal": 9520
+        }
+      },
+      "period": {
+        "from": "2026-01-01",
+        "to": "2026-01-31"
+      },
+      "basis": "accrual",
+      "baseCurrency": {
+        "code": "GBP",
+        "exponent": 2
+      },
+      "coverage": {
+        "status": "complete",
+        "reasons": [],
+        "countedRows": 415,
+        "omittedRows": 0,
+        "completeFrom": null,
+        "accounts": 19,
+        "coveredAccounts": 19,
+        "unavailableSplitIds": []
+      },
+      "impliedFxCostMinor": 248,
+      "drillSha256": "643c1600a91f09c6bee9594180297daa885f392aafb32ed2f95e3b23e64e9e58"
+    },
+    {
+      "nodes": [
+        {
+          "id": "source:income:id:receipts",
+          "column": "source",
+          "amountMinor": 4011605
+        },
+        {
+          "id": "band:essential_regular",
+          "column": "band",
+          "amountMinor": 117000
+        },
+        {
+          "id": "band:discretionary_irregular",
+          "column": "band",
+          "amountMinor": 2935564
+        },
+        {
+          "id": "band:fees_interest",
+          "column": "band",
+          "amountMinor": 593
+        },
+        {
+          "id": "band:savings_investment",
+          "column": "band",
+          "amountMinor": 3340
+        },
+        {
+          "id": "band:loan_principal",
+          "column": "band",
+          "amountMinor": 9520
+        },
+        {
+          "id": "band:kept_in_accounts",
+          "column": "band",
+          "amountMinor": 945588
+        },
+        {
+          "id": "category:essential_regular:id:bills",
+          "column": "category",
+          "amountMinor": 117000
+        },
+        {
+          "id": "category:discretionary_irregular:id:purchases",
+          "column": "category",
+          "amountMinor": 2935564
+        },
+        {
+          "id": "category:fees_interest:id:charges",
+          "column": "category",
+          "amountMinor": 593
+        },
+        {
+          "id": "category:savings_investment:class:savings",
+          "column": "category",
+          "amountMinor": 3340
+        },
+        {
+          "id": "category:loan_principal:class:debt",
+          "column": "category",
+          "amountMinor": 9520
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m178",
+          "column": "merchant",
+          "amountMinor": 106250
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m169",
+          "column": "merchant",
+          "amountMinor": 6500
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m160",
+          "column": "merchant",
+          "amountMinor": 4250
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m19",
+          "column": "merchant",
+          "amountMinor": 827519
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m57",
+          "column": "merchant",
+          "amountMinor": 369520
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m25",
+          "column": "merchant",
+          "amountMinor": 300000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:other",
+          "column": "merchant",
+          "amountMinor": 1438525
+        },
+        {
+          "id": "merchant:fees_interest:id:charges:id:m172",
+          "column": "merchant",
+          "amountMinor": 375
+        },
+        {
+          "id": "merchant:fees_interest:id:charges:id:m174",
+          "column": "merchant",
+          "amountMinor": 218
+        }
+      ],
+      "links": [
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:essential_regular",
+          "amountMinor": 117000,
+          "count": 30
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:discretionary_irregular",
+          "amountMinor": 2935564,
+          "count": 241
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:fees_interest",
+          "amountMinor": 593,
+          "count": 30
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:savings_investment",
+          "amountMinor": 3340,
+          "count": 355
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:loan_principal",
+          "amountMinor": 9520,
+          "count": 29
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:kept_in_accounts",
+          "amountMinor": 945588,
+          "count": 576
+        },
+        {
+          "source": "band:essential_regular",
+          "target": "category:essential_regular:id:bills",
+          "amountMinor": 117000,
+          "count": 3
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m178",
+          "amountMinor": 106250,
+          "count": 1
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m169",
+          "amountMinor": 6500,
+          "count": 1
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m160",
+          "amountMinor": 4250,
+          "count": 1
+        },
+        {
+          "source": "band:discretionary_irregular",
+          "target": "category:discretionary_irregular:id:purchases",
+          "amountMinor": 2935564,
+          "count": 214
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m19",
+          "amountMinor": 827519,
+          "count": 2
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m57",
+          "amountMinor": 369520,
+          "count": 1
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m25",
+          "amountMinor": 300000,
+          "count": 2
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:other",
+          "amountMinor": 1438525,
+          "count": 209
+        },
+        {
+          "source": "band:fees_interest",
+          "target": "category:fees_interest:id:charges",
+          "amountMinor": 593,
+          "count": 3
+        },
+        {
+          "source": "category:fees_interest:id:charges",
+          "target": "merchant:fees_interest:id:charges:id:m172",
+          "amountMinor": 375,
+          "count": 1
+        },
+        {
+          "source": "category:fees_interest:id:charges",
+          "target": "merchant:fees_interest:id:charges:id:m174",
+          "amountMinor": 218,
+          "count": 2
+        },
+        {
+          "source": "band:savings_investment",
+          "target": "category:savings_investment:class:savings",
+          "amountMinor": 3340,
+          "count": 328
+        },
+        {
+          "source": "band:loan_principal",
+          "target": "category:loan_principal:class:debt",
+          "amountMinor": 9520,
+          "count": 2
+        }
+      ],
+      "summary": {
+        "incomeMinor": 4011605,
+        "spendMinor": 3053157,
+        "refundsMinor": 0,
+        "fromSavingsCreditMinor": 0,
+        "keptInAccountsMinor": 945588,
+        "sourcesMinor": 4011605,
+        "sinksMinor": 4011605,
+        "refundFxDeltaMinor": 0,
+        "bands": {
+          "essential_regular": 117000,
+          "discretionary_irregular": 2935564,
+          "fees_interest": 593,
+          "savings_investment": 3340,
+          "loan_principal": 9520
+        }
+      },
+      "period": {
+        "from": "2026-01-01",
+        "to": "2026-01-31"
+      },
+      "basis": "cash",
+      "baseCurrency": {
+        "code": "GBP",
+        "exponent": 2
+      },
+      "coverage": {
+        "status": "complete",
+        "reasons": [],
+        "countedRows": 412,
+        "omittedRows": 0,
+        "completeFrom": null,
+        "accounts": 19,
+        "coveredAccounts": 19,
+        "unavailableSplitIds": []
+      },
+      "impliedFxCostMinor": 248,
+      "drillSha256": "ed2a4c030e789602593e783c0fd82cc803a334224f416be7176671a3495a9167"
+    },
+    {
+      "nodes": [
+        {
+          "id": "source:income:id:receipts",
+          "column": "source",
+          "amountMinor": 1240289
+        },
+        {
+          "id": "source:from_savings_credit",
+          "column": "source",
+          "amountMinor": 516601
+        },
+        {
+          "id": "band:essential_regular",
+          "column": "band",
+          "amountMinor": 210842
+        },
+        {
+          "id": "band:discretionary_irregular",
+          "column": "band",
+          "amountMinor": 1538413
+        },
+        {
+          "id": "band:savings_investment",
+          "column": "band",
+          "amountMinor": 7635
+        },
+        {
+          "id": "category:essential_regular:id:bills",
+          "column": "category",
+          "amountMinor": 210842
+        },
+        {
+          "id": "category:discretionary_irregular:id:purchases",
+          "column": "category",
+          "amountMinor": 1538413
+        },
+        {
+          "id": "category:savings_investment:class:savings",
+          "column": "category",
+          "amountMinor": 7635
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m73",
+          "column": "merchant",
+          "amountMinor": 154168
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m67",
+          "column": "merchant",
+          "amountMinor": 56674
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m14",
+          "column": "merchant",
+          "amountMinor": 713278
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m120",
+          "column": "merchant",
+          "amountMinor": 200000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m26",
+          "column": "merchant",
+          "amountMinor": 105000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:other",
+          "column": "merchant",
+          "amountMinor": 520135
+        }
+      ],
+      "links": [
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:essential_regular",
+          "amountMinor": 210842,
+          "count": 10
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:discretionary_irregular",
+          "amountMinor": 1029447,
+          "count": 148
+        },
+        {
+          "source": "source:from_savings_credit",
+          "target": "band:discretionary_irregular",
+          "amountMinor": 508966,
+          "count": 421
+        },
+        {
+          "source": "source:from_savings_credit",
+          "target": "band:savings_investment",
+          "amountMinor": 7635,
+          "count": 421
+        },
+        {
+          "source": "band:essential_regular",
+          "target": "category:essential_regular:id:bills",
+          "amountMinor": 210842,
+          "count": 3
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m73",
+          "amountMinor": 154168,
+          "count": 1
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m67",
+          "amountMinor": 56674,
+          "count": 2
+        },
+        {
+          "source": "band:discretionary_irregular",
+          "target": "category:discretionary_irregular:id:purchases",
+          "amountMinor": 1538413,
+          "count": 141
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m14",
+          "amountMinor": 713278,
+          "count": 9
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m120",
+          "amountMinor": 200000,
+          "count": 1
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m26",
+          "amountMinor": 105000,
+          "count": 4
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:other",
+          "amountMinor": 520135,
+          "count": 127
+        },
+        {
+          "source": "band:savings_investment",
+          "target": "category:savings_investment:class:savings",
+          "amountMinor": 7635,
+          "count": 270
+        }
+      ],
+      "summary": {
+        "incomeMinor": 1240289,
+        "spendMinor": 1749255,
+        "refundsMinor": 0,
+        "fromSavingsCreditMinor": 516601,
+        "keptInAccountsMinor": 0,
+        "sourcesMinor": 1756890,
+        "sinksMinor": 1756890,
+        "refundFxDeltaMinor": 0,
+        "bands": {
+          "essential_regular": 210842,
+          "discretionary_irregular": 1538413,
+          "fees_interest": 0,
+          "savings_investment": 7635,
+          "loan_principal": 0
+        }
+      },
+      "period": {
+        "from": "2026-03-01",
+        "to": "2026-03-31"
+      },
+      "basis": "accrual",
+      "baseCurrency": {
+        "code": "GBP",
+        "exponent": 2
+      },
+      "coverage": {
+        "status": "complete",
+        "reasons": [],
+        "countedRows": 287,
+        "omittedRows": 0,
+        "completeFrom": null,
+        "accounts": 19,
+        "coveredAccounts": 19,
+        "unavailableSplitIds": []
+      },
+      "impliedFxCostMinor": 0,
+      "drillSha256": "264ed5ee9607c2019037f0f1e6b643abd4a10c05c3199f09b59c2c2214f2579e"
+    },
+    {
+      "nodes": [
+        {
+          "id": "source:income:id:receipts",
+          "column": "source",
+          "amountMinor": 1240289
+        },
+        {
+          "id": "band:essential_regular",
+          "column": "band",
+          "amountMinor": 56674
+        },
+        {
+          "id": "band:discretionary_irregular",
+          "column": "band",
+          "amountMinor": 1145243
+        },
+        {
+          "id": "band:savings_investment",
+          "column": "band",
+          "amountMinor": 7635
+        },
+        {
+          "id": "band:kept_in_accounts",
+          "column": "band",
+          "amountMinor": 30737
+        },
+        {
+          "id": "category:essential_regular:id:bills",
+          "column": "category",
+          "amountMinor": 56674
+        },
+        {
+          "id": "category:discretionary_irregular:id:purchases",
+          "column": "category",
+          "amountMinor": 1145243
+        },
+        {
+          "id": "category:savings_investment:class:savings",
+          "column": "category",
+          "amountMinor": 7635
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m67",
+          "column": "merchant",
+          "amountMinor": 56674
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m14",
+          "column": "merchant",
+          "amountMinor": 582078
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m26",
+          "column": "merchant",
+          "amountMinor": 105000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m56",
+          "column": "merchant",
+          "amountMinor": 60000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:other",
+          "column": "merchant",
+          "amountMinor": 398165
+        }
+      ],
+      "links": [
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:essential_regular",
+          "amountMinor": 56674,
+          "count": 9
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:discretionary_irregular",
+          "amountMinor": 1145243,
+          "count": 138
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:savings_investment",
+          "amountMinor": 7635,
+          "count": 277
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:kept_in_accounts",
+          "amountMinor": 30737,
+          "count": 410
+        },
+        {
+          "source": "band:essential_regular",
+          "target": "category:essential_regular:id:bills",
+          "amountMinor": 56674,
+          "count": 2
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m67",
+          "amountMinor": 56674,
+          "count": 2
+        },
+        {
+          "source": "band:discretionary_irregular",
+          "target": "category:discretionary_irregular:id:purchases",
+          "amountMinor": 1145243,
+          "count": 131
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m14",
+          "amountMinor": 582078,
+          "count": 7
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m26",
+          "amountMinor": 105000,
+          "count": 4
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m56",
+          "amountMinor": 60000,
+          "count": 2
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:other",
+          "amountMinor": 398165,
+          "count": 118
+        },
+        {
+          "source": "band:savings_investment",
+          "target": "category:savings_investment:class:savings",
+          "amountMinor": 7635,
+          "count": 270
+        }
+      ],
+      "summary": {
+        "incomeMinor": 1240289,
+        "spendMinor": 1201917,
+        "refundsMinor": 0,
+        "fromSavingsCreditMinor": 0,
+        "keptInAccountsMinor": 30737,
+        "sourcesMinor": 1240289,
+        "sinksMinor": 1240289,
+        "refundFxDeltaMinor": 0,
+        "bands": {
+          "essential_regular": 56674,
+          "discretionary_irregular": 1145243,
+          "fees_interest": 0,
+          "savings_investment": 7635,
+          "loan_principal": 0
+        }
+      },
+      "period": {
+        "from": "2026-03-01",
+        "to": "2026-03-31"
+      },
+      "basis": "cash",
+      "baseCurrency": {
+        "code": "GBP",
+        "exponent": 2
+      },
+      "coverage": {
+        "status": "complete",
+        "reasons": [],
+        "countedRows": 276,
+        "omittedRows": 0,
+        "completeFrom": null,
+        "accounts": 19,
+        "coveredAccounts": 19,
+        "unavailableSplitIds": []
+      },
+      "impliedFxCostMinor": 0,
+      "drillSha256": "ac3ac42ed25c44fac0c996420b8a9a3b57bf28d3f4af80a98b45f358b81a82cf"
+    },
+    {
+      "nodes": [
+        {
+          "id": "source:income:id:receipts",
+          "column": "source",
+          "amountMinor": 1623819
+        },
+        {
+          "id": "band:essential_regular",
+          "column": "band",
+          "amountMinor": 63137
+        },
+        {
+          "id": "band:discretionary_irregular",
+          "column": "band",
+          "amountMinor": 539580
+        },
+        {
+          "id": "band:savings_investment",
+          "column": "band",
+          "amountMinor": 12303
+        },
+        {
+          "id": "band:kept_in_accounts",
+          "column": "band",
+          "amountMinor": 1008799
+        },
+        {
+          "id": "category:essential_regular:id:bills",
+          "column": "category",
+          "amountMinor": 63137
+        },
+        {
+          "id": "category:discretionary_irregular:id:purchases",
+          "column": "category",
+          "amountMinor": 539580
+        },
+        {
+          "id": "category:savings_investment:class:savings",
+          "column": "category",
+          "amountMinor": 12303
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m4",
+          "column": "merchant",
+          "amountMinor": 34800
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m67",
+          "column": "merchant",
+          "amountMinor": 28337
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m25",
+          "column": "merchant",
+          "amountMinor": 150000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m73",
+          "column": "merchant",
+          "amountMinor": 142982
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m26",
+          "column": "merchant",
+          "amountMinor": 82000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:other",
+          "column": "merchant",
+          "amountMinor": 164598
+        }
+      ],
+      "links": [
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:essential_regular",
+          "amountMinor": 63137,
+          "count": 11
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:discretionary_irregular",
+          "amountMinor": 539580,
+          "count": 53
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:savings_investment",
+          "amountMinor": 12303,
+          "count": 103
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:kept_in_accounts",
+          "amountMinor": 1008799,
+          "count": 149
+        },
+        {
+          "source": "band:essential_regular",
+          "target": "category:essential_regular:id:bills",
+          "amountMinor": 63137,
+          "count": 2
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m4",
+          "amountMinor": 34800,
+          "count": 1
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m67",
+          "amountMinor": 28337,
+          "count": 1
+        },
+        {
+          "source": "band:discretionary_irregular",
+          "target": "category:discretionary_irregular:id:purchases",
+          "amountMinor": 539580,
+          "count": 44
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m25",
+          "amountMinor": 150000,
+          "count": 4
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m73",
+          "amountMinor": 142982,
+          "count": 1
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m26",
+          "amountMinor": 82000,
+          "count": 2
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:other",
+          "amountMinor": 164598,
+          "count": 37
+        },
+        {
+          "source": "band:savings_investment",
+          "target": "category:savings_investment:class:savings",
+          "amountMinor": 12303,
+          "count": 94
+        }
+      ],
+      "summary": {
+        "incomeMinor": 1623819,
+        "spendMinor": 602717,
+        "refundsMinor": 0,
+        "fromSavingsCreditMinor": 0,
+        "keptInAccountsMinor": 1008799,
+        "sourcesMinor": 1623819,
+        "sinksMinor": 1623819,
+        "refundFxDeltaMinor": 0,
+        "bands": {
+          "essential_regular": 63137,
+          "discretionary_irregular": 539580,
+          "fees_interest": 0,
+          "savings_investment": 12303,
+          "loan_principal": 0
+        }
+      },
+      "period": {
+        "from": "2026-04-01",
+        "to": "2026-04-30"
+      },
+      "basis": "accrual",
+      "baseCurrency": {
+        "code": "GBP",
+        "exponent": 2
+      },
+      "coverage": {
+        "status": "complete",
+        "reasons": [],
+        "countedRows": 105,
+        "omittedRows": 0,
+        "completeFrom": null,
+        "accounts": 19,
+        "coveredAccounts": 19,
+        "unavailableSplitIds": []
+      },
+      "impliedFxCostMinor": 0,
+      "drillSha256": "9130d631cfad8e75fb84b26c79aa0a17fcc04fa2433bcd370df4357f274b1946"
+    },
+    {
+      "nodes": [
+        {
+          "id": "source:income:id:receipts",
+          "column": "source",
+          "amountMinor": 1623819
+        },
+        {
+          "id": "band:essential_regular",
+          "column": "band",
+          "amountMinor": 217305
+        },
+        {
+          "id": "band:discretionary_irregular",
+          "column": "band",
+          "amountMinor": 932750
+        },
+        {
+          "id": "band:savings_investment",
+          "column": "band",
+          "amountMinor": 12303
+        },
+        {
+          "id": "band:kept_in_accounts",
+          "column": "band",
+          "amountMinor": 461461
+        },
+        {
+          "id": "category:essential_regular:id:bills",
+          "column": "category",
+          "amountMinor": 217305
+        },
+        {
+          "id": "category:discretionary_irregular:id:purchases",
+          "column": "category",
+          "amountMinor": 932750
+        },
+        {
+          "id": "category:savings_investment:class:savings",
+          "column": "category",
+          "amountMinor": 12303
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m73",
+          "column": "merchant",
+          "amountMinor": 154168
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m4",
+          "column": "merchant",
+          "amountMinor": 34800
+        },
+        {
+          "id": "merchant:essential_regular:id:bills:id:m67",
+          "column": "merchant",
+          "amountMinor": 28337
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m120",
+          "column": "merchant",
+          "amountMinor": 200000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m25",
+          "column": "merchant",
+          "amountMinor": 150000
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:id:m73",
+          "column": "merchant",
+          "amountMinor": 142982
+        },
+        {
+          "id": "merchant:discretionary_irregular:id:purchases:other",
+          "column": "merchant",
+          "amountMinor": 439768
+        }
+      ],
+      "links": [
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:essential_regular",
+          "amountMinor": 217305,
+          "count": 13
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:discretionary_irregular",
+          "amountMinor": 932750,
+          "count": 66
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:savings_investment",
+          "amountMinor": 12303,
+          "count": 103
+        },
+        {
+          "source": "source:income:id:receipts",
+          "target": "band:kept_in_accounts",
+          "amountMinor": 461461,
+          "count": 163
+        },
+        {
+          "source": "band:essential_regular",
+          "target": "category:essential_regular:id:bills",
+          "amountMinor": 217305,
+          "count": 4
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m73",
+          "amountMinor": 154168,
+          "count": 2
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m4",
+          "amountMinor": 34800,
+          "count": 1
+        },
+        {
+          "source": "category:essential_regular:id:bills",
+          "target": "merchant:essential_regular:id:bills:id:m67",
+          "amountMinor": 28337,
+          "count": 1
+        },
+        {
+          "source": "band:discretionary_irregular",
+          "target": "category:discretionary_irregular:id:purchases",
+          "amountMinor": 932750,
+          "count": 57
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m120",
+          "amountMinor": 200000,
+          "count": 2
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m25",
+          "amountMinor": 150000,
+          "count": 4
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:id:m73",
+          "amountMinor": 142982,
+          "count": 1
+        },
+        {
+          "source": "category:discretionary_irregular:id:purchases",
+          "target": "merchant:discretionary_irregular:id:purchases:other",
+          "amountMinor": 439768,
+          "count": 51
+        },
+        {
+          "source": "band:savings_investment",
+          "target": "category:savings_investment:class:savings",
+          "amountMinor": 12303,
+          "count": 94
+        }
+      ],
+      "summary": {
+        "incomeMinor": 1623819,
+        "spendMinor": 1150055,
+        "refundsMinor": 0,
+        "fromSavingsCreditMinor": 0,
+        "keptInAccountsMinor": 461461,
+        "sourcesMinor": 1623819,
+        "sinksMinor": 1623819,
+        "refundFxDeltaMinor": 0,
+        "bands": {
+          "essential_regular": 217305,
+          "discretionary_irregular": 932750,
+          "fees_interest": 0,
+          "savings_investment": 12303,
+          "loan_principal": 0
+        }
+      },
+      "period": {
+        "from": "2026-04-01",
+        "to": "2026-04-30"
+      },
+      "basis": "cash",
+      "baseCurrency": {
+        "code": "GBP",
+        "exponent": 2
+      },
+      "coverage": {
+        "status": "complete",
+        "reasons": [],
+        "countedRows": 116,
+        "omittedRows": 0,
+        "completeFrom": null,
+        "accounts": 19,
+        "coveredAccounts": 19,
+        "unavailableSplitIds": []
+      },
+      "impliedFxCostMinor": 0,
+      "drillSha256": "0b77479a5968cf3cb9003b83305af27d37fd9d56773e59a2ca68d0ba3194f5c3"
+    }
+  ]
+}
