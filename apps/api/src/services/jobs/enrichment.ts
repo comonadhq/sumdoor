@@ -2,6 +2,7 @@ import { type EnrichmentRun, enrichmentScope, type TaskPayload } from "@sumdoor/
 
 import { enrich, refreshCategory } from "../enrichment/enrich";
 import { enrichmentEnabled } from "../enrichment/env";
+import { reResolve } from "../enrichment/jobs/re-resolve";
 import { writeMerchantPatches } from "../ledger/merchant-patches";
 import { sourceSpace } from "../ledger/read-contracts";
 import type { ActivityEnvelope, ConsumerInlineRuntime } from "../notifications/events";
@@ -42,4 +43,12 @@ export async function runTrigger(payload: EnrichmentRun, ctx: ExplicitJobContext
   const spaceId = await ctx.withTransaction((db) => sourceSpace(db, source));
   if (!spaceId || enrichmentScope(spaceId, source) !== payload.scope) return;
   await enrich(spaceId, source, ctx, { write: writeMerchantPatches });
+}
+
+export async function resolveDecision(
+  payload: TaskPayload<"merchants.re_resolve">,
+  ctx: ExplicitJobContext,
+) {
+  if (!enrichmentEnabled()) throw new Error("not_enabled");
+  await reResolve(payload, ctx, writeMerchantPatches);
 }

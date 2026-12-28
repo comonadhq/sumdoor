@@ -1,412 +1,487 @@
 {
   "version": 1,
-  "change": "B16b/S2 email channel and core notices (#659)",
-  "base": "6f1f77e974bb5728c9a16bc6d4db2d0340c58238",
+  "change": "B18/S6 Governance decisions remain audited and private (#435)",
+  "base": "fba23bc1d019063bc2606cefad650e34b3ebeeec",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
+      "path": "apps/api/src/__tests__/ladder.test.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/__tests__/bearer.test.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
+      "path": "apps/api/src/api/registry.test.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/app.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "path": "apps/api/src/api/registry.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/instrument.ts",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["SingleClaim", "TerminalTime", "BeforeDeadline"]
+      "path": "apps/api/src/mcp/annotations.test.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/routes/email-unsubscribe.test.ts",
-      "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/routes/email-unsubscribe.ts",
-      "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime"]
+      "path": "apps/api/src/rest/routers/mcp.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+    },
+    {
+      "path": "apps/api/src/services/emission.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/enrich.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/jobs/re-resolve.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/merchant-governance.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/overrides.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/read-contracts.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/submissions.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
       "path": "apps/api/src/services/jobs/dispatcher-of.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/enrichment.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
       "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "apps/api/src/services/notifications/__tests__/delivery-internal.test.ts",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "apps/api/src/services/notifications/__tests__/mailpit.ts",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
+      "path": "apps/api/src/services/notifications/read-contracts.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/api/src/services/notifications/__tests__/unsubscribe.test.ts",
-      "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime", "SameRequest"]
+      "path": "apps/api/src/services/platform/__tests__/merchants.test.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime"]
+      "path": "apps/api/src/services/platform/audit.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/api/src/services/notifications/jobs/index.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "path": "apps/api/src/services/platform/events.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "apps/api/src/services/notifications/send.ts",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["SingleClaim", "TerminalTime", "BeforeDeadline", "SameRequest"]
+      "path": "apps/api/src/services/platform/merchant-review.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/api/src/services/notifications/transport.ts",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/unsubscribe.ts",
-      "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime", "SameRequest"]
-    },
-    {
-      "path": "apps/api/src/trpc/context.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "path": "apps/api/src/services/platform/merchants.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "path": "apps/api/src/trpc/routers/merchants.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/trpc/routers/notifications.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "path": "apps/dashboard/e2e/admin-merchants.spec.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "apps/dashboard/e2e/notification-email.spec.ts",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
+      "path": "apps/dashboard/e2e/screens/admin-audit__dark__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/jobs/src/tasks/notifications/deliver.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "path": "apps/dashboard/e2e/screens/admin-audit__dark__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/jobs/src/tasks/notifications/dispatch.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "path": "apps/dashboard/e2e/screens/admin-audit__light__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/admin-audit__light__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/admin-merchants__dark__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Authorized"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/admin-merchants__dark__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Authorized"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/admin-merchants__light__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Authorized"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/admin-merchants__light__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Authorized"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/admin-submissions__dark__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/admin-submissions__dark__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/admin-submissions__light__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/admin-submissions__light__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(admin)/access.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/audit/page.tsx",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/decisions.test.tsx",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/decisions.tsx",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/merchants/page.tsx",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/review.tsx",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/submissions/page.tsx",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(admin)/layout.tsx",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
+    },
+    {
+      "path": "apps/dashboard/src/components/realtime-bridge.tsx",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "apps/dashboard/src/hooks/use-realtime.test.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/governance.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/server.tsx",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/enrichment/re-resolve.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
       "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime", "SameRequest"]
+      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["SameRequest", "BoundedRetries"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "docs/product/blocks/B16b.md",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime"]
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "docs/product/pending/alex-b16b-s2-email-channel.md",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+      "path": "docs/product/pending/alex-b18-s6-merchant-governance.md",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "formal/b16b-s2-email-channel/Delivery.cfg",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+      "path": "formal/b18-s6-merchant-governance/Governance.cfg",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "formal/b16b-s2-email-channel/Delivery.tla",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+      "path": "formal/b18-s6-merchant-governance/Governance.tla",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "formal/b16b-s2-email-channel/contract.md",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+      "path": "formal/b18-s6-merchant-governance/contract.md",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "formal/b16b-s2-email-channel/spec-drift.json",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest", "BeforeDeadline", "BoundedRetries"]
+      "path": "formal/b18-s6-merchant-governance/spec-drift.json",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "packages/db/src/schema/notification_deliveries.ts",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime"]
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B16B-OPT",
-      "modelRefs": ["FrozenGroup", "TerminalTime"]
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "packages/email/package.json",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
-    },
-    {
-      "path": "packages/email/src/NoticeEmail.tsx",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/email/src/__tests__/fixture.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/email/src/__tests__/missing-message.test.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/email/src/__tests__/render-determinism.test.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/email/src/__tests__/subject.test.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/email/src/brand.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/email/src/components/layout.tsx",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/notifications.json",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/i18n/src/catalogue.test.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/i18n/src/runtime.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
+      "path": "packages/i18n/messages/en-GB/ui/c.json",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "packages/jobs/src/ids.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
       "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
       "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
+    },
+    {
+      "path": "packages/merchants/src/index.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+    },
+    {
+      "path": "packages/merchants/src/regex.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+    },
+    {
+      "path": "packages/notifications/src/policy.test.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "packages/notifications/src/registry.test.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "packages/notifications/src/registry.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
       "path": "packages/permissions/src/portal-only.ts",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
+      "path": "packages/supabase/src/realtime.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228202500_notification_deliveries_link_key_version.sql",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
+      "path": "packages/supabase/supabase/migrations/20261228193000_merchant_takedown.sql",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/88_notification_deliveries_link_key_version.sql",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
+      "path": "packages/supabase/supabase/schemas/39_merchant_takedown.sql",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "packages/supabase/supabase/tests/notifications.test.sql",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
+      "path": "packages/supabase/supabase/tests/merchants.test.sql",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "packages/supabase/supabase/tests/purpose.test.sql",
-      "obligation": "B16B-WINDOW",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "packages/tsconfig/bun.json",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "tooling/lint/copy-literals.test.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
-    },
-    {
-      "path": "tooling/lint/copy-literals.ts",
-      "obligation": "B16B-PRIVATE",
-      "modelRefs": ["FrozenGroup", "SameRequest"]
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
       "path": "tooling/parity/report.md",
-      "obligation": "B16B-SEND",
-      "modelRefs": ["SingleClaim", "CommittedSend", "TerminalTime"]
-    },
-    {
-      "path": "tooling/stack/fixture.ts",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
-    },
-    {
-      "path": "tooling/stack/render.test.ts",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
-    },
-    {
-      "path": "tooling/stack/render.ts",
-      "obligation": "B16B-LOCAL",
-      "modelRefs": ["CommittedSend", "TerminalTime"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     }
   ],
   "domain": {
-    "context": "Notifications and audit",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/notifications/send.ts",
-      "symbol": "send"
+      "path": "apps/api/src/services/platform/merchants.ts",
+      "symbol": "approve"
     },
-    "terms": [
-      "Space",
-      "Activity",
-      "Notification matrix",
-      "Notification setting",
-      "Notification delivery",
-      "Quiet hours"
-    ],
+    "terms": ["Merchant", "Space", "Transaction", "Platform Admin"],
     "invariants": [
       {
-        "name": "CommittedSend",
-        "modelRef": "CommittedSend"
+        "name": "Authorized",
+        "modelRef": "Authorized"
       },
       {
-        "name": "SingleClaim",
-        "modelRef": "SingleClaim"
+        "name": "Private",
+        "modelRef": "Private"
       },
       {
-        "name": "FrozenGroup",
-        "modelRef": "FrozenGroup"
+        "name": "Decided",
+        "modelRef": "Decided"
       },
       {
-        "name": "SameRequest",
-        "modelRef": "SameRequest"
+        "name": "Delivery",
+        "modelRef": "Delivery"
       },
       {
-        "name": "BeforeDeadline",
-        "modelRef": "BeforeDeadline"
-      },
-      {
-        "name": "BoundedRetries",
-        "modelRef": "BoundedRetries"
-      },
-      {
-        "name": "TerminalTime",
-        "modelRef": "TerminalTime"
+        "name": "Followers",
+        "modelRef": "Followers"
       }
     ],
     "adrs": [
@@ -416,15 +491,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b16b-s2-email-channel/spec-drift.json",
-      "criteria": [
-        "B16B-SEND",
-        "B16B-WINDOW",
-        "B16B-POLICY",
-        "B16B-PRIVATE",
-        "B16B-OPT",
-        "B16B-LOCAL"
-      ]
+      "matrix": "formal/b18-s6-merchant-governance/spec-drift.json",
+      "criteria": ["B18-ACCESS", "B18-PRIVACY", "B18-DECISION", "B18-DELIVERY", "B18-FOLLOWERS"]
     }
   },
   "category": {
@@ -433,178 +501,163 @@
     },
     "objects": [
       {
-        "name": "AttemptResult",
+        "name": "DistinctSpaceCount",
         "link": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "AttemptResult"
+          "path": "apps/api/src/services/platform/merchant-review.ts",
+          "symbol": "privateCount"
         }
       },
       {
-        "name": "Outcome",
+        "name": "VisibleCount",
         "link": {
-          "path": "apps/api/src/services/notifications/transport.ts",
-          "symbol": "Outcome"
+          "path": "apps/api/src/services/platform/merchant-review.ts",
+          "symbol": "privateCount"
         }
       }
     ],
     "arrows": [
       {
-        "name": "settleAttempt",
-        "from": "AttemptResult",
-        "to": "Outcome",
+        "name": "privateCount",
+        "from": "DistinctSpaceCount",
+        "to": "VisibleCount",
         "link": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "settleAttempt"
+          "path": "apps/api/src/services/platform/merchant-review.ts",
+          "symbol": "privateCount"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same attempt number and transport result give the same status and reason, including the retry ceiling.",
+    "equality": "For the same number of distinct Spaces and the same catalogue, reviewers see the same count or the same privacy message.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Settlement is a single projection with no composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Settlement is a single projection with no composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Settlement is a single projection with no composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Settlement is a single projection with no composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Settlement is a single projection with no composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Settlement is a single projection with no composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Settlement is a single projection with no composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Settlement is a single projection with no composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/notifications/__tests__/delivery-internal.test.ts"
+    "typedWitness": "apps/api/src/services/platform/__tests__/merchants.test.ts"
   },
   "abstraction": {
-    "hides": "The claim lock, reservation, delivery policy, address lookup, frozen membership and unsubscribe key version, render and transport result.",
+    "hides": "Platform checks governance and AAL2 inside the transaction, records the human ID and releases private events only after commit.",
     "callersKnow": [
-      "Supply a delivery ID and run the authenticated procedure outside any job transaction.",
-      "Keep the delivery ID on retry."
+      "The reviewer confirms a specific decision.",
+      "A takedown preserves the name and private logo.",
+      "Reviewers see grouped proposals without Space IDs."
     ],
-    "deletionTest": "Every caller would need to separate mail transport from two service transactions and implement the same retry decisions.",
+    "deletionTest": "Publishing inside the write would let a rolled back decision reach affected Spaces. Matching by name alone could change another Transaction.",
     "alternatives": [
       {
-        "name": "Transport in the claim transaction",
-        "rejectedBecause": "The provider could accept the message before a rollback releases the same claim."
+        "name": "Broadcast before audit",
+        "rejectedBecause": "A failed audit would leave the browser with an uncommitted decision."
       },
       {
-        "name": "New key on retry",
-        "rejectedBecause": "A lost response could cause a second accepted message."
+        "name": "Use the proposed name as a Transaction key",
+        "rejectedBecause": "Two unrelated Transactions can share a name."
       }
     ],
     "relation": [
       {
+        "modelAction": "Review",
         "concrete": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "claim"
-        },
-        "modelAction": "Claim"
+          "path": "apps/api/src/trpc/init.ts",
+          "symbol": "superAdminProcedure"
+        }
       },
       {
+        "modelAction": "SaveAlias",
         "concrete": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "evaluate"
-        },
-        "modelAction": "Decline"
+          "path": "apps/api/src/services/platform/merchants.ts",
+          "symbol": "approve"
+        }
       },
       {
+        "modelAction": "Commit",
         "concrete": {
-          "path": "apps/api/src/services/notifications/unsubscribe.ts",
-          "symbol": "currentSubscriptionKeyVersion"
-        },
-        "modelAction": "Commit"
+          "path": "apps/api/src/services/platform/audit.ts",
+          "symbol": "auditedWrite"
+        }
       },
       {
+        "modelAction": "Rollback",
         "concrete": {
-          "path": "apps/api/src/services/notifications/transport.ts",
-          "symbol": "transmit"
-        },
-        "modelAction": "Transport"
+          "path": "apps/api/src/trpc/init.ts",
+          "symbol": "superAdminProcedure"
+        }
       },
       {
+        "modelAction": "Deliver",
         "concrete": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "settleAttempt"
-        },
-        "modelAction": "Finish"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "finish"
-        },
-        "modelAction": "Finish"
+          "path": "apps/api/src/services/platform/merchants.ts",
+          "symbol": "takedown"
+        }
       }
     ],
     "omitted": [
-      "The API tests observe PostgreSQL locks, the second connection, recipients and changes to policy. The model treats policy refusal as a skip.",
-      "The model covers the ordinary retry path. A process lost in transport can recover on the next dispatch interval. The provider retains its key for the whole retry window."
+      "Integration tests exercise the real TOTP session, Storage, alias syntax and PostgreSQL privileges.",
+      "The jobs test exercises a second batch and checks the Activity count on replay."
     ]
   },
   "model": {
-    "module": "formal/b16b-s2-email-channel/Delivery.tla",
-    "config": "formal/b16b-s2-email-channel/Delivery.cfg",
+    "module": "formal/b18-s6-merchant-governance/Governance.tla",
+    "config": "formal/b18-s6-merchant-governance/Governance.cfg",
     "dependencies": [],
     "bounds": [
-      "One leader, one optional follower, two workers and six attempts.",
-      "Elapsed hours are 0, 22 and 23. Frozen membership, the first attempt and the unsubscribe key version identify the request.",
-      "Service email can start with version 1 or 2. The keys can rotate and version 1 can expire between attempts."
+      "One decision, eight operations, six principals and three Spaces. Two Spaces follow the Merchant and one submitted the proposal."
     ],
     "fairness": [],
-    "invariants": [
-      "CommittedSend",
-      "SingleClaim",
-      "FrozenGroup",
-      "SameRequest",
-      "BeforeDeadline",
-      "BoundedRetries",
-      "TerminalTime"
-    ],
+    "invariants": ["Authorized", "Private", "Decided", "Delivery", "Followers"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b16b-s2-email-channel/Delivery.tla",
-    "action": "Transport",
-    "original": "  /\\ receipts' = receipts \\cup {<<Leader, snapshot, first, linkKeyVersion>>}",
-    "replacement": "  /\\ receipts' = receipts \\cup {<<Leader, snapshot, first, CurrentVersion>>}",
-    "defect": "A retry signs with the current key after rotation. The request changes under the same delivery ID.",
+    "file": "formal/b18-s6-merchant-governance/Governance.tla",
+    "action": "Review",
+    "original": "        /\\ stage' = IF admin /\\ confirmed /\\ (decision # \"upload\" \\/ permitted)",
+    "replacement": "        /\\ stage' = IF (admin \\/ principal = \"aal1\") /\\ confirmed /\\ (decision # \"upload\" \\/ permitted)",
+    "defect": "An admin session can write before the second factor.",
     "expect": {
       "kind": "invariant",
-      "name": "SameRequest"
+      "name": "Authorized"
     }
   },
   "limits": [
-    "The model checks bounded safety. It assumes serialized claims and does not establish scheduler fairness or hosted provider behavior.",
-    "Mailpit tests cover local delivery. T15 covers hosted DKIM and tracking settings."
+    "One request can commit or roll back. The model represents the identity checks as mutually exclusive principal classes.",
+    "The model assumes successful delivery after commit and represents an override and a name lock as flags. Tests exercise database and browser behaviour.",
+    "The model treats upload validation as one permission flag. The integration tests check URLs and image conversion."
   ]
 }

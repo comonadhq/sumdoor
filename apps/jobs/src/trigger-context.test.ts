@@ -17,6 +17,7 @@ import { logger } from "@trigger.dev/sdk";
 import { DrizzleQueryError, type SQL, sql } from "drizzle-orm";
 
 import { registerActivityConsumer } from "../../api/src/services/notifications/events";
+import { runReResolveTask } from "./tasks/enrichment/re-resolve";
 import { runFxDailyTask } from "./tasks/fx/daily";
 import {
   createTriggerExplicitContext,
@@ -629,3 +630,70 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     expect(sdkCalls).toBe(1);
   });
 });
+
+test("[control:B18-TRIGGER] Fly reads decisions by ID and the jobs role refreshes 501 followers in two pages", async () => {
+  const maintenance = createDatabase(databaseUrlAs("postgres", "postgres").toString(), { max: 1 });
+  const userId = crypto.randomUUID();
+  const merchantId = crypto.randomUUID();
+  const submissionId = crypto.randomUUID();
+  const requests: unknown[] = [];
+  try {
+    await maintenance.execute(
+      sql`insert into auth.users (id,email) values (${userId},${userId} || '@sumdoor.localhost')`,
+    );
+    const [space] = await maintenance.execute(sql`update public.spaces set base_currency='EUR'
+      where owner_id=${userId} returning id`);
+    const spaceId = String(space?.id);
+    const { account } = await createAccount(maintenance, spaceId, {
+      name: "Maple",
+      kind: "checking",
+      classification: "asset",
+      currency: "EUR",
+    });
+    await maintenance.execute(sql`insert into public.merchants(id,slug,canonical_name,status)
+      values (${merchantId},${merchantId},'Maple Mill','approved')`);
+    await maintenance.execute(sql`insert into public.transactions
+      (space_id,account_id,currency,booked_date,amount_minor,status,merchant_id,merchant_source,display_name)
+      select ${spaceId},${account.id},'EUR','2026-10-20',-300,'posted',${merchantId},'exact','Maple'
+      from generate_series(1,501)`);
+    const run = (input: unknown) =>
+      runTriggerExplicitBody(
+        {
+          ...RUN_DEPS,
+          databaseUrl: databaseUrlAs("sumdoor_jobs", "sumdoor_jobs").toString(),
+          fetch: async (url, init) => {
+            const body: unknown = JSON.parse(String(init?.body));
+            requests.push({
+              url: String(url),
+              key: new Headers(init?.headers).get("x-internal-key"),
+              body,
+            });
+            const json = { kind: "updated", merchantId, canonicalName: "Maple Mill" };
+            return Response.json({ result: { data: { json } } });
+          },
+        },
+        (ctx) => runReResolveTask(input, ctx),
+      );
+    for (const input of [{ submissionId }, { merchantId }]) {
+      requests.length = 0;
+      await run(input);
+      const decision = {
+        url: RUN_DEPS.apiInternalUrl + "/trpc/merchants.resolutionSource",
+        key: RUN_DEPS.internalApiKey,
+        body: { json: input },
+      };
+      expect(requests).toEqual([decision, decision, decision]);
+    }
+    const [count] = await maintenance.execute(sql`select count(*)::int as n from public.transactions
+      where space_id=${spaceId} and display_name='Maple Mill'`);
+    expect(count?.n).toBe(501);
+    const changes =
+      await maintenance.execute(sql`select (payload->>'count')::int as n from public.activities
+      where space_id=${spaceId} and type='transactions_enriched' order by n`);
+    expect(changes.map((r) => r.n)).toEqual([1, 500]);
+  } finally {
+    await maintenance.execute(sql`delete from auth.users where id=${userId}`);
+    await maintenance.execute(sql`delete from public.merchants where id=${merchantId}`);
+    await maintenance.$client.end({ timeout: 1 });
+  }
+}, 30000);

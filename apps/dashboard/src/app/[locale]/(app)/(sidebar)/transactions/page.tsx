@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { createLoader } from "nuqs/server";
 
+import { RealtimeBridge } from "../../../../../components/realtime-bridge";
 import {
   TRANSACTIONS_TABLE_DEFAULTS,
   TRANSACTIONS_TABLE_ID,
@@ -14,14 +15,18 @@ import {
   transactionsQuery,
 } from "../../../../../lib/search-params/transactions";
 import { readTableSettings, TABLE_SETTINGS_COOKIE } from "../../../../../lib/table-settings";
-import { HydrateClient, prefetch, trpc } from "../../../../../trpc/server";
+import { fetchProfile, HydrateClient, prefetch, trpc } from "../../../../../trpc/server";
 
 const loadParams = createLoader({ ...TRANSACTIONS_PARAMS, ...TRANSACTION_SHEET_PARAMS });
 
 export default async function TransactionsPage({
   searchParams,
 }: PageProps<"/[locale]/transactions">) {
-  const [cookieStore, params] = await Promise.all([cookies(), loadParams(searchParams)]);
+  const [cookieStore, params, profile] = await Promise.all([
+    cookies(),
+    loadParams(searchParams),
+    fetchProfile(),
+  ]);
   const initialSettings = readTableSettings(
     cookieStore.get(TABLE_SETTINGS_COOKIE)?.value,
     TRANSACTIONS_TABLE_ID,
@@ -45,6 +50,7 @@ export default async function TransactionsPage({
   ]);
   return (
     <HydrateClient>
+      <RealtimeBridge spaceId={profile.space.id} />
       <TransactionsView initialSettings={initialSettings} />
     </HydrateClient>
   );

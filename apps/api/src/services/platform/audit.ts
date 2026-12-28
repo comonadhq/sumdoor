@@ -69,9 +69,12 @@ export async function auditedWrite<R>(
   if (entry.spaceId !== null && !hasEventFor(entry.spaceId, reached)) {
     throw new Error(`auditedWrite ${ctx.door}: the write gave no event for the Space it reaches`);
   }
-  await ctx.db.execute(sql`select private.record_platform_operation(
+  const [record] = await ctx.db.execute(sql`select private.record_platform_operation(
     ${ctx.capability}, ${ctx.door}, ${entry.targetKind}, ${entry.targetId}, ${entry.spaceId}::uuid,
-    ${jsonbOf(entry.before)}::jsonb, ${jsonbOf(entry.after)}::jsonb, ${ctx.requestId})`);
+    ${jsonbOf(entry.before)}::jsonb, ${jsonbOf(entry.after)}::jsonb, ${ctx.requestId}) as id`);
+  const [audit] = await ctx.db.execute(sql`select id from private.platform_audit
+    where id = ${record?.id}::uuid and door = ${ctx.door} and request_id = ${ctx.requestId}`);
+  if (!audit) throw new Error(`auditedWrite ${ctx.door}: missing audit row`);
   tuplesAtLastAudit.set(ctx.db, await tuplesWritten(ctx.db));
   for (const { spaceId, events } of reached) {
     ctx.emitAfterCommit(

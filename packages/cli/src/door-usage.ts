@@ -286,6 +286,69 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     },
   ],
   [
+    "merchants.reviewQueue",
+    {
+      description: "Review Merchant submissions, the directory or the private decision log",
+      flags: flagsOf({ view: textFlag("submissions, directory or audit") }),
+    },
+  ],
+  [
+    "merchants.approve",
+    {
+      description: "Publish a Merchant name and global alias",
+      flags: flagsOf({
+        submissionId: textFlag("Submission ID"),
+        canonicalName: textFlag("Public name written by the reviewer"),
+        domain: textOrNullFlag("Reviewed domain or --no-domain to clear it"),
+        aliasKind: textFlag("Global alias type"),
+        pattern: textFlag("Reviewed pattern"),
+      }),
+    },
+  ],
+  [
+    "merchants.reject",
+    {
+      description: "Decline a Merchant submission",
+      flags: flagsOf({ submissionId: textFlag("Submission ID") }),
+    },
+  ],
+  [
+    "merchants.update",
+    {
+      description: "Update a public name, domain or licensed logo",
+      flags: flagsOf({
+        merchantId: textFlag("Merchant ID"),
+        canonicalName: textFlag("Public name"),
+        domain: textOrNullFlag("Reviewed domain or --no-domain to clear it"),
+        file: textFlag("Base64 PNG, JPEG or WebP up to 1 MiB via --stdin"),
+        uploadPath: textFlag("Temporary Vault path"),
+        permission: textFlag("brand_kit or written_permission"),
+        sourceUrl: textFlag("Source URL"),
+        termsUrl: textFlag("Terms URL"),
+      }),
+    },
+  ],
+  [
+    "merchants.retire",
+    {
+      description: "Retire an invalid Merchant or erase its public details",
+      flags: flagsOf({
+        merchantId: textFlag("Merchant ID"),
+        reason: textFlag("invalid or erasure"),
+      }),
+    },
+  ],
+  [
+    "merchants.takedown",
+    {
+      description: "Hide Merchant logos or lift a takedown",
+      flags: flagsOf({
+        merchantId: textFlag("Merchant ID"),
+        lifted: booleanFlag("Lift the takedown"),
+      }),
+    },
+  ],
+  [
     "merchants.search",
     {
       description: "Find approved Merchants by name or domain",

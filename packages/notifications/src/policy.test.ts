@@ -54,6 +54,25 @@ test("sparse settings can change and reset only editable cells", () => {
   ).toBe(false);
 });
 
+test.each(["merchant_approved", "merchant_rejected"])(
+  "%s stays in-app even when both channels have an enabled override",
+  (type) => {
+    const row = requireDefinition(type);
+    expect(row.entityScope).toBe("merchants.read");
+    expect(
+      deliveryPlans(row, {
+        ...context,
+        actorKind: "platform",
+        door: "trpc",
+        overrides: [
+          { channel: "email", enabled: true },
+          { channel: "push", enabled: true },
+        ],
+      }),
+    ).toEqual([]);
+  },
+);
+
 test("settings keep currency and whole minor units and reject invalid times", () => {
   expect(prefs.email_detail).toBe("minimal");
   const settings = {

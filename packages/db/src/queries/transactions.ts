@@ -2371,6 +2371,7 @@ export async function restoreTransaction(
 }
 
 export const ENRICHMENT_FIELDS = {
+  displayName: transactions.displayName,
   id: transactions.id,
   importBatchId: transactions.importBatchId,
   rawDescription: transactions.rawDescription,

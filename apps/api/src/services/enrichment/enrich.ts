@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { deriveFlowType } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
 import type { ExtractionProvider } from "@sumdoor/llm";
@@ -32,7 +34,7 @@ interface Dependencies {
   cache?: ModelCache;
 }
 
-function resolve(
+export function resolve(
   row: EnrichmentRow,
   spaceId: string,
   country: string | null,
@@ -137,7 +139,13 @@ export async function proposals(
   }));
 }
 
-async function commitPage(
+export class EnrichmentInputsChanged extends Error {
+  constructor() {
+    super("Enrichment inputs changed");
+  }
+}
+
+export async function commitPage(
   db: Db,
   spaceId: string,
   keyParts: readonly [string, ...string[]],
@@ -146,8 +154,8 @@ async function commitPage(
   record: RecordEvents,
 ) {
   const written = await write(db, spaceId, await proposals(db, spaceId, changes));
-  if (!written.ok || written.staleIds.length) throw new Error("Enrichment inputs changed");
-  if (!written.changed.length) return;
+  if (!written.ok || written.staleIds.length) throw new EnrichmentInputsChanged();
+  if (!written.changed.length) return 0;
   const resolved = written.changed.map((row) => ({
     id: row.id,
     merchantId: row.merchantId,
@@ -158,10 +166,14 @@ async function commitPage(
     countryCode: row.countryCode,
   }));
   const transactionIds = resolved.map((r) => r.id);
+  const pageKey =
+    transactionIds.length > ENRICHMENT_BATCH_SIZE
+      ? [createHash("sha256").update(JSON.stringify(transactionIds)).digest("hex")]
+      : transactionIds;
   record(spaceId, [
     {
       event: "transaction.enriched",
-      keyParts: [...keyParts, ...transactionIds],
+      keyParts: [...keyParts, ...pageKey],
       payload: {
         transactionIds,
         resolved,
@@ -171,6 +183,7 @@ async function commitPage(
       undo: null,
     },
   ]);
+  return resolved.length;
 }
 
 export async function refreshCategory(

@@ -647,6 +647,10 @@ type ActivityTypesByLane = [
         "transactions_enriched",
         "merchant_submitted",
         "merchant_assigned",
+        "merchant_approved",
+        "merchant_rejected",
+        "merchant_retired",
+        "merchant_updated",
       ]
     >
   >,

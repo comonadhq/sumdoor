@@ -11,3 +11,4 @@ export {
   type MerchantResolution,
   type TrigramCandidate,
 } from "./resolve";
+export { globalPattern } from "./regex";

@@ -126,12 +126,13 @@ export async function openFourDoors(
   database: Database,
   router: LadderRouter = appRouter,
   telemetry: Pick<Parameters<typeof createApp>[0], "logger" | "onToolCalled"> = {},
+  localAuth?: string,
 ): Promise<FourDoors> {
   const jwks: TestJwks = await serveJwks();
   const app = createApp({
     database,
     env: {
-      SUPABASE_URL: jwks.supabaseUrl,
+      SUPABASE_URL: localAuth ?? jwks.supabaseUrl,
       SUMDOOR_API_URL: API_URL,
       SUMDOOR_ENCRYPTION_KEY: ENCRYPTION_KEY,
     },

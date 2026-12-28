@@ -50,3 +50,7 @@ export function fetchProfileOptions() {
 export function HydrateClient({ children }: { readonly children: ReactNode }) {
   return <HydrationBoundary state={dehydrate(getQueryClient())}>{children}</HydrationBoundary>;
 }
+
+export const checkMerchantGovernance = cache(async () => {
+  await getQueryClient().fetchQuery(trpc.merchants.reviewQueue.queryOptions({ view: "access" }));
+});

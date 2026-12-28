@@ -104,13 +104,37 @@ async function readUpload(path: string) {
   }
 }
 
-async function temporary(vault: Vault, spaceId: string, path: string) {
+function ownsUpload(spaceId: string, path: string) {
   const prefix = `${spaceId}/uploads/`;
-  if (!path.startsWith(prefix) || !z.uuid().safeParse(path.slice(prefix.length)).success) invalid();
+  return path.startsWith(prefix) && z.uuid().safeParse(path.slice(prefix.length)).success;
+}
+
+export async function discardUpload(spaceId: string, path: string) {
+  if (ownsUpload(spaceId, path)) await remove(merchantStorage().from("vault"), path);
+}
+
+async function temporary(vault: Vault, spaceId: string, path: string) {
+  if (!ownsUpload(spaceId, path)) invalid();
   const bytes = await readUpload(path).catch(unavailable);
   await remove(vault, path);
   if (!bytes) invalid();
   return bytes;
+}
+
+export async function prepareLogo(
+  spaceId: string,
+  file: string | undefined,
+  uploadPath: string | undefined,
+) {
+  const bytes =
+    file !== undefined
+      ? decode(file)
+      : uploadPath !== undefined
+        ? await temporary(merchantStorage().from("vault"), spaceId, uploadPath)
+        : undefined;
+  const logo = bytes && (await processLogoUpload(bytes));
+  if (logo === null) invalid();
+  return logo;
 }
 
 export async function overrideMerchant(
@@ -120,14 +144,7 @@ export async function overrideMerchant(
   { onRollback, onAfterCommit }: { onRollback: OnAfterCommit; onAfterCommit: OnAfterCommit },
 ) {
   const vault = merchantStorage().from("vault");
-  const bytes =
-    file !== undefined
-      ? decode(file)
-      : uploadPath !== undefined
-        ? await temporary(vault, spaceId, uploadPath)
-        : undefined;
-  const logo = bytes && (await processLogoUpload(bytes));
-  if (logo === null) invalid();
+  const logo = await prepareLogo(spaceId, file, uploadPath);
   await lockMerchantChanges(db, spaceId);
   if (!(await approvedMerchantsByIds(db, [merchantId])).length)
     throw doorError({ code: "NOT_FOUND" });
