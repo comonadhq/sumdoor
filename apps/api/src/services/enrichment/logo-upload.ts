@@ -54,7 +54,9 @@ async function loadCodecs() {
     wasm("@jsquash/png/codec/pkg/squoosh_png_bg.wasm").then(initPng),
     wasm("@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm").then((wasmBinary) => initJpeg({ wasmBinary })),
     wasm("@jsquash/webp/codec/dec/webp_dec.wasm").then((wasmBinary) => initWebp({ wasmBinary })),
-    wasm("@jsquash/webp/codec/enc/webp_enc.wasm").then((wasmBinary) => initEncoder({ wasmBinary })),
+    initEncoder({
+      locateFile: (file: string) => import.meta.resolve(`@jsquash/webp/codec/enc/${file}`),
+    }),
     wasm("@jsquash/resize/lib/resize/pkg/squoosh_resize_bg.wasm").then(initResize),
   ]);
 }

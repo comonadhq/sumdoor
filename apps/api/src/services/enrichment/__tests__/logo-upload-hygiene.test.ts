@@ -1,8 +1,9 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 
 import decodeWebp from "@jsquash/webp/decode.js";
+import * as encoder from "@jsquash/webp/encode.js";
 import { LOGO_UPLOAD_MAX_BYTES, LOGO_UPLOAD_MAX_PX } from "@sumdoor/merchants";
 
 import { inspectLogo, processLogoUpload } from "../logo-upload";
@@ -167,6 +168,38 @@ async function converted(input: Buffer, width: number, height: number) {
   expect([pixels.width, pixels.height]).toEqual([width, height]);
   return pixels;
 }
+
+async function coldProcessor() {
+  delete require.cache[require.resolve("../logo-upload")];
+  return (await import("../logo-upload")).processLogoUpload;
+}
+
+test("[control:B18-ABI] WebP uses the encoder exports for this runtime and round-trips pixels", async () => {
+  const simd = await Bun.file(
+    import.meta.resolveSync("@jsquash/webp/codec/enc/webp_enc_simd.wasm"),
+  ).arrayBuffer();
+  const init = spyOn(encoder, "init");
+  try {
+    const upload = await coldProcessor();
+    const image = await upload(png(16, 8));
+    if (!image) throw new Error("valid logo rejected");
+    const pixels = await decodeWebp(new Uint8Array(image.bytes).buffer);
+    expect([pixels.width, pixels.height]).toEqual([16, 8]);
+    expect(init).toHaveBeenCalledTimes(1);
+    const module = await init.mock.results[0]?.value;
+    if (
+      !module ||
+      typeof module !== "object" ||
+      !("asm" in module) ||
+      !module.asm ||
+      typeof module.asm !== "object"
+    )
+      throw new Error("missing WebP encoder exports");
+    expect("F" in module.asm).toBe(WebAssembly.validate(simd));
+  } finally {
+    init.mockRestore();
+  }
+});
 
 test("[control:B18-WEBP] resize and re-encode real rasters without metadata, preserving aspect ratio and version", async () => {
   await converted(png(2048, 1024), 256, 128);

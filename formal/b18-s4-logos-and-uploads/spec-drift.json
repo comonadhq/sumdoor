@@ -40,6 +40,7 @@
       "controls": [
         "B18-BYTES",
         "B18-HEADERS",
+        "B18-ABI",
         "B18-WEBP",
         "B18-ORIENT"
       ]
