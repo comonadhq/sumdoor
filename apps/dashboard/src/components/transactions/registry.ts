@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import type { TransactionsQuery } from "../../lib/search-params/transactions";
 /* lane: C */
 import { TransactionsEmptyView } from "../empty/empty-view";
+import { ExportAction, ExportSelectionAction } from "../export/start-dialog";
 import type { Transaction, TransactionDetail } from "./door-types";
 /* lane: A */
 import { SplitEditor } from "./split-editor";
@@ -105,6 +106,20 @@ export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
     place: "empty",
     after: "no_data",
     component: TransactionsEmptyView,
+  },
+  {
+    id: "export",
+    block: "B09",
+    place: "list_action",
+    after: "filters",
+    component: ExportAction,
+  },
+  {
+    id: "export_selection",
+    block: "B09",
+    place: "bulk_action",
+    after: "delete",
+    component: ExportSelectionAction,
   },
 ];
 

@@ -4,6 +4,7 @@ import auth from "../messages/en-GB/auth.json" with { type: "json" };
 import categories from "../messages/en-GB/categories.json" with { type: "json" };
 import commonA from "../messages/en-GB/common/a.json" with { type: "json" };
 import commonSpine from "../messages/en-GB/common/spine.json" with { type: "json" };
+import exportMessages from "../messages/en-GB/export.json" with { type: "json" };
 import ledger from "../messages/en-GB/ledger.json" with { type: "json" };
 import onboarding from "../messages/en-GB/onboarding.json" with { type: "json" };
 import pushSpine from "../messages/en-GB/push/spine.json" with { type: "json" };
@@ -115,6 +116,7 @@ export const enGB = {
   push: pushMessages,
   auth,
   onboarding,
+  export: exportMessages,
   shell,
   settings,
   categories,
@@ -140,6 +142,7 @@ export const CLIENT_NAMESPACES = [
   "status",
   "auth",
   "onboarding",
+  "export",
   "shell",
   "settings",
   "categories",
@@ -154,6 +157,7 @@ export function selectClientMessages(messages: Messages): Pick<Messages, ClientN
     status: messages.status,
     auth: messages.auth,
     onboarding: messages.onboarding,
+    export: messages.export,
     shell: messages.shell,
     settings: messages.settings,
     categories: messages.categories,

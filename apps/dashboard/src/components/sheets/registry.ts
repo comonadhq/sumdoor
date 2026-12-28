@@ -57,4 +57,12 @@ export const SHEETS: readonly SheetRegistration[] = [
   },
   /* lane: B */
   /* lane: C */
+  {
+    id: "export",
+    block: "B09",
+    component: dynamic(() => import("../export/export-sheet"), {
+      ssr: false,
+      loading: SheetLoading,
+    }),
+  },
 ];
