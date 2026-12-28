@@ -330,3 +330,60 @@ test("upright JPEGs still discard Adobe APP14 without a decode", async () => {
     expect((await checkAttachment(input))?.bytes.equals(stripped)).toBe(true);
   }
 });
+
+test("a queued transform waits for its slot before it copies the JPEG", async () => {
+  const input = tagged(photo, exif(6, "II"));
+  const first = Promise.withResolvers<Buffer>();
+  const decode = spyOn(Bun.Image.prototype, "buffer").mockReturnValueOnce(first.promise);
+  try {
+    const active = checkAttachment(tagged(photo, exif(2, "II")));
+    await Promise.resolve();
+    expect(decode).toHaveBeenCalledTimes(1);
+    const allocate = spyOn(Buffer, "allocUnsafe");
+    try {
+      const queued = checkAttachment(input);
+      const copies = allocate.mock.calls.filter(([size]) => size === input.length).length;
+      first.resolve(photo);
+      await active;
+      expect((await queued)?.ext).toBe("jpg");
+      expect(copies).toBe(0);
+    } finally {
+      allocate.mockRestore();
+    }
+  } finally {
+    first.resolve(photo);
+    decode.mockRestore();
+  }
+});
+
+test("ignore EXIF orientation after the first JPEG scan", async () => {
+  const input = Buffer.concat([
+    photo.subarray(0, -2),
+    segment(0xe1, exif(6, "II")),
+    photo.subarray(-2),
+  ]);
+  const decode = spyOn(Bun.Image.prototype, "buffer");
+  try {
+    expect((await checkAttachment(input))?.bytes.equals(photo)).toBe(true);
+    expect(decode).not.toHaveBeenCalled();
+  } finally {
+    decode.mockRestore();
+  }
+});
+
+test.each([1, 6])(
+  "reject duplicate JPEG frames before decode for orientation %i",
+  async (orientation) => {
+    const start = photo.indexOf(Buffer.from([0xff, 0xc0]));
+    const frame = photo.subarray(start, start + 2 + photo.readUInt16BE(start + 2));
+    const duplicate = Buffer.concat([photo.subarray(0, start), frame, photo.subarray(start)]);
+    const decode = spyOn(Bun.Image.prototype, "buffer");
+    try {
+      const file = await checkAttachment(tagged(duplicate, exif(orientation, "II")));
+      expect(decode).not.toHaveBeenCalled();
+      expect(file).toBeNull();
+    } finally {
+      decode.mockRestore();
+    }
+  },
+);

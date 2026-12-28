@@ -117,7 +117,9 @@ function exifOrientation(app1: Buffer) {
   }
 }
 
-function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
+type JpegMarkers = "jfif" | "decode" | false;
+
+function inspectJpeg(bytes: Buffer, target?: { output: Buffer; keep: JpegMarkers }) {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let at = 2,
     start = 0,
@@ -125,10 +127,8 @@ function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
   let width = 0,
     height = 0,
     scans = 0;
-  let progressive = false;
+  let frame: number | undefined;
   let orientation: Orientation | undefined;
-  let adobe: Buffer | undefined;
-  const output = Buffer.allocUnsafe(bytes.length);
   while (at < bytes.length) {
     const marker = at;
     if (bytes[at++] !== 0xff) return null;
@@ -136,8 +136,8 @@ function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
     const code = bytes[at++];
     if (code === 0xd9) {
       if (!scans) return null;
-      size += bytes.copy(output, size, start, at);
-      return { bytes: output.subarray(0, size), width, height, orientation, adobe };
+      if (target) size += bytes.copy(target.output, size, start, at);
+      return { size, width, height, orientation };
     }
     if (
       code === undefined ||
@@ -150,30 +150,35 @@ function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
     const end = at + length;
     if (length < 2 || end > bytes.length) return null;
     if (code <= 0xcf && code !== 0xc4 && code !== 0xc8 && code !== 0xcc) {
+      if (frame) return null;
       if (length < 11 || length !== 8 + 3 * bytes.readUInt8(at + 7)) return null;
-      progressive = code === 0xc2;
+      frame = code;
       width = bytes.readUInt16BE(at + 5);
       height = bytes.readUInt16BE(at + 3);
       if (!dimensions(width, height)) return null;
     }
-    if (code === 0xe1) orientation ??= exifOrientation(bytes.subarray(at + 2, end));
-    if (code === 0xee && length === 14 && bytes.toString("latin1", at + 2, at + 7) === "Adobe") {
-      adobe ??= bytes.subarray(at - 2, end);
-    }
-    const plainJfif =
-      keepPlainJfif &&
-      code === 0xe0 &&
-      length === 16 &&
-      bytes.toString("latin1", at + 2, at + 7) === "JFIF\0" &&
-      bytes.readUInt16BE(end - 2) === 0;
-    if ((code >= 0xe0 && code <= 0xef && !plainJfif) || code === 0xfe) {
-      size += bytes.copy(output, size, start, marker);
-      start = end;
+    if (!scans && code === 0xe1) orientation ??= exifOrientation(bytes.subarray(at + 2, end));
+    if (target && ((code >= 0xe0 && code <= 0xef) || code === 0xfe)) {
+      const plainJfif =
+        target.keep &&
+        code === 0xe0 &&
+        length === 16 &&
+        bytes.toString("latin1", at + 2, at + 7) === "JFIF\0" &&
+        bytes.readUInt16BE(end - 2) === 0;
+      const plainAdobe =
+        target.keep === "decode" &&
+        code === 0xee &&
+        length === 14 &&
+        bytes.toString("latin1", at + 2, at + 7) === "Adobe";
+      if (!plainJfif && !plainAdobe) {
+        size += bytes.copy(target.output, size, start, marker);
+        start = end;
+      }
     }
     at = end;
     if (code === 0xda) {
-      if (!width || length < 8 || length !== 6 + 2 * bytes.readUInt8(end - length + 2)) return null;
-      if (++scans > (progressive ? MAX_JPEG_SCANS : MAX_SEQUENTIAL_SCANS)) return null;
+      if (!frame || length < 8 || length !== 6 + 2 * bytes.readUInt8(end - length + 2)) return null;
+      if (++scans > (frame === 0xc2 ? MAX_JPEG_SCANS : MAX_SEQUENTIAL_SCANS)) return null;
       const data = at;
       // Source: ITU-T T.81 §B.1.1.2. Fill bytes can precede restart markers.
       while (at < bytes.length) {
@@ -195,6 +200,12 @@ function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
     }
   }
   return null;
+}
+
+function stripJpeg(bytes: Buffer, keep: JpegMarkers) {
+  const output = Buffer.allocUnsafe(bytes.length);
+  const info = inspectJpeg(bytes, { output, keep });
+  return info && { ...info, bytes: output.subarray(0, info.size) };
 }
 
 function orient(image: Bun.Image, orientation: Exclude<Orientation, 1>) {
@@ -232,10 +243,11 @@ async function encodeJpeg(image: Bun.Image) {
 let jpegReady: Promise<void> | undefined;
 
 async function jpeg(bytes: Buffer) {
-  const clean = stripJpeg(bytes, true);
-  if (!clean) return null;
-  const { width, height, orientation } = clean;
-  if (orientation === undefined || orientation === 1) return clean.bytes;
+  const info = inspectJpeg(bytes);
+  if (!info) return null;
+  const { width, height, orientation } = info;
+  if (orientation === undefined || orientation === 1)
+    return stripJpeg(bytes, "jfif")?.bytes ?? null;
 
   const previous = jpegReady;
   const slot = Promise.withResolvers<void>();
@@ -243,10 +255,15 @@ async function jpeg(bytes: Buffer) {
   if (previous) await previous;
   let encoded: Buffer | null;
   try {
-    const input = clean.adobe
-      ? Buffer.concat([clean.bytes.subarray(0, 2), clean.adobe, clean.bytes.subarray(2)])
-      : clean.bytes;
-    const image = new Bun.Image(input, { autoOrient: false, maxPixels: MAX_PIXELS });
+    const input = stripJpeg(bytes, "decode");
+    if (
+      !input ||
+      input.orientation !== orientation ||
+      input.width !== width ||
+      input.height !== height
+    )
+      return null;
+    const image = new Bun.Image(input.bytes, { autoOrient: false, maxPixels: MAX_PIXELS });
     encoded = await encodeJpeg(orient(image, orientation));
   } catch {
     return null;
