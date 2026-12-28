@@ -13,6 +13,7 @@ import { cn, focusRing } from "@sumdoor/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
+import { useRef, useState } from "react";
 
 import { useTRPC } from "../../trpc/client";
 import { calendarDate } from "../accounts/history-start";
@@ -66,26 +67,39 @@ function BatchRow({ batch, locale }: { readonly batch: Batch; readonly locale: s
   const t = useTranslations("imports");
   const trpc = useTRPC();
   const client = useQueryClient();
+  const [confirmation, setConfirmation] = useState<{ token: string; effect: string } | null>(null);
+  const submitting = useRef(false);
   const undo = useMutation(
     trpc.imports.undo.mutationOptions({
       meta: { deferRouterRefresh: true },
+      onSuccess: () => setConfirmation(null),
       onError: ({ data }) => {
-        if (data?.code !== "CONFIRM_REQUIRED")
-          void client.invalidateQueries({ queryKey: trpc.imports.list.pathKey() });
+        if (data?.code === "CONFIRM_REQUIRED" && data.confirmToken && data.reason) {
+          setConfirmation({ token: data.confirmToken, effect: data.reason });
+          return;
+        }
+        setConfirmation(null);
+        void client.invalidateQueries({ queryKey: trpc.imports.list.pathKey() });
       },
     }),
   );
   const { id, account, status, undone_at, created_at } = batch;
   const state = undone_at === null ? status : "undone";
-  const refusal = undo.error?.data;
-  const confirmation =
-    refusal?.code === "CONFIRM_REQUIRED" && refusal.confirmToken && refusal.reason
-      ? { token: refusal.confirmToken, effect: refusal.reason }
-      : null;
   const kept = undo.data?.undone_at === undone_at ? undo.data.keptForReview : undefined;
   const submit = (confirmToken?: string) => {
+    if (submitting.current || undo.isPending) return;
+    submitting.current = true;
     const input = { id, confirmToken };
-    undo.mutate(input);
+    undo.mutate(input, {
+      onSettled: () => {
+        submitting.current = false;
+      },
+    });
+  };
+  const cancel = () => {
+    if (submitting.current || undo.isPending) return;
+    setConfirmation(null);
+    undo.reset();
   };
   return (
     <li className="space-y-3 p-4">
@@ -122,11 +136,11 @@ function BatchRow({ batch, locale }: { readonly batch: Batch; readonly locale: s
       </div>
       {undo.isError && !confirmation && <ImportError error={undo.error} />}
       {kept && kept.length > 0 && <Review rows={kept} />}
-      {confirmation && state === "completed" && (
+      {confirmation && (state === "completed" || undo.isPending) && (
         <Dialog
           open
           onOpenChange={(open) => {
-            if (!open) undo.reset();
+            if (!open) cancel();
           }}
         >
           <DialogContent>
@@ -135,10 +149,14 @@ function BatchRow({ batch, locale }: { readonly batch: Batch; readonly locale: s
               <DialogDescription>{confirmation.effect}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={() => undo.reset()}>
+              <Button variant="outline" disabled={undo.isPending} onClick={cancel}>
                 {t("cancel")}
               </Button>
-              <Button variant="destructive" onClick={() => submit(confirmation.token)}>
+              <Button
+                variant="destructive"
+                disabled={undo.isPending}
+                onClick={() => submit(confirmation.token)}
+              >
                 {t("undo.submit")}
               </Button>
             </DialogFooter>
