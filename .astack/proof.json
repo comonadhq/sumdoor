@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B11/S3 CSV import pipeline (#336)",
-  "base": "e252f8fd487baee372e52b3c9fb79f1bc464ac25",
+  "base": "c241edf77d47c5f1a487abaa6dcb07e3a139d2af",
   "scope": [
     {
       "path": ".astack/proof.json",

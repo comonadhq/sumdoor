@@ -105,6 +105,18 @@ describe("the real tree", () => {
     }
   });
 
+  test("the logo notice lists the WebP codec and its feature detector at the locked versions", () => {
+    const notice = readFileSync(join(REPO_ROOT, "NOTICE.md"), "utf8");
+    const section = notice.slice(notice.indexOf("### 2.1 "), notice.indexOf("### 2.2 "));
+    const row = section.split("\n").find((line) => line.includes("`@jsquash/webp`"));
+    expect(row).toContain("Apache-2.0");
+    for (const name of ["@jsquash/webp", "wasm-feature-detect"]) {
+      const dependency = lock.entries.get(name);
+      if (!dependency) throw new Error(`Missing logo dependency: ${name}`);
+      expect(row).toContain(`\`${name}\` ${dependency.version}`);
+    }
+  });
+
   test("the geist row covers only the version in bun.lock, so another version with a free-text licence needs a new row", () => {
     const geist = entries.find((entry) => entry.name === "geist");
     const declared = "SIL OPEN FONT LICENSE";

@@ -26,6 +26,7 @@
     "storybook:build": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build --quiet"
   },
   "dependencies": {
+    "@sumdoor/merchants": "workspace:*",
     "@sumdoor/permissions": "workspace:*",
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",

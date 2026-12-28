@@ -8,6 +8,7 @@ import { Kbd } from "@sumdoor/ui/components/kbd";
 import { LogoImg } from "@sumdoor/ui/components/logo-img";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { TOKEN_GALLERY_ROWS } from "@sumdoor/ui/gallery/tokens";
+import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -24,6 +25,7 @@ import { ThemeToggle } from "../../../../components/design-system/theme-toggle";
 import { TokenTable } from "../../../../components/design-system/token-table";
 import { readTableSettings, TABLE_SETTINGS_COOKIE } from "../../../../lib/table-settings";
 import { HydrateClient, prefetch, trpc } from "../../../../trpc/server";
+import { galleryMarks } from "./logo-fixtures";
 
 const signedAmount = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
   sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
@@ -80,6 +82,27 @@ export default async function DesignSystemPage() {
   }
 
   await prefetch(trpc.categories.list.queryOptions());
+  const t = await getTranslations("ui.merchantLogos");
+  const failed = "data:image/webp;base64,AA==";
+  const logos = [
+    { caption: t("takedown"), name: t("grove"), src: galleryMarks.grove, takenDown: true },
+    { caption: t("private"), name: t("grove"), src: galleryMarks.grove },
+    { caption: t("admin"), name: t("fold"), src: galleryMarks.fold },
+    { caption: t("provider"), name: t("tide"), src: galleryMarks.tide },
+    {
+      caption: t("browser"),
+      name: t("orbit"),
+      domain: "orbit.invalid",
+      brandfetchClientId: "gallery/demo",
+    },
+    {
+      caption: t("error"),
+      name: t("clay"),
+      src: failed,
+    },
+    { caption: t("disabled"), name: t("paper"), domain: "paper.invalid" },
+    { caption: t("missing"), name: t("bell") },
+  ];
   const tokenRows = TOKEN_GALLERY_ROWS;
   const cookieStore = await cookies();
   const initialTableSettings = readTableSettings(
@@ -111,6 +134,26 @@ export default async function DesignSystemPage() {
           <Wordmark />
           <Lockup />
         </div>
+      </section>
+
+      <section aria-labelledby="gallery-logos-heading" className="space-y-4">
+        <div className="space-y-1">
+          <h2 id="gallery-logos-heading" className="text-base font-medium">
+            {t("heading")}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t("description")}</p>
+        </div>
+        <ol className="grid grid-cols-2 gap-x-3 gap-y-6 rounded-md border border-border bg-card p-4 lg:grid-cols-4">
+          {logos.map(({ caption, ...logo }) => (
+            <li key={caption} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <LogoImg {...logo} size={40} />
+              <div>
+                <p className="text-sm font-medium">{logo.name}</p>
+                <p className="text-xs text-muted-foreground">{caption}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section aria-labelledby="gallery-amounts-heading" className="space-y-4">
