@@ -10,7 +10,13 @@ const callback = z.object({
   provider: z.string().pipe(z.enum(PROVIDER_WEBHOOK_SENDERS)),
   eventType: z.string().regex(/\S/),
   subjectRef: z.string().nullable(),
-  payload: z.json(),
+  payload: z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.array(z.json()),
+    z.record(z.string(), z.json()),
+  ]),
   senderKey: z.string().regex(/\S/),
 });
 

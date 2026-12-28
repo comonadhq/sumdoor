@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 
 import { providerWebhooksInPrivate as callbacks } from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
@@ -103,13 +103,29 @@ test("[control:CALLBACK-ROLLBACK] the caller can roll back a successful insert",
   ).toBeNull();
 });
 
-test("[control:CALLBACK-VALIDATE] unknown senders and blank fields fail before SQL", async () => {
-  const input = delivery();
-  for (const invalid of [{ provider: "csv" }, { senderKey: " \t" }, { eventType: "\n" }]) {
-    await expect(storeProviderCallback(api, { ...input, ...invalid })).rejects.toBeInstanceOf(
-      ZodError,
-    );
-  }
+describe("[control:CALLBACK-VALIDATE] invalid callbacks fail before SQL", () => {
+  test("unknown senders and blank fields", async () => {
+    const input = delivery();
+    for (const invalid of [{ provider: "csv" }, { senderKey: " \t" }, { eventType: "\n" }]) {
+      await expect(storeProviderCallback(api, { ...input, ...invalid })).rejects.toBeInstanceOf(
+        ZodError,
+      );
+    }
+  });
+
+  test.each([
+    null,
+    undefined,
+    Number.NaN,
+    Infinity,
+    -Infinity,
+    { a: Number.NaN },
+    { data: [Infinity] },
+  ])("rejects payload %p", async (payload) => {
+    await expect(
+      Reflect.apply(storeProviderCallback, undefined, [api, { ...delivery(), payload }]),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
 });
 
 test("[control:CALLBACK-READ] only Resend matches an email ID, even when senders share a key", async () => {
