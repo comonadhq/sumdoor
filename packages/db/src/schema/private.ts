@@ -1,5 +1,5 @@
 // Derived by `bun run schema:derive` (ADR 0003 D5): change the SQL, never this file.
-// Source: packages/supabase/supabase/schemas/06_private_platform.sql, packages/supabase/supabase/schemas/07_private_credentials.sql, packages/supabase/supabase/schemas/10_accounts.sql
+// Source: packages/supabase/supabase/schemas/06_private_platform.sql, packages/supabase/supabase/schemas/07_private_credentials.sql, packages/supabase/supabase/schemas/10_accounts.sql, packages/supabase/supabase/schemas/94_inbox_address_reservations.sql
 
 import { sql } from "drizzle-orm";
 import { integer, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
@@ -138,4 +138,8 @@ export const accountIdentifiersInPrivate = privateSchema.table("account_identifi
   ibanEnc: bytea("iban_enc"),
   sortCodeEnc: bytea("sort_code_enc"),
   keyVersion: integer("key_version").notNull(),
+});
+
+export const inboxAddressReservationsInPrivate = privateSchema.table("inbox_address_reservations", {
+  slugHash: bytea("slug_hash").primaryKey(),
 });

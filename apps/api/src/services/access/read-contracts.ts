@@ -93,3 +93,18 @@ export async function storedBaseCurrencyCode(
     .where(eq(spaces.id, spaceId));
   return row?.baseCurrency;
 }
+
+export async function currentInboxAddress(
+  db: Db,
+  spaceId: string,
+): Promise<{ readonly inboxSlug: string; readonly rotatedAt: Date | null } | null> {
+  const [row] = await db
+    .select({ inboxSlug: spaces.inboxSlug, rotatedAt: spaces.inboxSlugRotatedAt })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId));
+  if (!row) return null;
+  return {
+    inboxSlug: row.inboxSlug,
+    rotatedAt: row.rotatedAt === null ? null : new Date(row.rotatedAt),
+  };
+}

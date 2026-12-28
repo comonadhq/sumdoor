@@ -14,7 +14,7 @@ grant usage on schema extensions to sumdoor_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(63);
+select plan(65);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'persona-owner@test.sumdoor.localhost'),
@@ -189,10 +189,21 @@ select lives_ok(
   $$ update public.spaces set plan = 'comp' where owner_id = '11111111-1111-4111-8111-111111111111' $$,
   'ALLOW sumdoor_service · spaces UPDATE plan'
 );
-select lives_ok(
-  $$ update public.spaces set inbox_slug = util.generate_inbox(), inbox_slug_rotated_at = now()
+select throws_ok(
+  $$ update public.spaces set inbox_slug = 'abcdefghjk'
      where owner_id = '11111111-1111-4111-8111-111111111111' $$,
-  'ALLOW sumdoor_service · spaces UPDATE inbox_slug: a rotation draws a fresh slug'
+  '42501', null, 'DENY sumdoor_service · spaces UPDATE inbox_slug'
+);
+select throws_ok(
+  $$ update public.spaces set inbox_slug_rotated_at = now()
+     where owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  '42501', null, 'DENY sumdoor_service · spaces UPDATE inbox_slug_rotated_at'
+);
+select results_eq(
+  $$ select rotated_at from private.rotate_inbox_slug(
+       (select id from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111')
+     ) $$,
+  $$ values (now()) $$, 'ALLOW sumdoor_service · first rotation returns the transaction time'
 );
 select throws_ok(
   $$ update public.spaces set owner_id = '22222222-2222-4222-8222-222222222222'
@@ -280,8 +291,8 @@ select is(
    from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r),
   array['anon:', 'authenticated:name,base_currency,home_country,settings',
         'sumdoor_api:', 'sumdoor_jobs:name,base_currency,home_country,flags,settings,last_active_at',
-        'sumdoor_service:name,base_currency,home_country,inbox_slug,inbox_slug_rotated_at,plan,flags,settings,last_active_at'],
-  'spaces UPDATE columns, over the five roles: the Inbox slug and plan to sumdoor_service alone; flags and last_active_at not to authenticated (DS-74)'
+        'sumdoor_service:name,base_currency,home_country,plan,flags,settings,last_active_at'],
+  'spaces UPDATE columns, over the five roles: only sumdoor_service can set plan and no role can set the Inbox address (DS-74)'
 );
 select is(
   (select array_agg(r || ':' || array_to_string(pg_temp.update_columns('public.users', r), ',') order by r)

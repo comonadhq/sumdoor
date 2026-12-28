@@ -1,223 +1,157 @@
 {
   "version": 1,
-  "change": "B11/S2 model mapping fallback (#335)",
-  "base": "ea2d06fd143840f1996a7ce3e14b9281959c7b64",
+  "change": "T42 Inbox address reservation (#392)",
+  "base": "5e17322f731e943a40b1566cf77aad15e359c1e1",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
+      "path": "apps/api/src/services/access/inbox-address-reservations.test.ts",
+      "obligation": "T42-RACE",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "apps/api/fly.toml",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
-    },
-    {
-      "path": "apps/api/src/api/extraction.test.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "apps/api/src/api/extraction.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "apps/api/src/index.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/import-mapping.test.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/import-mapping.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B11-REQUEST",
-      "modelRefs": ["LimitedRequest"]
+      "path": "apps/api/src/services/access/write-contracts.ts",
+      "obligation": "T42-PRIVACY",
+      "modelRefs": ["Exclusive", "Atomic", "PrivateEvents"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "docs/product/blocks/B11.md",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s2-model-mapping.md",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "formal/b11-s2-model-mapping/Mapping.cfg",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
+      "path": "formal/s0-t42-inbox-address-reservation/Reservation.cfg",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "formal/b11-s2-model-mapping/Mapping.tla",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
+      "path": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "formal/b11-s2-model-mapping/contract.md",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
+      "path": "formal/s0-t42-inbox-address-reservation/contract.md",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "formal/b11-s2-model-mapping/spec-drift.json",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
+      "path": "formal/s0-t42-inbox-address-reservation/spec-drift.json",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "packages/db/src/queries/import-batches.ts",
-      "obligation": "B11-WRITE",
-      "modelRefs": ["WriteScope"]
+      "path": "packages/db/src/schema/private.ts",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "packages/db/src/queries/imports.test.ts",
-      "obligation": "B11-WRITE",
-      "modelRefs": ["WriteScope"]
+      "path": "packages/supabase/supabase/migrations/20261228130000_inbox_address_reservations.sql",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "packages/db/src/queries/imports.ts",
-      "obligation": "B11-WRITE",
-      "modelRefs": ["WriteScope"]
+      "path": "packages/supabase/supabase/schemas/04_spaces.sql",
+      "obligation": "T42-ATOMIC",
+      "modelRefs": ["Atomic", "Bounded"]
     },
     {
-      "path": "packages/import/goldens/booked.mapping.json",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "path": "packages/supabase/supabase/schemas/09_realtime.sql",
+      "obligation": "T42-PRIVACY",
+      "modelRefs": ["PrivateEvents"]
     },
     {
-      "path": "packages/import/goldens/custom.mapping.json",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "path": "packages/supabase/supabase/schemas/92_space_created.sql",
+      "obligation": "T42-PRIVACY",
+      "modelRefs": ["PrivateEvents"]
     },
     {
-      "path": "packages/import/goldens/holder.mapping.json",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "path": "packages/supabase/supabase/schemas/94_inbox_address_reservations.sql",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "packages/import/goldens/inferred.mapping.json",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "path": "packages/supabase/supabase/tests/inbox_address_reservations.test.sql",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"]
     },
     {
-      "path": "packages/import/goldens/mappings.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "path": "packages/supabase/supabase/tests/personas.test.sql",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "packages/import/goldens/split.mapping.json",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "packages/import/package.json",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
+      "path": "packages/supabase/supabase/tests/spaces.test.sql",
+      "obligation": "T42-ATOMIC",
+      "modelRefs": ["Atomic", "Bounded"]
     },
     {
-      "path": "packages/import/src/csv.ts",
-      "obligation": "B11-REQUEST",
-      "modelRefs": ["LimitedRequest"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "T42-ACCESS",
+      "modelRefs": ["Exclusive", "Permanent"]
     },
     {
-      "path": "packages/import/src/index.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
+      "path": "tooling/stack/schema-drift.fixture.ts",
+      "obligation": "T42-RACE",
+      "modelRefs": ["Bounded"]
     },
     {
-      "path": "packages/import/src/mapping-request.test.ts",
-      "obligation": "B11-REQUEST",
-      "modelRefs": ["LimitedRequest"]
-    },
-    {
-      "path": "packages/import/src/mapping-request.ts",
-      "obligation": "B11-REQUEST",
-      "modelRefs": ["LimitedRequest"]
-    },
-    {
-      "path": "packages/import/src/mapping.eval.test.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "packages/import/src/mapping.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "packages/import/src/parser.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["SourceChoice"]
-    },
-    {
-      "path": "packages/import/src/purity.test.ts",
-      "obligation": "B11-BUILD",
-      "modelRefs": ["BuildAllowed"]
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "T42-PERMANENT",
+      "modelRefs": ["Permanent", "PrivateEvents"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/import/src/mapping-request.ts",
-      "symbol": "mappingRequest"
+      "path": "apps/api/src/services/access/write-contracts.ts",
+      "symbol": "rotateInboxAddress"
     },
-    "terms": ["Import batch", "Transaction", "Account"],
+    "terms": ["Space", "Inbox address", "Activity"],
     "invariants": [
       {
-        "name": "BuildAllowed",
-        "modelRef": "BuildAllowed"
+        "name": "Exclusive",
+        "modelRef": "Exclusive"
       },
       {
-        "name": "LimitedRequest",
-        "modelRef": "LimitedRequest"
+        "name": "Permanent",
+        "modelRef": "Permanent"
       },
       {
-        "name": "SourceChoice",
-        "modelRef": "SourceChoice"
+        "name": "Atomic",
+        "modelRef": "Atomic"
       },
       {
-        "name": "WriteScope",
-        "modelRef": "WriteScope"
+        "name": "Bounded",
+        "modelRef": "Bounded"
+      },
+      {
+        "name": "PrivateEvents",
+        "modelRef": "PrivateEvents"
       }
     ],
     "adrs": [
@@ -227,8 +161,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b11-s2-model-mapping/spec-drift.json",
-      "criteria": ["B11-BUILD", "B11-REQUEST", "B11-SOURCE", "B11-WRITE"]
+      "matrix": "formal/s0-t42-inbox-address-reservation/spec-drift.json",
+      "criteria": ["T42-ACCESS", "T42-PERMANENT", "T42-ATOMIC", "T42-RACE", "T42-PRIVACY"]
     }
   },
   "category": {
@@ -237,168 +171,141 @@
     },
     "objects": [
       {
-        "name": "SelectedFile",
+        "name": "SpaceAndTime",
         "link": {
-          "path": "packages/import/src/mapping-request.ts",
-          "symbol": "mappingRequest"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotationEvent"
         }
       },
       {
-        "name": "RequestOrRefusal",
+        "name": "RotationEvent",
         "link": {
-          "path": "packages/import/src/mapping-request.ts",
-          "symbol": "mappingRequest"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotationEvent"
         }
       }
     ],
     "arrows": [
       {
-        "name": "mappingRequest",
-        "from": "SelectedFile",
-        "to": "RequestOrRefusal",
+        "name": "rotationEvent",
+        "from": "SpaceAndTime",
+        "to": "RotationEvent",
         "link": {
-          "path": "packages/import/src/mapping-request.ts",
-          "symbol": "mappingRequest"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotationEvent"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two requests agree when their instructions and masked text agree. Refusals agree by reason.",
+    "equality": "Equal Space IDs and timestamps give identical event names, keys and payloads.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The request builder defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The request builder defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The request builder defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The request builder defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The request builder defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The request builder defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The request builder defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The request builder defines no custom composition, functor or monad."
+        "reason": "The event builder defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/import/src/mapping-request.test.ts"
+    "typedWitness": "apps/api/src/services/access/inbox-address-reservations.test.ts"
   },
   "abstraction": {
-    "hides": "The mapping step selects a source and validates its columns. The builder bounds and masks the model input.",
+    "hides": "The Access contracts reserve, assign and read the current address. Only the allocator handles the digest.",
     "callersKnow": [
-      "Supply the file, currency exponents, presets and optional mapping.",
-      "Save the accepted mapping separately under the caller role."
+      "The caller supplies a Space ID and a transaction with the required role.",
+      "Return the address and emit the event only after commit."
     ],
-    "deletionTest": "Without this rule each caller must decide when to disclose cells and which answers to accept.",
+    "deletionTest": "Without the allocator each caller must coordinate collisions with current and retired addresses.",
     "alternatives": [
       {
-        "name": "Always ask the model",
-        "rejectedBecause": "Preset and caller mappings need no disclosure."
+        "name": "Current slug uniqueness",
+        "rejectedBecause": "A retired address would be free again."
       },
       {
-        "name": "Save the proposed mapping immediately",
-        "rejectedBecause": "An Import batch requires a target Account."
+        "name": "Keep historical owners",
+        "rejectedBecause": "A reservation needs no link to a Space."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/import/src/mapping-request.ts",
-          "symbol": "mappingRequest"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotateInboxAddress"
         },
-        "modelAction": "Propose"
+        "modelAction": "Commit"
       },
       {
         "concrete": {
-          "path": "packages/import/src/mapping.ts",
-          "symbol": "mappingAnswerSchema"
+          "path": "apps/api/src/services/access/write-contracts.ts",
+          "symbol": "rotationEvent"
         },
-        "modelAction": "Propose"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/api/extraction.ts",
-          "symbol": "createExtractionProvider"
-        },
-        "modelAction": "Propose"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/import-mapping.ts",
-          "symbol": "proposeMapping"
-        },
-        "modelAction": "Propose"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "verifyDeployPipeline"
-        },
-        "modelAction": "Propose"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/imports.ts",
-          "symbol": "storeImportMapping"
-        },
-        "modelAction": "Persist"
+        "modelAction": "Commit"
       }
     ],
     "omitted": [
-      "Inputs summarise the header comparison, the schema checks, provider availability and build checks. The missing_key input means no provider was available at boot. B11-DEPLOYMENT checks which Fly apps replay goldens without a key.",
-      "The model bounds the sample count. Tests inspect email replacement, digit masks, cell length and the retention option.",
-      "Batch eligibility represents the Space, status, source, file and undo checks. Database tests exercise role changes, reject invalid input before SQL and read back both fields."
+      "Database tests cover actual digest bytes, grants, trigger redaction and index waits.",
+      "The model maps each digest to one integer. PostgreSQL enforces the key."
     ]
   },
   "model": {
-    "module": "formal/b11-s2-model-mapping/Mapping.tla",
-    "config": "formal/b11-s2-model-mapping/Mapping.cfg",
+    "module": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
+    "config": "formal/s0-t42-inbox-address-reservation/Reservation.cfg",
     "dependencies": [],
     "bounds": [
-      "One selected file, zero to three rows, one target batch, three caller states and five provider outcomes."
+      "Two Spaces, three possible digests, one initial reservation, one rotation and one sign-up, each with up to three draws."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "BuildAllowed", "LimitedRequest", "SourceChoice", "WriteScope"],
+    "invariants": ["Exclusive", "Permanent", "Atomic", "Bounded", "PrivateEvents"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b11-s2-model-mapping/Mapping.tla",
-    "action": "Propose",
-    "original": "  /\\ samples' = IF called' THEN (IF rows > 2 THEN 2 ELSE rows) ELSE 0",
-    "replacement": "  /\\ samples' = IF called' THEN rows ELSE 0",
-    "defect": "The model receives a third sample row.",
+    "file": "formal/s0-t42-inbox-address-reservation/Reservation.tla",
+    "action": "Reserve",
+    "original": "  /\\ candidate[p] \\notin {candidate[q] : q \\in Held}",
+    "replacement": "  /\\ TRUE",
+    "defect": "Two transactions can hold the same digest before either commits.",
     "expect": {
       "kind": "invariant",
-      "name": "LimitedRequest"
+      "name": "Exclusive"
     }
   },
   "limits": [
-    "The model covers a proposal and a separate write. It assumes validated input at the write and does not model the import job or a live Gateway account."
+    "The model treats a private index insert as an exclusive hold until the transaction ends.",
+    "The history sequence is a proof witness. The database stores only the digest.",
+    "Event time is an ordinal. Tests check timestamps and the exact event shape."
   ]
 }

@@ -266,10 +266,10 @@ export const PLANTS: Plant[] = [
   },
   {
     kind: "a function's body",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: swap("or attempt >= 3 then", "or attempt >= 2 then"),
-    statement: /^CREATE OR REPLACE FUNCTION private\.handle_new_user\(\)/,
+    schema: "94_inbox_address_reservations.sql",
+    migration: "20261228130000_inbox_address_reservations.sql",
+    rewrite: swap("for attempt in 1..3 loop", "for attempt in 1..2 loop"),
+    statement: /^CREATE OR REPLACE FUNCTION private\.allocate_inbox_slug\(\)/,
   },
   {
     kind: "a function's SECURITY DEFINER",

@@ -344,6 +344,7 @@ function checkMirrored(root: string, problems: string[]): void {
 // declared in another order, and check 1 gives no statement for any of them.
 // Every schema file that holds a statement is claimed by such a header (B02's session log,
 // S2 → S3), so a migration that loses its header reds instead of leaving its schema file unchecked.
+const INBOX_MIGRATION = "20261228130000_inbox_address_reservations.sql";
 const RENAME_MIGRATION = "20261201000000_rename_to_sumdoor.sql";
 const COMMENT_TARGET = /^(comment on (?:schema|table|column|function) [^\s]+)\s+is\s+/i;
 
@@ -397,11 +398,69 @@ function projectPreRenameStatement(
   return statement;
 }
 
+const SPACE_SERVICE_UPDATE = /^grant update \([^)]+\) on table public\.spaces to sumdoor_service$/;
+
+// ADR 0031 replaces the Space grant and triggers in the same transaction as the backfill.
+// Compare each replacement at its original declaration, leaving all other DDL in order.
+function inboxAmendments(statements: string[], problems: string[]) {
+  const replacements = new Map<string, string>();
+  const spaceUpdates: string[] = [];
+  const ddl: string[] = [];
+  let backfills = 0;
+  for (const statement of statements) {
+    if (
+      statement === "revoke update on table public.spaces from sumdoor_service" ||
+      SPACE_SERVICE_UPDATE.test(statement)
+    ) {
+      spaceUpdates.push(statement);
+      continue;
+    }
+    if (statement.startsWith("do $backfill$ ")) {
+      if (
+        !statement.includes(
+          "perform set_config('lock_timeout', '5s', true); lock table auth.users, public.spaces in share row exclusive mode;",
+        )
+      ) {
+        problems.push(
+          `${INBOX_MIGRATION}: set a local five-second timeout before the backfill lock`,
+        );
+      }
+      backfills++;
+      continue;
+    }
+    if (statement.startsWith("create function private.allocate_inbox_slug()") && backfills !== 1) {
+      problems.push(`${INBOX_MIGRATION}: backfill must precede the allocator`);
+    }
+    const declaration = statement.replace(/^create or replace function /, "create function ");
+    const target =
+      /^(create function private\.(?:handle_new_user|spaces_created_activity|broadcast_space_change)\(\)|comment on function private\.spaces_created_activity\(\)) /.exec(
+        declaration,
+      )?.[1];
+    if (
+      target === undefined ||
+      replacements.has(target) ||
+      (declaration === statement && !target.startsWith("comment"))
+    ) {
+      ddl.push(statement);
+    } else {
+      replacements.set(target, declaration);
+    }
+  }
+  if (backfills !== 1 || replacements.size !== 4) {
+    problems.push(
+      `${INBOX_MIGRATION}: expected one backfill, three trigger replacements and one comment`,
+    );
+  }
+  return { ddl, replacements, spaceUpdates };
+}
+
 function checkHandWritten(root: string, problems: string[]): void {
   const dir = join(root, "supabase", "migrations");
   const statements = (path: string): string[] =>
     sqlStatements(readFileSync(path, "utf8")).map((statement) => statement.replace(/\s+/g, " "));
   const overlay = renameMigrationOverlay(dir, statements);
+  const inboxPath = join(dir, INBOX_MIGRATION);
+  const inbox = inboxAmendments(existsSync(inboxPath) ? statements(inboxPath) : [], problems);
   const claimed = new Set<string>();
   for (const name of sqlFiles(dir)) {
     const header = leadingComments(readFileSync(join(dir, name), "utf8"))
@@ -422,11 +481,19 @@ function checkHandWritten(root: string, problems: string[]): void {
       }
     }
     if (missing) continue;
-    const rawApplied = statements(join(dir, name));
     const applied =
-      name < RENAME_MIGRATION
-        ? rawApplied.map((stmt) => projectPreRenameStatement(stmt, overlay))
-        : rawApplied;
+      name === INBOX_MIGRATION
+        ? inbox.ddl
+        : statements(join(dir, name)).flatMap((stmt) => {
+            const current =
+              name < RENAME_MIGRATION ? projectPreRenameStatement(stmt, overlay) : stmt;
+            if (name < INBOX_MIGRATION && SPACE_SERVICE_UPDATE.test(current))
+              return inbox.spaceUpdates;
+            for (const [target, replacement] of inbox.replacements) {
+              if (current.startsWith(target + " ")) return replacement;
+            }
+            return current;
+          });
     const length = Math.max(applied.length, declared.length);
     for (let i = 0; i < length; i += 1) {
       if (applied[i] === declared[i]) continue;
@@ -531,6 +598,30 @@ describe("supabase layout", () => {
   });
 
   const reds: [string, string, (source: string) => string, string][] = [
+    [
+      "[control:T42-LAYOUT] creation trigger differs from its replacement",
+      `supabase/migrations/${INBOX_MIGRATION}`,
+      (s) => s.replace("'{}'::jsonb, new.id::text", "'null'::jsonb, new.id::text"),
+      "20261224190000_space_created_activity.sql: statement",
+    ],
+    [
+      "the service keeps direct access to the Inbox columns",
+      `supabase/migrations/${INBOX_MIGRATION}`,
+      (s) => s.replace("revoke update on table public.spaces from sumdoor_service;", ""),
+      "20261009100400_users_spaces.sql: statement",
+    ],
+    [
+      "the backfill waits indefinitely for a lock",
+      `supabase/migrations/${INBOX_MIGRATION}`,
+      (s) => s.replace("perform set_config('lock_timeout', '5s', true);", ""),
+      "set a local five-second timeout before the backfill lock",
+    ],
+    [
+      "allocator installed without its backfill",
+      `supabase/migrations/${INBOX_MIGRATION}`,
+      (s) => s.replace(/do \$backfill\$[^]*?\$backfill\$;/, ""),
+      "backfill must precede the allocator",
+    ],
     [
       "a db:* script dropped",
       "package.json",
