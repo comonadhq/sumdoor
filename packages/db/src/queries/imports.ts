@@ -161,10 +161,11 @@ export async function claimImportUndo(db: Db, spaceId: string, id: string, undon
 }
 
 export async function markImportRows(db: Db, spaceId: string, batchId: string, undoneAt: string) {
-  const live = sql`t.space_id = ${spaceId} and t.import_batch_id = ${batchId} and t.removed_at is null`;
+  const batch = sql`t.space_id = ${spaceId} and t.import_batch_id = ${batchId}`;
+  const live = sql`${batch} and t.removed_at is null`;
   // ADR 0014 D6. Read links in a fresh snapshot after waiting for edits and foreign key checks.
   await db.execute(
-    sql`select t.id from public.transactions t where ${live} order by t.id for update`,
+    sql`select t.id from public.transactions t where ${batch} order by t.id for update`,
   );
   return db.execute(sql`
     with reviewed as (

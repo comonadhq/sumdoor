@@ -507,3 +507,40 @@ test("import undo --stdin confirms and returns the rows kept for review", async 
   expect(await visible(id)).toEqual([row]);
   expect(await audit(id)).toHaveLength(1);
 });
+
+async function waitForBlockedUndo(holder: number) {
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    const [waiter] = await query`select pid from pg_stat_activity
+      where ${holder}::int = any(pg_blocking_pids(pid))`;
+    if (waiter) return;
+    await Bun.sleep(5);
+  }
+  throw new Error("Undo did not wait for the row lock");
+}
+
+test("I19_import_undo_scope keeps a row restored and edited during the batch lock", async () => {
+  const { id, insert } = await batch("completed");
+  const [first, restored] = [await insert(), await insert()].sort();
+  if (!first || !restored) throw new Error("Missing import rows");
+  await query`update transactions set removed_at=${created} where id=${restored}`;
+  const confirmed = await ask(id);
+  const { pending } = await query.begin(async (edit) => {
+    const result = await query.begin(async (block) => {
+      const [holder] = await block`select pg_backend_pid() as pid from transactions
+        where id=${first} for update`;
+      const pending = doors.call("rest", confirmed);
+      await waitForBlockedUndo(Number(holder?.pid));
+      await query`update transactions set removed_at=null where id=${restored}`;
+      await edit`update transactions set notes='Edited', locked_fields='{notes}' where id=${restored}`;
+      return { pending };
+    });
+    const [editor] = await edit`select pg_backend_pid() as pid`;
+    await waitForBlockedUndo(Number(editor?.pid));
+    return result;
+  });
+  const result = IMPORT_UNDONE.parse(dataOf(await pending));
+  expect(await visible(id)).toEqual([restored]);
+  expect(result.softDeletedIds).toEqual([first]);
+  expect(result.keptForReview).toEqual([{ id: restored, reason: "locked_fields" }]);
+});
