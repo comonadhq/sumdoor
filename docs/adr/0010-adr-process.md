@@ -1356,8 +1356,8 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `formal/s0-board-fold-dz104/spec-drift.json` links both criteria to `B03-domain`. Exempting B22 as well as B22b and B31b violates `DependenciesPreserved`.
 
 > **B14/S3 Detection (#395), 2026-12-28**
-> `Link` and §Detach` model both pointers. `Move` carries the pair or refusal to the canonical ID. `UndoImport` protects the linked leg.
-> §Deliver` represents the balance child after commit. `Rebuild` requires an active target and a changed spread.
+> `Link` and `Detach` model both pointers. `Move` carries the pair or refusal to the canonical ID. `UndoImport` protects the linked leg.
+> `Deliver` represents the balance child after commit. `Rebuild` requires an active target and a changed spread.
 > Omitting the credit pointer violates `ExactLinks`. See `formal/b14-s3-transfer-detection/contract.md` for the bounds.
 
 #### Verification
