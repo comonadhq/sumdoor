@@ -1028,6 +1028,71 @@ test("C2 cash reports a Statement gap for a Transfer Flow type in the purchase l
   checkGraph(report);
 });
 
+describe("P2-B historical Statement gaps", () => {
+  const rows = [
+    row("old", -100, { ...card, flowType: "essential_regular" }),
+    ...cardPayment(100),
+    row("new", -100, { ...card, effectiveDate: february.from }),
+    row("debit", -100, { effectiveDate: february.to }),
+    row("paid", 100, { ...card, effectiveDate: february.to }),
+  ];
+  const facts = {
+    period: february,
+    basis: "cash" as const,
+    transfers: [pair("debit", "paid", "cc_payment"), payment],
+  };
+  const current = { paymentId: "debit", purchaseIds: ["old", "new"] };
+
+  test("February depends on evidence for the January payment", () => {
+    const report = projectSankeyReport(query(rows, { ...facts, statements: [current] }));
+    expect(report.coverage).toMatchObject({ status: "partial", reasons: ["statement_gap"] });
+    checkGraph(report);
+    const complete = projectSankeyReport(
+      query(rows, {
+        ...facts,
+        statements: [current, { paymentId: "payment", purchaseIds: ["old"] }],
+      }),
+    );
+    expect(complete.coverage.status).toBe("complete");
+    expect(complete.summary?.bands).toMatchObject({
+      essential_regular: 0,
+      discretionary_irregular: 100,
+    });
+    checkGraph(complete);
+  });
+
+  test("an invalid prior Statement can affect a purchase on the payment date", () => {
+    const report = projectSankeyReport(
+      query(
+        rows.map((r) => (r.id === "old" ? { ...r, effectiveDate: january.to } : r)),
+        {
+          ...facts,
+          statements: [current, { paymentId: "payment", purchaseIds: ["absent"] }],
+        },
+      ),
+    );
+    expect(report.coverage.reasons).toEqual(["statement_gap"]);
+  });
+
+  test("a later purchase needs no earlier Statement", () => {
+    const report = projectSankeyReport(
+      query(rows, { ...facts, statements: [{ ...current, purchaseIds: ["new"] }] }),
+    );
+    expect(report.coverage.status).toBe("complete");
+    expect(report.summary?.bands.discretionary_irregular).toBe(100);
+  });
+
+  test("a gap on another card leaves coverage complete", () => {
+    const other = rows.map((r) => (r.id === "receipt" ? { ...r, accountId: "other" } : r));
+    const report = projectSankeyReport(query(other, { ...facts, statements: [current] }));
+    expect(report.coverage.status).toBe("complete");
+    expect(report.summary?.bands).toMatchObject({
+      essential_regular: 50,
+      discretionary_irregular: 50,
+    });
+  });
+});
+
 const march = { from: "2026-03-01", to: "2026-03-31" };
 
 function splitCardCash(fees: number, payments: number[], credits: SankeyRow[] = []) {

@@ -268,6 +268,11 @@ export function cashShares(
     return left < right ? -1 : left > right ? 1 : 0;
   });
   const gaps = new Set<string>();
+  const lastGapByCard = new Map<string, string>();
+  function paymentGap({ out, incoming }: Pair) {
+    if (out.effectiveDate >= query.period.from) gaps.add(out.id);
+    else lastGapByCard.set(incoming.accountId, out.effectiveDate);
+  }
   const shares: {
     row: SankeyRow;
     paymentId: string;
@@ -313,13 +318,16 @@ export function cashShares(
     const current = out.effectiveDate >= query.period.from;
     const purchases = statementPurchases(statements.get(out.id) ?? [], rows, legs, pair);
     if (!purchases) {
-      if (current) gaps.add(out.id);
+      paymentGap(pair);
       continue;
     }
+    const lastGap = lastGapByCard.get(incoming.accountId);
+    if (current && lastGap && purchases.some((row) => row.effectiveDate <= lastGap))
+      gaps.add(out.id);
     const weights = purchases.map((row) => balanceFor(row).unpaid());
     const balance = weights.reduce((sum, n) => sum + BigInt(n), 0n);
     const payment = out.currency === incoming.currency ? -out.amountMinor : incoming.amountMinor;
-    if (balance < BigInt(payment) && current) gaps.add(out.id);
+    if (balance < BigInt(payment)) paymentGap(pair);
     if (!balance) continue;
     const parts = allocate(Math.min(safe(balance), payment), weights);
     for (const [i, row] of purchases.entries()) {
