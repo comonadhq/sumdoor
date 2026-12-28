@@ -22,8 +22,9 @@ export const AUTO_LINK_THRESHOLD = 0.9;
 const floors: ReadonlyMap<string, number> = new Map(Object.entries(TRANSFER_FLOORS_MINOR));
 
 export function transferFloorMinor({ code, exponent }: MoneyCurrency): bigint {
+  const scale = assertExponent(exponent);
   const floor = floors.get(code);
-  return floor === undefined ? 10n ** BigInt(assertExponent(exponent)) : BigInt(floor);
+  return floor === undefined ? 10n ** BigInt(scale) : BigInt(floor);
 }
 
 export type TransferKind =
@@ -268,6 +269,7 @@ function amountMatch(
       fxSpreadMinor: spread(legs.delta, outflow, inflow, fees, fx),
     };
   }
+  if (outflow.exponent !== inflow.exponent) return "amount";
   if (outflow.amountMinor === null || inflow.amountMinor === null) return "amount";
   const delta = -BigInt(outflow.amountMinor) - BigInt(inflow.amountMinor);
   if (fees.length) {

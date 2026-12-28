@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { pairKey } from "./candidates";
+import { MoneyError } from "./money/errors";
 import {
   AUTO_LINK_THRESHOLD,
   classifyTransferKind,
@@ -201,6 +202,17 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
     expect(
       verdict({ ...conversion, b: { ...conversion.b, effectiveDate: "2024-03-07" } }),
     ).toMatchObject({ reason: "window" });
+  });
+
+  test("a seeded floor requires a valid currency exponent", () => {
+    expect(() => transferFloorMinor({ code: "GBP", exponent: -1 })).toThrow(MoneyError);
+  });
+
+  test("amounts in the same currency must use the same exponent", () => {
+    expect(verdict({ a: debit, b: { ...credit, exponent: 3 } })).toMatchObject({
+      status: "refused",
+      reason: "amount",
+    });
   });
 
   test("the floor is absolute, in minor units, with a one-major-unit fallback", () => {
