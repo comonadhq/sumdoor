@@ -28,12 +28,14 @@ async function request(
   const env = config.safeParse(process.env);
   if (!env.success) throw unavailable();
   const headers = new Headers({ apikey: env.data.SUPABASE_SECRET_KEY });
+  if (method === "GET") headers.set("Accept-Encoding", "identity");
   if (range) headers.set("Range", range);
   if (method === "POST") headers.set("Content-Type", "text/csv");
   if (method === "DELETE") headers.set("Content-Type", "application/json");
   try {
     return await fetch(new URL(`/storage/v1/object/vault${path}`, env.data.SUPABASE_URL), {
       method,
+      redirect: "error",
       headers,
       body,
       signal: AbortSignal.timeout(60_000),
