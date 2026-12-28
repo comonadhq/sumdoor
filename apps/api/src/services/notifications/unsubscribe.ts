@@ -17,8 +17,9 @@ const payloadSchema = z.strictObject({
 type Subscription = z.infer<typeof payloadSchema>;
 
 function keys(secret: string) {
-  return secret.split(",").map((part) => {
-    const versioned = /^(\d+):(.+)$/.exec(part);
+  return secret.split(",").map((entry) => {
+    const part = entry.trim();
+    const versioned = /^(-?\d+):(.*)$/.exec(part);
     return { v: Number(versioned?.[1] ?? 1), key: versioned?.[2] ?? part };
   });
 }
@@ -45,13 +46,19 @@ export function verifySubscription(secret: string | undefined, token: string) {
   const [, encoded, mac] = /^([\w-]+)\.([\w-]{43})$/.exec(token) ?? [];
   if (!encoded || !mac) return null;
   const verified = keys(secret).find(
-    ({ key }) =>
-      key.trim() && timingSafeEqual(Buffer.from(mac), Buffer.from(signature(key, encoded))),
+    ({ v, key }) =>
+      v >= 1 &&
+      key.trim() &&
+      timingSafeEqual(Buffer.from(mac), Buffer.from(signature(key, encoded))),
   );
   if (!verified) return null;
-  const result = payloadSchema.safeParse(
-    JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")),
-  );
+  let payload: unknown;
+  try {
+    payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+  const result = payloadSchema.safeParse(payload);
   if (!result.success || result.data.v !== verified.v) return null;
   if (!result.data.types.every(canUnsubscribe)) return null;
   return result.data;

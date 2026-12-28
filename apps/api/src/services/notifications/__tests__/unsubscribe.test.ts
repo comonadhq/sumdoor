@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { createHmac } from "node:crypto";
 
 import { NOTIFICATION_DEFINITIONS, requireDefinition } from "@sumdoor/notifications/registry";
 
@@ -24,6 +25,29 @@ test("[control:B16B-ROTATE] rotation accepts both keys only in the dual verifica
     JSON.stringify({ v: 1, spaceId: crypto.randomUUID(), types }),
   ).toString("base64url");
   expect(verifySubscription(old, token.replace(/^[^.]+/, forged))).toBeNull();
+});
+
+test("rotation tolerates spaces between key versions", () => {
+  const token = signSubscription("1:oldkey", space, types);
+  expect(verifySubscription("2:newkey, 1:oldkey", token)).toEqual({ v: 1, spaceId: space, types });
+});
+
+function signedPayload(payload: string) {
+  const encoded = Buffer.from(payload).toString("base64url");
+  const mac = createHmac("sha256", old).update(encoded).digest("base64url");
+  return `${encoded}.${mac}`;
+}
+
+test.each([0, -1])("version %i cannot sign or verify an email action", (v) => {
+  const secret = `${v}:${old}`;
+  expect(
+    verifySubscription(secret, signedPayload(JSON.stringify({ v, spaceId: space, types }))),
+  ).toBeNull();
+  expect(() => signSubscription(secret, space, types)).toThrow();
+});
+
+test("a signed non-JSON email payload is invalid", () => {
+  expect(verifySubscription(old, signedPayload("not JSON"))).toBeNull();
 });
 
 test("[control:B16B-LOCK] no unsubscribe header or token authority for security or legal notices", () => {
