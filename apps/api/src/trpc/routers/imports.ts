@@ -22,7 +22,17 @@ const uploading = publicProcedure
     try {
       return await next({ ctx: { uploads } });
     } finally {
-      await removeImports(uploads);
+      try {
+        await removeImports(uploads);
+      } catch {
+        console.error(
+          JSON.stringify({
+            level: "error",
+            event: "import_upload_cleanup_failed",
+            count: uploads.length,
+          }),
+        );
+      }
     }
   })
   .concat(spaceProcedure);

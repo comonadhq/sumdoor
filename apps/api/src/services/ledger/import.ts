@@ -243,8 +243,8 @@ export async function create(
     });
     if (!batch) throw forbidden();
     const preview = await previewOf(db, batch, parsed);
-    uploads.push(filePath);
     await uploadImport(filePath, bytes);
+    uploads.push(filePath);
     batches.push({ id, accountId, currency, preview });
     events.push(eventOf("import.created", batch));
   }

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 
 import { createAccount } from "@sumdoor/db/queries/accounts";
+import * as batchQueries from "@sumdoor/db/queries/import-batches";
 import { fingerprint } from "@sumdoor/ledger/fingerprint";
 import { z } from "zod";
 
@@ -354,7 +355,7 @@ test("I12_account_identity_and_currency [control:B11-TARGETS] every refusal prec
   expect(await count()).toEqual(prior);
 });
 
-test("[control:B11-ROLLBACK] a rejected second upload removes both paths and rolls back the batches", async () => {
+test("[control:B11-ROLLBACK] a rejected second upload removes the first object and rolls back the batches", async () => {
   const before = await objects();
   const file = csv("2026-01-10,Roll,1,EUR\n2026-01-10,Roll,1,USD");
   const original = globalThis.fetch;
@@ -826,3 +827,59 @@ test("[control:B11-NUL] a NUL in a header or row refuses the import before any w
     expect(await count()).toEqual(prior);
   }
 });
+
+for (const failure of ["first upload", "second batch"]) {
+  test(`[control:B11-CLEANUP] preserve the ${failure} failure when Storage refuses deletion`, async () => {
+    const file = csv("2026-01-10,Undo,1,EUR\n2026-01-10,Undo,1,USD");
+    const original = globalThis.fetch;
+    const writes: string[] = [];
+    const intercept = async (...[url, init]: Parameters<typeof fetch>) => {
+      if (String(url).includes("/object/vault") && init?.method) {
+        writes.push(init.method);
+        return new Response(null, {
+          status: failure === "first upload" || init.method === "DELETE" ? 503 : 200,
+        });
+      }
+      return original(url, init);
+    };
+    const storage = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(intercept, { preconnect: original.preconnect }),
+    );
+    const errors = spyOn(console, "error").mockImplementation(() => {});
+    const insert = batchQueries.createImportBatch;
+    const query = spyOn(batchQueries, "createImportBatch")
+      .mockImplementationOnce(insert)
+      .mockRejectedValueOnce(new Error("Batch insert failed"));
+    try {
+      const response = await ownerRest("create", {
+        file,
+        mapping,
+        targets: [
+          { currency: "EUR", accountId: eur },
+          { currency: "USD", accountId: usd },
+        ],
+      });
+      if (failure === "first upload") {
+        expect(writes).toEqual(["POST"]);
+        expect(refusalOf(response)).toEqual({
+          code: "SERVICE_UNAVAILABLE",
+          reason: "storage_unavailable",
+        });
+      } else {
+        expect(writes).toEqual(["POST", "DELETE"]);
+        expect(query).toHaveBeenCalledTimes(2);
+        expect(response).toMatchObject({ status: 500, refusal: { code: "INTERNAL" } });
+        expect(errors.mock.calls).toContainEqual([
+          JSON.stringify({ level: "error", event: "import_upload_cleanup_failed", count: 1 }),
+        ]);
+      }
+    } finally {
+      query.mockRestore();
+      errors.mockRestore();
+      storage.mockRestore();
+    }
+    expect(
+      await db`select id from import_batches where space_id=${owner.spaceId} and file_sha256=${fileHash(Buffer.from(file, "base64"))}`,
+    ).toHaveLength(0);
+  });
+}
