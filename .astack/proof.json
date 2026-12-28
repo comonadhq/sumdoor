@@ -24,6 +24,11 @@
       "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
     },
     {
+      "path": "apps/api/src/services/access/read-contracts.test.ts",
+      "obligation": "B16B-SPACE",
+      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+    },
+    {
       "path": "apps/api/src/services/access/read-contracts.ts",
       "obligation": "B16B-POLICY",
       "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]

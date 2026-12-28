@@ -100,6 +100,18 @@ select throws_ok($$update notification_deliveries set finished_at=now() where ac
 select lives_ok($$update notification_deliveries set status='sent', finished_at='2026-05-01 10:00Z'
   where activity_id=(select notice from person where n=1)$$, 'sent accepts finished_at');
 reset role;
+
+create role enqueue_probe nologin;
+grant enqueue_probe to postgres with set true, inherit false;
+grant usage on schema extensions, private to enqueue_probe;
+grant execute on function private.enqueue_deliveries(uuid, uuid, text, text, text, text, timestamptz, text)
+  to enqueue_probe;
+set local role enqueue_probe;
+select set_config('request.jwt.claims', claims, true) from person where n=1;
+select throws_ok($$select private.enqueue_deliveries(space, notice, 'email', null, 'pending', null, now(), 'minimal')
+  from person where n=3$$, '42501', 'Notice is not accessible', 'a new caller role cannot enqueue for another Space');
+reset role;
+
 delete from activities where id=(select notice from person where n=1);
 select results_eq($$select space_id, activity_id, finished_at + interval '90 days' from notification_deliveries
   where space_id=(select space from person where n=1)$$,

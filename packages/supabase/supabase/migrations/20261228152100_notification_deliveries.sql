@@ -69,7 +69,7 @@ declare
   caller name := coalesce(nullif(current_setting('role', true), 'none'), session_user);
   leader uuid;
 begin
-  if (caller = 'authenticated' and not exists (
+  if (caller not in ('sumdoor_service', 'sumdoor_jobs', 'postgres') and not exists (
     select 1 from private.space_ids_for_user() s where s = p_space_id
   )) or not exists (
     select 1 from public.activities a join public.spaces s on (s.id = a.space_id and s.owner_id = a.user_id)
