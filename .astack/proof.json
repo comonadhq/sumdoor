@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "T42 Inbox address reservation (#392)",
-  "base": "ea2d06fd143840f1996a7ce3e14b9281959c7b64",
+  "base": "5e17322f731e943a40b1566cf77aad15e359c1e1",
   "scope": [
     {
       "path": ".astack/proof.json",
