@@ -702,6 +702,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares the instructions and text or the refusal reason. The function defines no custom composition, functor or monad.
 > `packages/import/src/mapping-request.test.ts` supplies the typed witness.
 
+> **Note 2026-12-28, B11/S3, CSV import (#336).**
+> `replayCsv` takes file bytes, the stored format and a chunk size. It yields records in file order.
+> Equality compares each record and its line number. The function defines no custom composition, functor or monad.
+> `apps/api/src/services/ledger/__tests__/import-job.test.ts` compares the chunks with the preview.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
