@@ -430,3 +430,51 @@ test("I3 [control:B14-READ] coverage, held rows, Splits and Space predicates sur
     }
   });
 });
+
+async function pairFixture(db: Db) {
+  const { spaceId } = await mintSpace(db, "EUR");
+  const source = { spaceId, accountId: await mintAccount(db, spaceId, "EUR"), currency: "EUR" };
+  const target = { ...source, accountId: await mintAccount(db, spaceId, "EUR") };
+  const outflowId = await insertInBase(db, source);
+  const inflowId = await insertInBase(db, target, { amountMinor: 1000 });
+  return { spaceId, source, target, outflowId, inflowId };
+}
+
+async function onlyPair(db: Db, spaceId: string) {
+  const pairs = await transferPairs(db, spaceId);
+  const [pair] = pairs;
+  if (!pair || pairs.length !== 1) throw new Error("Expected one Transfer");
+  return pair;
+}
+
+test.each(["reject", "undo unlink"])(
+  "A confirmed pair replaces its previous refusal before %s",
+  async (action) => {
+    await rollback.withRolledBack(async (db) => {
+      const legs = await pairFixture(db);
+      const { spaceId, outflowId, inflowId } = legs;
+      await linkPair(db, spaceId, legs);
+      const first = await onlyPair(db, spaceId);
+      await reject(db, spaceId, { transferId: first.id }, hooks, "first");
+      await linkPair(db, spaceId, legs);
+      const second = await onlyPair(db, spaceId);
+      const refusals = () =>
+        db.select().from(rejectedTransfers).where(eq(rejectedTransfers.spaceId, spaceId));
+      if (action === "reject") {
+        await reject(db, spaceId, { transferId: second.id }, hooks, "second");
+        expect(await refusals()).toMatchObject([{ reason: "second" }]);
+      } else {
+        const change = TRANSFER_UNDO.parse(await unlink(db, spaceId, second.id, hooks));
+        const checked = await checkTransferUndo(db, spaceId, change);
+        if (!checked.ok) throw new Error(checked.refusal.reason);
+        await undoTransfer(db, spaceId, change, hooks, checked.prepared);
+        expect(await onlyPair(db, spaceId)).toMatchObject({
+          outflowTxnId: outflowId,
+          inflowTxnId: inflowId,
+        });
+        expect(await refusals()).toEqual([]);
+      }
+      await db.execute(sql`set constraints all immediate`);
+    });
+  },
+);

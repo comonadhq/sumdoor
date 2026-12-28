@@ -50,6 +50,8 @@ type Base = MoneyCurrency | null;
 const byId = (rows: Leg[]) => new Map(rows.map((row) => [row.id, row]));
 const legWhere = (spaceId: string, id: string) => and(eq(t.spaceId, spaceId), eq(t.id, id));
 const pairWhere = (spaceId: string, id: string) => and(eq(p.spaceId, spaceId), eq(p.id, id));
+const refusalWhere = (spaceId: string, aId: string, bId: string) =>
+  and(eq(refusals.spaceId, spaceId), eq(refusals.aId, aId), eq(refusals.bId, bId));
 const pairIds = (pair: Pair) => [pair.outflowTxnId, pair.inflowTxnId, ...pair.feeTxnIds];
 
 function hasAmount(row: Leg): row is Leg & { amountMinor: number } {
@@ -313,6 +315,7 @@ export async function linkPair(
   const kind = classifyTransferKind(out, incoming);
   if (kind === "standard") throw new Error("Invalid Transfer destination");
   const [aId, bId] = orderedIds(outflowId, inflowId);
+  await db.delete(refusals).where(refusalWhere(spaceId, aId, bId));
   const [proposal] = await db
     .select()
     .from(suggestions)
@@ -867,7 +870,7 @@ export async function checkTransferUndo(db: Db, spaceId: string, { undo }: Trans
     const [refusal] = await db
       .select()
       .from(refusals)
-      .where(and(eq(refusals.spaceId, spaceId), eq(refusals.aId, aId), eq(refusals.bId, bId)))
+      .where(refusalWhere(spaceId, aId, bId))
       .for("update");
     if ((refusal?.id ?? null) !== undo.refusalId) return stale;
   }
