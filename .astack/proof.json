@@ -1,163 +1,217 @@
 {
   "version": 1,
-  "change": "P8 Transfer and duplicate scorer goldens (#170)",
-  "base": "e60858673e1e7dc047b3a33705da0c2c2e6429e2",
+  "change": "B18/S4 Merchant logos respect takedowns, Space ownership and upload bounds (#433)",
+  "base": "e252f8fd487baee372e52b3c9fb79f1bc464ac25",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "P8-PAIR",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+    },
+    {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/logo-upload-hygiene.test.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts",
+      "obligation": "B18-PRIVATE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/env.ts",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/logo-upload.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/logos.ts",
+      "obligation": "B18-PRIVATE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/attachment-file.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
+    },
+    {
+      "path": "apps/api/src/utils/image-file.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
+    },
+    {
+      "path": "apps/dashboard/e2e/design-gallery.spec.ts",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/design-system__dark__1440.png",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/design-system__dark__390.png",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/design-system__light__1440.png",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/design-system__light__390.png",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/logo-fixtures.ts",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
       "path": "bun.lock",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "P8-PAIR",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "docs/product/pending/alex-s0-p8-transfer-dedup-goldens.md",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "docs/product/pending/alex-b18-s4-logos-and-uploads.md",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "formal/b18-s4-logos-and-uploads/LogoPolicy.cfg",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "formal/s0-p8-transfer-dedup-goldens/contract.md",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "formal/b18-s4-logos-and-uploads/LogoPolicy.tla",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "formal/s0-p8-transfer-dedup-goldens/spec-drift.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "formal/b18-s4-logos-and-uploads/contract.md",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "packages/ledger/goldens/transfers/goldens.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "formal/b18-s4-logos-and-uploads/spec-drift.json",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "packages/ledger/goldens/transfers/thresholds.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "packages/i18n/messages/en-GB/ui/c.json",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "packages/i18n/src/namespaces.ts",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "packages/ledger/src/candidates.ts",
-      "obligation": "P8-PAIR",
-      "modelRefs": ["Admissible", "DuplicateScope"]
+      "path": "packages/merchants/src/governance.ts",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["BrowserOnly", "Bounded"]
     },
     {
-      "path": "packages/ledger/src/transfers.test.ts",
-      "obligation": "P8-SPREAD",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost"]
+      "path": "packages/merchants/src/index.ts",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "packages/ledger/src/transfers.ts",
-      "obligation": "P8-UNIQUE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost"]
+      "path": "packages/ui/package.json",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "packages/matching/goldens/dedup/goldens.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "packages/ui/src/components/logo-img.test.tsx",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "packages/matching/goldens/dedup/thresholds.json",
-      "obligation": "P8-GOLDENS",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "packages/ui/src/components/logo-img.tsx",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "packages/matching/package.json",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/src/dedup.test.ts",
-      "obligation": "P8-DEDUP",
-      "modelRefs": ["DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/src/dedup.ts",
-      "obligation": "P8-DEDUP",
-      "modelRefs": ["DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/src/index.ts",
-      "obligation": "P8-DEDUP",
-      "modelRefs": ["DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/src/purity.test.ts",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "packages/matching/tsconfig.json",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "P8-PURE",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "P8-CI",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "P8-CI",
-      "modelRefs": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"]
+      "path": "tooling/licenses.test.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/transfers.ts",
-      "symbol": "scoreTransferCandidates"
+      "path": "apps/api/src/services/enrichment/logos.ts",
+      "symbol": "resolveLogos"
     },
-    "terms": ["Space", "Account", "Transaction", "Transfer", "Duplicate candidate"],
+    "terms": ["Merchant", "Space", "Transaction"],
     "invariants": [
       {
-        "name": "Admissible",
-        "modelRef": "Admissible"
+        "name": "Takedown",
+        "modelRef": "Takedown"
       },
       {
-        "name": "UniqueBest",
-        "modelRef": "UniqueBest"
+        "name": "SpaceOnly",
+        "modelRef": "SpaceOnly"
       },
       {
-        "name": "BoundedCost",
-        "modelRef": "BoundedCost"
+        "name": "Ordered",
+        "modelRef": "Ordered"
       },
       {
-        "name": "DuplicateScope",
-        "modelRef": "DuplicateScope"
+        "name": "BrowserOnly",
+        "modelRef": "BrowserOnly"
+      },
+      {
+        "name": "Bounded",
+        "modelRef": "Bounded"
       }
     ],
     "adrs": [
@@ -167,16 +221,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-p8-transfer-dedup-goldens/spec-drift.json",
-      "criteria": [
-        "P8-PAIR",
-        "P8-UNIQUE",
-        "P8-SPREAD",
-        "P8-DEDUP",
-        "P8-GOLDENS",
-        "P8-PURE",
-        "P8-CI"
-      ]
+      "matrix": "formal/b18-s4-logos-and-uploads/spec-drift.json",
+      "criteria": ["B18-SOURCE", "B18-PRIVATE", "B18-DISPLAY", "B18-UPLOAD"]
     }
   },
   "category": {
@@ -185,148 +231,169 @@
     },
     "objects": [
       {
-        "name": "TransferPair",
+        "name": "SpaceAndMerchant",
         "link": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "TransferPair"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "privateLogoPath"
         }
       },
       {
-        "name": "TransferVerdict",
+        "name": "VaultPath",
         "link": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "TransferVerdict"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "privateLogoPath"
         }
       }
     ],
     "arrows": [
       {
-        "name": "scoreTransferCandidates",
-        "from": "TransferPair",
-        "to": "TransferVerdict",
+        "name": "privateLogoPath",
+        "from": "SpaceAndMerchant",
+        "to": "VaultPath",
         "link": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "scoreTransferCandidates"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "privateLogoPath"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Reversing all pairs and their legs preserves ordered IDs, verdicts, scores, kinds, evidence and spreads.",
+    "equality": "The same Space ID and Merchant ID give the same Vault path.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure scorers define no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/transfers.test.ts"
+    "typedWitness": "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts"
   },
   "abstraction": {
-    "hides": "Canonical pair keys, competing scores on both sides, signed minor units, dated rates and word trigram sets.",
+    "hides": "The resolver checks takedown and Space ownership before it signs distinct paths and selects each logo.",
     "callersKnow": [
-      "Supply every competing pair, the outflow mid rates, real fee rows and remembered keys.",
-      "Duplicate results are for review. No scorer writes a Transaction."
+      "Each row carries its own Plaid source and approved Merchant.",
+      "The caller supplies the current Space ID and Storage client.",
+      "The browser alone constructs the hotlink. An image error shows initials."
     ],
-    "deletionTest": "Without the scorer, each caller would have to break ties and check the date and amount windows again.",
+    "deletionTest": "Each caller would repeat the path check and could sign a private path before checking takedown.",
     "alternatives": [
       {
-        "name": "Greedy matching",
-        "rejectedBecause": "A later candidate can tie an earlier match on either side."
+        "name": "Sign every private path first",
+        "rejectedBecause": "Storage would issue a URL during a takedown."
       },
       {
-        "name": "Use each leg snapshot",
-        "rejectedBecause": "Different rate dates distort the spread."
+        "name": "Probe the hotlink on Fly",
+        "rejectedBecause": "The server would disclose the Merchant domain to a third party."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "scoreTransferCandidates"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "resolveLogos"
         },
-        "modelAction": "Rank"
+        "modelAction": "Sign"
       },
       {
         "concrete": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "deriveFxSpreadMinor"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "resolveLogos"
+        },
+        "modelAction": "Resolve"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/components/logo-img.tsx",
+          "symbol": "LogoImg"
+        },
+        "modelAction": "Render"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/components/logo-img.tsx",
+          "symbol": "ImageSource"
+        },
+        "modelAction": "Fail"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/enrichment/logo-upload.ts",
+          "symbol": "inspectLogo"
+        },
+        "modelAction": "Check"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/enrichment/logo-upload.ts",
+          "symbol": "processLogoUpload"
         },
         "modelAction": "Convert"
-      },
-      {
-        "concrete": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "scoreDuplicateCandidate"
-        },
-        "modelAction": "Review"
       }
     ],
     "omitted": [
-      "The tests supply concrete calendar days, decimal rates, bank signals, fee IDs and trigram inputs."
+      "The tests check batching, byte formats, orientation and the dimensions of the output.",
+      "The browser tests cover the URL and image load errors."
     ]
   },
   "model": {
-    "module": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla",
-    "config": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.cfg",
+    "module": "formal/b18-s4-logos-and-uploads/LogoPolicy.tla",
+    "config": "formal/b18-s4-logos-and-uploads/LogoPolicy.cfg",
     "dependencies": [],
     "bounds": [
-      "Three pairs, two competing sides, core scores of 0, 80, 89, 90 and 100, all sets of name hints and refusals.",
-      "Two converted debits, seven credits, two fees, missing rates and originals.",
-      "Five duplicate flags, days 0, 3 and 4, similarities 59, 60 and 100."
+      "One row, three path cases, five switches, four upload checks and at most one failed image."
     ],
     "fairness": [],
-    "invariants": ["Admissible", "UniqueBest", "BoundedCost", "DuplicateScope"],
+    "invariants": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-p8-transfer-dedup-goldens/TransferDedup.tla",
-    "action": "Rank",
-    "original": "      linked == {p \\in allowed : scores[p] >= 90 /\\ best(p)}",
-    "replacement": "      linked == {p \\in allowed : scores[p] >= 90}",
-    "defect": "Removing the unique best test lets competing pairs share a leg.",
+    "file": "formal/b18-s4-logos-and-uploads/LogoPolicy.tla",
+    "action": "Sign",
+    "original": "  /\\ requested' = (~down /\\ path = \"own\")",
+    "replacement": "  /\\ requested' = (path = \"own\")",
+    "defect": "Storage signs the private path during a takedown.",
     "expect": {
       "kind": "invariant",
-      "name": "UniqueBest"
+      "name": "Takedown"
     }
   },
   "limits": [
-    "Zero represents an ineligible pair. The model starts with converted amounts and scores before the name bonus.",
-    "Bun tests cover monetary rounding, eligibility, date arithmetic, corpus labels and input order. The model cannot establish precision on unseen data."
+    "The model represents an eligible Plaid URL and a valid domain and client ID with separate switches.",
+    "The model checks admission to decode. Tests check the codecs and metadata removal."
   ]
 }
