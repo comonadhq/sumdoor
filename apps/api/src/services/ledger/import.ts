@@ -1,5 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
-
 import { getAccountById } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
@@ -45,7 +43,7 @@ import {
   type PREVIEW,
   type PROPOSE,
 } from "./import-contract";
-import { proposeMapping as propose } from "./import-mapping";
+import { matchesPreset, proposeMapping as propose } from "./import-mapping";
 import { downloadImport, importPath, uploadImport } from "./import-storage";
 
 const storedMapping = batchMapping.extend({ signage_pending: z.literal(true).optional() });
@@ -107,10 +105,10 @@ function columnsOf({
 function checkedFile(file: CsvFile, currencies: Currencies, input: Mapping) {
   const columns = columnsOf(input);
   const options = { currencies, loadDate: today("Etc/UTC") };
-  if (file.preset) {
-    const preset = parseImport(file, options);
-    if (preset.kind !== "refused" && isDeepStrictEqual(columnsOf(preset.mapping), columns))
-      return { file, options, parsed: preset };
+  if (file.preset && matchesPreset(file.preset, columns)) {
+    const parsed = parseImport(file, options);
+    if (parsed.kind === "refused") throw bad(parsed.reason);
+    return { file, options, parsed };
   }
   if (columns.currency_code && !currencies.has(columns.currency_code))
     throw bad("currency_unknown");

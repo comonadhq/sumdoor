@@ -43,7 +43,10 @@ test("[control:B11-ROUTE] duplicates stop both paths, unique headers use the pre
     mapping: { ...columns, preset: "sample" },
     currencies: ["EUR"],
   });
-  const given = await proposeMapping(data, { ...deps, mapping: columns });
+  const given = await proposeMapping(data, {
+    ...deps,
+    mapping: { ...columns, date_format: "mdy" },
+  });
   expect(given).toMatchObject({ kind: "ready", source: "caller", mapping: columns });
   expect(given).not.toHaveProperty("mapping.preset");
   expect(
@@ -79,7 +82,7 @@ test("without a production key only a model request is unavailable", async () =>
   expect(await proposeMapping(data, deps)).toMatchObject({ kind: "ready", source: "sample" });
   expect(await proposeMapping(data, { ...deps, mapping: columns })).toMatchObject({
     kind: "ready",
-    source: "caller",
+    source: "sample",
   });
 });
 
@@ -139,6 +142,35 @@ test("[control:B11-REFUSE] invalid model answers leave the file for manual mappi
       mapping: null,
       source: null,
       currencies: null,
+    });
+  }
+});
+
+test("only the matching preset may supply a fee and completed states", async () => {
+  const header = [...preset.mapping.header, "Fee", "State"];
+  const restricted = { ...columns, fee: "Fee", state: "State", state_completed: ["Done"] };
+  const sample = encode(header.join(",") + "\n2026-01-02,Tea,-1.70,EUR,0,Done");
+  const presets = [{ ...preset, mapping: { ...restricted, header } }];
+  for (const mapping of [
+    restricted,
+    { ...restricted, date_format: "ymd", decimal_separator: "point" },
+  ]) {
+    expect(await proposeMapping(sample, { currencies, presets, mapping })).toMatchObject({
+      kind: "ready",
+      source: "sample",
+      mapping: { ...restricted, preset: "sample" },
+    });
+  }
+  for (const extra of [
+    { state_completed: ["Other"] },
+    { unexpected: "State" },
+    { decimal_separator: "comma" },
+  ]) {
+    expect(
+      await proposeMapping(sample, { currencies, presets, mapping: { ...restricted, ...extra } }),
+    ).toEqual({
+      kind: "refused",
+      reason: "invalid_mapping",
     });
   }
 });

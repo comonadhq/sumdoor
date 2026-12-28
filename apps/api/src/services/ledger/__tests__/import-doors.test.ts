@@ -23,7 +23,7 @@ import { importsRouter, readInline } from "../../../trpc/routers/imports";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { proposeMapping } from "../import";
-import { CREATED, FILE_BYTES, fileHash, PREVIEW, RANGE_OUTPUT } from "../import-contract";
+import { CREATED, FILE_BYTES, fileHash, PREVIEW, PROPOSAL, RANGE_OUTPUT } from "../import-contract";
 import { importPath, removeImports } from "../import-storage";
 import { run } from "../jobs/import-csv";
 import { openRecomputeStores } from "./recompute-commits";
@@ -752,3 +752,58 @@ for (const choice of ["infer", "create", "preview and confirm", "add balance"]) 
     expect(spend?.amount).toBe(amount);
   });
 }
+
+for (const preset of ["revolut", "wise", "monzo"]) {
+  test(`[control:B11-ROUNDTRIP] ${preset} accepts its proposal and columns without date and decimal choices`, async () => {
+    const text = await Bun.file(
+      join(import.meta.dir, `../../../../../../packages/import/goldens/${preset}.csv`),
+    ).text();
+    const file = fileOf(text.split(/\r?\n/).slice(0, 2).join("\n"));
+    const proposed = PROPOSAL.parse(dataOf(await ownerRest("proposeMapping", { file })));
+    if (proposed.state !== "ready" || !proposed.data.mapping) throw Error("Missing proposal");
+    const { date_format: _date, decimal_separator: _decimal, ...columns } = proposed.data.mapping;
+    const accountId = await mintAccount(stores.owner, owner.spaceId, "GBP");
+    const [batch] = CREATED.parse(
+      dataOf(
+        await ownerRest("create", {
+          file,
+          mapping: columns,
+          targets: [{ currency: "GBP", accountId }],
+        }),
+      ),
+    ).batches;
+    if (!batch) throw Error("Missing batch");
+    for (const candidate of [proposed.data.mapping, columns]) {
+      expect(dataOf(await ownerRest("proposeMapping", { file, mapping: candidate }))).toEqual(
+        proposed,
+      );
+    }
+    const expected = { mapping: proposed.data.mapping, source: preset, signageNeedsChoice: false };
+    expect(batch.preview.data).toMatchObject(expected);
+    const input = { id: batch.id, mapping: columns };
+    expect(PREVIEW.parse(dataOf(await call("trpc", "preview", input))).data).toMatchObject(
+      expected,
+    );
+    dataOf(await ownerRest("confirm", input));
+    const [stored] =
+      await db`select status, mapping->>'preset' as preset from import_batches where id=${batch.id}`;
+    expect(stored).toMatchObject({ status: "completed", preset });
+  });
+}
+
+test("manual mappings cannot add preset fields or unknown keys", async () => {
+  const file = fileOf("Day,Memo,Amount,Unit,Fee,State\n2026-01-02,Tea,-1,EUR,0,Done");
+  for (const extra of [
+    { fee: "Fee" },
+    { state: "State", state_completed: ["Done"] },
+    { unexpected: "Fee" },
+  ]) {
+    for (const verb of ["proposeMapping", "create"]) {
+      const input = {
+        ...(verb === "create" ? one(file) : { file }),
+        mapping: { ...mapping, ...extra },
+      };
+      expect(refusalOf(await ownerRest(verb, input))).toMatchObject({ code: "BAD_REQUEST" });
+    }
+  }
+});
