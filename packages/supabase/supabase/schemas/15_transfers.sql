@@ -42,6 +42,7 @@ create table public.transfers (
       and not fee_txn_ids && array[outflow_txn_id, inflow_txn_id]
     )
   ),
+  constraint transfers_spread_currency_known_check check (fx_spread_currency <> 'XXX'),
   constraint transfers_spread_check check ((fx_spread_minor is null) = (fx_spread_currency is null))
 );
 

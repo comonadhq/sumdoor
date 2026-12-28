@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 grant usage on schema extensions to sumdoor_api;
 
-select plan(98);
+select plan(99);
 
 create function pg_temp.tx(n integer) returns uuid language sql immutable as $$
   select ('00000000-0000-4000-8141-' || lpad(n::text, 12, '0'))::uuid
@@ -173,7 +173,8 @@ select throws_ok(format('update public.transfers set %s where outflow_txn_id = p
 from (values
   ('inflow_txn_id = outflow_txn_id'), ('inflow_txn_id = pg_temp.tx(6)'),
   ($$kind = 'cc_payment'$$), ($$fx_rate_date = date '2025-11-01'$$),
-  ('fx_spread_minor = 100'), ($$fx_spread_currency = 'GBP'$$)
+  ('fx_spread_minor = 100'), ($$fx_spread_currency = 'GBP'$$),
+  ($$fx_spread_minor = 100, fx_spread_currency = 'XXX'$$)
 ) invalid(change);
 
 select throws_ok(format('update public.transactions set %s where id = pg_temp.tx(%s)', change, n),
