@@ -19,6 +19,18 @@ export const ADD_DATA_OPTIONS: readonly AddDataOption[] = [
     render: () => createElement(AddByHandOption),
   },
   /* lane: B */
+  {
+    id: "import_csv",
+    block: "B11",
+    title: "imports.title",
+    render: (() => {
+      let option: ReactNode;
+      return () =>
+        (option ??= import("../import/import-option").then(({ ImportOption }) =>
+          createElement(ImportOption),
+        ));
+    })(),
+  },
   /* lane: C */
   {
     id: "csv_availability",
