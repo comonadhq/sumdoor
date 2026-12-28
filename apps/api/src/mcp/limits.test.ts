@@ -483,6 +483,57 @@ test("multiple batches keep their metadata and trim both preview lists without c
   expect(rows).toHaveLength(400);
 });
 
+test("a standalone import preview keeps metadata and prefixes of both oversized lists", () => {
+  const rows = Array.from({ length: 1000 }, (_, i) => ({
+    line: i + 2,
+    description: `Purchase ${i}`,
+    amountMinor: -250,
+  }));
+  const invalid = rows.map(({ line }) => ({ line: line + rows.length, reason: "date_unreadable" }));
+  const summary = {
+    status: "completed",
+    row_count: rows.length,
+    invalid_row_count: invalid.length,
+    mapping: { date: "Day", description: "Memo", amount: "Amount" },
+    source: "caller",
+    signage: "outflow_positive",
+    choices: [],
+    signageNeedsChoice: false,
+    duplicateCount: 3,
+    omitted: [{ reason: "currency_unknown", count: 2 }],
+  };
+  const meta = { requestId: "preview" };
+  const result = truncateListResponse({
+    state: "ready",
+    data: { ...summary, rows, invalid },
+    meta,
+  });
+  expect(JSON.stringify(result).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+  expect(result).toMatchObject({
+    state: "ready",
+    data: summary,
+    meta: { ...meta, truncated: true },
+  });
+  const { data } = z
+    .object({ data: z.object({ rows: z.array(z.unknown()), invalid: z.array(z.unknown()) }) })
+    .parse(result);
+  for (const key of ["rows", "invalid"] as const) {
+    const kept = data[key];
+    const original = key === "rows" ? rows : invalid;
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThan(original.length);
+    expect(kept).toEqual(original.slice(0, kept.length));
+  }
+  expect(result).toMatchObject({ meta: { returnedItems: data.rows.length + data.invalid.length } });
+});
+
+test("a standalone import preview falls back when its mapping alone exceeds the response limit", () => {
+  const mapping = { date: "X".repeat(MAX_LIST_RESPONSE_CHARS) };
+  const result = truncateListResponse({ state: "ready", data: { mapping, rows: [], invalid: [] } });
+  expect(result).toMatchObject({ items: [], meta: { truncated: true, returnedItems: 0 } });
+  expect(JSON.stringify(result).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+});
+
 test("batch identities survive even when the mapping alone exceeds the response limit", () => {
   const identity = { id: "a", accountId: "b", currency: "EUR" };
   const preview = {

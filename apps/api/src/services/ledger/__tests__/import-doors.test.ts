@@ -712,6 +712,35 @@ test("[control:B11-PREVIEW] MCP keeps the batch id when the preview exceeds the 
   expect(await db`select id from transactions where import_batch_id=${id}`).toHaveLength(250);
 }, 30000);
 
+test("MCP keeps a standalone import preview with two oversized lists", async () => {
+  const valid = Array.from({ length: 250 }, (_, i) => `2026-02-03,Purchase ${i},-1,EUR`);
+  const invalid = Array.from({ length: 1000 }, () => "broken,Ticket,-1,EUR");
+  const { id, preview } = await create(csv([...valid, ...invalid].join("\n")));
+  for (const list of [preview.data.rows, preview.data.invalid]) {
+    expect(JSON.stringify(list).length).toBeGreaterThan(MAX_LIST_RESPONSE_CHARS);
+  }
+  for (const status of ["pending", "completed"]) {
+    if (status === "completed") dataOf(await call("mcp", "confirm", { id, signage: sign }));
+    const result = dataOf(await call("mcp", "preview", { id }));
+    expect(JSON.stringify(result).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+    expect(result).toMatchObject({
+      state: "ready",
+      meta: { truncated: true },
+      data: {
+        status,
+        row_count: status === "pending" ? 0 : valid.length,
+        invalid_row_count: status === "pending" ? 0 : invalid.length,
+        mapping: preview.data.mapping,
+      },
+    });
+    const { data } = PREVIEW.parse(result);
+    expect(data.rows[0]).toEqual(preview.data.rows[0]);
+    expect(data.invalid[0]).toEqual(preview.data.invalid[0]);
+    expect(data.rows.length).toBeLessThan(valid.length);
+    expect(data.invalid.length).toBeLessThan(invalid.length);
+  }
+}, 30000);
+
 function ownerRest(verb: string, input: Record<string, unknown>) {
   return call("rest", verb, input, owner.jwt);
 }
