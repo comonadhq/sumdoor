@@ -1,6 +1,8 @@
 export { readCsv, type CsvFile, type CsvRecord } from "./csv";
 export {
   batchMappingSchema,
+  callerMappingSchema,
+  mappingAnswerSchema,
   presetMappingSchema,
   transactionPresetSchema,
   delimiter,
@@ -17,3 +19,4 @@ export {
   type TransactionPreset,
 } from "./mapping";
 export { parseImport, INVALID_ROW_CODES, CURRENCY_REASONS, type ImportRow } from "./parser";
+export { mappingRequest } from "./mapping-request";

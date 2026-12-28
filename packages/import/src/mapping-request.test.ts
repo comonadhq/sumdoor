@@ -1,0 +1,72 @@
+import { expect, test } from "bun:test";
+
+import { callerMappingSchema, mappingAnswerSchema, mappingRequest } from "./index";
+
+const currencies = new Map([["EUR", 2]]);
+const header = ["Booked", "Memo", "Total", "Unit", "Out", "In", "Account-holder", "Cardholder"];
+const answer = { date: "Booked", description: "Memo", amount: "Total", currency: "Unit" };
+
+test("[control:B11-MASK] only the header and two masked rows cross the provider boundary", () => {
+  const long = "🌳".repeat(80);
+  const result = mappingRequest({
+    header: ["Field 42", "To header+2@example.test", long + "secret"],
+    records: [
+      { line: 10, cells: ["1234567890123456", "sample@example.test", "-١٢.３𝟜"] },
+      { line: 11, cells: ["Shop 12", "x".repeat(70) + " name@example.test", long + "extra"] },
+      { line: 12, cells: ["never send"] },
+    ],
+  });
+  if (result.kind !== "request") throw Error(result.reason);
+  expect(result.request.parts).toEqual([
+    {
+      type: "text",
+      text: JSON.stringify({
+        header: ["Field 42", "To [email]", long],
+        samples: [
+          ["0".repeat(16), "[email]", "-00.00"],
+          ["Shop 00", "x".repeat(70) + " [email]", long],
+        ],
+      }),
+    },
+  ]);
+  expect(JSON.stringify(result.request)).not.toMatch(/@|1234567890123456|secret|extra|never send/);
+});
+
+test("a repeated header stops the builder even if the caller bypassed CSV decoding", () => {
+  expect(mappingRequest({ header: ["Total", " \ufeffTotal "], records: [] })).toEqual({
+    kind: "refused",
+    reason: "duplicate_headers",
+  });
+});
+
+test("[control:B11-ANSWER] model and caller must use exact, compatible columns and known codes", () => {
+  for (const schema of [
+    mappingAnswerSchema(header, currencies),
+    callerMappingSchema(header, currencies),
+  ]) {
+    for (const invalid of [
+      { date: "booked" },
+      { description: " Memo " },
+      { amount: "Invented" },
+      { counterparty: "Memo" },
+      { counterparty: "Account-holder" },
+      { counterparty: "Cardholder" },
+      { amount_out: "Out", amount_in: "In" },
+      { amount: undefined, amount_in: "In" },
+      { currency_code: "EUR" },
+      { currency: undefined },
+      { currency: undefined, currency_code: "ZZZ" },
+      { original_amount: "Total" },
+      { header },
+      { fee: "Out" },
+      { state: "Unit", state_completed: ["ok"] },
+      { preset: "forged" },
+    ]) {
+      expect(schema.safeParse({ ...answer, ...invalid }).success).toBe(false);
+    }
+    expect(schema.parse(answer)).toEqual(answer);
+  }
+  const chosen = { ...answer, decimal_separator: "comma", date_format: "mdy" };
+  expect(callerMappingSchema(header, currencies).parse(chosen)).toEqual(chosen);
+  expect(mappingAnswerSchema(header, currencies).safeParse(chosen).success).toBe(false);
+});

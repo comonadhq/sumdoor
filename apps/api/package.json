@@ -41,6 +41,7 @@
     "@sumdoor/import": "workspace:*",
     "@sumdoor/jobs": "workspace:*",
     "@sumdoor/ledger": "workspace:*",
+    "@sumdoor/llm": "workspace:*",
     "@sumdoor/mcp": "workspace:*",
     "@sumdoor/permissions": "workspace:*",
     "@sumdoor/supabase": "workspace:*",
