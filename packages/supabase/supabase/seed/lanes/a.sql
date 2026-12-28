@@ -458,3 +458,58 @@ begin
   on conflict do nothing;
 end
 $ledger$;
+
+-- Context: Ledger · Block: B14/S1 · Band: 10–17
+do $transfer_candidates$
+declare
+  owner_space uuid;
+  other_space uuid;
+  fixture_date date := date '2026-10-31';
+begin
+  select id into strict owner_space from public.spaces where owner_id = '00000000-0000-4000-8000-000000000001';
+  select id into strict other_space from public.spaces where owner_id = '00000000-0000-4000-8000-000000000002';
+
+  insert into public.accounts (id, space_id, name, kind, classification, currency, current_minor, manual, history_complete_from)
+  select ('00000000-0000-4000-8140-' || lpad(a.n::text, 12, '0'))::uuid,
+         a.space_id, a.name, 'checking', 'asset', a.currency, a.balance, true, fixture_date
+  from (values
+    (1, owner_space, 'Transfer source', 'GBP', 6586),
+    (2, owner_space, 'Transfer destination', 'GBP', 5000),
+    (3, owner_space, 'Transfer EUR', 'EUR', 10000),
+    (4, owner_space, 'Transfer USD', 'USD', 11172),
+    (101, other_space, 'Transfer source', 'EUR', 4900),
+    (102, other_space, 'Transfer destination', 'EUR', 5000)
+  ) a(n, space_id, name, currency, balance)
+  on conflict do nothing;
+
+  insert into public.transactions (
+    id, space_id, account_id, booked_date, amount_minor, currency, status, manual,
+    provider_txn_id, provider_mode, method, flow_type, base_amount_minor, base_currency, fx_rate, fx_rate_date
+  )
+  select ('00000000-0000-4000-8141-' || lpad(t.n::text, 12, '0'))::uuid,
+         a.space_id, a.id, fixture_date, t.amount, a.currency, t.status, t.fee_id is null,
+         t.fee_id, case when t.fee_id is not null then 'fee' end,
+         case when t.fee_id is not null then 'fee' else 'transfer' end,
+         case when t.fee_id is not null then 'fees_interest' else 'uncategorised' end,
+         t.base_amount, t.base_currency, t.rate, fixture_date
+  from (values
+    (1, 1, -5000, 'posted', null, -5000, 'GBP', 1),
+    (2, 2, 5000, 'posted', null, 5000, 'GBP', 1),
+    (3, 1, -38, 'posted', 'fixture-fee-3', -38, 'GBP', 1),
+    (4, 1, -8376, 'posted', null, -8376, 'GBP', 1),
+    (5, 3, 10000, 'posted', null, 8338, 'GBP', 0.8338000000),
+    (6, 4, 11172, 'needs_review', null, 8338, 'GBP', 0.7463301110),
+    (101, 101, -5000, 'posted', null, -5000, 'EUR', 1),
+    (102, 102, 5000, 'posted', null, 5000, 'EUR', 1),
+    (103, 101, -100, 'posted', 'fixture-fee-103', -100, 'EUR', 1)
+  ) t(n, account_no, amount, status, fee_id, base_amount, base_currency, rate)
+  join public.accounts a on a.id = ('00000000-0000-4000-8140-' || lpad(t.account_no::text, 12, '0'))::uuid
+  on conflict do nothing;
+
+  insert into public.account_balances_daily (space_id, account_id, date, balance_minor, currency, source)
+  select space_id, id, fixture_date, current_minor, currency, 'reverse_derived'
+  from public.accounts
+  where space_id in (owner_space, other_space) and id::text like '00000000-0000-4000-8140-%'
+  on conflict do nothing;
+end
+$transfer_candidates$;
