@@ -46,6 +46,9 @@ select throws_ok($$insert into notification_deliveries default values$$, '42501'
 select throws_ok($$select private.user_email(space) from person where n=1$$, '42501', null, 'address is service only');
 select throws_ok($$select private.enqueue_deliveries(space, notice, 'email', null, 'pending', null, now(), 'minimal')
   from person where n=2$$, '42501', null, '[control:B16B-SPACE] foreign Space refused under User claims');
+select throws_ok($$select private.enqueue_deliveries(space, notice, 'email', null,
+  p_status => null, p_reason => null, p_scheduled_for => now(), p_detail => 'minimal')
+  from person where n=1$$, '23514', 'Expected an open delivery', 'enqueue rejects a null status');
 select lives_ok($$select private.enqueue_deliveries(space, notice, 'email', 'same', 'pending', null, now(), 'minimal')
   from person where n=1$$, 'owner can enqueue');
 select set_config('request.jwt.claims', claims, true) from person where n=2;
