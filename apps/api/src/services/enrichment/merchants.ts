@@ -168,7 +168,9 @@ export async function assignMerchant(
                   countrySource: "merchant",
                   countryConfidence: explicit ? USER_CONFIDENCE : NORMALIZED_CONFIDENCE,
                 }
-              : {}),
+              : expected.countrySource === "merchant"
+                ? { countryCode: null, countrySource: null, countryConfidence: null }
+                : {}),
           },
         };
       }),

@@ -37,6 +37,9 @@ const admin = openDatabase(loginAs("postgres", "postgres"));
 const merchantId = crypto.randomUUID();
 const secondMerchantId = crypto.randomUUID();
 const pendingId = crypto.randomUUID();
+const singleCountry = crypto.randomUUID();
+const multipleCountries = crypto.randomUUID();
+const noCountries = crypto.randomUUID();
 const accountId = crypto.randomUUID();
 const home = { homeCountry: "IE", baseCurrency: "EUR" };
 let correctionKey: string;
@@ -80,6 +83,27 @@ beforeAll(async () => {
       status: "approved",
     },
     {
+      id: singleCountry,
+      slug: singleCountry,
+      canonicalName: "Station North",
+      countryCodes: ["GB"],
+      status: "approved",
+    },
+    {
+      id: multipleCountries,
+      slug: multipleCountries,
+      canonicalName: "Station West",
+      countryCodes: ["GB", "US"],
+      status: "approved",
+    },
+    {
+      id: noCountries,
+      slug: noCountries,
+      canonicalName: "Station East",
+      countryCodes: [],
+      status: "approved",
+    },
+    {
       id: pendingId,
       slug: pendingId,
       canonicalName: "Cedar Orchard Pending",
@@ -101,7 +125,16 @@ afterAll(async () => {
   await other?.user.drop();
   await admin
     .delete(merchants)
-    .where(inArray(merchants.id, [merchantId, secondMerchantId, pendingId]));
+    .where(
+      inArray(merchants.id, [
+        merchantId,
+        secondMerchantId,
+        pendingId,
+        singleCountry,
+        multipleCountries,
+        noCountries,
+      ]),
+    );
   await doors?.close();
   await api.$client.end();
   await admin.$client.end();
@@ -661,10 +694,15 @@ const aliasesFor = (pattern: string) =>
     .select()
     .from(merchantAliases)
     .where(and(eq(merchantAliases.spaceId, owner.spaceId), eq(merchantAliases.pattern, pattern)));
-async function assign(transactionId: string, merchantId: string, applyToSimilar = false) {
+async function assign(
+  transactionId: string,
+  merchantId: string,
+  applyToSimilar = false,
+  door: DoorName = "rest",
+) {
   const requestId = crypto.randomUUID();
   const result = dataOf(
-    await doors.call("rest", {
+    await doors.call(door, {
       bearer: correctionKey,
       procedure: "merchants.assign",
       requestId,
@@ -687,8 +725,8 @@ async function assignmentEvent(requestId: string) {
   if (!event) throw new Error("No assignment Activity");
   return event;
 }
-const undo = (id: string) =>
-  doors.confirmed("rest", {
+const undo = (id: string, door: DoorName = "rest") =>
+  doors.confirmed(door, {
     bearer: correctionKey,
     procedure: "activities.undo",
     input: { id },
@@ -960,4 +998,65 @@ test("[control:B18-ALIAS-ORDER] delayed Activity insertion preserves assignment 
   expect(await aliasesFor(pattern)).toMatchObject([{ merchantId }]);
   dataOf(await undo(first.id));
   expect(await aliasesFor(pattern)).toEqual([]);
+});
+
+async function countryOf(id: string) {
+  const [row] = await admin
+    .select({
+      countryCode: transactions.countryCode,
+      countrySource: transactions.countrySource,
+      countryConfidence: transactions.countryConfidence,
+    })
+    .from(transactions)
+    .where(eq(transactions.id, id));
+  if (!row) throw new Error("Missing Transaction");
+  return row;
+}
+
+for (const [target, name] of [
+  [multipleCountries, "multiple countries"],
+  [noCountries, "no countries"],
+] as const) {
+  test(
+    "[control:B18-ASSIGN-COUNTRY] Undo restores country evidence after a correction to " + name,
+    async () => {
+      const id = await payment("Cafe with " + name);
+      await assign(id, singleCountry, false, "trpc");
+      const before = await countryOf(id);
+      expect(before).toEqual({
+        countryCode: "GB",
+        countrySource: "merchant",
+        countryConfidence: 100,
+      });
+      const correction = await assign(id, target, false, "trpc");
+      expect(await countryOf(id)).toEqual({
+        countryCode: null,
+        countrySource: null,
+        countryConfidence: null,
+      });
+      dataOf(await undo(correction.event.id, "trpc"));
+      expect(await countryOf(id)).toEqual(before);
+    },
+  );
+}
+
+test("a correction preserves provider evidence and each country lock", async () => {
+  for (const lock of [null, "country_code", "country_source", "country_confidence"]) {
+    const id = await payment("Country evidence " + lock, lock ? [lock] : []);
+    const countrySource = lock ? "merchant" : "provider_location";
+    const evidence = { countryCode: "GB", countrySource, countryConfidence: 89 } as const;
+    await admin
+      .update(transactions)
+      .set({
+        merchantId: singleCountry,
+        merchantSource: "normalized",
+        merchantConfidence: 90,
+        ...evidence,
+      })
+      .where(eq(transactions.id, id));
+    const correction = await assign(id, noCountries, false, "trpc");
+    expect(await countryOf(id)).toEqual(evidence);
+    dataOf(await undo(correction.event.id, "trpc"));
+    expect(await countryOf(id)).toEqual(evidence);
+  }
 });
