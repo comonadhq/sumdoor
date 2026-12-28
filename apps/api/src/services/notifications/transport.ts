@@ -136,7 +136,8 @@ export async function transmit(env: EmailConfig, input: Envelope): Promise<Outco
   if (!mail) return refused;
   if (stale(input.firstAttemptAt, Date.now())) return { status: "failed", reason: "stale" };
   try {
-    if (env.RESEND_API_KEY?.trim()) return await resend(env.RESEND_API_KEY, input.deliveryId, mail);
+    const resendKey = env.RESEND_API_KEY?.trim();
+    if (resendKey) return await resend(resendKey, input.deliveryId, mail);
     if (env.SMTP_URL) return await mailpit(env.SMTP_URL, input.deliveryId, mail);
     return refused;
   } catch {

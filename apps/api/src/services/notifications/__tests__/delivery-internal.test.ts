@@ -201,6 +201,29 @@ test("[control:B16B-CLAIM] routed and inline both commit before transport, then 
   }
 });
 
+test("Resend gets a trimmed bearer key", async () => {
+  const network = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ id: "accepted" }));
+  try {
+    const result = await transport.transmit(
+      { ...env, RESEND_API_KEY: "  re_test_123  " },
+      {
+        deliveryId: crypto.randomUUID(),
+        spaceId,
+        to: "notice@example.test",
+        notices: [{ type: "api_key_created" }],
+        detail: "minimal",
+        firstAttemptAt: new Date().toISOString(),
+      },
+    );
+    expect(result.status).toBe("sent");
+    expect(network.mock.calls[0]?.[1]?.headers).toMatchObject({
+      Authorization: "Bearer re_test_123",
+    });
+  } finally {
+    network.mockRestore();
+  }
+});
+
 test("a retryable email failure returns 503 without an unhandled error", async () => {
   const id = await enqueue();
   const request = routed();
