@@ -15,7 +15,8 @@ import { type ResultSourceProps, searchResultValue } from "../search/registry";
 export default function GlobalResults({ query, onClose, onLoadingChange }: ResultSourceProps) {
   const trpc = useTRPC();
   const t = useTranslations();
-  const locale = useLocale();
+  const copyLocale = useLocale();
+  const formattingLocale = useQuery(trpc.profile.get.queryOptions()).data?.locale ?? copyLocale;
   const [, setSheet] = useQueryStates(TRANSACTION_SHEET_PARAMS);
   const text = query.trim();
   const { data, isLoading, isError } = useQuery(
@@ -55,7 +56,7 @@ export default function GlobalResults({ query, onClose, onLoadingChange }: Resul
         <CommandGroup heading={t("shell.nav.transactions")}>
           {transactions.map(({ id, displayName, rawDescription, effectiveDate }) => {
             const name = displayName ?? rawDescription ?? t("ledger.transactions.unnamed");
-            const date = calendarDate(effectiveDate, locale);
+            const date = calendarDate(effectiveDate, formattingLocale);
             return (
               <CommandItem
                 key={id}

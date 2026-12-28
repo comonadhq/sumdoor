@@ -94,7 +94,9 @@ test.describe("global search", { tag: "@lane:a" }, () => {
         await expect(travel).toHaveCount(0);
         await expect(wallet).toHaveCount(0);
         await search("buchhandlung");
-        await expect(options.filter({ hasText: "BUCHHANDLUNG AM MARKT" })).toHaveCount(1);
+        const purchase = options.filter({ hasText: "BUCHHANDLUNG AM MARKT" });
+        await expect(purchase).toHaveCount(1);
+        await expect(purchase.locator("time")).toHaveText("14.10.2026");
         await capture(page, "search_results--as-other");
       }
       expect(errors).toEqual([]);
