@@ -56,7 +56,7 @@ import { MoneyError } from "@sumdoor/ledger/money";
 import type { Read } from "@sumdoor/permissions/read";
 import { z } from "zod";
 
-import { databaseRefusalOf } from "../../api/errors";
+import { databaseRefusalOf } from "../../api/sqlstate";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds, type ResolvedCategory } from "../enrichment/read-contracts";
 import { LEDGER_DATE, LEDGER_NAME, MONEY, type Refused, refused, UNDO_STALE } from "./accounts";
