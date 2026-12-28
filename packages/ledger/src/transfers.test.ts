@@ -16,6 +16,7 @@ import {
   scoreTransfers,
   TRANSFER_FLOORS_MINOR,
   TRANSFER_WINDOWS,
+  transferDecision,
   type TransferFee,
   transferFloorMinor,
   type TransferLeg,
@@ -478,6 +479,27 @@ describe("[control:P8-SPREAD] I2_transfer_legs_and_derived_spread", () => {
     }
   });
 
+  test("I10_missing_rate_blocks an invalid or absent rate for either leg or a linked fee", () => {
+    const rates = new Map([["EUR", { rate: "0.8000000000", rateDate }]]);
+    for (const fx of [
+      { base, rates },
+      { base: { code: "USD", exponent: 2 }, rates },
+      ...["0", "-1", "0.80000000001", "10000000000", "bad"].map((rate) => ({
+        base,
+        rates: new Map([
+          ["EUR", { rate, rateDate }],
+          ["USD", { rate: "0.75", rateDate }],
+        ]),
+      })),
+    ]) {
+      expect(verdict({ ...conversion, fx })).toMatchObject({
+        status: "refused",
+        reason: "missing_rate",
+      });
+      expect(deriveFxSpreadMinor({ ...conversion, fx })).toBeNull();
+    }
+  });
+
   test("missing leg, original, fee rate or outflow rate never produces a cost", () => {
     const missing = [
       { ...conversion, a: { ...conversion.a, amountMinor: null } },
@@ -520,6 +542,16 @@ describe("[control:P8-SPREAD] I2_transfer_legs_and_derived_spread", () => {
     const incoming =
       change.amountMinor === undefined ? change : { amountMinor: -change.amountMinor };
     expect(deriveFxSpreadMinor({ ...conversion, b: { ...conversion.b, ...incoming } })).toBeNull();
+  });
+
+  test("I2_transfer_legs_and_derived_spread rejects two synthetic legs even on a rebuild", () => {
+    const pair = {
+      ...conversion,
+      a: { ...conversion.a, synthetic: true },
+      b: { ...conversion.b, synthetic: true },
+    };
+    expect(verdict(pair)).toMatchObject({ status: "refused", reason: "ineligible" });
+    expect(deriveFxSpreadMinor(pair)).toBeNull();
   });
 
   test("a confirmed synthetic mirror still has a spread", () => {
@@ -573,6 +605,16 @@ describe("[control:P8-SPREAD] I2_transfer_legs_and_derived_spread", () => {
 describe("[control:P8-UNIQUE] bidirectional selection", () => {
   const a = { ...debit, mode: "transfer" };
   const b = credit;
+  test("a unique pair must reach 0.9000 without rounding a score up", () => {
+    expect(transferDecision("0.8999", true)).toEqual({
+      status: "suggested",
+      reason: "below_threshold",
+    });
+    expect(transferDecision("0.9000", true)).toEqual({ status: "auto" });
+    expect(transferDecision("0.9000", false)).toEqual({ status: "suggested", reason: "ambiguous" });
+    expect(() => transferDecision("1.0001", true)).toThrow(RangeError);
+  });
+
   test("name alone stays open, 0.89 stays open, 0.90 can link", () => {
     expect(verdict({ a: { ...debit, hasTransferAccountName: true }, b })).toMatchObject({
       score: "0.8100",
@@ -590,6 +632,32 @@ describe("[control:P8-UNIQUE] bidirectional selection", () => {
         status: "auto",
       });
     }
+  });
+
+  test("directional Provider hints add weight once per leg and only after both gates", () => {
+    const wrong = {
+      a: { ...debit, pfc: "TRANSFER_IN_OTHER" },
+      b: { ...b, pfc: "TRANSFER_OUT_OTHER" },
+    };
+    expect(verdict(wrong)).toMatchObject({ status: "suggested", score: "0.8000" });
+    const hinted = {
+      ...a,
+      pfc: "TRANSFER_OUT_OTHER",
+      transactionCode: "transfer",
+      hasTransferAccountName: true,
+    };
+    expect(verdict({ a: hinted, b, international: true })).toMatchObject({
+      score: "0.9000",
+      evidence: { international: true, provider_transfer: true, account_name: true },
+    });
+    expect(verdict({ a: hinted, b: { ...b, effectiveDate: "2024-03-01" } })).toMatchObject({
+      status: "refused",
+      reason: "window",
+    });
+    expect(verdict({ a: hinted, b: { ...b, amountMinor: 10101 } })).toMatchObject({
+      status: "refused",
+      reason: "amount",
+    });
   });
 
   test("a name cannot break a tie at the automatic link threshold", () => {
@@ -657,6 +725,123 @@ describe("[control:P8-UNIQUE] bidirectional selection", () => {
     const rejected = new Set([pairKey(b.id, a.id)]);
     expect(scoreTransferCandidates([{ a: b, b: a }], rejected)).toEqual([
       { status: "refused", reason: "rejected", aId: "a", bId: "b" },
+    ]);
+  });
+});
+
+describe("Transfer detection across both candidate sets", () => {
+  const input = { spaceId: debit.spaceId, cashAccounts: [], cashCategoryId: "cash-id" };
+  const first = {
+    a: { ...debit, mode: "transfer" },
+    b: { ...credit, amountMinor: 9950 },
+    fees: [fee],
+  };
+  const second = { ...first, a: { ...first.a, id: "c" }, b: { ...first.b, id: "d" } };
+
+  const atm = { ...debit, transactionCode: "atm" };
+  const cash = {
+    id: "cash",
+    kind: "cash",
+    manual: true,
+    currency: debit.currency,
+    spaceId: debit.spaceId,
+  };
+  const real = { ...credit, accountId: cash.id, accountKind: cash.kind };
+  const withdrawal = { ...input, pairs: [], unmatchedOutflows: [atm] };
+
+  test("ATM with no cash Account uses the system Category and one with no leg needs a mirror", () => {
+    expect(scoreTransfers(withdrawal).withdrawals).toEqual([
+      {
+        outflowId: "a",
+        action: "unallocated",
+        kind: "standard",
+        categoryId: "cash-id",
+        flowType: "discretionary_irregular",
+        sankeyNode: "cash_unallocated",
+      },
+    ]);
+    expect(() => scoreTransfers({ ...withdrawal, cashCategoryId: "" })).toThrow(
+      "missing system Cash category",
+    );
+    const one = { ...withdrawal, cashAccounts: [cash] };
+    expect(scoreTransfers(one).withdrawals).toEqual([
+      { outflowId: "a", action: "mirror", accountId: "cash", kind: "cash_withdrawal" },
+    ]);
+    const linked = [{ outflowId: atm.id, inflowId: "other", feeTxnIds: [] }];
+    expect(scoreTransfers({ ...one, linked }).withdrawals).toEqual([]);
+  });
+
+  test("one eligible Account prefers the real cash leg and several require a choice", () => {
+    const pair = { a: atm, b: real };
+    const one = { ...input, pairs: [pair], cashAccounts: [cash] };
+    expect(scoreTransfers(one)).toMatchObject({
+      verdicts: [{ status: "auto", kind: "cash_withdrawal", evidence: { atm: true } }],
+      withdrawals: [],
+    });
+    const rejected = new Set([pairKey(real.id, atm.id)]);
+    expect(scoreTransfers({ ...one, rejected })).toMatchObject({
+      verdicts: [{ status: "refused", reason: "rejected" }],
+      withdrawals: [],
+    });
+    const cashAccounts = [{ ...cash, id: "travel" }, cash];
+    const result = scoreTransfers({ ...one, cashAccounts });
+    expect(result).toMatchObject({
+      verdicts: [{ status: "suggested", reason: "ambiguous" }],
+      withdrawals: [{ action: "choose", outflowId: "a", accountIds: ["cash", "travel"] }],
+    });
+    expect(
+      scoreTransfers({ ...one, pairs: [reverse(pair)], cashAccounts: cashAccounts.reverse() }),
+    ).toEqual(result);
+    expect(scoreTransfers({ ...one, cashAccounts: [{ ...cash, manual: false }] })).toMatchObject({
+      verdicts: [{ status: "refused", reason: "no_cash_account" }],
+      withdrawals: [{ action: "unallocated" }],
+    });
+  });
+
+  test("foreign legs cannot generate a pair or a withdrawal for this Space", () => {
+    const pairs = [{ a: { ...atm, spaceId: "other" }, b: { ...real, spaceId: "other" } }];
+    const cashAccounts = [{ ...cash, spaceId: "other" }];
+    expect(scoreTransfers({ ...input, pairs, cashAccounts })).toMatchObject({
+      verdicts: [{ status: "refused", reason: "ineligible" }],
+      withdrawals: [],
+    });
+  });
+
+  test("conflicting ATM snapshots cannot pick a cash Account by arrival order", () => {
+    const pairs = [
+      { a: atm, b: real },
+      { a: { ...atm, currency: "EUR" }, b: { ...real, id: "other", currency: "EUR" } },
+    ];
+    const batch = { ...input, pairs, cashAccounts: [cash] };
+    const result = scoreTransfers(batch);
+    expect(scoreTransfers({ ...batch, pairs: pairs.slice().reverse().map(reverse) })).toEqual(
+      result,
+    );
+    expect(result).toMatchObject({
+      verdicts: [{ status: "refused" }, { status: "refused" }],
+      withdrawals: [],
+    });
+  });
+
+  test("one fee cannot fund two links or compete with a remembered link", () => {
+    const pairs = [first, second];
+    const result = scoreTransfers({ ...input, pairs });
+    expect(result.verdicts).toMatchObject([
+      { status: "suggested", reason: "ambiguous" },
+      { status: "suggested", reason: "ambiguous" },
+    ]);
+    expect(scoreTransfers({ ...input, pairs: pairs.slice().reverse().map(reverse) })).toEqual(
+      result,
+    );
+    const linked = [{ outflowId: "a", inflowId: "z", feeTxnIds: ["fee"] }];
+    expect(scoreTransfers({ ...input, pairs, linked }).verdicts).toMatchObject([
+      { status: "refused", reason: "ineligible" },
+      { status: "refused", reason: "invalid_fee" },
+    ]);
+    const rejected = new Set([pairKey("d", "c")]);
+    expect(scoreTransfers({ ...input, pairs, rejected }).verdicts).toMatchObject([
+      { status: "auto", feeTxnIds: ["fee"] },
+      { status: "refused", reason: "rejected" },
     ]);
   });
 });
