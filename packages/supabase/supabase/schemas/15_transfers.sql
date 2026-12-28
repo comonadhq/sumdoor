@@ -157,7 +157,7 @@ begin
         using errcode = '23514';
     end if;
 
-    -- At REPEATABLE READ a row lock alone leaves an older snapshot free to claim or remove the same fee.
+    -- ADR 0015 D4: at REPEATABLE READ a row lock alone lets an older snapshot claim or remove the same fee.
     -- Advance the fee row version only for new claims, without changing its Ledger values.
     if cardinality(claimed_fees) > 0 then
       update public.transactions f set flow_type = f.flow_type
