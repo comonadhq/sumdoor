@@ -131,7 +131,11 @@ export function cashShares(
     return left < right ? -1 : left > right ? 1 : 0;
   });
   const gaps = new Set<string>();
-  const shares: { row: SankeyRow; paymentId: string; value: number | null }[] = [];
+  const shares: {
+    row: SankeyRow;
+    paymentId: string;
+    settled: { prevBase: number; nextBase: number } | null;
+  }[] = [];
   const paid = new Map<string, number>();
   const credited = new Map<string, number>();
   function unpaid(row: SankeyRow) {
@@ -144,13 +148,13 @@ export function cashShares(
     paid.set(row.id, next);
     if (date < query.period.from || date > query.period.to) return;
     const snapshot = row.snapshot;
-    let value = null;
+    let settled = null;
     if (snapshot.baseCurrency === query.baseCurrency.code) {
       const base = BigInt(snapshot.baseAmountMinor);
       const prorate = (n: number) => roundHalfEven(BigInt(n) * base, -BigInt(row.amountMinor));
-      value = safe(prorate(next) - prorate(previous));
+      settled = { prevBase: safe(prorate(previous)), nextBase: safe(prorate(next)) };
     }
-    shares.push({ row, paymentId, value });
+    shares.push({ row, paymentId, settled });
   }
   for (const event of events) {
     if (event.date > query.period.to) break;

@@ -962,3 +962,38 @@ test("C2 cash reports a Statement gap for a Transfer Flow type in the purchase l
   expect(report.summary).toBeNull();
   checkGraph(report);
 });
+
+test.each([2, 10])("I3 cash preserves the purchase Splits across %i partial payments", (count) => {
+  const rows = [
+    row("purchase", -100, {
+      ...card,
+      splits: [
+        { id: "a", amountMinor: -1, categoryId: "bill", flowType: "essential_regular" },
+        { id: "b", amountMinor: -99, categoryId: "food", flowType: "discretionary_irregular" },
+      ],
+    }),
+  ];
+  const transfers: SankeyTransfer[] = [];
+  const statements: NonNullable<SankeyQuery["statements"]>[number][] = [];
+  for (let i = 0; i < count; i++) {
+    const paymentId = "payment-" + i;
+    const receipt = "receipt-" + i;
+    const effectiveDate = i < count / 2 ? january.to : february.from;
+    rows.push(
+      row(paymentId, -100 / count, { effectiveDate }),
+      row(receipt, 100 / count, { ...card, effectiveDate }),
+    );
+    transfers.push(pair(paymentId, receipt, "cc_payment"));
+    statements.push({ paymentId, purchaseIds: ["purchase"] });
+  }
+  const cash = (period: typeof january) =>
+    projectSankeyReport(query(rows, { basis: "cash", period, transfers, statements }));
+  const report = cash({ from: january.from, to: february.to });
+  expect(report.summary?.bands).toMatchObject({
+    essential_regular: 1,
+    discretionary_irregular: 99,
+  });
+  expect(cash(january).summary?.bands.essential_regular).toBe(1);
+  expect(cash(february).summary?.bands.essential_regular).toBe(0);
+  checkGraph(report);
+});
