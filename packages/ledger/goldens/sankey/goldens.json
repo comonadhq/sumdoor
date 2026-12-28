@@ -390,7 +390,7 @@
           "source": "source:income:id:receipts",
           "target": "band:discretionary_irregular",
           "amountMinor": 2935564,
-          "count": 242
+          "count": 241
         },
         {
           "source": "source:income:id:receipts",
@@ -414,7 +414,7 @@
           "source": "source:income:id:receipts",
           "target": "band:kept_in_accounts",
           "amountMinor": 945588,
-          "count": 579
+          "count": 576
         },
         {
           "source": "band:essential_regular",
@@ -444,7 +444,7 @@
           "source": "band:discretionary_irregular",
           "target": "category:discretionary_irregular:id:purchases",
           "amountMinor": 2935564,
-          "count": 215
+          "count": 214
         },
         {
           "source": "category:discretionary_irregular:id:purchases",
@@ -468,7 +468,7 @@
           "source": "category:discretionary_irregular:id:purchases",
           "target": "merchant:discretionary_irregular:id:purchases:other",
           "amountMinor": 1438525,
-          "count": 210
+          "count": 209
         },
         {
           "source": "band:fees_interest",
@@ -530,7 +530,7 @@
       "coverage": {
         "status": "complete",
         "reasons": [],
-        "countedRows": 415,
+        "countedRows": 412,
         "omittedRows": 0,
         "completeFrom": null,
         "accounts": 19,
@@ -538,7 +538,7 @@
         "unavailableSplitIds": []
       },
       "impliedFxCostMinor": 248,
-      "drillSha256": "e592a72d8b64c3e557250ea6e61e16e78990137d6eceacc5796d55537a9d18d9"
+      "drillSha256": "ed2a4c030e789602593e783c0fd82cc803a334224f416be7176671a3495a9167"
     },
     {
       "nodes": [

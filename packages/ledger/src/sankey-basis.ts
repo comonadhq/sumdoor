@@ -29,6 +29,10 @@ export function pairedRows(rows: Map<string, SankeyRow>, transfers: readonly San
   return { legs, fees, pairs };
 }
 
+export function isCardRefund(row: SankeyRow) {
+  return row.accountKind === "credit_card" && (row.kind === "refund" || row.flowType === "refund");
+}
+
 export function isCardSpend(row: SankeyRow) {
   return row.accountKind === "credit_card" && row.amountMinor < 0 && row.flowType !== "income";
 }
@@ -87,7 +91,10 @@ export function cashShares(
   pairs: Pair[],
 ) {
   const statements = new Map<string, readonly string[]>();
-  const credits = new Map<string, SankeyRow>();
+  const credits = [...rows.values()].filter(
+    (row) => isCardRefund(row) && !hidden(row) && !legs.has(row.id) && row.flowType !== "transfer",
+  );
+  const listed = new Set<string>();
   for (const statement of query.statements ?? []) {
     if (statements.has(statement.paymentId)) throw new RangeError("duplicate payment");
     statements.set(statement.paymentId, statement.purchaseIds);
@@ -96,16 +103,16 @@ export function cashShares(
       if (
         !credit?.purchaseId ||
         !statement.purchaseIds.includes(credit.purchaseId) ||
-        credit.kind !== "refund" ||
+        !isCardRefund(credit) ||
         credit.amountMinor <= 0 ||
-        credits.has(id)
+        listed.has(id)
       )
         throw new RangeError("invalid statement credit");
-      credits.set(id, credit);
+      listed.add(id);
     }
   }
   const events = [
-    ...[...credits.values()].map((credit) => ({
+    ...credits.map((credit) => ({
       date: credit.effectiveDate,
       key: "0:" + credit.id,
       credit,
@@ -121,10 +128,14 @@ export function cashShares(
   const gaps = new Set<string>();
   const shares: { row: SankeyRow; paymentId: string; value: number | null }[] = [];
   const paid = new Map<string, number>();
+  const credited = new Map<string, number>();
+  function unpaid(row: SankeyRow) {
+    return -row.amountMinor - (paid.get(row.id) ?? 0) - (credited.get(row.id) ?? 0);
+  }
   function settle(row: SankeyRow, amount: number, paymentId: string, date: string) {
     const previous = paid.get(row.id) ?? 0;
     const next = safe(BigInt(previous) + BigInt(amount));
-    if (next > -row.amountMinor) throw new RangeError("excess purchase credit");
+    if (next < 0 || next > -row.amountMinor) throw new RangeError("invalid purchase settlement");
     paid.set(row.id, next);
     if (date < query.period.from || date > query.period.to) return;
     const snapshot = row.snapshot;
@@ -141,8 +152,12 @@ export function cashShares(
     if ("credit" in event) {
       const { credit } = event;
       const purchase = rows.get(credit.purchaseId ?? "");
+      if (!purchase) {
+        if (listed.has(credit.id)) throw new RangeError("invalid credited purchase");
+        if (event.date >= query.period.from) gaps.add(credit.id);
+        continue;
+      }
       if (
-        !purchase ||
         !isCardSpend(purchase) ||
         hidden(purchase) ||
         legs.has(purchase.id) ||
@@ -150,9 +165,12 @@ export function cashShares(
         purchase.currency !== credit.currency
       )
         throw new RangeError("invalid credited purchase");
-      const remaining = -purchase.amountMinor - (paid.get(purchase.id) ?? 0);
-      if (remaining)
-        settle(purchase, Math.min(credit.amountMinor, remaining), credit.id, credit.effectiveDate);
+      const returned = Math.max(0, credit.amountMinor - unpaid(purchase));
+      if (returned) settle(purchase, -returned, credit.id, event.date);
+      credited.set(
+        purchase.id,
+        safe(BigInt(credited.get(purchase.id) ?? 0) + BigInt(credit.amountMinor)),
+      );
       continue;
     }
     const { pair } = event;
@@ -163,7 +181,7 @@ export function cashShares(
       if (current) gaps.add(out.id);
       continue;
     }
-    const weights = purchases.map((row) => -row.amountMinor - (paid.get(row.id) ?? 0));
+    const weights = purchases.map(unpaid);
     const balance = weights.reduce((sum, n) => sum + BigInt(n), 0n);
     const payment = out.currency === incoming.currency ? -out.amountMinor : incoming.amountMinor;
     if (balance < BigInt(payment) && current) gaps.add(out.id);

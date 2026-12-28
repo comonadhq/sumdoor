@@ -860,3 +860,83 @@ test("a later Statement credit cannot change the allocation of an earlier paymen
   );
   expect(report.summary?.bands.essential_regular).toBe(34);
 });
+
+const cardRefund = { ...card, kind: "refund", purchaseId: "purchase" } as const;
+test.each([0, 100])(
+  "C1 cash ignores a returned unpaid purchase with %i in checking spend",
+  (spend) => {
+    const rows = [row("purchase", -100, card), row("refund", 100, cardRefund)];
+    if (spend) rows.push(row("groceries", -spend));
+    const report = projectSankeyReport(query(rows, { basis: "cash" }));
+    expect(report.summary).toMatchObject({
+      spendMinor: spend,
+      refundsMinor: 0,
+      keptInAccountsMinor: 0,
+    });
+    checkGraph(report);
+  },
+);
+
+test("C1 an unmatched card refund leaves a gap in cash coverage", () => {
+  const report = projectSankeyReport(
+    query([row("refund", 100, { ...card, kind: "refund" })], { basis: "cash" }),
+  );
+  expect(report.coverage).toMatchObject({ status: "not_available", reasons: ["statement_gap"] });
+  expect(report.summary).toBeNull();
+  checkGraph(report);
+});
+
+function cardPayment(amount: number, currency = "GBP") {
+  return [
+    row("payment", -amount, { currency, effectiveDate: january.to }),
+    row("receipt", amount, { ...card, currency, effectiveDate: january.to }),
+  ];
+}
+
+test("C1 the unpaid half of a foreign purchase leaves no rounding residue", () => {
+  const fx = { baseCurrency: "GBP", fxRate: "0.75", fxRateDate: january.from };
+  const rows = [
+    row("purchase", -100, { ...card, currency: "EUR", snapshot: { ...fx, baseAmountMinor: -75 } }),
+    ...cardPayment(50, "EUR"),
+    row("refund", 50, {
+      ...cardRefund,
+      currency: "EUR",
+      effectiveDate: february.from,
+      snapshot: { ...fx, baseAmountMinor: 38 },
+    }),
+  ];
+  const facts = {
+    basis: "cash" as const,
+    transfers: [payment],
+    statements: [{ paymentId: "payment", purchaseIds: ["purchase"], creditIds: ["refund"] }],
+  };
+  expect(projectSankeyReport(query(rows, facts)).summary?.spendMinor).toBe(38);
+  const report = projectSankeyReport(query(rows, { ...facts, period: february }));
+  expect(report.summary).toMatchObject({ spendMinor: 0, refundsMinor: 0, keptInAccountsMinor: 0 });
+  checkGraph(report);
+});
+
+test.each([
+  [100, 40, 40],
+  [60, 65, 25],
+])("C1 after paying %i a credit of %i returns %i in cash", (paid, credit, returned) => {
+  const rows = [
+    row("purchase", -100, card),
+    ...cardPayment(paid),
+    row("refund", credit, { ...cardRefund, effectiveDate: february.from }),
+  ];
+  const report = projectSankeyReport(
+    query(rows, {
+      basis: "cash",
+      period: february,
+      transfers: [payment],
+      statements: [{ paymentId: "payment", purchaseIds: ["purchase"] }],
+    }),
+  );
+  expect(report.summary).toMatchObject({
+    spendMinor: 0,
+    refundsMinor: returned,
+    keptInAccountsMinor: returned,
+  });
+  checkGraph(report);
+});

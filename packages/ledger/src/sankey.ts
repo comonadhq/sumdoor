@@ -2,7 +2,7 @@ import { calendarDay, isVisibleRow } from "./candidates";
 import { snapshotAtPurchaseRate } from "./fx";
 import { allocate } from "./money";
 import { assertExponent, assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
-import { cashShares, hidden, isCardSpend, pairedRows } from "./sankey-basis";
+import { cashShares, hidden, isCardRefund, isCardSpend, pairedRows } from "./sankey-basis";
 import {
   type Gap,
   type SankeyProps,
@@ -188,7 +188,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
       row.flowType === "transfer"
     )
       continue;
-    if (basis === "cash" && isCardSpend(row)) continue;
+    if (basis === "cash" && (isCardSpend(row) || isCardRefund(row))) continue;
     if (row.snapshot.baseCurrency !== baseCurrency.code) {
       missing(row);
       continue;
@@ -240,7 +240,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
       if (value === null) missing(row);
       else {
         counted.add(row.id);
-        add(row, value, [row.id, paymentId], false, fees.has(row.id));
+        add(row, value, [row.id, paymentId], value > 0, fees.has(row.id));
       }
     }
   }
