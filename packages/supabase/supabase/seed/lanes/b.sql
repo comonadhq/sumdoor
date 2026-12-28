@@ -23,3 +23,22 @@ begin
     on conflict do nothing;
 end
 $import$;
+
+-- Context: Notifications & Audit · Block: B16b/S1 · Band: 85–89
+insert into public.notification_settings (space_id, type, channel, enabled)
+select s.id, 'base_currency_recomputed', f.channel, true
+from (values
+  ('00000000-0000-4000-8000-000000000001'::uuid, 'push'),
+  ('00000000-0000-4000-8000-000000000002'::uuid, 'email')
+) f(owner_id, channel) join public.spaces s on s.owner_id = f.owner_id
+on conflict do nothing;
+
+insert into public.activities
+  (id, space_id, user_id, type, band, priority, actor_kind, door, status, dedup_key, correlation_id, created_at)
+select f.id, s.id, s.owner_id, 'base_currency_changed', 'notify', 2, 'system', 'job', 'unread',
+  f.id::text, f.id::text, '2026-10-20 12:00:00+00'
+from (values
+  ('00000000-0000-4000-8b16-000000000101'::uuid, '00000000-0000-4000-8000-000000000001'::uuid),
+  ('00000000-0000-4000-8b16-000000000102'::uuid, '00000000-0000-4000-8000-000000000002'::uuid)
+) f(id, owner_id) join public.spaces s on s.owner_id = f.owner_id
+on conflict do nothing;

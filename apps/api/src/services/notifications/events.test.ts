@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
 import * as dbRoot from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
@@ -10,6 +10,7 @@ import {
   type RoleTestDb,
   type SeededPersonas,
 } from "@sumdoor/db/test/roles";
+import { NOTIFICATION_DEFINITIONS, requireDefinition } from "@sumdoor/notifications/registry";
 import { eq } from "drizzle-orm";
 
 import {
@@ -37,6 +38,22 @@ const REGISTERED_FIXTURE_EVENTS = [
   "s3_fixture.notified",
   "s3_fixture.dual",
 ] as const;
+
+const definitions = new Map(NOTIFICATION_DEFINITIONS);
+const fixture = requireDefinition("base_currency_changed");
+definitions.set("s3_fixture_notice", {
+  ...fixture,
+  type: "s3_fixture_notice",
+  event: "s3_fixture.notified",
+});
+definitions.set("s3_fixture_dual", {
+  ...fixture,
+  type: "s3_fixture_dual",
+  event: "s3_fixture.dual",
+});
+const lookup = spyOn(NOTIFICATION_DEFINITIONS, "get").mockImplementation((type) =>
+  definitions.get(type),
+);
 
 let helper: RoleTestDb;
 let personas: SeededPersonas;
@@ -74,6 +91,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+  lookup.mockRestore();
   for (const eventName of REGISTERED_FIXTURE_EVENTS) {
     defaultActivityRegistry.unregister(eventName);
   }

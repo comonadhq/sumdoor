@@ -2568,6 +2568,10 @@ export const q = (db: Db) => db.insert(map).values([]);`,
     );
   });
 
+  test("[control:B16b-PURE] pure-packages-have-no-io covers packages/notifications", () => {
+    expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/notifications/src"))).toEqual([]);
+  });
+
   test("[control:B18-PURE] pure-packages-have-no-io covers packages/merchants", () => {
     expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/merchants/src"))).toEqual([]);
     const planted = plantFiles("sumdoor-merchants-client-", {

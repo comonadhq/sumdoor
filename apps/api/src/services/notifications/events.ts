@@ -1,19 +1,21 @@
 import { createHash } from "node:crypto";
 
 import type { Db } from "@sumdoor/db/queries/db";
-import { activities } from "@sumdoor/db/schema";
+import { activities, notificationSettings } from "@sumdoor/db/schema";
 import {
   type ActivityBand,
   type ActivityDoor,
   LANE_A_ACTIVITY_TYPES,
 } from "@sumdoor/db/vocabularies";
+import { deliveryPlans, isNews, type NoticeSource } from "@sumdoor/notifications/policy";
+import { requireDefinition } from "@sumdoor/notifications/registry";
 import type { Scope } from "@sumdoor/permissions/scopes";
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { DoorError } from "../../api/errors";
 import type { TriggerAfterCommit } from "../../trpc/init";
-import { spaceOwnerId } from "../access/read-contracts";
+import { readNotificationPreferences, spaceOwnerId, timeZone } from "../access/read-contracts";
 import type { JobChildWaiter } from "../jobs/context";
 import type { DomainEvent, JsonObject } from "../ledger/events";
 import {
@@ -52,6 +54,7 @@ export type ActivityEnvelope = ActivityActor & {
 };
 
 export type EmitNoticeInput = ActivityEnvelope & {
+  readonly source?: NoticeSource;
   readonly type: string;
   readonly priority: NotifyPriority;
   readonly dedupKey: string;
@@ -353,12 +356,26 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
       `activities: notify priority must be 1, 2 or 3, got ${String(input.priority)}`,
     );
   }
+  const definition = requireDefinition(input.type);
+  if (definition.priority !== input.priority)
+    throw new ActivityValidationError("Notice priority does not match the matrix");
   const groupId = normalizeOptionalGroupId(input.groupId);
 
   const ownerId = await spaceOwnerId(db, input.spaceId);
   if (ownerId === null) {
     throw new SpaceAccessError(input.spaceId);
   }
+
+  const zone = (await timeZone(db, input.spaceId)) ?? "Etc/UTC";
+  const at = Date.now();
+  const unwritten = {
+    written: false,
+    activityId: null,
+    band: "notify",
+    type: input.type,
+    dedupKey: input.dedupKey,
+  } as const;
+  if (!isNews(input.type, input.source, at, zone)) return unwritten;
 
   const inserted = await db
     .insert(activities)
@@ -385,14 +402,29 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
     .returning({ id: activities.id });
 
   const [row] = inserted;
-  if (row === undefined) {
-    return {
-      written: false,
-      activityId: null,
-      band: "notify",
-      type: input.type,
-      dedupKey: input.dedupKey,
-    };
+  if (row === undefined) return unwritten;
+
+  const preferences = await readNotificationPreferences(db, input.spaceId);
+  const overrides = await db
+    .select({ channel: notificationSettings.channel, enabled: notificationSettings.enabled })
+    .from(notificationSettings)
+    .where(
+      and(
+        eq(notificationSettings.spaceId, input.spaceId),
+        eq(notificationSettings.type, input.type),
+      ),
+    );
+  for (const plan of deliveryPlans(definition, {
+    ...input,
+    preferences,
+    overrides,
+    at,
+    timeZone: zone,
+  })) {
+    await db.execute(sql`select private.enqueue_deliveries(
+      ${input.spaceId}, ${row.id}, ${plan.channel}, ${plan.combineKey},
+      ${plan.status}, ${plan.reason}, ${new Date(plan.scheduledFor).toISOString()}, ${plan.detail}
+    )`);
   }
   return {
     written: true,

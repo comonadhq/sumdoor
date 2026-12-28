@@ -1,0 +1,9 @@
+{
+  "notice": {
+    "completed": {
+      "action": "View transactions",
+      "body": "You can now review the transactions you imported.",
+      "title": "Your import is complete"
+    }
+  }
+}

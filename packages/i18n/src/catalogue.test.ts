@@ -339,7 +339,12 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
   });
 
   test("no template translator keys exist, every en-GB key is used, and planted template/orphan controls fail", () => {
-    const scan = collectUsedLiterals(["apps/api/src", "apps/dashboard/src", "packages/i18n/src"]);
+    const scan = collectUsedLiterals([
+      "apps/api/src",
+      "apps/dashboard/src",
+      "packages/i18n/src",
+      "packages/notifications/src",
+    ]);
     expect(scan.templateCalls).toEqual([]);
 
     const plantedTemplate = scanSourceForKeys(

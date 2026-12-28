@@ -45,7 +45,7 @@ select throws_ok($$select * from notification_deliveries$$, '42501', null, 'no d
 select throws_ok($$insert into notification_deliveries default values$$, '42501', null, 'no direct write');
 select throws_ok($$select private.user_email(space) from person where n=1$$, '42501', null, 'address is service only');
 select throws_ok($$select private.enqueue_deliveries(space, notice, 'email', null, 'pending', null, now(), 'minimal')
-  from person where n=2$$, '42501', null, 'foreign Space refused under User claims');
+  from person where n=2$$, '42501', null, '[control:B16B-SPACE] foreign Space refused under User claims');
 select lives_ok($$select private.enqueue_deliveries(space, notice, 'email', 'same', 'pending', null, now(), 'minimal')
   from person where n=1$$, 'owner can enqueue');
 select set_config('request.jwt.claims', claims, true) from person where n=2;
@@ -101,7 +101,7 @@ delete from activities where id=(select notice from person where n=1);
 select results_eq($$select space_id, activity_id, finished_at + interval '90 days' from notification_deliveries
   where space_id=(select space from person where n=1)$$,
   $$select space, null::uuid, '2026-07-30 10:00Z'::timestamptz from person where n=1$$,
-  'Activity expiry clears only the source link and preserves the original 90-day window');
+  '[control:B16B-RETENTION] Activity expiry clears only the source link and preserves the original 90-day window');
 delete from auth.users where id in (select uid from person);
 select is_empty('select * from notification_deliveries where space_id in (select space from person)', 'erasure removes active and terminal deliveries');
 select is_empty('select * from notification_settings where space_id in (select space from person)', 'erasure removes overrides');
