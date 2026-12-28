@@ -177,6 +177,11 @@
       "path": "packages/ui/src/components/logo-img.tsx",
       "obligation": "B18-DISPLAY",
       "modelRefs": ["Takedown", "BrowserOnly"]
+    },
+    {
+      "path": "tooling/licenses.test.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     }
   ],
   "domain": {
