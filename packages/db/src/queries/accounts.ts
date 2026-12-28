@@ -215,7 +215,7 @@ const accountOrder = () => [sql`lower(${accounts.name}) asc`, asc(accounts.id)];
 
 export async function searchAccounts(db: Db, spaceId: string, query: string, limit: number) {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
-  const needle = sql`lower(util.immutable_unaccent(${normalizeSearchQuery(query)}))`;
+  const needle = sql`btrim(lower(util.immutable_unaccent(${normalizeSearchQuery(query)})))`;
   const contains = (name: typeof accounts.name | typeof wallets.name) =>
     sql`strpos(lower(util.immutable_unaccent(${name})), ${needle}) > 0`;
   return db

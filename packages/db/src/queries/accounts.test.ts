@@ -613,5 +613,6 @@ test("[control:B09-S6-ACCOUNT] literal unaccented Account and Wallet search stay
     expect(await names("réservé_84", 1)).toEqual(["Bistro 84%"]);
     expect(await names("84_")).toEqual([]);
     expect(await names("84%")).toEqual(["Bistro 84%", "Café 84%"]);
+    expect([await names("\u0301 \u0301"), await names("\u0301\u0000\u0301")]).toEqual([[], []]);
   });
 });
