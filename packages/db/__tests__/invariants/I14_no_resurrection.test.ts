@@ -206,6 +206,7 @@ describe("I14_no_resurrection", () => {
       "balances.ts: accountBalancesDaily",
       "splits.ts: transactionSplits",
       "tags.ts: transactionTags",
+      "transfers.ts: rejectedTransfers",
       "valuations.ts: valuations",
     ]);
   });

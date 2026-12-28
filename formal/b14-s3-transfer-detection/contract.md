@@ -6,4 +6,4 @@
 - `[criterion:B14-RATES]` A rate change or a new Base currency can change the spread. Repeating a rebuild with the same inputs leaves the pair intact.
 - `[criterion:B14-UNDO]` Import undo keeps the linked leg. Each Door gives the same reason. A Split takes precedence.
 
-Each model step represents one commit or one child delivery. A change to the active currency or rate can leave an older value in storage. The report tests check the currency on that value before use. The model flags any spread write that repeats the current value. The replay invariant forbids that write.
+Each model step represents one commit or one child delivery. A change to the active currency or rate can leave an older value in storage. A missing rate removes both spread fields on rebuild. The report tests check the currency on that value before use. The model flags any spread write that repeats the current value. The replay invariant forbids that write.

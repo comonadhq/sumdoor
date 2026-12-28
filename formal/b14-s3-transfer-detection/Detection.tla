@@ -7,7 +7,7 @@ Credits == {"mirror", "posted"}
 Codes == {"GBP", "EUR"}
 Legs == {"debit", credit}
 NoSpread == <<"none", 0>>
-Current == <<base, rate>>
+Current == IF rate = 0 THEN NoSpread ELSE <<base, rate>>
 Visible == IF removed THEN {credit} ELSE Legs
 Spend == Visible \ pointers
 
@@ -50,7 +50,7 @@ Deliver ==
   /\ UNCHANGED <<credit, linked, pointers, refused, removed, base, rate, spread, repeatWrite>>
 
 Change ==
-  /\ base' \in Codes /\ rate' \in 1..2
+  /\ base' \in Codes /\ rate' \in 0..2
   /\ UNCHANGED <<credit, linked, pointers, refused, removed, pending, balance, spread, repeatWrite>>
 
 Rebuild(target) ==
@@ -66,13 +66,13 @@ Spec == Init /\ [][Next]_vars
 
 TypeOK ==
   /\ credit \in Credits /\ balance \in Credits /\ pending \in BOOLEAN
-  /\ base \in Codes /\ rate \in 1..2 /\ repeatWrite \in BOOLEAN
+  /\ base \in Codes /\ rate \in 0..2 /\ repeatWrite \in BOOLEAN
   /\ linked \in BOOLEAN /\ removed \in BOOLEAN
   /\ spread \in ({NoSpread} \cup (Codes \X (1..2)))
 ExactLinks == IF linked THEN pointers = Legs ELSE pointers = {}
 Canonical == refused = {} \/ (~linked /\ refused = Legs)
 KeptLeg == linked => (~removed /\ Spend = {})
 BalanceDelivery == ~pending => balance = credit
-SpreadOwnership == linked = (spread # NoSpread)
+SpreadOwnership == ~linked => spread = NoSpread
 ReplaySafe == ~repeatWrite
 ====

@@ -7,7 +7,8 @@
     "apps/api/src/services/ledger/__tests__/transfers.test.ts",
     "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
     "apps/api/src/services/ledger/__tests__/import-undo.test.ts",
-    "apps/api/src/services/ledger/events.test.ts"
+    "apps/api/src/services/ledger/events.test.ts",
+    "packages/db/__tests__/invariants/I14_no_resurrection.test.ts"
   ],
   "links": [
     {
@@ -23,7 +24,8 @@
       "controls": [
         "B14-CANONICAL",
         "B14-MOVE",
-        "B14-MIRROR"
+        "B14-MIRROR",
+        "B07-S8-I14"
       ]
     },
     {

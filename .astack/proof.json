@@ -550,6 +550,11 @@
       ]
     },
     {
+      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
+      "obligation": "B14-MOVE",
+      "modelRefs": ["ExactLinks", "Canonical", "KeptLeg"]
+    },
+    {
       "path": "packages/db/src/queries/imports.ts",
       "obligation": "B14-UNDO",
       "modelRefs": [
@@ -891,7 +896,7 @@
     "dependencies": [],
     "bounds": [
       "One Space, one debit and a credit that can move from a mirror to a posted ID.",
-      "Two currencies and two rate versions. A flag records a redundant spread write."
+      "Two currencies, a missing rate and two available rate versions. A flag records a redundant spread write."
     ],
     "fairness": [],
     "invariants": [
