@@ -207,8 +207,12 @@ function Audit({ rows }: { rows: Queue["audit"] }) {
                 className="text-right font-mono text-xs tabular-nums md:text-left"
               >
                 {format.dateTime(new Date(row.at), {
-                  dateStyle: "medium",
-                  timeStyle: "short",
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  timeZoneName: "short",
                   timeZone: "UTC",
                 })}
               </time>

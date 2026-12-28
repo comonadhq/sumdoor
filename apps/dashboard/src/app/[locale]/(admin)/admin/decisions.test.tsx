@@ -97,7 +97,15 @@ async function mount(view: "directory" | "submissions" | "audit" = "directory") 
     const data: Queue = {
       directory: [row],
       groups: [{ spaceCount: "3", proposals: [{ ...proposal, dedupHits: [] }] }],
-      audit: [],
+      audit: [
+        {
+          id: "audit",
+          door: "merchants.update",
+          targetId: merchant.id,
+          at: "2026-07-03T12:34:00Z",
+          lifted: false,
+        },
+      ],
     };
     await act(async () => {
       queryClient.setQueryData(trpc.merchants.reviewQueue.queryKey({ view }), data);
@@ -250,3 +258,8 @@ for (const view of ["directory", "submissions"] as const) {
     expect(mutation.mock.calls.length).toBe(1);
   });
 }
+
+test("audit times identify UTC even during summer time", async () => {
+  const { container } = await mount("audit");
+  expect(container.querySelector("time")?.textContent).toContain("12:34 UTC");
+});
