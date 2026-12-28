@@ -590,21 +590,97 @@ function pairRows(pair: LinkedPair) {
   return [pair.outflowId, pair.inflowId, ...pair.feeTxnIds];
 }
 
+function sameRow<T extends TransferLeg | TransferFee>(left: T, right: T): boolean {
+  if (left === right) return true;
+  for (const key in left) if (!Object.is(left[key], right[key])) return false;
+  for (const key in right) if (!Object.is(left[key], right[key])) return false;
+  return true;
+}
+
+function sameFx(left?: TransferFx, right?: TransferFx): boolean {
+  if (left === right) return true;
+  if (
+    !left ||
+    !right ||
+    left.base.code !== right.base.code ||
+    left.base.exponent !== right.base.exponent ||
+    left.rates.size !== right.rates.size
+  )
+    return false;
+  for (const [currency, rate] of left.rates) {
+    const other = right.rates.get(currency);
+    if (rate.rate !== other?.rate || rate.rateDate !== other.rateDate) return false;
+  }
+  return true;
+}
+
+function samePairSnapshot(left: TransferPair, right: TransferPair): boolean {
+  const reversed = left.a.id !== right.a.id;
+  return (
+    sameRow(left.a, reversed ? right.b : right.a) &&
+    sameRow(left.b, reversed ? right.a : right.b) &&
+    Boolean(left.international) === Boolean(right.international) &&
+    sameFx(left.fx, right.fx)
+  );
+}
+
+interface PairAssessment {
+  readonly result: Refused | Scored;
+  readonly disputedFees?: ReadonlySet<string>;
+}
+
+function assessPair(
+  variants: readonly [TransferPair, ...TransferPair[]],
+  context: ScoringContext,
+): PairAssessment {
+  const first = variants[0];
+  const initial = scorePair(first, context);
+  if (variants.length === 1) return { result: initial };
+  const [aId, bId] = orderedIds(first.a.id, first.b.id);
+  if (variants.some((pair) => !samePairSnapshot(first, pair)))
+    return { result: { aId, bId, status: "refused", reason: "conflicting_pair" } };
+
+  const fees = new Map<string, TransferFee>();
+  const assignments = new Set<string>();
+  let result = initial;
+  for (const pair of variants) {
+    const candidate = pair === first ? initial : scorePair(pair, context);
+    if ("status" in candidate) {
+      if (!("status" in result) || candidate.reason === "invalid_fee") result = candidate;
+      continue;
+    }
+    for (const fee of pair.fees ?? []) {
+      const seen = fees.get(fee.id);
+      if (seen && !sameRow(seen, fee))
+        return { result: { aId, bId, status: "refused", reason: "invalid_fee" } };
+      fees.set(fee.id, fee);
+    }
+    assignments.add(JSON.stringify(candidate.feeTxnIds));
+    if (!("status" in result) && candidate.feeTxnIds.length === 0) result = candidate;
+  }
+  if ("status" in result || assignments.size === 1) return { result };
+  return {
+    result: { ...result, feeTxnIds: [], fxSpreadMinor: null, fxSpreadCurrency: null },
+    disputedFees: new Set(fees.keys()),
+  };
+}
+
 function rankPairs(pairs: readonly TransferPair[], context: ScoringContext): TransferVerdict[] {
-  const byPair = new Map<string, Scored | Refused>();
-  const best = new Map<string, { score: string; unique: boolean }>();
+  const groups = new Map<string, [TransferPair, ...TransferPair[]]>();
   for (const pair of pairs) {
     const key = pairKey(pair.a.id, pair.b.id);
-    const result = scorePair(pair, context);
-    const seen = byPair.get(key);
-    if (seen && JSON.stringify(seen) !== JSON.stringify(result)) {
-      const [aId, bId] = orderedIds(pair.a.id, pair.b.id);
-      byPair.set(key, { aId, bId, status: "refused", reason: "conflicting_pair" });
-    } else {
-      byPair.set(key, result);
-    }
+    const group = groups.get(key);
+    if (group) group.push(pair);
+    else groups.set(key, [pair]);
   }
-  for (const result of byPair.values()) {
+  const byPair = new Map<string, PairAssessment>();
+  const disputed = new Set<string>();
+  const best = new Map<string, { score: string; unique: boolean }>();
+  for (const [key, variants] of groups) {
+    const assessment = assessPair(variants, context);
+    byPair.set(key, assessment);
+    for (const id of assessment.disputedFees ?? []) disputed.add(id);
+    const { result } = assessment;
     if ("status" in result) continue;
     for (const id of pairRows(result)) {
       const previous = best.get(id);
@@ -615,13 +691,14 @@ function rankPairs(pairs: readonly TransferPair[], context: ScoringContext): Tra
   }
   return [...byPair]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, result]) => {
+    .map(([, { result, disputedFees }]) => {
       if ("status" in result) return result;
       const uniqueBest =
+        !disputedFees &&
         context.cash?.get(result.outflowId)?.action !== "choose" &&
         pairRows(result).every((id) => {
           const top = best.get(id);
-          return top?.unique && top.score === result.score;
+          return !disputed.has(id) && top?.unique && top.score === result.score;
         });
       return { ...result, ...transferDecision(result.score, uniqueBest) };
     });

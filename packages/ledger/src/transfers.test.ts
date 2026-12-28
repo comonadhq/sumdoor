@@ -696,6 +696,29 @@ describe("[control:P8-UNIQUE] bidirectional selection", () => {
     ]);
   });
 
+  test("the same pair refuses changes to a leg, a rate or the international flag", () => {
+    const rates = new Map(conversion.fx?.rates);
+    rates.set("EUR", { rate: "0.8000000001", rateDate });
+    for (const other of [
+      { ...conversion, a: { ...conversion.a, accountId: "other" } },
+      { ...conversion, fx: { base, rates } },
+      { ...conversion, international: true },
+    ]) {
+      const result = scoreTransferCandidates([conversion, other]);
+      expect(result).toEqual([
+        { status: "refused", reason: "conflicting_pair", aId: "a", bId: "b" },
+      ]);
+      expect(scoreTransferCandidates([reverse(other), reverse(conversion)])).toEqual(result);
+    }
+    const reordered = new Map([...(conversion.fx?.rates ?? [])].reverse());
+    expect(
+      scoreTransferCandidates([
+        conversion,
+        reverse({ ...conversion, fx: { base, rates: reordered } }),
+      ]),
+    ).toEqual([verdict(conversion)]);
+  });
+
   test("a tie on either leg blocks both, a lower score loses, and a refusal survives reversal", () => {
     const c = { ...b, id: "c" };
     const d = { ...a, id: "d" };
@@ -879,6 +902,51 @@ describe("Transfer detection across both candidate sets", () => {
       { status: "auto", feeTxnIds: ["fee"] },
       { status: "refused", reason: "rejected" },
     ]);
+  });
+
+  test("competing SEPA fees keep one suggestion and block both fees on stronger pairs", () => {
+    const a = { ...first.a, currency: "EUR" };
+    const b = { ...first.b, currency: "EUR" };
+    const one = { ...fee, currency: "EUR", id: "fee-1", providerTxnId: "sepa-1" };
+    const two = { ...one, id: "fee-2", providerTxnId: "sepa-2" };
+    const left = { a, b, fees: [one] };
+    const right = { a, b, fees: [two] };
+    const ambiguous = { status: "suggested", reason: "ambiguous" };
+    expect(scoreTransferCandidates([left, right])).toMatchObject([
+      { ...ambiguous, feeTxnIds: [], evidence: { fee_explained: true } },
+    ]);
+    const stronger = (id: string, charge: TransferFee) => ({
+      a: { ...a, id },
+      b: { ...b, id: id + "-in", mode: "transfer" },
+      fees: [charge],
+    });
+    const third = stronger("c", one);
+    const fourth = stronger("d", two);
+    const pairs = [left, right, third, fourth];
+    const result = scoreTransfers({ ...input, pairs });
+    expect(result.verdicts).toMatchObject([
+      { ...ambiguous, feeTxnIds: [] },
+      { ...ambiguous, score: "1.0000" },
+      { ...ambiguous, score: "1.0000" },
+    ]);
+    for (const order of [pairs.slice().reverse(), [third, right, fourth, left, right]]) {
+      expect(scoreTransfers({ ...input, pairs: order.map(reverse) })).toEqual(result);
+    }
+  });
+
+  test("competing FX fees leave the spread open in either order", () => {
+    const other = { ...conversion, fees: [{ ...fee, id: "other" }] };
+    const result = scoreTransferCandidates([conversion, other]);
+    expect(result).toMatchObject([
+      {
+        status: "suggested",
+        reason: "ambiguous",
+        feeTxnIds: [],
+        fxSpreadMinor: null,
+        fxSpreadCurrency: null,
+      },
+    ]);
+    expect(scoreTransferCandidates([reverse(other), reverse(conversion)])).toEqual(result);
   });
 });
 
