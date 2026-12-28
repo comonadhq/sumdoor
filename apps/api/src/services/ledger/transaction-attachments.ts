@@ -21,7 +21,7 @@ import {
 export const TRANSACTIONS_ATTACH = z
   .strictObject({
     id: z.guid(),
-    uploadPath: z.string().optional(),
+    uploadPath: z.string().min(1).regex(/\S/).optional(),
     file: z
       .string()
       .min(1)

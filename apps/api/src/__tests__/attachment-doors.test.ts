@@ -256,6 +256,20 @@ test("attach requires exactly one source before looking up a Transaction or cons
   expect(await audit()).toEqual(before);
 });
 
+test.each(["", "   "])(
+  "attach rejects a blank uploadPath (%j) before Transaction lookup",
+  async (uploadPath) => {
+    const input = { id: crypto.randomUUID(), uploadPath };
+    for (const door of ["rest", "trpc"] as const) {
+      const answer = await doors.call(door, { procedure: "transactions.attach", bearer, input });
+      expect(answer).toMatchObject({
+        status: 400,
+        refusal: { code: "BAD_REQUEST", reason: expect.stringContaining("uploadPath:") },
+      });
+    }
+  },
+);
+
 test("attach rejects malformed or oversized base64 without a write", async () => {
   const initial = await readAll();
   const before = await audit();
