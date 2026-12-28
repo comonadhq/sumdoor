@@ -225,10 +225,13 @@ export const LOGO = z.discriminatedUnion("kind", [
   }),
 ]);
 
+export const MERCHANT_STORAGE = z.object({
+  SUPABASE_URL: z.url(),
+  SUPABASE_SECRET_KEY: z.string().trim().min(1),
+});
+
 export function merchantStorage() {
-  const config = z
-    .object({ SUPABASE_URL: z.url(), SUPABASE_SECRET_KEY: z.string().trim().min(1) })
-    .parse(process.env);
+  const config = MERCHANT_STORAGE.parse(process.env);
   return createClient(config.SUPABASE_URL, config.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   }).storage;

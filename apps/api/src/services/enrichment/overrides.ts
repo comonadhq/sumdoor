@@ -12,7 +12,7 @@ import { lockMerchantChanges } from "./aliases";
 import { processLogoUpload } from "./logo-upload";
 import { privateLogoPath } from "./logos";
 import { getMerchant } from "./merchants";
-import { merchantStorage } from "./read-contracts";
+import { MERCHANT_STORAGE, merchantStorage } from "./read-contracts";
 
 export const OVERRIDE = z
   .strictObject({
@@ -73,13 +73,40 @@ async function upload(vault: Vault, path: string, bytes: Buffer) {
   });
   if (error) unavailable();
 }
+async function readUpload(path: string) {
+  const { SUPABASE_URL, SUPABASE_SECRET_KEY } = MERCHANT_STORAGE.parse(process.env);
+  const response = await fetch(new URL(`/storage/v1/object/vault/${path}`, SUPABASE_URL), {
+    headers: { apikey: SUPABASE_SECRET_KEY, "Accept-Encoding": "identity" },
+    redirect: "error",
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!response.body) return null;
+  const reader = response.body.getReader();
+  if (!response.ok || Number(response.headers.get("content-length")) > LOGO_UPLOAD_MAX_BYTES) {
+    await reader.cancel();
+    return null;
+  }
+  const bytes = Buffer.alloc(LOGO_UPLOAD_MAX_BYTES);
+  let size = 0;
+  for (;;) {
+    const part = await reader.read();
+    if (part.done) return bytes.subarray(0, size);
+    if (size + part.value.byteLength > LOGO_UPLOAD_MAX_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    bytes.set(part.value, size);
+    size += part.value.byteLength;
+  }
+}
+
 async function temporary(vault: Vault, spaceId: string, path: string) {
   const prefix = `${spaceId}/uploads/`;
   if (!path.startsWith(prefix) || !z.uuid().safeParse(path.slice(prefix.length)).success) invalid();
   try {
-    const { data, error } = await vault.download(path);
-    if (error || data.size > LOGO_UPLOAD_MAX_BYTES) invalid();
-    return Buffer.from(await data.arrayBuffer());
+    const bytes = await readUpload(path).catch(unavailable);
+    if (!bytes) invalid();
+    return bytes;
   } finally {
     await remove(vault, path);
   }

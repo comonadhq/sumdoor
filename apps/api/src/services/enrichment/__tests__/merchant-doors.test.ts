@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { crc32 } from "node:zlib";
 
 import {
@@ -350,6 +350,64 @@ test("[control:B18-PRIVATE-LOGO] both upload forms stay private, clean up and re
   }
 }, 20000);
 
+for (const declared of [true, false]) {
+  test(
+    "an oversized Vault upload stops " + (declared ? "at the header" : "at the first excess byte"),
+    async () => {
+      const uploadPath = `${owner.spaceId}/uploads/${crypto.randomUUID()}`;
+      expect((await vault.upload(uploadPath, Buffer.from(png, "base64"))).error).toBeNull();
+      let reads = 0;
+      let cancelled = false;
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            reads++;
+            controller.enqueue(new Uint8Array(reads === 1 ? LOGO_UPLOAD_MAX_BYTES : 1));
+            if (reads === 3) controller.close();
+          },
+          cancel() {
+            cancelled = true;
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      const original = globalThis.fetch;
+      const requests: { encoding: string | null; redirect: RequestInit["redirect"] }[] = [];
+      const read = async (...[input, init]: Parameters<typeof fetch>) => {
+        if (!String(input).endsWith(`/vault/${uploadPath}`) || (init?.method ?? "GET") !== "GET") {
+          return original(input, init);
+        }
+        requests.push({
+          encoding: new Headers(init?.headers).get("Accept-Encoding"),
+          redirect: init?.redirect,
+        });
+        return new Response(body, {
+          headers: declared ? { "Content-Length": String(LOGO_UPLOAD_MAX_BYTES + 2) } : {},
+        });
+      };
+      const network = spyOn(globalThis, "fetch").mockImplementation(
+        Object.assign(read, { preconnect: original.preconnect }),
+      );
+      try {
+        const response = await doors.call("rest", {
+          bearer: owner.jwt,
+          procedure: "merchants.override",
+          input: { merchantId, uploadPath },
+        });
+        expect(response).toMatchObject({
+          status: 400,
+          refusal: { code: "BAD_REQUEST", reason: "invalid_logo" },
+        });
+      } finally {
+        network.mockRestore();
+      }
+      expect((await vault.download(uploadPath)).data).toBeNull();
+      expect({ reads, cancelled }).toEqual({ reads: declared ? 0 : 2, cancelled: true });
+      expect(requests).toEqual([{ encoding: "identity", redirect: "error" }]);
+    },
+  );
+}
+
 function logoAtSize(bytes: number) {
   const pixel = Buffer.from(png, "base64");
   const text = Buffer.alloc(bytes - pixel.length, 65);
@@ -358,6 +416,24 @@ function logoAtSize(bytes: number) {
   text.writeUInt32BE(crc32(text.subarray(4, -4)), text.length - 4);
   return Buffer.concat([pixel.subarray(0, -12), text, pixel.subarray(-12)]).toString("base64");
 }
+
+test("a 1 MiB Vault upload succeeds once and the missing upload is then refused", async () => {
+  const uploadPath = `${owner.spaceId}/uploads/${crypto.randomUUID()}`;
+  const bytes = Buffer.from(logoAtSize(LOGO_UPLOAD_MAX_BYTES), "base64");
+  expect((await vault.upload(uploadPath, bytes, { contentType: "image/png" })).error).toBeNull();
+  const save = () =>
+    doors.call("rest", {
+      bearer: owner.jwt,
+      procedure: "merchants.override",
+      input: { merchantId, uploadPath },
+      requestId: crypto.randomUUID(),
+    });
+  expect(dataOf(await save())).toMatchObject({ logo: { kind: "private" } });
+  expect(await save()).toMatchObject({
+    status: 400,
+    refusal: { code: "BAD_REQUEST", reason: "invalid_logo" },
+  });
+});
 
 test("every Door admits a 1 MiB file and refuses one extra decoded byte", async () => {
   const full = logoAtSize(LOGO_UPLOAD_MAX_BYTES);
