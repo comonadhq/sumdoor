@@ -480,6 +480,33 @@ test("[control:B18-MAPPING] a late Provider hint selects its Category when the M
   ]);
 });
 
+test("the seeded 1040-es hint matches a normalised IRS descriptor", async () => {
+  const [tax] = await admin
+    .select()
+    .from(categories)
+    .where(and(isNull(categories.spaceId), eq(categories.slug, "estimated-tax")));
+  if (!tax?.parentId) throw new Error("missing estimated tax Category");
+  expect(tax.payeeHints).toContain("1040-es");
+  const transactionId = crypto.randomUUID();
+  await admin.insert(transactions).values({
+    ...fixture("IRS 1040-ES"),
+    id: transactionId,
+    manual: true,
+    categoryId: tax.parentId,
+  });
+  await admin.update(spaces).set({ homeCountry: "US" }).where(eq(spaces.id, spaceId));
+  try {
+    await runInline({ spaceId, transactionId }, context().ctx);
+    const [row] = await admin
+      .select({ categoryId: transactions.categoryId })
+      .from(transactions)
+      .where(eq(transactions.id, transactionId));
+    expect(row?.categoryId).toBe(tax.id);
+  } finally {
+    await admin.update(spaces).set({ homeCountry: "IE" }).where(eq(spaces.id, spaceId));
+  }
+});
+
 test("[control:B18-COUNTRY] child hints stay under the parent for the home country and cannot replace a User choice", async () => {
   await admin.update(spaces).set({ homeCountry: "IE" }).where(eq(spaces.id, spaceId));
   const parent = crypto.randomUUID(),
@@ -506,7 +533,7 @@ test("[control:B18-COUNTRY] child hints stay under the parent for the home count
         slug: id,
         labels: label,
         parentId: id === wrongParent ? other : parent,
-        payeeHints: [id === child ? "CoUnCiL" : "branch"],
+        payeeHints: [id === child ? "  CoUnCiL  " : "branch"],
         countryCodes: [id === wrongMarket ? "DE" : "IE"],
         flowTypeDefault: "essential_regular" as const,
       })),

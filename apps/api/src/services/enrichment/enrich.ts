@@ -1,7 +1,7 @@
 import { deriveFlowType } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
 import type { ExtractionProvider } from "@sumdoor/llm";
-import { normaliseDescriptor, resolveMerchant } from "@sumdoor/merchants";
+import { matchingKey, normaliseDescriptor, resolveMerchant } from "@sumdoor/merchants";
 
 import { homeCountry } from "../access/read-contracts";
 import type { ExplicitJobContext, RecordedTransaction, RecordEvents } from "../jobs/context";
@@ -90,16 +90,19 @@ async function categoryChoices(
   for (const row of rows) {
     const parent = selected.get(row.id);
     if (!parent) continue;
-    const names = [
-      normaliseDescriptor(row.rawDescription ?? "").normalized,
-      row.counterpartyName?.toLowerCase() ?? "",
-    ];
+    const descriptor = normaliseDescriptor(row.rawDescription ?? "").normalized;
+    const counterparty = row.counterpartyName?.toLowerCase();
     const match = children.find(
       (child) =>
         child.parentId === parent &&
-        child.hints.some(
-          (hint) => hint.trim() && names.some((name) => name.includes(hint.toLowerCase())),
-        ),
+        child.hints.some((hint) => {
+          const key = matchingKey(hint);
+          const text = hint.trim().toLowerCase();
+          return (
+            (key !== "" && descriptor.includes(key)) ||
+            (text !== "" && counterparty?.includes(text))
+          );
+        }),
     );
     if (match) selected.set(row.id, match.id);
   }
