@@ -1,207 +1,173 @@
 {
   "version": 1,
-  "change": "B14/S1 — Transfer pairs enforce same-Space leg invariants (#393)",
-  "base": "8787fe0f128c2a33bff9c9a32cfa7cc737626427",
+  "base": "225a1f21808b751ee38da6a99002d1598ba4953b",
+  "change": "B18/S7 Merchant Doors enforce quotas and scope (#436)",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota", "Scoped", "Private", "Governance"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/seed-daily-balances.test.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "B18-RESOURCE-ACCESS",
+      "modelRefs": ["Scoped", "Private"]
     },
     {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B14-SPACE",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "apps/api/src/mcp/merchant-resource.test.ts",
+      "obligation": "B18-RESOURCE-ACCESS",
+      "modelRefs": ["Scoped", "Private"]
+    },
+    {
+      "path": "apps/api/src/mcp/server.ts",
+      "obligation": "B18-RESOURCE-ACCESS",
+      "modelRefs": ["Scoped", "Private"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B18-RESOURCE-ACCESS",
+      "modelRefs": ["Scoped", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/merchant-doors.test.ts",
+      "obligation": "B18-RESOURCE-ACCESS",
+      "modelRefs": ["Scoped", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/submission-quotas.test.ts",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/submissions.ts",
+      "obligation": "B18-PROPOSAL",
+      "modelRefs": ["Quota", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/platform/__tests__/merchants.test.ts",
+      "obligation": "B18-REVIEW",
+      "modelRefs": ["Governance", "Scoped", "Private"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/merchants.ts",
+      "obligation": "B18-REVIEW",
+      "modelRefs": ["Governance", "Scoped", "Private"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "B18-REVIEW",
+      "modelRefs": ["Governance", "Scoped", "Private"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota", "Scoped", "Private", "Governance"]
     },
     {
-      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "obligation": "B18-RESOURCE-ACCESS",
+      "modelRefs": ["Scoped", "Private"]
     },
     {
-      "path": "docs/product/blocks/B14.md",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota", "Scoped", "Private", "Governance"]
     },
     {
-      "path": "docs/product/pending/alex-b14-s1-transfer-pairs.md",
-      "obligation": "B14-FEES",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota", "Scoped", "Private", "Governance"]
     },
     {
-      "path": "formal/b14-s1-transfer-pairs/TransferPairs.cfg",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "docs/product/pending/alex-b18-s7-merchant-doors.md",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota", "Scoped", "Private", "Governance"]
     },
     {
-      "path": "formal/b14-s1-transfer-pairs/TransferPairs.tla",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "formal/b18-s7-merchant-doors/MerchantDoors.cfg",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota", "Scoped", "Private", "Governance"]
     },
     {
-      "path": "formal/b14-s1-transfer-pairs/contract.md",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "formal/b18-s7-merchant-doors/MerchantDoors.tla",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota", "Scoped", "Private", "Governance"]
     },
     {
-      "path": "formal/b14-s1-transfer-pairs/spec-drift.json",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "formal/b18-s7-merchant-doors/contract.md",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota", "Scoped", "Private", "Governance"]
     },
     {
-      "path": "packages/db/src/queries/transactions.insert.test.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "formal/b18-s7-merchant-doors/spec-drift.json",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota", "Scoped", "Private", "Governance"]
     },
     {
-      "path": "packages/db/src/queries/transactions.timing.test.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "B18-REVIEW",
+      "modelRefs": ["Governance", "Scoped", "Private"]
     },
     {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "packages/cli/src/cli.ts",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota"]
     },
     {
-      "path": "packages/db/src/schema/transactions.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B18-REVIEW",
+      "modelRefs": ["Governance", "Scoped", "Private"]
     },
     {
-      "path": "packages/db/src/schema/transfer_suggestions.ts",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "packages/mcp/src/resources.ts",
+      "obligation": "B18-RESOURCE-ACCESS",
+      "modelRefs": ["Scoped", "Private"]
     },
     {
-      "path": "packages/db/src/schema/transfers.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "packages/mcp/src/server.ts",
+      "obligation": "B18-RESOURCE-ACCESS",
+      "modelRefs": ["Scoped", "Private"]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "packages/merchants/src/governance.test.ts",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota"]
     },
     {
-      "path": "packages/db/src/transfer-pairs.test.ts",
-      "obligation": "B14-FEES",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "packages/merchants/src/governance.ts",
+      "obligation": "B18-QUOTAS",
+      "modelRefs": ["Quota"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228201000_transfers.sql",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228201100_transfer_suggestions.sql",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/15_transfers.sql",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/16_transfer_suggestions.sql",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B14-SPACE",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/purpose.test.sql",
-      "obligation": "B14-SPACE",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/retention.test.sql",
-      "obligation": "B14-SPACE",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B14-SPACE",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/transactions.test.sql",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/transfers.test.sql",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B14-SPACE",
-      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+      "path": "packages/permissions/src/scopes.test.ts",
+      "obligation": "B18-RESOURCE-ACCESS",
+      "modelRefs": ["Scoped", "Private"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/schema/transfers.ts",
-      "symbol": "transfers"
+      "path": "apps/api/src/services/enrichment/submissions.ts",
+      "symbol": "submitMerchant"
     },
-    "terms": ["Space", "Account", "Transaction", "Transfer"],
+    "terms": ["Merchant", "Space", "Transaction", "Platform Admin"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "Quota",
+        "modelRef": "Quota"
       },
       {
-        "name": "SameSpace",
-        "modelRef": "SameSpace"
+        "name": "Scoped",
+        "modelRef": "Scoped"
       },
       {
-        "name": "ExactLinks",
-        "modelRef": "ExactLinks"
+        "name": "Private",
+        "modelRef": "Private"
       },
       {
-        "name": "CanonicalLegs",
-        "modelRef": "CanonicalLegs"
-      },
-      {
-        "name": "SingleFee",
-        "modelRef": "SingleFee"
+        "name": "Governance",
+        "modelRef": "Governance"
       }
     ],
     "adrs": [
@@ -211,8 +177,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b14-s1-transfer-pairs/spec-drift.json",
-      "criteria": ["B14-PAIR", "B14-FEES", "B14-REVIEW", "B14-SPACE"]
+      "matrix": "formal/b18-s7-merchant-doors/spec-drift.json",
+      "criteria": ["B18-QUOTAS", "B18-PROPOSAL", "B18-RESOURCE-ACCESS", "B18-REVIEW"]
     }
   },
   "category": {
@@ -221,161 +187,156 @@
     },
     "objects": [
       {
-        "name": "SchemaImports",
+        "name": "SubmissionHistory",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "databaseTargets"
+          "path": "packages/merchants/src/governance.ts",
+          "symbol": "submissionQuota"
         }
       },
       {
-        "name": "DatabaseTargets",
+        "name": "QuotaDecision",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "databaseTargets"
+          "path": "packages/merchants/src/governance.ts",
+          "symbol": "submissionQuota"
         }
       }
     ],
     "arrows": [
       {
-        "name": "databaseTargets",
+        "name": "submissionQuota",
+        "from": "SubmissionHistory",
+        "to": "QuotaDecision",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "databaseTargets"
+          "path": "packages/merchants/src/governance.ts",
+          "symbol": "submissionQuota"
         },
-        "effects": [],
-        "from": "SchemaImports",
-        "to": "DatabaseTargets"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same schema imports give the same ordered list of names and owners.",
+    "equality": "The same instant, open count, submission times and rejection times give the same refusal and release date or permission to submit.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The owner lookup defines no custom composition, functor or monad."
+        "reason": "The quota rule defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The owner lookup defines no custom composition, functor or monad."
+        "reason": "The quota rule defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The owner lookup defines no custom composition, functor or monad."
+        "reason": "The quota rule defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The owner lookup defines no custom composition, functor or monad."
+        "reason": "The quota rule defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The owner lookup defines no custom composition, functor or monad."
+        "reason": "The quota rule defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The owner lookup defines no custom composition, functor or monad."
+        "reason": "The quota rule defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The owner lookup defines no custom composition, functor or monad."
+        "reason": "The quota rule defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The owner lookup defines no custom composition, functor or monad."
+        "reason": "The quota rule defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/boundaries.test.ts"
+    "typedWitness": "packages/merchants/src/governance.test.ts"
   },
   "abstraction": {
-    "hides": "The deferred check reads the final pair, both pointers and real fees in one Space. Row locks and fee row versions protect competing writes.",
+    "hides": "The service reads the history under the Space lock. The rule uses the latest qualifying rejection and the twentieth most recent proposal. The resource uses the existing queries.",
     "callersKnow": [
-      "Write the pair and its two pointers in one transaction.",
-      "Use ordered Transaction IDs for review and refusal."
+      "All four Doors return one quota decision.",
+      "The resource requires access to the approved Merchant query.",
+      "A governance write needs an AAL2 reviewer and a Confirm token."
     ],
-    "deletionTest": "Without the reverse check, an edit to a linked Transaction can leave a pair with one canonical leg.",
+    "deletionTest": "A count before the lock would admit two calls for one place. A second projection could disclose private names.",
     "alternatives": [
       {
-        "name": "A flag on each leg",
-        "rejectedBecause": "A flag gives no identity to the pair or its costs."
+        "name": "Use the oldest submission",
+        "rejectedBecause": "With 21 in the week the oldest expiry leaves 20 and no free place."
       },
       {
-        "name": "Check only the pair",
-        "rejectedBecause": "A later Transaction update can change the sign or remove a fee."
+        "name": "Filter only discovery",
+        "rejectedBecause": "A caller can request a URI directly."
       }
     ],
     "relation": [
       {
+        "modelAction": "Submit",
         "concrete": {
-          "path": "packages/db/src/schema/transfers.ts",
-          "symbol": "transfers"
-        },
-        "modelAction": "Link"
+          "path": "apps/api/src/services/enrichment/submissions.ts",
+          "symbol": "submitMerchant"
+        }
       },
       {
+        "modelAction": "Discover",
         "concrete": {
-          "path": "packages/supabase/supabase/schemas/15_transfers.sql",
-          "symbol": "transfer_pair_guard"
-        },
-        "modelAction": "Unlink"
+          "path": "packages/mcp/src/resources.ts",
+          "symbol": "registerIdResource"
+        }
       },
       {
+        "modelAction": "Read",
         "concrete": {
-          "path": "packages/supabase/supabase/schemas/15_transfers.sql",
-          "symbol": "transfer_pair_guard"
-        },
-        "modelAction": "Invalidate"
+          "path": "packages/mcp/src/resources.ts",
+          "symbol": "registerIdResource"
+        }
       },
       {
+        "modelAction": "Review",
         "concrete": {
-          "path": "packages/supabase/supabase/schemas/15_transfers.sql",
-          "symbol": "transfer_pair_guard"
-        },
-        "modelAction": "RemoveFee"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/schema/transfer_suggestions.ts",
-          "symbol": "transferSuggestions"
-        },
-        "modelAction": "Review"
+          "path": "apps/api/src/trpc/init.ts",
+          "symbol": "superAdminProcedure"
+        }
       }
     ],
     "omitted": [
-      "The database tests cover score bounds, signal codes, usage grants and actual row locks."
+      "The tests compare the exact dates, seconds, error sentences and headers.",
+      "The integration tests cover the TOTP session, the Public Suffix List and private Storage."
     ]
   },
   "model": {
-    "module": "formal/b14-s1-transfer-pairs/TransferPairs.tla",
-    "config": "formal/b14-s1-transfer-pairs/TransferPairs.cfg",
+    "module": "formal/b18-s7-merchant-doors/MerchantDoors.tla",
+    "config": "formal/b18-s7-merchant-doors/MerchantDoors.cfg",
     "dependencies": [],
     "bounds": [
-      "Five rows, two disjoint candidate pairs, one pair with a shared leg and one cross-Space pair.",
-      "One fee and one local review key. Invalid leg edits share one unavailable state."
+      "Two calls, eight principal classes, open counts 9 to 11, weekly counts 19 to 21 and a pause age of 29 or 30 days."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"],
+    "invariants": ["Quota", "Scoped", "Private", "Governance"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b14-s1-transfer-pairs/TransferPairs.tla",
-    "action": "Link",
-    "original": "  /\\ refs = Legs(p)",
-    "replacement": "  /\\ refs \\subseteq Legs(p)",
-    "defect": "Allowing a subset of the two back-links permits a pair with a missing pointer.",
+    "file": "formal/b18-s7-merchant-doors/MerchantDoors.tla",
+    "action": "Submit",
+    "original": "       LET used == Cardinality(accepted)",
+    "replacement": "       LET used == 0",
+    "defect": "The second call counts available places before the first call commits.",
     "expect": {
       "kind": "invariant",
-      "name": "ExactLinks"
+      "name": "Quota"
     }
   },
   "limits": [
-    "The model checks committed states. The two-connection tests exercise conflicting PostgreSQL snapshots.",
-    "The SQL tests distinguish null amounts, Account identity, signs, dates, Kind, fee status and the role matrix."
+    "Both proposals share one Space. Each step that counts and writes is atomic. The age starts with a qualifying third rejection.",
+    "The read uses one Merchant. The other User has no override. The model treats disabled read tools as absent.",
+    "Consent represents permission to submit or the confirmation of a governance write. The tests exercise each transport and check the actual queue fields."
   ]
 }

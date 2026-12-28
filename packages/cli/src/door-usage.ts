@@ -87,7 +87,7 @@ const CATEGORY_DETAILS = [
 ];
 
 export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
-  ["merchants", "Find, correct and submit Merchants"],
+  ["merchants", "Find, correct, submit and review Merchants"],
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
@@ -289,7 +289,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     "merchants.reviewQueue",
     {
       description: "Review Merchant submissions, the directory or the private decision log",
-      flags: flagsOf({ view: textFlag("submissions, directory or audit") }),
+      flags: flagsOf({ view: textFlag("submissions (default), directory, audit or access") }),
     },
   ],
   [
@@ -300,7 +300,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
         submissionId: textFlag("Submission ID"),
         canonicalName: textFlag("Public name written by the reviewer"),
         domain: textOrNullFlag("Reviewed domain or --no-domain to clear it"),
-        aliasKind: textFlag("Global alias type"),
+        aliasKind: textFlag("exact, normalized, regex, prefix or provider_entity"),
         pattern: textFlag("Reviewed pattern"),
       }),
     },
@@ -320,7 +320,9 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
         merchantId: textFlag("Merchant ID"),
         canonicalName: textFlag("Public name"),
         domain: textOrNullFlag("Reviewed domain or --no-domain to clear it"),
-        file: textFlag("Base64 PNG, JPEG or WebP up to 1 MiB via --stdin"),
+        file: textFlag(
+          "Base64 PNG, JPEG or WebP up to 1 MiB and 2048 px per side, or use --upload-path",
+        ),
         uploadPath: textFlag("Temporary Vault path"),
         permission: textFlag("brand_kit or written_permission"),
         sourceUrl: textFlag("Source URL"),
@@ -344,7 +346,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       description: "Hide Merchant logos or lift a takedown",
       flags: flagsOf({
         merchantId: textFlag("Merchant ID"),
-        lifted: booleanFlag("Lift the takedown"),
+        lifted: booleanFlag("true to lift the takedown, false to hide all logos"),
       }),
     },
   ],
@@ -352,7 +354,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     "merchants.search",
     {
       description: "Find approved Merchants by name or domain",
-      flags: flagsOf({ query: textFlag("Name or domain") }),
+      flags: flagsOf({ query: textFlag("Public name, private name or domain") }),
     },
   ],
   [
@@ -380,7 +382,9 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       flags: flagsOf({
         merchantId: textFlag("Merchant ID"),
         displayName: textFlag("Private Nice name"),
-        file: textFlag("Base64 PNG, JPEG or WebP up to 1 MiB via --stdin"),
+        file: textFlag(
+          "Base64 PNG, JPEG or WebP up to 1 MiB and 2048 px per side, or use --upload-path",
+        ),
         uploadPath: textFlag("Vault upload path in your Space"),
       }),
     },
@@ -391,8 +395,8 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       description: "Submit the normalised bank description, name and optional website for review",
       flags: flagsOf({
         transactionId: textFlag("Transaction ID"),
-        proposedName: textFlag("Proposed Merchant name"),
-        domain: textFlag("Website domain"),
+        proposedName: textFlag("Plain name of up to 80 characters without a URL"),
+        domain: textFlag("Website domain without a scheme or path"),
         merchantId: textFlag("Merchant to correct"),
         consent: booleanFlag("Agree to review and permanent publication if approved"),
         wikidataId: textFlag("Wikidata QID for matching only"),

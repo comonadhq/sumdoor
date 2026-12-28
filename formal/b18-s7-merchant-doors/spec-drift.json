@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "specs": ["formal/b18-s7-merchant-doors/contract.md"],
+  "tests": [
+    "packages/merchants/src/governance.test.ts",
+    "apps/api/src/services/enrichment/__tests__/submission-quotas.test.ts",
+    "apps/api/src/services/enrichment/__tests__/merchant-doors.test.ts",
+    "apps/api/src/mcp/merchant-resource.test.ts",
+    "apps/api/src/services/platform/__tests__/merchants.test.ts",
+    "packages/cli/src/cli.test.ts"
+  ],
+  "links": [
+    {"criterion":"B18-QUOTAS","controls":["B18-QUOTA","B18-WINDOW","B18-REOPEN"]},
+    {"criterion":"B18-PROPOSAL","controls":["B18-VALIDATION","B18-PLAIN","B18-PSL","B18-DUPLICATES","B18-CONSENT"]},
+    {"criterion":"B18-RESOURCE-ACCESS","controls":["B18-RESOURCE","B18-HIDDEN","B18-READ","B18-SCOPES","B18-PRIVATE-LOGO","B18-NAME-SEARCH"]},
+    {"criterion":"B18-REVIEW","controls":["B18-GUARDS","B18-GROUP","B18-GOVERNANCE","B18-HELP","B18-INPUT","B18-AUDIT","B18-ROLLBACK"]}
+  ],
+  "exemptions": [
+    {"control":"B18-ASSIGN","kind":"shared","reason":"The correction suite checks Undo of a Merchant assignment."},
+    {"control":"B18-ASSIGN-COUNTRY","kind":"shared","reason":"The correction suite checks country locks."},
+    {"control":"B18-ALIAS-ORDER","kind":"shared","reason":"The correction suite checks alias revision order."},
+    {"control":"B18-LOGO-RACE","kind":"shared","reason":"The correction suite checks concurrent file cleanup."},
+    {"control":"B05-CLI-LOOPBACK","kind":"shared","reason":"The CLI suite also checks browser sign-in."},
+    {"control":"B08-S3-CLI-TABLE","kind":"shared","reason":"The CLI suite also checks table output."}
+  ]
+}

@@ -568,7 +568,13 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       group = program.command(noun).description(GROUP_DESCRIPTIONS.get(noun) ?? "");
       if (noun === "tx") group.alias("transactions");
     }
-    const command = group.command(verb).description(usage.description);
+    const help = [usage.description];
+    if (noun === "merchants") {
+      help.push(`Requires ${door.scope}.`);
+      if (door.scope === "merchants.admin") help.push("Use a Platform Admin session at AAL2.");
+      if (door.confirm) help.push("Preview with --dry-run and confirm with --yes.");
+    }
+    const command = group.command(verb).description(help.join(" "));
     for (const flag of usage.flags) {
       for (const option of optionsOf(command, flag)) command.addOption(option);
     }
@@ -624,6 +630,14 @@ export async function runCli(argv: readonly string[], io: CliRuntimeIo = {}): Pr
       return EXIT_CODES.USAGE;
     }
     if (error instanceof CliError) {
+      const { json, agent } = readGlobalOptions(program);
+      if (error.code === "RATE_LIMITED" && (json || agent)) {
+        const { message, code, reason, retryAfterSeconds, requestId } = error;
+        stderr(
+          JSON.stringify({ error: message, code, reason, retryAfterSeconds, requestId }) + "\n",
+        );
+        return error.exitCode;
+      }
       const parts = [error.message];
       if (error.code === "RATE_LIMITED") parts.push(error.code);
       if (error.retryAfterSeconds !== undefined)
