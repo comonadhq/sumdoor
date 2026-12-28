@@ -175,7 +175,7 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
         (url) => url.pathname === "/import" && url.searchParams.get("next") === next,
       );
       await pick(page, "statement");
-      await expect(page.getByText("Matched the n26 preset.")).toBeVisible();
+      await expect(page.getByText("Matched the N26 preset.")).toBeVisible();
       await screen(page, "--state-mapping");
       await page.evaluate(() => {
         window.dispatchEvent(new Event("focus"));

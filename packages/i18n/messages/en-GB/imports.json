@@ -87,6 +87,7 @@
     "noCurrencies": "No supported currencies were found. Check the currency column.",
     "preset": "Matched the {name} preset.",
     "presetOnly": "Manual matching leaves out the preset’s fee and status rules.",
+    "unknownPreset": "Matched a preset.",
     "validate": "Check mapping"
   },
   "omitted": {
@@ -96,6 +97,16 @@
     "unreadable": "{count, plural, one {# row has an unreadable currency.} other {# rows have an unreadable currency.}}"
   },
   "option": "Bring in transactions from a bank statement.",
+  "presets": {
+    "amexUk": "Amex UK",
+    "barclays": "Barclays",
+    "chase": "Chase",
+    "monzo": "Monzo",
+    "n26": "N26",
+    "revolut": "Revolut",
+    "starling": "Starling",
+    "wise": "Wise"
+  },
   "preview": {
     "batch": "Batch {index}",
     "batches": "Import batches",

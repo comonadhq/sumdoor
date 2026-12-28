@@ -1,3 +1,4 @@
+import type { MessageKey } from "@sumdoor/i18n";
 import { Button } from "@sumdoor/ui/components/button";
 import { Input } from "@sumdoor/ui/components/input";
 import { useTranslations } from "next-intl";
@@ -5,6 +6,17 @@ import { useState } from "react";
 
 import { Field, SelectField } from "../accounts/field";
 import type { Draft, Mapping } from "./contract";
+
+const presetNames = new Map<string, MessageKey>([
+  ["amex-uk", "imports.presets.amexUk"],
+  ["barclays", "imports.presets.barclays"],
+  ["chase", "imports.presets.chase"],
+  ["monzo", "imports.presets.monzo"],
+  ["n26", "imports.presets.n26"],
+  ["revolut", "imports.presets.revolut"],
+  ["starling", "imports.presets.starling"],
+  ["wise", "imports.presets.wise"],
+]);
 
 const fields = {
   date: "imports.fields.date",
@@ -40,6 +52,7 @@ export function MappingStep({
   const t = useTranslations();
   const [editing, edit] = useState(false);
   const { mapping, source, currencies } = proposal;
+  const presetName = source && presetNames.get(source);
   return (
     <section className="space-y-5">
       <div className="space-y-1">
@@ -63,7 +76,9 @@ export function MappingStep({
               ? t("imports.mapping.model")
               : source === "caller"
                 ? t("imports.mapping.checked")
-                : t("imports.mapping.preset", { name: source ?? "" })}
+                : presetName
+                  ? t("imports.mapping.preset", { name: t(presetName) })
+                  : t("imports.mapping.unknownPreset")}
           </p>
           <dl className="divide-y divide-border border-y border-border">
             {columns.map((key) =>

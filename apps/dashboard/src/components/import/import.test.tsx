@@ -192,3 +192,26 @@ test("idle broadcasts do not spend a batch's 26 fallback reads", () => {
   expect(interval(batch, "running", true, 66)).toBe(false);
   expect(interval("reopened", "completed", true, 73)).toBe(false);
 });
+
+test.each([
+  ["n26", "N26"],
+  ["monzo", "Monzo"],
+  ["starling", "Starling"],
+  ["barclays", "Barclays"],
+  ["amex-uk", "Amex UK"],
+  ["revolut", "Revolut"],
+  ["wise", "Wise"],
+  ["chase", "Chase"],
+])("the matched preset %s has a catalogue name", (source, name) => {
+  const html = renderDraft({ mapping, source, header: [], currencies: ["EUR"] }, "mapping");
+  expect(html).toContain("Matched the " + name + " preset.");
+});
+
+test("an unknown preset keeps the match and hides its slug", () => {
+  const html = renderDraft(
+    { mapping, source: "future-bank", header: [], currencies: ["EUR"] },
+    "mapping",
+  );
+  expect(html).toContain("Matched a preset.");
+  expect(html).not.toContain("future-bank");
+});
