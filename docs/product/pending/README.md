@@ -64,5 +64,8 @@ Appended by the board's docs PR; a row is never edited once a fragment may use i
 | 2026-12-24 | `a` | DS-201–DS-240 | second lane `a` block; allocated at the 2026-12-24 fold because B05/S1–S2 filled DS-1–DS-20 |
 | 2026-12-24 | `b` | DS-241–DS-280 | second lane `b` block; allocated at the 2026-12-24 fold because B06/S1 filled DS-21–DS-40 |
 | 2026-12-24 | `ops` | DS-281–DS-320 | fourth `ops` block; allocated at the 2026-12-24 fold with 11 ids left in DS-121–DS-160 after B07/S3 (DS-149) |
+| 2026-12-28 | `a` | DS-321–DS-360 | third lane `a` block; allocated at the 2026-12-28 fold with 8 ids left in DS-201–DS-240 after B09/S6 (DS-232) |
+| 2026-12-28 | `c` | DS-361–DS-400 | second lane `c` block; allocated at the 2026-12-28 fold because B09/S7 filled DS-41–DS-60 |
+| 2026-12-28 | `ops` | DS-401–DS-440 | fifth `ops` block; allocated at the 2026-12-28 fold with 3 ids left in DS-281–DS-320 after T36 (DS-317) |
 
 The next block per lane is allocated beside the first fold that finds a lane within ten ids of its ceiling; a lane with two blocks spends the older first (rule 3).
