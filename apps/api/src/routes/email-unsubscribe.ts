@@ -3,6 +3,7 @@ import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import { Hono } from "hono";
 import { html } from "hono/html";
 
+import { ADDRESS_CALLS_PER_WINDOW, addressRateLimit, RATE_WINDOW_MS } from "../api/rate-limit";
 import { asService } from "../api/roles";
 import {
   applyEmailAction,
@@ -40,7 +41,12 @@ function confirmation(action?: EmailAction) {
 }
 
 export function emailUnsubscribe(database: Database, secret: string | undefined) {
-  return new Hono().on(["GET", "POST"], "/email/unsubscribe", async (c) => {
+  const limit = addressRateLimit({
+    limit: ADDRESS_CALLS_PER_WINDOW,
+    windowMs: RATE_WINDOW_MS,
+    now: () => Date.now(),
+  });
+  return new Hono().on(["GET", "POST"], "/email/unsubscribe", limit, async (c) => {
     c.header("Cache-Control", "no-store");
     c.header("Referrer-Policy", "no-referrer");
     c.header(

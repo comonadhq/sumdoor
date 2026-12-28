@@ -12,6 +12,7 @@ import {
   openDatabase,
   spaceIdOf,
 } from "../__tests__/harness";
+import { ADDRESS_CALLS_PER_WINDOW } from "../api/rate-limit";
 import { asService } from "../api/roles";
 import { createApp } from "../app";
 import { emitNotice } from "../services/emission";
@@ -81,6 +82,40 @@ async function audits() {
 
 const unsubscribe = "List-Unsubscribe=One-Click";
 const undo = "action=undo";
+
+test("excessive requests from one address stop before a signed POST changes settings", async () => {
+  const app = createApp({
+    database,
+    router: appRouter,
+    env: { SUMDOOR_EMAIL_LINK_SECRET: secret },
+  });
+  const path = "/email/unsubscribe";
+  const token = signSubscription(secret, space, ["export_completed"]);
+  const baseline = await settings();
+  const headers = { "Fly-Client-IP": "203.0.113.10" };
+  const clock = spyOn(Date, "now").mockReturnValue(Date.now());
+  try {
+    for (let n = 0; n < ADDRESS_CALLS_PER_WINDOW; n++) {
+      expect((await app.request(path, { headers })).status).toBe(400);
+    }
+    const blocked = await app.request(`${path}?t=${token}`, {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/x-www-form-urlencoded" },
+      body: unsubscribe,
+    });
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toMatchObject({ code: "RATE_LIMITED" });
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(
+      (await app.request(`${path}?t=${token}`, { headers: { "Fly-Client-IP": "203.0.113.11" } }))
+        .status,
+    ).toBe(200);
+  } finally {
+    clock.mockRestore();
+  }
+  expect(await settings()).toEqual(baseline);
+  expect(await audits()).toEqual([]);
+});
 
 test("one click and Undo are inert after Space erasure", async () => {
   const token = signSubscription(secret, space, ["export_completed"]);
