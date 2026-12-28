@@ -50,6 +50,7 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
         : "file";
   const index = steps.indexOf(active);
   const scope = `${active}:${mapping ?? ""}`;
+  if (error !== null && error.scope !== scope) setError(null);
 
   async function propose(file: File, columns?: Mapping) {
     if (picking.current) return;

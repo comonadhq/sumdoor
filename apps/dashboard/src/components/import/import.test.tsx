@@ -183,6 +183,9 @@ test.each([
     await visit(search);
     expect(container.textContent).toContain(destination);
     expect(container.textContent).not.toContain("Check your columns");
+    await visit(original);
+    expect(container.textContent).toContain("Edit columns");
+    expect(container.textContent).not.toContain("Check your columns");
   } finally {
     await act(async () => root.unmount());
     if (previousLocation) Object.defineProperty(globalThis, "location", previousLocation);
