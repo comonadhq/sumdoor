@@ -356,11 +356,15 @@ function addNonImportAffectedTests(
   ) {
     selected.add(MUTATION_GATE);
   }
+  const isImportHistory =
+    changedFile.startsWith("packages/import/goldens/") && changedFile.endsWith(".rows.json");
   for (const [prefix, suite] of [
     ["packages/ledger/goldens/", "packages/ledger/src/transfers.test.ts"],
     ["packages/matching/goldens/", "packages/matching/src/dedup.test.ts"],
   ] as const) {
-    if (changedFile.startsWith(prefix) && allTestSet.has(suite)) selected.add(suite);
+    if ((isImportHistory || changedFile.startsWith(prefix)) && allTestSet.has(suite)) {
+      selected.add(suite);
+    }
   }
   if (changedFile.startsWith("tooling/auth/fixtures/")) {
     if (allTestSet.has("tooling/auth/push-hosted-auth.test.ts")) {

@@ -445,6 +445,10 @@ describe("affected test selection", () => {
     ["packages/matching/goldens/dedup/thresholds.json", "packages/matching/src/dedup.test.ts"],
     ["packages/ledger/goldens/transfers/goldens.json", "packages/ledger/src/transfers.test.ts"],
     ["packages/ledger/goldens/transfers/thresholds.json", "packages/ledger/src/transfers.test.ts"],
+    ["packages/import/goldens/monzo.rows.json", "packages/ledger/src/transfers.test.ts"],
+    ["packages/import/goldens/monzo.rows.json", "packages/matching/src/dedup.test.ts"],
+    ["packages/import/goldens/amex-uk.rows.json", "packages/ledger/src/transfers.test.ts"],
+    ["packages/import/goldens/amex-uk.rows.json", "packages/matching/src/dedup.test.ts"],
   ] as const)("[control:P8-CI] a change to %s selects %s", (changed, suite) => {
     const verdict = selectAffectedTests({
       event: "pull_request",
