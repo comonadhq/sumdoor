@@ -1,118 +1,272 @@
 {
   "version": 1,
-  "change": "P10 Sankey allocation on three months (#172)",
-  "base": "d0e2231ed47e47dbfc639fd2e67226ccc50b68db",
+  "change": "B11/S4 — Undo and restore an Import batch (#338)",
+  "base": "d4401ff3e1c7b702e89f9251f74801a757e55652",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-undo.test.ts",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-contract.ts",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import.ts",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/imports.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/import.spec.ts",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--as-other__dark__1440.png",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--as-other__dark__390.png",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--as-other__light__1440.png",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--as-other__light__390.png",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-undo-dialog__dark__1440.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-undo-dialog__dark__390.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-undo-dialog__light__1440.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-undo-dialog__light__390.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import__dark__1440.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import__dark__390.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import__light__1440.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import__light__390.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/import/page.tsx",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/batch-list.tsx",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/batch-status.tsx",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/contract.ts",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/import-flow.tsx",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/preview.tsx",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/refusal.tsx",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/use-realtime.ts",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "docs/product/pending/alex-s0-p10-sankey-balancing-proof.md",
-      "obligation": "P10-GOLDENS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/blocks/B11.md",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/contract.md",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "docs/product/pending/alex-b11-s4-import-undo.md",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b11-s4-import-undo/ImportUndo.cfg",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/ledger/goldens/sankey/goldens.json",
-      "obligation": "P10-GOLDENS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b11-s4-import-undo/ImportUndo.tla",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b11-s4-import-undo/contract.md",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/ledger/src/candidates.ts",
-      "obligation": "P10-ROWS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "formal/b11-s4-import-undo/spec-drift.json",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/ledger/src/sankey-basis.ts",
-      "obligation": "P10-CASH",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/ledger/src/sankey-contract.ts",
-      "obligation": "P10-COVERAGE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/ledger/src/sankey-graph.ts",
-      "obligation": "P10-BALANCE",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/ledger/src/sankey.test.ts",
-      "obligation": "P10-GOLDENS",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/db/src/queries/imports.ts",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/ledger/src/sankey.ts",
-      "obligation": "P10-REFUND",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "P10-CI",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "P10-CI",
-      "modelRefs": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"]
+      "path": "packages/i18n/messages/en-GB/imports.json",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/sankey.ts",
-      "symbol": "projectSankeyReport"
+      "path": "apps/api/src/services/ledger/import.ts",
+      "symbol": "undoImport"
     },
-    "terms": ["Space", "Account", "Transaction", "Transfer", "Split", "Flow type", "Merchant"],
+    "terms": ["Space", "Import batch", "Transaction", "Account", "Activity"],
     "invariants": [
       {
-        "name": "GlobalBalance",
-        "modelRef": "GlobalBalance"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "Conservation",
-        "modelRef": "Conservation"
+        "name": "AuthorisedOnly",
+        "modelRef": "AuthorisedOnly"
       },
       {
-        "name": "PositiveWidths",
-        "modelRef": "PositiveWidths"
+        "name": "SingleClaim",
+        "modelRef": "SingleClaim"
       },
       {
-        "name": "Acyclic",
-        "modelRef": "Acyclic"
+        "name": "PreserveOtherMarks",
+        "modelRef": "PreserveOtherMarks"
+      },
+      {
+        "name": "ExactRestore",
+        "modelRef": "ExactRestore"
       }
     ],
     "adrs": [
@@ -122,21 +276,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-p10-sankey-balancing-proof/spec-drift.json",
-      "criteria": [
-        "P10-ROWS",
-        "P10-SPLIT",
-        "P10-NET",
-        "P10-REFUND",
-        "P10-FX",
-        "P10-CASH",
-        "P10-STATEMENT",
-        "P10-COVERAGE",
-        "P10-RANGE",
-        "P10-BALANCE",
-        "P10-GOLDENS",
-        "P10-CI"
-      ]
+      "matrix": "formal/b11-s4-import-undo/spec-drift.json",
+      "criteria": ["B11-ACCESS", "B11-STATE", "B11-REVIEW", "B11-RESTORE"]
     }
   },
   "category": {
@@ -145,142 +286,169 @@
     },
     "objects": [
       {
-        "name": "SankeyQuery",
+        "name": "ReviewedRows",
         "link": {
-          "path": "packages/ledger/src/sankey-contract.ts",
-          "symbol": "SankeyQuery"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "reviewImportRows"
         }
       },
       {
-        "name": "SankeyReport",
+        "name": "ImportReview",
         "link": {
-          "path": "packages/ledger/src/sankey-contract.ts",
-          "symbol": "SankeyReport"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "reviewImportRows"
         }
       }
     ],
     "arrows": [
       {
-        "name": "projectSankeyReport",
-        "from": "SankeyQuery",
-        "to": "SankeyReport",
+        "name": "reviewImportRows",
+        "from": "ReviewedRows",
+        "to": "ImportReview",
         "link": {
-          "path": "packages/ledger/src/sankey.ts",
-          "symbol": "projectSankeyReport"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "reviewImportRows"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Reversing canonical rows and Transfer pairs preserves the complete report, including ordered drill IDs.",
+    "equality": "The same ordered rows give the same ordered IDs and first reasons.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure projection defines no custom composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/sankey.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/import-undo.test.ts"
   },
   "abstraction": {
-    "hides": "Split weights, purchase snapshots, class, band, Category and Merchant nets, residuals and directed widths.",
+    "hides": "Each undo owns the exact IDs it marked at a particular time. A restore can clear only those marks.",
     "callersKnow": [
-      "Supply one Space, an inclusive period, the basis, snapshots, pairs and explicit Statement links.",
-      "Keep the coverage state and the estimate separate from cash flow."
+      "Supply the batch ID and confirm the effect.",
+      "Use the audit Activity to restore the batch."
     ],
-    "deletionTest": "Each renderer would have to net the rows and balance the period again.",
+    "deletionTest": "With time as the only test, the inverse can clear another removal from the same millisecond.",
     "alternatives": [
       {
-        "name": "Add monthly residuals",
-        "rejectedBecause": "A deficit in one month can cancel a surplus in another."
+        "name": "Delete rows",
+        "rejectedBecause": "The inverse must keep the original row and its links."
       },
       {
-        "name": "Use payment amounts as expenses",
-        "rejectedBecause": "The purchase and its payment would count twice."
+        "name": "Use only the ID list",
+        "rejectedBecause": "A later removal can change the mark on an ID in the list."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ledger/src/sankey.ts",
-          "symbol": "projectSankeyReport"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "undoImport"
         },
-        "modelAction": "Balance"
+        "modelAction": "Undo"
       },
       {
         "concrete": {
-          "path": "packages/ledger/src/sankey-graph.ts",
-          "symbol": "balancePeriod"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "reviewImportRows"
         },
-        "modelAction": "Balance"
+        "modelAction": "Undo"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "claimImportUndo"
+        },
+        "modelAction": "Undo"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "markImportRows"
+        },
+        "modelAction": "Undo"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "restoreImport"
+        },
+        "modelAction": "Restore"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "restoreImportRows"
+        },
+        "modelAction": "Restore"
       }
     ],
     "omitted": [
-      "Bun tests supply dates, multiple bands and classes, cash links, snapshots, coverage, amounts and row IDs.",
-      "Bun tests check cumulative refund values, paid and unpaid shares and Statement gaps across periods.",
-      "Tests cover the shared refund amount across Accounts, FX rounding, Split balances and the parent amount when Splits are invalid."
+      "The integration tests cover the eight reasons, row locks, the four Doors and RLS.",
+      "The dashboard tests cover the confirmation dialog, state words and links."
     ]
   },
   "model": {
-    "module": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
-    "config": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg",
+    "module": "formal/b11-s4-import-undo/ImportUndo.tla",
+    "config": "formal/b11-s4-import-undo/ImportUndo.cfg",
     "dependencies": [],
     "bounds": [
-      "Income from 0 to 2, reversals from 0 to 1, spend and refunds from 0 to 3, one signed class net from -2 to 2 and a top Merchant from 0 to 3.",
-      "Three sources, four bands, two Categories and two Merchant leaves."
+      "One batch, four states, four rows and two undo commands with distinct timestamps.",
+      "A single approval flag combines Space, Scope, onboarding and confirmation. A later mark can replace each owned mark."
     ],
     "fairness": [],
-    "invariants": ["GlobalBalance", "Conservation", "PositiveWidths", "Acyclic"],
+    "invariants": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla",
-    "action": "Balance",
-    "original": "      deficit == Pos(cost - source)",
-    "replacement": "      deficit == 0",
-    "defect": "A missing deficit source leaves the sinks larger than the sources.",
+    "file": "formal/b11-s4-import-undo/ImportUndo.tla",
+    "action": "Restore",
+    "original": "       IF r \\in owned /\\ marks[r] = cmd THEN Live ELSE marks[r]]",
+    "replacement": "       IF marks[r] = cmd THEN Live ELSE marks[r]]",
+    "defect": "Using only the time restores a row removed independently at the same time.",
     "expect": {
       "kind": "invariant",
-      "name": "GlobalBalance"
+      "name": "PreserveOtherMarks"
     }
   },
   "limits": [
-    "The model abstracts each input to a period total. It checks the layout of those totals and the residual.",
-    "The test labels and rates illustrate the contract. They cannot establish the actual card statements or historical exchange rates."
+    "The model treats each transaction as one atomic step. The service test races two confirmed calls against PostgreSQL.",
+    "The model checks ownership of marks. The tests check Activity delivery, history and Daily balances."
   ]
 }

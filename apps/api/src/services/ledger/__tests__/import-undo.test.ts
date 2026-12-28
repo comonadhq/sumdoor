@@ -22,7 +22,7 @@ import {
 import { keepPatReadLastUsed, openDatabase, SEED_PAT_READ } from "../../../__tests__/harness";
 import { emit } from "../../notifications/events";
 import { BALANCES_READ } from "../balances";
-import { restoreImport } from "../import";
+import { restoreImport, reviewImportRows } from "../import";
 import { IMPORT_UNDO, IMPORT_UNDONE, IMPORTS_READ } from "../import-contract";
 import { TRANSACTIONS_READ } from "../transactions";
 import { openRecomputeStores } from "./recompute-commits";
@@ -455,4 +455,20 @@ test("I19_import_undo_scope [control:B11-RESTORE] stale restores refuse and a la
     importBatchId: id,
     restoredIds: [unchanged],
   });
+});
+
+test("I19_import_undo_scope [control:B11-PARTITION] reviewImportRows preserves order and rejects an unknown reason", () => {
+  const first = crypto.randomUUID();
+  const kept = crypto.randomUUID();
+  const last = crypto.randomUUID();
+  const rows = [
+    { id: first, reason: null },
+    { id: kept, reason: "notes" },
+    { id: last, reason: null },
+  ];
+  expect(reviewImportRows(rows)).toEqual({
+    softDeletedIds: [first, last],
+    keptForReview: [{ id: kept, reason: "notes" }],
+  });
+  expect(() => reviewImportRows([{ id: kept, reason: "unknown" }])).toThrow();
 });

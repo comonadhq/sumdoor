@@ -741,6 +741,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `packages/ledger/src/sankey.test.ts` compares the complete reports after reversal of the rows and pairs.
 > The function defines no custom composition, functor or monad.
 
+> **Note 2026-12-28, B11/S4, Import undo (#338).**
+> `reviewImportRows` separates the IDs that the write marked from the rows kept for review.
+> Equal input rows give the same ordered IDs and reasons. The function defines no custom composition, functor or monad.
+> The typed witness in `apps/api/src/services/ledger/__tests__/import-undo.test.ts` checks the partition and rejects an unknown reason.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1257,6 +1262,13 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Balance` represents `projectSankeyReport` after the choice of basis and before layout.
 > The mutation omits the deficit source and violates `GlobalBalance`.
 > See `formal/s0-p10-sankey-balancing-proof/contract.md` for the criteria.
+
+> **Note 2026-12-28, B11/S4, Import undo (#338).**
+> ADR 0010 D4 governs `formal/b11-s4-import-undo/contract.md`.
+> `Undo` represents `undoImport`, `claimImportUndo`, `markImportRows` and `reviewImportRows`.
+> `Restore` represents `restoreImport` and `restoreImportRows`.
+> `formal/b11-s4-import-undo/ImportUndo.tla` and `formal/b11-s4-import-undo/ImportUndo.cfg` check `TypeOK`, `AuthorisedOnly`, `SingleClaim`, `PreserveOtherMarks` and `ExactRestore`.
+> `formal/b11-s4-import-undo/spec-drift.json` links the tests. A restore that checks only the timestamp violates `PreserveOtherMarks`.
 
 #### Verification
 
