@@ -1,0 +1,34 @@
+import type { Db } from "@sumdoor/db/queries/db";
+import type { DomainEvent } from "@sumdoor/db/queries/events";
+import { hasImportMark, restoreImportRows } from "@sumdoor/db/queries/imports";
+import type { z } from "zod";
+
+import { UNDO_STALE } from "./accounts";
+import type { IMPORT_UNDO } from "./import-contract";
+import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
+
+type ImportChange = z.output<typeof IMPORT_UNDO>;
+
+export async function checkImportUndo(db: Db, spaceId: string, { undo }: ImportChange) {
+  if (!(await hasImportMark(db, spaceId, undo.importBatchId, undo.undoneAt))) return UNDO_STALE;
+  return { ok: true as const, prepared: null };
+}
+
+export async function restoreImport(
+  db: Db,
+  spaceId: string,
+  { undo }: ImportChange,
+  hooks: WriteHooks,
+) {
+  const { importBatchId, undoneAt, transactionIds } = undo;
+  const restoredIds = await restoreImportRows(db, spaceId, importBatchId, undoneAt, transactionIds);
+  if (restoredIds === null) return UNDO_STALE;
+  await triggerSnapshot(db, spaceId, hooks);
+  const event: DomainEvent & { undo: null } = {
+    event: "import.restored",
+    keyParts: [importBatchId],
+    payload: { importBatchId, restoredIds },
+    undo: null,
+  };
+  return { ok: true as const, events: [event] };
+}

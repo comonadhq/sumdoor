@@ -11,13 +11,11 @@ import {
   claimImportUndo,
   countImportRepeats,
   csvBatch,
-  hasImportMark,
   importCurrencies,
   importHistory,
   listTransactionPresets,
   lockImport,
   markImportRows,
-  restoreImportRows,
   serializeImport,
   storeImportMapping,
 } from "@sumdoor/db/queries/imports";
@@ -40,13 +38,12 @@ import { z } from "zod";
 
 import { doorError } from "../../api/errors";
 import { today } from "../../api/today";
-import { NO_CURRENCY, UNDO_STALE } from "./accounts";
+import { NO_CURRENCY } from "./accounts";
 import {
   type BATCH,
   type CREATE,
   FILE_BYTES,
   fileHash,
-  type IMPORT_UNDO,
   type IMPORT_UNDONE,
   type IMPORTS_READ,
   importStatus,
@@ -376,30 +373,4 @@ export async function undoImport(
     result: { id: batch.id, undone_at: undoneAt, softDeletedIds, keptForReview },
     events: [event],
   };
-}
-
-type ImportChange = z.output<typeof IMPORT_UNDO>;
-
-export async function checkImportUndo(db: Db, spaceId: string, { undo }: ImportChange) {
-  if (!(await hasImportMark(db, spaceId, undo.importBatchId, undo.undoneAt))) return UNDO_STALE;
-  return { ok: true as const, prepared: null };
-}
-
-export async function restoreImport(
-  db: Db,
-  spaceId: string,
-  { undo }: ImportChange,
-  hooks: WriteHooks,
-) {
-  const { importBatchId, undoneAt, transactionIds } = undo;
-  const restoredIds = await restoreImportRows(db, spaceId, importBatchId, undoneAt, transactionIds);
-  if (restoredIds === null) return UNDO_STALE;
-  await triggerSnapshot(db, spaceId, hooks);
-  const event: DomainEvent & { undo: null } = {
-    event: "import.restored",
-    keyParts: [importBatchId],
-    payload: { importBatchId, restoredIds },
-    undo: null,
-  };
-  return { ok: true as const, events: [event] };
 }

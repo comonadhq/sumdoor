@@ -115,8 +115,8 @@ registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS)
 
 import { LANE_B_ACTIVITY_TYPES, type LaneBActivityType } from "@sumdoor/db/vocabularies";
 
-import { checkImportUndo, restoreImport } from "./import";
 import { IMPORT_UNDO } from "./import-contract";
+import { checkImportUndo, restoreImport } from "./import-undo";
 
 const tImports = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "imports" });
 

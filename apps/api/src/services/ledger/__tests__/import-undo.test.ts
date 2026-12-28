@@ -22,8 +22,9 @@ import {
 import { keepPatReadLastUsed, openDatabase, SEED_PAT_READ } from "../../../__tests__/harness";
 import { emit } from "../../notifications/events";
 import { BALANCES_READ } from "../balances";
-import { restoreImport, reviewImportRows } from "../import";
+import { reviewImportRows } from "../import";
 import { IMPORT_UNDO, IMPORT_UNDONE, IMPORTS_READ } from "../import-contract";
+import { restoreImport } from "../import-undo";
 import { TRANSACTIONS_READ } from "../transactions";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertRow } from "./snapshot-fixture";
