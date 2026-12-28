@@ -201,6 +201,12 @@ const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 export type SearchMatchMode = (typeof SEARCH_MATCH_MODES)[number];
 
 export type SearchTransactionsOptions = {
+  readonly matchingPrivateNames?: (
+    db: Db,
+    spaceId: string,
+    mode: SearchMatchMode,
+    query: string,
+  ) => Promise<readonly string[]>;
   readonly query: string;
   readonly filters?: TransactionFilters;
   readonly cursor?: string;
@@ -666,8 +672,16 @@ export async function getTransactionById(
   };
 }
 
-function searchPredicate(spaceId: string, mode: SearchMatchMode, query: string): SQL {
-  return sql`${transactions.id} = any (array(select matched.id from private.search_transaction_ids(${spaceId}::uuid, ${mode}, ${query}) as matched(id)))`;
+function searchPredicate(
+  spaceId: string,
+  mode: SearchMatchMode,
+  query: string,
+  merchantIds: readonly string[],
+): SQL {
+  const stored = sql`${transactions.id} = any (array(select matched.id from private.search_transaction_ids(${spaceId}::uuid, ${mode}, ${query}) as matched(id)))`;
+  if (!merchantIds.length) return stored;
+  return sql`(${stored} or (${inArray(transactions.merchantId, merchantIds)}
+    and not ('display_name' = any(${transactions.lockedFields}))))`;
 }
 
 async function runSearchPage(
@@ -678,12 +692,14 @@ async function runSearchPage(
   limit: number,
   mode: SearchMatchMode,
   trimmedQuery: string,
+  matchingPrivateNames: SearchTransactionsOptions["matchingPrivateNames"],
 ): Promise<{ readonly items: readonly TransactionRow[]; readonly nextCursor: string | null }> {
+  const merchantIds = (await matchingPrivateNames?.(db, validSpaceId, mode, trimmedQuery)) ?? [];
   const whereClause = assembleWhereClause(
     validSpaceId,
     filterConditions,
     cursor,
-    searchPredicate(validSpaceId, mode, trimmedQuery),
+    searchPredicate(validSpaceId, mode, trimmedQuery, merchantIds),
   );
   const rows = await db
     .select()
@@ -744,6 +760,7 @@ export async function searchTransactions(
       limit,
       cursor.m,
       sanitizedQuery,
+      options.matchingPrivateNames,
     );
     return { items: page.items, nextCursor: page.nextCursor, matchMode: cursor.m };
   }
@@ -756,6 +773,7 @@ export async function searchTransactions(
     limit,
     "fts",
     sanitizedQuery,
+    options.matchingPrivateNames,
   );
   if (ftsPage.items.length > 0) {
     return { items: ftsPage.items, nextCursor: ftsPage.nextCursor, matchMode: "fts" };
@@ -769,6 +787,7 @@ export async function searchTransactions(
     limit,
     "trgm",
     sanitizedQuery,
+    options.matchingPrivateNames,
   );
   if (trgmPage.items.length > 0) {
     return { items: trgmPage.items, nextCursor: trgmPage.nextCursor, matchMode: "trgm" };
@@ -2276,6 +2295,13 @@ type RestoreValues = Partial<
     | "categoryId"
     | "flowType"
     | "flowTypeOverride"
+    | "merchantId"
+    | "merchantSource"
+    | "merchantConfidence"
+    | "countryCode"
+    | "countrySource"
+    | "countryConfidence"
+    | "displayName"
     | "notes"
     | "status"
     | "removedAt"
@@ -2294,6 +2320,13 @@ function restorePredicate(spaceId: string, id: string, expected: RestoreValues) 
   ];
   if (expected.removedAt === undefined) checks.push(isNull(transactions.removedAt));
   for (const key of [
+    "merchantId",
+    "merchantSource",
+    "merchantConfidence",
+    "countryCode",
+    "countrySource",
+    "countryConfidence",
+    "displayName",
     "notes",
     "categoryId",
     "flowType",

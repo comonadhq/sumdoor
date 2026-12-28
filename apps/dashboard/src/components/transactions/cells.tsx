@@ -157,7 +157,7 @@ export function NameCell({
   const shown = <NameText name={name} muted={isPending(transaction)} />;
   return (
     <span data-slot="transaction-name" className="flex min-w-0 items-center gap-2">
-      {name === null ? null : <LogoImg name={name} size={LOGO_PX} />}
+      {transaction.logo || name === null ? null : <LogoImg name={name} size={LOGO_PX} />}
       <PlaceSlot place="name_cell" after="logo" places={places} transaction={transaction} />
       {displayName === null || rawDescription === null ? (
         shown
@@ -220,6 +220,8 @@ export function SignalsCell({
 }
 
 const EDITABLE_LOCKS = {
+  merchant_id: "ui.merchants.title",
+  display_name: "ui.merchants.niceName",
   category_id: "ledger.transactions.column.category",
   flow_type_override: "ledger.transactions.detail.override",
   notes: "ledger.transactions.detail.notes",

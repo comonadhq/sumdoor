@@ -72,6 +72,44 @@ test("[control:B18-FILTER] private rules require an own Space and Provider, and 
   ).toBe(false);
 });
 
+test("a Space correction can select a foreign Merchant only in its saved context", () => {
+  const payment = { ...input, countryCode: null, homeCountry: "GB" };
+  const merchant = { ...cafe, countryCodes: ["IE"] };
+  const correction = { ...own, merchantId: merchant.id, country: "GB" };
+  const globalAlias = { ...alias, country: "GB" };
+  const candidates = {
+    merchants: [merchant],
+    aliases: [correction, globalAlias],
+    trigramCandidates: [{ merchantId: merchant.id, similarity: 1 }],
+  };
+  expect(resolveMerchant(payment, { ...candidates, aliases: [globalAlias] }).resolved).toBe(false);
+  expect(resolveMerchant(payment, candidates)).toMatchObject({
+    merchantId: merchant.id,
+    matchedAliasId: correction.id,
+    source: "normalized",
+  });
+  for (const change of [
+    { spaceId: "south" },
+    { provider: "manual" },
+    { countryCode: "DE" },
+    { rawDescriptor: "Different shop" },
+    { mcc: "5411" },
+  ] as const) {
+    expect(resolveMerchant({ ...payment, ...change }, candidates).resolved).toBe(false);
+  }
+  for (const change of [
+    { status: "pending" },
+    { status: "rejected" },
+    { status: "retired" },
+    { mergedInto: books.id },
+    { amountSign: "credit" },
+  ] as const) {
+    expect(
+      resolveMerchant(payment, { ...candidates, merchants: [{ ...merchant, ...change }] }).resolved,
+    ).toBe(false);
+  }
+});
+
 test("a protected choice never falls through to an automatic match", () => {
   expect(resolveMerchant({ ...input, locked: true }, pool)).toMatchObject({
     merchantId: null,

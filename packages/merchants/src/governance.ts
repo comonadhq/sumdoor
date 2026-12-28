@@ -1,3 +1,5 @@
+import { parse } from "tldts";
+
 // Source: DZ-75
 export const LOGO_UPLOAD_MAX_BYTES = 1_048_576;
 export const LOGO_UPLOAD_MAX_PX = 2048;
@@ -9,4 +11,41 @@ const HOSTNAME =
 export function logoDomain(value: string | null | undefined) {
   const domain = value?.trim().toLowerCase();
   return domain && domain.length <= 253 && HOSTNAME.test(domain) ? domain : undefined;
+}
+
+// Source: DZ-75
+export const SUBMISSIONS_OPEN_MAX = 10;
+export const SUBMISSIONS_PER_7D_MAX = 20;
+export const REJECTIONS_PAUSE_DAYS = 30;
+export const REJECTIONS_THRESHOLD = 3;
+export const DEDUP_TRGM_MIN = 0.6;
+export const LOGO_BASE64_MAX = 4 * Math.ceil(LOGO_UPLOAD_MAX_BYTES / 3);
+
+export function validMerchantText(value: string) {
+  return !value.includes("\0") && !/\p{Cs}/u.test(value);
+}
+
+export function validDisplayName(value: string) {
+  return !/[\p{Cc}\p{Cs}]/u.test(value) && /[^\s\p{Cc}\p{Cf}\p{Cs}]/u.test(value);
+}
+
+export function validProposedName(value: string) {
+  return (
+    validDisplayName(value) &&
+    Array.from(value).length <= 80 &&
+    value === value.normalize("NFC") &&
+    !/[\p{Bidi_Control}:/\\@?#%]|[\p{L}\p{N}]\.[\p{L}\p{N}]/u.test(value)
+  );
+}
+
+export function registrableDomain(value: string) {
+  if (!/^[\p{L}\p{M}\p{N}.-]+$/u.test(value)) return;
+  const url = URL.parse(`https://${value}`);
+  const host = logoDomain(url?.hostname);
+  if (!host) return;
+  const { domain, isIcann, isPrivate } = parse(host, {
+    extractHostname: false,
+    allowPrivateDomains: true,
+  });
+  return domain && !domain.startsWith("www.") && (isIcann || isPrivate) ? domain : undefined;
 }

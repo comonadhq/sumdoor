@@ -18,12 +18,18 @@ import type {
   CategoryMappingProvider,
 } from "@sumdoor/db/vocabularies";
 import { normaliseDescriptor } from "@sumdoor/merchants";
+import { createClient } from "@supabase/supabase-js";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { descriptorsByIds, ENRICHMENT_BATCH_SIZE } from "../ledger/read-contracts";
-import { approvedCandidates } from "../platform/read-contracts";
+import {
+  descriptorsByIds,
+  ENRICHMENT_BATCH_SIZE,
+  type SearchMatchMode,
+} from "../ledger/read-contracts";
+import { approvedCandidates, approvedMerchantsByIds } from "../platform/read-contracts";
 import { CATEGORY_COLUMNS, categoryName, shownColour } from "./category-row";
+import { resolveLogos } from "./logos";
 
 export type CategoryMapping = {
   readonly categoryId: string;
@@ -210,4 +216,103 @@ export async function childHints(
       ),
     )
     .orderBy(asc(categories.id));
+}
+
+export const LOGO = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("monogram"), name: z.string(), takenDown: z.boolean() }),
+  z.object({ kind: z.enum(["admin", "private", "provider"]), name: z.string(), src: z.string() }),
+  z.object({
+    kind: z.literal("brandfetch"),
+    name: z.string(),
+    domain: z.string(),
+    brandfetchClientId: z.string(),
+  }),
+]);
+
+export const MERCHANT_STORAGE = z.object({
+  SUPABASE_URL: z.url(),
+  SUPABASE_SECRET_KEY: z.string().trim().min(1),
+});
+
+export function merchantStorage() {
+  const config = MERCHANT_STORAGE.parse(process.env);
+  return createClient(config.SUPABASE_URL, config.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }).storage;
+}
+
+export const MERCHANT = z.object({
+  id: z.guid(),
+  canonicalName: z.string(),
+  domain: z.string().nullable(),
+  displayName: z.string(),
+  privateName: z.string().nullable(),
+  logo: LOGO,
+});
+export type MerchantView = z.output<typeof MERCHANT>;
+export async function matchingPrivateNames(
+  db: Db,
+  spaceId: string,
+  mode: SearchMatchMode,
+  query: string,
+) {
+  const { displayName, merchantId } = spaceMerchantOverrides;
+  const matches =
+    mode === "fts"
+      ? sql`util.generate_transactions_fts(null, ${displayName}, null)
+        @@ plainto_tsquery('pg_catalog.simple', util.immutable_unaccent(${query}))`
+      : sql`extensions.word_similarity(${query}, ${displayName}) >= 0.6::real`;
+  const rows = await db
+    .select({ merchantId })
+    .from(spaceMerchantOverrides)
+    .where(and(eq(spaceMerchantOverrides.spaceId, spaceId), matches));
+  const approved = await approvedMerchantsByIds(
+    db,
+    rows.map((row) => row.merchantId),
+  );
+  return approved.map((row) => row.id);
+}
+
+export async function merchantViews(
+  db: Db,
+  spaceId: string,
+  ids: readonly string[],
+): Promise<Map<string, MerchantView>> {
+  const approved = await approvedMerchantsByIds(db, [...new Set(ids)]);
+  if (!approved.length) return new Map();
+  const overrides = await db
+    .select()
+    .from(spaceMerchantOverrides)
+    .where(
+      and(
+        eq(spaceMerchantOverrides.spaceId, spaceId),
+        inArray(
+          spaceMerchantOverrides.merchantId,
+          approved.map((m) => m.id),
+        ),
+      ),
+    );
+  const byId = new Map(overrides.map((o) => [o.merchantId, o]));
+  const rows = approved.map((merchant) => {
+    const override = byId.get(merchant.id) ?? null;
+    return { merchant, override, name: override?.displayName ?? merchant.canonicalName };
+  });
+  const logos = await resolveLogos(merchantStorage(), spaceId, rows);
+  return new Map(
+    rows.map(({ merchant: { id, canonicalName, domain }, name, override }, i) => {
+      const logo = logos[i];
+      if (!logo) throw new Error("Missing Merchant logo result");
+      return [
+        id,
+        {
+          id,
+          canonicalName,
+          domain,
+          displayName: name,
+          privateName: override?.displayName ?? null,
+          logo,
+        },
+      ];
+    }),
+  );
 }

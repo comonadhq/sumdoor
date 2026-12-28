@@ -1,10 +1,14 @@
 import { cleanText, matchingKey, monogram, normaliseDescriptor } from "./normalise";
 import { matchesGlobalPattern } from "./regex";
 
+// Source: DS-362
+export const USER_CONFIDENCE = 100;
+export const NORMALIZED_CONFIDENCE = 90;
+
 const ALIAS_TIERS = [
   ["provider_entity", 100],
   ["exact", 95],
-  ["normalized", 90],
+  ["normalized", NORMALIZED_CONFIDENCE],
   ["regex", 85],
   ["prefix", 80],
 ] as const;
@@ -115,12 +119,17 @@ function eligibleMerchant(merchant: Merchant, input: Filters): boolean {
   return (
     approved(merchant) &&
     acceptsSign(merchant, input) &&
-    (input.country === null ||
-      merchant.countryCodes.length === 0 ||
-      merchant.countryCodes.some((code) => countryCode(code) === input.country)) &&
     (input.mcc === null ||
       merchant.mcc.length === 0 ||
       merchant.mcc.some((code) => code.trim() === input.mcc))
+  );
+}
+
+function matchesCountry(merchant: Merchant, country: string | null): boolean {
+  return (
+    country === null ||
+    merchant.countryCodes.length === 0 ||
+    merchant.countryCodes.some((code) => countryCode(code) === country)
   );
 }
 
@@ -218,7 +227,7 @@ export function resolveMerchant(
       merchantId: assigned,
       source: "user",
       matchedAliasId: null,
-      confidence: 100,
+      confidence: USER_CONFIDENCE,
     };
   }
 
@@ -244,10 +253,17 @@ export function resolveMerchant(
   const names = [descriptor];
   if (counterparty) names.push(counterparty);
   const filters = filtersFor(input);
-  const ids = new Set(merchants.filter((m) => eligibleMerchant(m, filters)).map((m) => m.id));
-  const eligible = aliases.filter(
-    (alias) => ids.has(alias.merchantId) && eligibleAlias(alias, filters),
-  );
+  const spaceAliasTargets = new Set<string>();
+  const globalCandidates = new Set<string>();
+  for (const merchant of merchants) {
+    if (!eligibleMerchant(merchant, filters)) continue;
+    spaceAliasTargets.add(merchant.id);
+    if (matchesCountry(merchant, filters.country)) globalCandidates.add(merchant.id);
+  }
+  const eligible = aliases.filter((alias) => {
+    const ids = alias.scope === "space" ? spaceAliasTargets : globalCandidates;
+    return ids.has(alias.merchantId) && eligibleAlias(alias, filters);
+  });
   for (const [source, confidence] of ALIAS_TIERS) {
     const [best] = eligible
       .filter((alias) => alias.kind === source && matches(alias, input, names))
@@ -261,7 +277,7 @@ export function resolveMerchant(
         confidence,
       };
   }
-  const result = rankTrigrams(input, ids, trigramCandidates);
+  const result = rankTrigrams(input, globalCandidates, trigramCandidates);
   if (typeof result === "string") return unresolved(result);
   return { resolved: true, ...result, source: "trigram", matchedAliasId: null };
 }

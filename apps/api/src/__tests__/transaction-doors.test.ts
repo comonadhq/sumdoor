@@ -701,7 +701,8 @@ describe("transactions.search", () => {
           }),
         ),
       );
-    expect(truncated.data.items).toHaveLength(28);
+    expect(truncated.data.items).toHaveLength(27);
+    expect(truncated.data.items[0]).toMatchObject({ merchantId: null, logo: null });
     expect(truncated.meta.hint).toContain("smaller limit");
 
     const walk = async (door: (typeof DOORS)[number]) => {

@@ -282,6 +282,11 @@ const COMPONENTS = {
         error: { type: "string" },
         code: { type: "string" },
         reason: { type: "string" },
+        retryAfterSeconds: {
+          type: "integer",
+          minimum: 1,
+          description: "Seconds before retrying, also returned in Retry-After.",
+        },
         requiredScope: { type: "string" },
         requestId: { type: "string" },
       },
