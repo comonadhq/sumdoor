@@ -167,9 +167,9 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       await signInWithLink(stack, page, mintedUser.email);
       await page.goto("/accounts?from=2026-10-01");
       await button(page, "Add your data").click();
-      await expect(button(page, "Import a CSV")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Import a CSV" })).toBeVisible();
       await screen(page, "--state-add-data");
-      await button(page, "Import a CSV").click();
+      await page.getByRole("link", { name: "Import a CSV" }).click();
       const next = "/accounts?from=2026-10-01";
       await expect(page).toHaveURL(
         (url) => url.pathname === "/import" && url.searchParams.get("next") === next,
