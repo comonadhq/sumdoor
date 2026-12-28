@@ -74,8 +74,17 @@ export type FourDoors = {
     bearer: string,
     argv: readonly string[],
   ) => Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>;
+  readonly resource: (
+    bearer: string,
+    method: "resources/list" | "resources/templates/list" | "resources/read",
+    uri?: string,
+  ) => Promise<unknown>;
   readonly mintPerson: (label: string, home: Home | null) => Promise<Person>;
-  readonly mintKey: (person: Person, scopes: readonly string[]) => Promise<string>;
+  readonly mintKey: (
+    person: Person,
+    scopes: readonly string[],
+    disabledTools?: readonly string[],
+  ) => Promise<string>;
   readonly close: () => Promise<void>;
 };
 
@@ -122,6 +131,23 @@ export function refusalOf(answer: Answer): Refusal {
   return answer.refusal;
 }
 
+export async function readResource(
+  doors: FourDoors,
+  bearer: string,
+  uri: string,
+): Promise<unknown> {
+  const response = await doors.resource(bearer, "resources/read", uri);
+  const content = z.object({
+    uri: z.literal(uri),
+    mimeType: z.literal("application/json"),
+    text: z.string(),
+  });
+  const { result } = z
+    .object({ result: z.object({ contents: z.tuple([content]) }) })
+    .parse(response);
+  return JSON.parse(result.contents[0].text);
+}
+
 export async function openFourDoors(
   database: Database,
   router: LadderRouter = appRouter,
@@ -149,7 +175,7 @@ export async function openFourDoors(
     return door;
   }
 
-  const headersOf = ({ bearer, requestId = REQUEST_ID }: Call) => ({
+  const headersOf = ({ bearer, requestId = REQUEST_ID }: Pick<Call, "bearer" | "requestId">) => ({
     authorization: `Bearer ${bearer}`,
     "content-type": "application/json",
     "x-request-id": requestId,
@@ -216,28 +242,36 @@ export async function openFourDoors(
     };
   }
 
-  async function onMcp(call: Call): Promise<Answer> {
-    const name = toolNameOf(call.procedure);
-    const res = await app.request("/mcp", {
+  function mcpRequest(bearer: string, method: string, params: Input, requestId = REQUEST_ID) {
+    const name = params.name ?? params.uri;
+    return app.request("/mcp", {
       method: "POST",
       headers: {
-        ...headersOf(call),
+        ...headersOf({ bearer, requestId }),
         accept: "application/json, text/event-stream",
         "mcp-protocol-version": "2026-07-28",
-        "mcp-method": "tools/call",
-        "mcp-name": name,
+        "mcp-method": method,
+        ...(typeof name === "string" ? { "mcp-name": name } : {}),
       },
       body: JSON.stringify({
         jsonrpc: "2.0",
         id: 1,
-        method: "tools/call",
-        params: {
-          name,
-          arguments: { ...call.input, confirmToken: call.confirmToken },
-          _meta: MCP_META,
-        },
+        method,
+        params: { ...params, _meta: MCP_META },
       }),
     });
+  }
+
+  async function onMcp(call: Call): Promise<Answer> {
+    const res = await mcpRequest(
+      call.bearer,
+      "tools/call",
+      {
+        name: toolNameOf(call.procedure),
+        arguments: { ...call.input, confirmToken: call.confirmToken },
+      },
+      call.requestId,
+    );
     const text = await res.text();
     if (!res.ok) return refusedWith(text);
     const { result } = TOOL_ANSWER.parse(JSON.parse(text));
@@ -333,13 +367,17 @@ export async function openFourDoors(
       }
       return person;
     },
-    mintKey: async ({ jwt }, scopes) =>
+    resource: async (bearer, method, uri) => {
+      const res = await mcpRequest(bearer, method, { uri });
+      return res.json();
+    },
+    mintKey: async ({ jwt }, scopes, disabledTools) =>
       MINTED_KEY.parse(
         dataOf(
           await onTrpc({
             bearer: jwt,
             procedure: "developer.apiKeys.create",
-            input: { name: "four-doors", scopes },
+            input: { name: "four-doors", scopes, disabledTools },
           }),
         ),
       ).secret,

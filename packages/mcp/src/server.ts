@@ -15,10 +15,12 @@ import {
   type McpToolCallEvent,
   type McpToolExecutor,
 } from "./guard";
+import { type IdResource, registerIdResource } from "./resources";
 
 export type CreateSumdoorMcpServerParams = {
   readonly descriptors: readonly McpDescriptor[];
   readonly principal: McpPrincipal;
+  readonly idResources?: readonly IdResource[];
   readonly instructions?: string;
   readonly execute: McpToolExecutor;
   readonly translateError: McpErrorTranslator;
@@ -30,10 +32,10 @@ export type CreateSumdoorMcpServerParams = {
 const DEFAULT_SERVER_INFO = { name: "sumdoor", version: "0.1.0" } as const;
 
 export function createSumdoorMcpServer(params: CreateSumdoorMcpServerParams): McpServer {
-  const server = new McpServer(
-    params.serverInfo ?? DEFAULT_SERVER_INFO,
-    params.instructions === undefined ? undefined : { instructions: params.instructions },
-  );
+  const server = new McpServer(params.serverInfo ?? DEFAULT_SERVER_INFO, {
+    ...(params.instructions === undefined ? {} : { instructions: params.instructions }),
+    ...(params.idResources?.length ? { capabilities: { resources: { listChanged: false } } } : {}),
+  });
   for (const descriptor of params.descriptors) {
     guardToolRegistration({
       server,
@@ -45,6 +47,7 @@ export function createSumdoorMcpServer(params: CreateSumdoorMcpServerParams): Mc
       door: params.door,
     });
   }
+  for (const resource of params.idResources ?? []) registerIdResource(server, resource, params);
   return server;
 }
 

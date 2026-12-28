@@ -3,10 +3,9 @@ import { merchantSubmissions } from "@sumdoor/db/schema";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import {
   registrableDomain,
-  REJECTIONS_PAUSE_DAYS,
-  REJECTIONS_THRESHOLD,
-  SUBMISSIONS_OPEN_MAX,
-  SUBMISSIONS_PER_7D_MAX,
+  REJECTIONS_PAUSE,
+  SUBMISSION_WINDOW_DAYS,
+  submissionQuota,
   validMerchantText,
   validProposedName,
 } from "@sumdoor/merchants";
@@ -26,6 +25,7 @@ export const SUBMIT = z.strictObject({
   consent: z.literal(true),
   proposedName: z
     .string()
+    .transform((value) => value.normalize("NFC"))
     .refine(validProposedName)
     .transform((value) => value.trim()),
   domain: z.string().max(253).optional(),
@@ -48,50 +48,33 @@ export const SUBMITTED = z.object({
 });
 
 const quota = z.object({
+  now: z.number(),
   open: z.int(),
-  weekly: z.int(),
-  weeklyDelay: z.int().nullable(),
-  pauseDelay: z.int().nullable(),
+  submitted: z.array(z.number()),
+  rejected: z.array(z.number()),
 });
 
 async function checkQuota(db: Db, spaceId: string) {
   await lockMerchantChanges(db, spaceId);
   const [row] = await db.execute(sql`
-    with recent as (
-      select status, created_at, decided_at
-      from ${merchantSubmissions}
-      where space_id = ${spaceId} and (
-        status = 'open' or created_at > now() - interval '7 days'
-        or decided_at > now() - make_interval(days => ${2 * REJECTIONS_PAUSE_DAYS})
-      )
-    ), rejected as (
-      select decided_at, lag(decided_at, ${REJECTIONS_THRESHOLD - 1}) over (order by decided_at) as first_at
-      from recent where status = 'rejected'
-    ), weekly as (
-      select created_at from recent where created_at > now() - interval '7 days'
-    )
-    select
-      (select count(*)::int from recent where status = 'open') as open,
-      (select count(*)::int from weekly) as weekly,
-      (select ceil(extract(epoch from min(created_at) + interval '7 days' - now()))::int
-        from weekly) as "weeklyDelay",
-      (select ceil(extract(epoch from max(decided_at) + make_interval(days => ${REJECTIONS_PAUSE_DAYS}) - now()))::int
-        from rejected
-        where first_at > decided_at - make_interval(days => ${REJECTIONS_PAUSE_DAYS})) as "pauseDelay"
+    select extract(epoch from statement_timestamp())::float8 as now,
+      count(*) filter (where status = 'open')::int as open,
+      coalesce(jsonb_agg(extract(epoch from created_at)) filter (where
+        created_at > statement_timestamp() - make_interval(days => ${SUBMISSION_WINDOW_DAYS})
+      ), '[]') as submitted,
+      coalesce(jsonb_agg(extract(epoch from decided_at)) filter (where
+        status = 'rejected' and decided_at > statement_timestamp() -
+          make_interval(days => ${REJECTIONS_PAUSE.windowDays + REJECTIONS_PAUSE.pauseDays})
+      ), '[]') as rejected
+    from ${merchantSubmissions}
+    where space_id = ${spaceId}
   `);
-  const { open, weekly, weeklyDelay, pauseDelay } = quota.parse(row);
-  if (pauseDelay && pauseDelay > 0) refuse("rejections_pause", REJECTIONS_THRESHOLD, pauseDelay);
-  if (weekly >= SUBMISSIONS_PER_7D_MAX && weeklyDelay)
-    refuse("weekly_submissions", weekly, weeklyDelay);
-  if (open >= SUBMISSIONS_OPEN_MAX) refuse("open_submissions", open, 86400);
-}
-
-function refuse(
-  reason: "open_submissions" | "weekly_submissions" | "rejections_pause",
-  count: number,
-  retryAfterSeconds: number,
-): never {
-  const date = new Date(Date.now() + retryAfterSeconds * 1000).toISOString().slice(0, 10);
+  const history = quota.parse(row);
+  const refusal = submissionQuota(history);
+  if (!refusal) return;
+  const { reason, count, reopensAt } = refusal;
+  const retryAfterSeconds = Math.ceil(reopensAt - history.now);
+  const date = new Date(reopensAt * 1000).toISOString().slice(0, 10);
   const values = { count, date };
   const error =
     reason === "open_submissions"

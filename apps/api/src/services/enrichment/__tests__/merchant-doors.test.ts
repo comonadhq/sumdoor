@@ -25,6 +25,7 @@ import {
   type FourDoors,
   openFourDoors,
   type Person,
+  readResource,
   refusalOf,
 } from "../../../__tests__/four-doors";
 import { contextFor, loginAs, openDatabase, userPrincipal } from "../../../__tests__/harness";
@@ -179,6 +180,46 @@ test("[control:B18-READ] only approved hits reach the picker", async () => {
     expect(JSON.stringify(results)).not.toContain(pendingId);
   }
 });
+test("[control:B18-SCOPES] read and write grants are independent on every Door", async () => {
+  const input = { merchantId: noCountries, displayName: "Café + Tea & Co" };
+  const writeOnly = await doors.mintKey(owner, ["merchants.write"]);
+  for (const door of DOORS) {
+    expect(
+      dataOf(
+        await doors.call(door, {
+          bearer: writeOnly,
+          procedure: "merchants.override",
+          input,
+          requestId: crypto.randomUUID(),
+        }),
+      ),
+    ).toMatchObject({ displayName: input.displayName });
+    for (const query of [
+      { procedure: "merchants.search", input: { query: input.displayName } },
+      { procedure: "merchants.get", input: { id: noCountries } },
+    ]) {
+      expect(refusalOf(await doors.call(door, { bearer: writeOnly, ...query }))).toEqual({
+        code: "SCOPE_REQUIRED",
+        requiredScope: "merchants.read",
+      });
+      const read = async (bearer: string) => dataOf(await doors.call(door, { bearer, ...query }));
+      const own = await read(owner.jwt);
+      expect(await read(readOnly)).toEqual(own);
+      const visible = { id: noCountries, displayName: input.displayName };
+      if (query.procedure === "merchants.search") {
+        expect(own).toMatchObject([visible]);
+        expect(await read(other.jwt)).toEqual([]);
+      } else {
+        expect(own).toMatchObject(visible);
+        expect(await read(other.jwt)).toMatchObject({
+          displayName: "Station East",
+          privateName: null,
+        });
+      }
+    }
+  }
+});
+
 test("[control:B18-ASSIGN] assignment protects evidence, respects locked matches, and Undo restores the whole correction", async () => {
   const id = await payment("SQ *ORCHARD LANE");
   const similar = await payment("ORCHARD LANE", ["display_name", "country_code", "flow_type"]);
@@ -193,7 +234,14 @@ test("[control:B18-ASSIGN] assignment protects evidence, respects locked matches
       "SCOPE_REQUIRED",
     );
     expect(
-      dataOf(await doors.call(door, { bearer, procedure, input, requestId: crypto.randomUUID() })),
+      dataOf(
+        await doors.call(door, {
+          bearer: correctionKey,
+          procedure,
+          input,
+          requestId: crypto.randomUUID(),
+        }),
+      ),
     ).toMatchObject({ merchantId, count: 2 });
     const read = async (id: string) =>
       dataOf(await doors.call(door, { bearer, procedure: "transactions.get", input: { id } }));
@@ -313,7 +361,7 @@ test("[control:B18-CONSENT] only a disclosed proposal reaches review and the sug
     expect(refusalOf(await doors.call(door, { bearer: other.jwt, procedure, input })).code).toBe(
       "FORBIDDEN",
     );
-    const answer = dataOf(await doors.call(door, { bearer, procedure, input }));
+    const answer = dataOf(await doors.call(door, { bearer: correctionKey, procedure, input }));
     expect(answer).toMatchObject({
       displayName: "Cedar Orchard",
       dedupHits: [{ id: merchantId, canonicalName: "Cedar Orchard" }],
@@ -398,6 +446,15 @@ test("[control:B18-PRIVATE-LOGO] both upload forms stay private, clean up and re
       displayName: "Cedar Orchard",
       logo: { kind: "monogram" },
     });
+    if (door === "mcp") {
+      const uri = `sumdoor://merchants/${merchantId}`;
+      const resource = (token: string) => readResource(doors, token, uri);
+      expect(await resource(readOnly)).toMatchObject({
+        displayName: "My Orchard",
+        logo: { kind: "private", src: expect.stringContaining(owner.spaceId) },
+      });
+      expect(await resource(other.jwt)).toEqual(await get(other.jwt));
+    }
     await upload(uploadPath, Buffer.from("not a logo"));
     expect(refusalOf(await call({ uploadPath })).code).toBe("BAD_REQUEST");
     expect((await vault.download(uploadPath)).data).toBeNull();

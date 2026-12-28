@@ -273,9 +273,24 @@ test("[control:B18-GOVERNANCE] TOTP admin decisions on four Doors, private audit
         second = await payment(other, pattern),
         locked = await payment(owner, pattern);
       const submissionId = await submission(owner, first, "Orchard Grove");
-      const queue = REVIEWED.parse(
-        dataOf(await doors.call(door, call("reviewQueue", { view: "submissions" }))),
-      );
+      const review = async (view: string) => {
+        const raw = dataOf(await doors.call(door, call("reviewQueue", { view })));
+        const wire = JSON.stringify(raw);
+        for (const privateValue of [
+          id,
+          owner.spaceId,
+          other.spaceId,
+          third.spaceId,
+          owner.user.id,
+          "Confidential context",
+          "spaceId",
+          "space_id",
+          "evidence",
+        ])
+          expect(wire).not.toContain(privateValue);
+        return REVIEWED.parse(raw);
+      };
+      const queue = await review("submissions");
       expect(
         queue.groups.flatMap((g) => g.proposals).find((p) => p.submissionId === submissionId),
       ).toMatchObject({ submitted: { descriptor: pattern } });
@@ -287,6 +302,12 @@ test("[control:B18-GOVERNANCE] TOTP admin decisions on four Doors, private audit
       });
       const { merchantId } = z.object({ merchantId: z.guid() }).parse(result);
       created.push(merchantId);
+      const directory = async () =>
+        (await review("directory")).directory.find((row) => row.id === merchantId);
+      expect(await directory()).toMatchObject({
+        canonicalName: "Orchard Woods",
+        status: "approved",
+      });
       expect(await read(first)).toMatchObject({ merchantId, displayName: "Orchard Woods" });
       expect(await read(second)).toMatchObject({ merchantId });
       const [alias] = await admin
@@ -329,15 +350,18 @@ test("[control:B18-GOVERNANCE] TOTP admin decisions on four Doors, private audit
       });
       const path = governance.publicLogoPath(merchantId);
       await confirm("update", { merchantId, canonicalName: "Orchard", ...rights, file: validLogo });
+      expect(await directory()).toMatchObject({ canonicalName: "Orchard" });
       expect(await read(first)).toMatchObject({ displayName: "Orchard" });
       expect(await read(locked)).toMatchObject({ displayName: "Protected" });
       expect(await read(second)).toMatchObject({ displayName: "Orchard Woods" });
       expect((await media.download(path)).error).toBeNull();
       const prior = await activityIds();
       await confirm("takedown", { merchantId, lifted: false });
+      expect(await directory()).toMatchObject({ takedown: true });
       expect((await media.download(path)).error).not.toBeNull();
       expect((await vault.download(privatePath)).error).toBeNull();
       await confirm("takedown", { merchantId, lifted: true });
+      expect(await directory()).toMatchObject({ takedown: false });
       expect(await activityIds()).toEqual(prior);
       const sent = await messages(merchantId);
       expect(sent).toHaveLength(4);
@@ -354,6 +378,10 @@ test("[control:B18-GOVERNANCE] TOTP admin decisions on four Doors, private audit
         .set({ wikidataId, nsiId: wikidataId, mcc: ["5999"], countryCodes: ["IE"] })
         .where(eq(merchants.id, merchantId));
       await confirm("retire", { merchantId, reason: "erasure" });
+      expect(await directory()).toMatchObject({
+        status: "retired",
+        canonicalName: "Removed merchant",
+      });
       expect((await vault.download(privatePath)).error).not.toBeNull();
       expect(
         await admin
@@ -383,7 +411,31 @@ test("[control:B18-GOVERNANCE] TOTP admin decisions on four Doors, private audit
       const submitter = door === "cli" ? third : other;
       const rejectedRow = await payment(submitter, `fern ${door} copse`);
       const rejected = await submission(submitter, rejectedRow, "Fern");
+      if (door === "cli") {
+        const preview = await doors.cli(bearer, [
+          "--dry-run",
+          "--json",
+          "merchants",
+          "reject",
+          "--submission-id",
+          rejected,
+        ]);
+        expect(preview.exitCode).toBe(0);
+        expect(JSON.parse(preview.stdout)).toMatchObject({
+          dryRun: true,
+          effect: expect.any(String),
+        });
+        expect(preview.stdout).not.toContain(submitter.spaceId);
+      }
       await confirm("reject", { submissionId: rejected });
+      const open = (await review("submissions")).groups.flatMap((group) =>
+        group.proposals.map((row) => row.submissionId),
+      );
+      expect(open).not.toContain(submissionId);
+      expect(open).not.toContain(rejected);
+      expect((await review("audit")).audit).toContainEqual(
+        expect.objectContaining({ door: "merchants.reject", targetId: rejected }),
+      );
       expect((await read(rejectedRow))?.displayName).not.toBe("Fern");
       const decisions = await admin
         .select()

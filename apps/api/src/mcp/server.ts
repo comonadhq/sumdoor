@@ -9,6 +9,7 @@ import {
   type SumdoorMcpHttpHandler,
 } from "@sumdoor/mcp";
 import { callTRPCProcedure } from "@trpc/server";
+import { z } from "zod";
 
 import { joinConfirmToken, splitConfirmToken } from "../api/confirm";
 import { canConfirm } from "../api/meta";
@@ -25,6 +26,12 @@ import type { LadderRouter } from "../trpc/init";
 import { translateMcpConfirmation, translateMcpError } from "./error-translation";
 import { sanitizeOutput, truncateListResponse } from "./limits";
 import { withResolvedAccount } from "./resolvers";
+
+const merchantList = z.array(z.object({ id: z.guid(), canonicalName: z.string() }));
+const merchantResults = z.union([
+  merchantList,
+  z.object({ items: merchantList }).transform((page) => page.items),
+]);
 
 export type McpInstructionsContext = {
   readonly today: string;
@@ -127,6 +134,17 @@ export function createApiMcpRuntime(deps: {
     const instructions = await loadInstructions(deps.database, binding.principal);
     return createSumdoorMcpServer({
       descriptors,
+      idResources: [
+        {
+          uriTemplate: "sumdoor://merchants/{id}",
+          readTool: "merchants_get",
+          listTool: "merchants_search",
+          entries: (result) =>
+            merchantResults
+              .parse(result)
+              .map(({ id, canonicalName }) => ({ id, name: canonicalName })),
+        },
+      ],
       principal: binding.principal,
       instructions,
       door: binding.door ?? "mcp",
