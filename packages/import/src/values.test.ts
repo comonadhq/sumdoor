@@ -8,6 +8,7 @@ test("minor units stay exact through signs, grouping, precision and the safe int
     expect(figure(` −1${group}234.5600 `, "point", 2)).toBe(-123456);
   }
   expect(figure("+1.234,5", "comma", 2)).toBe(123450);
+  expect(figure("90071992547409.82", "point", 2)).toBe(9007199254740982);
   expect(figure("-90071992547409.91", "point", 2)).toBe(-9007199254740991);
   expect(figure("90071992547409.92", "point", 2)).toBe("amount_out_of_range");
   expect(figure("1.001", "point", 2)).toBe("amount_excess_precision");
