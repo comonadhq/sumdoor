@@ -168,6 +168,7 @@
     "hides": "The parser preserves field spelling and record boundaries while the tool masks unselected values.",
     "callersKnow": [
       "The owner selects a header, safe columns and a new output path.",
+      "The CLI combines all --keep lists and exact --keep-col names into one list that replaces the profile defaults.",
       "A stable key groups equal values in the same column across runs."
     ],
     "deletionTest": "Without this tool the owner would have to redact cells and check the file format by hand before sharing each fixture.",
@@ -205,7 +206,9 @@
       }
     ],
     "omitted": [
-      "Tests cover HMAC grouping, individual encodings, quoting, the profile lists, currency counts and links to the source."
+      "The model takes validity as input. CLI tests cover decimal header lines, repeated options and names with commas.",
+      "Tests cover HMAC grouping, individual encodings, quoting, the profile lists and currency counts.",
+      "The existing destination class covers directories and dangling symbolic links. File tests also cover hard and symbolic links to the source."
     ]
   },
   "model": {
