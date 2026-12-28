@@ -199,6 +199,32 @@ test("[control:B16B-SIGNED] reject a tampered or locked group and require an exp
   expect(await audits()).toEqual([]);
 });
 
+test("unsubscribe and Undo audit only effective changes for a service with email off by default", async () => {
+  const type = "base_currency_recomputed";
+  const token = signSubscription(secret, space, [type]);
+  const request = route();
+  await asServiceRole(
+    database,
+    sql`delete from public.notification_settings where space_id=${space} and type=${type} and channel='email'`,
+  );
+  const baseline = await settings();
+  expect((await request(token, unsubscribe)).status).toBe(200);
+  const disabled = await settings();
+  expect((await request(token, undo)).status).toBe(200);
+  expect(await audits()).toEqual([]);
+  expect(disabled).toEqual(baseline);
+  expect(await settings()).toEqual(baseline);
+
+  await asServiceRole(
+    database,
+    sql`insert into public.notification_settings values (${space},${type},'email',true)`,
+  );
+  expect((await request(token, unsubscribe)).status).toBe(200);
+  expect((await request(token, undo)).status).toBe(200);
+  expect(await settings()).toEqual(baseline);
+  expect(await audits()).toMatchObject([{ payload: { type, channel: "email", enabled: false } }]);
+});
+
 test("links survive the outbox sweep and Undo preserves an enabled override", async () => {
   const request = route();
   const token = signSubscription(secret, space, ["export_completed"]);

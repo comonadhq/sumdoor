@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { notificationSettings as cells } from "@sumdoor/db/schema";
+import { channelEnabled } from "@sumdoor/notifications/policy";
 import { NOTIFICATION_DEFINITIONS, requireDefinition } from "@sumdoor/notifications/registry";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -75,30 +76,33 @@ export async function applyEmailAction(
   const correlationId = crypto.randomUUID();
   const channel = "email";
   for (const type of types) {
-    const changed =
-      action === "undo"
-        ? await db
-            .delete(cells)
-            .where(
-              and(
-                eq(cells.spaceId, spaceId),
-                eq(cells.type, type),
-                eq(cells.channel, channel),
-                eq(cells.enabled, false),
-              ),
-            )
-            .returning({ type: cells.type })
-        : await db
-            .insert(cells)
-            .values({ spaceId, type, channel, enabled: false })
-            .onConflictDoUpdate({
-              target: [cells.spaceId, cells.type, cells.channel],
-              set: { enabled: false },
-              setWhere: eq(cells.enabled, true),
-            })
-            .returning({ type: cells.type });
-    if (!changed.length) continue;
-    const enabled = action === "undo" && requireDefinition(type).email === "on";
+    const defaultEnabled = channelEnabled(requireDefinition(type), channel, []);
+    const enabled = action === "undo" && defaultEnabled;
+    if (enabled === defaultEnabled) {
+      const [removed] = await db
+        .delete(cells)
+        .where(
+          and(
+            eq(cells.spaceId, spaceId),
+            eq(cells.type, type),
+            eq(cells.channel, channel),
+            eq(cells.enabled, action === "unsubscribe"),
+          ),
+        )
+        .returning({ enabled: cells.enabled });
+      if (!removed || removed.enabled === enabled) continue;
+    } else {
+      const [changed] = await db
+        .insert(cells)
+        .values({ spaceId, type, channel, enabled })
+        .onConflictDoUpdate({
+          target: [cells.spaceId, cells.type, cells.channel],
+          set: { enabled },
+          setWhere: eq(cells.enabled, true),
+        })
+        .returning({ type: cells.type });
+      if (!changed) continue;
+    }
     await emit(db, { actorKind: "system", spaceId, door: "email", correlationId }, [
       {
         event: "notification.settings_changed",
