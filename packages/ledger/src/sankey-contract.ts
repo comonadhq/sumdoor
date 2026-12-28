@@ -17,6 +17,10 @@ const bases = ["accrual", "cash"] as const;
 const reasons = ["missing_rate", "history_shallow", "statement_gap", "split_unavailable"] as const;
 export type Gap = (typeof reasons)[number];
 
+export function validCurrency(code: unknown): boolean {
+  return typeof code === "string" && /^[A-Z]{3}$/.test(code) && code !== "XXX";
+}
+
 export function validPeriod({ from, to }: { from: string; to: string }): boolean {
   return calendarDay(from) <= calendarDay(to);
 }
@@ -43,11 +47,12 @@ export function sankeySchemas(schema: typeof z) {
     .strictObject({ from: schema.string(), to: schema.string() })
     .refine(validPeriod);
   const basis = schema.enum(bases);
+  const currency = schema.string().refine(validCurrency);
   const query = schema.strictObject({
     period,
     basis,
     baseCurrency: schema.strictObject({
-      code: schema.string().regex(/^[A-Z]{3}$/),
+      code: currency,
       exponent: schema.int().min(MIN_EXPONENT).max(MAX_EXPONENT),
     }),
     topMerchantsPerCategory: schema.int().nonnegative().optional(),
@@ -90,7 +95,7 @@ export function sankeySchemas(schema: typeof z) {
       currencySwitch: schema
         .strictObject({
           status: schema.enum(["updating", "failed"]),
-          to: schema.string().regex(/^[A-Z]{3}$/),
+          to: currency,
         })
         .optional(),
       summary: summary.nullable(),

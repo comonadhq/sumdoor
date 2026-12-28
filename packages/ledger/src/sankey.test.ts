@@ -1028,3 +1028,105 @@ test("I4 a GBP refund for a EUR purchase nets at its own snapshot in the purchas
   expect(missing.summary?.spendMinor).toBe(75);
   checkGraph(missing);
 });
+
+describe("I5 report inputs", () => {
+  test("the schemas reject XXX for both currencies", () => {
+    const invalid = { code: "XXX", exponent: 2 };
+    expect(
+      schemas.query.safeParse({ period: january, basis: "cash", baseCurrency: invalid }).success,
+    ).toBe(false);
+    const report = projectSankeyReport(query([]));
+    expect(schemas.report.safeParse({ ...report, baseCurrency: invalid }).success).toBe(false);
+    expect(
+      schemas.report.safeParse({ ...report, currencySwitch: { status: "failed", to: "XXX" } })
+        .success,
+    ).toBe(false);
+  });
+
+  test("the projector rejects XXX as the Base currency", () => {
+    expect(() =>
+      projectSankeyReport(query([], { baseCurrency: { code: "XXX", exponent: 2 } })),
+    ).toThrow(RangeError);
+  });
+  test.each(["XXX", "gbp", "AA", "USD1"])("rejects row currency %s", (currency) => {
+    expect(() => projectSankeyReport(query([row("a", 1, { currency })]))).toThrow(RangeError);
+  });
+  test.each([-1, 1.5, 19])("rejects exponent %i", (exponent) => {
+    expect(() => projectSankeyReport(query([row("a", 1, { currency: "EUR", exponent })]))).toThrow(
+      RangeError,
+    );
+  });
+  test.each(["GBP", "EUR"])("requires one exponent for %s", (currency) => {
+    const rows = [row("a", 1, { currency, exponent: 3 })];
+    if (currency !== "GBP") rows.push(row("b", 1, { currency }));
+    expect(() => projectSankeyReport(query(rows))).toThrow(RangeError);
+  });
+
+  test.each([-0.5, -Number.MAX_SAFE_INTEGER - 1])(
+    "rejects unsafe Split amount %s",
+    (amountMinor) => {
+      const splits = [row("part", amountMinor)];
+      expect(() => projectSankeyReport(query([row("a", -1, { splits })]))).toThrow(
+        expect.objectContaining({ code: "not_safe_integer" }),
+      );
+    },
+  );
+  test("rejects repeated Split IDs in one Transaction", () => {
+    const splits = [row("part", -1), row("part", -1)];
+    expect(() => projectSankeyReport(query([row("a", -2, { splits })]))).toThrow(RangeError);
+  });
+  test.each(["baseAmountMinor", "baseCurrency", "fxRate", "fxRateDate"])(
+    "rejects a snapshot with only %s null",
+    (field) => {
+      const purchase = row("purchase", -100);
+      Reflect.set(purchase.snapshot, field, null);
+      expect(() => projectSankeyReport(query([purchase]))).toThrow(RangeError);
+    },
+  );
+  test.each([
+    { completeFrom: "2026-02-29", accounts: 1, coveredAccounts: 0 },
+    { completeFrom: "2026-1-01", accounts: 1, coveredAccounts: 0 },
+    { completeFrom: null, accounts: -1, coveredAccounts: 0 },
+    { completeFrom: null, accounts: 1, coveredAccounts: -1 },
+    { completeFrom: null, accounts: 1, coveredAccounts: 2 },
+    { completeFrom: null, accounts: 1.5, coveredAccounts: 1 },
+    { completeFrom: null, accounts: 1, coveredAccounts: 0.5 },
+    { completeFrom: null, accounts: Number.MAX_SAFE_INTEGER + 1, coveredAccounts: 0 },
+  ])("rejects invalid history %j", (history) => {
+    expect(() => projectSankeyReport(query([], { history }))).toThrow(RangeError);
+  });
+  test.each(["XXX", "eur", "EU"])("rejects a switch to %s", (to) => {
+    expect(() =>
+      projectSankeyReport(query([], { baseCurrencyRun: { status: "running", to } })),
+    ).toThrow(RangeError);
+  });
+  test("rejects an unknown currency switch status", () => {
+    const input = query([], { baseCurrencyRun: { status: "running", to: "EUR" } });
+    if (input.baseCurrencyRun) Reflect.set(input.baseCurrencyRun, "status", "queued");
+    expect(() => projectSankeyReport(input)).toThrow(RangeError);
+  });
+  test("checks Space before visibility in both orders", () => {
+    const visible = row("a", 1);
+    const held = row("b", -1, { spaceId: "other", held: true });
+    for (const rows of [
+      [visible, held],
+      [held, visible],
+      [held, { ...visible, held: true }],
+    ])
+      expect(() => projectSankeyReport(query(rows))).toThrow(RangeError);
+  });
+  test("does not copy unrelated input fields into a strict report", () => {
+    const period = { ...january, name: "January" };
+    const currency = { ...baseCurrency, symbol: "£" };
+    const report = projectSankeyReport(query([], { period, baseCurrency: currency }));
+    expect(schemas.report.safeParse(report).success).toBe(true);
+  });
+  test("valid coverage and switch data survive the report schema", () => {
+    const history = { completeFrom: "2024-02-29", accounts: 2, coveredAccounts: 1 };
+    const input = query([row("a", 1)], {
+      history,
+      baseCurrencyRun: { status: "running", to: "EUR" },
+    });
+    expect(schemas.report.safeParse(projectSankeyReport(input)).success).toBe(true);
+  });
+});

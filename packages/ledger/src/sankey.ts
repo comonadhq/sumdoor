@@ -10,6 +10,7 @@ import {
   type SankeyReport,
   type SankeyRow,
   type SankeySplit,
+  validCurrency,
   validGraph,
   validPeriod,
 } from "./sankey-contract";
@@ -27,30 +28,89 @@ export {
   type SankeyNode,
 } from "./sankey-contract";
 
-function canonicalRows(query: SankeyQuery) {
-  const { period, basis, baseCurrency, topMerchantsPerCategory: cap } = query;
+function validateQuery({
+  period,
+  basis,
+  baseCurrency,
+  topMerchantsPerCategory: cap,
+  history,
+  baseCurrencyRun,
+}: SankeyQuery) {
   if (
     !validPeriod(period) ||
     (basis !== "accrual" && basis !== "cash") ||
-    !/^[A-Z]{3}$/.test(baseCurrency.code) ||
+    !validCurrency(baseCurrency.code) ||
     (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 0))
   )
     throw new RangeError("invalid report query");
   assertExponent(baseCurrency.exponent);
+  if (history !== undefined) {
+    const { completeFrom, accounts, coveredAccounts } = history;
+    if (
+      (completeFrom !== null && !Number.isFinite(calendarDay(completeFrom))) ||
+      !Number.isSafeInteger(accounts) ||
+      !Number.isSafeInteger(coveredAccounts) ||
+      coveredAccounts < 0 ||
+      coveredAccounts > accounts
+    )
+      throw new RangeError("invalid history coverage");
+  }
+  if (
+    baseCurrencyRun != null &&
+    ((baseCurrencyRun.status !== "running" && baseCurrencyRun.status !== "failed") ||
+      !validCurrency(baseCurrencyRun.to))
+  )
+    throw new RangeError("invalid currency switch");
+}
+
+function validateSnapshot({
+  baseCurrency,
+  baseAmountMinor,
+  fxRate,
+  fxRateDate,
+}: SankeyRow["snapshot"]) {
+  if ([baseCurrency, baseAmountMinor, fxRate, fxRateDate].every((value) => value === null)) return;
+  if (
+    !validCurrency(baseCurrency) ||
+    typeof fxRate !== "string" ||
+    !fxRate ||
+    fxRateDate === null ||
+    !Number.isFinite(calendarDay(fxRateDate))
+  )
+    throw new RangeError("invalid FX snapshot");
+  assertSafeInteger(baseAmountMinor, "baseAmountMinor");
+}
+
+function canonicalRows(query: SankeyQuery) {
+  validateQuery(query);
+  const { baseCurrency } = query;
+  const exponents = new Map([[baseCurrency.code, baseCurrency.exponent]]);
   const rows = new Map<string, SankeyRow>();
   const space = query.rows[0]?.spaceId;
   for (const row of query.rows) {
+    if (row.spaceId !== space) throw new RangeError("mixed Spaces");
+    const exponent = assertExponent(row.exponent);
+    if (!validCurrency(row.currency) || (exponents.get(row.currency) ?? exponent) !== exponent)
+      throw new RangeError("invalid row currency");
+    exponents.set(row.currency, exponent);
+    validateSnapshot(row.snapshot);
+    if (row.splits) {
+      const ids = new Set<string>();
+      for (const split of row.splits) {
+        assertSafeInteger(split.amountMinor, "split.amountMinor");
+        if (!split.id || ids.has(split.id)) throw new RangeError("invalid Split ID");
+        ids.add(split.id);
+      }
+    }
     if (!isVisibleRow(row)) continue;
     if (
-      row.spaceId !== space ||
+      typeof row.id !== "string" ||
       !row.id ||
       rows.has(row.id) ||
       !Number.isFinite(calendarDay(row.effectiveDate))
     )
       throw new RangeError("invalid report row");
     assertSafeInteger(row.amountMinor, "amountMinor");
-    if (row.snapshot.baseAmountMinor !== null)
-      assertSafeInteger(row.snapshot.baseAmountMinor, "baseAmountMinor");
     rows.set(row.id, row);
   }
   return rows;
@@ -275,9 +335,9 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     throw new RangeError("unbalanced allocation");
   return {
     ...graph,
-    period,
+    period: { from: period.from, to: period.to },
     basis,
-    baseCurrency,
+    baseCurrency: { code: baseCurrency.code, exponent: baseCurrency.exponent },
     coverage,
     ...(baseCurrencyRun
       ? {
