@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(110);
+select plan(116);
 
 select columns_are('public', 'merchants', array[
   'id','canonical_name','slug','domain','wikidata_id','nsi_id','country_codes','mcc','default_category_id',
@@ -253,7 +253,8 @@ select is((select count(*) from merchant_submissions where status = 'approved' a
 
 insert into merchants (id,canonical_name,slug,status,wikidata_id,nsi_id) values
   ('b1830000-0000-4000-8000-000000000001','One','test-one','approved','Q901','nsi-test'),
-  ('b1830000-0000-4000-8000-000000000002','Two','test-two','approved',null,null);
+  ('b1830000-0000-4000-8000-000000000002','Two','test-two','approved',null,null),
+  ('b1830000-0000-4000-8000-000000000003','Three','test-three','approved',null,null);
 select throws_ok($$update merchants set wikidata_id = 'Q901' where slug = 'test-two'$$, '23505',null,
   'I9_merchant_approval_is_platform_only: active Wikidata IDs are unique');
 select throws_ok($$update merchants set nsi_id = 'nsi-test' where slug = 'test-two'$$, '23505',null,
@@ -276,6 +277,12 @@ from merchants where id::text like 'b1800000-%' and status <> 'approved';
 select throws_ok($$update merchants set status = 'retired', merged_into =
   case slug when 'test-one' then 'b1830000-0000-4000-8000-000000000002'::uuid else 'b1830000-0000-4000-8000-000000000001' end
   where slug in ('test-one','test-two')$$, '23514', null, 'I9_merchant_approval_is_platform_only: one statement cannot create a cycle');
+select throws_ok($$update merchants set status = 'retired', merged_into = case slug
+    when 'test-one' then 'b1830000-0000-4000-8000-000000000002'::uuid
+    when 'test-two' then 'b1830000-0000-4000-8000-000000000003'::uuid
+    when 'test-three' then 'b1830000-0000-4000-8000-000000000001'::uuid end
+  where slug in ('test-one','test-two','test-three')$$, '23514', null,
+  'I9_merchant_approval_is_platform_only: one statement cannot create a three-way cycle');
 update merchants set status = 'retired', merged_into = 'b1830000-0000-4000-8000-000000000002' where slug = 'test-one';
 select throws_ok($$update merchants set status = 'approved', merged_into = null where slug = 'test-one'$$, '23514',null,
   'I9_merchant_approval_is_platform_only: a merged Merchant cannot return');
@@ -286,6 +293,22 @@ select throws_ok($$update merchants set status = 'retired', merged_into = 'b1830
 update merchants set wikidata_id = 'Q901', nsi_id = 'nsi-test' where slug = 'test-two';
 select is((select count(*) from merchants where wikidata_id = 'Q901' and nsi_id = 'nsi-test'),2::bigint,
   'I9_merchant_approval_is_platform_only: retired rows allow both IDs to be reused');
+select throws_ok($$update merchants set status = 'retired', merged_into = 'b1830000-0000-4000-8000-000000000003'
+  where slug = 'test-two'$$, '23514', null,
+  'I9_merchant_approval_is_platform_only: a winner cannot become a loser in a merge chain [control:B18-WINNER]');
+
+with winners as (
+  insert into merchants (canonical_name,slug,status)
+  select name, 'winner-' || name, 'approved' from unnest(array['pending','rejected','retired','batch']) name
+  returning canonical_name, id
+)
+insert into merchants (canonical_name,slug,status,merged_into)
+select canonical_name, 'loser-' || canonical_name, 'retired', id from winners;
+select throws_ok(format('update merchants set status = %L where slug = %L', status, 'winner-' || status),
+  '23514', null, 'I9_merchant_approval_is_platform_only: a winner cannot become ' || status)
+from unnest(array['pending','rejected','retired']) status;
+select throws_ok($$update merchants set status = 'retired' where slug in ('winner-batch','test-three')$$,
+  '23514', null, 'I9_merchant_approval_is_platform_only: a batch cannot retire a winner');
 reset role;
 
 insert into categories (space_id,name) select space_id,'Private cafe' from people where who = 'owner';

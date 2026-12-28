@@ -91,6 +91,13 @@ begin
     end if;
   end if;
 
+  if tg_op = 'UPDATE' and old.status = 'approved' and new.status <> 'approved' then
+    if exists (select 1 from public.merchants where merged_into = new.id) then
+      raise exception 'merchants: cannot move a merge winner away from approved while losers reference it'
+        using errcode = '23514';
+    end if;
+  end if;
+
   if new.default_category_id is not null then
     perform 1 from public.categories
       where id = new.default_category_id and space_id is null
