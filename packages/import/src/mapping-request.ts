@@ -13,9 +13,10 @@ const instructions = [
 ].join(" ");
 
 function mask(cell: string, sample: boolean) {
-  const text = cell.replace(/[^\s<>,;:]+/gu, (token) =>
-    /^.+@.+$/u.test(token) ? "[email]" : token,
-  );
+  const text = cell.replace(/[^\s<>,;:]+/gu, (token) => {
+    const at = token.indexOf("@", 1);
+    return at > 0 && at < token.length - 1 ? "[email]" : token;
+  });
   const masked = sample ? text.replace(/\p{Nd}/gu, "0") : text;
   return masked.match(/^.{0,80}/su)?.[0] ?? "";
 }

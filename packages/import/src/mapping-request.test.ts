@@ -9,7 +9,7 @@ const answer = { date: "Booked", description: "Memo", amount: "Total", currency:
 test("[control:B11-MASK] only the header and two masked rows cross the provider boundary", () => {
   const long = "🌳".repeat(80);
   const result = mappingRequest({
-    header: ["Field 42 @ sale", "To header+2@example.test", long + "secret"],
+    header: ["Field 42 @ sale", "To header+2@example.test,other@example.test", long + "secret"],
     records: [
       { line: 10, cells: ["1234567890123456", "sample@example.test", "-١٢.３𝟜"] },
       { line: 11, cells: ["Shop 12", "x".repeat(70) + " name@example.test", long + "extra"] },
@@ -21,7 +21,7 @@ test("[control:B11-MASK] only the header and two masked rows cross the provider 
     {
       type: "text",
       text: JSON.stringify({
-        header: ["Field 42 @ sale", "To [email]", long],
+        header: ["Field 42 @ sale", "To [email],[email]", long],
         samples: [
           ["0".repeat(16), "[email]", "-00.00"],
           ["Shop 00", "x".repeat(70) + " [email]", long],
