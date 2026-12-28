@@ -461,7 +461,9 @@
     ],
     "omitted": [
       "The model takes the gate results as inputs. Tests inspect actual files, dependency paths and SQL privileges.",
-      "Goldens and unit tests cover encodings, amounts, dates and balances."
+      "Goldens and unit tests cover encodings, amounts, dates and balances.",
+      "RowPriority takes validity as an input. Tests cover mixed group separators, blank counterparties and date order.",
+      "Tests verify that balances and original amounts can determine the decimal mark."
     ]
   },
   "model": {
