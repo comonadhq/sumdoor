@@ -35,7 +35,7 @@ import {
   type TransferPair,
   type TransferVerdict,
 } from "@sumdoor/ledger/transfers";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, arrayOverlaps, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { categoriesByIds, systemCategoryBySlug } from "../enrichment/read-contracts";
@@ -145,20 +145,24 @@ export async function rebuildSpreads(db: Db, spaceId: string, to: string) {
   return changed;
 }
 
+function isProviderFee(fee: Leg | typeof t.$inferSelect) {
+  return (
+    isCandidate(fee) &&
+    !fee.splitsStale &&
+    !fee.manual &&
+    !!fee.providerTxnId?.trim() &&
+    !fee.transferId &&
+    fee.flowType === "fees_interest" &&
+    (fee.providerMode === "fee" || fee.method === "fee") &&
+    fee.amountMinor !== null &&
+    fee.amountMinor < 0
+  );
+}
+
 function checkFees(rows: Legs, ids: readonly string[]) {
   if (new Set(ids).size !== ids.length) throw new Error("Repeated Transfer fee");
   for (const id of ids) {
-    const fee = requireLeg(rows, id);
-    if (
-      !isCandidate(fee) ||
-      fee.manual ||
-      !fee.providerTxnId?.trim() ||
-      fee.transferId ||
-      fee.flowType !== "fees_interest" ||
-      (fee.mode !== "fee" && fee.method !== "fee") ||
-      fee.amountMinor >= 0
-    )
-      throw new Error("Invalid Transfer fee");
+    if (!isProviderFee(requireLeg(rows, id))) throw new Error("Invalid Transfer fee");
   }
 }
 
@@ -214,6 +218,10 @@ function linkEvent(pair: Pair): DomainEvent {
   };
 }
 
+function canWriteKind(row: Pick<Leg, "lockedFields" | "kind">, kind: TransferKind | "standard") {
+  return !row.lockedFields.includes("kind") || row.kind === kind;
+}
+
 async function writeLeg(
   db: Db,
   row: Leg,
@@ -221,8 +229,7 @@ async function writeLeg(
   transferId: string | null,
   remove = false,
 ) {
-  if (row.lockedFields.includes("kind") && row.kind !== kind)
-    throw new Error("Locked Transaction kind");
+  if (!canWriteKind(row, kind)) throw new Error("Locked Transaction kind");
   let flowType = row.flowType;
   if (!row.lockedFields.includes("flow_type")) {
     const [category] =
@@ -249,20 +256,27 @@ type Link = {
   fxSpreadCurrency: string | null;
 };
 
+type PairLeg = Pick<Leg, "accountId" | "amountMinor" | "transferId" | "synthetic">;
+
+function canPair(out: PairLeg, incoming: PairLeg) {
+  return (
+    out.accountId !== incoming.accountId &&
+    !out.transferId &&
+    !incoming.transferId &&
+    !(out.synthetic && incoming.synthetic) &&
+    out.amountMinor !== null &&
+    out.amountMinor < 0 &&
+    incoming.amountMinor !== null &&
+    incoming.amountMinor > 0
+  );
+}
+
 async function storePair(db: Db, spaceId: string, rows: Legs, input: Link) {
   const { outflowId, inflowId, kind, score, status, evidence, fxSpreadMinor, fxSpreadCurrency } =
     input;
   const out = requireLeg(rows, outflowId);
   const incoming = requireLeg(rows, inflowId);
-  if (
-    out.accountId === incoming.accountId ||
-    out.transferId ||
-    incoming.transferId ||
-    (out.synthetic && incoming.synthetic) ||
-    out.amountMinor >= 0 ||
-    incoming.amountMinor <= 0
-  )
-    throw new Error("Invalid Transfer legs");
+  if (!canPair(out, incoming)) throw new Error("Invalid Transfer legs");
   checkFees(rows, input.feeTxnIds);
   const [aId, bId] = orderedIds(outflowId, inflowId);
   const [pair] = await db
@@ -834,38 +848,42 @@ export async function reject(
 const stale = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 export async function checkTransferUndo(db: Db, spaceId: string, { undo }: TransferUndo) {
   const base = await holdBaseCurrency(db, spaceId);
+  const [a, b] = undo.op === "reopen" ? [undo.aId, undo.bId] : [undo.outflowId, undo.inflowId];
+  const ids = undo.op === "reopen" ? [a, b] : [a, b, ...undo.feeTxnIds];
+  const rows = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.spaceId, spaceId), inArray(t.id, ids)))
+    .orderBy(asc(t.id))
+    .for("update");
+  if (rows.length !== ids.length) return stale;
+  const first = rows.find((row) => row.id === a);
+  const second = rows.find((row) => row.id === b);
+  if (!first || !second) return stale;
+  for (const row of [first, second]) {
+    const mirror = undo.op === "restore" && row.id === undo.mirrorId;
+    if (mirror && (!row.synthetic || !row.removedAt)) return stale;
+    if (
+      !isVisibleRow({ ...row, held: row.splitsStale, removedAt: mirror ? null : row.removedAt }) ||
+      row.amountMinor === null ||
+      row.transferId !== (undo.op === "unlink" ? undo.transferId : null)
+    )
+      return stale;
+    if (undo.op !== "reopen" && !canWriteKind(row, undo.op === "restore" ? undo.kind : "standard"))
+      return stale;
+  }
+  const fees = rows.filter((row) => row.id !== a && row.id !== b);
+  if (!fees.every(isProviderFee)) return stale;
   if (undo.op === "unlink") {
-    const {
-      pairs: [pair],
-    } = await lockedPairs(db, spaceId, [undo.transferId]);
+    const [pair] = await transferPairs(db, spaceId, eq(p.id, undo.transferId), true);
     if (
       !pair ||
-      pair.outflowTxnId !== undo.outflowId ||
-      pair.inflowTxnId !== undo.inflowId ||
+      pair.outflowTxnId !== a ||
+      pair.inflowTxnId !== b ||
       pair.feeTxnIds.join() !== undo.feeTxnIds.join()
     )
       return stale;
   } else {
-    const [a, b] = undo.op === "restore" ? [undo.outflowId, undo.inflowId] : [undo.aId, undo.bId];
-    const restored = await db
-      .select()
-      .from(t)
-      .where(and(eq(t.spaceId, spaceId), inArray(t.id, [a, b])))
-      .orderBy(t.id)
-      .for("update");
-    if (
-      restored.length !== 2 ||
-      restored.some(
-        (row) =>
-          row.transferId ||
-          row.mergedIntoId ||
-          row.supersededById ||
-          (undo.op === "restore" && row.id === undo.mirrorId
-            ? !row.synthetic || !row.removedAt
-            : !isVisibleRow(row)),
-      )
-    )
-      return stale;
     const [aId, bId] = orderedIds(a, b);
     const [refusal] = await db
       .select()
@@ -873,6 +891,31 @@ export async function checkTransferUndo(db: Db, spaceId: string, { undo }: Trans
       .where(refusalWhere(spaceId, aId, bId))
       .for("update");
     if ((refusal?.id ?? null) !== undo.refusalId) return stale;
+    if (undo.op === "restore") {
+      if (!canPair(first, second)) return stale;
+      const [claimed] = await transferPairs(db, spaceId, arrayOverlaps(p.feeTxnIds, ids));
+      if (claimed) return stale;
+    } else {
+      const reviews = await db
+        .select({ id: suggestions.id, status: suggestions.status })
+        .from(suggestions)
+        .where(
+          and(
+            eq(suggestions.spaceId, spaceId),
+            eq(suggestions.aId, aId),
+            eq(suggestions.bId, bId),
+            or(eq(suggestions.id, undo.suggestionId), eq(suggestions.status, "open")),
+          ),
+        )
+        .orderBy(asc(suggestions.id))
+        .for("update");
+      if (
+        reviews.length !== 1 ||
+        reviews[0]?.id !== undo.suggestionId ||
+        reviews[0].status !== "rejected"
+      )
+        return stale;
+    }
   }
   return { ok: true, prepared: base } as const;
 }

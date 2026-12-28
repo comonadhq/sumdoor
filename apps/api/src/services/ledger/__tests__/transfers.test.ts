@@ -12,13 +12,16 @@ import {
   transferSuggestions,
 } from "@sumdoor/db/schema";
 import { inRole } from "@sumdoor/db/test/roles";
+import { orderedIds } from "@sumdoor/ledger/candidates";
 import { fingerprint } from "@sumdoor/ledger/fingerprint";
 import { and, eq, sql } from "drizzle-orm";
 
+import { openFourDoors } from "../../../__tests__/four-doors";
 import { ADMIN_ID, openDatabase, OTHER_ID, withPinnedDay } from "../../../__tests__/harness";
 import { openFxStores } from "../../fx/__tests__/fx-store";
 import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { INLINE_BODIES } from "../../jobs/inline-bodies";
+import { emit } from "../../notifications/events";
 import { run } from "../jobs/detect-transfers";
 import { balanceOn, budgetRows, reportRows } from "../read-contracts";
 import {
@@ -431,8 +434,8 @@ test("I3 [control:B14-READ] coverage, held rows, Splits and Space predicates sur
   });
 });
 
-async function pairFixture(db: Db) {
-  const { spaceId } = await mintSpace(db, "EUR");
+async function pairFixture(db: Db, existingSpace?: string) {
+  const spaceId = existingSpace ?? (await mintSpace(db, "EUR")).spaceId;
   const source = { spaceId, accountId: await mintAccount(db, spaceId, "EUR"), currency: "EUR" };
   const target = { ...source, accountId: await mintAccount(db, spaceId, "EUR") };
   const outflowId = await insertInBase(db, source);
@@ -524,6 +527,151 @@ test("Merge a linked leg into a row that refused its counterpart", async () => {
     expect(
       await db.select().from(rejectedTransfers).where(eq(rejectedTransfers.spaceId, spaceId)),
     ).toEqual([]);
+    await db.execute(sql`set constraints all immediate`);
+  });
+});
+
+const staleChanges = [
+  "removed fee",
+  "invalid fee",
+  "claimed fee",
+  "locked kind on restore",
+  "changed suggestion",
+  "locked kind on unlink",
+  "held leg on unlink",
+] as const;
+
+async function staleTransfer(db: Db, spaceId: string, change: (typeof staleChanges)[number]) {
+  const legs = await pairFixture(db, spaceId);
+  const { outflowId, inflowId, source } = legs;
+  if (change === "changed suggestion") {
+    const [aId, bId] = orderedIds(outflowId, inflowId);
+    const suggestionId = crypto.randomUUID();
+    await db.insert(transferSuggestions).values({
+      id: suggestionId,
+      spaceId,
+      aId,
+      bId,
+      kind: "transfer",
+      status: "open",
+      score: "0.8000",
+    });
+    const event = await reject(db, spaceId, { suggestionId }, hooks);
+    await db
+      .update(transferSuggestions)
+      .set({ status: "accepted" })
+      .where(eq(transferSuggestions.id, suggestionId));
+    return event;
+  }
+  const lockKind = () =>
+    db
+      .update(transactions)
+      .set({ lockedFields: ["kind"] })
+      .where(eq(transactions.id, inflowId));
+  if (change === "locked kind on unlink" || change === "held leg on unlink") {
+    const event = await linkPair(db, spaceId, legs);
+    if (change === "held leg on unlink")
+      await db
+        .update(transactions)
+        .set({ splitsStale: true })
+        .where(eq(transactions.id, outflowId));
+    else await lockKind();
+    return event;
+  }
+  const fee = await insertInBase(db, source, {
+    amountMinor: -30,
+    method: "fee",
+    flowType: "fees_interest",
+    providerTxnId: crypto.randomUUID(),
+  });
+  await linkPair(db, spaceId, { ...legs, feeTxnIds: [fee] });
+  const pair = await onlyPair(db, spaceId);
+  const event = await unlink(db, spaceId, pair.id, hooks);
+  switch (change) {
+    case "locked kind on restore":
+      await lockKind();
+      break;
+    case "removed fee":
+      await db
+        .update(transactions)
+        .set({ removedAt: "2026-10-31T00:00:00Z" })
+        .where(eq(transactions.id, fee));
+      break;
+    case "invalid fee":
+      await db.update(transactions).set({ manual: true }).where(eq(transactions.id, fee));
+      break;
+    case "claimed fee":
+      await linkPair(db, spaceId, { ...(await pairFixture(db, spaceId)), feeTxnIds: [fee] });
+      break;
+    default: {
+      const neverChange: never = change;
+      throw new Error(neverChange);
+    }
+  }
+  return event;
+}
+
+test.each(staleChanges)(
+  "Transfer Undo returns 409 for %s",
+  async (change) => {
+    const doors = await openFourDoors(api);
+    const owner = await doors.mintPerson("transfer-undo", {
+      homeCountry: "DE",
+      baseCurrency: "EUR",
+    });
+    try {
+      const { spaceId } = owner;
+      const id = await stores.owner.transaction(async (db) => {
+        const event = await staleTransfer(db, spaceId, change);
+        const [activity] = await emit(
+          db,
+          {
+            actorKind: "user",
+            actorId: owner.user.id,
+            spaceId,
+            door: "rest",
+            correlationId: crypto.randomUUID(),
+          },
+          [event],
+        );
+        if (!activity?.activityId) throw new Error("Missing Transfer Activity");
+        return activity.activityId;
+      });
+      const result = await doors.confirmed("rest", {
+        procedure: "activities.undo",
+        input: { id },
+        bearer: owner.jwt,
+        requestId: crypto.randomUUID(),
+      });
+      expect(result).toMatchObject({
+        status: 409,
+        refusal: { code: "CONFLICT", reason: "undo_stale" },
+      });
+    } finally {
+      await owner.user.drop();
+      await doors.close();
+    }
+  },
+  20000,
+);
+
+test("Transfer Undo restores a pair with an available Provider fee", async () => {
+  await rollback.withRolledBack(async (db) => {
+    const legs = await pairFixture(db);
+    const { spaceId, source } = legs;
+    const fee = await insertInBase(db, source, {
+      amountMinor: -30,
+      method: "fee",
+      flowType: "fees_interest",
+      providerTxnId: crypto.randomUUID(),
+    });
+    await linkPair(db, spaceId, { ...legs, feeTxnIds: [fee] });
+    const pair = await onlyPair(db, spaceId);
+    const change = TRANSFER_UNDO.parse(await unlink(db, spaceId, pair.id, hooks));
+    const checked = await checkTransferUndo(db, spaceId, change);
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    await undoTransfer(db, spaceId, change, hooks, checked.prepared);
+    expect((await onlyPair(db, spaceId)).feeTxnIds).toEqual([fee]);
     await db.execute(sql`set constraints all immediate`);
   });
 });
