@@ -84,13 +84,13 @@ test("canonical base64 decodes once without a second encoded copy", () => {
   }
 });
 
-test("[control:B09-S5-IMAGE] strip EXIF, GPS, text and XMP without changing image data", () => {
+test("[control:B09-S5-IMAGE] strip EXIF, GPS, text and XMP without changing image data", async () => {
   expect(gps.includes("Exif")).toBe(true);
   expect(gps.includes("GPS")).toBe(true);
-  expect(checkAttachment(gps)?.bytes.equals(jpeg)).toBe(true);
-  expect(checkAttachment(progressive)?.bytes.includes("Exif")).toBe(false);
-  expect(checkAttachment(taggedPng)?.bytes.equals(png)).toBe(true);
-  const clean = checkAttachment(taggedWebp)?.bytes;
+  expect((await checkAttachment(gps))?.bytes.equals(jpeg)).toBe(true);
+  expect((await checkAttachment(progressive))?.bytes.includes("Exif")).toBe(false);
+  expect((await checkAttachment(taggedPng))?.bytes.equals(png)).toBe(true);
+  const clean = (await checkAttachment(taggedWebp))?.bytes;
   if (!clean) throw new Error("expected a WebP");
   expect(clean.readUInt32LE(4)).toBe(clean.length - 8);
   expect(clean.readUInt8(20) & 12).toBe(0);
@@ -98,12 +98,12 @@ test("[control:B09-S5-IMAGE] strip EXIF, GPS, text and XMP without changing imag
   expect(clean.includes("XMP ")).toBe(false);
   expect(clean.subarray(30).equals(lossy.subarray(12))).toBe(true);
   for (const original of [lossy, lossless, jpeg, png, clean]) {
-    expect(checkAttachment(original)?.bytes.equals(original)).toBe(true);
-    expect(checkAttachment(original.subarray(0, -1))).toBeNull();
+    expect((await checkAttachment(original))?.bytes.equals(original)).toBe(true);
+    expect(await checkAttachment(original.subarray(0, -1))).toBeNull();
   }
 });
 
-test("reject forged headers and oversized dimensions before decoding, including extended WebP with an oversized inner frame", () => {
+test("reject forged headers and oversized dimensions before decoding, including extended WebP with an oversized inner frame", async () => {
   const largePng = Buffer.from(png);
   largePng.writeUInt32BE(6000, 16);
   largePng.writeUInt32BE(6000, 20);
@@ -129,39 +129,39 @@ test("reject forged headers and oversized dimensions before decoding, including 
     Buffer.from([255, 216, 255, 217]),
     Buffer.alloc(MAX_ATTACHMENT_BYTES + 1),
   ]) {
-    expect(checkAttachment(bytes)).toBeNull();
+    expect(await checkAttachment(bytes)).toBeNull();
   }
   const pdf = Buffer.alloc(MAX_ATTACHMENT_BYTES, 32);
   pdf.write("%PDF-1.7\n");
   pdf.write("%%EOF", pdf.length - 5);
-  expect(checkAttachment(pdf)?.bytes).toBe(pdf);
+  expect((await checkAttachment(pdf))?.bytes).toBe(pdf);
 });
 
 test.each([
   ["EXIF", Buffer.from("Exif\0\0GPS_SECRET")],
   ["JFIF thumbnail", Buffer.concat([jpeg.subarray(6, 18), Buffer.from([1, 1, 1, 2, 3])])],
   ["JFXX extension", Buffer.from("JFXX\0\x13\x01\x01RGB")],
-] as const)("strips APP0 %s and preserves the original JPEG", (_, payload) => {
+] as const)("strips APP0 %s and preserves the original JPEG", async (_, payload) => {
   const marker = Buffer.from([0xff, 0xe0, 0, 0]);
   marker.writeUInt16BE(payload.length + 2, 2);
   const tagged = Buffer.concat([jpeg.subarray(0, 20), marker, payload, jpeg.subarray(20)]);
-  expect(checkAttachment(tagged)?.bytes.equals(jpeg)).toBe(true);
+  expect((await checkAttachment(tagged))?.bytes.equals(jpeg)).toBe(true);
 });
 
-test("strips private WebP chunks and restores the original RIFF length", () => {
+test("strips private WebP chunks and restores the original RIFF length", async () => {
   const tagged = Buffer.concat([lossless, Buffer.from("GPS \x04\0\0\0test")]);
   tagged.writeUInt32LE(tagged.length - 8, 4);
-  expect(checkAttachment(tagged)?.bytes.equals(lossless)).toBe(true);
+  expect((await checkAttachment(tagged))?.bytes.equals(lossless)).toBe(true);
 });
 
-test("strips private PNG chunks with valid checksums", () => {
+test("strips private PNG chunks with valid checksums", async () => {
   const chunk = Buffer.from("\0\0\0\x04pRvttest\0\0\0\0");
   chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
   const tagged = Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]);
-  expect(checkAttachment(tagged)?.bytes.equals(png)).toBe(true);
+  expect((await checkAttachment(tagged))?.bytes.equals(png)).toBe(true);
 });
 
-test("a JPEG scan can contain a restart marker padded with FF", () => {
+test("a JPEG scan can contain a restart marker padded with FF", async () => {
   const frame = Buffer.from(jpeg);
   frame.writeUInt16BE(32, frame.indexOf(Buffer.from([0xff, 0xc0])) + 7);
   const scan = frame.indexOf(Buffer.from([0xff, 0xda]));
@@ -173,5 +173,5 @@ test("a JPEG scan can contain a restart marker padded with FF", () => {
     Buffer.from([0xff, 0xff, 0xd0]),
     frame.subarray(scan + 14),
   ]);
-  expect(checkAttachment(image)?.bytes.equals(image)).toBe(true);
+  expect((await checkAttachment(image))?.bytes.equals(image)).toBe(true);
 });

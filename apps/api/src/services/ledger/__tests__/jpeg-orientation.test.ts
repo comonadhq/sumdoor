@@ -1,0 +1,229 @@
+import { expect, spyOn, test } from "bun:test";
+import { inflateSync } from "node:zlib";
+
+import { checkAttachment, MAX_ATTACHMENT_BYTES } from "../attachment-file";
+
+// The 47 × 29 quadrants meet at (16, 16). The 4:2:2 scan restarts every two MCUs.
+const photos = [
+  [
+    "444",
+    Buffer.from(
+      "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQIBAQICAgICAgICAwUDAwMDAwYEBAMFBwYHBwcGBwcICQsJCAgKCAcHCg0KCgsMDAwMBwkODw0MDgsMDAz/2wBDAQICAgMDAwYDAwYMCAcIDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAz/wAARCAAdAC8DAREAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAkKCP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAXAQEBAQEAAAAAAAAAAAAAAAAACAoJ/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8A4vSm7+AKUJbYVwAAE11SN1AClCW2FcAABBttMdWAGxRgDVQAAAx1t/iVwGxRgDVQAAA//9k=",
+      "base64",
+    ),
+  ],
+  [
+    "422",
+    Buffer.from(
+      "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQIBAQICAgICAgICAwUDAwMDAwYEBAMFBwYHBwcGBwcICQsJCAgKCAcHCg0KCgsMDAwMBwkODw0MDgsMDAz/2wBDAQICAgMDAwYDAwYMCAcIDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAz/wAARCAAdAC8DASEAAhEBAxEB/8QAGAABAQEBAQAAAAAAAAAAAAAAAAkHCgj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAGAEAAwEBAAAAAAAAAAAAAAAACAkKAAf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/90ABAAC/9oADAMBAAIRAxEAPwDxeBTP8UoAtoV3/9DWAq8lNNcFIuof/9HWAq8lMGZ//9KOYf45W7FBAGKh/9OxAn/dUcdYv8Cu/9SxAn/dUBmf/9k=",
+      "base64",
+    ),
+  ],
+  [
+    "420",
+    Buffer.from(
+      "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQIBAQICAgICAgICAwUDAwMDAwYEBAMFBwYHBwcGBwcICQsJCAgKCAcHCg0KCgsMDAwMBwkODw0MDgsMDAz/2wBDAQICAgMDAwYDAwYMCAcIDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAz/wAARCAAdAC8DASIAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAkICv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAXAQADAQAAAAAAAAAAAAAAAAAACAoJ/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AxeAVNv4pQAVtCuAAINgLTGrDsUAQBmoAAH//2Q==",
+      "base64",
+    ),
+  ],
+  [
+    "progressive",
+    Buffer.from(
+      "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQIBAQICAgICAgICAwUDAwMDAwYEBAMFBwYHBwcGBwcICQsJCAgKCAcHCg0KCgsMDAwMBwkODw0MDgsMDAz/2wBDAQICAgMDAwYDAwYMCAcIDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAz/wgARCAAdAC8DASIAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAgHCf/EABcBAAMBAAAAAAAAAAAAAAAAAAAHCQj/2gAMAwEAAhADEAAAAcXCp39SgVsKwCDRabVnYoQBagB//8QAFBABAAAAAAAAAAAAAAAAAAAAQP/aAAgBAQABBQJH/8QAFBEBAAAAAAAAAAAAAAAAAAAAIP/aAAgBAwEBPwFf/8QAFBEBAAAAAAAAAAAAAAAAAAAAIP/aAAgBAgEBPwFf/8QAFBABAAAAAAAAAAAAAAAAAAAAQP/aAAgBAQAGPwJH/8QAFBABAAAAAAAAAAAAAAAAAAAAQP/aAAgBAQABPyFH/9oADAMBAAIAAwAAABAAAAAAD//EABQRAQAAAAAAAAAAAAAAAAAAACD/2gAIAQMBAT8QX//EABQRAQAAAAAAAAAAAAAAAAAAACD/2gAIAQIBAT8QX//EABQQAQAAAAAAAAAAAAAAAAAAAED/2gAIAQEAAT8QR//Z",
+      "base64",
+    ),
+  ],
+] as const;
+
+function exif(value: number, order: "II" | "MM") {
+  const tiff =
+    order === "II"
+      ? Buffer.from("49492a0008000000010012010300010000000000000000000000", "hex")
+      : Buffer.from("4d4d002a00000008000101120003000000010000000000000000", "hex");
+  tiff[order === "II" ? 18 : 19] = value;
+  return Buffer.concat([Buffer.from("Exif\0\0"), tiff]);
+}
+
+function segment(code: number, data: Buffer) {
+  const header = Buffer.from([0xff, code, 0, 0]);
+  header.writeUInt16BE(data.length + 2, 2);
+  return Buffer.concat([header, data]);
+}
+
+function tagged(photo: Buffer, metadata: Buffer) {
+  return Buffer.concat([
+    photo.subarray(0, 2),
+    segment(0xe1, metadata),
+    segment(0xfe, Buffer.from("private")),
+    photo.subarray(2),
+  ]);
+}
+
+async function checkPixels(bytes: Buffer, expected: string, splitX: number, splitY: number) {
+  const image = new Bun.Image(bytes, { autoOrient: false });
+  const png = await image.png({ compressionLevel: 0 }).buffer();
+  const { width, height } = image;
+  // These tiny uncompressed PNGs have one IDAT with unfiltered RGBA rows.
+  const start = png.indexOf("IDAT");
+  const rows = inflateSync(png.subarray(start + 4, start + 4 + png.readUInt32BE(start - 4)));
+  const stride = 1 + width * 4;
+  expect(rows.length).toBe(height * stride);
+  function colour(x: number, y: number) {
+    expect(rows[y * stride]).toBe(0);
+    const at = y * stride + 1 + x * 4;
+    const r = rows.readUInt8(at) > 128;
+    const g = rows.readUInt8(at + 1) > 128;
+    const b = rows.readUInt8(at + 2) > 128;
+    if (r && g && !b) return "Y";
+    if (r && !g && !b) return "R";
+    if (!r && g && !b) return "G";
+    if (!r && !g && b) return "B";
+    throw new Error(`unexpected colour at (${x}, ${y})`);
+  }
+  const corners = (left: number, top: number, right: number, bottom: number) =>
+    colour(left, top) + colour(right, top) + colour(left, bottom) + colour(right, bottom);
+  expect(corners(0, 0, width - 1, height - 1)).toBe(expected);
+  // Catch shifts from moving a partial MCU to the leading edge.
+  expect(corners(splitX - 3, splitY - 3, splitX + 2, splitY + 2)).toBe(expected);
+}
+
+for (const [sampling, photo] of photos) {
+  for (const order of ["II", "MM"] as const) {
+    test.each([
+      [1, "RGBY", 16, 16],
+      [2, "GRYB", 31, 16],
+      [3, "YBGR", 31, 13],
+      [4, "BYRG", 16, 13],
+      [5, "RBGY", 16, 16],
+      [6, "BRYG", 13, 16],
+      [7, "YGBR", 13, 31],
+      [8, "GYRB", 16, 31],
+    ] as const)(
+      `JPEG ${sampling} ${order} orientation %i`,
+      async (orientation, expected, splitX, splitY) => {
+        const file = await checkAttachment(tagged(photo, exif(orientation, order)));
+        if (!file) throw new Error("expected a JPEG");
+        expect(file.ext).toBe("jpg");
+        expect(file.mediaType).toBe("image/jpeg");
+        const { bytes } = file;
+        const { width, height } = await new Bun.Image(bytes).metadata();
+        expect([width, height]).toEqual(orientation < 5 ? [47, 29] : [29, 47]);
+        await checkPixels(bytes, expected, splitX, splitY);
+        if (orientation === 1) expect(bytes.equals(photo)).toBe(true);
+        else expect(bytes.toString("latin1")).not.toMatch(/\xff[\xe0-\xef\xfe]/);
+        expect(bytes.includes("Exif")).toBe(false);
+        expect((await checkAttachment(bytes))?.bytes.equals(bytes)).toBe(true);
+      },
+    );
+  }
+}
+
+const photo = photos[2][1];
+
+test("an APP1 after another marker can hold a second IFD0 field at a non-default offset", async () => {
+  const metadata = Buffer.concat([
+    Buffer.from("Exif\0\0"),
+    Buffer.from("4d4d002a0000000c0000000000020100000300000001002f0000", "hex"),
+    exif(6, "MM").subarray(16),
+  ]);
+  const input = tagged(tagged(photo, metadata), Buffer.from("XMP"));
+  const file = await checkAttachment(input);
+  if (!file) throw new Error("expected a JPEG");
+  await checkPixels(file.bytes, "BRYG", 13, 16);
+});
+
+test("absent, upright and invalid EXIF leave the JPEG byte-identical without decode", async () => {
+  const valid = exif(6, "MM");
+  const invalid = [
+    ...Array.from({ length: valid.length }, (_, end) => valid.subarray(0, end)),
+    exif(0, "II"),
+    exif(9, "MM"),
+    Buffer.from("not EXIF"),
+  ];
+  for (const [offset, value] of [
+    [6, 0],
+    [9, 43],
+    [13, 7],
+    [10, 255],
+    [14, 255],
+    [17, 0x13],
+    [19, 4],
+    [23, 2],
+  ] as const) {
+    const malformed = Buffer.from(valid);
+    malformed[offset] = value;
+    invalid.push(malformed);
+  }
+  const decode = spyOn(Bun.Image.prototype, "buffer");
+  try {
+    for (const input of [
+      photo,
+      ...[exif(1, "II"), ...invalid].map((data) => tagged(photo, data)),
+    ]) {
+      expect((await checkAttachment(input))?.bytes.equals(photo)).toBe(true);
+    }
+    expect(decode).not.toHaveBeenCalled();
+  } finally {
+    decode.mockRestore();
+  }
+});
+
+test("oriented JPEG size and dimension limits apply before decode", async () => {
+  const input = tagged(photo, exif(6, "II"));
+  const frame = input.indexOf(Buffer.from([0xff, 0xc0]));
+  const decode = spyOn(Bun.Image.prototype, "buffer");
+  try {
+    for (const [width, height] of [
+      [8193, 1],
+      [1, 8193],
+      [8000, 4001],
+    ] as const) {
+      const oversized = Buffer.from(input);
+      oversized.writeUInt16BE(height, frame + 5);
+      oversized.writeUInt16BE(width, frame + 7);
+      expect(await checkAttachment(oversized)).toBeNull();
+    }
+    expect(await checkAttachment(Buffer.concat([input], MAX_ATTACHMENT_BYTES + 1))).toBeNull();
+    expect(decode).not.toHaveBeenCalled();
+  } finally {
+    decode.mockRestore();
+  }
+});
+
+test("only one transform runs at a time and a codec failure releases the next one", async () => {
+  const input = tagged(photo, exif(2, "II"));
+  const first = Promise.withResolvers<Buffer>();
+  const decode = spyOn(Bun.Image.prototype, "buffer").mockReturnValueOnce(first.promise);
+  try {
+    const failed = checkAttachment(input);
+    const next = checkAttachment(input);
+    await Promise.resolve();
+    expect(decode).toHaveBeenCalledTimes(1);
+    first.reject(new Error("decode failed"));
+    expect(await failed).toBeNull();
+    expect((await next)?.ext).toBe("jpg");
+    expect(decode).toHaveBeenCalledTimes(2);
+  } finally {
+    first.resolve(photo);
+    decode.mockRestore();
+  }
+});
+
+test("recheck the encoded size, JPEG structure, dimensions and metadata before storage", async () => {
+  const input = tagged(photo, exif(2, "II"));
+  const encode = spyOn(Bun.Image.prototype, "buffer");
+  try {
+    encode.mockResolvedValueOnce(Buffer.concat([photo], MAX_ATTACHMENT_BYTES + 1));
+    expect(await checkAttachment(input)).toBeNull();
+    encode.mockResolvedValueOnce(photo.subarray(0, -1));
+    expect(await checkAttachment(input)).toBeNull();
+    encode.mockResolvedValueOnce(photo);
+    expect(await checkAttachment(tagged(photo, exif(6, "II")))).toBeNull();
+    encode.mockResolvedValueOnce(input);
+    const file = await checkAttachment(input);
+    if (!file) throw new Error("expected a JPEG");
+    expect(file.bytes.toString("latin1")).not.toMatch(/\xff[\xe0-\xef\xfe]/);
+  } finally {
+    encode.mockRestore();
+  }
+});

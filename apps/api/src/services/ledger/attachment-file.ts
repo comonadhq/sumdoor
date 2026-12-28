@@ -90,12 +90,37 @@ function png(bytes: Buffer) {
   return null;
 }
 
-function jpeg(bytes: Buffer) {
+// Source: CIPA Exif, TIFF IFD0 Orientation (0x0112), one inline SHORT.
+const ORIENTATIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+type Orientation = (typeof ORIENTATIONS)[number];
+
+function exifOrientation(app1: Buffer) {
+  if (app1.length < 14 || app1.toString("latin1", 0, 6) !== "Exif\0\0") return;
+  const tiff = new DataView(app1.buffer, app1.byteOffset + 6, app1.length - 6);
+  const order = tiff.getUint16(0);
+  const little = order === 0x4949;
+  if ((!little && order !== 0x4d4d) || tiff.getUint16(2, little) !== 42) return;
+  const ifd = tiff.getUint32(4, little);
+  if (ifd < 8 || ifd + 2 > tiff.byteLength) return;
+  const count = tiff.getUint16(ifd, little);
+  const end = ifd + 2 + 12 * count;
+  if (end + 4 > tiff.byteLength) return;
+  for (let tag = ifd + 2; tag < end; tag += 12) {
+    if (tiff.getUint16(tag, little) !== 0x0112) continue;
+    if (tiff.getUint16(tag + 2, little) !== 3 || tiff.getUint32(tag + 4, little) !== 1) return;
+    return ORIENTATIONS[tiff.getUint16(tag + 8, little) - 1];
+  }
+}
+
+function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let at = 2,
     start = 0,
     size = 0;
-  let frame = false,
+  let width = 0,
+    height = 0,
     scan = false;
+  let orientation: Orientation | undefined;
   const output = Buffer.allocUnsafe(bytes.length);
   while (at < bytes.length) {
     const marker = at;
@@ -105,7 +130,7 @@ function jpeg(bytes: Buffer) {
     if (code === 0xd9) {
       if (!scan) return null;
       size += bytes.copy(output, size, start, at);
-      return output.subarray(0, size);
+      return { bytes: output.subarray(0, size), width, height, orientation };
     }
     if (
       code === undefined ||
@@ -118,15 +143,14 @@ function jpeg(bytes: Buffer) {
     const end = at + length;
     if (length < 2 || end > bytes.length) return null;
     if (code <= 0xcf && code !== 0xc4 && code !== 0xc8 && code !== 0xcc) {
-      if (
-        length < 11 ||
-        length !== 8 + 3 * bytes.readUInt8(at + 7) ||
-        !dimensions(bytes.readUInt16BE(at + 5), bytes.readUInt16BE(at + 3))
-      )
-        return null;
-      frame = true;
+      if (length < 11 || length !== 8 + 3 * bytes.readUInt8(at + 7)) return null;
+      width = bytes.readUInt16BE(at + 5);
+      height = bytes.readUInt16BE(at + 3);
+      if (!dimensions(width, height)) return null;
     }
+    if (code === 0xe1) orientation ??= exifOrientation(bytes.subarray(at + 2, end));
     const plainJfif =
+      keepPlainJfif &&
       code === 0xe0 &&
       length === 16 &&
       bytes.toString("latin1", at + 2, at + 7) === "JFIF\0" &&
@@ -137,7 +161,7 @@ function jpeg(bytes: Buffer) {
     }
     at = end;
     if (code === 0xda) {
-      if (!frame || length < 8 || length !== 6 + 2 * bytes.readUInt8(end - length + 2)) return null;
+      if (!width || length < 8 || length !== 6 + 2 * bytes.readUInt8(end - length + 2)) return null;
       scan = true;
       const data = at;
       // Source: ITU-T T.81 §B.1.1.2. Fill bytes can precede restart markers.
@@ -160,6 +184,59 @@ function jpeg(bytes: Buffer) {
     }
   }
   return null;
+}
+
+function orient(image: Bun.Image, orientation: Exclude<Orientation, 1>) {
+  switch (orientation) {
+    case 2:
+      return image.flop();
+    case 3:
+      return image.rotate(180);
+    case 4:
+      return image.flip();
+    case 5:
+      return image.rotate(90).flop();
+    case 6:
+      return image.rotate(90);
+    case 7:
+      return image.rotate(90).flip();
+    case 8:
+      return image.rotate(270);
+    default: {
+      const exhaustive: never = orientation;
+      return exhaustive;
+    }
+  }
+}
+
+// Source: DS-233. Each caller holds a DB connection. Only one can allocate native frames at a time.
+let jpegReady: Promise<void> | undefined;
+
+async function jpeg(bytes: Buffer) {
+  const clean = stripJpeg(bytes, true);
+  if (!clean) return null;
+  const { width, height, orientation } = clean;
+  if (orientation === undefined || orientation === 1) return clean.bytes;
+
+  const previous = jpegReady;
+  const slot = Promise.withResolvers<void>();
+  jpegReady = slot.promise;
+  if (previous) await previous;
+  let encoded: Buffer;
+  try {
+    const image = new Bun.Image(clean.bytes, { autoOrient: false, maxPixels: MAX_PIXELS });
+    encoded = await orient(image, orientation).jpeg().buffer();
+  } catch {
+    return null;
+  } finally {
+    slot.resolve();
+  }
+  if (encoded.length > MAX_ATTACHMENT_BYTES) return null;
+  const result = stripJpeg(encoded, false);
+  const swapped = orientation >= 5;
+  if (result?.width !== (swapped ? height : width) || result.height !== (swapped ? width : height))
+    return null;
+  return result.bytes;
 }
 
 function webpImage(kind: string, data: Buffer) {
@@ -233,7 +310,7 @@ function webp(bytes: Buffer) {
   return clean;
 }
 
-export function checkAttachment(bytes: Buffer) {
+export async function checkAttachment(bytes: Buffer) {
   if (!bytes.length || bytes.length > MAX_ATTACHMENT_BYTES) return null;
   if (
     /^%PDF-[12]\.\d\s/.test(bytes.toString("latin1", 0, 10)) &&
@@ -246,7 +323,7 @@ export function checkAttachment(bytes: Buffer) {
     return clean && { bytes: clean, ext: "png", mediaType: "image/png" };
   }
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
-    const clean = jpeg(bytes);
+    const clean = await jpeg(bytes);
     return clean && { bytes: clean, ext: "jpg", mediaType: "image/jpeg" };
   }
   if (bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") {
