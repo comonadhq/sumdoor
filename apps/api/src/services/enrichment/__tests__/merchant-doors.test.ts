@@ -24,8 +24,11 @@ import {
   refusalOf,
 } from "../../../__tests__/four-doors";
 import { contextFor, loginAs, openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { afterMutation } from "../../../api/after-mutation";
 import { createCallerFactory, router, spaceProcedure } from "../../../trpc/init";
+import { assignRows } from "../../ledger/merchant-patches";
 import { privateLogoPath } from "../logos";
+import { assignMerchant } from "../merchants";
 import { overrideMerchant } from "../overrides";
 
 const api = openDatabase();
@@ -617,6 +620,9 @@ async function assign(transactionId: string, merchantId: string, applyToSimilar 
       input: { transactionId, merchantId, applyToSimilar },
     }),
   );
+  return { event: await assignmentEvent(requestId), result };
+}
+async function assignmentEvent(requestId: string) {
   const [event] = await admin
     .select()
     .from(activities)
@@ -628,7 +634,7 @@ async function assign(transactionId: string, merchantId: string, applyToSimilar 
       ),
     );
   if (!event) throw new Error("No assignment Activity");
-  return { event, result };
+  return event;
 }
 const undo = (id: string) =>
   doors.confirmed("rest", {
@@ -671,6 +677,10 @@ for (const [pattern, repeatSecond, reuse] of [
     const thirdAlias = await aliasesFor(pattern);
     expect(thirdAlias).toMatchObject([{ id: alias.id, merchantId }]);
     const assignments = [one, two, three];
+    expect(await undo(two.event.id)).toMatchObject({
+      status: 409,
+      refusal: { code: "CONFLICT", reason: "undo_stale" },
+    });
     if (reuse) {
       expect(await undo(one.event.id)).toMatchObject({
         status: 409,
@@ -843,4 +853,60 @@ test("[control:B18-NAME-SEARCH] Transaction search finds only visible private Ni
       data: { items: [{ id: unlocked, displayName: "Vélvet Roastery Private" }] },
     });
   }
+});
+
+test("[control:B18-ALIAS-ORDER] delayed Activity insertion preserves assignment order", async () => {
+  const pattern = "orchid kiosk";
+  const transactionId = await payment(pattern);
+  const second = await payment(pattern);
+  const requestId = crypto.randomUUID();
+  const reuseId = crypto.randomUUID();
+  const fixture = createCallerFactory(
+    router({
+      assignFirst: spaceProcedure.mutation(async ({ ctx }) => {
+        const { event } = await assignMerchant(
+          ctx.db,
+          owner.spaceId,
+          {
+            transactionId,
+            merchantId,
+            applyToSimilar: false,
+          },
+          assignRows,
+        );
+        ctx.onAfterCommit(async () => {
+          dataOf(
+            await doors.call("rest", {
+              bearer: correctionKey,
+              procedure: "merchants.assign",
+              requestId: reuseId,
+              input: { transactionId: second, merchantId },
+            }),
+          );
+        });
+        afterMutation(ctx, [event]);
+        return transactionId;
+      }),
+    }),
+  );
+  await fixture({
+    ...contextFor(api, userPrincipal(owner.user.id, owner.spaceId)),
+    requestId,
+  }).assignFirst();
+  const first = await assignmentEvent(requestId);
+  const reuse = await assignmentEvent(reuseId);
+  expect(Date.parse(reuse.createdAt)).toBeLessThan(Date.parse(first.createdAt));
+  expect(await undo(first.id)).toMatchObject({
+    status: 409,
+    refusal: { code: "CONFLICT", reason: "undo_stale" },
+  });
+  const payload = z.object({ alias: z.object({ revision: z.string().regex(/^[0-9]+$/) }) });
+  expect(BigInt(payload.parse(reuse.payload).alias.revision)).toBeGreaterThan(
+    BigInt(payload.parse(first.payload).alias.revision),
+  );
+  expect(await aliasesFor(pattern)).toMatchObject([{ merchantId }]);
+  dataOf(await undo(reuse.id));
+  expect(await aliasesFor(pattern)).toMatchObject([{ merchantId }]);
+  dataOf(await undo(first.id));
+  expect(await aliasesFor(pattern)).toEqual([]);
 });

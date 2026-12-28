@@ -74,26 +74,39 @@ async function remember(
       ),
     )
     .for("update");
-  if (previous?.merchantId === merchantId) return { id: previous.id, undo: null };
   const id = previous?.id ?? crypto.randomUUID();
-  if (previous)
-    await db
-      .update(merchantAliases)
-      .set({ merchantId })
-      .where(and(eq(merchantAliases.id, id), eq(merchantAliases.spaceId, spaceId)));
-  else
-    await db.insert(merchantAliases).values({
-      id,
-      merchantId,
-      kind: "normalized",
-      pattern,
-      weight: 100,
-      spaceId,
-      provider,
-      country,
-      scope: "space",
-    });
-  return { id, undo: { id, before: previous?.merchantId ?? null, after: merchantId, pattern } };
+  // Every write, including reuse, advances the WAL position under the Space lock.
+  // Activity emission runs later and can arrive out of order.
+  const revision = sql<string>`(pg_current_wal_insert_lsn() - '0/0'::pg_lsn)::text`;
+  const [saved] = previous
+    ? await db
+        .update(merchantAliases)
+        .set({ merchantId })
+        .where(and(eq(merchantAliases.id, id), eq(merchantAliases.spaceId, spaceId)))
+        .returning({ revision })
+    : await db
+        .insert(merchantAliases)
+        .values({
+          id,
+          merchantId,
+          kind: "normalized",
+          pattern,
+          weight: 100,
+          spaceId,
+          provider,
+          country,
+          scope: "space",
+        })
+        .returning({ revision });
+  if (!saved) throw new Error("Missing alias revision");
+  return {
+    id,
+    revision: saved.revision,
+    undo:
+      previous?.merchantId === merchantId
+        ? null
+        : { id, before: previous?.merchantId ?? null, after: merchantId, pattern },
+  };
 }
 
 export async function assignMerchant(
@@ -171,7 +184,13 @@ export async function assignMerchant(
       ...result,
       applyToSimilar,
       alias: alias
-        ? { id: alias.id, kind: "normalized", pattern: key.pattern, scope: "space" }
+        ? {
+            id: alias.id,
+            revision: alias.revision,
+            kind: "normalized",
+            pattern: key.pattern,
+            scope: "space",
+          }
         : null,
     },
     undo: { rows, alias: alias?.undo ?? null },

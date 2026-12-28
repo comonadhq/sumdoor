@@ -86,11 +86,22 @@ export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
       requiredScope: "merchants.write",
       schema: z.object({
         id: z.guid(),
+        payload: z.object({
+          alias: z
+            .object({
+              revision: z
+                .string()
+                .regex(/^[0-9]+$/)
+                .optional(),
+            })
+            .nullish(),
+        }),
         undo: z.strictObject({ rows: ASSIGNMENT_ROWS, alias: ALIAS_CHANGE.nullable() }),
       }),
       effect: ({ undo }) => tMerchants("merchants.undo", { count: undo.rows.length }),
-      check: async (db, spaceId, { id, undo }) => {
-        if (!(await checkAlias(db, spaceId, undo.alias, id))) return staleAlias;
+      check: async (db, spaceId, { id, payload, undo }) => {
+        if (!(await checkAlias(db, spaceId, undo.alias, id, payload.alias?.revision)))
+          return staleAlias;
         return checkAssignmentRows(db, spaceId, undo.rows);
       },
       inverse: async (db, spaceId, { undo }) => {

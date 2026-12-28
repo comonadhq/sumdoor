@@ -5,8 +5,7 @@ import type {
   LaneBActivityType,
   LaneCActivityType,
 } from "@sumdoor/db/vocabularies";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 
 /** Looks up edits by the first key part, the row UUID, for a creation. */
 export async function hasRowActivity(
@@ -35,12 +34,12 @@ export async function hasLaterAliasAssignment(
   spaceId: string,
   activityId: string,
   aliasId: string,
+  aliasRevision: string | undefined,
 ) {
-  const source = alias(activities, "source");
+  const revision = sql`${activities.payload} #>> '{alias,revision}'`;
   const [later] = await db
     .select({ id: activities.id })
     .from(activities)
-    .innerJoin(source, and(eq(source.spaceId, activities.spaceId), eq(source.id, activityId)))
     .leftJoin(
       activityUndoReceipts,
       and(
@@ -54,7 +53,12 @@ export async function hasLaterAliasAssignment(
         eq(activities.band, "audit"),
         eq(activities.type, "merchant_assigned"),
         sql`${activities.payload} #>> '{alias,id}' = ${aliasId}`,
-        sql`(${activities.createdAt}, ${activities.id}) > (${source.createdAt}, ${source.id})`,
+        ne(activities.id, activityId),
+        aliasRevision === undefined
+          ? undefined
+          : sql`case when ${revision} ~ '^[0-9]+$'
+              then (${revision})::numeric > ${aliasRevision}::numeric
+              else false end`,
         isNull(activityUndoReceipts.activityId),
       ),
     )

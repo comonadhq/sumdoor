@@ -98,7 +98,7 @@ describe("notifications events surface and @sumdoor/db export boundaries", () =>
   });
 });
 
-test("Merchant assignments with the same timestamp use the Activity ID to order Undo", async () => {
+test("Merchant assignments with identical timestamps use the alias revision across Activity IDs", async () => {
   const { userId, spaceId } = personas.owner;
   const aliasId = crypto.randomUUID();
   const first = "00000000-0000-4000-8000-000000000001";
@@ -111,16 +111,35 @@ test("Merchant assignments with the same timestamp use the Activity ID to order 
       priority: 4,
       actorKind: "user",
       actorId: userId,
-      payload: { alias: { id: aliasId } },
       dedupKey: aliasId,
     } as const;
     await db.insert(activities).values([
-      { ...assignment, id: first, correlationId: first },
-      { ...assignment, id: second, correlationId: second },
+      {
+        ...assignment,
+        id: first,
+        correlationId: first,
+        payload: { alias: { id: aliasId, revision: "10000000000000000" } },
+      },
+      {
+        ...assignment,
+        id: second,
+        correlationId: second,
+        payload: { alias: { id: aliasId, revision: "9999999999999999" } },
+      },
     ]);
-    expect(await hasLaterAliasAssignment(db, spaceId, first, aliasId)).toBe(true);
-    expect(await hasLaterAliasAssignment(db, spaceId, second, aliasId)).toBe(false);
-    expect(await hasLaterAliasAssignment(db, spaceId, first, crypto.randomUUID())).toBe(false);
+    expect(await hasLaterAliasAssignment(db, spaceId, first, aliasId, "10000000000000000")).toBe(
+      false,
+    );
+    expect(await hasLaterAliasAssignment(db, spaceId, second, aliasId, "9999999999999999")).toBe(
+      true,
+    );
+    expect(await hasLaterAliasAssignment(db, spaceId, first, crypto.randomUUID(), undefined)).toBe(
+      false,
+    );
+    expect(await hasLaterAliasAssignment(db, spaceId, first, aliasId, undefined)).toBe(true);
+    expect(await hasLaterAliasAssignment(db, personas.other.spaceId, second, aliasId, "1")).toBe(
+      false,
+    );
   });
 });
 

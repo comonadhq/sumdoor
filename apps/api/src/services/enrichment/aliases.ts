@@ -62,6 +62,7 @@ export async function checkAlias(
   spaceId: string,
   alias: AliasChange | null,
   activityId: string,
+  revision: string | undefined,
 ) {
   await lockMerchantChanges(db, spaceId);
   if (!alias) return true;
@@ -72,7 +73,7 @@ export async function checkAlias(
     .for("update");
   if (current?.merchantId !== alias.after || current.pattern !== alias.pattern) return false;
   if (current.provider !== "manual" && current.provider !== "csv") return false;
-  return !(await hasLaterAliasAssignment(db, spaceId, activityId, alias.id));
+  return !(await hasLaterAliasAssignment(db, spaceId, activityId, alias.id, revision));
 }
 
 export async function restoreAlias(db: Db, spaceId: string, alias: AliasChange) {
