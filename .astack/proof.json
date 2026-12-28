@@ -1,78 +1,79 @@
 {
   "version": 1,
-  "change": "S0 T10 anonymiser (#134)",
-  "base": "677e58ed810f9deb69f75972901e695d69ada8f2",
+  "change": "S0 B11 purity rule and market defaults in package goldens (#334)",
+  "base": "d91b9d3be42974e384bb2321001bc2b821a9f17e",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "obligation": "B11-GOLDENS",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "obligation": "B11-GOLDENS",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
     },
     {
-      "path": "docs/product/pending/alex-s0-t10-anonymiser.md",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "B11-GOLDENS",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
     },
     {
-      "path": "formal/s0-t10-anonymiser/Anonymise.cfg",
-      "obligation": "T10-FILES",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
     },
     {
-      "path": "formal/s0-t10-anonymiser/Anonymise.tla",
-      "obligation": "T10-FILES",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "docs/product/pending/alex-s0-b11-board-precheck.md",
+      "obligation": "B11-GOLDENS",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
     },
     {
-      "path": "formal/s0-t10-anonymiser/contract.md",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "formal/s0-b11-board-precheck/PackageGoldens.cfg",
+      "obligation": "B11-GOLDENS",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
     },
     {
-      "path": "formal/s0-t10-anonymiser/spec-drift.json",
-      "obligation": "T10-FORMAT",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "formal/s0-b11-board-precheck/PackageGoldens.tla",
+      "obligation": "B11-GOLDENS",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
     },
     {
-      "path": "tooling/fixtures/anonymise.test.ts",
-      "obligation": "T10-FORMAT",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "formal/s0-b11-board-precheck/contract.md",
+      "obligation": "B11-GOLDENS",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
     },
     {
-      "path": "tooling/fixtures/anonymise.ts",
-      "obligation": "T10-PRIVACY",
-      "modelRefs": ["PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"]
+      "path": "formal/s0-b11-board-precheck/spec-drift.json",
+      "obligation": "B11-GOLDENS",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+    },
+    {
+      "path": "tooling/market-defaults.test.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/fixtures/anonymise.ts",
-      "symbol": "anonymiseCsv"
+      "path": "tooling/market-defaults.test.ts",
+      "symbol": "violations"
     },
-    "terms": ["Import batch", "Transaction"],
+    "terms": ["Market", "Base currency", "Tax year"],
     "invariants": [
       {
-        "name": "PrivateMasked",
-        "modelRef": "PrivateMasked"
+        "name": "GoldensExempt",
+        "modelRef": "GoldensExempt"
       },
       {
-        "name": "KeptIntact",
-        "modelRef": "KeptIntact"
+        "name": "SourceGated",
+        "modelRef": "SourceGated"
       },
       {
-        "name": "NewFileOnly",
-        "modelRef": "NewFileOnly"
-      },
-      {
-        "name": "CountsOnly",
-        "modelRef": "CountsOnly"
+        "name": "ScanPreserved",
+        "modelRef": "ScanPreserved"
       }
     ],
     "adrs": [
@@ -82,8 +83,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-t10-anonymiser/spec-drift.json",
-      "criteria": ["T10-PRIVACY", "T10-FORMAT", "T10-FILES"]
+      "matrix": "formal/s0-b11-board-precheck/spec-drift.json",
+      "criteria": ["B11-GOLDENS", "B11-SOURCE"]
     }
   },
   "category": {
@@ -92,149 +93,147 @@
     },
     "objects": [
       {
-        "name": "StatementAndOptions",
+        "name": "Path",
         "link": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "anonymiseCsv"
+          "path": "tooling/market-defaults.test.ts",
+          "symbol": "scanned"
         }
       },
       {
-        "name": "CopyAndSummary",
+        "name": "ScanDecision",
         "link": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "anonymiseCsv"
+          "path": "tooling/market-defaults.test.ts",
+          "symbol": "scanned"
         }
       }
     ],
     "arrows": [
       {
-        "name": "anonymiseCsv",
-        "from": "StatementAndOptions",
-        "to": "CopyAndSummary",
+        "name": "scanned",
+        "from": "Path",
+        "to": "ScanDecision",
         "link": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "anonymiseCsv"
+          "path": "tooling/market-defaults.test.ts",
+          "symbol": "scanned"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "For the same bytes, options and key the copy bytes and every summary field must match.",
+    "equality": "Two decisions agree when their Boolean values match.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The path predicate defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The path predicate defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The path predicate defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The path predicate defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The path predicate defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The path predicate defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The path predicate defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure CSV transformation defines no custom composition, functor or monad."
+        "reason": "The path predicate defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/fixtures/anonymise.test.ts"
+    "typedWitness": "tooling/market-defaults.test.ts"
   },
   "abstraction": {
-    "hides": "The parser preserves field spelling and record boundaries while the tool masks unselected values.",
+    "hides": "The path predicate combines the exemptions into one scan decision.",
     "callersKnow": [
-      "The owner selects a header, safe columns and a new output path.",
-      "The CLI combines all --keep lists and exact --keep-col names into one list that replaces the profile defaults.",
-      "A stable key groups equal values in the same column across runs."
+      "Package goldens can retain market literals.",
+      "Application code in the same package must still pass the market gate."
     ],
-    "deletionTest": "Without this tool the owner would have to redact cells and check the file format by hand before sharing each fixture.",
+    "deletionTest": "Without the predicate the file scan would need to repeat the path rules.",
     "alternatives": [
       {
-        "name": "Remove columns",
-        "rejectedBecause": "The header and the positions of the bank fields would change."
+        "name": "Exempt the import package",
+        "rejectedBecause": "The parser could then set a market default in code."
       },
       {
-        "name": "Use one constant for all private cells",
-        "rejectedBecause": "Different counterparties would collapse into a single group."
+        "name": "Change the bank statement cells",
+        "rejectedBecause": "The test would lose the market data that the parser must preserve."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "anonymiseCsv"
+          "path": "tooling/market-defaults.test.ts",
+          "symbol": "scanned"
         },
-        "modelAction": "Transform"
+        "modelAction": "Check"
       },
       {
         "concrete": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "main"
+          "path": "tooling/market-defaults.test.ts",
+          "symbol": "literalsIn"
         },
-        "modelAction": "Write"
+        "modelAction": "Check"
       },
       {
         "concrete": {
-          "path": "tooling/fixtures/anonymise.ts",
-          "symbol": "main"
+          "path": "tooling/market-defaults.test.ts",
+          "symbol": "violations"
         },
-        "modelAction": "Report"
+        "modelAction": "Check"
       }
     ],
     "omitted": [
-      "The model takes validity as input. CLI tests cover decimal header lines, repeated options and names with commas.",
-      "Tests cover HMAC grouping, individual encodings, quoting, the profile lists and currency counts.",
-      "The existing destination class covers directories and dangling symbolic links. File tests also cover hard and symbolic links to the source."
+      "One package name and the path below its first folder do not affect the new glob. The tests exercise the actual paths.",
+      "The tests cover Git discovery, quote styles, date variants and the baseline."
     ]
   },
   "model": {
-    "module": "formal/s0-t10-anonymiser/Anonymise.tla",
-    "config": "formal/s0-t10-anonymiser/Anonymise.cfg",
+    "module": "formal/s0-b11-board-precheck/PackageGoldens.tla",
+    "config": "formal/s0-b11-board-precheck/PackageGoldens.cfg",
     "dependencies": [],
     "bounds": [
-      "One representative part of a file, five classes of content, two validity states and three destination classes."
+      "One file, two root classes, three folder classes, both previous exemption states and six text classes."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "PrivateMasked", "KeptIntact", "NewFileOnly", "CountsOnly"],
+    "invariants": ["TypeOK", "GoldensExempt", "SourceGated", "ScanPreserved"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-t10-anonymiser/Anonymise.tla",
-    "action": "Transform",
-    "original": "                [] part = \"private\" -> \"pseudonym\"",
-    "replacement": "                [] part = \"private\" -> \"original\"",
-    "defect": "A private value reaches the copy in plain text.",
+    "file": "formal/s0-b11-board-precheck/PackageGoldens.tla",
+    "action": "Check",
+    "original": "  /\\ LET golden == root = \"packages\" /\\ folder = \"goldens\"",
+    "replacement": "  /\\ LET golden == root = \"packages\" /\\ folder \\in {\"goldens\", \"src\"}",
+    "defect": "The exemption also skips application code in the source directory.",
     "expect": {
       "kind": "invariant",
-      "name": "PrivateMasked"
+      "name": "SourceGated"
     }
   },
   "limits": [
-    "The model assumes the owner selects a safe header and keep list. It checks the disposition of one part at a time.",
-    "The write models exclusive file creation. It omits disk errors after creation and interruption of the process."
+    "The model assumes an empty baseline and takes existing exemptions as input.",
+    "It checks the market gate. B11/S1 will activate the separate purity rule when it creates the package."
   ]
 }

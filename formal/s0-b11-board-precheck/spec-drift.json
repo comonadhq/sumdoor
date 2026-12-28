@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-b11-board-precheck/contract.md"],
+  "tests": ["tooling/market-defaults.test.ts"],
+  "links": [
+    { "criterion": "B11-GOLDENS", "controls": ["B10-S2-MARKET-LITERALS"] },
+    {
+      "criterion": "B11-SOURCE",
+      "controls": ["B10-S2-MARKET-LITERALS", "S546-NEW", "S546-DATE", "S546-BASELINE"]
+    }
+  ],
+  "exemptions": []
+}
