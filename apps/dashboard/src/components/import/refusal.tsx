@@ -7,6 +7,8 @@ import { useTranslations } from "next-intl";
 import { refusalOf } from "../accounts/refusal";
 
 const errors = {
+  already_undone: "imports.error.undone",
+  import_not_completed: "imports.error.incomplete",
   ambiguous_columns: "imports.error.ambiguous",
   currency_unknown: "imports.error.currency",
   duplicate_headers: "imports.error.headers",

@@ -1,304 +1,292 @@
 {
   "version": 1,
-  "change": "B16b/S1 notification core, data and policy (#658)",
-  "base": "e54e4ce676903a6c89ece5a247cddba7ee5282ab",
+  "change": "B11/S4 — Undo and restore an Import batch (#338)",
+  "base": "13993ad6353a33b99a653b413a56c5c60d353f83",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": ".claude/skills/new-activity-type/SKILL.md",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/services/ledger/__tests__/import-undo.test.ts",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "apps/api/src/services/notifications/__tests__/emit-notice-deliveries.test.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/services/ledger/import-contract.ts",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "apps/api/src/services/notifications/events.test.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/services/ledger/import-undo.ts",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/services/ledger/import.ts",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/api/src/trpc/routers/imports.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B16B-RETENTION",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "apps/dashboard/e2e/import.spec.ts",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--as-other__dark__1440.png",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--as-other__dark__390.png",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--as-other__light__1440.png",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--as-other__light__390.png",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-undo-dialog__dark__1440.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-undo-dialog__dark__390.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-undo-dialog__light__1440.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-undo-dialog__light__390.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import__dark__1440.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import__dark__390.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import__light__1440.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import__light__390.png",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/import/page.tsx",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/batch-list.tsx",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/batch-status.tsx",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/contract.ts",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/import-flow.tsx",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/import.test.tsx",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/preview.tsx",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/refusal.tsx",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/use-realtime.ts",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "docs/product/blocks/B16b.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "docs/product/blocks/B11.md",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "docs/product/domain/model.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "docs/product/pending/alex-b11-s4-import-undo.md",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "docs/product/pending/alex-b16b-s1-notification-core.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "formal/b11-s4-import-undo/ImportUndo.cfg",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "formal/b16b-s1-notification-core/Outbox.cfg",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "formal/b11-s4-import-undo/ImportUndo.tla",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "formal/b16b-s1-notification-core/Outbox.tla",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "formal/b11-s4-import-undo/contract.md",
+      "obligation": "B11-STATE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "formal/b16b-s1-notification-core/contract.md",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "formal/b11-s4-import-undo/spec-drift.json",
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "formal/b16b-s1-notification-core/spec-drift.json",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/db/src/schema/notification_deliveries.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/cli/src/cli.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/db/src/schema/notification_settings.ts",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
+    },
+    {
+      "path": "packages/db/src/queries/imports.ts",
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/export.json",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/fx.json",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B11-RESTORE",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
       "path": "packages/i18n/messages/en-GB/imports.json",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "obligation": "B11-REVIEW",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/settings.json",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/i18n/src/catalogue.test.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/notifications/package.json",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/notifications/src/policy.test.ts",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/notifications/src/policy.ts",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/notifications/src/registry.test.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/notifications/src/registry.ts",
-      "obligation": "B16B-MATRIX",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/notifications/tsconfig.json",
-      "obligation": "B16B-POLICY",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228152000_notification_settings.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228152100_notification_deliveries.sql",
-      "obligation": "B16B-GROUP",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/87_notification_settings.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/88_notification_deliveries.sql",
-      "obligation": "B16B-GROUP",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/b.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/activities.test.sql",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/notifications.test.sql",
-      "obligation": "B16B-ATOMIC",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/purpose.test.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/retention.test.sql",
-      "obligation": "B16B-RETENTION",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B16B-SPACE",
-      "modelRefs": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"]
+      "path": "tooling/parity/report.md",
+      "obligation": "B11-ACCESS",
+      "modelRefs": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"]
     }
   ],
   "domain": {
-    "context": "Notifications and audit",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "symbol": "emitNotice"
+      "path": "apps/api/src/services/ledger/import.ts",
+      "symbol": "undoImport"
     },
-    "terms": [
-      "Space",
-      "Activity",
-      "Notification matrix",
-      "Notification setting",
-      "Notification delivery",
-      "Quiet hours"
-    ],
+    "terms": ["Space", "Import batch", "Transaction", "Account", "Activity"],
     "invariants": [
       {
-        "name": "AtomicNotice",
-        "modelRef": "AtomicNotice"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "CommitOrder",
-        "modelRef": "CommitOrder"
+        "name": "AuthorisedOnly",
+        "modelRef": "AuthorisedOnly"
       },
       {
-        "name": "SingleLeader",
-        "modelRef": "SingleLeader"
+        "name": "SingleClaim",
+        "modelRef": "SingleClaim"
       },
       {
-        "name": "SpaceChannel",
-        "modelRef": "SpaceChannel"
+        "name": "PreserveOtherMarks",
+        "modelRef": "PreserveOtherMarks"
       },
       {
-        "name": "TerminalTime",
-        "modelRef": "TerminalTime"
+        "name": "ExactRestore",
+        "modelRef": "ExactRestore"
       }
     ],
     "adrs": [
@@ -308,15 +296,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b16b-s1-notification-core/spec-drift.json",
-      "criteria": [
-        "B16B-MATRIX",
-        "B16B-ATOMIC",
-        "B16B-GROUP",
-        "B16B-SPACE",
-        "B16B-RETENTION",
-        "B16B-POLICY"
-      ]
+      "matrix": "formal/b11-s4-import-undo/spec-drift.json",
+      "criteria": ["B11-ACCESS", "B11-STATE", "B11-REVIEW", "B11-RESTORE"]
     }
   },
   "category": {
@@ -325,149 +306,169 @@
     },
     "objects": [
       {
-        "name": "DeliveryContext",
+        "name": "ReviewedRows",
         "link": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "DeliveryContext"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "reviewImportRows"
         }
       },
       {
-        "name": "DeliveryPlan",
+        "name": "ImportReview",
         "link": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "DeliveryPlan"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "reviewImportRows"
         }
       }
     ],
     "arrows": [
       {
-        "name": "deliveryPlans",
-        "from": "DeliveryContext",
-        "to": "DeliveryPlan",
+        "name": "reviewImportRows",
+        "from": "ReviewedRows",
+        "to": "ImportReview",
         "link": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "deliveryPlans"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "reviewImportRows"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "For a fixed matrix row, the same preferences and instant yield the same ordered set of delivery plans.",
+    "equality": "The same ordered rows give the same ordered IDs and first reasons.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The policy projects data and defines no composition, functor or monad."
+        "reason": "The partition of reviewed rows defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/notifications/src/policy.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/import-undo.test.ts"
   },
   "abstraction": {
-    "hides": "Sparse defaults, lock rules, local time conversion, channel selection, deduplication and leader election.",
+    "hides": "Each undo owns the exact IDs it marked at a particular time. A restore can clear only those marks.",
     "callersKnow": [
-      "Supply the original event key and a transaction under the producer role.",
-      "Commit the notice before dispatch to consumers."
+      "Supply the batch ID and confirm the effect.",
+      "Use the audit Activity to restore the batch."
     ],
-    "deletionTest": "Every producer would have to agree on the quiet interval, release time and which rows to insert.",
+    "deletionTest": "With time as the only test, the inverse can clear another removal from the same millisecond.",
     "alternatives": [
       {
-        "name": "Enqueue from the later consumer",
-        "rejectedBecause": "A failure would leave a committed notice without its eligible deliveries."
+        "name": "Delete rows",
+        "rejectedBecause": "The inverse must keep the original row and its links."
       },
       {
-        "name": "Find a leader without a lock",
-        "rejectedBecause": "Another transaction could freeze it before the follower joins."
+        "name": "Use only the ID list",
+        "rejectedBecause": "A later removal can change the mark on an ID in the list."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/notifications/events.ts",
-          "symbol": "emitNotice"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "undoImport"
         },
-        "modelAction": "Enqueue"
+        "modelAction": "Undo"
       },
       {
         "concrete": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "deliveryPlans"
+          "path": "apps/api/src/services/ledger/import.ts",
+          "symbol": "reviewImportRows"
         },
-        "modelAction": "Enqueue"
+        "modelAction": "Undo"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/notifications/events.ts",
-          "symbol": "dispatchConsumers"
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "claimImportUndo"
         },
-        "modelAction": "Dispatch"
+        "modelAction": "Undo"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "markImportRows"
+        },
+        "modelAction": "Undo"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/import-undo.ts",
+          "symbol": "restoreImport"
+        },
+        "modelAction": "Restore"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "restoreImportRows"
+        },
+        "modelAction": "Restore"
       }
     ],
     "omitted": [
-      "Replay and rollback are stuttering steps. The API tests observe both on real transactions.",
-      "Policy tests select the eligible set and check DST and caps. Database tests cover actual roles and expiry timestamps.",
-      "Freeze and Finish represent the contract for S2. No transport runs in S1."
+      "The integration tests cover the eight reasons, row locks, the four Doors and RLS.",
+      "The dashboard tests cover the confirmation dialog, state words and links."
     ]
   },
   "model": {
-    "module": "formal/b16b-s1-notification-core/Outbox.tla",
-    "config": "formal/b16b-s1-notification-core/Outbox.cfg",
+    "module": "formal/b11-s4-import-undo/ImportUndo.tla",
+    "config": "formal/b11-s4-import-undo/ImportUndo.cfg",
     "dependencies": [],
     "bounds": [
-      "Three job notices across two Spaces. One shared combine key, one email channel for all three notices and a push channel for the second.",
-      "A terminal time is either the combination instant or the later completion instant."
+      "One batch, four states, four rows and two undo commands with distinct timestamps.",
+      "A single approval flag combines Space, Scope, onboarding and confirmation. A later mark can replace each owned mark."
     ],
     "fairness": [],
-    "invariants": ["AtomicNotice", "CommitOrder", "SingleLeader", "SpaceChannel", "TerminalTime"],
+    "invariants": ["TypeOK", "AuthorisedOnly", "SingleClaim", "PreserveOtherMarks", "ExactRestore"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b16b-s1-notification-core/Outbox.tla",
-    "action": "Enqueue",
-    "original": "  /\\ deliveries' = deliveries \\cup add",
-    "replacement": "  /\\ deliveries' = deliveries",
-    "defect": "Committing without the outbox loses the delivery on replay.",
+    "file": "formal/b11-s4-import-undo/ImportUndo.tla",
+    "action": "Restore",
+    "original": "       IF r \\in owned /\\ marks[r] = cmd THEN Live ELSE marks[r]]",
+    "replacement": "       IF marks[r] = cmd THEN Live ELSE marks[r]]",
+    "defect": "Using only the time restores a row removed independently at the same time.",
     "expect": {
       "kind": "invariant",
-      "name": "AtomicNotice"
+      "name": "PreserveOtherMarks"
     }
   },
   "limits": [
-    "This bounded model checks committed outbox states, not scheduling fairness or network behavior.",
-    "PostgreSQL tests exercise the actual constraints. The model represents a failed transaction as no change."
+    "The model treats each transaction as one atomic step. The service test races two confirmed calls against PostgreSQL.",
+    "The model checks ownership of marks. The tests check Activity delivery, history and Daily balances."
   ]
 }

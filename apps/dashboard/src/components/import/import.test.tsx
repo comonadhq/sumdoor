@@ -13,12 +13,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { createMountedRoot, createTestDom, DomEvent } from "../../test/dom";
 import { TRPCProvider } from "../../trpc/client";
+import { BatchList } from "./batch-list";
 import * as contract from "./contract";
 import type { Draft, Preview, Proposal } from "./contract";
 import { ImportFlow } from "./import-flow";
 import { canCheckMapping } from "./mapping";
 import { createPreviewInterval } from "./preview";
 import { ImportError } from "./refusal";
+import * as realtime from "./use-realtime";
 
 const batch = "10000000-0000-4000-8000-000000000001";
 const draftId = "20000000-0000-4000-8000-000000000002";
@@ -38,13 +40,14 @@ function flowElement(
   search: string,
   queryClient: QueryClient,
   trpcClient = createTRPCClient<AppRouter>({ links: [] }),
+  children = <ImportFlow spaceId="space" />,
 ) {
   return (
     <NuqsTestingAdapter searchParams={search} hasMemory>
       <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
         <QueryClientProvider client={queryClient}>
           <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-            <ImportFlow spaceId="space" />
+            {children}
           </TRPCProvider>
         </QueryClientProvider>
       </NextIntlClientProvider>
@@ -52,21 +55,23 @@ function flowElement(
   );
 }
 
+const profile = {
+  id: "user",
+  email: null,
+  fullName: null,
+  locale: "en-GB",
+  timezone: null,
+  numberFormat: null,
+  dateFormat: null,
+  onboardedAt: null,
+  space: { id: "space", homeCountry: "IE", baseCurrency: "EUR", baseCurrencyRun: null },
+};
+
 function renderPreview(...previews: Partial<Preview>[]) {
   const queryClient = new QueryClient();
   const trpcClient = createTRPCClient<AppRouter>({ links: [] });
   const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
-  queryClient.setQueryData(trpc.profile.get.queryKey(), {
-    id: "user",
-    email: null,
-    fullName: null,
-    locale: "en-GB",
-    timezone: null,
-    numberFormat: null,
-    dateFormat: null,
-    onboardedAt: null,
-    space: { id: "space", homeCountry: "IE", baseCurrency: "EUR", baseCurrencyRun: null },
-  });
+  queryClient.setQueryData(trpc.profile.get.queryKey(), profile);
   queryClient.setQueryData(trpc.profile.options.queryKey(), {
     countries: [],
     currencies: [{ code: "EUR", exponent: 2 }],
@@ -287,4 +292,209 @@ test("an unknown preset keeps the match and hides its slug", () => {
   );
   expect(html).toContain("Matched a preset.");
   expect(html).not.toContain("future-bank");
+});
+
+const undoneAt = "2026-10-31T16:30:21.456Z";
+const keptId = "40000000-0000-4000-8000-000000000004";
+
+async function updateHistory(action: () => void) {
+  await act(async () => {
+    action();
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+function batchHistory(timezone: string | null = null) {
+  const dom = createTestDom();
+  const container = dom.doc.createElement("div");
+  dom.doc.body?.appendChild(container);
+  const root = createMountedRoot(createRoot, container);
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  const trpcClient = createTRPCClient<AppRouter>({ links: [] });
+  const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
+  queryClient.setQueryData(trpc.profile.get.queryKey(), { ...profile, timezone });
+  const subscription = spyOn(realtime, "useImportRealtime").mockImplementation(() => {});
+  const refresh = (undone_at: string | null) =>
+    queryClient.setQueryData(trpc.imports.list.queryKey({}), () => ({
+      state: "ready" as const,
+      data: [
+        {
+          id: batch,
+          account: { id: draftId, name: "Rail fares", currency: "EUR" },
+          status: "completed" as const,
+          row_count: 2,
+          invalid_row_count: 0,
+          created_at: "2026-10-30T23:30:00.000Z",
+          undone_at,
+        },
+      ],
+    }));
+
+  const initial = refresh(null);
+  const query = spyOn(getUntypedClient(trpcClient), "query").mockResolvedValue(initial);
+  const response = Promise.withResolvers<unknown>();
+  const mutation = spyOn(getUntypedClient(trpcClient), "mutation")
+    .mockRejectedValueOnce({
+      data: { code: "CONFIRM_REQUIRED", reason: "Remove untouched rows", confirmToken: "token" },
+    })
+    .mockImplementation(() => response.promise);
+  function button(name: string) {
+    const target = container.querySelectorAll("button").find((node) => node.textContent === name);
+    if (!target) throw new Error("Missing button: " + name);
+    return target;
+  }
+  const click = (name: string) =>
+    button(name).dispatchEvent(new DomEvent("click", { bubbles: true }));
+  const render = () =>
+    act(async () =>
+      root.render(flowElement("", queryClient, trpcClient, <BatchList spaceId="space" />)),
+    );
+  const dialog = () => container.querySelector('[role="dialog"]');
+  return {
+    container,
+    render,
+    dialog,
+    button,
+    click,
+    mutation,
+    response,
+    refresh,
+    async open() {
+      await render();
+      await updateHistory(() => click("Undo"));
+      expect(dialog()?.textContent).toContain("Remove untouched rows");
+    },
+    async close() {
+      await act(async () => root.unmount());
+      mutation.mockRestore();
+      query.mockRestore();
+      subscription.mockRestore();
+      queryClient.clear();
+      dom.restore();
+    },
+  };
+}
+
+test("batch history keeps the dialog open and disables both actions during undo", async () => {
+  const view = batchHistory();
+  try {
+    await view.open();
+    await updateHistory(() => view.click("Undo import"));
+    expect(view.dialog()).not.toBeNull();
+    for (const name of ["Undo import", "Cancel"])
+      expect(view.button(name).hasAttribute("disabled")).toBe(true);
+  } finally {
+    await view.close();
+  }
+});
+
+test.each([false, true])(
+  "batch history handles close requests when pending is %j",
+  async (pending) => {
+    const view = batchHistory();
+    try {
+      await view.open();
+      const close = view.dialog()?.querySelector("svg")?.closest("button");
+      if (!close) throw new Error("Missing dialog close button");
+      await updateHistory(() => {
+        if (pending) view.click("Undo import");
+        close.dispatchEvent(new DomEvent("click", { bubbles: true }));
+      });
+      expect(view.dialog() !== null).toBe(pending);
+    } finally {
+      await view.close();
+    }
+  },
+);
+
+test("batch history confirms a double click once and links to the kept transaction", async () => {
+  const view = batchHistory();
+  try {
+    await view.open();
+    await updateHistory(() => {
+      view.click("Undo import");
+      view.click("Undo import");
+    });
+    expect(view.mutation.mock.calls.map(([path, input]) => [path, input])).toEqual([
+      ["imports.undo", { id: batch, confirmToken: undefined }],
+      ["imports.undo", { id: batch, confirmToken: "token" }],
+    ]);
+    await updateHistory(() => {
+      view.response.resolve({
+        id: batch,
+        undone_at: undoneAt,
+        softDeletedIds: [],
+        keptForReview: [{ id: keptId, reason: "notes" }],
+      });
+      view.refresh(undoneAt);
+    });
+    expect(view.dialog()).toBeNull();
+    expect(view.container.textContent).toContain("1 transaction kept for review");
+    expect(
+      view.container.querySelector('[href="/transactions?sheet=transaction&id=' + keptId + '"]'),
+    ).not.toBeNull();
+  } finally {
+    await view.close();
+  }
+});
+
+test("batch history uses the profile time zone for the creation date", async () => {
+  const view = batchHistory("Asia/Tokyo");
+  try {
+    await view.render();
+    const time = view.container.querySelector("time");
+    expect(time?.textContent).toBe("31 Oct 2026");
+    expect(time?.getAttribute("datetime")).toBe("2026-10-30T23:30:00.000Z");
+  } finally {
+    await view.close();
+  }
+});
+
+test("batch history clears an undo error after another session undoes the batch", async () => {
+  const view = batchHistory();
+  try {
+    await view.open();
+    await updateHistory(() => {
+      view.click("Undo import");
+      view.response.reject(new Error("Network unavailable"));
+    });
+    expect(view.dialog()).toBeNull();
+    const alert = () => view.container.querySelector('[role="alert"]');
+    expect(alert()?.textContent).toContain("Try again");
+    await updateHistory(() => view.refresh(undoneAt));
+    expect(view.container.textContent).toContain("Undone");
+    expect(alert()?.textContent).toBeUndefined();
+    await updateHistory(() => view.refresh(null));
+    expect(alert()?.textContent).toBeUndefined();
+  } finally {
+    await view.close();
+  }
+});
+
+test("batch history leaves room for the close button and wraps long account names", async () => {
+  const view = batchHistory();
+  try {
+    await view.open();
+    const title = view.dialog()?.querySelector('[data-slot="dialog-title"]');
+    expect(title?.getAttribute("class")).toContain("pr-6 wrap-anywhere");
+  } finally {
+    await view.close();
+  }
+});
+
+test("batch history discards an old confirmation after external undo and restore", async () => {
+  const view = batchHistory();
+  try {
+    await view.open();
+    await updateHistory(() => view.refresh(undoneAt));
+    expect(view.dialog()).toBeNull();
+    await updateHistory(() => view.refresh(null));
+    expect(view.dialog() === null).toBe(true);
+  } finally {
+    await view.close();
+  }
 });
