@@ -209,12 +209,10 @@ test("only one transform runs at a time and a codec failure releases the next on
   }
 });
 
-test("recheck the encoded size, JPEG structure, dimensions and metadata before storage", async () => {
+test("recheck the encoded JPEG structure, dimensions and metadata before storage", async () => {
   const input = tagged(photo, exif(2, "II"));
   const encode = spyOn(Bun.Image.prototype, "buffer");
   try {
-    encode.mockResolvedValueOnce(Buffer.concat([photo], MAX_ATTACHMENT_BYTES + 1));
-    expect(await checkAttachment(input)).toBeNull();
     encode.mockResolvedValueOnce(photo.subarray(0, -1));
     expect(await checkAttachment(input)).toBeNull();
     encode.mockResolvedValueOnce(photo);
@@ -269,5 +267,41 @@ test.each([
     expect(await checkAttachment(scans(limit + 1))).toBeNull();
   } finally {
     decode.mockRestore();
+  }
+});
+
+test("an oversized JPEG encode retries at lower quality and stores upright pixels", async () => {
+  const input = tagged(photo, exif(6, "II"));
+  const jpeg = spyOn(Bun.Image.prototype, "jpeg");
+  const encode = spyOn(Bun.Image.prototype, "buffer").mockResolvedValueOnce(
+    Buffer.alloc(MAX_ATTACHMENT_BYTES + 1),
+  );
+  try {
+    const file = await checkAttachment(input);
+    expect(file).not.toBeNull();
+    if (!file) return;
+    expect(jpeg.mock.calls).toEqual([[{ quality: 80 }], [{ quality: 65 }]]);
+    expect(file.bytes.length).toBeLessThanOrEqual(MAX_ATTACHMENT_BYTES);
+    expect(file.bytes.toString("latin1")).not.toMatch(/\xff[\xe0-\xef\xfe]/);
+    expect(await new Bun.Image(file.bytes).metadata()).toMatchObject({ width: 29, height: 47 });
+    await checkPixels(file.bytes, "BRYG", 13, 16);
+  } finally {
+    encode.mockRestore();
+    jpeg.mockRestore();
+  }
+});
+
+test("reject a JPEG when all three quality levels exceed the byte limit", async () => {
+  const jpeg = spyOn(Bun.Image.prototype, "jpeg");
+  const encode = spyOn(Bun.Image.prototype, "buffer").mockResolvedValue(
+    Buffer.alloc(MAX_ATTACHMENT_BYTES + 1),
+  );
+  try {
+    expect(await checkAttachment(tagged(photo, exif(6, "II")))).toBeNull();
+    expect(jpeg.mock.calls).toEqual([[{ quality: 80 }], [{ quality: 65 }], [{ quality: 50 }]]);
+    expect(encode).toHaveBeenCalledTimes(3);
+  } finally {
+    encode.mockRestore();
+    jpeg.mockRestore();
   }
 });

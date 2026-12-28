@@ -9,6 +9,7 @@ const MAX_PIXELS = 32_000_000;
 // Source: DS-233. Bound decode work before the first pixel transform.
 const MAX_JPEG_SCANS = 64;
 const MAX_SEQUENTIAL_SCANS = 4;
+const JPEG_QUALITIES = [80, 65, 50] as const;
 
 const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const BASE64_SEXTETS = new Int8Array(128).fill(-1);
@@ -215,6 +216,14 @@ function orient(image: Bun.Image, orientation: Exclude<Orientation, 1>) {
   }
 }
 
+async function encodeJpeg(image: Bun.Image) {
+  for (const quality of JPEG_QUALITIES) {
+    const encoded = await image.jpeg({ quality }).buffer();
+    if (encoded.length <= MAX_ATTACHMENT_BYTES) return encoded;
+  }
+  return null;
+}
+
 // Source: DS-233. Each caller holds a DB connection. Only one can allocate native frames at a time.
 let jpegReady: Promise<void> | undefined;
 
@@ -228,16 +237,16 @@ async function jpeg(bytes: Buffer) {
   const slot = Promise.withResolvers<void>();
   jpegReady = slot.promise;
   if (previous) await previous;
-  let encoded: Buffer;
+  let encoded: Buffer | null;
   try {
     const image = new Bun.Image(clean.bytes, { autoOrient: false, maxPixels: MAX_PIXELS });
-    encoded = await orient(image, orientation).jpeg().buffer();
+    encoded = await encodeJpeg(orient(image, orientation));
   } catch {
     return null;
   } finally {
     slot.resolve();
   }
-  if (encoded.length > MAX_ATTACHMENT_BYTES) return null;
+  if (!encoded) return null;
   const result = stripJpeg(encoded, false);
   const swapped = orientation >= 5;
   if (result?.width !== (swapped ? height : width) || result.height !== (swapped ? width : height))
