@@ -45,7 +45,7 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
       ),
     }));
   const programme = "docs/product/programme.md";
-  const amendedByDz94AndDz99 = new Set([
+  const amendedByDz94Dz99AndDz104 = new Set([
     "B04",
     "B09",
     "B13",
@@ -55,6 +55,7 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
     "B18",
     "B20",
     "B21",
+    "B22b",
     "B23",
     "B24",
     "B25",
@@ -64,9 +65,10 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
     "B29",
     "B30",
     "B31",
+    "B31b",
   ]);
   const outsideAmended = (text: string) =>
-    dependencies(text).filter(({ block }) => !amendedByDz94AndDz99.has(block));
+    dependencies(text).filter(({ block }) => !amendedByDz94Dz99AndDz104.has(block));
   expect(outsideAmended(current(programme))).toEqual(outsideAmended(at(BASE, programme)));
   const design = "docs/product/design-system.md";
   const neutral = (text: string) =>

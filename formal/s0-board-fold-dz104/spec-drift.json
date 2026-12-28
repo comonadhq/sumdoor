@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-board-fold-dz104/contract.md"],
+  "tests": ["tooling/b03-preservation.test.ts"],
+  "links": [
+    { "criterion": "B03-domain", "controls": ["B03-domain"] },
+    { "criterion": "DZ-104", "controls": ["B03-domain"] }
+  ],
+  "exemptions": []
+}
