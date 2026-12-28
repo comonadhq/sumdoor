@@ -101,6 +101,9 @@ The control list is in `formal/s0-p8-transfer-dedup-goldens/spec-drift.json`.
 For P10 (#172), `formal/s0-p10-sankey-balancing-proof/SankeyBalance.tla` and `formal/s0-p10-sankey-balancing-proof/SankeyBalance.cfg` check `GlobalBalance`, `Conservation`, `PositiveWidths` and `Acyclic`.
 The tests link to the criteria in `formal/s0-p10-sankey-balancing-proof/spec-drift.json`.
 
+For B16b/S1 (#658), `formal/b16b-s1-notification-core/Outbox.tla` and `formal/b16b-s1-notification-core/Outbox.cfg` check `AtomicNotice`, `CommitOrder`, `SingleLeader`, `SpaceChannel` and `TerminalTime`.
+The tests link to the criteria in `formal/b16b-s1-notification-core/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -746,6 +749,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give the same result with the same Public Suffix List. The helper defines no custom composition, functor or monad.
 > The typed witness in `packages/merchants/src/governance.test.ts` compares ASCII and international names and rejects invalid hosts.
 
+> **B16b/S1 notification core (#658), 2026-12-28**
+> For a given matrix row, `deliveryPlans` maps a `DeliveryContext` to one `DeliveryPlan` per eligible channel.
+> `packages/notifications/src/policy.test.ts` compares the channels and release times for fixed inputs.
+> The function defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1267,6 +1275,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Assign` and `Undo` represent `assignMerchant` and `restoreAssignmentRows`. `Override` and `Submit` represent `overrideMerchant` and `submitMerchant`.
 > `formal/b18-s5-merchant-corrections/Consent.tla` and `formal/b18-s5-merchant-corrections/Consent.cfg` check `Disclosed`, `Quota`, `Assignment`, `Protected` and `Private`.
 > `formal/b18-s5-merchant-corrections/spec-drift.json` links the tests. The mutation admits a proposal without consent and violates `Disclosed`.
+
+> **B16b/S1 notification core (#658), 2026-12-28**
+> `Enqueue` represents `emitNotice` and `deliveryPlans`. `Dispatch` represents `dispatchConsumers` after commit.
+> Omitting delivery insertion violates `AtomicNotice`. See `formal/b16b-s1-notification-core/contract.md` for the criteria.
 
 #### Verification
 

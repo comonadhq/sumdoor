@@ -5,6 +5,7 @@ import categories from "../messages/en-GB/categories.json" with { type: "json" }
 import commonA from "../messages/en-GB/common/a.json" with { type: "json" };
 import commonSpine from "../messages/en-GB/common/spine.json" with { type: "json" };
 import exportMessages from "../messages/en-GB/export.json" with { type: "json" };
+import fx from "../messages/en-GB/fx.json" with { type: "json" };
 import imports from "../messages/en-GB/imports.json" with { type: "json" };
 import ledger from "../messages/en-GB/ledger.json" with { type: "json" };
 import onboarding from "../messages/en-GB/onboarding.json" with { type: "json" };
@@ -121,6 +122,7 @@ export const enGB = {
   auth,
   onboarding,
   export: exportMessages,
+  fx,
   shell,
   settings,
   categories,

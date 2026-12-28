@@ -1,0 +1,11 @@
+{
+  "notice": {
+    "baseCurrencyRecomputed": {
+      "action": "View balances",
+      "body": "You can now view your balances in your new base currency.",
+      "preview": "You can now view your balances in your new base currency.",
+      "subject": "Your balances have been recalculated",
+      "title": "Your balances have been recalculated"
+    }
+  }
+}
