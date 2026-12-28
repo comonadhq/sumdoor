@@ -114,6 +114,11 @@
       "modelRefs": ["Exclusive", "Permanent"]
     },
     {
+      "path": "tooling/stack/schema-drift.fixture.ts",
+      "obligation": "T42-RACE",
+      "modelRefs": ["Bounded"]
+    },
+    {
       "path": "tooling/supabase-layout.test.ts",
       "obligation": "T42-PERMANENT",
       "modelRefs": ["Permanent", "PrivateEvents"]
