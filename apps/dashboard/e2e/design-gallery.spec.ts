@@ -1,8 +1,27 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { enGB } from "@sumdoor/i18n";
 
+import { galleryMarks } from "../src/app/[locale]/(app)/design-system/logo-fixtures";
 import { lane } from "./lane";
 import { signInWithLink, test } from "./sign-in";
+
+async function logoFixtures(page: Page) {
+  const requests: string[] = [];
+  await page.route("https://cdn.brandfetch.io/**", async (route) => {
+    const url = route.request().url();
+    requests.push(url);
+    if (new URL(url).pathname.startsWith("/orbit.invalid/")) {
+      await route.fulfill({
+        contentType: "image/webp",
+        body: Buffer.from(galleryMarks.orbit.slice("data:image/webp;base64,".length), "base64"),
+      });
+    } else {
+      await route.fulfill({ status: 404 });
+    }
+  });
+  return requests;
+}
 
 test.describe("design-system gallery", { tag: "@lane:spine" }, () => {
   test("renders measured tokens, primitives, chart twin, USD minus accessible text, and passes axe in both themes", async ({
@@ -11,7 +30,27 @@ test.describe("design-system gallery", { tag: "@lane:spine" }, () => {
   }) => {
     const stack = lane();
     await signInWithLink(stack, page, mintedUser.email);
+    const requests = await logoFixtures(page);
     await page.goto("/design-system");
+
+    const copy = enGB.ui.merchantLogos;
+    const logos = page.getByRole("region", { name: copy.heading });
+    const browser = logos.getByRole("img", { name: copy.orbit });
+    await expect(browser).toHaveAttribute(
+      "src",
+      "https://cdn.brandfetch.io/orbit.invalid/w/128/h/128/fallback/404/icon?c=gallery%2Fdemo",
+    );
+    await expect(browser).toHaveAttribute("loading", "lazy");
+    await expect(browser).toHaveAttribute("referrerpolicy", "origin");
+    await expect(logos.getByRole("img", { name: copy.clay })).toHaveText("CS");
+    await expect(logos.getByRole("img", { name: copy.grove }).first()).toHaveText("GC");
+    await expect(logos.locator("img")).toHaveCount(4);
+    expect(requests.sort()).toEqual(
+      ["clay", "orbit"].map(
+        (name) =>
+          `https://cdn.brandfetch.io/${name}.invalid/w/128/h/128/fallback/404/icon?c=gallery%2Fdemo`,
+      ),
+    );
 
     await expect(page.getByRole("heading", { name: "Design system", level: 1 })).toBeVisible();
     await expect(page.locator('[data-token="--background"]')).toBeVisible();

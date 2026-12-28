@@ -1,4 +1,5 @@
-export { matchingKey, normaliseDescriptor } from "./normalise";
+export { LOGO_UPLOAD_MAX_BYTES, LOGO_UPLOAD_MAX_PX } from "./governance";
+export { matchingKey, monogram, normaliseDescriptor } from "./normalise";
 export {
   resolveMerchant,
   type Merchant,
