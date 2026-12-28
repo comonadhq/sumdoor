@@ -531,7 +531,9 @@ export function scoreTransfers(input: TransferBatch) {
   const used = new Set((input.linked ?? []).flatMap(pairRows));
   const rejected = input.rejected ?? new Set<string>();
   const cash = new Map<string, CashPlan>();
+  const legs = new Map<string, TransferLeg>();
   function plan(leg: TransferLeg) {
+    legs.set(leg.id, leg);
     if (leg.spaceId !== input.spaceId || used.has(leg.id) || !isAtm(leg)) return;
     const next = planCashWithdrawal(leg, input.cashAccounts, input.cashCategoryId);
     if (next.action === "none") return;
@@ -543,6 +545,19 @@ export function scoreTransfers(input: TransferBatch) {
     }
     cash.set(leg.id, next);
   }
+  function suppressRejectedMirror(outflowId: string, otherId: string) {
+    const target = cash.get(outflowId);
+    const other = legs.get(otherId);
+    if (
+      target?.action === "match" &&
+      other?.accountKind === "cash" &&
+      other.accountId === target.accountId &&
+      input.cashAccounts.some(
+        (account) => account.id === target.accountId && cashInCurrency(account, other),
+      )
+    )
+      cash.delete(outflowId);
+  }
   for (const { a, b } of input.pairs) {
     plan(a);
     plan(b);
@@ -551,7 +566,10 @@ export function scoreTransfers(input: TransferBatch) {
   const verdicts = rankPairs(input.pairs, { rejected, used, cash, batch: input });
   for (const verdict of verdicts) {
     if (verdict.status === "refused") {
-      if (verdict.reason === "rejected" || verdict.reason === "conflicting_pair") {
+      if (verdict.reason === "rejected") {
+        suppressRejectedMirror(verdict.aId, verdict.bId);
+        suppressRejectedMirror(verdict.bId, verdict.aId);
+      } else if (verdict.reason === "conflicting_pair") {
         cash.delete(verdict.aId);
         cash.delete(verdict.bId);
       }

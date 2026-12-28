@@ -749,6 +749,42 @@ describe("Transfer detection across both candidate sets", () => {
   const real = { ...credit, accountId: cash.id, accountKind: cash.kind };
   const withdrawal = { ...input, pairs: [], unmatchedOutflows: [atm] };
 
+  const checking = { ...credit, id: "checking-in", accountKind: "checking" };
+  const rejectedChecking = {
+    ...input,
+    pairs: [{ a: atm, b: checking }],
+    rejected: new Set([pairKey(atm.id, checking.id)]),
+  };
+
+  test("a rejected checking pair keeps an unallocated withdrawal", () => {
+    expect(scoreTransfers(rejectedChecking)).toMatchObject({
+      verdicts: [{ status: "refused", reason: "rejected" }],
+      withdrawals: [{ action: "unallocated", outflowId: atm.id }],
+    });
+  });
+
+  test("a rejected checking pair keeps a mirror on the cash Account", () => {
+    expect(scoreTransfers({ ...rejectedChecking, cashAccounts: [cash] }).withdrawals).toEqual([
+      { action: "mirror", outflowId: atm.id, accountId: cash.id, kind: "cash_withdrawal" },
+    ]);
+  });
+
+  test("a rejected checking pair keeps the choice for an ambiguous cash leg", () => {
+    const pairs = [...rejectedChecking.pairs, { a: atm, b: real }];
+    const batch = { ...rejectedChecking, pairs, cashAccounts: [cash, { ...cash, id: "travel" }] };
+    const result = scoreTransfers(batch);
+    expect(result).toMatchObject({
+      verdicts: [
+        { status: "suggested", reason: "ambiguous" },
+        { status: "refused", reason: "rejected" },
+      ],
+      withdrawals: [{ action: "choose", outflowId: atm.id, accountIds: ["cash", "travel"] }],
+    });
+    expect(scoreTransfers({ ...batch, pairs: pairs.slice().reverse().map(reverse) })).toEqual(
+      result,
+    );
+  });
+
   test("ATM with no cash Account uses the system Category and one with no leg needs a mirror", () => {
     expect(scoreTransfers(withdrawal).withdrawals).toEqual([
       {
