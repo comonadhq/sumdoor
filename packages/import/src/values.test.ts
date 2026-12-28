@@ -63,3 +63,23 @@ test("written calendar dates keep their day, including at offsets across midnigh
   expect(inferDateFormat(["01/02/26", "02/14/26"])).toBe("mdy");
   expect(inferDateFormat(["2026/01/02"])).toBe("ymd");
 });
+
+test.each(["2026-99-99", "2026-01-02 badstuff"])(
+  "invalid ISO text %s cannot set the date order",
+  (text) => {
+    expect(inferDateFormat([text, "05/05/2026"])).toBe("dmy");
+    expect(inferDateFormat([text])).toBe("dmy");
+  },
+);
+
+test("[control:B11-DATES] ISO dates leave the order of other dates open", () => {
+  expect(inferDateFormat(["2026-01-15", "05/05/2026"])).toBe("dmy");
+  expect(inferDateFormat(["2026-01-15", "05/06/2026"])).toBeUndefined();
+  expect(inferDateFormat(["05/05/2026", "2026-01-15", "05/13/2026"])).toBe("mdy");
+  expect(inferDateFormat(["2026-01-15"])).toBe("ymd");
+});
+
+test("non-ISO year-first dates conflict with day-first or month-first dates", () => {
+  expect(inferDateFormat(["2026/01/05", "05/05/2026"])).toBeUndefined();
+  expect(inferDateFormat(["05/05/2026", "2026/01/05"])).toBeUndefined();
+});
