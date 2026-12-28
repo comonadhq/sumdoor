@@ -95,12 +95,12 @@ export const CHANGE = z.object({
   takedown: z.boolean(),
 });
 
-async function approved(db: Db, id: string) {
-  const [row] = await db
+async function approved(db: Db, id: string, lock: "update" | "none" = "update") {
+  const query = db
     .select()
     .from(merchants)
-    .where(and(eq(merchants.id, id), eq(merchants.status, "approved")))
-    .for("update");
+    .where(and(eq(merchants.id, id), eq(merchants.status, "approved")));
+  const [row] = await (lock === "update" ? query.for("update") : query);
   if (!row) throw doorError({ code: "NOT_FOUND" });
   return row;
 }
@@ -254,11 +254,21 @@ async function publish(ctx: Context, path: string, bytes: Buffer, replace: boole
 
 export async function update(ctx: Context, input: z.output<typeof UPDATE>, helpers: Governance) {
   const { merchantId, canonicalName, permission, sourceUrl, termsUrl } = input;
-  const row = await approved(ctx.db, merchantId);
-  const spaces = await affected(ctx.db, merchantId);
+  const { spaceId } = ctx.principal;
+  const target = async (lock: "update" | "none") => {
+    const row = await approved(ctx.db, merchantId, lock);
+    if (row.takedown && permission) throw doorError({ code: "CONFLICT", reason: "takedown" });
+    return row;
+  };
+  const discard = async (error: unknown): Promise<never> => {
+    if (input.uploadPath) await helpers.discardUpload(spaceId, input.uploadPath);
+    throw error;
+  };
+  await target("none").catch(discard);
+  const spaces = await affected(ctx.db, merchantId).catch(discard);
   ctx.confirmation.confirm(t("governance.updateEffect", { count: privateCount(spaces.size) }));
-  if (row.takedown && permission) throw doorError({ code: "CONFLICT", reason: "takedown" });
-  const logo = await helpers.prepareLogo(ctx.principal.spaceId, input.file, input.uploadPath);
+  const logo = await helpers.prepareLogo(spaceId, input.file, input.uploadPath).catch(discard);
+  const row = await target("update");
   const logoPath = helpers.publicLogoPath(merchantId);
   const changes = {
     ...(canonicalName ? { canonicalName } : {}),

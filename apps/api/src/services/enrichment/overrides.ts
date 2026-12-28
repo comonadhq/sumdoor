@@ -104,9 +104,17 @@ async function readUpload(path: string) {
   }
 }
 
-async function temporary(vault: Vault, spaceId: string, path: string) {
+function ownsUpload(spaceId: string, path: string) {
   const prefix = `${spaceId}/uploads/`;
-  if (!path.startsWith(prefix) || !z.uuid().safeParse(path.slice(prefix.length)).success) invalid();
+  return path.startsWith(prefix) && z.uuid().safeParse(path.slice(prefix.length)).success;
+}
+
+export async function discardUpload(spaceId: string, path: string) {
+  if (ownsUpload(spaceId, path)) await remove(merchantStorage().from("vault"), path);
+}
+
+async function temporary(vault: Vault, spaceId: string, path: string) {
+  if (!ownsUpload(spaceId, path)) invalid();
   const bytes = await readUpload(path).catch(unavailable);
   await remove(vault, path);
   if (!bytes) invalid();

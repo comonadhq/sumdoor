@@ -8,7 +8,7 @@ import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 
 import { doorError } from "../../api/errors";
 import { publicLogoPath } from "./logos";
-import { prepareLogo } from "./overrides";
+import { discardUpload, prepareLogo } from "./overrides";
 import { merchantStorage } from "./read-contracts";
 
 async function openSubmission(db: Db, id: string) {
@@ -61,7 +61,14 @@ async function clearPreferences(db: Db, merchantId: string) {
   };
 }
 
-export const governance = { openSubmission, decide, clearPreferences, prepareLogo, publicLogoPath };
+export const governance = {
+  openSubmission,
+  decide,
+  clearPreferences,
+  discardUpload,
+  prepareLogo,
+  publicLogoPath,
+};
 
 export function proposalsForReview(db: Db) {
   return db

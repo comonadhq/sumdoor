@@ -702,3 +702,99 @@ test("a Storage outage during retirement reports both private and public cleanup
     }
   });
 }, 20000);
+
+for (const missing of [false, true]) {
+  test(`invalid logo update removes only the caller's upload (${missing ? "missing" : "takedown"})`, async () => {
+    await withLocalTotpUser("governance", async ({ id, enrolTotp }) => {
+      const bearer = await enrolTotp();
+      const merchantId = await approvedMerchant("Forest Market");
+      const spaceId = await spaceIdOf(db, id);
+      const vault = merchantStorage().from("vault");
+      const uploadPath = `${spaceId}/uploads/${crypto.randomUUID()}`;
+      const foreign = `${owner.spaceId}/uploads/${crypto.randomUUID()}`;
+      const upload = async (path: string) =>
+        expect(
+          (await vault.upload(path, Buffer.from(validLogo, "base64"), { contentType: "image/png" }))
+            .error,
+        ).toBeNull();
+      const call = {
+        bearer,
+        procedure: "merchants.update",
+        input: { merchantId, uploadPath, ...rights },
+      };
+      const refused = missing
+        ? { status: 404, refusal: { code: "NOT_FOUND" } }
+        : { status: 409, refusal: { code: "CONFLICT", reason: "takedown" } };
+      try {
+        await upload(uploadPath);
+        const first = await doors.call("rest", call);
+        if (first.ok || !first.confirmToken) throw new Error("Expected confirmation");
+        expect((await vault.download(uploadPath)).error).toBeNull();
+        if (missing) await admin.delete(merchants).where(eq(merchants.id, merchantId));
+        else
+          await admin.update(merchants).set({ takedown: true }).where(eq(merchants.id, merchantId));
+        expect(
+          await doors.call("rest", { ...call, confirmToken: first.confirmToken }),
+        ).toMatchObject(refused);
+        expect((await vault.download(uploadPath)).data).toBeNull();
+        await upload(uploadPath);
+        expect(await doors.call("rest", call)).toMatchObject(refused);
+        expect((await vault.download(uploadPath)).data).toBeNull();
+        await upload(foreign);
+        expect(
+          await doors.call("rest", { ...call, input: { ...call.input, uploadPath: foreign } }),
+        ).toMatchObject(refused);
+        expect((await vault.download(foreign)).error).toBeNull();
+      } finally {
+        await vault.remove([uploadPath, foreign]);
+      }
+    });
+  }, 20000);
+}
+
+test("the Merchant stays unlocked during Vault download", async () => {
+  await withLocalTotpUser("governance", async ({ id, enrolTotp }) => {
+    const bearer = await enrolTotp();
+    const merchantId = await approvedMerchant("Fern Grove");
+    const uploadPath = `${await spaceIdOf(db, id)}/uploads/${crypto.randomUUID()}`;
+    const vault = merchantStorage().from("vault");
+    expect(
+      (
+        await vault.upload(uploadPath, Buffer.from(validLogo, "base64"), {
+          contentType: "image/png",
+        })
+      ).error,
+    ).toBeNull();
+    let unlocked = false;
+    const original = globalThis.fetch;
+    const intercept = async (...[input, init]: Parameters<typeof fetch>) => {
+      if (String(input).endsWith(`/vault/${uploadPath}`)) {
+        const rows = await admin.execute(
+          sql`select id from public.merchants where id=${merchantId} for update skip locked`,
+        );
+        unlocked = rows.length === 1;
+      }
+      return original(input, init);
+    };
+    const network = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(intercept, { preconnect: original.preconnect }),
+    );
+    try {
+      dataOf(
+        await doors.confirmed("rest", {
+          bearer,
+          procedure: "merchants.update",
+          input: { merchantId, uploadPath, ...rights },
+        }),
+      );
+      expect(unlocked).toBe(true);
+      expect((await vault.download(uploadPath)).data).toBeNull();
+    } finally {
+      network.mockRestore();
+      await vault.remove([uploadPath]);
+      await merchantStorage()
+        .from("media")
+        .remove([governance.publicLogoPath(merchantId)]);
+    }
+  });
+}, 20000);
