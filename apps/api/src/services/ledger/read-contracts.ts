@@ -172,3 +172,42 @@ export function correctionSource(db: Db, spaceId: string, id: string) {
       and(eq(transactions.spaceId, spaceId), eq(transactions.id, id), visibleTransactionsWhere()),
     );
 }
+
+export async function merchantSpaces(db: Db, merchantId?: string) {
+  const rows = await db
+    .selectDistinct({ spaceId: transactions.spaceId })
+    .from(transactions)
+    .where(
+      and(
+        visibleTransactionsWhere(),
+        merchantId ? eq(transactions.merchantId, merchantId) : undefined,
+      ),
+    )
+    .orderBy(asc(transactions.spaceId));
+  return rows.map(({ spaceId }) => spaceId);
+}
+
+// Source: B18/S6
+export const RESOLUTION_BATCH_SIZE = 500;
+export function resolutionRows(
+  db: Db,
+  spaceId: string,
+  filter: { merchantId?: string; transactionId?: string; displayName?: string },
+  afterId?: string,
+) {
+  return db
+    .select(ENRICHMENT_FIELDS)
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        visibleTransactionsWhere(),
+        filter.merchantId ? eq(transactions.merchantId, filter.merchantId) : undefined,
+        filter.transactionId ? eq(transactions.id, filter.transactionId) : undefined,
+        filter.displayName ? eq(transactions.displayName, filter.displayName) : undefined,
+        afterId ? gt(transactions.id, afterId) : undefined,
+      ),
+    )
+    .orderBy(asc(transactions.id))
+    .limit(RESOLUTION_BATCH_SIZE);
+}

@@ -4,6 +4,7 @@ import {
   categories,
   categoryMappings as mappings,
   merchantAliases,
+  merchantSubmissions,
   spaceMerchantOverrides,
 } from "@sumdoor/db/schema";
 import {
@@ -27,6 +28,7 @@ import {
   ENRICHMENT_BATCH_SIZE,
   type SearchMatchMode,
 } from "../ledger/read-contracts";
+import { submittedTransaction } from "../notifications/read-contracts";
 import { approvedCandidates, approvedMerchantsByIds } from "../platform/read-contracts";
 import { CATEGORY_COLUMNS, categoryName, shownColour } from "./category-row";
 import { resolveLogos } from "./logos";
@@ -315,4 +317,72 @@ export async function merchantViews(
       ];
     }),
   );
+}
+
+export type Governance = typeof import("./merchant-governance").governance;
+export type ProposalsForReview = typeof import("./merchant-governance").proposalsForReview;
+
+export async function preferenceSpaces(db: Db, merchantId: string) {
+  const aliases = await db
+    .selectDistinct({ spaceId: merchantAliases.spaceId })
+    .from(merchantAliases)
+    .where(and(eq(merchantAliases.merchantId, merchantId), eq(merchantAliases.scope, "space")));
+  const overrides = await db
+    .select({ spaceId: spaceMerchantOverrides.spaceId })
+    .from(spaceMerchantOverrides)
+    .where(eq(spaceMerchantOverrides.merchantId, merchantId));
+  return [...aliases, ...overrides].flatMap(({ spaceId }) => (spaceId ? [spaceId] : []));
+}
+
+export const DECISION_PROCEDURE = "merchants.resolutionSource";
+export const resolutionSource = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("skip") }),
+  z.object({
+    kind: z.literal("rejected"),
+    spaceId: z.guid(),
+    transactionId: z.guid().nullable(),
+    proposedName: z.string(),
+  }),
+  z.object({ kind: z.literal("retired"), merchantId: z.guid() }),
+  z.object({
+    kind: z.enum(["approved", "updated"]),
+    merchantId: z.guid(),
+    canonicalName: z.string(),
+  }),
+]);
+export type ResolutionSource = z.output<typeof resolutionSource>;
+
+export async function resolutionSourceFor(
+  db: Db,
+  input: { merchantId?: string | undefined; submissionId?: string | undefined },
+): Promise<ResolutionSource> {
+  let merchantId = input.merchantId;
+  if (input.submissionId) {
+    const [row] = await db
+      .select({
+        spaceId: merchantSubmissions.spaceId,
+        merchantId: merchantSubmissions.merchantId,
+        status: merchantSubmissions.status,
+        proposedName: merchantSubmissions.proposedName,
+      })
+      .from(merchantSubmissions)
+      .where(eq(merchantSubmissions.id, input.submissionId));
+    if (!row || row.status === "open") return { kind: "skip" };
+    if (row.status === "rejected")
+      return {
+        kind: "rejected",
+        spaceId: row.spaceId,
+        proposedName: row.proposedName,
+        transactionId: await submittedTransaction(db, row.spaceId, input.submissionId),
+      };
+    merchantId = row.merchantId ?? undefined;
+  }
+  if (!merchantId) return { kind: "skip" };
+  const [merchant] = await approvedMerchantsByIds(db, [merchantId]);
+  if (!merchant) return input.submissionId ? { kind: "skip" } : { kind: "retired", merchantId };
+  return {
+    kind: input.submissionId ? "approved" : "updated",
+    merchantId,
+    canonicalName: merchant.canonicalName,
+  };
 }

@@ -113,6 +113,22 @@ async function temporary(vault: Vault, spaceId: string, path: string) {
   return bytes;
 }
 
+export async function prepareLogo(
+  spaceId: string,
+  file: string | undefined,
+  uploadPath: string | undefined,
+) {
+  const bytes =
+    file !== undefined
+      ? decode(file)
+      : uploadPath !== undefined
+        ? await temporary(merchantStorage().from("vault"), spaceId, uploadPath)
+        : undefined;
+  const logo = bytes && (await processLogoUpload(bytes));
+  if (logo === null) invalid();
+  return logo;
+}
+
 export async function overrideMerchant(
   db: Db,
   spaceId: string,
@@ -120,14 +136,7 @@ export async function overrideMerchant(
   { onRollback, onAfterCommit }: { onRollback: OnAfterCommit; onAfterCommit: OnAfterCommit },
 ) {
   const vault = merchantStorage().from("vault");
-  const bytes =
-    file !== undefined
-      ? decode(file)
-      : uploadPath !== undefined
-        ? await temporary(vault, spaceId, uploadPath)
-        : undefined;
-  const logo = bytes && (await processLogoUpload(bytes));
-  if (logo === null) invalid();
+  const logo = await prepareLogo(spaceId, file, uploadPath);
   await lockMerchantChanges(db, spaceId);
   if (!(await approvedMerchantsByIds(db, [merchantId])).length)
     throw doorError({ code: "NOT_FOUND" });

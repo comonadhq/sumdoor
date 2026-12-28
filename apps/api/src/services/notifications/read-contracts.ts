@@ -65,3 +65,19 @@ export async function hasLaterAliasAssignment(
     .limit(1);
   return later !== undefined;
 }
+
+export async function submittedTransaction(db: Db, spaceId: string, submissionId: string) {
+  const [row] = await db
+    .select({ id: sql<string | null>`${activities.payload}->>'transactionId'` })
+    .from(activities)
+    .where(
+      and(
+        eq(activities.spaceId, spaceId),
+        eq(activities.type, "merchant_submitted"),
+        eq(activities.band, "audit"),
+        eq(activities.dedupKey, submissionId),
+      ),
+    )
+    .limit(1);
+  return row?.id ?? null;
+}
