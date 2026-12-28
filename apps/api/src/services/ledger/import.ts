@@ -134,7 +134,11 @@ function forAccount({ file, options, parsed }: Checked, currency: string, signag
       ? detected
       : parseImport(file, { ...options, leftOut, signage: sign });
   if (chosen.kind === "refused") throw bad(chosen.reason);
-  return { ...chosen, choices: detected.choices, signage: sign };
+  const choices =
+    signage === undefined
+      ? detected.choices
+      : detected.choices.filter((choice) => choice !== "signage");
+  return { ...chosen, choices, signage: sign };
 }
 
 async function previewOf(

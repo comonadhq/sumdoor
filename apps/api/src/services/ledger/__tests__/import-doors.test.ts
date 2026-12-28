@@ -192,7 +192,7 @@ test("[control:B11-DOORS] all four Doors preserve invalid rows, choices and comm
         invalid_row_count: status === "pending" ? 0 : 1,
         rows: [],
         invalid: [{ line: 2, reason: "date_unreadable" }],
-        signageNeedsChoice: true,
+        signageNeedsChoice: status === "pending",
       });
       expect(
         refusalOf(
@@ -716,6 +716,48 @@ function ownerRest(verb: string, input: Record<string, unknown>) {
   return call("rest", verb, input, owner.jwt);
 }
 
+test("a CSV without a balance keeps the sign chosen at create", async () => {
+  const signage = "outflow_positive";
+  const input = { ...one(csv("2026-02-06,Ticket,2.50,EUR")), signage };
+  const [batch] = CREATED.parse(dataOf(await ownerRest("create", input))).batches;
+  if (!batch) throw new Error("Missing batch");
+  const { id, preview } = batch;
+  const [stored] = await db`select mapping from import_batches where id=${id}`;
+  expect(stored?.mapping).not.toHaveProperty("signage_pending");
+  const readBack = PREVIEW.parse(dataOf(await ownerRest("preview", { id })));
+  expect(dataOf(await ownerRest("confirm", { id }))).toEqual({ id });
+  const chosen = { signage, choices: [], signageNeedsChoice: false };
+  expect(preview.data).toMatchObject(chosen);
+  expect(readBack.data).toMatchObject(chosen);
+  const [completed] = await db`select status, signage from import_batches where id=${id}`;
+  expect(completed).toMatchObject({ status: "completed", signage });
+  const [row] =
+    await db`select amount_minor::int as amount from transactions where import_batch_id=${id}`;
+  expect(row?.amount).toBe(-250);
+});
+
+test("a CSV without a balance needs a sign after a preview override", async () => {
+  const { id, preview } = await create(csv("2026-02-07,Ticket,3.50,EUR"));
+  const pending = { signage: sign, choices: ["signage"], signageNeedsChoice: true };
+  expect(preview.data).toMatchObject(pending);
+  const [stored] = await db`select mapping from import_batches where id=${id}`;
+  expect(stored?.mapping).toMatchObject({ signage_pending: true });
+  const input = { id, signage: "outflow_positive" };
+  const override = PREVIEW.parse(dataOf(await ownerRest("preview", input)));
+  expect(PREVIEW.parse(dataOf(await ownerRest("preview", { id }))).data).toMatchObject(pending);
+  expect(await ownerRest("confirm", { id })).toMatchObject({
+    ok: false,
+    status: 400,
+    refusal: { code: "BAD_REQUEST", reason: "signage_required" },
+  });
+  expect(override.data).toMatchObject({
+    signage: input.signage,
+    choices: [],
+    signageNeedsChoice: false,
+  });
+  expect(dataOf(await ownerRest("confirm", input))).toEqual({ id });
+});
+
 for (const choice of ["infer", "create", "preview and confirm", "add balance"]) {
   test(`[control:B11-SIGN] a settled balance respects signage from ${choice}`, async () => {
     const file = fileOf(
@@ -735,6 +777,7 @@ for (const choice of ["infer", "create", "preview and confirm", "add balance"]) 
     if (!batch) throw new Error("Missing balance batch");
     if (choice === "infer")
       expect(batch.preview.data.choices).toEqual(["decimal_separator", "signage"]);
+    if (choice === "create") expect(batch.preview.data.choices).toEqual(["decimal_separator"]);
     const changes = {
       id: batch.id,
       mapping: { ...balanced, decimal_separator: "point" },
