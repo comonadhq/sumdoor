@@ -449,3 +449,47 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
     expect(() => resolveNameOrId("Barclays", rows, "Account")).toThrow();
   });
 });
+
+test("multiple batches keep their metadata and trim both preview lists without changing the input", () => {
+  const rows = oversizedItems();
+  const batches = ["a", "b"].map((id) => ({
+    id,
+    accountId: id,
+    currency: "EUR",
+    preview: {
+      state: "ready",
+      data: { rows, invalid: rows, choices: ["signage"], duplicateCount: 5 },
+    },
+  }));
+  const result = truncateListResponse({ batches });
+  expect(JSON.stringify(result).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+  expect(result).toMatchObject({
+    batches: batches.map(({ id }) => ({
+      id,
+      accountId: id,
+      currency: "EUR",
+      preview: {
+        state: "ready",
+        data: {
+          choices: ["signage"],
+          duplicateCount: 5,
+          rows: expect.any(Array),
+          invalid: expect.any(Array),
+        },
+      },
+    })),
+    meta: { truncated: true, returnedItems: 2 },
+  });
+  expect(rows).toHaveLength(400);
+});
+
+test("batch identities survive even when the mapping alone exceeds the response limit", () => {
+  const identity = { id: "a", accountId: "b", currency: "EUR" };
+  const preview = {
+    data: { rows: [], invalid: [], mapping: { date: "X".repeat(MAX_LIST_RESPONSE_CHARS) } },
+  };
+  expect(truncateListResponse({ batches: [{ ...identity, preview }] })).toMatchObject({
+    batches: [identity],
+    meta: { truncated: true, returnedItems: 1 },
+  });
+});

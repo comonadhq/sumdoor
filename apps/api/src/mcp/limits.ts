@@ -189,6 +189,58 @@ function fitPrefix<T>(
   return items.slice(0, low);
 }
 
+const batchPreviews = z.array(
+  z.looseObject({
+    preview: z.looseObject({
+      data: z.looseObject({ rows: z.array(z.unknown()), invalid: z.array(z.unknown()) }),
+    }),
+  }),
+);
+
+function fitBatchPreviews(value: Record<string, unknown>, maxChars: number) {
+  const result = batchPreviews.safeParse(value.batches);
+  if (!result.success || !result.data.length) return null;
+  const batches = result.data;
+  let longest: readonly unknown[] = [];
+  for (const {
+    preview: { data },
+  } of batches) {
+    for (const list of [data.rows, data.invalid]) if (list.length > longest.length) longest = list;
+  }
+  const meta = {
+    ...(isRecord(value.meta) ? value.meta : {}),
+    ...truncationMeta(value, batches.length),
+  };
+  const build = (prefix: readonly unknown[]) => ({
+    ...value,
+    batches: batches.map(({ preview, ...batch }) => ({
+      ...batch,
+      preview: {
+        ...preview,
+        data: {
+          ...preview.data,
+          rows: preview.data.rows.slice(0, prefix.length),
+          invalid: preview.data.invalid.slice(0, prefix.length),
+        },
+      },
+    })),
+    meta,
+  });
+  const empty = build([]);
+  const length = safeJsonLength(empty);
+  if (length === null || length > maxChars) {
+    return truncateListResponse(
+      {
+        ...value,
+        meta,
+        batches: batches.map(({ preview: _preview, ...batch }) => batch),
+      },
+      maxChars,
+    );
+  }
+  return build(fitPrefix(longest, build, maxChars));
+}
+
 function emptyTruncatedEnvelope() {
   return { items: [], meta: truncationMeta(undefined, 0) };
 }
@@ -233,6 +285,8 @@ export function truncateListResponse(
     return fittedLen !== null && fittedLen <= maxChars ? fitted : emptyTruncatedEnvelope();
   }
   if (isRecord(value)) {
+    const batches = fitBatchPreviews(value, maxChars);
+    if (batches) return batches;
     const list = largestList(value);
     if (list === null) return emptyTruncatedEnvelope();
     const existingMeta = isRecord(value.meta) ? value.meta : {};

@@ -18,6 +18,7 @@ import { contextFor, openDatabase, withPinnedDay } from "../../../__tests__/harn
 import { createExtractionProvider } from "../../../api/extraction";
 import { scrubSentryEvent } from "../../../instrument";
 import { createApiLogger } from "../../../logger";
+import { MAX_LIST_RESPONSE_CHARS } from "../../../mcp/limits";
 import { importsRouter, readInline } from "../../../trpc/routers/imports";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { jobDispatcherOf } from "../../jobs/dispatcher-of";
@@ -685,4 +686,25 @@ test("MCP grants the create file budget only to callers who can write", async ()
   expect(refusalOf(await call("mcp", "create", one("A".repeat(12 * 1024 * 1024))))).toEqual({
     code: "BAD_REQUEST",
   });
+}, 30000);
+
+test("[control:B11-PREVIEW] MCP keeps the batch id when the preview exceeds the response limit", async () => {
+  const file = csv(
+    Array.from({ length: 250 }, (_, i) => `2026-02-02,Purchase ${i},-1,EUR`).join("\n"),
+  );
+  const result = dataOf(await call("mcp", "create", one(file)));
+  expect(JSON.stringify(result).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+  const [batch] = CREATED.parse(result).batches;
+  if (!batch) throw new Error("MCP dropped the created batch");
+  expect(result).toMatchObject({ meta: { truncated: true, returnedItems: 1 } });
+  expect(batch).toMatchObject({
+    currency: "EUR",
+    accountId: eur,
+    preview: { data: { status: "pending", signageNeedsChoice: true } },
+  });
+  expect(batch.preview.data.rows.length).toBeGreaterThan(0);
+  expect(batch.preview.data.rows.length).toBeLessThan(250);
+  const { id } = batch;
+  expect(dataOf(await call("mcp", "confirm", { id, signage: sign }))).toEqual({ id });
+  expect(await db`select id from transactions where import_batch_id=${id}`).toHaveLength(250);
 }, 30000);
