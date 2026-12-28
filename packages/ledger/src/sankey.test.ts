@@ -654,7 +654,7 @@ test("[control:P10-FX] the linked real fee counts once and the estimate stays ou
   const rows = [
     row("out", -1000),
     row("in", 1140, { currency: "EUR", accountId: "pocket" }),
-    row("fee", -10),
+    row("fee", -10, { flowType: "fees_interest" }),
   ];
   const transfer = {
     ...pair("out", "in"),
@@ -957,6 +957,71 @@ function cardPayment(amount: number, currency = "GBP") {
     row("receipt", amount, { ...card, currency, effectiveDate: january.to }),
   ];
 }
+
+describe("P2-D stored Flow types for fees and loan interest", () => {
+  const loan = { accountKind: "loan", accountId: "loan" };
+  const interest = { ...loan, kind: "loan_interest", flowType: "fees_interest" } as const;
+  const paymentRows = [row("paid", -100), row("received", 100, loan)];
+  const transfer = pair("paid", "received", "loan_payment");
+
+  test("locked interest stays essential and reduces principal once", () => {
+    const locked = row("interest", -10, {
+      ...interest,
+      flowType: "essential_regular",
+      lockedFields: ["flow_type"],
+    });
+    const report = projectSankeyReport(query([...paymentRows, locked], { transfers: [transfer] }));
+    expect(report.summary).toMatchObject({
+      spendMinor: 10,
+      bands: { essential_regular: 10, fees_interest: 0, loan_principal: 90 },
+    });
+    checkGraph(report);
+  });
+
+  test("interest uses Split bands and deducts each parent once", () => {
+    const split = row("split", -10, {
+      ...interest,
+      splits: [
+        { id: "a", amountMinor: -4, categoryId: "bill", flowType: "essential_regular" },
+        { id: "b", amountMinor: -6, categoryId: "food", flowType: "discretionary_irregular" },
+      ],
+    });
+    const report = projectSankeyReport(
+      query([...paymentRows, split, row("ordinary", -5, interest)], { transfers: [transfer] }),
+    );
+    expect(report.summary).toMatchObject({
+      spendMinor: 15,
+      bands: {
+        essential_regular: 4,
+        discretionary_irregular: 6,
+        fees_interest: 5,
+        loan_principal: 85,
+      },
+    });
+    checkGraph(report);
+  });
+
+  test.each(["cash", "accrual"] as const)("a linked card fee keeps its override on %s", (basis) => {
+    const rows = [
+      row("override", -7, { ...card, flowType: "discretionary_irregular" }),
+      row("ordinary", -3, { ...card, flowType: "fees_interest" }),
+      ...cardPayment(10),
+    ];
+    const feeTxnIds = ["override", "ordinary"];
+    const report = projectSankeyReport(
+      query(rows, {
+        basis,
+        transfers: [{ ...payment, feeTxnIds }],
+        statements: [{ paymentId: "payment", purchaseIds: feeTxnIds }],
+      }),
+    );
+    expect(report.summary).toMatchObject({
+      spendMinor: 10,
+      bands: { discretionary_irregular: 7, fees_interest: 3 },
+    });
+    checkGraph(report);
+  });
+});
 
 describe("P2-C card credit FX on cash basis", () => {
   const purchase = row("purchase", -100, {

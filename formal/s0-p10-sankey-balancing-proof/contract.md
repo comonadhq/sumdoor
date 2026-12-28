@@ -2,7 +2,7 @@
 
 The Ledger calculates one graph for the full period. B15 can use the same figures for both views.
 
-- [criterion:P10-ROWS] Omit removed, merged, superseded and held rows. Omit the six Transfer Kinds from spend and income. Read the stored Flow type.
+- [criterion:P10-ROWS] Omit removed, merged, superseded and held rows. Omit the six Transfer Kinds from spend and income. Read the stored Flow type of each row or Split, including linked fees and loan interest.
 - [criterion:P10-SPLIT] Count a parent once. Divide its full snapshot by Split magnitude in ID order. Each payment can only increase the paid amount of a Split. Full payment must reach each target. Flag a breakdown without a valid basis.
 - [criterion:P10-NET] Net each Account class before layout. Keep each income Category separate. Show a negative amount as a reversal. Deduct loan interest once from tracked principal.
 - [criterion:P10-REFUND] Use the purchase rate when the currencies match. Otherwise, use the refund snapshot. Keep the FX difference separate on both bases. Use the full credit on its Effective date even when part reduces unpaid principal. Apply each refund to the remaining purchase Splits in date and ID order across periods. Net by band, Category and Merchant. Move excess to Refunds.

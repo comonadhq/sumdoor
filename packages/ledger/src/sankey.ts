@@ -169,9 +169,8 @@ function allocation(
   value: number,
   ids: string[],
   refund: boolean,
-  fee: boolean,
 ): Allocation | null {
-  let flow = fee ? "fees_interest" : part.flowType;
+  let flow = part.flowType;
   if (!value || flow === "transfer") return null;
   if (flow === "refund" || flow === "uncategorised" || (refund && flow === "income"))
     flow = "discretionary_irregular";
@@ -213,12 +212,11 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     value: number,
     ids: string[],
     refund = false,
-    fee = false,
     parts = splitAmounts(row, value),
   ) {
     if (!parts && row.splits?.length) unavailable.add(row.id);
     for (const share of parts ?? [{ part: row, value }]) {
-      const item = allocation(row, share.part, share.value, ids, refund, fee);
+      const item = allocation(row, share.part, share.value, ids, refund);
       if (item) allocations.push(item);
     }
   }
@@ -278,7 +276,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
       const adjustment = allocationClass(row, value, [row.id]);
       if (adjustment) allocations.push(adjustment);
     }
-    add(row, value, [row.id], refund, fees.has(row.id) || interest);
+    add(row, value, [row.id], refund);
     counted.add(row.id);
   }
   for (const [purchase, credits] of refunds) {
@@ -307,7 +305,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
       }
       const ids = [purchase.id, row.id];
       refundFxDelta += converted.fxDelta;
-      add(purchase, converted.value, ids, true, false, reversal?.parts);
+      add(purchase, converted.value, ids, true, reversal?.parts);
       if (reversal?.excess)
         allocations.push({ band: "refunds", amount: BigInt(reversal.excess), ids });
       counted.add(row.id);
@@ -324,7 +322,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     for (const { row, paymentId, settled } of cash.shares) {
       counted.add(row.id);
       const { value, parts } = settled;
-      add(row, value, [row.id, paymentId], value > 0, fees.has(row.id), parts);
+      add(row, value, [row.id, paymentId], value > 0, parts);
     }
   }
   if (unavailable.size) reasons.add("split_unavailable");
