@@ -3,7 +3,7 @@ import type { Db } from "@sumdoor/db/queries/db";
 import { ENRICHMENT_FIELDS, visibleTransactionsWhere } from "@sumdoor/db/queries/transactions";
 import { transactions, transactionSplits } from "@sumdoor/db/schema";
 import type { DatedRate } from "@sumdoor/ledger/fx";
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 
 import { lookupRate } from "../fx/rate-read";
 import { NO_CURRENCY } from "./accounts";
@@ -99,4 +99,21 @@ export async function enrichmentRows(
     )
     .orderBy(asc(transactions.id))
     .limit(ENRICHMENT_BATCH_SIZE);
+}
+
+export async function descriptorsByIds(db: Db, spaceId: string, ids: readonly string[]) {
+  return db
+    .select({
+      id: transactions.id,
+      rawDescription: transactions.rawDescription,
+      counterpartyName: transactions.counterpartyName,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        inArray(transactions.id, [...ids]),
+        visibleTransactionsWhere(),
+      ),
+    );
 }
