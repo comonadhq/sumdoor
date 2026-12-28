@@ -95,6 +95,17 @@ async function confirm(page: Page) {
   await expect(page.getByText("Completed", { exact: true }).first()).toBeVisible();
 }
 
+async function importStatement(page: Page) {
+  await pick(page, "statement");
+  await expect(page.getByText("Matched the N26 preset.")).toBeVisible();
+  await button(page, "Choose accounts").click();
+  await button(page, "Preview transactions").click();
+  await expect(previewTable(page)).toContainText("Workshop refund");
+  const id = batchId(page);
+  await confirm(page);
+  return id;
+}
+
 test.describe("CSV import", { tag: "@lane:b" }, () => {
   test.describe.configure({ timeout: 120000 });
   for (const persona of ["owner", "other"]) {
@@ -145,6 +156,57 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
         );
         expect(response.ok()).toBe(true);
       }
+    });
+
+    test("M1 signs in, imports a statement, filters by batch and undoes only that import", async ({
+      page,
+      mintedUser,
+    }) => {
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto("/import");
+      await page.locator("input[type=file]").setInputFiles({
+        name: "book.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("Booked,Memo,Total (EUR)\n2026-10-04,Book,-7.90"),
+      });
+      await expect(page.getByText("Check the suggested matches before continuing.")).toBeVisible();
+      await button(page, "Choose accounts").click();
+      await account(page, "Daybook", /\(EUR\)$/);
+      await button(page, "Preview transactions").click();
+      await select(page, "How are payments shown?", "Payments are negative");
+      await button(page, "Show preview").click();
+      await expect(previewTable(page)).toContainText("Book");
+      await confirm(page);
+      await button(page, "Start again").click();
+      const id = await importStatement(page);
+      const rows = page.locator('[data-table-id="transactions"] [data-slot="data-table-row"]');
+      const statementRows = ["Print supplies", "Harbour tram", "Workshop refund"];
+      await page.goto("/transactions");
+      await expect(rows).toHaveCount(4);
+      await expect(rows).toContainText([...statementRows, "Book"]);
+
+      await page.goto("/import");
+      const link = page.locator('a[href="/transactions?importBatch=' + id + '"]');
+      await link.click();
+      await expect(page).toHaveURL("/transactions?importBatch=" + id);
+      await expect(page.locator('[data-filter-chip="import_batch"]')).toContainText(
+        "From one import",
+      );
+      await expect(rows).toHaveCount(3);
+      await expect(rows).toContainText(statementRows);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+      await page.goto("/import");
+      const batch = page.getByRole("listitem").filter({ has: link });
+      await batch.getByRole("button", { name: "Undo", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText("untouched transactions");
+      await dialog.getByRole("button", { name: "Undo import" }).click();
+      await expect(batch).toContainText("Undone");
+      await page.goto("/transactions");
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toContainText("Book");
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     });
 
     test("history links to pending previews and keeps a noted transaction after undo", async ({
