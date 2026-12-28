@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-t10-anonymiser/contract.md"],
+  "tests": ["tooling/fixtures/anonymise.test.ts"],
+  "links": [
+    { "criterion": "T10-PRIVACY", "controls": ["T10-PRIVACY", "T10-MONZO"] },
+    { "criterion": "T10-FORMAT", "controls": ["T10-FORMAT", "T10-MONZO"] },
+    { "criterion": "T10-FILES", "controls": ["T10-CLI", "T10-FILES"] }
+  ],
+  "exemptions": []
+}
