@@ -6,13 +6,25 @@ export const MAX_ATTACHMENT_BASE64_LENGTH = 4 * Math.ceil(MAX_ATTACHMENT_BYTES /
 const MAX_SIDE = 8192;
 const MAX_PIXELS = 32_000_000;
 
+const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const BASE64_SEXTETS = new Int8Array(128).fill(-1);
+for (let i = 0; i < BASE64_ALPHABET.length; i++) {
+  BASE64_SEXTETS[BASE64_ALPHABET.charCodeAt(i)] = i;
+}
+
 export function decodeAttachmentBase64(file: string): Buffer | null {
   if (!file.length || file.length > MAX_ATTACHMENT_BASE64_LENGTH || file.length % 4 !== 0)
     return null;
   const padding = file.endsWith("==") ? 2 : file.endsWith("=") ? 1 : 0;
   if ((file.length / 4) * 3 - padding > MAX_ATTACHMENT_BYTES) return null;
-  const bytes = Buffer.from(file, "base64");
-  return bytes.toString("base64") === file ? bytes : null;
+  let last = 0;
+  for (let i = 0; i < file.length - padding; i++) {
+    last = BASE64_SEXTETS[file.charCodeAt(i)] ?? -1;
+    if (last < 0) return null;
+  }
+  if (padding === 1 && (last & 0x03) !== 0) return null;
+  if (padding === 2 && (last & 0x0f) !== 0) return null;
+  return Buffer.from(file, "base64");
 }
 
 function dimensions(width: number, height: number) {

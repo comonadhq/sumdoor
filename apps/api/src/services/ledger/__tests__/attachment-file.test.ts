@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { crc32 } from "node:zlib";
 
-import { checkAttachment, MAX_ATTACHMENT_BYTES } from "../attachment-file";
+import { checkAttachment, decodeAttachmentBase64, MAX_ATTACHMENT_BYTES } from "../attachment-file";
 import {
   gps,
   jpeg,
@@ -12,6 +12,20 @@ import {
   taggedPng,
   taggedWebp,
 } from "./attachment-fixtures";
+
+test("canonical base64 decodes once without a second encoded copy", () => {
+  const decode = spyOn(Buffer, "from");
+  const encode = spyOn(Buffer.prototype, "toString");
+  try {
+    const bytes = decodeAttachmentBase64("AQI=");
+    expect(decode).toHaveBeenCalledTimes(1);
+    expect(encode).not.toHaveBeenCalled();
+    expect(bytes?.length).toBe(2);
+  } finally {
+    encode.mockRestore();
+    decode.mockRestore();
+  }
+});
 
 test("[control:B09-S5-IMAGE] strip EXIF, GPS, text and XMP without changing image data", () => {
   expect(gps.includes("Exif")).toBe(true);
