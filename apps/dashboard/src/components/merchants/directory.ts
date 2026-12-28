@@ -38,13 +38,29 @@ function addPayment(total: Spend | undefined, figure: Payment["baseAmountMinor"]
     : { state: "not_available" };
 }
 
+function nonBlank(value: string | null | undefined) {
+  return value?.trim() || null;
+}
+
+function bankDescription(payment: Payment) {
+  return nonBlank(payment.rawDescription) ?? nonBlank(payment.counterpartyName);
+}
+
+export function paymentName(payment: Payment, unnamed: string) {
+  return (
+    nonBlank(payment.logo?.name) ??
+    bankDescription(payment) ??
+    nonBlank(payment.displayName) ??
+    unnamed
+  );
+}
+
 export function directoryOf(payments: readonly Payment[]) {
   const matched = new Map<string, Group>();
   const unresolved = new Map<string, Group>();
   for (const payment of payments) {
     const groups = payment.merchantId ? matched : unresolved;
-    const key =
-      payment.merchantId ?? payment.rawDescription ?? payment.counterpartyName ?? payment.id;
+    const key = payment.merchantId ?? bankDescription(payment) ?? payment.id;
     const group = groups.get(key);
     groups.set(key, {
       latest: group?.latest ?? payment,

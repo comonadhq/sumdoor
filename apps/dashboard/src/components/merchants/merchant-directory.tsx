@@ -15,7 +15,7 @@ import { MoneyOrNa } from "../accounts/money-or-na";
 import { type MoneyFormat, useMoneyFormat } from "../accounts/use-money-format";
 import { PartialBanner } from "../transactions/transactions-view";
 import { useTransactions } from "../transactions/use-transactions";
-import { directoryOf, PAYMENTS } from "./directory";
+import { directoryOf, paymentName, PAYMENTS } from "./directory";
 
 function SelectedMerchant({ id }: { id: string }) {
   const t = useTranslations("ui.merchants");
@@ -78,13 +78,8 @@ function PaymentTable({
       </thead>
       <tbody className="divide-y divide-border">
         {groups.map(({ latest, count, spend }) => {
-          const { logo, rawDescription, counterpartyName, displayName, effectiveDate, id } = latest;
-          const name =
-            logo?.name ??
-            rawDescription ??
-            counterpartyName ??
-            displayName ??
-            t("ledger.transactions.unnamed");
+          const { logo, effectiveDate, id } = latest;
+          const name = paymentName(latest, t("ledger.transactions.unnamed"));
           const date = calendarDate(effectiveDate, format.locale);
           return (
             <tr key={id} className="h-row">

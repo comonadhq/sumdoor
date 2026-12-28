@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { directoryOf } from "./directory";
+import { directoryOf, paymentName } from "./directory";
 
 function payment(merchantId: string | null, amountMinor: number | null, currency = "EUR") {
   return {
@@ -53,4 +53,25 @@ test("[control:B18-NA] missing rates, different base currencies and unsafe sums 
   ]);
   expect(top).toHaveLength(3);
   for (const row of top) expect(row.spend).toEqual({ state: "not_available" });
+});
+
+test("blank descriptions use the counterparty or keep unrelated payments separate", () => {
+  const blank = { ...payment(null, -250), rawDescription: "", counterpartyName: "  Elms  " };
+  const unnamed = { ...payment(null, -300), rawDescription: "  ", counterpartyName: "\t" };
+  const { unresolved } = directoryOf([
+    blank,
+    { ...blank, id: crypto.randomUUID(), rawDescription: "  ", counterpartyName: "Elms" },
+    { ...blank, id: crypto.randomUUID(), counterpartyName: "Pines" },
+    unnamed,
+    { ...unnamed, id: crypto.randomUUID(), displayName: " " },
+  ]);
+  expect(unresolved.map(({ count }) => count)).toEqual([2, 1, 1, 1]);
+});
+
+test("a payment link uses the first non-blank name or its translated fallback", () => {
+  const row = { ...payment(null, -250), rawDescription: " ", counterpartyName: "  Elms " };
+  expect(paymentName(row, "Unnamed")).toBe("Elms");
+  const noBankName = { ...row, rawDescription: "", counterpartyName: "\t", displayName: "  Cafe " };
+  expect(paymentName(noBankName, "Unnamed")).toBe("Cafe");
+  expect(paymentName({ ...noBankName, displayName: "  " }, "Unnamed")).toBe("Unnamed");
 });
