@@ -1,4 +1,4 @@
-# Pending register rows — `alex/s0-t10-anonymiser`
+# Pending register rows for `alex/s0-t10-anonymiser`
 
 Stack lane: `ops`
 
