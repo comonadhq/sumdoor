@@ -114,6 +114,7 @@
       "history": "{count, plural, one {# posted payment} other {# posted payments}} · Spending in your base currency",
       "latest": "Latest payment",
       "more": "Include older payments",
+      "moreError": "We couldn’t load older payments.",
       "noMatches": "Choose a Merchant for a payment below to start this list.",
       "partial": "Showing your {count, number} most recent posted payments. Include older payments to update the totals.",
       "reviewPayment": "Review the latest payment for {name}",

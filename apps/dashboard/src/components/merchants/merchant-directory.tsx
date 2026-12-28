@@ -136,13 +136,13 @@ function Payments() {
   const list = useTransactions(PAYMENTS);
   const { format, queries } = useMoneyFormat();
   const reads = [list, ...queries];
-  if (reads.some((query) => query.isError))
+  if (reads.some((query) => query.isLoadingError))
     return (
       <LoadFailed
         queries={reads}
         message={t("ui.merchants.loadError")}
         onRetry={() => {
-          for (const query of reads) if (query.isError) void query.refetch();
+          for (const query of reads) if (query.isLoadingError) void query.refetch();
         }}
       />
     );
@@ -178,7 +178,7 @@ function Payments() {
             { count: payments.length },
           )}
         </p>
-        {list.hasNextPage && (
+        {list.hasNextPage && !list.isFetchNextPageError && (
           <Button
             variant="outline"
             disabled={list.isFetchingNextPage}
@@ -188,6 +188,13 @@ function Payments() {
           </Button>
         )}
       </div>
+      {list.isFetchNextPageError && (
+        <LoadFailed
+          queries={[list]}
+          message={t("ui.merchants.directory.moreError")}
+          onRetry={() => void list.fetchNextPage()}
+        />
+      )}
       {coverage}
       <section className="space-y-2">
         <h2 className="text-base font-semibold">{t("ui.merchants.directory.top")}</h2>
