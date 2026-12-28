@@ -30,7 +30,7 @@ import {
 } from "@sumdoor/import";
 import { fingerprint } from "@sumdoor/ledger/fingerprint";
 import type { ExtractionProvider } from "@sumdoor/llm";
-import type { z } from "zod";
+import { z } from "zod";
 
 import { doorError } from "../../api/errors";
 import { today } from "../../api/today";
@@ -47,6 +47,8 @@ import {
 } from "./import-contract";
 import { proposeMapping as propose } from "./import-mapping";
 import { downloadImport, importPath, uploadImport } from "./import-storage";
+
+const storedMapping = batchMapping.extend({ signage_pending: z.literal(true).optional() });
 
 type Input = z.output<typeof BATCH>;
 type Mapping = z.output<typeof CREATE>["mapping"];
@@ -235,7 +237,10 @@ export async function create(
       source: "csv",
       filePath,
       fileSha256,
-      mapping: parsed.mapping,
+      mapping:
+        input.signage === undefined && parsed.choices.includes("signage")
+          ? { ...parsed.mapping, signage_pending: true }
+          : parsed.mapping,
       signage: parsed.signage,
     });
     if (!batch) throw forbidden();
@@ -255,7 +260,7 @@ export async function batchSpace(db: Db, { id }: Input) {
 async function parseBatch(db: Db, batch: ImportBatchRow, input: Input) {
   const bytes = await downloadImport(batch);
   const { currencies, presets } = await catalogue(db);
-  const stored = batchMapping.parse(batch.mapping);
+  const { signage_pending, ...stored } = storedMapping.parse(batch.mapping);
   const file = readCsv(bytes, presets, stored);
   if (file.kind === "refused") throw bad(file.reason);
   const account = await getAccountById(db, batch.spaceId, batch.accountId);
@@ -263,7 +268,7 @@ async function parseBatch(db: Db, batch: ImportBatchRow, input: Input) {
   return forAccount(
     checkedFile(file, currencies, input.mapping ?? stored),
     account.currency,
-    input.signage ?? batch.signage,
+    input.signage ?? (signage_pending ? undefined : batch.signage),
   );
 }
 

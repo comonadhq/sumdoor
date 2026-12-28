@@ -708,3 +708,47 @@ test("[control:B11-PREVIEW] MCP keeps the batch id when the preview exceeds the 
   expect(dataOf(await call("mcp", "confirm", { id, signage: sign }))).toEqual({ id });
   expect(await db`select id from transactions where import_batch_id=${id}`).toHaveLength(250);
 }, 30000);
+
+function ownerRest(verb: string, input: Record<string, unknown>) {
+  return call("rest", verb, input, owner.jwt);
+}
+
+for (const choice of ["infer", "create", "preview and confirm", "add balance"]) {
+  test(`[control:B11-SIGN] a settled balance respects signage from ${choice}`, async () => {
+    const file = fileOf(
+      'Day,Memo,Amount,Balance,Unit\n2026-01-01,Open,"1,000","10,000",EUR\n2026-01-02,Spend,200,"9,800",EUR',
+    );
+    const accountId = await mintAccount(stores.owner, owner.spaceId, "EUR");
+    const balanced = { ...mapping, balance: "Balance" };
+    const [batch] = CREATED.parse(
+      dataOf(
+        await ownerRest("create", {
+          ...one(file, accountId),
+          mapping: choice === "add balance" ? { ...mapping, decimal_separator: "point" } : balanced,
+          signage: choice === "create" ? sign : undefined,
+        }),
+      ),
+    ).batches;
+    if (!batch) throw new Error("Missing balance batch");
+    if (choice === "infer")
+      expect(batch.preview.data.choices).toEqual(["decimal_separator", "signage"]);
+    const changes = {
+      id: batch.id,
+      mapping: { ...balanced, decimal_separator: "point" },
+      signage: choice === "preview and confirm" ? sign : undefined,
+    };
+    const inferred = choice === "infer" || choice === "add balance";
+    const amount = inferred ? -20000 : 20000;
+    const { data } = PREVIEW.parse(dataOf(await call("trpc", "preview", changes)));
+    expect(data).toMatchObject({
+      choices: [],
+      signageNeedsChoice: false,
+      signage: inferred ? "outflow_positive" : sign,
+    });
+    expect(data.rows[1]?.amountMinor).toBe(amount);
+    dataOf(await ownerRest("confirm", changes));
+    const [spend] =
+      await db`select amount_minor::int as amount from transactions where import_batch_id=${batch.id} and booked_date='2026-01-02'`;
+    expect(spend?.amount).toBe(amount);
+  });
+}
