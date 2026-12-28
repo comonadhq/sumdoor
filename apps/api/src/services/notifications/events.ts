@@ -2,9 +2,17 @@ import { createHash } from "node:crypto";
 
 import type { Db } from "@sumdoor/db/queries/db";
 import { activities } from "@sumdoor/db/schema";
-import type { ActivityBand, ActivityDoor } from "@sumdoor/db/vocabularies";
+import {
+  type ActivityBand,
+  type ActivityDoor,
+  LANE_A_ACTIVITY_TYPES,
+} from "@sumdoor/db/vocabularies";
+import type { Scope } from "@sumdoor/permissions/scopes";
 import { sql } from "drizzle-orm";
+import type { z } from "zod";
 
+import type { DoorError } from "../../api/errors";
+import type { TriggerAfterCommit } from "../../trpc/init";
 import { spaceOwnerId } from "../access/read-contracts";
 import type { JobChildWaiter } from "../jobs/context";
 import type { DomainEvent, JsonObject } from "../ledger/events";
@@ -162,6 +170,61 @@ export function registerActivityEvents<const T extends readonly [string, ...stri
   registrations: readonly EventRegistration<T[number]>[],
 ): void {
   defaultActivityRegistry.register(activityTypes, registrations);
+}
+
+registerActivityEvents(LANE_A_ACTIVITY_TYPES, [
+  {
+    event: "activity.undone",
+    activities: [{ type: "activity_undone", band: "audit", priority: 4 }],
+  },
+]);
+
+type UndoHooks = { readonly requestId: string; readonly triggerAfterCommit: TriggerAfterCommit };
+type InverseResult =
+  | { ok: true; events: readonly (DomainEvent & { undo: null })[] }
+  | { ok: false; refusal: DoorError };
+
+type ConfirmUndo = (effect: string) => void;
+
+export interface UndoHandler {
+  readonly requiredScope: Scope;
+  readonly prepare: (
+    source: unknown,
+  ) =>
+    | null
+    | ((db: Db, spaceId: string, hooks: UndoHooks, confirm: ConfirmUndo) => Promise<InverseResult>);
+}
+
+export function defineUndo<T, P>(handler: {
+  requiredScope: Scope;
+  schema: z.ZodType<T>;
+  effect: (change: T) => string;
+  check: (
+    db: Db,
+    spaceId: string,
+    change: T,
+  ) => Promise<{ ok: true; prepared: P } | { ok: false; refusal: DoorError }>;
+  inverse: (
+    db: Db,
+    spaceId: string,
+    change: T,
+    hooks: UndoHooks,
+    prepared: P,
+  ) => Promise<InverseResult>;
+}): UndoHandler {
+  return {
+    requiredScope: handler.requiredScope,
+    prepare(source) {
+      const parsed = handler.schema.safeParse(source);
+      if (!parsed.success) return null;
+      return async (db, spaceId, hooks, confirm) => {
+        const checked = await handler.check(db, spaceId, parsed.data);
+        if (!checked.ok) return checked;
+        confirm(handler.effect(parsed.data));
+        return handler.inverse(db, spaceId, parsed.data, hooks, checked.prepared);
+      };
+    },
+  };
 }
 
 export const registerActivityConsumer = defaultActivityRegistry.registerConsumer;
@@ -356,6 +419,12 @@ function planActivities(
     const undo = domainEvent.undo ?? null;
 
     for (const spec of registration.activities) {
+      if (
+        undo !== null &&
+        !defaultActivityRegistry.handlerFor(spec.type) &&
+        !WAITING_FOR_UNDO.has(spec.type)
+      )
+        throw new ActivityValidationError(`Missing undo handler for ${spec.type}`);
       const batchKey = `${spec.band}\u001f${spec.type}\u001f${dedupKey}`;
       if (seenKeys.has(batchKey)) {
         throw new DuplicateActivityEventError(spec.band, spec.type, dedupKey);
@@ -372,6 +441,16 @@ function planActivities(
   }
   return { actorId, planned };
 }
+
+export const WAITING_FOR_UNDO: ReadonlySet<string> = new Set([
+  "account_updated",
+  "wallet_updated",
+  "valuation_anchored",
+  "transactions_posted",
+  "category_created",
+  "category_updated",
+  "category_deleted",
+]);
 
 /** Throws what `emit()` would refuse before it writes, so a producer fails inside its own transaction (ADR 0006 D6). */
 export function assertEmittable(envelope: ActivityEnvelope, events: readonly DomainEvent[]): void {

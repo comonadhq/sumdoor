@@ -277,8 +277,12 @@
     "loadMoreError": "The next transactions did not load.",
     "loading": "Loading transactions",
     "noRow": "No transactions to show",
+    "searchError": "Search is unavailable. Try again.",
     "shortcuts": {
+      "back": "Back to search",
       "close": "Close",
+      "command": "Open or close search",
+      "commandKey": "Command K",
       "down": "Down arrow",
       "enter": "Enter",
       "escape": "Escape",
@@ -319,6 +323,9 @@
     },
     "synthetic": "Added by Sumdoor",
     "tableAria": "Transactions, newest first",
+    "undoEffect": "Restore the previous values for transaction {id}?",
+    "undoFileEffect": "Permanently delete the attached file from transaction {id}?",
+    "unnamed": "Transaction without a description",
     "views": "Views of your transactions"
   },
   "valuation": {

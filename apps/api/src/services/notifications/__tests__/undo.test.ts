@@ -1,0 +1,584 @@
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
+
+import * as splitQueries from "@sumdoor/db/queries/splits";
+import * as transactionQueries from "@sumdoor/db/queries/transactions";
+import { accounts, activities, activityUndoReceipts, transactions } from "@sumdoor/db/schema";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+  dataOf,
+  DOORS,
+  type FourDoors,
+  openFourDoors,
+  type Person,
+  refusalOf,
+} from "../../../__tests__/four-doors";
+import {
+  keepPatReadLastUsed,
+  loginAs,
+  openDatabase,
+  SEED_PAT_READ,
+} from "../../../__tests__/harness";
+import { asService } from "../../../api/roles";
+import { BALANCES_READ } from "../../ledger/balances";
+import { TRANSACTION_DETAIL } from "../../ledger/transactions";
+import { assertEmittable, registerActivityEvents, WAITING_FOR_UNDO } from "../events";
+import { defaultActivityRegistry } from "../registry";
+import { runUndoProcess } from "./undo-process";
+
+const database = openDatabase();
+let doors: FourDoors;
+let person: Person;
+let other: Person;
+let bearer: string;
+let restorePat: () => Promise<unknown>;
+const accountId = crypto.randomUUID();
+const posted = "2026-10-05";
+beforeAll(async () => {
+  doors = await openFourDoors(database);
+  restorePat = await keepPatReadLastUsed(database);
+  const home = { homeCountry: "DE", baseCurrency: "EUR" };
+  person = await doors.mintPerson("undo", home);
+  other = await doors.mintPerson("undo-other", home);
+  await asService(database, "read write", (db) =>
+    db.insert(accounts).values({
+      id: accountId,
+      spaceId: person.spaceId,
+      name: "Current",
+      kind: "checking",
+      classification: "asset",
+      currency: "EUR",
+      manual: true,
+      historyCompleteFrom: "2026-10-01",
+    }),
+  );
+});
+beforeEach(async () => {
+  bearer = await doors.mintKey(person, [
+    "transactions.read",
+    "transactions.write",
+    "notifications.write",
+    "accounts.read",
+    "accounts.write",
+  ]);
+});
+afterAll(async () => {
+  await person.user.drop();
+  await other.user.drop();
+  await restorePat();
+  await doors.close();
+  await database.$client.end();
+});
+
+async function insert(splitsStale = false) {
+  const id = crypto.randomUUID();
+  await asService(database, "read write", (db) =>
+    db.insert(transactions).values({
+      id,
+      accountId,
+      spaceId: person.spaceId,
+      amountMinor: -100,
+      bookedDate: posted,
+      currency: "EUR",
+      manual: true,
+      status: "posted",
+      splitsStale,
+      rawDescription: "Market",
+    }),
+  );
+  return id;
+}
+
+const audit = (correlationId: string) =>
+  asService(database, "read only", (db) =>
+    db
+      .select()
+      .from(activities)
+      .where(
+        and(eq(activities.spaceId, person.spaceId), eq(activities.correlationId, correlationId)),
+      ),
+  );
+const receipts = (id: string) =>
+  asService(database, "read only", (db) =>
+    db.select().from(activityUndoReceipts).where(eq(activityUndoReceipts.activityId, id)),
+  );
+async function change(procedure: string, input: Record<string, unknown>) {
+  const requestId = crypto.randomUUID();
+  dataOf(await doors.confirmed("rest", { procedure, input, bearer, requestId }));
+  const source = (await audit(requestId)).find((row) => row.type === "transaction_updated");
+  if (!source) throw new Error("missing source");
+  return source.id;
+}
+const edit = (id: string, notes: string) => change("transactions.update", { id, notes });
+const undo = (id: string) => ({
+  procedure: "activities.undo",
+  input: { id },
+  bearer,
+  requestId: crypto.randomUUID(),
+});
+async function token(id: string) {
+  const call = undo(id);
+  const ask = await doors.call("rest", call);
+  if (ask.ok || !ask.confirmToken) throw new Error("confirmation required");
+  expect(ask.status).toBe(412);
+  expect(ask.refusal.code).toBe("CONFIRM_REQUIRED");
+  return { ...call, confirmToken: ask.confirmToken };
+}
+
+async function readBack(id: string) {
+  const rows = await Promise.all(
+    DOORS.map(async (door) =>
+      dataOf(await doors.call(door, { bearer, procedure: "transactions.get", input: { id } })),
+    ),
+  );
+  const row = TRANSACTION_DETAIL.parse(rows[0]);
+  for (const value of rows) expect(value).toEqual(row);
+  return row;
+}
+
+test.each(DOORS)(
+  "[control:B09-S6-UNDO] %s requires confirmation and restores notes, Tags and locks exactly once",
+  async (door) => {
+    const id = await insert();
+    const before = await readBack(id);
+    const source = await change("transactions.update", { id, notes: "new", tags: ["Lunch"] });
+    const call = undo(source);
+    const ask = await doors.call(door, call);
+    expect(refusalOf(ask)).toMatchObject({
+      code: "CONFIRM_REQUIRED",
+      reason: expect.stringContaining(id),
+    });
+    expect(await audit(call.requestId)).toEqual([]);
+    expect(await receipts(source)).toEqual([]);
+    expect((await readBack(id)).notes).toBe("new");
+    expect(dataOf(await doors.confirmed(door, call))).toEqual({
+      id: source,
+      type: "transaction_updated",
+    });
+    expect(await readBack(id)).toEqual(before);
+    const rows = await audit(call.requestId);
+    expect(rows).toHaveLength(2);
+    for (const row of rows)
+      expect(row).toMatchObject({
+        band: "audit",
+        priority: 4,
+        actorKind: "agent",
+        actorId: person.user.id,
+        door,
+        undo: null,
+      });
+    const undone = rows.find((row) => row.type === "activity_undone");
+    expect(undone?.payload).toMatchObject({ activityId: source, type: "transaction_updated" });
+    expect(undone?.payload).not.toHaveProperty("undo");
+    expect(rows.some((row) => row.type === "transaction_updated")).toBe(true);
+    for (const row of rows)
+      expect(refusalOf(await doors.call("rest", undo(row.id)))).toEqual({
+        code: "CONFLICT",
+        reason: "not_undoable",
+      });
+    expect(await receipts(source)).toHaveLength(1);
+  },
+);
+
+test("bulk Tag add, remove and set preserve earlier sets", async () => {
+  const id = await insert();
+  await change("transactions.update", { id, tags: ["First", "Second"] });
+  const before = await readBack(id);
+  for (const patch of [
+    { addTags: ["Third"] },
+    { removeTags: ["Second"] },
+    { addTags: ["Third"], removeTags: ["First"] },
+  ]) {
+    const source = await change("transactions.updateBulk", { ids: [id], ...patch });
+    dataOf(await doors.confirmed("rest", undo(source)));
+    expect(await readBack(id)).toEqual(before);
+  }
+});
+test("Split save, replacement and parent override restore Split ids, Flow types and stale flag", async () => {
+  const id = await insert(true);
+  const before = await readBack(id);
+  const splits = [
+    { amountMinor: -20, categoryId: null },
+    { amountMinor: -80, categoryId: null },
+  ];
+  const first = await change("transactions.split", { id, splits });
+  const saved = await readBack(id);
+  expect(saved.splitsStale).toBe(false);
+  const override = await change("transactions.update", { id, flowTypeOverride: "fees_interest" });
+  expect((await readBack(id)).splits.map((row) => row.flowType)).toEqual([
+    "fees_interest",
+    "fees_interest",
+  ]);
+  dataOf(await doors.confirmed("rest", undo(override)));
+  expect(await readBack(id)).toEqual(saved);
+  const clear = await change("transactions.split", { id, splits: [] });
+  dataOf(await doors.confirmed("rest", undo(clear)));
+  expect(await readBack(id)).toEqual(saved);
+  dataOf(await doors.confirmed("rest", undo(first)));
+  expect(await readBack(id)).toEqual(before);
+});
+
+test("exclude and removal refresh balances only on commit and restore visibility", async () => {
+  const id = await insert();
+  dataOf(
+    await doors.call("rest", {
+      bearer,
+      procedure: "accounts.setValuation",
+      input: {
+        id: accountId,
+        date: "2026-10-01",
+        value: { amountMinor: 100000, currency: "EUR" },
+        kind: "opening_anchor",
+      },
+    }),
+  );
+  const balance = async () => {
+    const read = BALANCES_READ.parse(
+      dataOf(
+        await doors.call("rest", {
+          bearer,
+          procedure: "accounts.balances",
+          input: { date: posted },
+        }),
+      ),
+    );
+    if (read.state !== "ready" && read.state !== "partial") throw new Error("no balances");
+    const value = read.data.accounts.find((row) => row.accountId === accountId)?.balance;
+    if (value?.state !== "ready") throw new Error("missing balance");
+    return value.data.amountMinor;
+  };
+  const before = await readBack(id);
+  const original = await balance();
+  for (const procedure of ["transactions.exclude", "transactions.delete"]) {
+    const source = await change(
+      procedure,
+      procedure === "transactions.exclude" ? { ids: [id], excluded: true } : { ids: [id] },
+    );
+    expect(await balance()).toBe(original + 100);
+    const call = await token(source);
+    expect(await balance()).toBe(original + 100);
+    dataOf(await doors.call("rest", call));
+    expect(await readBack(id)).toEqual(before);
+    expect(await balance()).toBe(original);
+  }
+});
+
+test("missing and foreign ids, both scopes and stale edits fail before confirmation", async () => {
+  const id = await insert();
+  const source = await edit(id, "one");
+  const call = undo(source);
+  const forbidden = async (id: string) =>
+    doors.call("rest", { ...undo(id), bearer: other.jwt, requestId: call.requestId });
+  const foreign = await forbidden(source);
+  expect(foreign).toMatchObject({ status: 403, refusal: { code: "FORBIDDEN" } });
+  expect(await forbidden(crypto.randomUUID())).toEqual(foreign);
+  for (const [key, requiredScope] of [
+    [SEED_PAT_READ, "notifications.write"],
+    [await doors.mintKey(person, ["notifications.write"]), "transactions.write"],
+  ] as const) {
+    expect(await doors.call("rest", { ...call, bearer: key })).toMatchObject({
+      status: 403,
+      refusal: { code: "SCOPE_REQUIRED", requiredScope },
+    });
+  }
+  const newer = await edit(id, "two");
+  const stale = { status: 409, refusal: { code: "CONFLICT", reason: "undo_stale" } };
+  expect(await doors.call("rest", call)).toMatchObject(stale);
+  await change("transactions.exclude", { ids: [id], excluded: true });
+  expect(await doors.call("rest", undo(newer))).toMatchObject(stale);
+  expect(await receipts(source)).toEqual([]);
+  expect(await receipts(newer)).toEqual([]);
+  expect(await audit(call.requestId)).toEqual([]);
+  expect((await readBack(id)).notes).toBe("two");
+});
+
+async function clearCategory(target: "Transaction" | "Split") {
+  const id = await insert();
+  const { id: categoryId } = z.object({ id: z.guid() }).parse(
+    dataOf(
+      await doors.call("rest", {
+        procedure: "categories.create",
+        bearer: person.jwt,
+        input: { name: crypto.randomUUID() },
+      }),
+    ),
+  );
+  const remove = async () => {
+    const result = await doors.confirmed("rest", {
+      procedure: "categories.delete",
+      bearer: person.jwt,
+      input: { id: categoryId },
+    });
+    expect(dataOf(result)).toEqual({ id: categoryId });
+  };
+  if (target === "Transaction") {
+    await change("transactions.update", { id, categoryId });
+    return { id, remove, source: await change("transactions.update", { id, categoryId: null }) };
+  }
+  await change("transactions.split", {
+    id,
+    splits: [
+      { amountMinor: -20, categoryId: null },
+      { amountMinor: -80, categoryId },
+    ],
+  });
+  return { id, remove, source: await change("transactions.split", { id, splits: [] }) };
+}
+
+const staleCategory = {
+  status: 409,
+  refusal: { code: "CONFLICT", reason: "undo_stale" },
+  confirmToken: undefined,
+};
+
+for (const target of ["Transaction", "Split"] as const) {
+  test(`a deleted ${target} Category prevents confirmation and replay`, async () => {
+    const { source, remove } = await clearCategory(target);
+    const confirmed = await token(source);
+    await remove();
+    const ask = await doors.call("rest", undo(source));
+    const replay = await doors.call("rest", confirmed);
+    expect([ask, replay]).toMatchObject([staleCategory, staleCategory]);
+    expect(await receipts(source)).toEqual([]);
+  });
+
+  test(`a concurrent ${target} Category deletion rolls back undo and its receipt`, async () => {
+    const { id, source, remove } = await clearCategory(target);
+    const before = await readBack(id);
+    const confirmed = await token(source);
+    const restore = transactionQueries.restoreTransaction;
+    const replace = splitQueries.replaceTransactionSplits;
+    const write =
+      target === "Transaction"
+        ? spyOn(transactionQueries, "restoreTransaction").mockImplementationOnce(
+            async (...args) => {
+              await remove();
+              return restore(...args);
+            },
+          )
+        : spyOn(splitQueries, "replaceTransactionSplits").mockImplementationOnce(
+            async (...args) => {
+              await remove();
+              return replace(...args);
+            },
+          );
+    try {
+      expect(await doors.call("rest", confirmed)).toMatchObject(staleCategory);
+    } finally {
+      write.mockRestore();
+    }
+    expect(await receipts(source)).toEqual([]);
+    expect(await audit(confirmed.requestId)).toEqual([]);
+    expect(await readBack(id)).toEqual(before);
+  });
+}
+
+test("unhandled and service-only changes refuse undo before confirmation", async () => {
+  for (const type of ["account_updated", "transaction_updated"]) {
+    const id = crypto.randomUUID();
+    const transactionId = await insert();
+    await asService(database, "read write", (db) =>
+      db.insert(activities).values({
+        id,
+        spaceId: person.spaceId,
+        type,
+        band: "audit",
+        priority: 4,
+        actorKind: "system",
+        payload: { transactionId, lockedFields: [], diff: [] },
+        undo: {
+          op: "transaction.revert",
+          transactionId,
+          columns: { before: { fx_rate: null }, after: { fx_rate: "1.25" } },
+        },
+        dedupKey: id,
+        correlationId: id,
+      }),
+    );
+    const call = undo(id);
+    expect(await doors.call("rest", call)).toMatchObject({
+      status: 409,
+      refusal: { code: "CONFLICT", reason: "not_undoable" },
+    });
+    expect(await receipts(id)).toEqual([]);
+    expect(await audit(call.requestId)).toEqual([]);
+  }
+});
+
+test("[control:B09-S6-WAITING] W1 exceptions can only shrink and a planted reversible type fails preflight", () => {
+  const registry = defaultActivityRegistry;
+  const registered = new Set(
+    registry.list().flatMap((row) => row.activities.map((spec) => spec.type)),
+  );
+  const waiting = [
+    "account_updated",
+    "wallet_updated",
+    "transactions_posted",
+    "valuation_anchored",
+    "category_created",
+    "category_updated",
+    "category_deleted",
+  ];
+  for (const type of WAITING_FOR_UNDO) {
+    expect(waiting).toContain(type);
+    expect(registered.has(type)).toBe(true);
+    expect(registry.handlerFor(type)).toBeUndefined();
+  }
+  const envelope = {
+    actorKind: "system",
+    spaceId: person.spaceId,
+    door: null,
+    correlationId: "coverage",
+  } as const;
+  const check = (event: string) =>
+    assertEmittable(envelope, [{ event, keyParts: ["id"], payload: {}, undo: { op: "reverse" } }]);
+  for (const { event, activities } of registry.list()) {
+    const missing = activities.find(
+      (spec) => !registry.handlerFor(spec.type) && !WAITING_FOR_UNDO.has(spec.type),
+    );
+    if (missing) expect(() => check(event)).toThrow(`Missing undo handler for ${missing.type}`);
+    else check(event);
+  }
+  registerActivityEvents(
+    ["planted"],
+    [{ event: "test.planted", activities: [{ band: "audit", priority: 4, type: "planted" }] }],
+  );
+  try {
+    expect(() => check("test.planted")).toThrow("Missing undo handler for planted");
+  } finally {
+    registry.unregister("test.planted");
+  }
+});
+
+async function noOpSource() {
+  const transactionId = await insert();
+  const id = crypto.randomUUID();
+  const values = { notes: null };
+  await asService(database, "read write", (db) =>
+    db.insert(activities).values({
+      id,
+      spaceId: person.spaceId,
+      type: "transaction_updated",
+      band: "audit",
+      priority: 4,
+      actorKind: "user",
+      actorId: person.user.id,
+      door: "rest",
+      payload: {
+        transactionId,
+        lockedFields: [],
+        diff: [{ field: "notes", old: null, new: null }],
+      },
+      undo: { op: "transaction.revert", transactionId, columns: { before: values, after: values } },
+      dedupKey: id,
+      correlationId: id,
+    }),
+  );
+  return id;
+}
+
+const already = { status: 409, refusal: { code: "CONFLICT", reason: "already_undone" } };
+
+test("[control:B09-S6-RACE] concurrent valid confirmations of a reversible no-op invoke the inverse once", async () => {
+  const source = await noOpSource();
+  const first = await token(source);
+  const second = await token(source);
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const original = transactionQueries.restoreTransaction;
+  const inverse = spyOn(transactionQueries, "restoreTransaction").mockImplementation(
+    async (...args) => {
+      entered.resolve();
+      await release.promise;
+      return original(...args);
+    },
+  );
+  const maintenance = openDatabase(loginAs("postgres", "postgres"));
+  try {
+    const winner = doors.call("rest", first);
+    await entered.promise;
+    const loser = doors.call("rest", second);
+    const waiting = async () => {
+      const [row] = await maintenance.execute(sql`select exists(select from pg_stat_activity
+      where usename='sumdoor_api' and wait_event_type='Lock' and query like '%activity_undo_receipts%') as blocked`);
+      return row?.blocked;
+    };
+    for (let tries = 0; tries < 100 && !(await waiting()); tries++) await Bun.sleep(10);
+    const blocked = await waiting();
+    release.resolve();
+    expect(dataOf(await winner)).toEqual({ id: source, type: "transaction_updated" });
+    expect(await loser).toMatchObject(already);
+    expect(blocked).toBe(true);
+    expect(inverse).toHaveBeenCalledTimes(1);
+    expect(await audit(second.requestId)).toEqual([]);
+    expect(await receipts(source)).toHaveLength(1);
+    expect(await doors.call("rest", undo(source))).toMatchObject(already);
+  } finally {
+    release.resolve();
+    inverse.mockRestore();
+    await maintenance.$client.end();
+  }
+});
+
+test("[control:B09-S6-ROLLBACK] a late inverse failure rolls back the row and reservation, then the same token succeeds", async () => {
+  const id = await insert();
+  const source = await edit(id, "committed");
+  const call = await token(source);
+  const original = transactionQueries.restoreTransaction;
+  const write = spyOn(transactionQueries, "restoreTransaction").mockImplementation(
+    async (...args) => {
+      await original(...args);
+      return undefined;
+    },
+  );
+  try {
+    expect(await doors.call("rest", call)).toMatchObject({
+      status: 409,
+      refusal: { reason: "undo_stale" },
+    });
+  } finally {
+    write.mockRestore();
+  }
+  expect(await receipts(source)).toEqual([]);
+  expect(await audit(call.requestId)).toEqual([]);
+  expect((await readBack(id)).notes).toBe("committed");
+  dataOf(await doors.call("rest", call));
+  expect((await readBack(id)).notes).toBeNull();
+});
+
+test("[control:B09-S6-RESTART] a receipt survives termination between the database inverse and audit emission", async () => {
+  const source = await noOpSource();
+  const valid = await token(source);
+  const run = (mode: "commit" | "retry") =>
+    runUndoProcess(person.user.id, person.spaceId, source, mode);
+  const maintenance = openDatabase(loginAs("postgres", "postgres"));
+  try {
+    await maintenance.transaction(async (db) => {
+      await db.execute(sql`lock table public.activities in share mode`);
+      const worker = run("commit");
+      try {
+        for (
+          let i = 0;
+          i < 250 && worker.exitCode === null && !(await receipts(source)).length;
+          i++
+        )
+          await Bun.sleep(20);
+        expect(await receipts(source)).toHaveLength(1);
+        expect(worker.exitCode).toBeNull();
+        for (const call of [valid, undo(source)])
+          expect(await doors.call("rest", call)).toMatchObject(already);
+      } finally {
+        worker.kill("SIGKILL");
+        await worker.exited;
+      }
+    });
+    expect(await run("retry").exited).toBe(0);
+    const auditRows = await maintenance.execute(
+      sql`select id from public.activities where space_id=${person.spaceId} and type='activity_undone' and payload->>'activityId'=${source}`,
+    );
+    expect(auditRows).toHaveLength(0);
+  } finally {
+    await maintenance.$client.end();
+  }
+}, 15000);

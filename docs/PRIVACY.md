@@ -54,7 +54,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `transactions` | `space_life`, delete · export | B07/S2 |
 | `transaction_splits`, `tags`, `transaction_tags` | `space_life`, delete · export | B07/S3 |
 | `attachments` | `space_life`, delete with `objects` = `path` · export | B07/S3 |
-| `activity_undo_receipts` | `space_life` · export; erased with the Space and source Activity | B09/S6 |
+| `activity_undo_receipts` | `space_life` · export; erased with the source Activity when the Space leaves | B09/S6 |
 | `activities` | notify band: P90D from `created_at`, delete; audit band: `space_life` · export | B07/S3 |
 | `notification_deliveries` | P90D after a terminal status, delete · no export | B16/S9 |
 | `push_devices` | delete once `revoked_at` is set (unsubscribe or expiry) · no export | B29/S7 |

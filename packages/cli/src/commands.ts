@@ -206,6 +206,21 @@ export const CLI_COMMANDS = [
     path: "/tags",
     scope: "transactions.read",
   },
+  {
+    operationId: "search.global",
+    command: "search global",
+    method: "GET",
+    path: "/search/global",
+    scope: "transactions.read",
+  },
+  {
+    operationId: "activities.undo",
+    command: "activities undo",
+    method: "POST",
+    path: "/activities/{id}/undo",
+    scope: "notifications.write",
+    confirm: true,
+  },
 
   /* ═══ Lane B — connections & budgets (ADR 0006 D8) ══════════════════════════════════════════ */
   {

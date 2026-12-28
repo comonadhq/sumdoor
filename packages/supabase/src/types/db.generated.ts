@@ -300,6 +300,29 @@ export type Database = {
           },
         ]
       }
+      activity_undo_receipts: {
+        Row: {
+          activity_id: string
+          space_id: string
+        }
+        Insert: {
+          activity_id: string
+          space_id: string
+        }
+        Update: {
+          activity_id?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_undo_receipts_space_id_activity_id_fkey"
+            columns: ["space_id", "activity_id"]
+            isOneToOne: true
+            referencedRelation: "activities"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
       attachments: {
         Row: {
           extracted: Json | null

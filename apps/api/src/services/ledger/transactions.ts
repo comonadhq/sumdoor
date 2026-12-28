@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { deriveFlowType } from "@sumdoor/categories";
 import {
   type AccountRow,
@@ -8,11 +10,16 @@ import {
 import type { Db } from "@sumdoor/db/queries/db";
 import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
 import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
-import { listSplitsByTransaction, replaceTransactionSplits } from "@sumdoor/db/queries/splits";
+import {
+  listSplitsByTransaction,
+  replaceTransactionSplits,
+  SplitsQueryError,
+} from "@sumdoor/db/queries/splits";
 import {
   addTransactionTags,
   findOrCreateTagByName,
   findTagsByNames,
+  listTagsForTransaction,
   removeTransactionTags,
   setTransactionTags,
   TAGS_LIST_MAX_LIMIT,
@@ -23,8 +30,10 @@ import {
   getTransactionSpaceId,
   insertTransactions,
   listTransactions,
+  lockTransactionForRestore,
   lockVisibleTransactionsByIds,
   removeTransactions,
+  restoreTransaction,
   searchTransactions,
   splitCounts,
   type TransactionFilters,
@@ -47,11 +56,13 @@ import { MoneyError } from "@sumdoor/ledger/money";
 import type { Read } from "@sumdoor/permissions/read";
 import { z } from "zod";
 
+import { databaseRefusalOf } from "../../api/sqlstate";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds, type ResolvedCategory } from "../enrichment/read-contracts";
-import { LEDGER_DATE, LEDGER_NAME, MONEY, type Refused, refused } from "./accounts";
+import { LEDGER_DATE, LEDGER_NAME, MONEY, type Refused, refused, UNDO_STALE } from "./accounts";
 import { snapshotBase } from "./fx";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
+import { prepareAttachmentRemoval } from "./transaction-attachments";
 
 const ABSENT_AMOUNT = z.enum(["needs_review", "missing_rate", "no_original_amount"]);
 
@@ -62,7 +73,7 @@ const FIGURE = z.discriminatedUnion("state", [
 
 type Figure = z.output<typeof FIGURE>;
 
-const TRANSACTION = z.object({
+export const TRANSACTION = z.object({
   id: z.guid(),
   accountId: z.guid(),
   accountName: z.string(),
@@ -823,10 +834,14 @@ export const TRANSACTIONS_SPLIT = TRANSACTIONS_GET.extend({
 
 type Split = z.output<typeof TRANSACTIONS_SPLIT>["splits"][number] & { readonly id?: string };
 
-async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits: readonly Split[]) {
-  const ids = new Set(
+function splitCategoryIds(splits: readonly Pick<Split, "categoryId">[]) {
+  return new Set(
     splits.flatMap(({ categoryId }) => (categoryId === null ? [] : [categoryId.toLowerCase()])),
   );
+}
+
+async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits: readonly Split[]) {
+  const ids = splitCategoryIds(splits);
   const categories = await categoriesByIds(db, spaceId, [...ids]);
   if (categories.length !== ids.size)
     return refused({
@@ -980,4 +995,194 @@ export async function createTransaction(
     undo: { op: "transactions_delete", ids: [id] },
   };
   return { ok: true as const, result, events: [event] };
+}
+
+const LOCKS = z.array(z.string());
+const REVERT_COLUMNS = z
+  .strictObject({
+    category_id: z.guid().nullable(),
+    flow_type: z.enum(FLOW_TYPES),
+    flow_type_override: z.enum(FLOW_TYPES).nullable(),
+    notes: NOTE.nullable(),
+    removed_at: z.string().nullable(),
+    status: z.enum(["posted", "excluded"]),
+    locked_fields: LOCKS,
+    splits_stale: z.boolean(),
+  })
+  .partial();
+const TAG_IDS = z.array(z.guid());
+const SPLIT_SNAPSHOTS = TRANSACTION_DETAIL.shape.splits;
+const REVERT_CHANGE = z
+  .strictObject({
+    op: z.literal("transaction.revert"),
+    transactionId: z.guid(),
+    columns: z
+      .strictObject({ before: REVERT_COLUMNS, after: REVERT_COLUMNS })
+      .refine(
+        ({ before, after }) =>
+          Object.keys(before).length > 0 &&
+          isDeepStrictEqual(Object.keys(before).sort(), Object.keys(after).sort()),
+      )
+      .optional(),
+    splits: z.strictObject({ before: SPLIT_SNAPSHOTS, after: SPLIT_SNAPSHOTS }).optional(),
+    tags: z
+      .discriminatedUnion("op", [
+        z.strictObject({ op: z.literal("set"), before: TAG_IDS, after: TAG_IDS }),
+        z.strictObject({ op: z.literal("attach"), tagIds: TAG_IDS.min(1) }),
+        z.strictObject({ op: z.literal("detach"), tagIds: TAG_IDS.min(1) }),
+      ])
+      .optional(),
+    attachments: z
+      .strictObject({
+        door: z.literal("transactions_detach"),
+        remove: z.tuple([
+          z.strictObject({ id: z.guid(), path: z.string(), kind: z.enum(ATTACHMENT_KINDS) }),
+        ]),
+      })
+      .optional(),
+  })
+  .refine(({ columns, tags, splits, attachments }) =>
+    attachments ? !columns && !tags && !splits : Boolean(columns || tags || splits),
+  );
+
+export const TRANSACTION_UNDO = z
+  .object({
+    undo: REVERT_CHANGE,
+    payload: z.object({
+      transactionId: z.guid(),
+      lockedFields: LOCKS,
+      diff: z.array(z.object({ field: z.string(), old: z.json(), new: z.json() })),
+    }),
+  })
+  .refine(({ undo, payload }) => undo.transactionId === payload.transactionId);
+
+type TransactionUndo = z.output<typeof TRANSACTION_UNDO>;
+
+function restoreValues(columns: z.output<typeof REVERT_COLUMNS> = {}, lockedFields: string[]) {
+  return {
+    categoryId: columns.category_id,
+    flowType: columns.flow_type,
+    flowTypeOverride: columns.flow_type_override,
+    notes: columns.notes,
+    removedAt: columns.removed_at,
+    status: columns.status,
+    splitsStale: columns.splits_stale,
+    lockedFields: columns.locked_fields ?? lockedFields,
+  };
+}
+
+export function transactionUndoEffect({ undo }: TransactionUndo) {
+  return undo.attachments
+    ? t("transactions.undoFileEffect", { id: undo.transactionId })
+    : t("transactions.undoEffect", { id: undo.transactionId });
+}
+
+export async function checkTransactionUndo(
+  db: Db,
+  spaceId: string,
+  { undo, payload }: TransactionUndo,
+) {
+  const { transactionId: id, columns, splits, tags, attachments } = undo;
+  const row = await lockTransactionForRestore(
+    db,
+    spaceId,
+    id,
+    restoreValues(columns?.after, payload.lockedFields),
+  );
+  if (!row) return UNDO_STALE;
+  if (attachments) {
+    const [expected] = attachments.remove;
+    const removal = await prepareAttachmentRemoval(db, spaceId, id, expected.id);
+    if (!removal.ok) return removal.refusal.code === "FORBIDDEN" ? UNDO_STALE : removal;
+    if (removal.file.path !== expected.path || removal.file.kind !== expected.kind)
+      return UNDO_STALE;
+    return { ok: true as const, prepared: removal.remove };
+  }
+  const ids = splitCategoryIds(splits?.before ?? []);
+  if (columns?.before.category_id) ids.add(columns.before.category_id.toLowerCase());
+  const categories = await categoriesByIds(db, spaceId, [...ids]);
+  if (categories.length !== ids.size) return UNDO_STALE;
+  if (splits) {
+    const rows = await listSplitsByTransaction(db, spaceId, id);
+    const current = SPLIT_SNAPSHOTS.parse(rows);
+    if (!isDeepStrictEqual(current, splits.after)) return UNDO_STALE;
+  }
+  if (tags) {
+    const expected =
+      tags.op === "set"
+        ? tags.after
+        : TAG_IDS.safeParse(payload.diff.find(({ field }) => field === "tags")?.new).data;
+    const current = await listTagsForTransaction(db, spaceId, id);
+    if (!expected || !isDeepStrictEqual(new Set(current.map((tag) => tag.id)), new Set(expected)))
+      return UNDO_STALE;
+  }
+  return { ok: true as const, prepared: null };
+}
+
+export async function revertTransaction(
+  db: Db,
+  spaceId: string,
+  { undo, payload }: TransactionUndo,
+  hooks: WriteHooks,
+  removeFile: (() => Promise<unknown>) | null,
+) {
+  const { transactionId: id, columns, splits, tags } = undo;
+  const before = restoreValues(columns?.before, payload.lockedFields);
+  if (removeFile) await removeFile();
+  try {
+    if (columns) {
+      const row = await restoreTransaction(
+        db,
+        spaceId,
+        id,
+        restoreValues(columns.after, payload.lockedFields),
+        before,
+      );
+      if (!row) return UNDO_STALE;
+    }
+    if (splits && !(await replaceTransactionSplits(db, spaceId, id, splits.before)))
+      return UNDO_STALE;
+  } catch (error) {
+    if (error instanceof SplitsQueryError && error.code === "invalid_category_id")
+      return UNDO_STALE;
+    const refusal = databaseRefusalOf(error);
+    if (
+      refusal?.sqlstate === "23503" &&
+      (refusal.constraint === "transactions_category_id_fkey" ||
+        refusal.constraint === "transaction_splits_category_id_fkey")
+    )
+      return UNDO_STALE;
+    throw error;
+  }
+  if (tags) {
+    switch (tags.op) {
+      case "set":
+        if (!(await setTransactionTags(db, spaceId, id, tags.before))) return UNDO_STALE;
+        break;
+      case "attach":
+        if (!(await addTransactionTags(db, spaceId, [id], tags.tagIds)).ok) return UNDO_STALE;
+        break;
+      case "detach":
+        if (!(await removeTransactionTags(db, spaceId, [id], tags.tagIds)).ok) return UNDO_STALE;
+        break;
+      default: {
+        const exhaustive: never = tags;
+        return exhaustive;
+      }
+    }
+  }
+  if (before.status !== undefined || before.removedAt !== undefined)
+    await triggerSnapshot(db, spaceId, hooks);
+  const diff = payload.diff.map(({ field, old, new: value }) => ({ field, old: value, new: old }));
+  return {
+    ok: true as const,
+    events: [
+      {
+        event: "transaction.updated",
+        keyParts: [id] as const,
+        payload: { transactionId: id, diff, lockedFields: before.lockedFields },
+        undo: null,
+      },
+    ],
+  };
 }

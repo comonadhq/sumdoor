@@ -5,7 +5,17 @@ import {
   type LaneCActivityType,
 } from "@sumdoor/db/vocabularies";
 
-import { type EventRegistration, registerActivityEvents } from "../notifications/events";
+import {
+  defineUndo,
+  type EventRegistration,
+  registerActivityEvents,
+} from "../notifications/events";
+import {
+  checkTransactionUndo,
+  revertTransaction,
+  TRANSACTION_UNDO,
+  transactionUndoEffect,
+} from "./transactions";
 
 export type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
 
@@ -35,6 +45,13 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
   },
   {
     event: "transaction.updated",
+    handler: defineUndo({
+      requiredScope: "transactions.write",
+      schema: TRANSACTION_UNDO,
+      effect: transactionUndoEffect,
+      check: checkTransactionUndo,
+      inverse: revertTransaction,
+    }),
     includeCorrelationIdInKey: true,
     activities: [{ type: "transaction_updated", band: "audit", priority: 4 }],
   },

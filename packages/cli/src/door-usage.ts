@@ -63,6 +63,8 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["export", "Export Transactions to a zip"],
   ["job", "Read the status of a job"],
   ["tags", "List the Tags of your Space"],
+  ["search", "Search Transactions and Accounts"],
+  ["activities", "Undo changes in your Space"],
 ]);
 
 const textFlag = (description: string, flag?: string): FlagSpec => ({
@@ -327,6 +329,23 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       flags: flagsOf({
         ids: anyOf("Transaction id", "id"),
       }),
+    },
+  ],
+  [
+    "search.global",
+    {
+      description: "Search Transactions and Accounts",
+      flags: flagsOf({
+        query: textFlag("Text to find"),
+        limit: wholeNumber("Hits per kind, from 1 to 20, default 5"),
+      }),
+    },
+  ],
+  [
+    "activities.undo",
+    {
+      description: "Undo a change after confirmation",
+      flags: flagsOf({ id: textFlag("Activity id") }),
     },
   ],
   [

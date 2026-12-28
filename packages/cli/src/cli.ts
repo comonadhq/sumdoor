@@ -176,6 +176,7 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
   }
   const isBare = Object.keys(body).length === 0;
   if (isBare && door.method === "DELETE") return { path };
+  if (isBare && door.operationId === "activities.undo") return { path, body };
   if (isBare) {
     throw new CliError(
       EXIT_CODES.USAGE,
