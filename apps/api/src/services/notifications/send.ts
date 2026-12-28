@@ -8,6 +8,7 @@ import { requireDefinition } from "@sumdoor/notifications/registry";
 import { and, asc, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { doorError } from "../../api/errors";
 import { captureUnhandledException } from "../../instrument";
 import type { Transaction } from "../../trpc/context";
 import type { WithServiceTransaction } from "../../trpc/init";
@@ -230,5 +231,6 @@ export async function send(
   const { attempt, mail } = work;
   const outcome = settleAttempt({ attempt, outcome: await transmit(env, mail) });
   await transaction((db) => finish(db, deliveryId, attempt, outcome));
-  if (outcome.status === "pending") throw new Error("Retry email delivery");
+  if (outcome.status === "pending")
+    throw doorError({ code: "SERVICE_UNAVAILABLE", reason: outcome.reason });
 }

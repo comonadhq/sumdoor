@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 
+import * as Sentry from "@sentry/bun";
 import { createDatabase, type Database } from "@sumdoor/db";
 import { enGB } from "@sumdoor/i18n";
 import { NOTIFICATION_DEFINITIONS, requireDefinition } from "@sumdoor/notifications/registry";
@@ -200,6 +201,36 @@ test("[control:B16B-CLAIM] routed and inline both commit before transport, then 
   }
 });
 
+test("a retryable email failure returns 503 without an unhandled error", async () => {
+  const id = await enqueue();
+  const request = routed();
+  const transmit = spyOn(transport, "transmit").mockResolvedValue({
+    status: "pending",
+    reason: "provider_5xx",
+  });
+  const capture = spyOn(Sentry, "captureException").mockImplementation(() => "event-id");
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await request(id);
+    expect({
+      status: response.status,
+      body: await response.json(),
+      unhandled: log.mock.calls.filter(([line]) => String(line).includes("unhandled_error")).length,
+      reports: capture.mock.calls.length,
+    }).toMatchObject({
+      status: 503,
+      body: { error: { json: { data: { code: "SERVICE_UNAVAILABLE", reason: "provider_5xx" } } } },
+      unhandled: 0,
+      reports: 0,
+    });
+    expect(await state(id)).toMatchObject({ status: "pending", attempts: 1, finished: false });
+  } finally {
+    log.mockRestore();
+    capture.mockRestore();
+    transmit.mockRestore();
+  }
+});
+
 test("[control:B16B-RETRY] a concurrent 409 releases a frozen group and a conflicting 409 stops it", async () => {
   const id = await enqueue();
   await asServiceRole(
@@ -217,7 +248,7 @@ test("[control:B16B-RETRY] a concurrent 409 releases a frozen group and a confli
     )
     .mockResolvedValueOnce(Response.json({ name: "invalid_idempotent_request" }, { status: 409 }));
   try {
-    await expect(attempt(id)).rejects.toThrow("Retry");
+    await expect(attempt(id)).rejects.toThrow("Service unavailable");
     const first = await state(id);
     expect(first).toMatchObject({
       status: "pending",
@@ -272,7 +303,8 @@ test("[control:B16B-STALE] no send at 23 hours or after five retries", async () 
       attempts: 0,
       finished: true,
     });
-    for (let n = 0; n < 5; n++) await expect(attempt(exhausted)).rejects.toThrow("Retry");
+    for (let n = 0; n < 5; n++)
+      await expect(attempt(exhausted)).rejects.toThrow("Service unavailable");
     await attempt(exhausted);
     await attempt(exhausted);
     expect(await state(exhausted)).toMatchObject({
