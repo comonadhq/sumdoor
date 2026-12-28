@@ -974,6 +974,93 @@ test("C2 cash reports a Statement gap for a Transfer Flow type in the purchase l
   checkGraph(report);
 });
 
+const march = { from: "2026-03-01", to: "2026-03-31" };
+
+function splitCardCash(fees: number, payments: number[], credits: SankeyRow[] = []) {
+  const rows = [
+    row("purchase", -(4 + fees), {
+      ...card,
+      splits: [
+        { id: "a", amountMinor: -1, categoryId: "bill", flowType: "essential_regular" },
+        { id: "b", amountMinor: -3, categoryId: "food", flowType: "discretionary_irregular" },
+        { id: "c", amountMinor: -fees, categoryId: "fees", flowType: "fees_interest" },
+      ],
+    }),
+    ...credits,
+  ];
+  const transfers: SankeyTransfer[] = [];
+  const statements: NonNullable<SankeyQuery["statements"]>[number][] = [];
+  for (const [index, amount] of payments.entries()) {
+    const effectiveDate = [january.to, february.to, march.to][index];
+    if (!effectiveDate) throw new Error("missing payment date");
+    const paymentId = "payment-" + index;
+    const receipt = "receipt-" + index;
+    rows.push(
+      row(paymentId, -amount, { effectiveDate }),
+      row(receipt, amount, { ...card, effectiveDate }),
+    );
+    transfers.push(pair(paymentId, receipt, "cc_payment"));
+    statements.push({ paymentId, purchaseIds: ["purchase"] });
+  }
+  return (period: typeof january) => {
+    const report = projectSankeyReport(
+      query(rows, { basis: "cash", period, transfers, statements }),
+    );
+    expect(report.coverage.status).toBe("complete");
+    checkGraph(report);
+    if (!report.summary) throw new Error("missing cash summary");
+    return report.summary;
+  };
+}
+
+test.each([
+  [3, 3, 3],
+  [5, 4, 4],
+])("P2 cash payments cannot reverse a Split of 1/3/%i", (fees, first, last) => {
+  const cash = splitCardCash(fees, [first, 1, last]);
+  const months = [cash(january), cash(february), cash(march)];
+  expect(months.map((summary) => [summary.spendMinor, summary.refundsMinor])).toEqual([
+    [first, 0],
+    [1, 0],
+    [last, 0],
+  ]);
+  const total = (band: "essential_regular" | "discretionary_irregular" | "fees_interest") =>
+    months.reduce((sum, summary) => sum + summary.bands[band], 0);
+  expect([
+    total("essential_regular"),
+    total("discretionary_irregular"),
+    total("fees_interest"),
+  ]).toEqual([1, 3, fees]);
+});
+
+test("P2 an unpaid card credit reduces the Splits available to a later payment", () => {
+  const cash = splitCardCash(
+    3,
+    [3, 3],
+    [row("credit", 1, { ...cardRefund, effectiveDate: february.from })],
+  );
+  expect(cash(february)).toMatchObject({
+    spendMinor: 3,
+    refundsMinor: 0,
+    bands: { essential_regular: 0, discretionary_irregular: 1, fees_interest: 2 },
+  });
+});
+
+test("P2 a card credit cancels unpaid Splits before it reverses cash spend", () => {
+  const cash = splitCardCash(
+    3,
+    [4],
+    [row("refund", 4, { ...cardRefund, effectiveDate: february.from })],
+  );
+  expect(cash(january)).toMatchObject({ spendMinor: 4, refundsMinor: 0 });
+  expect(cash(february)).toMatchObject({ spendMinor: 0, refundsMinor: 1, keptInAccountsMinor: 1 });
+  expect(cash({ from: january.from, to: february.to })).toMatchObject({
+    spendMinor: 3,
+    refundsMinor: 0,
+    bands: { essential_regular: 0, discretionary_irregular: 1, fees_interest: 2 },
+  });
+});
+
 test.each([2, 10])("I3 cash preserves the purchase Splits across %i partial payments", (count) => {
   const rows = [
     row("purchase", -100, {

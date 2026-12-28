@@ -1,6 +1,6 @@
 import { allocate, roundHalfEven } from "./money";
 import { assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
-import type { SankeyQuery, SankeyRow, SankeyTransfer } from "./sankey-contract";
+import type { SankeyQuery, SankeyRow, SankeySplit, SankeyTransfer } from "./sankey-contract";
 
 export interface Pair {
   transfer: SankeyTransfer;
@@ -94,6 +94,104 @@ function statementPurchases(
   return purchases;
 }
 
+interface SplitAmount {
+  part: SankeySplit;
+  value: number;
+}
+
+export function splitAmounts(row: SankeyRow, value: number): SplitAmount[] | null {
+  if (!row.splits?.length || !row.amountMinor) return null;
+  const parts = [...row.splits].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (
+    parts.some((part) => Math.sign(part.amountMinor) !== Math.sign(row.amountMinor)) ||
+    parts.reduce((sum, part) => sum + BigInt(part.amountMinor), 0n) !== BigInt(row.amountMinor)
+  )
+    return null;
+  const amounts = allocate(
+    value,
+    parts.map((part) => Math.abs(part.amountMinor)),
+  );
+  return parts.map((part, index) => ({ part, value: amounts[index] ?? 0 }));
+}
+
+interface SplitBalance {
+  part: SankeySplit;
+  unpaid: number;
+  paid: number;
+}
+
+function paySplits(splits: SplitBalance[], amount: number, paidToDate: number | null) {
+  const cumulative = splits.length === 2 && paidToDate !== null;
+  const amounts = cumulative
+    ? allocate(
+        paidToDate,
+        splits.map((split) => split.unpaid + split.paid),
+      )
+    : allocate(
+        amount,
+        splits.map((split) => split.unpaid),
+      );
+  return splits.map((split, i) => {
+    const step = (amounts[i] ?? 0) - (cumulative ? split.paid : 0);
+    split.unpaid -= step;
+    split.paid += step;
+    return { part: split.part, value: -step };
+  });
+}
+
+function creditSplits(splits: SplitBalance[], absorbed: number, refund: number) {
+  if (absorbed > 0) {
+    const drop = allocate(
+      absorbed,
+      splits.map((split) => split.unpaid),
+    );
+    for (const [i, split] of splits.entries()) split.unpaid -= drop[i] ?? 0;
+  }
+  if (!refund) return [];
+  const reversed = allocate(
+    refund,
+    splits.map((split) => split.paid),
+  );
+  return splits.map((split, i) => {
+    const value = reversed[i] ?? 0;
+    split.paid -= value;
+    return { part: split.part, value };
+  });
+}
+
+function cardBalance(row: SankeyRow, baseCurrency: string) {
+  const total = -row.amountMinor;
+  let principal = total;
+  let paid = 0;
+  const base = row.snapshot.baseCurrency === baseCurrency ? -row.snapshot.baseAmountMinor : null;
+  const targets = base === null ? null : splitAmounts(row, base);
+  const splits = targets?.map(({ part, value }) => ({ part, unpaid: value, paid: 0 }));
+
+  function settle(amount: number) {
+    const previousPaid = paid;
+    const previousPrincipal = principal;
+    if (amount > 0) paid += amount;
+    else {
+      principal = Math.max(0, principal + amount);
+      paid = Math.min(paid, principal);
+    }
+    if (base === null) return previousPaid === paid ? undefined : null;
+    const prorate = (n: number) => safe(roundHalfEven(BigInt(n) * BigInt(base), BigInt(total)));
+    const nextBase = prorate(paid);
+    const value = prorate(previousPaid) - nextBase;
+    let parts: SplitAmount[] | null = splits ? [] : null;
+    if (splits && amount < 0) {
+      const credit = prorate(previousPrincipal) - prorate(principal);
+      parts = creditSplits(splits, credit - value, value);
+    } else if (splits && value < 0) {
+      parts = paySplits(splits, -value, principal === total ? nextBase : null);
+    }
+    if (previousPaid === paid) return undefined;
+    return { value, parts };
+  }
+  return { unpaid: () => principal - paid, settle };
+}
+
 export function cashShares(
   query: SankeyQuery,
   rows: Map<string, SankeyRow>,
@@ -140,27 +238,21 @@ export function cashShares(
   const shares: {
     row: SankeyRow;
     paymentId: string;
-    settled: { prevBase: number; nextBase: number } | null;
+    settled: { value: number; parts: SplitAmount[] | null } | null;
   }[] = [];
-  const paid = new Map<string, number>();
-  const credited = new Map<string, number>();
-  function unpaid(row: SankeyRow) {
-    return -row.amountMinor - (paid.get(row.id) ?? 0) - (credited.get(row.id) ?? 0);
+  const balances = new Map<string, ReturnType<typeof cardBalance>>();
+  function balanceFor(row: SankeyRow) {
+    let balance = balances.get(row.id);
+    if (!balance) {
+      balance = cardBalance(row, query.baseCurrency.code);
+      balances.set(row.id, balance);
+    }
+    return balance;
   }
   function settle(row: SankeyRow, amount: number, paymentId: string, date: string) {
-    const previous = paid.get(row.id) ?? 0;
-    const next = safe(BigInt(previous) + BigInt(amount));
-    if (next < 0 || next > -row.amountMinor) throw new RangeError("invalid purchase settlement");
-    paid.set(row.id, next);
-    if (date < query.period.from || date > query.period.to) return;
-    const snapshot = row.snapshot;
-    let settled = null;
-    if (snapshot.baseCurrency === query.baseCurrency.code) {
-      const base = BigInt(snapshot.baseAmountMinor);
-      const prorate = (n: number) => roundHalfEven(BigInt(n) * base, -BigInt(row.amountMinor));
-      settled = { prevBase: safe(prorate(previous)), nextBase: safe(prorate(next)) };
-    }
-    shares.push({ row, paymentId, settled });
+    const settled = balanceFor(row).settle(amount);
+    if (date >= query.period.from && settled !== undefined)
+      shares.push({ row, paymentId, settled });
   }
   for (const event of events) {
     if (event.date > query.period.to) break;
@@ -180,12 +272,7 @@ export function cashShares(
         purchase.currency !== credit.currency
       )
         throw new RangeError("invalid credited purchase");
-      const returned = Math.max(0, credit.amountMinor - unpaid(purchase));
-      if (returned) settle(purchase, -returned, credit.id, event.date);
-      credited.set(
-        purchase.id,
-        safe(BigInt(credited.get(purchase.id) ?? 0) + BigInt(credit.amountMinor)),
-      );
+      settle(purchase, -credit.amountMinor, credit.id, event.date);
       continue;
     }
     const { pair } = event;
@@ -196,7 +283,7 @@ export function cashShares(
       if (current) gaps.add(out.id);
       continue;
     }
-    const weights = purchases.map(unpaid);
+    const weights = purchases.map((row) => balanceFor(row).unpaid());
     const balance = weights.reduce((sum, n) => sum + BigInt(n), 0n);
     const payment = out.currency === incoming.currency ? -out.amountMinor : incoming.amountMinor;
     if (balance < BigInt(payment) && current) gaps.add(out.id);

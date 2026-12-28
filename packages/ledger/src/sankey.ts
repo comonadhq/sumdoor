@@ -1,6 +1,5 @@
 import { calendarDay, isVisibleRow } from "./candidates";
 import { snapshotAtPurchaseRate } from "./fx";
-import { allocate } from "./money";
 import { assertExponent, assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
 import {
   cashShares,
@@ -9,6 +8,7 @@ import {
   isCardSpend,
   isRefund,
   pairedRows,
+  splitAmounts,
 } from "./sankey-basis";
 import {
   type Gap,
@@ -162,27 +162,6 @@ function allocationClass(row: SankeyRow, amount: number, ids: string[]): Allocat
   };
 }
 
-function breakdown(row: SankeyRow, prevBase: number, nextBase: number, unavailable: Set<string>) {
-  if (row.splits?.length) {
-    const parts = [...row.splits].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    if (
-      row.amountMinor !== 0 &&
-      parts.every((p) => Math.sign(p.amountMinor) === Math.sign(row.amountMinor)) &&
-      parts.reduce((sum, p) => sum + BigInt(p.amountMinor), 0n) === BigInt(row.amountMinor)
-    ) {
-      const weights = parts.map((part) => Math.abs(part.amountMinor));
-      const previous = allocate(prevBase, weights);
-      const next = allocate(nextBase, weights);
-      return parts.map((part, index) => ({
-        part,
-        value: (next[index] ?? 0) - (previous[index] ?? 0),
-      }));
-    }
-    unavailable.add(row.id);
-  }
-  return [{ part: row, value: nextBase - prevBase }];
-}
-
 function allocation(
   row: SankeyRow,
   part: SankeySplit,
@@ -230,13 +209,14 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
   }
   function add(
     row: SankeyRow,
-    nextBase: number,
+    value: number,
     ids: string[],
     refund = false,
     fee = false,
-    prevBase = 0,
+    parts = splitAmounts(row, value),
   ) {
-    for (const share of breakdown(row, prevBase, nextBase, unavailable)) {
+    if (!parts && row.splits?.length) unavailable.add(row.id);
+    for (const share of parts ?? [{ part: row, value }]) {
       const item = allocation(row, share.part, share.value, ids, refund, fee);
       if (item) allocations.push(item);
     }
@@ -324,8 +304,8 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
       if (!settled) missing(row);
       else {
         counted.add(row.id);
-        const { prevBase, nextBase } = settled;
-        add(row, nextBase, [row.id, paymentId], nextBase > prevBase, fees.has(row.id), prevBase);
+        const { value, parts } = settled;
+        add(row, value, [row.id, paymentId], value > 0, fees.has(row.id), parts);
       }
     }
   }
