@@ -7,9 +7,17 @@ import type { Read } from "@sumdoor/permissions/read";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { type DatabaseRefusal, databaseRefusalOf, type DoorError } from "../../api/errors";
+import type { DoorError } from "../../api/errors";
+import { type DatabaseRefusal, databaseRefusalOf } from "../../api/sqlstate";
 import { homeCountry } from "../access/read-contracts";
-import type { DomainEvent, JsonObject } from "../notifications/events";
+import { referencesCategory } from "../ledger/read-contracts";
+import {
+  CREATION_DIGEST,
+  creationDigest,
+  type DomainEvent,
+  type JsonObject,
+} from "../notifications/events";
+import { hasRowActivity } from "../notifications/read-contracts";
 import { CATEGORY_COLUMNS, categoryName, type CategoryRow, shownColour } from "./category-row";
 
 const VISIBLE_CHARACTER = /[^\s\p{Cc}\p{Cf}\p{Cs}]/u;
@@ -82,19 +90,56 @@ const STORED_VALUES = z.strictObject({
   flowTypeDefault: FLOW_TYPE_DEFAULT.nullable(),
 });
 
-const UNDO_OF_CREATE = z.object({ op: z.literal("category.delete"), categoryId: z.guid() });
+const UNDO_OF_CREATE = z.strictObject({
+  op: z.literal("category.delete"),
+  categoryId: z.guid(),
+  afterDigest: CREATION_DIGEST.optional(),
+});
 
-const UNDO_OF_UPDATE = z.object({
+const UNDO_OF_UPDATE = z.strictObject({
   op: z.literal("category.update"),
   categoryId: z.guid(),
   before: STORED_VALUES.partial(),
   after: STORED_VALUES.partial(),
 });
 
-const UNDO_OF_DELETE = z.object({
+const UNDO_OF_DELETE = z.strictObject({
   op: z.literal("category.restore"),
   category: STORED_VALUES.extend({ id: z.guid(), slug: z.string() }),
 });
+
+const CATEGORY_PAYLOAD = z.object({ categoryId: z.guid() });
+
+export const CATEGORY_CREATED_UNDO = z
+  .object({
+    undo: UNDO_OF_CREATE,
+    payload: CATEGORY_PAYLOAD.extend({ parentId: z.guid().nullable() }),
+  })
+  .refine(({ undo, payload }) => undo.categoryId === payload.categoryId);
+
+export const CATEGORY_UPDATED_UNDO = z
+  .object({
+    undo: UNDO_OF_UPDATE,
+    payload: CATEGORY_PAYLOAD.extend({ fields: z.array(CHANGE_FIELD).min(1) }),
+  })
+  .refine(
+    ({ undo, payload }) =>
+      undo.categoryId === payload.categoryId &&
+      CHANGE_FIELD.options.every((field) =>
+        payload.fields.includes(field)
+          ? undo.before[field] !== undefined &&
+            undo.after[field] !== undefined &&
+            undo.before[field] !== undo.after[field]
+          : undo.before[field] === undefined && undo.after[field] === undefined,
+      ),
+  );
+
+export const CATEGORY_DELETED_UNDO = z
+  .object({
+    undo: UNDO_OF_DELETE,
+    payload: CATEGORY_PAYLOAD,
+  })
+  .refine(({ undo, payload }) => undo.category.id === payload.categoryId);
 
 type Refused = { readonly ok: false; readonly refusal: DoorError };
 
@@ -284,7 +329,7 @@ async function insertCategory(
         event: "category.created",
         keyParts: [id],
         payload: { categoryId: id, parentId: row.parentId },
-        undo: { op: "category.delete", categoryId: id },
+        undo: { op: "category.delete", categoryId: id, afterDigest: creationDigest(row) },
       },
     ],
   };
@@ -390,38 +435,115 @@ const STALE_FOR_UNDO: ReadonlySet<DoorError["code"]> = new Set(["FORBIDDEN", "BA
 
 function asUndo<Written extends { readonly ok: true; readonly events: readonly DomainEvent[] }>(
   written: Written | Refused,
-): Written | Refused {
+) {
   if (!written.ok) {
     return STALE_FOR_UNDO.has(written.refusal.code) ? refused(UNDO_STALE) : written;
   }
   return { ...written, events: written.events.map((event) => ({ ...event, undo: null })) };
 }
 
-export async function undoCategoryCreated(
-  db: Db,
-  spaceId: string,
-  undo: unknown,
-): Promise<CategoryDeleted> {
+export async function undoCategoryCreated(db: Db, spaceId: string, undo: unknown) {
   const { categoryId } = UNDO_OF_CREATE.parse(undo);
   return asUndo(await deleteCategory(db, spaceId, categoryId));
 }
 
-export async function undoCategoryUpdated(
-  db: Db,
-  spaceId: string,
-  undo: unknown,
-): Promise<CategoryWritten> {
+export async function undoCategoryUpdated(db: Db, spaceId: string, undo: unknown) {
   const { categoryId, before, after } = UNDO_OF_UPDATE.parse(undo);
   const stored = await lockCategory(db, spaceId, categoryId);
   if (stored === null || differing(stored, after).length > 0) return refused(UNDO_STALE);
   return asUndo(await updateCategory(db, spaceId, categoryId, before));
 }
 
-export async function undoCategoryDeleted(
-  db: Db,
-  spaceId: string,
-  undo: unknown,
-): Promise<CategoryWritten> {
+export async function undoCategoryDeleted(db: Db, spaceId: string, undo: unknown) {
   const { id, ...values } = UNDO_OF_DELETE.parse(undo).category;
   return asUndo(await insertCategory(db, spaceId, id, values));
+}
+
+const ready = { ok: true, prepared: null } as const;
+const stale = refused(UNDO_STALE);
+
+export async function checkCategoryCreated(
+  db: Db,
+  spaceId: string,
+  { undo, payload }: z.output<typeof CATEGORY_CREATED_UNDO>,
+) {
+  const { categoryId, afterDigest } = undo;
+  const stored = await lockCategory(db, spaceId, categoryId);
+  if (!stored || stored.parentId !== payload.parentId) return stale;
+  if (
+    afterDigest === undefined
+      ? await hasRowActivity(db, spaceId, categoryId, ["category_updated", "category_deleted"])
+      : creationDigest(stored) !== afterDigest
+  )
+    return stale;
+  const [child] = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(eq(categories.spaceId, spaceId), eq(categories.parentId, categoryId)))
+    .limit(1);
+  if (child || (await referencesCategory(db, spaceId, categoryId))) return stale;
+  return ready;
+}
+
+async function canRestore(
+  db: Db,
+  spaceId: string,
+  id: string,
+  name: string,
+  parentId: string | null,
+) {
+  if (parentId !== null) {
+    const [lineage] = await db.execute(sql`with recursive ancestors as (
+      select id, parent_id from public.categories where id = ${parentId} and (space_id = ${spaceId} or space_id is null)
+      union
+      select c.id, c.parent_id from public.categories c join ancestors a on c.id = a.parent_id
+    ) select count(*) > 0 and not bool_or(id = ${id}) as valid from ancestors`);
+    if (lineage?.valid !== true) return false;
+  }
+  const [taken] = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(
+      and(
+        eq(categories.spaceId, spaceId),
+        sql`${categories.id} <> ${id}`,
+        sql`${categories.parentId} is not distinct from ${parentId}`,
+        sql`lower(btrim(${categories.name})) = lower(btrim(${name}))`,
+      ),
+    )
+    .limit(1);
+  return !taken;
+}
+
+export async function checkCategoryUpdated(
+  db: Db,
+  spaceId: string,
+  { undo }: z.output<typeof CATEGORY_UPDATED_UNDO>,
+) {
+  const { categoryId, before, after } = undo;
+  const row = await lockCategory(db, spaceId, categoryId);
+  if (!row || differing(row, after).length > 0) return stale;
+  const parentId = before.parentId === undefined ? row.parentId : before.parentId;
+  return (await canRestore(db, spaceId, categoryId, before.name ?? row.name, parentId))
+    ? ready
+    : stale;
+}
+
+export async function checkCategoryDeleted(
+  db: Db,
+  spaceId: string,
+  { undo }: z.output<typeof CATEGORY_DELETED_UNDO>,
+) {
+  const { id, name, parentId } = undo.category;
+  await lockCategoryTree(db, spaceId);
+  const [existing] = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(eq(categories.id, id));
+  if (existing || !(await canRestore(db, spaceId, id, name, parentId))) return stale;
+  return ready;
+}
+
+export function categoryInverse<T extends { ok: true }>(written: T | Refused) {
+  return written.ok ? written : stale;
 }

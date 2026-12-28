@@ -39,6 +39,15 @@ export async function getValuation(
   return row ?? null;
 }
 
+export async function lockValuation(db: Db, spaceId: string, accountId: string, date: string) {
+  const [row] = await db
+    .select()
+    .from(valuations)
+    .where(ofDay(spaceId, accountId, date))
+    .for("update");
+  return row ?? null;
+}
+
 /** Reads the Valuation of one Account with the latest date. */
 export async function getLatestValuation(
   db: Db,

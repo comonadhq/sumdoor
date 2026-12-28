@@ -116,7 +116,11 @@ describe("every mutation leaves one audit-band Activity after commit (I13)", () 
         ...audit,
         type: "category_created",
         payload: { categoryId: id, parentId: parent.id },
-        undo: { op: "category.delete", categoryId: id },
+        undo: {
+          op: "category.delete",
+          categoryId: id,
+          afterDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
+        },
       },
     ]);
 
