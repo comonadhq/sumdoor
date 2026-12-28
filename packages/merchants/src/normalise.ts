@@ -35,13 +35,24 @@ function tidy(text: string): string {
   for (let pass = 0; pass < MAX_TIDY_PASSES; pass++) {
     const market = MARKETPLACE.exec(name)?.[0];
     if (market && name.replace(REFERENCE, "") === market) return "Amazon";
-    if (/^uber ?\* ?trip(?: help\.uber\.com)?$/i.test(name)) return name.slice(0, 4);
     const withoutProcessor = market
       ? name.slice(market.length).replace(/^[ *]+/, "")
       : name.replace(PROCESSOR, "");
     if (!withoutProcessor || withoutProcessor === name) break;
+    if (/^uber ?\*/i.test(name)) {
+      const service = stripDetails(withoutProcessor)
+        .replace(/ help\.uber\.com$/i, "")
+        .toLowerCase();
+      if (service === "trip") return "Uber";
+      if (service === "eats") return "Uber Eats";
+    }
     name = withoutProcessor;
   }
+  return stripDetails(name);
+}
+
+function stripDetails(text: string): string {
+  let name = text;
   for (let pass = 0; pass < MAX_TIDY_PASSES; pass++) {
     const base = name.replace(REFERENCE, "");
     const withoutPlace = base.replace(PLACE, "");

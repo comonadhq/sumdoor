@@ -72,3 +72,19 @@ test("[control:B18-TEXT] preserve format characters only in raw evidence", () =>
     });
   }
 });
+
+for (const [raw, expected] of [
+  ["UBER *TRIP HELP.UBER.COM LONDON GB", "Uber"],
+  ["UBER *TRIP LONDON GB", "Uber"],
+  ["UBER *TRIP 123456", "Uber"],
+  ["UBER *TRIP REF: 1A2B3C4D", "Uber"],
+  ["UBER *EATS", "Uber Eats"],
+  ["UBER *EATS LONDON GB", "Uber Eats"],
+  ["UBER *EATS #1234", "Uber Eats"],
+  ["UBER *TRIP CAFE", "TRIP CAFE"],
+  ["UBER *EATSIDE", "EATSIDE"],
+] as const) {
+  test(`[control:B18-UBER] distinguish a service from a seller in ${raw}`, () => {
+    expect(normaliseDescriptor(raw).tidyDescriptor).toBe(expected);
+  });
+}
