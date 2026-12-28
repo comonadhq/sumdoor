@@ -192,6 +192,35 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
     }
   });
 
+  test.each([
+    [
+      "equal amounts and an unrelated USD fee",
+      10000,
+      { ...fee, currency: "USD", accountId: "usd" },
+    ],
+    ["equal amounts and a GBP fee", 10000, fee],
+    ["a floor match and an unrelated GBP fee", 9999, { ...fee, accountId: "other" }],
+    ["a floor match and an incorrect fee amount", 9999, fee],
+    ["a fee in a different currency", 9950, { ...fee, currency: "USD" }],
+    ["a fee on a third Account", 9950, { ...fee, accountId: "other" }],
+    ["a blank Provider reference", 9950, { ...fee, providerTxnId: "   " }],
+  ] as const)("refuses %s", (_, amountMinor, charge) => {
+    expect(verdict({ a: debit, b: { ...credit, amountMinor }, fees: [charge] })).toMatchObject({
+      status: "refused",
+      reason: "invalid_fee",
+    });
+  });
+
+  test("fees from either Account can explain the difference together", () => {
+    const second = { ...fee, accountId: credit.accountId, id: "second", providerTxnId: "other" };
+    expect(
+      verdict({ a: debit, b: { ...credit, amountMinor: 9900 }, fees: [second, fee] }),
+    ).toMatchObject({
+      feeTxnIds: ["fee", "second"],
+      evidence: { amount: "linked_fees" },
+    });
+  });
+
   test("the linked SEPA and SWIFT debits explain the entire difference", () => {
     for (const [currency, charge] of [
       ["EUR", 50],

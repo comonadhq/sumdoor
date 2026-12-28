@@ -136,7 +136,11 @@ function validFees({ a, b, fees = [] }: TransferPair): boolean {
     if (
       !fee ||
       (fee.method !== "fee" && fee.mode !== "fee") ||
-      !fee.providerTxnId ||
+      typeof fee.providerTxnId !== "string" ||
+      fee.providerTxnId.trim().length === 0 ||
+      (a.currency === b.currency &&
+        (fee.currency !== a.currency ||
+          (fee.accountId !== a.accountId && fee.accountId !== b.accountId))) ||
       fee.spaceId !== a.spaceId ||
       ids.has(fee.id) ||
       !isCandidate(fee) ||
@@ -232,7 +236,11 @@ function amountMatch(
   outflow: TransferLeg,
   inflow: TransferLeg,
   { fx, fees = [] }: TransferPair,
-): { signal: AmountSignal; fxSpreadMinor: number | null } | "missing_rate" | "amount" {
+):
+  | { signal: AmountSignal; fxSpreadMinor: number | null }
+  | "missing_rate"
+  | "amount"
+  | "invalid_fee" {
   if (outflow.currency !== inflow.currency) {
     if (!fx) return "missing_rate";
     const legs = convertedLegs(outflow, inflow, fx);
@@ -247,15 +255,16 @@ function amountMatch(
   }
   if (outflow.amountMinor === null || inflow.amountMinor === null) return "amount";
   const delta = -BigInt(outflow.amountMinor) - BigInt(inflow.amountMinor);
-  if (delta === 0n) return { signal: "equal", fxSpreadMinor: null };
-  if (fees.length && fees.every((fee) => fee.currency === outflow.currency)) {
+  if (fees.length) {
     let charges = 0n;
     for (const fee of fees) {
-      if (fee.amountMinor === null) return "amount";
+      if (fee.amountMinor === null) return "invalid_fee";
       charges -= BigInt(fee.amountMinor);
     }
-    if (charges === delta) return { signal: "linked_fees", fxSpreadMinor: null };
+    if (charges !== delta) return "invalid_fee";
+    return { signal: "linked_fees", fxSpreadMinor: null };
   }
+  if (delta === 0n) return { signal: "equal", fxSpreadMinor: null };
   const floor = transferFloorMinor({ code: outflow.currency, exponent: outflow.exponent });
   return delta >= -floor && delta <= floor
     ? { signal: "within_floor", fxSpreadMinor: null }
