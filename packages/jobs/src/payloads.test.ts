@@ -35,6 +35,15 @@ describe("[control:B04-JOBS-PAYLOADS] packages/jobs payload schema gate (ADR 000
     }
   });
 
+  test("notifications.deliver accepts only a delivery ID", () => {
+    const schema = TASK_PAYLOADS["notifications.deliver"];
+    const deliveryId = crypto.randomUUID();
+    expect(schema.parse({ deliveryId })).toEqual({ deliveryId });
+    expect(schema.safeParse({ deliveryId: "bad" }).success).toBe(false);
+    expect(schema.safeParse({ deliveryId, email: "test" }).success).toBe(false);
+    expect(ROUTED_TASKS.has("notifications.deliver")).toBe(true);
+  });
+
   test("ledger.export accepts only an export id", () => {
     const schema = TASK_PAYLOADS["ledger.export"];
     const exportId = crypto.randomUUID();

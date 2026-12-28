@@ -11,6 +11,7 @@
   "dependencies": {
     "@react-email/render": "2.1.0",
     "@sumdoor/i18n": "workspace:*",
+    "@sumdoor/notifications": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
@@ -19,5 +20,8 @@
     "@types/bun": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:"
+  },
+  "exports": {
+    ".": "./src/NoticeEmail.tsx"
   }
 }

@@ -95,7 +95,7 @@ import {
   type ImportPresetDateFormat,
   type ImportPresetDecimalSeparator,
   type ImportPresetTarget,
-  type LANE_B_ACTIVITY_TYPES,
+  LANE_B_ACTIVITY_TYPES,
   type LANE_C_ACTIVITY_TYPES,
   type MERCHANT_ALIAS_KINDS,
   type MERCHANT_ALIAS_PROVIDERS,
@@ -268,6 +268,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await sql?.end({ timeout: 5 });
+});
+
+test("lane B registers the email settings audit type once", () => {
+  expect(
+    LANE_B_ACTIVITY_TYPES.filter((type) => type === "notification_settings_changed"),
+  ).toHaveLength(1);
 });
 
 describe("[control:B10-VOCABULARIES] vocabularies.ts and the CHECKs agree", () => {
@@ -635,6 +641,7 @@ type ActivityTypesByLane = [
         "import_completed",
         "import_undone",
         "import_restored",
+        "notification_settings_changed",
       ]
     >
   >,

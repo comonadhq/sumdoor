@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import { parseDownArgs } from "./down";
 import {
+  emailLinkSecrets,
   encryptionKeys,
   maskedEnv,
   RENDERED,
@@ -322,6 +323,10 @@ const LANE_ENV = [
   "SUMDOOR_DASHBOARD_PORT=3591",
   "SUMDOOR_DOCS_PORT=3593",
   "NEXT_PUBLIC_API_URL=http://localhost:3592",
+  "SMTP_URL=smtp://127.0.0.1:29925",
+  "SUMDOOR_APP_URL=http://localhost:3591",
+  "SUMDOOR_API_URL=http://localhost:3592",
+  "SUMDOOR_EMAIL_LINK_SECRET=<64 hex>",
   "SUMDOOR_ENCRYPTION_KEY=<64 hex>",
   "",
 ].join("\n");
@@ -415,7 +420,7 @@ describe("bun run stack:new", () => {
     expect(maskedEnv(join(repo.root, ".env"))).toBe(LANE_ENV);
   });
 
-  test("[control:LANE-RERENDER] --force renders a lane again with a new encryption key and keeps one link of each", () => {
+  test("[control:LANE-RERENDER] --force renders a lane again with new encryption and email link keys and keeps one link of each", () => {
     expect(stackNew([...STACK_ARGS, "--no-start"])).toEqual(RENDERED);
     expect(stackNew([...STACK_ARGS, "--no-start", "--force"])).toEqual(RENDERED);
     expect(readdirSync(join(repo.root, "apps/api")).sort()).toEqual([".env", "package.json"]);
@@ -430,6 +435,7 @@ describe("bun run stack:new", () => {
     const files = [".env", backups[0] ?? ""].map((name) => join(repo.root, name));
     expect(files.map(maskedEnv)).toEqual([LANE_ENV, LANE_ENV]);
     expect(new Set(files.flatMap(encryptionKeys)).size).toBe(2);
+    expect(new Set(files.flatMap(emailLinkSecrets)).size).toBe(2);
   });
 
   test("refuses each .env file bun or Next loads over .env, and --force moves each aside", () => {

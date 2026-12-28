@@ -169,10 +169,28 @@ describe("renderEnv", () => {
         "SUMDOOR_DASHBOARD_PORT=3511",
         "SUMDOOR_DOCS_PORT=3513",
         "NEXT_PUBLIC_API_URL=http://localhost:3512",
+        "SMTP_URL=smtp://127.0.0.1:56725",
+        "SUMDOOR_APP_URL=http://localhost:3511",
+        "SUMDOOR_API_URL=http://localhost:3512",
+        `SUMDOOR_EMAIL_LINK_SECRET=${KEY}`,
         `SUMDOOR_ENCRYPTION_KEY=${KEY}`,
         "",
       ].join("\n"),
     });
+  });
+
+  test("uses the chosen SMTP port and fresh, independent link keys", () => {
+    const render = () => {
+      const env = renderEnv("", "ops", { ...LANE_PORTS.ops, supabase: 57220 });
+      if (!env.ok) throw new Error(env.problems.join("\n"));
+      return parseEnv(env.text);
+    };
+    const env = render();
+    expect(env.get("SMTP_URL")).toBe("smtp://127.0.0.1:57225");
+    const secret = env.get("SUMDOOR_EMAIL_LINK_SECRET");
+    expect(secret).toMatch(/^[a-f0-9]{64}$/);
+    expect(secret).not.toBe(env.get("SUMDOOR_ENCRYPTION_KEY"));
+    expect(secret).not.toBe(render().get("SUMDOOR_EMAIL_LINK_SECRET"));
   });
 
   test("refuses an example value that names a reserved port or the shared stack's alias", () => {
@@ -192,12 +210,9 @@ describe("renderEnv", () => {
     expect(renderEnv(example, "b", LANE_PORTS.b)).toEqual({
       ok: false,
       problems: [
-        "SMTP_URL in .env.example names port 54825, in the shared default stack's 54820–54829; stack:new does not render it for a lane",
-        "SUMDOOR_API_URL in .env.example names port 3502, in the shared default stack's 3500–3503; stack:new does not render it for a lane",
         "PGPORT in .env.example names port 54822, in the shared default stack's 54820–54829; stack:new does not render it for a lane",
         "LANE_A_DB in .env.example names port 56722, in lane a's 56720–56729; stack:new does not render it for a lane",
         "OTHER_PROJECT in .env.example names port 54321, in 54320–54329, a FORBIDDEN_BASES block another local project uses; stack:new does not render it for a lane",
-        "SUMDOOR_APP_URL in .env.example names the shared default stack (https://app.sumdoor.localhost); stack:new does not render it for a lane",
       ],
     });
   });

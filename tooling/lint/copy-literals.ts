@@ -5,7 +5,7 @@ import { Glob } from "bun";
 import { parseSync } from "oxc-parser";
 
 // Source: ADR 0023 D8; B06/S4 copy-literals gate.
-const COPY_SCAN_DIRS = ["apps/dashboard/src", "packages/ui/src"] as const;
+const COPY_SCAN_DIRS = ["apps/dashboard/src", "packages/ui/src", "packages/email/src"] as const;
 const ALLOWLIST_PATHS = [
   /\/design-system\//,
   /\/admin\//,

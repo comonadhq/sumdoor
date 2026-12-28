@@ -1015,6 +1015,7 @@ export type Database = {
           finished_at: string | null
           first_attempt_at: string | null
           id: string
+          link_key_version: number | null
           provider_message_id: string | null
           reason: string | null
           scheduled_for: string
@@ -1033,6 +1034,7 @@ export type Database = {
           finished_at?: string | null
           first_attempt_at?: string | null
           id?: string
+          link_key_version?: number | null
           provider_message_id?: string | null
           reason?: string | null
           scheduled_for?: string
@@ -1051,6 +1053,7 @@ export type Database = {
           finished_at?: string | null
           first_attempt_at?: string | null
           id?: string
+          link_key_version?: number | null
           provider_message_id?: string | null
           reason?: string | null
           scheduled_for?: string

@@ -104,6 +104,9 @@ The tests link to the criteria in `formal/s0-p10-sankey-balancing-proof/spec-dri
 For B16b/S1 (#658), `formal/b16b-s1-notification-core/Outbox.tla` and `formal/b16b-s1-notification-core/Outbox.cfg` check `AtomicNotice`, `CommitOrder`, `SingleLeader`, `SpaceChannel` and `TerminalTime`.
 The tests link to the criteria in `formal/b16b-s1-notification-core/spec-drift.json`.
 
+For B16b/S2 (#659), `formal/b16b-s2-email-channel/Delivery.tla` and `formal/b16b-s2-email-channel/Delivery.cfg` check `CommittedSend`, `SingleClaim`, `FrozenGroup`, `SameRequest`, `BeforeDeadline`, `BoundedRetries` and `TerminalTime`.
+The tests link to the criteria in `formal/b16b-s2-email-channel/spec-drift.json`.
+
 For B14/S1 (#393), `formal/b14-s1-transfer-pairs/TransferPairs.tla` and `formal/b14-s1-transfer-pairs/TransferPairs.cfg` check `TypeOK`, `SameSpace`, `ExactLinks`, `CanonicalLegs` and `SingleFee`.
 The criteria and tests are in `formal/b14-s1-transfer-pairs/spec-drift.json`.
 
@@ -762,6 +765,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal input rows give the same ordered IDs and reasons. The function defines no custom composition, functor or monad.
 > The typed witness in `apps/api/src/services/ledger/__tests__/import-undo.test.ts` checks the partition and rejects an unknown reason.
 
+> **B16b/S2 email delivery (#659), 2026-12-28**
+> In `apps/api/src/services/notifications/send.ts`, `settleAttempt` maps an `AttemptResult` to an `Outcome`.
+> The same attempt number and transport response give the same result. The function defines no custom composition, functor or monad.
+> The typed witness in `apps/api/src/services/notifications/__tests__/delivery-internal.test.ts` checks the retry boundary and acceptance on the last attempt.
+
 > **B14/S1 Transfer pairs (#393), 2026-12-28**
 > In `tooling/boundaries.test.ts`, `databaseTargets` maps schema imports to names and owners. Equal inputs give the same ordered results.
 > The typed witness checks that every schema export has one owner. The lookup defines no custom composition, functor or monad.
@@ -1298,6 +1306,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Restore` represents `restoreImport` and `restoreImportRows`.
 > `formal/b11-s4-import-undo/ImportUndo.tla` and `formal/b11-s4-import-undo/ImportUndo.cfg` check `TypeOK`, `AuthorisedOnly`, `SingleClaim`, `PreserveOtherMarks` and `ExactRestore`.
 > `formal/b11-s4-import-undo/spec-drift.json` links the tests. A restore that checks only the timestamp violates `PreserveOtherMarks`.
+
+> **B16b/S2 email delivery (#659), 2026-12-28**
+> `Claim` starts the first service transaction. `Decline` records a refusal. Only `Commit` reserves an attempt. `Transport` represents `transmit` between transactions.
+> `Finish` represents `settleAttempt` and `finish`. Using the attempt number as the key violates `SameRequest`.
+> See `formal/b16b-s2-email-channel/contract.md` for the criteria.
 
 > **B14/S1 Transfer pairs (#393), 2026-12-28**
 > `Link` and `Unlink` change the pair and both pointers in one commit. `Invalidate` and `RemoveFee` model the changes that `transfer_pair_guard` checks on the Transaction side.

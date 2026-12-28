@@ -68,6 +68,7 @@ describe("copy-literals lint (ADR 0023 D8) [control:copy-literals]", () => {
       for (const [rel, body] of Object.entries({
         "apps/dashboard/src/locales/en-GB.ts": `export default { hello: "Hello" };`,
         "apps/dashboard/src/components/ok.tsx": `export const Ok = () => <div />;`,
+        "packages/email/src/Broken.tsx": `export const Bad = () => <p>Save now</p>;`,
         "packages/ui/src/components/ok.tsx": `export const Ui = () => <span />;`,
         "packages/i18n/messages/en-GB/common/spine.json": `{"ok":"OK"}`,
       })) {
@@ -78,6 +79,7 @@ describe("copy-literals lint (ADR 0023 D8) [control:copy-literals]", () => {
       const scanned = scanCopyLiterals(temp, join(temp, "missing-baseline.txt"));
       expect(scanned.problems).toEqual([
         "apps/dashboard/src/locales/en-GB.ts: copy catalogue must live in packages/i18n",
+        'packages/email/src/Broken.tsx: JSX text literal "Save now"',
       ]);
     } finally {
       rmSync(temp, { recursive: true, force: true });
