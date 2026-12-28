@@ -358,12 +358,13 @@ function scorePair(pair: TransferPair, rejected: ReadonlySet<string>): Refused |
     evidence.ownIdentifier,
     evidence.atm,
   ].filter(Boolean).length;
-  const points = (match.signal === "within_floor" ? 79 : 80) + signals * 10 + Number(evidence.name);
+  const core = (match.signal === "within_floor" ? 79 : 80) + signals * 10;
+  const points = core < 89 ? core + Number(evidence.name) : Math.min(100, core);
   return {
     outflowId: outflow.id,
     inflowId: inflow.id,
     kind,
-    score: Math.min(100, points) / 100,
+    score: points / 100,
     evidence,
     feeTxnIds: (pair.fees ?? []).map((fee) => fee.id).sort(),
     fxRateDate: outflow.effectiveDate,

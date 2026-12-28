@@ -316,6 +316,29 @@ describe("[control:P8-UNIQUE] bidirectional selection", () => {
     }
   });
 
+  test("a name cannot break a tie at the automatic link threshold", () => {
+    const named = { ...b, id: "c", hasTransferAccountName: true };
+    expect(
+      scoreTransferCandidates([
+        { a, b },
+        { a, b: named },
+      ]),
+    ).toMatchObject([
+      { score: 0.9, status: "suggested", reason: "ambiguous" },
+      { score: 0.9, status: "suggested", reason: "ambiguous" },
+    ]);
+  });
+
+  test("a name cannot lift a floor match to the automatic link threshold", () => {
+    expect(
+      verdict({ a, b: { ...b, amountMinor: 9999, hasTransferAccountName: true } }),
+    ).toMatchObject({
+      score: 0.89,
+      status: "suggested",
+      reason: "below_threshold",
+    });
+  });
+
   test("conflicting snapshots of the same pair cannot pick a winner by input order", () => {
     const pairs = [
       { a, b },
