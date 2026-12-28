@@ -29,7 +29,9 @@
     {
       "criterion": "P10-REFUND",
       "controls": [
-        "P10-REFUND"
+        "P10-REFUND",
+        "P10-UNSPLIT",
+        "P10-ROUND"
       ]
     },
     {
@@ -41,7 +43,15 @@
     {
       "criterion": "P10-CASH",
       "controls": [
-        "P10-CASH"
+        "P10-CASH",
+        "P10-ABSORB"
+      ]
+    },
+    {
+      "criterion": "P10-STATEMENT",
+      "controls": [
+        "P10-PAYMENT-GAP",
+        "P10-CREDIT-GAP"
       ]
     },
     {

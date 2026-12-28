@@ -334,6 +334,10 @@ export function cashShares(
         throw new RangeError("invalid credited purchase");
       const settled = balanceFor(purchase).credit(credit);
       if (event.date < query.period.from) continue;
+      if (isTainted(purchase)) {
+        gaps.add(credit.id);
+        continue;
+      }
       if (!settled || settled.fxDelta === null) {
         missingRates.push(settled ? credit : purchase);
         continue;

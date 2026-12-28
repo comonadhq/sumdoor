@@ -210,7 +210,7 @@ describe("P2-1 successive refunds without Splits", () => {
     checkGraph(report);
   });
 
-  test("January leaves only 25 for the February refund", () => {
+  test("[control:P10-UNSPLIT] January leaves only 25 for the February refund", () => {
     const second = row("r2", 75, { ...refund, effectiveDate: february.from });
     const other = row("other", -100, { effectiveDate: february.to });
     const report = projectSankeyReport(
@@ -1182,7 +1182,7 @@ describe("P2-2 half-even card credits", () => {
     return result.summary;
   }
 
-  test("the first half reverses 38 and leaves 2 in FX on both bases", () => {
+  test("[control:P10-ROUND] the first half reverses 38 and leaves 2 in FX on both bases", () => {
     for (const basis of ["accrual", "cash"] as const) {
       expect(report(100, february, basis)).toMatchObject({
         refundsMinor: 38,
@@ -1199,7 +1199,7 @@ describe("P2-2 half-even card credits", () => {
     });
   });
 
-  test("a payment of 75 leaves 19 unpaid and the first credit reverses another 19", () => {
+  test("[control:P10-ABSORB] a payment of 75 leaves 19 unpaid and the first credit reverses another 19", () => {
     expect(report(75, january, "cash")?.spendMinor).toBe(56);
     expect(report(75, february, "cash")).toMatchObject({ refundsMinor: 19, refundFxDeltaMinor: 2 });
     for (const basis of ["cash", "accrual"] as const) {
@@ -1418,7 +1418,7 @@ describe("Statement gaps across card purchases", () => {
     );
   }
 
-  test("H4-I1 a February Statement carries the January gap into March", () => {
+  test("H4-I1 [control:P10-PAYMENT-GAP] a February Statement carries the January gap into March", () => {
     const report = marchPayment(linked);
     expect(report.coverage).toMatchObject({
       status: "partial",
@@ -1432,6 +1432,72 @@ describe("Statement gaps across card purchases", () => {
     const report = marchPayment({ ...linked, purchaseIds: ["pFeb"] });
     expect(report.coverage).toMatchObject({ status: "complete", reasons: [], omittedRows: 0 });
     expect(report.summary?.bands).toMatchObject({ discretionary_irregular: 0, fees_interest: 100 });
+    checkGraph(report);
+  });
+
+  test("H4-I2 a February credit needs evidence for the January payment", () => {
+    const credit = row("rFeb", 100, {
+      ...cardRefund,
+      purchaseId: "pJan",
+      effectiveDate: february.from,
+    });
+    const report = projectSankeyReport(
+      query([...januaryRows, credit], {
+        basis: "cash",
+        period: february,
+        transfers: [jan],
+      }),
+    );
+    expect(report.coverage).toMatchObject({
+      status: "not_available",
+      reasons: ["statement_gap"],
+      omittedRows: 1,
+    });
+    expect(report.summary).toBeNull();
+    checkGraph(report);
+  });
+
+  test("H4-I2 [control:P10-CREDIT-GAP] a March credit inherits the gap through the February Statement", () => {
+    const credit = row("rMar", 100, {
+      ...cardRefund,
+      purchaseId: "pFeb",
+      effectiveDate: march.from,
+    });
+    const other = row("other", -100, { effectiveDate: march.to });
+    const report = projectSankeyReport(
+      query([...januaryRows, ...februaryRows, credit, other], {
+        basis: "cash",
+        period: march,
+        transfers: [jan, feb],
+        statements: [linked],
+      }),
+    );
+    expect(report.coverage).toMatchObject({
+      status: "partial",
+      reasons: ["statement_gap"],
+      omittedRows: 1,
+      countedRows: 1,
+    });
+    expect(report.summary).toMatchObject({ spendMinor: 100, refundsMinor: 0 });
+    checkGraph(report);
+  });
+
+  test("H4-I2 a credit for a later purchase has complete coverage", () => {
+    const purchase = row("pFeb", -100, { ...card, effectiveDate: february.from });
+    const credit = row("rFeb", 100, {
+      ...cardRefund,
+      purchaseId: purchase.id,
+      effectiveDate: february.to,
+    });
+    const report = projectSankeyReport(
+      query([...januaryRows, purchase, credit], {
+        basis: "cash",
+        period: february,
+        transfers: [jan],
+      }),
+    );
+    expect(report.coverage).toMatchObject({ status: "complete", reasons: [], omittedRows: 0 });
+    expect(report.summary).toMatchObject({ spendMinor: 0, refundsMinor: 0 });
     checkGraph(report);
   });
 });

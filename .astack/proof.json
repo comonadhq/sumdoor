@@ -130,6 +130,7 @@
         "P10-REFUND",
         "P10-FX",
         "P10-CASH",
+        "P10-STATEMENT",
         "P10-COVERAGE",
         "P10-RANGE",
         "P10-BALANCE",
@@ -250,7 +251,8 @@
       }
     ],
     "omitted": [
-      "Bun tests supply dates, multiple bands and classes, cash links, snapshots, coverage, amounts and row IDs."
+      "Bun tests supply dates, multiple bands and classes, cash links, snapshots, coverage, amounts and row IDs.",
+      "Bun tests check cumulative refund values, paid and unpaid shares and Statement gaps across periods."
     ]
   },
   "model": {
