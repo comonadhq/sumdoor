@@ -355,6 +355,11 @@
       ]
     },
     {
+      "path": "apps/dashboard/e2e/transactions.spec.ts",
+      "obligation": "B14-READ",
+      "modelRefs": ["Canonical", "KeptLeg"]
+    },
+    {
       "path": "apps/dashboard/src/components/import/batch-list.tsx",
       "obligation": "B14-UNDO",
       "modelRefs": [
