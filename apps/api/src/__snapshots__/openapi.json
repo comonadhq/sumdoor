@@ -8251,7 +8251,7 @@
     "/v1/transactions/{id}/attach": {
       "post": {
         "operationId": "transactions.attach",
-        "summary": "Attach an uploaded file to a Transaction",
+        "summary": "Attach a file to a Transaction",
         "x-sumdoor-scope": "transactions.write",
         "parameters": [
           {
@@ -8275,20 +8275,33 @@
                   "uploadPath": {
                     "type": "string"
                   },
+                  "file": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 13981016,
+                    "contentEncoding": "base64"
+                  },
                   "kind": {
                     "default": "receipt",
                     "type": "string",
                     "enum": ["receipt", "invoice", "statement"]
                   }
                 },
-                "required": ["uploadPath"]
+                "oneOf": [
+                  {
+                    "required": ["file"]
+                  },
+                  {
+                    "required": ["uploadPath"]
+                  }
+                ]
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Attach an uploaded file to a Transaction",
+            "description": "Attach a file to a Transaction",
             "content": {
               "application/json": {
                 "schema": {

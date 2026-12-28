@@ -2,8 +2,18 @@ import { crc32 } from "node:zlib";
 
 // Source: DS-231. Limit each side and the whole canvas before any pixel decode.
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENT_BASE64_LENGTH = 4 * Math.ceil(MAX_ATTACHMENT_BYTES / 3);
 const MAX_SIDE = 8192;
 const MAX_PIXELS = 32_000_000;
+
+export function decodeAttachmentBase64(file: string): Buffer | null {
+  if (!file.length || file.length > MAX_ATTACHMENT_BASE64_LENGTH || file.length % 4 !== 0)
+    return null;
+  const padding = file.endsWith("==") ? 2 : file.endsWith("=") ? 1 : 0;
+  if ((file.length / 4) * 3 - padding > MAX_ATTACHMENT_BYTES) return null;
+  const bytes = Buffer.from(file, "base64");
+  return bytes.toString("base64") === file ? bytes : null;
+}
 
 function dimensions(width: number, height: number) {
   return (

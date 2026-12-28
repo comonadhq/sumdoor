@@ -357,10 +357,12 @@ function operationOf(door: Door): {
     ...(canConfirm(door.mcp) ? [CONFIRM_TOKEN_PARAMETER] : []),
   ];
   const bodyRequired = fields.filter((name) => required.has(name));
+  const oneOf = input?.oneOf;
   const bodySchema = {
     type: "object",
     properties: Object.fromEntries(fields.map((name) => [name, properties[name]])),
     ...(bodyRequired.length > 0 ? { required: bodyRequired } : {}),
+    ...(oneOf === undefined ? {} : { oneOf }),
   };
   const operation = {
     operationId: door.path,
@@ -370,7 +372,7 @@ function operationOf(door: Door): {
     ...(!inQuery && fields.length > 0
       ? {
           requestBody: {
-            required: bodyRequired.length > 0,
+            required: bodyRequired.length > 0 || oneOf !== undefined,
             content: { "application/json": { schema: bodySchema } },
           },
         }

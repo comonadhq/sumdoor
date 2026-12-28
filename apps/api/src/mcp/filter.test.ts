@@ -447,6 +447,25 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     });
   });
 
+  test("only the file in a transactions_attach call has room beyond the MCP body limit", async () => {
+    const large = "A".repeat(4 * 1024 * 1024);
+    const send = (name: string, args: object) =>
+      app.fetch(
+        mcpPost(
+          { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+          { authorization: `Bearer ${readOnlyKey}`, "mcp-protocol-version": "2025-11-25" },
+        ),
+      );
+    expect((await send("profile_update", { file: large })).status).toBe(413);
+    expect((await send("transactions_attach", { uploadPath: large })).status).toBe(413);
+    const denied = await send("transactions_attach", { file: large });
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({
+      code: "SCOPE_REQUIRED",
+      requiredScope: "transactions.write",
+    });
+  });
+
   test("handles malformed JSON (400), empty body (400), non-JSON Content-Type (415), oversized payload (413), GET (405), Mcp-Name mismatch (400), and legacy/batch hidden tools (403)", async () => {
     const authHeaders = {
       host: "api.sumdoor.com",

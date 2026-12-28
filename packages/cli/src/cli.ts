@@ -14,7 +14,7 @@ import {
   resolveProfileName,
   updateCliConfigProfile,
 } from "./config";
-import { DOOR_USAGE, type DoorFlag, type DoorUsage, GROUP_DESCRIPTIONS } from "./door-usage";
+import { DOOR_USAGE, type DoorFlag, type DoorUsage, GROUP_DESCRIPTIONS, kebab } from "./door-usage";
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 import { type CliCommandEvent, requestRestDoor } from "./http";
 import { integerOption } from "./integer-flag";
@@ -167,6 +167,13 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
     return encodeURIComponent(value);
   });
   if (door.method === "GET") return { path: `${path}${queryOf(body)}` };
+  const pair = door.exactlyOneOf;
+  if (pair && Object.hasOwn(body, pair[0]) === Object.hasOwn(body, pair[1])) {
+    throw new CliError(
+      EXIT_CODES.USAGE,
+      `Provide exactly one of --${kebab(pair[0])} and --${kebab(pair[1])}`,
+    );
+  }
   const isBare = Object.keys(body).length === 0;
   if (isBare && door.method === "DELETE") return { path };
   if (isBare) {

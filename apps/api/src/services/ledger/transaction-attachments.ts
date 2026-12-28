@@ -11,13 +11,46 @@ import { z } from "zod";
 
 import type { OnAfterCommit } from "../../trpc/init";
 import { refused } from "./accounts";
-import { checkAttachment, MAX_ATTACHMENT_BYTES } from "./attachment-file";
+import {
+  checkAttachment,
+  decodeAttachmentBase64,
+  MAX_ATTACHMENT_BASE64_LENGTH,
+  MAX_ATTACHMENT_BYTES,
+} from "./attachment-file";
 
-export const TRANSACTIONS_ATTACH = z.strictObject({
-  id: z.guid(),
-  uploadPath: z.string(),
-  kind: z.enum(ATTACHMENT_KINDS).default("receipt"),
-});
+export const TRANSACTIONS_ATTACH = z
+  .strictObject({
+    id: z.guid(),
+    uploadPath: z.string().optional(),
+    file: z
+      .string()
+      .min(1)
+      .max(MAX_ATTACHMENT_BASE64_LENGTH)
+      .meta({ contentEncoding: "base64" })
+      .optional(),
+    kind: z.enum(ATTACHMENT_KINDS).default("receipt"),
+  })
+  .meta({ oneOf: [{ required: ["file"] }, { required: ["uploadPath"] }] })
+  .transform(({ id, kind, uploadPath, file }, ctx) => {
+    if (uploadPath !== undefined && file === undefined) return { id, kind, uploadPath };
+    if (uploadPath !== undefined || file === undefined) {
+      ctx.issues.push({
+        code: "custom",
+        message: "provide exactly one of file and uploadPath",
+        input: undefined,
+      });
+      return z.NEVER;
+    }
+    const bytes = decodeAttachmentBase64(file);
+    if (bytes) return { id, kind, bytes };
+    ctx.issues.push({
+      code: "custom",
+      path: ["file"],
+      message: "invalid or oversized base64 attachment",
+      input: undefined,
+    });
+    return z.NEVER;
+  });
 export const TRANSACTIONS_DETACH = z.strictObject({ id: z.guid(), attachmentId: z.guid() });
 export const ATTACHMENT_RESULT = z.object({ transactionId: z.guid(), attachmentId: z.guid() });
 
@@ -84,7 +117,7 @@ function attachmentStorage() {
 export async function attachTransaction(
   db: Db,
   spaceId: string,
-  { id: transactionId, uploadPath, kind }: z.output<typeof TRANSACTIONS_ATTACH>,
+  { id: transactionId, uploadPath, bytes: inline, kind }: z.output<typeof TRANSACTIONS_ATTACH>,
   onAfterCommit: OnAfterCommit,
 ) {
   const invalidPath = refused({
@@ -93,20 +126,21 @@ export async function attachTransaction(
   });
   const prefix = `${spaceId}/uploads/`;
   if (
-    !uploadPath.startsWith(prefix) ||
-    !z.uuid().safeParse(uploadPath.slice(prefix.length)).success
+    uploadPath !== undefined &&
+    (!uploadPath.startsWith(prefix) || !z.uuid().safeParse(uploadPath.slice(prefix.length)).success)
   )
     return invalidPath;
   const parent = await lockVisibleTransactionsByIds(db, spaceId, [transactionId]);
   if (!parent.ok) return refused({ code: "FORBIDDEN" });
   const storage = attachmentStorage();
   if (!storage) return refused({ code: "SERVICE_UNAVAILABLE" });
-  const bytes = await storage.read(uploadPath);
+  const bytes = uploadPath === undefined ? inline : await storage.read(uploadPath);
   if (!bytes) return invalidPath;
   const file = checkAttachment(bytes);
   if (!file) {
-    await storage.remove(uploadPath);
-    return refused({ code: "BAD_REQUEST", reason: "uploadPath: invalid or oversized attachment" });
+    if (uploadPath !== undefined) await storage.remove(uploadPath);
+    const source = uploadPath === undefined ? "file" : "uploadPath";
+    return refused({ code: "BAD_REQUEST", reason: `${source}: invalid or oversized attachment` });
   }
   const attachmentId = crypto.randomUUID();
   const path = `${spaceId}/attachments/${attachmentId}.${file.ext}`;
@@ -119,21 +153,23 @@ export async function attachTransaction(
       kind,
     });
     if (!created) throw new Error("missing locked Transaction");
-    onAfterCommit(async () => {
-      try {
-        await storage.remove(uploadPath);
-      } catch {
-        console.error(
-          JSON.stringify({
-            level: "error",
-            event: "attachment_upload_cleanup_failed",
-            spaceId,
-            transactionId,
-            attachmentId,
-          }),
-        );
-      }
-    });
+    if (uploadPath !== undefined) {
+      onAfterCommit(async () => {
+        try {
+          await storage.remove(uploadPath);
+        } catch {
+          console.error(
+            JSON.stringify({
+              level: "error",
+              event: "attachment_upload_cleanup_failed",
+              spaceId,
+              transactionId,
+              attachmentId,
+            }),
+          );
+        }
+      });
+    }
     return { ok: true as const, events: created.events, result: { transactionId, attachmentId } };
   } catch (error) {
     await storage.remove(path);
