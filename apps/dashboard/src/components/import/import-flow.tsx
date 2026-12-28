@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 
 import { importParams, importSteps as steps } from "../../lib/search-params/import";
 import { useTRPC } from "../../trpc/client";
+import { BatchList } from "./batch-list";
 import { type Draft, encodeFile, type Mapping } from "./contract";
 import { MappingStep } from "./mapping";
 import { PreviewStep } from "./preview";
@@ -159,6 +160,7 @@ export function ImportFlow({ spaceId }: { readonly spaceId: string }) {
             <FileStep busy={busy} pick={(file) => void propose(file)} expired={step !== "file"} />
           )}
           {error?.scope === scope && <ImportError error={error.cause} />}
+          {active === "file" && <BatchList spaceId={spaceId} />}
         </div>
       )}
     </div>

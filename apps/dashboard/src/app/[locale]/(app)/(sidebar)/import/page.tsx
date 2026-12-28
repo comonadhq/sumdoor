@@ -1,7 +1,14 @@
 import { ImportFlow } from "../../../../../components/import/import-flow";
-import { fetchProfile } from "../../../../../trpc/server";
+import { fetchProfile, HydrateClient, prefetch, trpc } from "../../../../../trpc/server";
 
 export default async function ImportPage() {
-  const profile = await fetchProfile();
-  return <ImportFlow spaceId={profile.space.id} />;
+  const [profile] = await Promise.all([
+    fetchProfile(),
+    prefetch(trpc.imports.list.queryOptions({})),
+  ]);
+  return (
+    <HydrateClient>
+      <ImportFlow spaceId={profile.space.id} />
+    </HydrateClient>
+  );
 }

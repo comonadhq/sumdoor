@@ -1,16 +1,28 @@
 import { z } from "zod";
 
 import { afterMutation } from "../../api/after-mutation";
-import { batchSpace, confirm, create, preview, proposeMapping } from "../../services/ledger/import";
+import {
+  batchSpace,
+  confirm,
+  create,
+  importSpace,
+  listImports,
+  preview,
+  proposeMapping,
+  undoImport,
+} from "../../services/ledger/import";
 import {
   BATCH,
   CREATE,
   CREATED,
+  IMPORT_UNDONE,
+  IMPORTS_READ,
   PREVIEW,
   PROPOSAL,
   PROPOSE,
   RANGE_INPUT,
   RANGE_OUTPUT,
+  UNDO_IMPORT,
 } from "../../services/ledger/import-contract";
 import { readFile, removeImports } from "../../services/ledger/import-storage";
 import { internalProcedure, publicProcedure, router, rowScoped, spaceProcedure } from "../init";
@@ -37,6 +49,50 @@ const uploading = publicProcedure
   .concat(spaceProcedure);
 
 export const importsRouter = router({
+  list: spaceProcedure
+    .meta({
+      scope: "transactions.read",
+      rest: { method: "GET", path: "/imports", summary: "List Import batches" },
+      mcp: {
+        tool: "imports_list",
+        title: "List Import batches",
+        description:
+          "List all batches in the Space, newest first, with the Account, status, row counts and undo time.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    })
+    .input(z.strictObject({}))
+    .output(IMPORTS_READ)
+    .query(({ ctx }) => listImports(ctx.db, ctx.principal.spaceId)),
+  undo: rowScoped(UNDO_IMPORT, importSpace)
+    .meta({
+      scope: "transactions.write",
+      rest: { method: "POST", path: "/imports/{id}/undo", summary: "Undo an Import batch" },
+      mcp: {
+        tool: "imports_undo",
+        title: "Undo an Import batch",
+        description:
+          "Undo a completed batch. Repeat with the confirmToken to remove untouched rows and list the rows kept for review with their reasons.",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        confirm: true,
+      },
+    })
+    .output(IMPORT_UNDONE)
+    .mutation(async ({ ctx, input }) => {
+      const { result, events } = await undoImport(
+        ctx.db,
+        ctx.principal.spaceId,
+        input.id,
+        ctx.confirmation.confirm,
+        ctx,
+      );
+      afterMutation(ctx, events);
+      return result;
+    }),
   proposeMapping: spaceProcedure
     .meta({
       scope: "transactions.read",

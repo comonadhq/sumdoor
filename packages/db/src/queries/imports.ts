@@ -1,6 +1,6 @@
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
-import { currencies, importBatches, importPresets, transactions } from "../schema";
+import { accounts, currencies, importBatches, importPresets, transactions } from "../schema";
 import type { ImportBatchSignage } from "../vocabularies";
 import type { Db } from "./db";
 import { validateImportMappingWrite } from "./import-batches";
@@ -113,4 +113,122 @@ export async function countImportRepeats(
         and ${visibleTransactionsWhere()})`);
   if (typeof result?.repeats !== "number") throw new Error("Missing import repeat count");
   return result.repeats;
+}
+
+export function importHistory(db: Db, spaceId: string) {
+  return db
+    .select({
+      id: importBatches.id,
+      account: { id: accounts.id, name: accounts.name, currency: accounts.currency },
+      status: importBatches.status,
+      startedAt: importBatches.startedAt,
+      row_count: importBatches.rowCount,
+      invalid_row_count: sql<number>`jsonb_array_length(${importBatches.invalidRows})`,
+      undoneAt: importBatches.undoneAt,
+      createdAt: importBatches.createdAt,
+    })
+    .from(importBatches)
+    .innerJoin(
+      accounts,
+      and(eq(accounts.spaceId, importBatches.spaceId), eq(accounts.id, importBatches.accountId)),
+    )
+    .where(eq(importBatches.spaceId, spaceId))
+    .orderBy(desc(importBatches.createdAt), desc(importBatches.id));
+}
+
+export async function importSpace(db: Db, { id }: { id: string }) {
+  const [batch] = await db
+    .select({ spaceId: importBatches.spaceId })
+    .from(importBatches)
+    .where(eq(importBatches.id, id));
+  return batch?.spaceId;
+}
+
+export async function claimImportUndo(db: Db, spaceId: string, id: string, undoneAt: string) {
+  const [claimed] = await db
+    .update(importBatches)
+    .set({ undoneAt })
+    .where(
+      and(
+        eq(importBatches.spaceId, spaceId),
+        eq(importBatches.id, id),
+        eq(importBatches.status, "completed"),
+        isNull(importBatches.undoneAt),
+      ),
+    )
+    .returning({ id: importBatches.id });
+  return claimed !== undefined;
+}
+
+export async function markImportRows(db: Db, spaceId: string, batchId: string, undoneAt: string) {
+  const live = sql`t.space_id = ${spaceId} and t.import_batch_id = ${batchId} and t.removed_at is null`;
+  // ADR 0014 D6. Read links in a fresh snapshot after waiting for edits and foreign key checks.
+  await db.execute(
+    sql`select t.id from public.transactions t where ${live} order by t.id for update`,
+  );
+  return db.execute(sql`
+    with reviewed as (
+      select t.id, case
+        when cardinality(t.locked_fields) > 0 then 'locked_fields'
+        when t.flow_type_override is not null then 'flow_type_override'
+        when t.notes <> '' then 'notes'
+        when exists (select from public.transaction_tags where transaction_id = t.id and space_id = t.space_id) then 'tags'
+        when exists (select from public.attachments where transaction_id = t.id and space_id = t.space_id) then 'attachments'
+        when exists (select from public.transaction_splits where transaction_id = t.id and space_id = t.space_id) then 'splits'
+        when t.merged_into_id is not null then 'merged_into_id'
+        when exists (select from public.transactions m where m.merged_into_id = t.id and m.space_id = t.space_id) then 'canonical'
+      end as reason
+      from public.transactions t where ${live}
+    ), marked as (
+      update public.transactions t set removed_at = ${undoneAt}
+      from reviewed r where t.id = r.id and r.reason is null and ${live}
+      returning t.id
+    )
+    select id, null as reason from marked
+    union all select id, reason from reviewed where reason is not null
+    order by id`);
+}
+
+function importMark(spaceId: string, batchId: string, undoneAt: string) {
+  return and(
+    eq(importBatches.spaceId, spaceId),
+    eq(importBatches.id, batchId),
+    eq(importBatches.undoneAt, undoneAt),
+  );
+}
+
+export async function hasImportMark(db: Db, spaceId: string, batchId: string, undoneAt: string) {
+  const [batch] = await db
+    .select({ id: importBatches.id })
+    .from(importBatches)
+    .where(importMark(spaceId, batchId, undoneAt));
+  return batch !== undefined;
+}
+
+export async function restoreImportRows(
+  db: Db,
+  spaceId: string,
+  batchId: string,
+  undoneAt: string,
+  transactionIds: readonly string[],
+) {
+  const [claimed] = await db
+    .update(importBatches)
+    .set({ undoneAt: null })
+    .where(importMark(spaceId, batchId, undoneAt))
+    .returning({ id: importBatches.id });
+  if (!claimed) return null;
+  const restored = await db
+    .update(transactions)
+    .set({ removedAt: null })
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        eq(transactions.importBatchId, batchId),
+        eq(transactions.removedAt, undoneAt),
+        sql`${transactions.id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(transactionIds)}::jsonb))`,
+      ),
+    )
+    .returning({ id: transactions.id });
+  return restored.map(({ id }) => id).sort();
 }

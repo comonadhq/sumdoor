@@ -13,11 +13,14 @@ export function useImportRealtime(spaceId: string, active: boolean) {
     const supabase = createBrowserSupabase();
     let closed = false;
     const refresh = () => {
-      if (!closed) void client.invalidateQueries({ queryKey: trpc.imports.preview.pathKey() });
+      if (closed) return;
+      void client.invalidateQueries({ queryKey: trpc.imports.preview.pathKey() });
+      void client.invalidateQueries({ queryKey: trpc.imports.list.pathKey() });
     };
     const channel = supabase
       .channel(spaceChannelTopic(spaceId), { config: { private: true } })
       .on("broadcast", { event: "UPDATE" }, refresh)
+      .on("broadcast", { event: "INSERT" }, refresh)
       .subscribe((status) => {
         if (status === "SUBSCRIBED") refresh();
       });

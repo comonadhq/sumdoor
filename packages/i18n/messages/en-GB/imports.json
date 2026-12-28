@@ -32,6 +32,7 @@
     "empty": "This file is empty. Choose a CSV with headings and data.",
     "generic": "We could not process the import. Try again.",
     "headers": "Column headings must be unique. Rename repeated headings and try again.",
+    "incomplete": "You can only undo a completed import.",
     "jobs": "We could not start the import. Confirm again to retry.",
     "mapping": "Check your columns. Each column can only be used once.",
     "model": "Column suggestions are unavailable. Try again later.",
@@ -42,6 +43,7 @@
     "size": "Choose a file up to 5 MiB.",
     "storage": "File storage is unavailable. Try again later.",
     "targets": "Choose at least one account and check its currency.",
+    "undone": "This import has already been undone.",
     "unreadable": "We could not read this file. Choose a different CSV."
   },
   "fields": {
@@ -66,6 +68,12 @@
     "hint": "Choose a CSV file up to {size} MiB.",
     "pick": "Choose file",
     "privacy": "If the columns do not match a known format, we send the headings and masked samples to our AI provider to suggest a match."
+  },
+  "history": {
+    "count": "{count, plural, one {# row} other {# rows}}",
+    "empty": "You haven’t imported any files yet.",
+    "preview": "Continue preview",
+    "title": "Import history"
   },
   "invalid": {
     "ambiguous": "Unclear amount",
@@ -129,7 +137,8 @@
     "completed": "Completed",
     "failed": "Failed",
     "pending": "Pending",
-    "running": "Running"
+    "running": "Running",
+    "undone": "Undone"
   },
   "steps": {
     "file": "File",
@@ -150,5 +159,24 @@
     "skip": "Leave out"
   },
   "title": "Import a CSV",
+  "undo": {
+    "effect": "This will remove untouched transactions from this import and keep edited, linked or merged transactions for review.",
+    "kept": "{count, plural, one {# transaction kept for review} other {# transactions kept for review}}",
+    "open": "Undo",
+    "reason": {
+      "attachments": "Attachments",
+      "canonical": "Kept after a merge",
+      "locked": "Edited fields",
+      "merged": "Merged transaction",
+      "notes": "Note",
+      "override": "Flow type override",
+      "splits": "Splits",
+      "tags": "Tags"
+    },
+    "restoreEffect": "This will bring back transactions removed by this import undo.",
+    "submit": "Undo import",
+    "title": "Undo the import for {account}?",
+    "transaction": "Transaction {number}"
+  },
   "unmapped": "Not mapped"
 }

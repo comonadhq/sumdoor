@@ -9659,123 +9659,15 @@
         }
       }
     },
-    "/v1/imports/mapping": {
-      "post": {
-        "operationId": "imports.proposeMapping",
-        "summary": "Propose a CSV mapping",
+    "/v1/imports": {
+      "get": {
+        "operationId": "imports.list",
+        "summary": "List Import batches",
         "x-sumdoor-scope": "transactions.read",
         "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "maxLength": 6990508
-                  },
-                  "mapping": {
-                    "type": "object",
-                    "properties": {
-                      "date": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "description": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "counterparty": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "amount": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "amount_out": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "amount_in": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "fee": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "balance": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "currency": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "original_amount": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "original_currency": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "state": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "state_completed": {
-                        "minItems": 1,
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "currency_code": {
-                        "type": "string",
-                        "pattern": "^[A-Z]{3}$"
-                      },
-                      "header_line": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "delimiter": {
-                        "type": "string",
-                        "enum": ["comma", "semicolon", "tab", "pipe"]
-                      },
-                      "encoding": {
-                        "type": "string",
-                        "enum": ["utf-8", "utf-16le", "utf-16be", "windows-1252"]
-                      },
-                      "date_format": {
-                        "type": "string",
-                        "enum": ["dmy", "mdy", "ymd"]
-                      },
-                      "decimal_separator": {
-                        "type": "string",
-                        "enum": ["point", "comma"]
-                      },
-                      "preset": {
-                        "type": "string",
-                        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
-                      }
-                    },
-                    "required": ["date", "description"],
-                    "additionalProperties": false
-                  }
-                },
-                "required": ["file"]
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Propose a CSV mapping",
+            "description": "List Import batches",
             "content": {
               "application/json": {
                 "schema": {
@@ -9799,137 +9691,76 @@
                           "const": "ready"
                         },
                         "data": {
-                          "type": "object",
-                          "properties": {
-                            "header": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "mapping": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "date": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "description": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "counterparty": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "amount": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "amount_out": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "amount_in": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "fee": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "balance": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "currency": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "original_amount": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "original_currency": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "state": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "state_completed": {
-                                      "minItems": 1,
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      }
-                                    },
-                                    "currency_code": {
-                                      "type": "string",
-                                      "pattern": "^[A-Z]{3}$"
-                                    },
-                                    "header_line": {
-                                      "type": "integer",
-                                      "exclusiveMinimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "delimiter": {
-                                      "type": "string",
-                                      "enum": ["comma", "semicolon", "tab", "pipe"]
-                                    },
-                                    "encoding": {
-                                      "type": "string",
-                                      "enum": ["utf-8", "utf-16le", "utf-16be", "windows-1252"]
-                                    },
-                                    "date_format": {
-                                      "type": "string",
-                                      "enum": ["dmy", "mdy", "ymd"]
-                                    },
-                                    "decimal_separator": {
-                                      "type": "string",
-                                      "enum": ["point", "comma"]
-                                    },
-                                    "preset": {
-                                      "type": "string",
-                                      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
-                                    }
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                              },
+                              "account": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                                   },
-                                  "required": [
-                                    "date",
-                                    "description",
-                                    "header_line",
-                                    "delimiter",
-                                    "encoding"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "source": {
-                              "type": ["string", "null"]
-                            },
-                            "currencies": {
-                              "anyOf": [
-                                {
-                                  "type": "array",
-                                  "items": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "currency": {
                                     "type": "string"
                                   }
                                 },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            }
-                          },
-                          "required": ["header", "mapping", "source", "currencies"],
-                          "additionalProperties": false
+                                "required": ["id", "name", "currency"],
+                                "additionalProperties": false
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["pending", "running", "completed", "failed"]
+                              },
+                              "row_count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "invalid_row_count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "undone_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "account",
+                              "status",
+                              "row_count",
+                              "invalid_row_count",
+                              "undone_at",
+                              "created_at"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": ["state", "data"],
@@ -9959,9 +9790,7 @@
             "$ref": "#/components/responses/Error"
           }
         }
-      }
-    },
-    "/v1/imports": {
+      },
       "post": {
         "operationId": "imports.create",
         "summary": "Create pending CSV batches",
@@ -10422,6 +10251,425 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/imports/{id}/undo": {
+      "post": {
+        "operationId": "imports.undo",
+        "summary": "Undo an Import batch",
+        "x-sumdoor-scope": "transactions.write",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "Sumdoor-Confirm-Token",
+            "in": "header",
+            "required": false,
+            "description": "The Confirm token that the first call answered with status 412.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Undo an Import batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "undone_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                    },
+                    "softDeletedIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      }
+                    },
+                    "keptForReview": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "locked_fields",
+                              "flow_type_override",
+                              "notes",
+                              "tags",
+                              "attachments",
+                              "splits",
+                              "merged_into_id",
+                              "canonical"
+                            ]
+                          }
+                        },
+                        "required": ["id", "reason"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["id", "undone_at", "softDeletedIds", "keptForReview"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
+            "$ref": "#/components/responses/ConfirmRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/imports/mapping": {
+      "post": {
+        "operationId": "imports.proposeMapping",
+        "summary": "Propose a CSV mapping",
+        "x-sumdoor-scope": "transactions.read",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "maxLength": 6990508
+                  },
+                  "mapping": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "counterparty": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "amount": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "amount_out": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "amount_in": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "fee": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "balance": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "currency": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "original_amount": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "original_currency": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "state": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "state_completed": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "currency_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "header_line": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "delimiter": {
+                        "type": "string",
+                        "enum": ["comma", "semicolon", "tab", "pipe"]
+                      },
+                      "encoding": {
+                        "type": "string",
+                        "enum": ["utf-8", "utf-16le", "utf-16be", "windows-1252"]
+                      },
+                      "date_format": {
+                        "type": "string",
+                        "enum": ["dmy", "mdy", "ymd"]
+                      },
+                      "decimal_separator": {
+                        "type": "string",
+                        "enum": ["point", "comma"]
+                      },
+                      "preset": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                      }
+                    },
+                    "required": ["date", "description"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Propose a CSV mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "empty"
+                        }
+                      },
+                      "required": ["state"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "const": "ready"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "header": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "mapping": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "date": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "description": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "counterparty": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "amount": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "amount_out": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "amount_in": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "fee": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "balance": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "original_amount": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "original_currency": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "state": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "state_completed": {
+                                      "minItems": 1,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "currency_code": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z]{3}$"
+                                    },
+                                    "header_line": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "delimiter": {
+                                      "type": "string",
+                                      "enum": ["comma", "semicolon", "tab", "pipe"]
+                                    },
+                                    "encoding": {
+                                      "type": "string",
+                                      "enum": ["utf-8", "utf-16le", "utf-16be", "windows-1252"]
+                                    },
+                                    "date_format": {
+                                      "type": "string",
+                                      "enum": ["dmy", "mdy", "ymd"]
+                                    },
+                                    "decimal_separator": {
+                                      "type": "string",
+                                      "enum": ["point", "comma"]
+                                    },
+                                    "preset": {
+                                      "type": "string",
+                                      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "description",
+                                    "header_line",
+                                    "delimiter",
+                                    "encoding"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "source": {
+                              "type": ["string", "null"]
+                            },
+                            "currencies": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["header", "mapping", "source", "currencies"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["state", "data"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "429": {

@@ -115,6 +115,11 @@ registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS)
 
 import { LANE_B_ACTIVITY_TYPES, type LaneBActivityType } from "@sumdoor/db/vocabularies";
 
+import { checkImportUndo, restoreImport } from "./import";
+import { IMPORT_UNDO } from "./import-contract";
+
+const tImports = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "imports" });
+
 export const LEDGER_LANE_B_EVENT_REGISTRATIONS = [
   {
     event: "import.created",
@@ -129,6 +134,23 @@ export const LEDGER_LANE_B_EVENT_REGISTRATIONS = [
   {
     event: "import.completed",
     activities: [{ type: "import_completed", band: "notify", priority: 3 }],
+  },
+  {
+    event: "import.undone",
+    handler: defineUndo({
+      requiredScope: "transactions.write",
+      schema: IMPORT_UNDO,
+      effect: () => tImports("undo.restoreEffect"),
+      check: checkImportUndo,
+      inverse: restoreImport,
+    }),
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "import_undone", band: "audit", priority: 4 }],
+  },
+  {
+    event: "import.restored",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "import_restored", band: "audit", priority: 4 }],
   },
 ] as const satisfies readonly EventRegistration<LaneBActivityType>[];
 
