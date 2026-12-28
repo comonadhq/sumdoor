@@ -2,6 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 
+import * as pngCodec from "@jsquash/png/decode.js";
 import decodeWebp from "@jsquash/webp/decode.js";
 import * as encoder from "@jsquash/webp/encode.js";
 import { LOGO_UPLOAD_MAX_BYTES, LOGO_UPLOAD_MAX_PX } from "@sumdoor/merchants";
@@ -215,5 +216,46 @@ test("[control:B18-ORIENT] apply EXIF before discarding the JPEG metadata", asyn
     const redFirst = [1, 4, 5, 6].includes(orientation);
     expect(image.data[redFirst ? 0 : 2]).toBeGreaterThan(200);
     expect(image.data[image.data.length - (redFirst ? 2 : 4)]).toBeGreaterThan(200);
+  }
+});
+
+test("[control:B18-QUEUE] only one logo at a time holds pixels from decode through encode", async () => {
+  let active = 0;
+  let peak = 0;
+  const decode = pngCodec.default;
+  const encode = encoder.default;
+  const decoding = spyOn(pngCodec, "default").mockImplementation((bytes) => {
+    peak = Math.max(peak, ++active);
+    return decode(bytes);
+  });
+  const encoding = spyOn(encoder, "default").mockImplementation(async (...args) => {
+    try {
+      return await encode(...args);
+    } finally {
+      active--;
+    }
+  });
+  try {
+    const bytes = png(512, 256);
+    const uploads = await Promise.all(Array.from({ length: 4 }, () => processLogoUpload(bytes)));
+    expect(uploads.map((logo) => logo?.width)).toEqual([256, 256, 256, 256]);
+    expect(active).toBe(0);
+    expect(peak).toBe(1);
+  } finally {
+    decoding.mockRestore();
+    encoding.mockRestore();
+  }
+});
+
+test("[control:B18-RETRY] a transient codec failure releases the slot and the next upload retries", async () => {
+  const upload = await coldProcessor();
+  const init = spyOn(encoder, "init").mockRejectedValueOnce(new Error("codec unavailable"));
+  try {
+    const bytes = png(16, 8);
+    await expect(upload(bytes)).rejects.toThrow("codec unavailable");
+    expect((await upload(bytes))?.height).toBe(8);
+    expect(init).toHaveBeenCalledTimes(2);
+  } finally {
+    init.mockRestore();
   }
 });

@@ -41,6 +41,8 @@
         "B18-BYTES",
         "B18-HEADERS",
         "B18-ABI",
+        "B18-QUEUE",
+        "B18-RETRY",
         "B18-WEBP",
         "B18-ORIENT"
       ]

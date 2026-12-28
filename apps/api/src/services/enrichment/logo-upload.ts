@@ -62,6 +62,7 @@ async function loadCodecs() {
 }
 
 let codecs: Promise<void> | undefined;
+let logoReady: Promise<void> | undefined;
 
 type Pixels = Awaited<ReturnType<typeof decodeWebp>>;
 
@@ -89,7 +90,23 @@ function orient(image: Pixels, orientation: Orientation = 1): Pixels {
 export async function processLogoUpload(bytes: Buffer) {
   const input = inspectLogo(bytes);
   if (!input) return null;
-  await (codecs ??= loadCodecs());
+
+  const previous = logoReady;
+  const slot = Promise.withResolvers<void>();
+  logoReady = slot.promise;
+  if (previous) await previous;
+  try {
+    await (codecs ??= loadCodecs().catch((error) => {
+      codecs = undefined;
+      throw error;
+    }));
+    return await convertLogo(input);
+  } finally {
+    slot.resolve();
+  }
+}
+
+async function convertLogo(input: NonNullable<ReturnType<typeof inspectLogo>>) {
   let pixels: Pixels;
   try {
     pixels = await input.decode(new Uint8Array(input.bytes).buffer);
