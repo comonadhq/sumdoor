@@ -355,6 +355,8 @@ select results_eq(
             ('private.transaction_splits_sum_guard()', ''),
             ('private.transactions_category_lineage()', ''),
             ('private.transactions_unknown_amount_guard()', ''),
+            ('private.transfer_evidence_valid(jsonb)', 'authenticated,sumdoor_jobs,sumdoor_service'),
+            ('private.transfer_pair_guard()', ''),
             ('private.user_email(uuid)', 'sumdoor_service') $$,
   'proacl: every private function names, beside its owner, exactly the roles its migration grants'
 );

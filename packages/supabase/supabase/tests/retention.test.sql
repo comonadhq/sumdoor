@@ -14,7 +14,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 
-select plan(22);
+select plan(25);
 
 create function pg_temp.clause(rel regclass) returns jsonb language sql as $$
   select substring(obj_description(rel, 'pg_class') from 'retention: (\{.*\})\s*$')::jsonb
@@ -218,6 +218,10 @@ select is(pg_temp.clause('public.merchant_submissions'),
 select is(pg_temp.clause('public.space_merchant_overrides'),
   '{"rules":[{"keep":"space_life","action":"delete","objects":"logo_path"}],"export":true}',
   'space_merchant_overrides: remove the private Vault object before erasure');
+
+select is(pg_temp.clause(rel), '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}'::jsonb,
+  rel::text || ' belongs in the Space export and leaves with the Space')
+from unnest(array['public.transfers', 'public.transfer_suggestions', 'public.rejected_transfers']::regclass[]) rel;
 
 select is(pg_temp.clause('public.notification_settings'),
   '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}', 'export sparse settings for the life of the Space');
