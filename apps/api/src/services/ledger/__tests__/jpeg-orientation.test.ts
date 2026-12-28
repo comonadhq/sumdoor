@@ -227,3 +227,47 @@ test("recheck the encoded size, JPEG structure, dimensions and metadata before s
     encode.mockRestore();
   }
 });
+
+// The last of the ten progressive scans refines zero AC coefficients. Each band has the same EOB run.
+function progressiveScans(count: number) {
+  const original = photos[3][1];
+  const last = original.lastIndexOf(Buffer.from([0xff, 0xda]));
+  const bandCount = count - 9;
+  const bands = Array.from({ length: bandCount }, (_, i) => {
+    const scan = Buffer.from(original.subarray(last, -2));
+    scan[7] = i + 1;
+    scan[8] = i + 1 === bandCount ? 63 : i + 1;
+    return scan;
+  });
+  return Buffer.concat([original.subarray(0, last), ...bands, original.subarray(-2)]);
+}
+
+function sequentialScans(count: number) {
+  const start = photo.indexOf(Buffer.from([0xff, 0xda]));
+  const scan = photo.subarray(start, -2);
+  return Buffer.concat([
+    photo.subarray(0, start),
+    ...Array.from({ length: count }, () => scan),
+    photo.subarray(-2),
+  ]);
+}
+
+test.each([
+  ["progressive", progressiveScans, 64],
+  ["sequential", sequentialScans, 4],
+] as const)("reject %s JPEGs above the scan limit before decode", async (_, scans, limit) => {
+  expect((await checkAttachment(scans(limit)))?.ext).toBe("jpg");
+  const input = tagged(scans(limit + 1), exif(6, "II"));
+  const decode = spyOn(Bun.Image.prototype, "buffer");
+  try {
+    const file = await checkAttachment(input);
+    expect({ accepted: !!file, calls: decode.mock.calls.length }).toEqual({
+      accepted: false,
+      calls: 0,
+    });
+    expect(file).toBeNull();
+    expect(await checkAttachment(scans(limit + 1))).toBeNull();
+  } finally {
+    decode.mockRestore();
+  }
+});

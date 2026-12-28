@@ -6,6 +6,10 @@ export const MAX_ATTACHMENT_BASE64_LENGTH = 4 * Math.ceil(MAX_ATTACHMENT_BYTES /
 const MAX_SIDE = 8192;
 const MAX_PIXELS = 32_000_000;
 
+// Source: DS-233. Bound decode work before the first pixel transform.
+const MAX_JPEG_SCANS = 64;
+const MAX_SEQUENTIAL_SCANS = 4;
+
 const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const BASE64_SEXTETS = new Int8Array(128).fill(-1);
 for (let i = 0; i < BASE64_ALPHABET.length; i++) {
@@ -119,7 +123,8 @@ function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
     size = 0;
   let width = 0,
     height = 0,
-    scan = false;
+    scans = 0;
+  let progressive = false;
   let orientation: Orientation | undefined;
   const output = Buffer.allocUnsafe(bytes.length);
   while (at < bytes.length) {
@@ -128,7 +133,7 @@ function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
     while (bytes[at] === 0xff) at++;
     const code = bytes[at++];
     if (code === 0xd9) {
-      if (!scan) return null;
+      if (!scans) return null;
       size += bytes.copy(output, size, start, at);
       return { bytes: output.subarray(0, size), width, height, orientation };
     }
@@ -144,6 +149,7 @@ function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
     if (length < 2 || end > bytes.length) return null;
     if (code <= 0xcf && code !== 0xc4 && code !== 0xc8 && code !== 0xcc) {
       if (length < 11 || length !== 8 + 3 * bytes.readUInt8(at + 7)) return null;
+      progressive = code === 0xc2;
       width = bytes.readUInt16BE(at + 5);
       height = bytes.readUInt16BE(at + 3);
       if (!dimensions(width, height)) return null;
@@ -162,7 +168,7 @@ function stripJpeg(bytes: Buffer, keepPlainJfif: boolean) {
     at = end;
     if (code === 0xda) {
       if (!width || length < 8 || length !== 6 + 2 * bytes.readUInt8(end - length + 2)) return null;
-      scan = true;
+      if (++scans > (progressive ? MAX_JPEG_SCANS : MAX_SEQUENTIAL_SCANS)) return null;
       const data = at;
       // Source: ITU-T T.81 §B.1.1.2. Fill bytes can precede restart markers.
       while (at < bytes.length) {
