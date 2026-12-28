@@ -258,11 +258,15 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       await pick(page, "travel");
       await button(page, "Choose accounts").click();
       await expect(page.getByRole("combobox", { name: /Account for/ })).toHaveCount(2);
+      await account(page, "Reserve", /\(EUR\)$/);
       await account(page, "Daybook", /\(EUR\)$/);
+      const eur = page.getByRole("combobox", { name: "Account for EUR" });
+      await expect(eur).toContainText("Daybook");
       await select(page, "Account for USD", "Leave out");
       await expect(button(page, "Preview transactions")).toBeEnabled();
       await account(page, "Travel", /\(USD\)$/);
-      await select(page, "Account for USD", "Travel");
+      await expect.soft(eur).toContainText("Daybook");
+      await expect(page.getByRole("combobox", { name: "Account for USD" })).toContainText("Travel");
       await screen(page, "--state-currencies");
       await button(page, "Preview transactions").click();
       await expect(page.getByRole("tab")).toHaveCount(2);

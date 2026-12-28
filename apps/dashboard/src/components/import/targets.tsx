@@ -23,13 +23,30 @@ interface TargetProps {
   readonly created: (ids: string[]) => Promise<void>;
 }
 
+interface TargetSelection {
+  readonly selected: Record<string, string>;
+  readonly lastCreated: string | null;
+}
+
+export function applyCreatedAccount(
+  current: TargetSelection,
+  account: { readonly id: string; readonly currency: string } | undefined,
+): TargetSelection {
+  if (!account || account.id === current.lastCreated) return current;
+  const { currency, id } = account;
+  return {
+    selected: { ...current.selected, [currency]: id },
+    lastCreated: id,
+  };
+}
+
 export function TargetStep({ file, mapping, currencies, back, created }: TargetProps) {
   const t = useTranslations();
   const trpc = useTRPC();
   const accounts = useQuery(trpc.accounts.list.queryOptions());
   const { openCreateAccount } = useSheet();
   const [createdAccount] = useQueryState("createdAccount", createdAccountParser);
-  const [selected, select] = useState<Record<string, string>>({});
+  const [selection, select] = useState<TargetSelection>({ selected: {}, lastCreated: null });
   const create = useMutation(
     trpc.imports.create.mutationOptions({ gcTime: 0, meta: { deferRouterRefresh: true } }),
   );
@@ -46,13 +63,24 @@ export function TargetStep({ file, mapping, currencies, back, created }: TargetP
     );
   if (!accounts.data) return <Skeleton className="h-48 w-full" />;
   const available = accounts.data.data.filter(hasCurrency);
+  const resolved = applyCreatedAccount(
+    selection,
+    available.find((account) => account.id === createdAccount),
+  );
+  if (resolved !== selection) select(resolved);
   const groups = currencies.map((currency) => {
     const choices = available.filter((account) => account.currency === currency);
-    const added = choices.find((account) => account.id === createdAccount);
-    const id =
-      selected[currency] ?? added?.id ?? (choices.length === 1 ? choices[0]?.id : undefined);
+    const id = resolved.selected[currency] ?? (choices.length === 1 ? choices[0]?.id : undefined);
     return { currency, choices, id };
   });
+  function newAccount() {
+    const selected = { ...resolved.selected };
+    for (const { currency, id } of groups) {
+      if (id !== undefined) selected[currency] = id;
+    }
+    select({ ...resolved, selected });
+    void openCreateAccount();
+  }
   async function preview() {
     setBusy(true);
     setError(null);
@@ -89,10 +117,12 @@ export function TargetStep({ file, mapping, currencies, back, created }: TargetP
             ...choices.map((account) => ({ value: account.id, label: account.name })),
             { value: "", label: t("imports.targets.skip") },
           ]}
-          onChange={(value) => select({ ...selected, [currency]: value })}
+          onChange={(value) =>
+            select({ ...resolved, selected: { ...resolved.selected, [currency]: value } })
+          }
         />
       ))}
-      <Button variant="outline" disabled={busy} onClick={() => void openCreateAccount()}>
+      <Button variant="outline" disabled={busy} onClick={newAccount}>
         <PlusIcon aria-hidden />
         {t("imports.targets.new")}
       </Button>
