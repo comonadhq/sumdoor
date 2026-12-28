@@ -2,6 +2,7 @@ import type { Database } from "@sumdoor/db";
 import {
   isJsonMediaType,
   isToolDisabled,
+  isToolVisible,
   type McpToolCallEvent,
   principalHoldsDescriptorScope,
   validateMcpHostAndOrigin,
@@ -165,6 +166,7 @@ export function mcpRouter(deps: {
     onToolCalled: deps.onToolCalled,
     now: deps.now,
   });
+  const attachDescriptor = runtime.descriptorsByName.get(ATTACH_TOOL);
   const hostOriginPolicy = {
     allowedHosts: allowedMcpHosts(deps.serverUrl, deps.env),
     allowedOrigins: allowedOAuthOrigins(deps.serverUrl, deps.appUrl, deps.env),
@@ -192,9 +194,14 @@ export function mcpRouter(deps: {
 
       let parsedBody: unknown;
       if (c.req.method === "POST" && isJsonMediaType(c.req.header("content-type") ?? null)) {
+        const canAttach =
+          attachDescriptor !== undefined && isToolVisible(attachDescriptor, principal);
+        const modern = c.req.header("mcp-protocol-version") === "2026-07-28";
         const mayAttach =
-          c.req.header("mcp-protocol-version") === "2025-11-25" ||
-          (c.req.header("mcp-method") === "tools/call" && c.req.header("mcp-name") === ATTACH_TOOL);
+          canAttach &&
+          (!modern ||
+            (c.req.header("mcp-method") === "tools/call" &&
+              c.req.header("mcp-name") === ATTACH_TOOL));
         const bounded = await readBoundedText(
           c.req.raw,
           MAX_BODY_BYTES + (mayAttach ? MAX_ATTACHMENT_BASE64_LENGTH : 0),
