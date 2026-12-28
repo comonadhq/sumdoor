@@ -17,7 +17,7 @@
 
 | Then by area | |
 |---|---|
-| [`blocks/`](./blocks/) | One brief per block, `B01 … B35` and `B22b`: At-a-glance · Goal · Contracts · S1..Sn (Scope / Files / Gate / Hand-off, each step a checkbox) · Open questions · session log. B01–B06 (W0) are complete; B07–B35 are stubs (At-a-glance + Goal) that the board expands at least five working days before their wave's forecast Window (programme §2, DZ-83) — B35, which has no wave, at least five working days before its trigger starts it (DZ-86) |
+| [`blocks/`](./blocks/) | One brief per block (`B01 … B35`, `B16b`, `B22b` and `B31b`). Each full brief covers At a glance · Goal · Contracts · S1..Sn (Scope / Files / Gate / Hand-off, each step a checkbox) · Open questions · session log. The board expands each stub at least five working days before its wave’s forecast Window (programme §2, DZ-83). For B35 the same lead time applies before its trigger after M6 (DZ-86). |
 | [`decision-log.md`](./decision-log.md) | Settled decisions DZ-n (DZ-1…DZ-72 mirror the plan decisions D1–D72) with owner, date, status and landing block; open questions with their default; session decisions DS-n, folded from `pending/` |
 | [`../adr/README.md`](../adr/README.md) | ADR index (number · claim · status · lands · contexts) and the next free number; ADR 0010 is the process |
 | [`domain/events.md`](./domain/events.md) | Integration-event catalogue (`<context>.<past-tense>`) |
