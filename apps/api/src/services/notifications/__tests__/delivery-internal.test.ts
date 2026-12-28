@@ -26,6 +26,7 @@ import { callInline } from "../../jobs/dispatcher-of";
 import { dispatch } from "../jobs";
 import { send, settleAttempt } from "../send";
 import * as transport from "../transport";
+import { mailpitDatabase } from "./mailpit";
 
 let database: Database;
 let user: MintedUser;
@@ -100,6 +101,25 @@ function routed(
 function attempt(id: string, db = database) {
   return send(id, (run) => asService(db, "read write", run), env);
 }
+
+test("Mailpit dispatch requires the same local lane and no hosted transport", () => {
+  const lane = {
+    DATABASE_URL: "postgresql://127.0.0.1:29922/postgres",
+    SMTP_URL: "smtp://127.0.0.1:29925",
+  };
+  expect(mailpitDatabase(lane)).toBe(lane.DATABASE_URL);
+  for (const override of [
+    { RESEND_API_KEY: "configured" },
+    {
+      DATABASE_URL: "postgresql://example.test:29922/postgres",
+      SMTP_URL: "smtp://example.test:29925",
+    },
+    { SMTP_URL: "smtp://example.test:29925" },
+    { SMTP_URL: "smtp://127.0.0.1:29926" },
+    { SMTP_URL: "https://127.0.0.1:29925" },
+  ])
+    expect(() => mailpitDatabase({ ...lane, ...override })).toThrow("Expected lane Mailpit");
+});
 
 test("[control:B16B-INTERNAL] missing key, wrong key and a User bearer cannot dispatch", async () => {
   const id = await enqueue();
