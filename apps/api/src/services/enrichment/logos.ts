@@ -27,7 +27,7 @@ interface Brandfetch {
 
 export type ResolvedLogo = { name: string } & (
   | { kind: "monogram"; takenDown: boolean }
-  | ({ kind: "private" | "admin" | "provider"; src: string } & Partial<Brandfetch>)
+  | { kind: "private" | "admin" | "provider"; src: string }
   | ({ kind: "brandfetch" } & Brandfetch)
 );
 
@@ -87,11 +87,9 @@ export async function resolveLogos(
   const clientId = brandfetchClientId();
   return rows.map(({ name, merchant, provider, providerLogoUrl }, index): ResolvedLogo => {
     if (merchant?.takedown) return { name, kind: "monogram", takenDown: true };
-    const domain = logoDomain(merchant?.domain);
-    const fallback = domain && clientId ? { domain, brandfetchClientId: clientId } : undefined;
     const path = paths[index];
     const src = path && signed.get(path);
-    if (src) return { name, kind: "private", src, ...fallback };
+    if (src) return { name, kind: "private", src };
     if (
       merchant?.logoSource === "admin" &&
       merchant.logoEtag &&
@@ -102,12 +100,13 @@ export async function resolveLogos(
         name,
         kind: "admin",
         src: `${data.publicUrl}?v=${encodeURIComponent(merchant.logoEtag)}`,
-        ...fallback,
       };
     }
     const providerSrc = provider === "plaid" && plaidLogoUrl(providerLogoUrl);
-    if (providerSrc) return { name, kind: "provider", src: providerSrc, ...fallback };
-    if (fallback) return { name, kind: "brandfetch", ...fallback };
+    if (providerSrc) return { name, kind: "provider", src: providerSrc };
+    const domain = logoDomain(merchant?.domain);
+    if (domain && clientId)
+      return { name, kind: "brandfetch", domain, brandfetchClientId: clientId };
     return { name, kind: "monogram", takenDown: false };
   });
 }

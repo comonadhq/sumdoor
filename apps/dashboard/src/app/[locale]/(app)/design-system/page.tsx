@@ -99,8 +99,6 @@ export default async function DesignSystemPage() {
       caption: t("error"),
       name: t("clay"),
       src: failed,
-      domain: "clay.invalid",
-      brandfetchClientId: "gallery/demo",
     },
     { caption: t("disabled"), name: t("paper"), domain: "paper.invalid" },
     { caption: t("missing"), name: t("bell") },

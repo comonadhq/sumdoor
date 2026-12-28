@@ -42,36 +42,9 @@ test.describe("design-system gallery", { tag: "@lane:spine" }, () => {
     );
     await expect(browser).toHaveAttribute("loading", "lazy");
     await expect(browser).toHaveAttribute("referrerpolicy", "origin");
-    const boxes = await browser.evaluate(async (image: HTMLImageElement) => {
-      const canvas = document.createElement("canvas");
-      const sizes = [];
-      for (const [width, height] of [
-        [256, 128],
-        [1, 256],
-      ] as const) {
-        canvas.width = width;
-        canvas.height = height;
-        image.src = canvas.toDataURL("image/webp");
-        await image.decode();
-        const box = image.getBoundingClientRect();
-        sizes.push([box.width, box.height]);
-      }
-      return sizes;
-    });
-    expect(boxes).toEqual([
-      [40, 40],
-      [40, 40],
-    ]);
-    await expect(browser).toHaveCSS("object-fit", "contain");
     await expect(logos.getByRole("img", { name: copy.clay })).toHaveText("CS");
     await expect(logos.getByRole("img", { name: copy.grove }).first()).toHaveText("GC");
     await expect(logos.locator("img")).toHaveCount(4);
-    expect(requests.sort()).toEqual(
-      ["clay", "orbit"].map(
-        (name) =>
-          `https://cdn.brandfetch.io/${name}.invalid/w/128/h/128/fallback/404/icon?c=gallery%2Fdemo`,
-      ),
-    );
 
     await expect(page.getByRole("heading", { name: "Design system", level: 1 })).toBeVisible();
     await expect(page.locator('[data-token="--background"]')).toBeVisible();
@@ -122,5 +95,42 @@ test.describe("design-system gallery", { tag: "@lane:spine" }, () => {
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     const darkAxe = await new AxeBuilder({ page }).analyze();
     expect(darkAxe.violations).toEqual([]);
+
+    const boxes = await browser.evaluate(async (image: HTMLImageElement) => {
+      const canvas = document.createElement("canvas");
+      const sizes = [];
+      for (const [width, height] of [
+        [256, 128],
+        [1, 256],
+      ] as const) {
+        canvas.width = width;
+        canvas.height = height;
+        image.src = canvas.toDataURL("image/webp");
+        await image.decode();
+        const box = image.getBoundingClientRect();
+        sizes.push([box.width, box.height]);
+      }
+      return sizes;
+    });
+    expect(boxes).toEqual([
+      [40, 40],
+      [40, 40],
+    ]);
+    await expect(browser).toHaveCSS("object-fit", "contain");
+    for (const [name, initials] of [
+      [copy.grove, "GC"],
+      [copy.fold, "FP"],
+      [copy.tide, "TL"],
+      [copy.orbit, "OC"],
+    ] as const) {
+      const logo = logos.getByRole("img", { name }).last();
+      await expect(logo).toHaveAttribute("src", /.+/);
+      await logo.dispatchEvent("error");
+      await expect(logo).toHaveText(initials);
+    }
+    await expect(logos.locator("img")).toHaveCount(0);
+    expect(requests).toEqual([
+      "https://cdn.brandfetch.io/orbit.invalid/w/128/h/128/fallback/404/icon?c=gallery%2Fdemo",
+    ]);
   });
 });

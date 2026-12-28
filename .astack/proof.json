@@ -155,8 +155,8 @@
     },
     {
       "path": "packages/merchants/src/governance.ts",
-      "obligation": "B18-UPLOAD",
-      "modelRefs": ["Bounded"]
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["BrowserOnly", "Bounded"]
     },
     {
       "path": "packages/merchants/src/index.ts",
@@ -303,7 +303,7 @@
     "callersKnow": [
       "Each row carries its own Plaid source and approved Merchant.",
       "The caller supplies the current Space ID and Storage client.",
-      "The browser alone constructs the hotlink."
+      "The browser alone constructs the hotlink. An image error shows initials."
     ],
     "deletionTest": "Each caller would repeat the path check and could sign a private path before checking takedown.",
     "alternatives": [
@@ -370,7 +370,7 @@
     "config": "formal/b18-s4-logos-and-uploads/LogoPolicy.cfg",
     "dependencies": [],
     "bounds": [
-      "One row, three path cases, five switches, four upload checks and at most two failed images."
+      "One row, three path cases, five switches, four upload checks and at most one failed image."
     ],
     "fairness": [],
     "invariants": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"],
@@ -388,7 +388,7 @@
     }
   },
   "limits": [
-    "The model represents an eligible Plaid URL and a configured browser fallback with separate switches.",
+    "The model represents an eligible Plaid URL and a valid domain and client ID with separate switches.",
     "The model checks admission to decode. Tests check the codecs and metadata removal."
   ]
 }

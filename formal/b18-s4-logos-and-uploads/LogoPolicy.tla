@@ -6,7 +6,6 @@ VARIABLES down, path, signedOK, admin, plaid, browser, valid, step,
 inputs == <<down, path, signedOK, admin, plaid, browser, valid>>
 vars == <<inputs, step, requested, source, shown, decoded, encoded>>
 Initials == "monogram"
-Explicit == {"private", "admin", "provider"}
 
 Init ==
   /\ down \in BOOLEAN
@@ -43,7 +42,7 @@ Render ==
 
 Fail ==
   /\ step = 3 /\ shown # Initials
-  /\ shown' = IF shown \in Explicit /\ browser THEN "brandfetch" ELSE Initials
+  /\ shown' = Initials
   /\ UNCHANGED <<inputs, step, requested, source, decoded, encoded>>
 
 Check ==
@@ -68,7 +67,7 @@ Ordered == step >= 2 /\ ~down =>
     [] ~(path = "own" /\ signedOK) /\ admin -> source = "admin"
     [] ~(path = "own" /\ signedOK) /\ ~admin /\ plaid -> source = "provider"
     [] OTHER -> source = (IF browser THEN "descriptor" ELSE Initials)
-BrowserOnly == source # "brandfetch" /\ (shown = "brandfetch" => browser /\ step >= 3)
+BrowserOnly == source # "brandfetch" /\ (shown = "brandfetch" => source = "descriptor" /\ browser /\ step >= 3)
 Bounded == (step >= 4 => (decoded = (valid = {"size", "format", "dimensions", "scans"})))
            /\ (encoded => decoded)
 ====

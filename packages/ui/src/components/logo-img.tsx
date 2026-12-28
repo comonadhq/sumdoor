@@ -88,22 +88,10 @@ export function LogoImg({
   );
   if (takenDown) return initials;
   const image = { name, size, className: classes };
-  const hostname = logoDomain(domain);
-  const fallback =
-    hostname && brandfetchClientId?.trim() ? (
-      <Brandfetch
-        {...image}
-        domain={hostname}
-        clientId={brandfetchClientId.trim()}
-        fallback={initials}
-      />
-    ) : (
-      initials
-    );
   const source = src?.trim();
-  return source ? (
-    <ImageSource key={source} src={source} {...image} fallback={fallback} />
-  ) : (
-    fallback
-  );
+  if (source) return <ImageSource key={source} src={source} {...image} fallback={initials} />;
+  const hostname = logoDomain(domain);
+  const clientId = brandfetchClientId?.trim();
+  if (!hostname || !clientId) return initials;
+  return <Brandfetch {...image} domain={hostname} clientId={clientId} fallback={initials} />;
 }

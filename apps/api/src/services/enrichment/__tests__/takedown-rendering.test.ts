@@ -56,8 +56,8 @@ test("[control:B18-ORDER] takedown precedes signing, then admin, Plaid, browser 
       ]),
     ).toEqual([
       { kind: "monogram", name, takenDown: true },
-      { ...browser, kind: "admin", src: admin },
-      { ...browser, kind: "provider", src: providerLogoUrl },
+      { name, kind: "admin", src: admin },
+      { name, kind: "provider", src: providerLogoUrl },
       { ...browser, kind: "brandfetch" },
       { kind: "monogram", name, takenDown: false },
       { kind: "monogram", name, takenDown: false },
@@ -146,8 +146,12 @@ test("[control:B18-VAULT] only the owner gets a working signed URL from local St
   const { error } = await vault.upload(override.logoPath, bytes, { contentType: "image/webp" });
   expect(error).toBeNull();
   try {
+    process.env.BRANDFETCH_CLIENT_ID = "demo";
     const [logo] = await resolveLogos(storage, owner, [row]);
     if (logo?.kind !== "private") throw new Error("missing private logo");
+    expect(logo).not.toHaveProperty("domain");
+    expect(logo).not.toHaveProperty("brandfetchClientId");
+    delete process.env.BRANDFETCH_CLIENT_ID;
     const response = await fetch(logo.src);
     expect(response.ok).toBe(true);
     expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);

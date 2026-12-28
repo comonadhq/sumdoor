@@ -49,7 +49,7 @@ test("[control:B18-TAKEDOWN-UI] a takedown omits every URL, including the privat
   }
 });
 
-test("[control:B18-BROWSER] only the explicit source reaches server markup, even with a Brandfetch fallback", () => {
+test("[control:B18-BROWSER] only the explicit source reaches server markup, even if the caller also supplies a domain and client ID", () => {
   const props = { name: "North Bank", size: 1, domain: "example.invalid" };
   for (const brandfetchClientId of ["client/key", undefined, "  "]) {
     for (const src of ["", " ", undefined]) {
