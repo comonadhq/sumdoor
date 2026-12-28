@@ -103,10 +103,83 @@ test("[control:B11-STORE] only the owning Space can set a pending CSV mapping an
       const saved = await getImportBatchById(tx, owner.spaceId, id);
       expect(saved?.mapping).toEqual(mapping);
       expect(saved?.signage).toBe(signage);
-      await updateImportBatch(tx, owner.spaceId, id, { status: "running" });
-      expect(await storeImportMapping(tx, owner.spaceId, id, {}, "outflow_negative")).toBeNull();
-      expect((await getImportBatchById(tx, owner.spaceId, id))?.mapping).toEqual(mapping);
+      expect(
+        await storeImportMapping(tx, owner.spaceId, crypto.randomUUID(), mapping, signage),
+      ).toBeNull();
+      const replacement = { preset: "replacement" };
+      for (const patch of [
+        { status: "running" },
+        { status: "completed" },
+        { status: "failed" },
+        { status: "pending", undoneAt: "2026-01-02T12:00:00Z" },
+        { undoneAt: null, filePath: null },
+      ] as const) {
+        expect(await updateImportBatch(tx, owner.spaceId, id, patch)).not.toBeNull();
+        expect(
+          await storeImportMapping(tx, owner.spaceId, id, replacement, "outflow_negative"),
+        ).toBeNull();
+        expect(await getImportBatchById(tx, owner.spaceId, id)).toMatchObject({ mapping, signage });
+      }
+      const ofx = await createImportBatch(tx, owner.spaceId, {
+        accountId: account.id,
+        source: "ofx",
+        fileSha256: "b".repeat(64),
+        filePath: owner.spaceId + "/imports/sample.ofx",
+        signage: "outflow_negative",
+      });
+      if (!ofx) throw Error("Expected an OFX batch");
+      expect(await storeImportMapping(tx, owner.spaceId, ofx.id, mapping, signage)).toBeNull();
     });
+  } finally {
+    await helper.close();
+  }
+});
+
+test("invalid mapping writes fail before SQL", async () => {
+  const helper = await openOwnerTestDb();
+  try {
+    const spaceId = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    const mapping = { date: "Booked" };
+    const signage = "outflow_negative";
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    const { statements } = await helper.countStatements(async () => {
+      await expect(
+        storeImportMapping(helper.db, "bad", id, mapping, signage),
+      ).rejects.toMatchObject({
+        name: "ImportBatchesQueryError",
+        code: "invalid_space_id",
+      });
+      await expect(
+        storeImportMapping(helper.db, spaceId, "bad", mapping, signage),
+      ).rejects.toMatchObject({
+        name: "ImportBatchesQueryError",
+        code: "invalid_import_batch_id",
+      });
+      const invalid = { name: "ImportBatchesQueryError", code: "invalid_input" };
+      await expect(
+        Reflect.apply(storeImportMapping, undefined, [helper.db, spaceId, id, mapping, "bad"]),
+      ).rejects.toMatchObject(invalid);
+      for (const value of [
+        [],
+        "x",
+        42,
+        true,
+        null,
+        {},
+        { toJSON: () => "x" },
+        circular,
+        { nested: [Number.NaN] },
+        { bad: "\0" },
+        { bad: "\ud800" },
+      ]) {
+        await expect(
+          Reflect.apply(storeImportMapping, undefined, [helper.db, spaceId, id, value, signage]),
+        ).rejects.toMatchObject(invalid);
+      }
+    });
+    expect(statements).toBe(0);
   } finally {
     await helper.close();
   }

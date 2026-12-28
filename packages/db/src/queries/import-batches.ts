@@ -357,6 +357,26 @@ function combineAnd(conditions: readonly [SQL, ...SQL[]]): SQL {
   return sql.join([...conditions], sql` and `);
 }
 
+export function validateImportMappingWrite(
+  spaceId: unknown,
+  batchId: unknown,
+  mapping: unknown,
+  signage: unknown,
+) {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validBatchId = assertUuid(batchId, "invalid_import_batch_id", "batchId");
+  const validMapping = assertJsonObject(mapping, "invalid_input", "mapping");
+  if (Object.keys(validMapping).length === 0) {
+    throw new ImportBatchesQueryError("invalid_input", "import batches query: mapping is empty");
+  }
+  return {
+    spaceId: validSpaceId,
+    batchId: validBatchId,
+    mapping: validMapping,
+    signage: assertSignage(signage, "invalid_input"),
+  };
+}
+
 /** Lists Import batches of one Space ordered by creation time and id descending. */
 export async function listImportBatches(
   db: Db,
