@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import type { PlatformCapability } from "@sumdoor/db";
 import type { TaskId, TaskPayload, TriggerOptions } from "@sumdoor/jobs";
@@ -309,9 +309,12 @@ export const privilegedProcedure = markTransactional(
 
 const INTERNAL: InternalPrincipal = { kind: "internal" };
 
+const INTERNAL_KEY_HMAC_SALT = randomBytes(32);
+
 function isInternalKey(presented: string | undefined, configured: string | undefined): boolean {
   if (presented === undefined || configured === undefined || configured === "") return false;
-  const digest = (key: string) => createHash("sha256").update(key).digest();
+  const digest = (value: string) =>
+    createHmac("sha256", INTERNAL_KEY_HMAC_SALT).update(value).digest();
   return timingSafeEqual(digest(presented), digest(configured));
 }
 

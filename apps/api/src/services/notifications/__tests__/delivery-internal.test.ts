@@ -82,7 +82,12 @@ async function state(id: string, db = database) {
   return row;
 }
 
-function routed(extra: transport.EmailConfig & { SUPABASE_JWKS_URL?: string } = {}) {
+function routed(
+  extra: transport.EmailConfig & {
+    SUPABASE_JWKS_URL?: string;
+    INTERNAL_API_KEY?: string | undefined;
+  } = {},
+) {
   const app = createApp({ database, router: appRouter, env: { ...env, ...extra } });
   return (deliveryId: string, headers: Record<string, string> = internal) =>
     app.request("/trpc/notifications.send", {
@@ -107,7 +112,9 @@ test("[control:B16B-INTERNAL] missing key, wrong key and a User bearer cannot di
     const call = routed({ SUPABASE_JWKS_URL: jwks.jwksUrl });
     const cases: Record<string, string>[] = [
       {},
+      { "x-internal-key": "" },
       { "x-internal-key": "wrong" },
+      { "x-internal-key": crypto.randomUUID() },
       { Authorization: `Bearer ${await jwks.sign(user.id)}` },
     ];
     for (const headers of cases) {
@@ -115,8 +122,15 @@ test("[control:B16B-INTERNAL] missing key, wrong key and a User bearer cannot di
       expect(response.status).toBe(401);
       expect(await response.text()).toContain("UNAUTHORIZED");
     }
+    for (const configured of ["", undefined]) {
+      expect((await routed({ INTERNAL_API_KEY: configured })(id)).status).toBe(401);
+    }
     expect(transmit).not.toHaveBeenCalled();
     expect(await state(id)).toMatchObject({ attempts: 0, status: "pending" });
+    expect((await call(id, internal)).status).toBe(200);
+    expect(transmit).toHaveBeenCalledTimes(1);
+    const source = await Bun.file(new URL("../../../trpc/init.ts", import.meta.url)).text();
+    expect(source).not.toMatch(/createHash\(["']sha256["']\)/);
   } finally {
     transmit.mockRestore();
     await jwks.stop();
