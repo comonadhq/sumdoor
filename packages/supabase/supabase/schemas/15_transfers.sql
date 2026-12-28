@@ -132,6 +132,7 @@ begin
       where o.space_id = pair.space_id and o.id = pair.outflow_txn_id
         and o.transfer_id = pair.id and i.transfer_id = pair.id
         and o.kind = pair.kind and i.kind = pair.kind
+        and o.status in ('pending', 'posted') and i.status in ('pending', 'posted')
         and o.account_id <> i.account_id and o.amount_minor < 0 and i.amount_minor > 0
         and o.merged_into_id is null and o.superseded_by_id is null and o.removed_at is null
         and i.merged_into_id is null and i.superseded_by_id is null and i.removed_at is null
@@ -150,6 +151,7 @@ begin
         select count(*) from public.transactions f
         where f.space_id = pair.space_id and f.id = any(pair.fee_txn_ids)
           and f.merged_into_id is null and f.superseded_by_id is null and f.removed_at is null
+          and f.status in ('pending', 'posted')
           and f.transfer_id is null and not f.synthetic and not f.manual
           and (f.provider_mode = 'fee' or f.method = 'fee')
           and f.flow_type = 'fees_interest' and f.amount_minor < 0
@@ -188,7 +190,7 @@ create constraint trigger transactions_pair_insert_guard
   execute function private.transfer_pair_guard();
 
 create constraint trigger transactions_pair_guard
-  after delete or update of id, space_id, transfer_id, kind, account_id, amount_minor, authorized_date,
+  after delete or update of id, space_id, transfer_id, kind, status, account_id, amount_minor, authorized_date,
     booked_date, merged_into_id, superseded_by_id, removed_at, synthetic, manual, provider_mode, method, flow_type
   on public.transactions
   deferrable initially deferred

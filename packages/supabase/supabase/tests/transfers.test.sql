@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 grant usage on schema extensions to sumdoor_api;
 
-select plan(99);
+select plan(112);
 
 create function pg_temp.tx(n integer) returns uuid language sql immutable as $$
   select ('00000000-0000-4000-8141-' || lpad(n::text, 12, '0'))::uuid
@@ -93,6 +93,18 @@ select is((select count(*) from public.transactions where transfer_id is not nul
   'failed links leave no pointer');
 select is_empty('select * from public.transfers', 'failed links leave no pair');
 
+select throws_ok(format($$
+  do $test$
+  begin
+    update public.transactions set status = %L where id = pg_temp.tx(%s);
+    perform pg_temp.link(1, true);
+    raise exception 'linked an invalid Transaction';
+  end
+  $test$
+$$, status, n), '23514', null, 'I2: a new pair refuses a ' || part || ' with status ' || status)
+from (values (1, 'debit'), (2, 'credit'), (3, 'fee')) candidate(n, part)
+cross join (values ('excluded'), ('needs_review')) invalid(status);
+
 select lives_ok('select pg_temp.link(1, false)', 'service links both legs at score 0');
 insert into public.transfer_suggestions (space_id, a_id, b_id, kind, status, score, updated_at)
 select space_id, outflow, inflow, 'transfer', 'open', 0, timestamptz '2025-01-01T00:00:00Z' from fixture where n = 1;
@@ -176,6 +188,15 @@ from (values
   ('fx_spread_minor = 100'), ($$fx_spread_currency = 'GBP'$$),
   ($$fx_spread_minor = 100, fx_spread_currency = 'XXX'$$)
 ) invalid(change);
+
+select lives_ok($$
+  update public.transactions set status = 'pending' where id in (pg_temp.tx(1), pg_temp.tx(2), pg_temp.tx(3));
+  update public.transactions set status = 'posted' where id in (pg_temp.tx(1), pg_temp.tx(2), pg_temp.tx(3))
+$$, 'I5: linked legs and fees can move from pending to posted');
+select throws_ok(format('update public.transactions set status = %L where id = pg_temp.tx(%s)', status, n),
+  '23514', null, 'I2: a linked ' || part || ' cannot become ' || status)
+from (values (1, 'debit'), (2, 'credit'), (3, 'fee')) linked(n, part)
+cross join (values ('excluded'), ('needs_review')) invalid(status);
 
 select throws_ok(format('update public.transactions set %s where id = pg_temp.tx(%s)', change, n),
   '23514', null, 'I2: linked Transaction refuses ' || change)
