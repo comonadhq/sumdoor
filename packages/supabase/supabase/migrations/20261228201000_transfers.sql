@@ -134,6 +134,7 @@ begin
         and o.transfer_id = pair.id and i.transfer_id = pair.id
         and o.kind = pair.kind and i.kind = pair.kind
         and o.status in ('pending', 'posted') and i.status in ('pending', 'posted')
+        and not (o.synthetic and i.synthetic)
         and o.account_id <> i.account_id and o.amount_minor < 0 and i.amount_minor > 0
         and o.merged_into_id is null and o.superseded_by_id is null and o.removed_at is null
         and i.merged_into_id is null and i.superseded_by_id is null and i.removed_at is null

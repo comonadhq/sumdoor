@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 grant usage on schema extensions to sumdoor_api;
 
-select plan(112);
+select plan(114);
 
 create function pg_temp.tx(n integer) returns uuid language sql immutable as $$
   select ('00000000-0000-4000-8141-' || lpad(n::text, 12, '0'))::uuid
@@ -197,6 +197,12 @@ select throws_ok(format('update public.transactions set status = %L where id = p
   '23514', null, 'I2: a linked ' || part || ' cannot become ' || status)
 from (values (1, 'debit'), (2, 'credit'), (3, 'fee')) linked(n, part)
 cross join (values ('excluded'), ('needs_review')) invalid(status);
+
+select lives_ok('update public.transactions set synthetic = true where id = pg_temp.tx(2)',
+  'I2: one synthetic mirror can pair with a real leg');
+select throws_ok('update public.transactions set synthetic = true where id = pg_temp.tx(1)',
+  '23514', null, 'I2: both legs cannot be synthetic');
+update public.transactions set synthetic = false where id in (pg_temp.tx(1), pg_temp.tx(2));
 
 select throws_ok(format('update public.transactions set %s where id = pg_temp.tx(%s)', change, n),
   '23514', null, 'I2: linked Transaction refuses ' || change)
