@@ -281,6 +281,14 @@
         "@types/bun": "catalog:",
       },
     },
+    "packages/merchants": {
+      "name": "@sumdoor/merchants",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@sumdoor/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+      },
+    },
     "packages/permissions": {
       "name": "@sumdoor/permissions",
       "version": "0.0.0",
@@ -1078,6 +1086,8 @@
     "@sumdoor/llm": ["@sumdoor/llm@workspace:packages/llm"],
 
     "@sumdoor/mcp": ["@sumdoor/mcp@workspace:packages/mcp"],
+
+    "@sumdoor/merchants": ["@sumdoor/merchants@workspace:packages/merchants"],
 
     "@sumdoor/permissions": ["@sumdoor/permissions@workspace:packages/permissions"],
 

@@ -1,0 +1,186 @@
+import { expect, test } from "bun:test";
+
+import { alias, books, cafe, input, own, resolutions } from "../../goldens/resolutions";
+import { type MerchantAlias, type MerchantCandidates, resolveMerchant } from "../index";
+
+const pool: MerchantCandidates = {
+  merchants: [cafe, books],
+  aliases: [alias],
+  trigramCandidates: [],
+};
+
+test("[control:B18-ORDER] all synthetic resolutions and their evidence survive candidate reversal", () => {
+  expect(resolutions).toHaveLength(19);
+  let correct = 0;
+  for (const row of resolutions) {
+    const { merchants, aliases, trigramCandidates } = row.candidates;
+    const reversed = {
+      merchants: [...merchants].reverse(),
+      aliases: [...aliases].reverse(),
+      trigramCandidates: [...trigramCandidates].reverse(),
+    };
+    const actual = resolveMerchant(row.input, row.candidates);
+    expect(actual).toEqual(row.expected);
+    expect(resolveMerchant(row.input, reversed)).toEqual(row.expected);
+    if (actual.merchantId === row.expected.merchantId && actual.source === row.expected.source)
+      correct++;
+  }
+  expect(correct / resolutions.length).toBe(1);
+});
+
+test("[control:B18-SPACE] own aliases outrank equivalent globals at each private tier", () => {
+  for (const [kind, pattern] of [
+    ["provider_entity", "provider-id"],
+    ["exact", input.rawDescriptor],
+    ["normalized", "blue tit cafe"],
+    ["prefix", "blue"],
+  ] as const) {
+    const aliases = [
+      { ...alias, kind, pattern, weight: 100 },
+      { ...own, kind, pattern },
+    ];
+    const result = resolveMerchant(
+      { ...input, providerEntityId: "provider-id" },
+      { ...pool, aliases },
+    );
+    expect(result).toMatchObject({ merchantId: "books", source: kind, matchedAliasId: "private" });
+  }
+});
+
+test("[control:B18-FILTER] private rules require an own Space and Provider, and globals require a null Space", () => {
+  const invalid: MerchantAlias[] = [
+    { ...own, provider: null },
+    { ...own, provider: "plaid" },
+    { ...own, spaceId: null },
+    { ...own, kind: "regex", pattern: "^SQ" },
+    { ...alias, spaceId: "north" },
+    { ...alias, provider: "manual" },
+    { ...alias, amountSign: "credit" },
+    { ...alias, pattern: " " },
+  ];
+  expect(resolveMerchant(input, { ...pool, aliases: invalid })).toEqual(
+    resolveMerchant(input, { ...pool, aliases: [] }),
+  );
+  const restricted = { ...alias, country: "GB" };
+  const candidates = { ...pool, aliases: [restricted] };
+  expect(resolveMerchant({ ...input, countryCode: null }, candidates).resolved).toBe(false);
+  expect(
+    resolveMerchant({ ...input, countryCode: null, homeCountry: "GB" }, candidates).merchantId,
+  ).toBe("blue");
+  expect(
+    resolveMerchant({ ...input, countryCode: "DE", homeCountry: "GB" }, candidates).resolved,
+  ).toBe(false);
+});
+
+test("a protected choice never falls through to an automatic match", () => {
+  expect(resolveMerchant({ ...input, locked: true }, pool)).toMatchObject({
+    merchantId: null,
+    reason: "locked",
+  });
+  for (const existingUserMerchantId of ["unknown", "books"]) {
+    const candidates = { ...pool, merchants: [cafe, { ...books, status: "retired" as const }] };
+    expect(resolveMerchant({ ...input, existingUserMerchantId }, candidates)).toMatchObject({
+      merchantId: null,
+      reason: "filtered_out",
+    });
+  }
+  expect(
+    resolveMerchant({ ...input, locked: true, existingUserMerchantId: "books" }, pool),
+  ).toMatchObject({ merchantId: "books", source: "user" });
+});
+
+test("a counterparty can supply evidence without changing the fallback descriptor", () => {
+  const row = { ...input, rawDescriptor: "PAYMENT", counterpartyName: "Blue Tit Café" };
+  expect(resolveMerchant(row, pool).source).toBe("normalized");
+  expect(resolveMerchant(row, { ...pool, aliases: [] })).toMatchObject({
+    tidyDescriptor: "PAYMENT",
+    monogram: "P",
+  });
+});
+
+test("longer prefixes win before weight, then alias ID settles equal weights", () => {
+  const prefix: MerchantAlias = { ...alias, kind: "prefix", pattern: "blue tit" };
+  const aliases = [
+    { ...prefix, pattern: "blue", weight: 99 },
+    { ...prefix, id: "a", weight: 1 },
+    { ...prefix, id: "c", weight: 2 },
+    { ...prefix, id: "b", weight: 2 },
+  ];
+  expect(resolveMerchant(input, { ...pool, aliases }).matchedAliasId).toBe("b");
+});
+
+test("[control:B18-REGEX] global rules accept a flat expression and refuse malformed, nested or excessive patterns", () => {
+  const row = { ...input, rawDescriptor: "BLUE TIT 42" };
+  const match = (pattern: string, rawDescriptor = row.rawDescriptor) =>
+    resolveMerchant(
+      { ...row, rawDescriptor },
+      { ...pool, aliases: [{ ...alias, kind: "regex", pattern }] },
+    );
+  expect(match("^blue tit [0-9]{2}$").source).toBe("regex");
+  expect(match("^BLUE\\s+TIT").source).toBe("regex");
+  for (const pattern of [
+    "[",
+    "(a+)+$",
+    "^(a|aa)+$",
+    "^a*a*a*b",
+    "^a{1000000}",
+    "^a(?=a)",
+    "^a\\1",
+    "^",
+    "a".repeat(129),
+  ]) {
+    expect(match(pattern, "a".repeat(200) + "!").resolved).toBe(false);
+  }
+  expect(match("^a", "a".repeat(257)).resolved).toBe(false);
+});
+
+test("[control:B18-TRIGRAM] rank only distinct eligible Merchants and keep the exact score and gap boundaries", () => {
+  const rank = (similarity: number, other: number) =>
+    resolveMerchant(input, {
+      merchants: [
+        cafe,
+        books,
+        { ...cafe, id: "retired", status: "retired" },
+        { ...cafe, id: "merged", mergedInto: "books" },
+        { ...cafe, id: "foreign", countryCodes: ["DE"] },
+        { ...cafe, id: "other", mcc: ["5411"] },
+      ],
+      aliases: [],
+      trigramCandidates: [
+        ...["retired", "merged", "foreign", "other", "missing"].map((merchantId) => ({
+          merchantId,
+          similarity: 1,
+        })),
+        { merchantId: "books", similarity: 1, amountSign: "credit" },
+        { merchantId: "blue", similarity },
+        { merchantId: "books", similarity: other },
+        { merchantId: "blue", similarity: similarity - 0.001 },
+      ],
+    });
+  expect(rank(0.6, 0.55)).toEqual({
+    merchantId: "blue",
+    confidence: 60,
+    source: "trigram",
+    matchedAliasId: null,
+    resolved: true,
+  });
+  expect(rank(0.856, 0.8)).toMatchObject({ merchantId: "blue", confidence: 86 });
+  expect(rank(0.8, 0.8)).toMatchObject({ reason: "ambiguous" });
+  expect(rank(0.8, 0.751)).toMatchObject({ reason: "ambiguous" });
+  expect(rank(0.599, 0.4)).toMatchObject({ reason: "no_match" });
+  expect(rank(Number.NaN, 1.1)).toMatchObject({ reason: "no_match" });
+});
+
+test("a missing description uses the tidy counterparty or an empty fallback", () => {
+  const row = { ...input, rawDescriptor: null };
+  expect(resolveMerchant({ ...row, counterpartyName: "SQ *BOOKS LTD" }, pool)).toMatchObject({
+    tidyDescriptor: "BOOKS",
+    monogram: "B",
+    reason: "no_match",
+  });
+  expect(resolveMerchant(row, pool)).toMatchObject({
+    tidyDescriptor: "",
+    monogram: "?",
+    reason: "no_match",
+  });
+});
