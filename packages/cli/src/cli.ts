@@ -156,6 +156,7 @@ function queryOf(fields: Readonly<Record<string, unknown>>): string {
 }
 
 const PATH_FIELD = /\{([^}]+)\}/g;
+const BARE_POST_OPERATIONS = new Set(["activities.undo", "imports.confirm", "imports.undo"]);
 
 function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unknown>>) {
   const body = { ...input };
@@ -177,8 +178,7 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
   }
   const isBare = Object.keys(body).length === 0;
   if (isBare && door.method === "DELETE") return { path };
-  if (isBare && (door.operationId === "activities.undo" || door.operationId === "imports.confirm"))
-    return { path, body };
+  if (isBare && BARE_POST_OPERATIONS.has(door.operationId)) return { path, body };
   if (isBare) {
     throw new CliError(
       EXIT_CODES.USAGE,

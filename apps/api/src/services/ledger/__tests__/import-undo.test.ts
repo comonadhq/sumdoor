@@ -473,3 +473,37 @@ test("I19_import_undo_scope [control:B11-PARTITION] reviewImportRows preserves o
   });
   expect(() => reviewImportRows([{ id: kept, reason: "unknown" }])).toThrow();
 });
+
+test("import undo --dry-run shows the effect without removing rows", async () => {
+  const { id, insert } = await batch("completed");
+  const row = await insert();
+  const result = await doors.cli(bearer, ["import", "undo", "--id", id, "--dry-run"]);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain("untouched transactions");
+  expect(await visible(id)).toEqual([row]);
+  expect(await audit(id)).toHaveLength(0);
+});
+
+test("import undo --yes --json confirms and returns the removed rows", async () => {
+  const { id, insert } = await batch("completed");
+  const row = await insert();
+  const result = await doors.cli(bearer, ["import", "undo", "--id", id, "--yes", "--json"]);
+  expect(result.exitCode).toBe(0);
+  expect(IMPORT_UNDONE.parse(JSON.parse(result.stdout))).toMatchObject({
+    id,
+    softDeletedIds: [row],
+  });
+  expect(await visible(id)).toEqual([]);
+});
+
+test("import undo --stdin confirms and returns the rows kept for review", async () => {
+  const { id, insert } = await batch("completed");
+  const row = await insert({ notes: "Keep this" });
+  const result = dataOf(await doors.confirmed("cli", undo(id)));
+  expect(IMPORT_UNDONE.parse(result)).toMatchObject({
+    id,
+    keptForReview: [{ id: row, reason: "notes" }],
+  });
+  expect(await visible(id)).toEqual([row]);
+  expect(await audit(id)).toHaveLength(1);
+});
