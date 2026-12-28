@@ -1,0 +1,172 @@
+import {
+  createAttachment,
+  deleteAttachment,
+  getAttachmentById,
+} from "@sumdoor/db/queries/attachments";
+import type { Db } from "@sumdoor/db/queries/db";
+import { lockVisibleTransactionsByIds } from "@sumdoor/db/queries/transactions";
+import { ATTACHMENT_KINDS } from "@sumdoor/db/vocabularies";
+import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
+import { z } from "zod";
+
+import type { OnAfterCommit } from "../../trpc/init";
+import { refused } from "./accounts";
+import { checkAttachment, MAX_ATTACHMENT_BYTES } from "./attachment-file";
+
+export const TRANSACTIONS_ATTACH = z.strictObject({
+  id: z.guid(),
+  uploadPath: z.string(),
+  kind: z.enum(ATTACHMENT_KINDS).default("receipt"),
+});
+export const TRANSACTIONS_DETACH = z.strictObject({ id: z.guid(), attachmentId: z.guid() });
+export const ATTACHMENT_RESULT = z.object({ transactionId: z.guid(), attachmentId: z.guid() });
+
+const config = z.object({ SUPABASE_URL: z.url(), SUPABASE_SECRET_KEY: z.string().trim().min(1) });
+const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ledger" });
+
+function childOf(path: string, prefix: string) {
+  return (
+    path.startsWith(prefix) &&
+    !path.includes("..") &&
+    /^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(path.slice(prefix.length))
+  );
+}
+
+function attachmentStorage() {
+  const env = config.safeParse(process.env);
+  if (!env.success) return null;
+  const request = (path: string, init?: RequestInit) =>
+    fetch(new URL(`/storage/v1/object/vault/${path}`, env.data.SUPABASE_URL), {
+      ...init,
+      headers: { apikey: env.data.SUPABASE_SECRET_KEY, ...init?.headers },
+      redirect: "error",
+      signal: AbortSignal.timeout(60000),
+    });
+  return {
+    async read(path: string) {
+      const response = await request(path);
+      if (!response.ok || !response.body) {
+        await response.body?.cancel();
+        if (response.status === 400 || response.status === 404) return null;
+        throw new Error("Vault read failed");
+      }
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      for (;;) {
+        const part = await reader.read();
+        if (part.done) return Buffer.concat(chunks, size);
+        size += part.value.byteLength;
+        if (size > MAX_ATTACHMENT_BYTES) {
+          await reader.cancel();
+          return Buffer.alloc(0);
+        }
+        chunks.push(part.value);
+      }
+    },
+    async store(path: string, file: NonNullable<ReturnType<typeof checkAttachment>>) {
+      const response = await request(path, {
+        method: "POST",
+        headers: { "content-type": file.mediaType },
+        body: new Uint8Array(file.bytes),
+      });
+      await response.body?.cancel();
+      if (!response.ok) throw new Error("Vault write failed");
+    },
+    async remove(path: string) {
+      const response = await request(path, { method: "DELETE" });
+      await response.body?.cancel();
+      if (!response.ok) throw new Error("Vault removal failed");
+    },
+  };
+}
+
+export async function attachTransaction(
+  db: Db,
+  spaceId: string,
+  { id: transactionId, uploadPath, kind }: z.output<typeof TRANSACTIONS_ATTACH>,
+  onAfterCommit: OnAfterCommit,
+) {
+  const invalidPath = refused({
+    code: "BAD_REQUEST",
+    reason: "uploadPath: expected an upload of this Space",
+  });
+  const prefix = `${spaceId}/uploads/`;
+  if (
+    !uploadPath.startsWith(prefix) ||
+    !z.uuid().safeParse(uploadPath.slice(prefix.length)).success
+  )
+    return invalidPath;
+  const parent = await lockVisibleTransactionsByIds(db, spaceId, [transactionId]);
+  if (!parent.ok) return refused({ code: "FORBIDDEN" });
+  const storage = attachmentStorage();
+  if (!storage) return refused({ code: "SERVICE_UNAVAILABLE" });
+  const bytes = await storage.read(uploadPath);
+  if (!bytes) return invalidPath;
+  const file = checkAttachment(bytes);
+  if (!file) {
+    await storage.remove(uploadPath);
+    return refused({ code: "BAD_REQUEST", reason: "uploadPath: invalid or oversized attachment" });
+  }
+  const attachmentId = crypto.randomUUID();
+  const path = `${spaceId}/attachments/${attachmentId}.${file.ext}`;
+  await storage.store(path, file);
+  try {
+    const created = await createAttachment(db, spaceId, {
+      id: attachmentId,
+      transactionId,
+      path,
+      kind,
+    });
+    if (!created) throw new Error("missing locked Transaction");
+    onAfterCommit(async () => {
+      try {
+        await storage.remove(uploadPath);
+      } catch {
+        console.error(
+          JSON.stringify({
+            level: "error",
+            event: "attachment_upload_cleanup_failed",
+            spaceId,
+            transactionId,
+            attachmentId,
+          }),
+        );
+      }
+    });
+    return { ok: true as const, events: created.events, result: { transactionId, attachmentId } };
+  } catch (error) {
+    await storage.remove(path);
+    throw error;
+  }
+}
+
+export async function detachTransaction(
+  db: Db,
+  spaceId: string,
+  { id, attachmentId }: z.output<typeof TRANSACTIONS_DETACH>,
+  confirm: (effect: string) => void,
+) {
+  const parent = await lockVisibleTransactionsByIds(db, spaceId, [id]);
+  if (!parent.ok) return refused({ code: "FORBIDDEN" });
+  const [row] = parent.rows;
+  const file = await getAttachmentById(db, spaceId, attachmentId, { lock: true });
+  if (!file || file.transactionId !== row.id || !childOf(file.path, `${spaceId}/attachments/`))
+    return refused({ code: "FORBIDDEN" });
+  const storage = attachmentStorage();
+  if (!storage) return refused({ code: "SERVICE_UNAVAILABLE" });
+  confirm(
+    t("transactions.files.effect", {
+      kind: file.kind,
+      transaction: row.displayName ?? row.rawDescription ?? row.id,
+    }),
+  );
+  await storage.remove(file.path);
+  const removed = await deleteAttachment(db, spaceId, file.id, { transactionId: row.id });
+  if (!removed) throw new Error("missing locked Attachment");
+  return {
+    ok: true as const,
+    events: removed.events,
+    result: { transactionId: row.id, attachmentId: file.id },
+  };
+}

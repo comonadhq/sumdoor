@@ -234,10 +234,11 @@ export async function getAttachmentById(
   db: Db,
   spaceId: string,
   attachmentId: string,
+  options: { readonly lock?: boolean } = {},
 ): Promise<AttachmentRow | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validAttachmentId = assertUuid(attachmentId, "invalid_attachment_id", "attachmentId");
-  const [row] = await db
+  const query = db
     .select({
       id: attachments.id,
       spaceId: attachments.spaceId,
@@ -263,6 +264,7 @@ export async function getAttachmentById(
       ]),
     )
     .limit(1);
+  const [row] = await (options.lock ? query.for("update", { of: attachments }) : query);
   return row ?? null;
 }
 

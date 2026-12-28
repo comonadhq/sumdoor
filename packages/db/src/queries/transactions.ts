@@ -1,4 +1,4 @@
-import { asc, desc, eq, gte, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+import { asc, count, desc, eq, gte, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 
 import {
   attachments,
@@ -555,6 +555,21 @@ export async function getTransactionSpaceId(db: Db, id: string): Promise<string 
     )
     .limit(1);
   return row?.spaceId;
+}
+
+export async function splitCounts(db: Db, spaceId: string, ids: readonly string[]) {
+  if (ids.length === 0) return new Map<string, number>();
+  const rows = await db
+    .select({ id: transactionSplits.transactionId, total: count() })
+    .from(transactionSplits)
+    .where(
+      combineAnd([
+        eq(transactionSplits.spaceId, spaceId),
+        inArray(transactionSplits.transactionId, [...ids]),
+      ]),
+    )
+    .groupBy(transactionSplits.transactionId);
+  return new Map(rows.map(({ id, total }) => [id, total]));
 }
 
 /** Reads one visible Transaction of a Space together with its Splits, Tags, and Attachments via core selects. */

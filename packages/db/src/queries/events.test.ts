@@ -196,7 +196,7 @@ describe("packages/db/src/queries/events.ts", () => {
             },
           },
           splits: { before: [splitBefore], after: [splitAfter] },
-          attachments: { remove: [attA, attB] },
+          attachments: { door: "transactions_detach", remove: [attA, attB] },
         },
         groupId: "cmd-group-1",
       },
@@ -470,7 +470,7 @@ describe("packages/db/src/queries/events.ts", () => {
     expect(dupAtt[0]?.undo).toEqual({
       op: "transaction.revert",
       transactionId: txnId,
-      attachments: { remove: [attSame] },
+      attachments: { door: "transactions_detach", remove: [attSame] },
     });
 
     const irreversibleFirst = joinTransactionUpdatedEvents([

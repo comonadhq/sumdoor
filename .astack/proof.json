@@ -1,272 +1,478 @@
 {
   "version": 1,
-  "change": "B09/S4 Transaction detail sheet, field locks and transactions_get and transactions_update on four Doors",
-  "base": "8c8b171b5fcadd6b05b94464edff6618d0a8326f",
+  "change": "B09/S5 Manual Transactions, Split replacement, Flow type overrides and private Attachments on four Doors",
+  "base": "07e025db640449cd7f70a07905c737d12c0b0b10",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
+    },
+    {
+      "path": "apps/api/src/__tests__/attachment-doors.test.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
       "path": "apps/api/src/__tests__/transaction-doors.test.ts",
-      "obligation": "B09-S4-EDIT",
-      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/attachment-file.test.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/attachment-fixtures.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/attachment-file.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.test.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transaction-attachments.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
       "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B09-S4-EDIT",
-      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "apps/api/src/trpc/routers/transactions.ts",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__dark__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-transaction-create__dark__1440.png",
+      "obligation": "B09-S5-CREATE",
+      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__dark__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-transaction-create__dark__390.png",
+      "obligation": "B09-S5-CREATE",
+      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__light__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-transaction-create__light__1440.png",
+      "obligation": "B09-S5-CREATE",
+      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet--as-other__light__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--sheet-transaction-create__light__390.png",
+      "obligation": "B09-S5-CREATE",
+      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__dark__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-attachments--as-other__dark__1440.png",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__dark__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-attachments--as-other__dark__390.png",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__light__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-attachments--as-other__light__1440.png",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-locked__light__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-attachments--as-other__light__390.png",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__dark__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-attachments__dark__1440.png",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__dark__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-attachments__dark__390.png",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__light__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-attachments__light__1440.png",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-not-available__light__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-attachments__light__390.png",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__dark__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-split_balanced__dark__1440.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__dark__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-split_balanced__dark__390.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__light__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-split_balanced__light__1440.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet-original__light__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-split_balanced__light__390.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet__dark__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-split_unbalanced__dark__1440.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet__dark__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-split_unbalanced__dark__390.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet__light__1440.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-split_unbalanced__light__1440.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--sheet__light__390.png",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/e2e/screens/transactions--state-split_unbalanced__light__390.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-splits_stale__dark__1440.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-splits_stale__dark__390.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-splits_stale__light__1440.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-splits_stale__light__390.png",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
       "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "apps/dashboard/src/components/sheets/registry.ts",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S5-CREATE",
+      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/card-list.tsx",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/src/components/transactions/bulk-bar.tsx",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "apps/dashboard/src/components/transactions/cells.tsx",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/door-types.ts",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/src/components/transactions/create-transaction-sheet.tsx",
+      "obligation": "B09-S5-CREATE",
+      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/draft-category.tsx",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "apps/dashboard/src/components/transactions/registry.ts",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/shortcuts.test.tsx",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/src/components/transactions/split-editor.tsx",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/shortcuts.tsx",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "apps/dashboard/src/components/transactions/transaction-files.tsx",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
       "path": "apps/dashboard/src/components/transactions/transaction-sheet.tsx",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
       "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transactions-table.tsx",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S5-CREATE",
+      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
     },
     {
-      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
       "path": "docs/product/blocks/B09.md",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b09-s4-detail-sheet-doors.md",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B09-S5-CREATE",
+      "modelRefs": ["ManualCreateOnly", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+    },
+    {
+      "path": "docs/product/pending/alex-b09-s5-splits-attachments-create.md",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
       "path": "formal/b09-transactions-table/TransactionsList.cfg",
-      "obligation": "B09-S4-EDIT",
-      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "formal/b09-transactions-table/TransactionsList.tla",
-      "obligation": "B09-S4-EDIT",
-      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "formal/b09-transactions-table/contract.md",
-      "obligation": "B09-S4-EDIT",
-      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "formal/b09-transactions-table/spec-drift.json",
-      "obligation": "B09-S4-EDIT",
-      "modelRefs": ["OnlyEditedFieldsLock", "UnknownAmountHidesBaseRate", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "packages/cli/src/commands.ts",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     },
     {
       "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
+    },
+    {
+      "path": "packages/db/src/queries/attachments.test.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
+    },
+    {
+      "path": "packages/db/src/queries/attachments.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
+    },
+    {
+      "path": "packages/db/src/queries/events.test.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
+    },
+    {
+      "path": "packages/db/src/queries/events.ts",
+      "obligation": "B09-S5-VAULT",
+      "modelRefs": ["VaultMatchesRow"]
     },
     {
       "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent", "SaveClearsStale", "OverrideReachesEverySplit"]
     },
     {
       "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B09-S4-SHEET",
-      "modelRefs": ["SheetHasVisibleRow", "OnlyEditedFieldsLock", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
+    },
+    {
+      "path": "packages/ui/src/components/amount.tsx",
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": ["I1_splits_sum_to_parent"]
     },
     {
       "path": "tooling/parity/report.md",
-      "obligation": "B09-S4-DETAIL",
-      "modelRefs": ["SheetHasVisibleRow", "MissingRateNeverReady"]
+      "obligation": "B09-S5-SPLIT",
+      "modelRefs": [
+        "I1_splits_sum_to_parent",
+        "SaveClearsStale",
+        "OverrideReachesEverySplit",
+        "ManualCreateOnly",
+        "VaultMatchesRow"
+      ]
     }
   ],
   "domain": {
@@ -274,7 +480,7 @@
     "glossary": "docs/product/glossary.md",
     "aggregate": {
       "path": "apps/api/src/services/ledger/transactions.ts",
-      "symbol": "updateTransaction"
+      "symbol": "splitTransaction"
     },
     "terms": [
       "Space",
@@ -287,7 +493,9 @@
       "Category",
       "Empty state",
       "Locked fields",
-      "Confirm token"
+      "Confirm token",
+      "Split",
+      "Attachment"
     ],
     "invariants": [
       {
@@ -313,6 +521,26 @@
       {
         "name": "SheetHasVisibleRow",
         "modelRef": "SheetHasVisibleRow"
+      },
+      {
+        "name": "I1_splits_sum_to_parent",
+        "modelRef": "I1_splits_sum_to_parent"
+      },
+      {
+        "name": "SaveClearsStale",
+        "modelRef": "SaveClearsStale"
+      },
+      {
+        "name": "OverrideReachesEverySplit",
+        "modelRef": "OverrideReachesEverySplit"
+      },
+      {
+        "name": "ManualCreateOnly",
+        "modelRef": "ManualCreateOnly"
+      },
+      {
+        "name": "VaultMatchesRow",
+        "modelRef": "VaultMatchesRow"
       }
     ],
     "adrs": [
@@ -331,7 +559,10 @@
         "B09-S1-SURFACE",
         "B09-S4-DETAIL",
         "B09-S4-EDIT",
-        "B09-S4-SHEET"
+        "B09-S4-SHEET",
+        "B09-S5-SPLIT",
+        "B09-S5-CREATE",
+        "B09-S5-VAULT"
       ]
     }
   },
@@ -414,15 +645,18 @@
     "typedWitness": "apps/dashboard/src/lib/search-params/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "getTransaction and updateTransaction hide row visibility, missing amounts, lock union, Tag replacement and audit assembly.",
+    "hides": "The Ledger services hide row visibility, lock union, Flow type derivation, FX snapshots and the order of Vault writes and audit events.",
     "callersKnow": [
       "A query with no date filter never answers partial.",
       "A missing amount or missing FX rate leaves every Door as not_available with its reason, never 0.",
       "A partial answer with zero rows renders no_match under the banner and never no_data.",
       "TransactionsTable runs in list mode or read-only preview mode over PreviewRow, SearchFilter reflects URL filters as removable chips, and bulk actions honour the 200-row ceiling and Confirm token protocol.",
-      "The sheet reads a visible Transaction. An edit locks the named Category, override and notes. Tags and the derived Flow type add no lock."
+      "The sheet reads a visible Transaction. An edit locks the named Category, override and notes. Tags and the derived Flow type add no lock.",
+      "A Split save replaces all lines. An override applies to each line until cleared.",
+      "A manual Account takes a posted Transaction in its own currency.",
+      "The browser signs uploads and reads files. When the tab regains focus, the browser refreshes signed links that are at least 30 minutes old. The attach and detach Doors return ids."
     ],
-    "deletionTest": "Without getTransaction and updateTransaction each caller would repeat the visibility check, field rules, derivation and audit join.",
+    "deletionTest": "Without these services each transport would repeat the Split sum, Account, FX and Storage rules.",
     "alternatives": [
       {
         "name": "Return JSON null or 0 for missing base or held amounts",
@@ -468,13 +702,50 @@
           "symbol": "updateTransaction"
         },
         "modelAction": "Edit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "splitTransaction"
+        },
+        "modelAction": "SaveSplits"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "createTransaction"
+        },
+        "modelAction": "Create"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transactions.ts",
+          "symbol": "updateTransaction"
+        },
+        "modelAction": "SetOverride"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transaction-attachments.ts",
+          "symbol": "attachTransaction"
+        },
+        "modelAction": "Attach"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/transaction-attachments.ts",
+          "symbol": "detachTransaction"
+        },
+        "modelAction": "Detach"
       }
     ],
     "omitted": [
+      "The model omits time and tab focus. B09-S5-FOCUS in transactions-table.test.tsx verifies the signed link before and after expiry.",
       "Bulk Category/Tag updates, Flow type derivation, I5 locked_fields, concurrent-edit lock union, I13 audit Activities, exclude/restore balance read-back, G20 soft removal and Confirm token refusal-before-mint order are verified by transaction-doors.test.ts, packages/db/src/queries/transactions.test.ts and packages/db/src/queries/tags.test.ts.",
       "Category seed derivation is verified by seeded-flow-types.test.ts.",
       "Bulk bar controls, bulk_action place, confirm dialog, 200-row ceiling guard, filter chips, shortcuts, updating state, column settings persistence, zero pre-scroll fetches, 390px cards and axe are verified by transactions-table.test.tsx and transactions.spec.ts.",
-      "ReadDetail uses the list visibility and money states. Edit models a combined patch as separate field edits. The four Door tests cover atomicity, refusal bytes, real values, Tag creation, scopes and undo. Browser tests cover the URL, focus, both pickers and lazy loading."
+      "ReadDetail uses the list visibility and money states. Edit models a combined patch as separate field edits. The four Door tests cover atomicity, refusal bytes, real values, Tag creation, scopes and undo. Browser tests cover the URL, focus, both pickers and lazy loading.",
+      "The model abstracts each Vault operation to its completed outcome. Storage tests cover insert and cleanup failures, the path, bytes, metadata, isolation and removal order. The four Door tests cover Category precedence, Split amounts and balance updates. The REST tests cover the 200 Split maximum and lock order."
     ]
   },
   "model": {
@@ -483,7 +754,8 @@
     "dependencies": [],
     "bounds": [
       "Two Accounts with three start states, four filter shapes, boolean row presence, known or unknown row amount and known or missing FX rate.",
-      "One visible or absent Transaction. Four editable fields. Any ordering of edits on the same row."
+      "One visible or absent Transaction. Four editable fields. Any ordering of edits on the same row.",
+      "A parent amount of -3 with six empty, single, invalid and balanced drafts. Two Flow type signs and one override. Manual Account eligibility and four possible creation lock sets. One upload with two possible insert outcomes and two confirmation states."
     ],
     "fairness": [],
     "invariants": [
@@ -493,19 +765,24 @@
       "UnknownAmountHidesBaseRate",
       "MissingRateNeverReady",
       "OnlyEditedFieldsLock",
-      "SheetHasVisibleRow"
+      "SheetHasVisibleRow",
+      "I1_splits_sum_to_parent",
+      "SaveClearsStale",
+      "OverrideReachesEverySplit",
+      "ManualCreateOnly",
+      "VaultMatchesRow"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/b09-transactions-table/TransactionsList.tla",
-    "action": "Edit",
-    "original": "  /\\ locks' = IF field = \"tags\" THEN locks ELSE locks \\cup {field}",
-    "replacement": "  /\\ locks' = IF field = \"tags\" THEN locks ELSE locks \\cup {field, \"flow_type\"}",
-    "defect": "A User edit incorrectly locks the derived Flow type.",
+    "action": "SaveSplits",
+    "original": "  /\\ Balanced(lines)",
+    "replacement": "  /\\ Len(lines) # 1",
+    "defect": "The editor accepts two lines whose amounts do not sum to the parent.",
     "expect": {
       "kind": "invariant",
-      "name": "OnlyEditedFieldsLock"
+      "name": "I1_splits_sum_to_parent"
     }
   },
   "limits": [

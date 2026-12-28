@@ -1,7 +1,14 @@
 import { deriveFlowType } from "@sumdoor/categories";
-import { type AccountRow, getAccountById, listAccounts } from "@sumdoor/db/queries/accounts";
+import {
+  type AccountRow,
+  getAccountById,
+  listAccounts,
+  lockAccount,
+} from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
+import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
+import { listSplitsByTransaction, replaceTransactionSplits } from "@sumdoor/db/queries/splits";
 import {
   addTransactionTags,
   findOrCreateTagByName,
@@ -14,10 +21,12 @@ import {
 import {
   getTransactionById,
   getTransactionSpaceId,
+  insertTransactions,
   listTransactions,
   lockVisibleTransactionsByIds,
   removeTransactions,
   searchTransactions,
+  splitCounts,
   type TransactionFilters,
   type TransactionRow,
   TRANSACTIONS_LIST_MAX_LIMIT,
@@ -33,12 +42,15 @@ import {
   TRANSACTION_STATUSES,
 } from "@sumdoor/db/vocabularies";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
+import { fingerprint } from "@sumdoor/ledger/fingerprint";
+import { MoneyError } from "@sumdoor/ledger/money";
 import type { Read } from "@sumdoor/permissions/read";
 import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
 import { categoriesByIds, type ResolvedCategory } from "../enrichment/read-contracts";
 import { LEDGER_DATE, LEDGER_NAME, MONEY, type Refused, refused } from "./accounts";
+import { snapshotBase } from "./fx";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
 const ABSENT_AMOUNT = z.enum(["needs_review", "missing_rate", "no_original_amount"]);
@@ -54,6 +66,7 @@ const TRANSACTION = z.object({
   id: z.guid(),
   accountId: z.guid(),
   accountName: z.string(),
+  splitCount: z.int().nonnegative(),
   effectiveDate: z.iso.date(),
   bookedDate: z.iso.date().nullable(),
   authorizedDate: z.iso.date().nullable(),
@@ -98,22 +111,19 @@ export const TRANSACTION_DETAIL = TRANSACTION.extend({
   ),
   tags: z.array(z.object({ id: z.guid(), name: z.string() })),
   attachments: z.array(
-    z.object({ id: z.guid(), name: z.string(), kind: z.enum(ATTACHMENT_KINDS) }),
+    z.object({ id: z.guid(), name: z.string(), path: z.string(), kind: z.enum(ATTACHMENT_KINDS) }),
   ),
 });
 
 export const TRANSACTIONS_GET = z.strictObject({ id: z.guid() });
+const NOTE = z.string().refine((text) => !text.includes("\u0000") && !/\p{Cs}/u.test(text), {
+  error: "notes must be valid text",
+});
 const EDITS = z.strictObject({
   categoryId: z.guid().nullable().optional(),
   flowTypeOverride: z.enum(FLOW_TYPES).nullable().optional(),
   tags: z.array(LEDGER_NAME).max(TAGS_LIST_MAX_LIMIT).optional(),
-  notes: z
-    .string()
-    .refine((text) => !text.includes("\u0000") && !/\p{Cs}/u.test(text), {
-      error: "notes must be valid text",
-    })
-    .nullable()
-    .optional(),
+  notes: NOTE.nullable().optional(),
 });
 export const TRANSACTIONS_UPDATE = TRANSACTIONS_GET.extend(EDITS.shape).refine(
   (input) => EDITS.keyof().options.some((field) => input[field] !== undefined),
@@ -268,12 +278,14 @@ function transactionOf(
   row: TransactionRow,
   accountName: string,
   category: ResolvedCategory | undefined,
+  splitCount: number,
 ): Transaction {
   const amountUnknown = row.amountMinor === null;
   return {
     id: row.id,
     accountId: row.accountId,
     accountName,
+    splitCount,
     effectiveDate: row.effectiveDate,
     bookedDate: row.bookedDate,
     authorizedDate: row.authorizedDate,
@@ -384,6 +396,11 @@ async function assembleTransactionsRead(
   );
   if (page.items.length === 0 && !isShallow) return { ok: true, read: { state: "empty" } };
 
+  const counts = await splitCounts(
+    db,
+    spaceId,
+    page.items.map(({ id }) => id),
+  );
   const names = new Map(accounts.map(({ id, name }) => [id, name]));
   const categoryIds = page.items.flatMap(({ categoryId }) =>
     categoryId === null ? [] : [categoryId],
@@ -394,7 +411,12 @@ async function assembleTransactionsRead(
     items: page.items.map((row) => {
       const accountName = names.get(row.accountId);
       if (accountName === undefined) throw new Error(`transaction ${row.id}: no Account`);
-      return transactionOf(row, accountName, categories.get(row.categoryId ?? ""));
+      return transactionOf(
+        row,
+        accountName,
+        categories.get(row.categoryId ?? ""),
+        counts.get(row.id) ?? 0,
+      );
     }),
     nextCursor: page.nextCursor,
   };
@@ -465,7 +487,7 @@ export async function getTransaction(
   const [category] =
     row.categoryId === null ? [] : await categoriesByIds(db, spaceId, [row.categoryId]);
   return {
-    ...transactionOf(row, account.name, category),
+    ...transactionOf(row, account.name, category, row.splits.length),
     flowTypeOverride: row.flowTypeOverride,
     notes: row.notes,
     splitsStale: row.splitsStale,
@@ -480,6 +502,7 @@ export async function getTransaction(
     tags: row.tags.map(({ id, name }) => ({ id, name })),
     attachments: row.attachments.map(({ id, path, kind }) => ({
       id,
+      path,
       name: path.slice(path.lastIndexOf("/") + 1),
       kind,
     })),
@@ -487,7 +510,10 @@ export async function getTransaction(
 }
 
 function derivedFlow(
-  row: TransactionRow,
+  row: Pick<
+    TransactionRow,
+    "flowTypeOverride" | "kind" | "providerCategory" | "providerMode" | "amountMinor"
+  >,
   categoryFlowTypeDefault: ResolvedCategory["flowTypeDefault"],
 ) {
   return deriveFlowType({
@@ -554,6 +580,14 @@ export async function updateTransaction(
     if (!edited.ok) return refused({ code: "FORBIDDEN" });
     events.push(...edited.events);
     const row = edited.items[0]?.transaction ?? before;
+    if (patch.flowTypeOverride !== undefined) {
+      const splits = await listSplitsByTransaction(db, spaceId, row.id);
+      if (splits.length > 0) {
+        const updated = await writeSplits(db, spaceId, row, splits);
+        if (!updated.ok) return updated;
+        events.push(...updated.events);
+      }
+    }
     if (recalculate && !row.lockedFields.includes("flow_type")) {
       const flowType = derivedFlow(row, category?.flowTypeDefault ?? null);
       if (flowType !== row.flowType) {
@@ -771,4 +805,179 @@ export async function deleteTransactions(
   await triggerSnapshot(db, spaceId, hooks);
   const removedIds = removed.items.map((item) => item.transaction.id);
   return { ok: true, result: { removedIds, count }, events: removed.events };
+}
+
+export const TRANSACTIONS_SPLIT = TRANSACTIONS_GET.extend({
+  splits: z
+    .array(
+      z.strictObject({
+        amountMinor: z.int().refine((value) => value !== 0, { error: "a Split cannot be zero" }),
+        categoryId: z.guid().nullable(),
+        note: EDITS.shape.notes,
+      }),
+    )
+    // Source: DS-231.
+    .max(TRANSACTIONS_LIST_MAX_LIMIT)
+    .refine((rows) => rows.length !== 1, { error: "provide at least two Splits or an empty list" }),
+});
+
+type Split = z.output<typeof TRANSACTIONS_SPLIT>["splits"][number] & { readonly id?: string };
+
+async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits: readonly Split[]) {
+  const ids = new Set(
+    splits.flatMap(({ categoryId }) => (categoryId === null ? [] : [categoryId.toLowerCase()])),
+  );
+  const categories = await categoriesByIds(db, spaceId, [...ids]);
+  if (categories.length !== ids.size)
+    return refused({
+      code: "BAD_REQUEST",
+      reason: "categoryId: no Category of this Space has this id",
+    });
+  const defaults = new Map(categories.map((category) => [category.id, category.flowTypeDefault]));
+  const saved = await replaceTransactionSplits(
+    db,
+    spaceId,
+    row.id,
+    splits.map((split) => ({
+      ...split,
+      flowType: derivedFlow(
+        { ...row, amountMinor: split.amountMinor },
+        defaults.get(split.categoryId?.toLowerCase() ?? "") ?? null,
+      ),
+    })),
+  );
+  if (!saved) return refused({ code: "FORBIDDEN" });
+  return { ok: true as const, events: saved.events };
+}
+
+export async function splitTransaction(
+  db: Db,
+  spaceId: string,
+  { id, splits }: z.output<typeof TRANSACTIONS_SPLIT>,
+) {
+  const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
+  if (!locked.ok) return refused({ code: "FORBIDDEN" });
+  const [row] = locked.rows;
+  if (row.amountMinor === null)
+    return refused({ code: "CONFLICT", reason: "amount_not_available" });
+  if (
+    splits.length &&
+    splits.reduce((sum, split) => sum + BigInt(split.amountMinor), 0n) !== BigInt(row.amountMinor)
+  ) {
+    return refused({
+      code: "BAD_REQUEST",
+      reason: "splits: amounts must sum to the Transaction amount",
+    });
+  }
+  const saved = await writeSplits(db, spaceId, row, splits);
+  if (!saved.ok) return saved;
+  const events: DomainEvent[] = [...saved.events];
+  if (row.splitsStale) {
+    const fresh = await updateTransactions(db, spaceId, {
+      ids: [id],
+      actor: "system",
+      patch: { splitsStale: false },
+    });
+    if (!fresh.ok) return refused({ code: "FORBIDDEN" });
+    events.push(...fresh.events);
+  }
+  const result = await getTransaction(db, spaceId, row.id);
+  if (!result) return refused({ code: "FORBIDDEN" });
+  return {
+    ok: true as const,
+    result,
+    events: events.length ? joinTransactionUpdatedEvents(events) : [unchangedEvent(row)],
+  };
+}
+
+export const TRANSACTIONS_CREATE = z.strictObject({
+  accountId: z.guid(),
+  amountMinor: z.int(),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  bookedDate: LEDGER_DATE,
+  description: LEDGER_NAME,
+  categoryId: z.guid().optional(),
+  notes: NOTE.optional(),
+});
+
+export async function createTransaction(
+  db: Db,
+  spaceId: string,
+  input: z.output<typeof TRANSACTIONS_CREATE>,
+  hooks: WriteHooks,
+) {
+  const { accountId, amountMinor, currency, bookedDate, categoryId, notes, description } = input;
+  await holdSpaceBaseCurrency(db, spaceId);
+  const account = await lockAccount(db, spaceId, accountId);
+  if (!account)
+    return refused({
+      code: "BAD_REQUEST",
+      reason: "accountId: no Account of this Space has this id",
+    });
+  if (!account.manual) return refused({ code: "CONFLICT", reason: "account_not_manual" });
+  if (account.currency !== currency)
+    return refused({ code: "BAD_REQUEST", reason: "currency: must match the Account" });
+  const [category] = categoryId ? await categoriesByIds(db, spaceId, [categoryId]) : [];
+  if (categoryId && !category)
+    return refused({
+      code: "BAD_REQUEST",
+      reason: "categoryId: no Category of this Space has this id",
+    });
+  const lockedFields: string[] = [];
+  if (categoryId !== undefined) lockedFields.push("category_id");
+  if (notes !== undefined) lockedFields.push("notes");
+  const flowType = derivedFlow(
+    {
+      flowTypeOverride: null,
+      kind: "standard",
+      providerCategory: null,
+      providerMode: null,
+      amountMinor,
+    },
+    category?.flowTypeDefault ?? null,
+  );
+  const money = { amountMinor, currency, bookedDate, authorizedDate: null };
+  let snapshot;
+  try {
+    snapshot = await snapshotBase(db, spaceId, money);
+  } catch (error) {
+    if (error instanceof MoneyError)
+      return refused({ code: "BAD_REQUEST", reason: "amountMinor: conversion is out of range" });
+    throw error;
+  }
+  const [id] = await insertTransactions(db, spaceId, [
+    {
+      ...money,
+      ...snapshot,
+      accountId,
+      categoryId,
+      notes,
+      rawDescription: description,
+      status: "posted",
+      manual: true,
+      synthetic: false,
+      providerTxnId: null,
+      displayName: null,
+      fingerprint: fingerprint(input),
+      flowType,
+      lockedFields,
+    },
+  ]);
+  if (!id) throw new Error("missing inserted Transaction");
+  const result = await getTransaction(db, spaceId, id);
+  if (!result) throw new Error("cannot read inserted Transaction");
+  await triggerSnapshot(db, spaceId, hooks);
+  const event: DomainEvent = {
+    event: "transaction.posted",
+    keyParts: [id],
+    payload: {
+      transactionId: id,
+      accountIds: [account.id],
+      postedIds: [id],
+      supersededIds: [],
+      needsReviewIds: [],
+    },
+    undo: { op: "transactions_delete", ids: [id] },
+  };
+  return { ok: true as const, result, events: [event] };
 }

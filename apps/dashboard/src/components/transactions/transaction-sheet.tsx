@@ -135,6 +135,9 @@ function Override({
           ))}
         </SelectContent>
       </Select>
+      {transaction.splitCount > 0 ? (
+        <p className="text-xs text-muted-foreground">{t("ledger.transactions.splits.override")}</p>
+      ) : null}
     </div>
   );
 }
@@ -264,7 +267,7 @@ function Details({ transaction, format }: Detail & { readonly format: MoneyForma
         <SheetSection transaction={transaction} after="category">
           <div className="relative">
             <CategoryCell transaction={transaction} placement="sheet" />
-            {category === null ? null : (
+            {category === null || transaction.splitCount > 0 ? null : (
               <Button
                 type="button"
                 variant="link"

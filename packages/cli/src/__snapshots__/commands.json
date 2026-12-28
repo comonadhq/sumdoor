@@ -163,10 +163,32 @@
     "scope": "transactions.read"
   },
   {
+    "operationId": "transactions.attach",
+    "command": "tx attach",
+    "method": "POST",
+    "path": "/transactions/{id}/attach",
+    "scope": "transactions.write"
+  },
+  {
+    "operationId": "transactions.create",
+    "command": "tx create",
+    "method": "POST",
+    "path": "/transactions",
+    "scope": "transactions.write"
+  },
+  {
     "operationId": "transactions.delete",
     "command": "tx delete",
     "method": "POST",
     "path": "/transactions/delete",
+    "scope": "transactions.write",
+    "confirm": true
+  },
+  {
+    "operationId": "transactions.detach",
+    "command": "tx detach",
+    "method": "POST",
+    "path": "/transactions/{id}/detach",
     "scope": "transactions.write",
     "confirm": true
   },
@@ -197,6 +219,13 @@
     "method": "GET",
     "path": "/transactions/search",
     "scope": "transactions.read"
+  },
+  {
+    "operationId": "transactions.split",
+    "command": "tx split",
+    "method": "POST",
+    "path": "/transactions/{id}/split",
+    "scope": "transactions.write"
   },
   {
     "operationId": "transactions.update",

@@ -1,11 +1,14 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
+import * as accountQueries from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
+import * as spaceQueries from "@sumdoor/db/queries/space_base_currency";
 import { findOrCreateTagByName } from "@sumdoor/db/queries/tags";
 import {
   getTransactionById,
   insertTransactions,
   searchTransactions,
+  TRANSACTIONS_LIST_MAX_LIMIT,
   updateTransactionSnapshot,
 } from "@sumdoor/db/queries/transactions";
 import {
@@ -19,6 +22,7 @@ import {
   transactionSplits,
 } from "@sumdoor/db/schema";
 import { FLOW_TYPES } from "@sumdoor/db/vocabularies";
+import { fingerprint } from "@sumdoor/ledger/fingerprint";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import superjson from "superjson";
 import { z } from "zod";
@@ -26,6 +30,7 @@ import { z } from "zod";
 import { buildRegistry } from "../api/registry";
 import { asService } from "../api/roles";
 import { createApp } from "../app";
+import { emit } from "../services/emission";
 import { BALANCES_READ } from "../services/ledger/balances";
 import { TAGS_READ } from "../services/ledger/tags";
 import {
@@ -696,7 +701,7 @@ describe("transactions.search", () => {
           }),
         ),
       );
-    expect(truncated.data.items).toHaveLength(29);
+    expect(truncated.data.items).toHaveLength(28);
     expect(truncated.meta.hint).toContain("smaller limit");
 
     const walk = async (door: (typeof DOORS)[number]) => {
@@ -2703,6 +2708,457 @@ describe("transactions.get and transactions.update (B09/S4)", () => {
       expect(await spaceActivities(person.spaceId)).toEqual(before);
     } finally {
       await person.user.drop();
+    }
+  });
+});
+
+describe("B09/S5", () => {
+  const write = async (person: Person) =>
+    doors.mintKey(person, [
+      "transactions.read",
+      "transactions.write",
+      "accounts.read",
+      "accounts.write",
+    ]);
+  const foreignCategory = async () =>
+    z.object({ id: z.guid() }).parse(
+      dataOf(
+        await doors.call("trpc", {
+          bearer: other.jwt,
+          procedure: "categories.create",
+          input: { name: crypto.randomUUID() },
+        }),
+      ),
+    ).id;
+  test("[control:B09-S5-REFUSE] hidden Transactions and Attachments give the same 403 before confirmation", async () => {
+    const person = await doors.mintPerson("tx-hidden", HOME);
+    try {
+      const bearer = await write(person);
+      const acc = await insertAccount(person, "2026-01-01");
+      const removed = crypto.randomUUID();
+      const id = crypto.randomUUID();
+      const attachmentId = crypto.randomUUID();
+      await inService(async (db) => {
+        await insertTransactions(db, person.spaceId, [
+          posted(acc, id, -100),
+          { ...posted(acc, removed, -300), removedAt: "2026-06-11T00:00:00Z" },
+        ]);
+        await db.insert(attachments).values({
+          spaceId: person.spaceId,
+          transactionId: id,
+          id: attachmentId,
+          kind: "receipt",
+          path: `${person.spaceId}/attachments/${attachmentId}.pdf`,
+        });
+      });
+      const bodies = new Set<string>();
+      const forbidden = async (key: string, procedure: string, input: Input) => {
+        const reply = await doors.call("rest", {
+          bearer: key,
+          procedure,
+          input,
+          requestId: "same-request",
+        });
+        expect(reply).toMatchObject({ status: 403, refusal: { code: "FORBIDDEN" } });
+        if (reply.ok) throw new Error("expected refusal");
+        expect(reply.confirmToken).toBeUndefined();
+        bodies.add(reply.text);
+      };
+      const uploadPath = `${person.spaceId}/uploads/${crypto.randomUUID()}`;
+      for (const target of [crypto.randomUUID(), ids.foreign, removed]) {
+        await forbidden(bearer, "transactions.split", { id: target, splits: [] });
+        await forbidden(bearer, "transactions.attach", { id: target, uploadPath });
+        await forbidden(bearer, "transactions.detach", { id: target, attachmentId });
+      }
+      const own = await write(owner);
+      for (const file of [crypto.randomUUID(), attachmentId]) {
+        await forbidden(own, "transactions.detach", { id: ids.pending, attachmentId: file });
+      }
+      expect(bodies.size).toBe(1);
+      expect(await spaceActivities(person.spaceId, ["transaction_updated"])).toEqual([]);
+    } finally {
+      await person.user.drop();
+    }
+  });
+
+  test("[control:B09-S5-BOUND] a balanced Split set must fit in one Transaction page", async () => {
+    const person = await doors.mintPerson("tx-split-bound", HOME);
+    try {
+      const bearer = await write(person);
+      const accountId = await insertAccount(person, null);
+      const id = crypto.randomUUID();
+      await inService((db) =>
+        insertTransactions(db, person.spaceId, [
+          posted(accountId, id, -TRANSACTIONS_LIST_MAX_LIMIT),
+        ]),
+      );
+      const splits = Array.from({ length: TRANSACTIONS_LIST_MAX_LIMIT }, () => ({
+        amountMinor: -1,
+        categoryId: null,
+      }));
+      const replace = (lines: typeof splits) =>
+        doors.call("rest", {
+          bearer,
+          procedure: "transactions.split",
+          input: { id, splits: lines },
+        });
+      const tooMany = [
+        ...splits.slice(1),
+        { amountMinor: 1, categoryId: null },
+        { amountMinor: -2, categoryId: null },
+      ];
+      expect(await replace(tooMany)).toMatchObject({
+        status: 400,
+        refusal: { code: "BAD_REQUEST" },
+      });
+      expect(await spaceActivities(person.spaceId, ["transaction_updated"])).toEqual([]);
+      expect(TRANSACTION_DETAIL.parse(dataOf(await replace(splits))).splits).toHaveLength(
+        TRANSACTIONS_LIST_MAX_LIMIT,
+      );
+    } finally {
+      await person.user.drop();
+    }
+  });
+
+  test("[control:B09-S5-SPLIT] I1_splits_sum_to_parent and I13_doors_emit_audit across replacement, override and clear", async () => {
+    const person = await doors.mintPerson("tx-splits", HOME);
+    try {
+      const bearer = await write(person);
+      const acc = await insertAccount(person, "2026-01-01");
+      const id = crypto.randomUUID();
+      const rent = await globalCategoryId("rent");
+      const foreign = await foreignCategory();
+      await inService((db) =>
+        insertTransactions(db, person.spaceId, [
+          { ...posted(acc, id, -300), categoryId: groceries, splitsStale: true, status: "pending" },
+        ]),
+      );
+      const original = await detailOnEveryDoor(bearer, id);
+      const audit = () => spaceActivities(person.spaceId, ["transaction_updated"]);
+      const procedure = "transactions.split";
+      const parts = (a: number, b: number) => [
+        { amountMinor: a, categoryId: rent, note: "Rent" },
+        { amountMinor: b, categoryId: groceries },
+      ];
+      for (const splits of [
+        [{ amountMinor: -300, categoryId: rent }],
+        parts(-300, 0),
+        parts(-10, -10),
+        parts(Number.MAX_SAFE_INTEGER, 1),
+        [...parts(-100, -100), { amountMinor: -100, categoryId: foreign }],
+      ]) {
+        const reply = await doors.call("rest", { bearer, procedure, input: { id, splits } });
+        expect(reply).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
+      }
+      const own = await write(owner);
+      expect(
+        await doors.call("rest", { bearer: own, procedure, input: { id: ids.held, splits: [] } }),
+      ).toMatchObject({ status: 409, refusal: { reason: "amount_not_available" } });
+      expect(await audit()).toEqual([]);
+      expect(await detailOnEveryDoor(bearer, id)).toEqual(original);
+      let count = 0;
+      const change = async (door: (typeof DOORS)[number], input: Input) => {
+        const result = dataOf(
+          await doors.call(door, {
+            bearer,
+            procedure: "splits" in input ? procedure : "transactions.update",
+            input: { id, ...input },
+            requestId: `split-${++count}`,
+          }),
+        );
+        const detail = await detailOnEveryDoor(bearer, id);
+        expect(result).toEqual(detail);
+        expect(detail.category?.id).toBe(groceries);
+        expect(detail.splitsStale).toBe(false);
+        expect(detail.lockedFields).not.toContain("splits_stale");
+        expect(await audit()).toHaveLength(count);
+        return detail;
+      };
+      const split = await change("trpc", { splits: parts(-200, -100) });
+      expect(split.splitCount).toBe(2);
+      expect((await audit())[0]?.undo).toMatchObject({
+        columns: { before: { splits_stale: true } },
+        splits: { before: [] },
+      });
+      for (const query of ["transactions.list", "transactions.search"] as const) {
+        const page = await readOnEachDoor(
+          bearer,
+          query === "transactions.list" ? {} : { query: "DOOR" },
+          query,
+        );
+        expect(itemsOf(page)[0]?.splitCount).toBe(2);
+      }
+      const mixed = await change("rest", { splits: parts(-400, 100) });
+      const byAmount = (row: typeof mixed) =>
+        [...row.splits].sort((a, b) => a.amountMinor - b.amountMinor).map((s) => s.flowType);
+      expect(byAmount(mixed)).toEqual(["essential_regular", "income"]);
+      const set = await change("cli", { flowTypeOverride: "refund" });
+      expect(byAmount(set)).toEqual(["refund", "refund"]);
+      expect(set.splits.map((s) => s.id)).toEqual(mixed.splits.map((s) => s.id));
+      expect(byAmount(await change("mcp", { splits: parts(-450, 150) }))).toEqual([
+        "refund",
+        "refund",
+      ]);
+      expect(byAmount(await change("trpc", { flowTypeOverride: null }))).toEqual([
+        "essential_regular",
+        "income",
+      ]);
+      expect((await change("cli", { splits: [] })).splits).toEqual([]);
+    } finally {
+      await person.user.drop();
+    }
+  });
+
+  test("[control:B09-S5-LOCK] manual creation locks the Space before the Account", async () => {
+    const bearer = await write(owner);
+    const locks: string[] = [];
+    const holdSpace = spaceQueries.holdSpaceBaseCurrency;
+    const lockAccount = accountQueries.lockAccount;
+    const space = spyOn(spaceQueries, "holdSpaceBaseCurrency").mockImplementation(
+      async (...args) => {
+        await holdSpace(...args);
+        locks.push("space");
+      },
+    );
+    const accountLock = spyOn(accountQueries, "lockAccount").mockImplementation((...args) => {
+      locks.push("account");
+      return lockAccount(...args);
+    });
+    try {
+      const response = await doors.call("rest", {
+        bearer,
+        procedure: "transactions.create",
+        input: {
+          accountId: account,
+          currency: "ZZZ",
+          amountMinor: 100,
+          bookedDate: "2026-06-12",
+          description: "Wrong currency",
+        },
+      });
+      expect(response).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
+      expect(locks).toEqual(["space", "account"]);
+    } finally {
+      accountLock.mockRestore();
+      space.mockRestore();
+    }
+  });
+
+  test("[control:B09-S5-CREATE] manual create on four Doors, exact FX, balance roll and one audit on redelivery", async () => {
+    const person = await doors.mintPerson("tx-create", HOME);
+    try {
+      const { spaceId } = person;
+      const bearer = await write(person);
+      const accountId = await insertAccount(person, "2026-01-01");
+      const cash = crypto.randomUUID();
+      const bank = crypto.randomUUID();
+      const rent = await globalCategoryId("rent");
+      const categoryId = await foreignCategory();
+      await inService((db) =>
+        db.insert(accounts).values([
+          {
+            id: cash,
+            spaceId,
+            name: "Cash",
+            kind: "cash",
+            classification: "asset",
+            currency: "GBP",
+            manual: true,
+            historyCompleteFrom: "2026-06-01",
+          },
+          {
+            id: bank,
+            spaceId,
+            name: "Bank",
+            kind: "checking",
+            classification: "asset",
+            currency: "GBP",
+            manual: false,
+          },
+        ]),
+      );
+      const procedure = "transactions.create";
+      const input = {
+        accountId,
+        amountMinor: -10000,
+        currency: "EUR",
+        bookedDate: "2025-11-01",
+        description: "Hand made",
+      };
+      const call = (patch: Input) =>
+        doors.call("rest", {
+          procedure,
+          bearer,
+          input: { ...input, ...patch },
+          requestId: "same-request",
+        });
+      const missing = await call({ accountId: crypto.randomUUID() });
+      expect(missing).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
+      expect(await call({ accountId: otherAccount })).toEqual(missing);
+      for (const patch of [
+        { categoryId },
+        { currency: "GBP" },
+        { tags: [] },
+        { status: "posted" },
+      ]) {
+        expect(await call(patch)).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
+      }
+      expect(await call({ accountId: bank, currency: "GBP" })).toMatchObject({
+        status: 409,
+        refusal: { reason: "account_not_manual" },
+      });
+      const audits = () => spaceActivities(spaceId, ["transactions_posted"]);
+      expect(await audits()).toEqual([]);
+      expect(itemsOf(await readOn("rest", bearer, {}))).toEqual([]);
+      dataOf(
+        await doors.call("trpc", {
+          bearer,
+          procedure: "accounts.setValuation",
+          input: {
+            id: cash,
+            date: "2026-06-01",
+            kind: "opening_anchor",
+            value: { amountMinor: 100000, currency: "GBP" },
+          },
+        }),
+      );
+      const variations = [
+        { categoryId: rent, notes: "A note" },
+        { bookedDate: "1990-01-01" },
+        { accountId: cash, currency: "GBP", bookedDate: "2026-06-02" },
+        { amountMinor: 1000, notes: "Inflow" },
+      ];
+      for (const [index, door] of DOORS.entries()) {
+        const values = { ...input, ...variations[index] };
+        const result = TRANSACTION_DETAIL.parse(
+          dataOf(
+            await doors.call(door, {
+              bearer,
+              procedure,
+              input: values,
+              requestId: `create-${index}`,
+            }),
+          ),
+        );
+        const detail = await detailOnEveryDoor(bearer, result.id);
+        expect(detail).toEqual(result);
+        expect(detail).toMatchObject({
+          status: "posted",
+          displayName: null,
+          rawDescription: input.description,
+          manual: true,
+          synthetic: false,
+          amountMinor: {
+            state: "ready",
+            data: { currency: values.currency, amountMinor: values.amountMinor },
+          },
+        });
+        const row = await inService((db) => getTransactionById(db, spaceId, result.id));
+        expect(row).toMatchObject({
+          providerTxnId: null,
+          fingerprint: fingerprint(values),
+          flowType: ["essential_regular", "uncategorised", "uncategorised", "income"][index],
+          lockedFields: [["category_id", "notes"], [], [], ["notes"]][index],
+        });
+        if (index === 0)
+          expect(row).toMatchObject({
+            baseAmountMinor: -8816,
+            baseCurrency: "GBP",
+            fxRate: "0.8816000000",
+            fxRateDate: values.bookedDate,
+          });
+        if (index === 1) {
+          expect(row).toMatchObject(NO_SNAPSHOT);
+          expect(detail.baseAmountMinor).toEqual({
+            state: "not_available",
+            reason: "missing_rate",
+          });
+        }
+        if (index === 2) {
+          expect(row).toMatchObject({
+            baseAmountMinor: -10000,
+            baseCurrency: "GBP",
+            fxRate: "1.0000000000",
+            fxRateDate: values.bookedDate,
+          });
+          const balances = BALANCES_READ.parse(
+            dataOf(
+              await doors.call("rest", {
+                bearer,
+                procedure: "accounts.balances",
+                input: { date: "2026-06-05" },
+              }),
+            ),
+          );
+          if (balances.state !== "ready" && balances.state !== "partial")
+            throw new Error("balance unavailable");
+          expect(balances.data.accounts.find((a) => a.accountId === cash)?.balance).toMatchObject({
+            state: "ready",
+            data: { amountMinor: 90000 },
+          });
+        }
+        expect((await audits()).at(-1)).toMatchObject({
+          band: "audit",
+          door,
+          undo: { op: "transactions_delete", ids: [result.id] },
+        });
+        const redelivered = await inService((db) =>
+          emit(
+            db,
+            {
+              spaceId,
+              actorKind: "agent",
+              actorId: person.user.id,
+              door,
+              correlationId: `create-${index}`,
+            },
+            [
+              {
+                event: "transaction.posted",
+                keyParts: [result.id],
+                payload: { transactionId: result.id },
+              },
+            ],
+          ),
+        );
+        expect(redelivered[0]?.written).toBe(false);
+        expect(await audits()).toHaveLength(index + 1);
+      }
+    } finally {
+      await person.user.drop();
+    }
+  });
+
+  test("[control:B09-S5-SCOPE] pat-read cannot write", async () => {
+    const scoped = await openFourDoors(database);
+    try {
+      for (const [procedure, input] of [
+        [
+          "transactions.create",
+          {
+            accountId: account,
+            currency: "EUR",
+            amountMinor: 1,
+            bookedDate: "2026-06-01",
+            description: "Scope",
+          },
+        ],
+        ["transactions.split", { id: ids.pending, splits: [] }],
+        ["transactions.attach", { id: ids.pending, uploadPath: "x" }],
+        ["transactions.detach", { id: ids.pending, attachmentId: crypto.randomUUID() }],
+      ] as const) {
+        for (const door of DOORS) {
+          const answer = await scoped.call(door, { procedure, input, bearer: SEED_PAT_READ });
+          expect(refusalOf(answer)).toMatchObject({
+            code: "SCOPE_REQUIRED",
+            requiredScope: "transactions.write",
+          });
+          if (door === "rest") expect(answer).toMatchObject({ status: 403 });
+          if (!answer.ok) expect(answer.confirmToken).toBeUndefined();
+        }
+      }
+    } finally {
+      await scoped.close();
     }
   });
 });

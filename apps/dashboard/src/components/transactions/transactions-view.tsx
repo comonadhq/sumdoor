@@ -23,6 +23,7 @@ import {
   LIST_VIEW,
   NO_FILTERS,
   searchTextOf,
+  TRANSACTION_SHEET_PARAMS,
   TRANSACTIONS_PARAMS,
   type TransactionsParams,
   type TransactionsQuery,
@@ -369,6 +370,7 @@ export function TransactionsView({
 }) {
   const t = useTranslations();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const [, setSheet] = useQueryStates(TRANSACTION_SHEET_PARAMS);
   const [params, setParams] = useQueryStates(TRANSACTIONS_PARAMS);
   const query = transactionsQuery(params);
   const searchText = searchTextOf(params);
@@ -417,14 +419,25 @@ export function TransactionsView({
 
   return (
     <div className="space-y-6">
-      <h1
-        ref={headingRef}
-        tabIndex={-1}
-        data-slot="transactions-heading"
-        className="text-xl font-semibold tracking-tight outline-none focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {t("shell.nav.transactions")}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          data-slot="transactions-heading"
+          className="text-xl font-semibold tracking-tight outline-none focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("shell.nav.transactions")}
+        </h1>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() =>
+            void setSheet({ sheet: "transaction-create", id: null }, { history: "push" })
+          }
+        >
+          {t("ledger.transactions.create.title")}
+        </Button>
+      </div>
       {views.length === 0 ? null : (
         <nav aria-label={t("ledger.transactions.views")} className="flex flex-wrap gap-2">
           {[{ id: LIST_VIEW, titleKey: "shell.nav.transactions" as const }, ...views].map(

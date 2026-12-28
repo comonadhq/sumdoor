@@ -1,13 +1,15 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 
+import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n";
+import * as browser from "@sumdoor/supabase/clients/browser";
 
 const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
-import { QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { createTRPCClient } from "@trpc/client";
-import { NextIntlClientProvider } from "next-intl";
+import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createLoader } from "nuqs/server";
 import type { ReactNode, SetStateAction } from "react";
@@ -40,6 +42,8 @@ import {
 } from "./bulk-bar";
 import type { Transaction, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
+import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
+import { TransactionFiles } from "./transaction-files";
 import { SheetSection } from "./transaction-sheet";
 import {
   type PreviewRow,
@@ -63,6 +67,7 @@ const money = (amountMinor: number, currency = "GBP"): TransactionFigure => ({
 });
 
 const transaction = (id: string, change: Partial<Transaction> = {}): Transaction => ({
+  splitCount: 0,
   id,
   accountId: "a",
   accountName: "Everyday",
@@ -937,4 +942,153 @@ describe("client-side Tag name validation", () => {
       persistAfterRefresh: false,
     });
   });
+});
+
+test("[control:B09-S5-MONEY] the Split difference has a signed, grouped amount and a spoken sign", () => {
+  const html = renderToStaticMarkup(
+    inCatalogue(<SplitAmount amountMinor={-123456} currency="GBP" format={FORMAT} difference />),
+  );
+  expect(html).toContain("Difference ");
+  expect(html).toContain('aria-hidden="true">−£1,234.56');
+  expect(html).toContain("minus £1,234.56");
+});
+
+test("[control:B09-S5-COPY] the file name and action use the kind identifier", () => {
+  function Files() {
+    const t = useTranslations("ledger.transactions.files");
+    return ["receipt", "invoice", "statement", "unknown"].map((kind, i) => (
+      <span key={kind} aria-label={t("open", { kind, index: i + 1 })}>
+        {t("name", { kind, index: i + 1 })}
+      </span>
+    ));
+  }
+  const html = renderToStaticMarkup(inCatalogue(<Files />));
+  expect(html).toContain('"Open receipt 1">Receipt 1');
+  expect(html).toContain('"Open invoice 2">Invoice 2');
+  expect(html).toContain('"Open statement 3">Statement 3');
+  expect(html).toContain('"Open file 4">File 4');
+});
+
+test("[control:B09-S5-FOCUS] the sheet refreshes a stale Attachment link when the tab regains focus", async () => {
+  const client = makeQueryClient();
+  const trpcClient = createTRPCClient<AppRouter>({ links: [] });
+  const path = "space/receipt.pdf";
+  const detail = {
+    ...transaction("t1"),
+    notes: null,
+    tags: [],
+    attachments: [{ id: "file", path, name: "receipt.pdf", kind: "receipt" as const }],
+    splits: [],
+    splitsStale: false,
+    flowTypeOverride: null,
+  };
+  const render = () =>
+    renderToStaticMarkup(
+      inCatalogue(
+        <QueryClientProvider client={client}>
+          <trpc.TRPCProvider trpcClient={trpcClient} queryClient={client}>
+            <TransactionFiles transaction={detail} />
+          </trpc.TRPCProvider>
+        </QueryClientProvider>,
+      ),
+    );
+  render();
+  const query = client.getQueryCache().find({ queryKey: ["transaction-attachment", path] });
+  if (!query) throw new Error("Missing Attachment query");
+  const observer = new QueryObserver(client, { ...query.options, queryKey: query.queryKey });
+  const original = { ...browser };
+  const createSignedUrl = mock()
+    .mockResolvedValueOnce({ data: { signedUrl: "https://example.com/first" }, error: null })
+    .mockResolvedValueOnce({ data: { signedUrl: "https://example.com/second" }, error: null });
+  await mock.module("@sumdoor/supabase/clients/browser", () => ({
+    createBrowserSupabase: () => ({ storage: { from: () => ({ createSignedUrl }) } }),
+  }));
+  client.mount();
+  try {
+    observer.subscribe(() => {});
+    await query.promise;
+    const refocus = async (minutes: number) => {
+      focusManager.setFocused(false);
+      setSystemTime(new Date(query.state.dataUpdatedAt + minutes * 60_000));
+      focusManager.setFocused(true);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      return {
+        calls: createSignedUrl.mock.calls.length,
+        href: render().match(/<a [^>]*href="([^"]+)"/)?.[1],
+      };
+    };
+    expect(await refocus(29)).toEqual({ calls: 1, href: "https://example.com/first" });
+    expect(await refocus(61)).toEqual({ calls: 2, href: "https://example.com/second" });
+  } finally {
+    observer.destroy();
+    client.unmount();
+    client.clear();
+    focusManager.setFocused(undefined);
+    setSystemTime();
+    await mock.module("@sumdoor/supabase/clients/browser", () => original);
+  }
+});
+
+test("[control:B09-S5-ROWS] the sheet shows each saved Split with its Category, amount, Flow type and note", () => {
+  const client = makeQueryClient();
+  const trpcClient = createTRPCClient({
+    links: apiLinks({ headers: () => Promise.resolve({}), postQueries: new Set() }),
+  });
+  const cache = (path: string, data: unknown) =>
+    client.setQueryData([path.split("."), { type: "query" }], data);
+  cache("profile.get", { locale: "en-GB" });
+  cache("profile.options", { currencies: [{ code: "GBP", exponent: 2 }] });
+  cache("categories.list", { state: "ready", data: [{ id: "rent", name: "Rent" }] });
+  const detail = {
+    ...transaction("t1", { splitCount: 2 }),
+    notes: null,
+    tags: [],
+    attachments: [],
+    splitsStale: false,
+    flowTypeOverride: null,
+    splits: [
+      {
+        id: "a",
+        categoryId: "rent",
+        amountMinor: -1500,
+        currency: "GBP",
+        flowType: "essential_regular" as const,
+        note: "Room",
+      },
+      {
+        id: "b",
+        categoryId: null,
+        amountMinor: 250,
+        currency: "GBP",
+        flowType: "refund" as const,
+        note: null,
+      },
+    ],
+  };
+  const html = renderToStaticMarkup(
+    inCatalogue(
+      <QueryClientProvider client={client}>
+        <trpc.TRPCProvider trpcClient={trpcClient} queryClient={client}>
+          <SplitEditor transaction={detail} />
+        </trpc.TRPCProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  expect(html).toContain("Edit splits");
+  expect(html).toContain("Rent");
+  expect(html).toContain("Room");
+  expect(html).toContain("−£15.00");
+  expect(html).toContain("+£2.50");
+  expect(html).toContain("Refund");
+  expect(html).toContain("Uncategorised");
+  expect(html.match(/data-slot="flow-type-chip"/g)).toHaveLength(2);
+});
+
+test("clearing a Split Category leaves the other line and both amounts and notes intact", () => {
+  const first = { id: "a", categoryId: "food", amount: "-12", note: "Tea" };
+  const second = { id: "b", categoryId: "rent", amount: "-50", note: "Room" };
+  expect(updateSplitLine([first, second], "b", { categoryId: null })).toEqual([
+    first,
+    { ...second, categoryId: null },
+  ]);
 });

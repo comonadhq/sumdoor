@@ -305,7 +305,7 @@ export function reconcileBulkErrorState(
 
 type BulkActionSlot = Extract<TransactionPlaceRow, { readonly place: "bulk_action" }>["after"];
 
-function readDoorErrorData(error: unknown): BulkDoorErrorData | null {
+export function readDoorErrorData(error: unknown): BulkDoorErrorData | null {
   if (typeof error !== "object" || error === null || !("data" in error)) return null;
   const data: unknown = error.data;
   if (typeof data !== "object" || data === null) return null;
