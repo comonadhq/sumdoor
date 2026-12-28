@@ -41,6 +41,8 @@
       "controls": [
         "B18-BYTES",
         "B18-HEADERS",
+        "B18-STILL",
+        "B18-PROFILE",
         "B18-ABI",
         "B18-QUEUE",
         "B18-RETRY",

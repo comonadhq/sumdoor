@@ -259,3 +259,37 @@ test("[control:B18-RETRY] a transient codec failure releases the slot and the ne
     init.mockRestore();
   }
 });
+
+test("[control:B18-STILL] reject WebP animation flags, headers and frames before decode", () => {
+  const anim = Buffer.alloc(14);
+  anim.write("ANIM");
+  anim.writeUInt32LE(6, 4);
+  const frame = Buffer.alloc(24);
+  frame.write("ANMF");
+  frame.writeUInt32LE(16 + lossy.length - 12, 4);
+  frame.writeUIntLE(47, 14, 3);
+  frame.writeUIntLE(23, 17, 3);
+  const image = lossy.subarray(12);
+  function container(flags: number, ...chunks: Buffer[]) {
+    const bytes = Buffer.concat([extended.subarray(0, 30), ...chunks]);
+    bytes.writeUInt32LE(bytes.length - 8, 4);
+    bytes[20] = flags;
+    return bytes;
+  }
+  expect(inspectLogo(container(0, image))).not.toBeNull();
+  expect(inspectLogo(container(0, anim, image))).toBeNull();
+  expect(inspectLogo(container(0, frame, image))).toBeNull();
+  expect(inspectLogo(container(2, anim, frame, image))).toBeNull();
+  expect(inspectLogo(container(2, image))).toBeNull();
+});
+
+test("[control:B18-PROFILE] remove the compressed PNG profile before decode", async () => {
+  const original = png(12, 8);
+  const profile = chunk(
+    "iCCP",
+    Buffer.concat([Buffer.from("profile\0\0"), deflateSync(Buffer.alloc(4096))]),
+  );
+  const bytes = Buffer.concat([original.subarray(0, 33), profile, original.subarray(33)]);
+  expect(inspectLogo(bytes)?.bytes).toEqual(inspectLogo(original)?.bytes);
+  await converted(bytes, 12, 8);
+});

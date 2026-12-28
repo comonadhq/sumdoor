@@ -1,5 +1,6 @@
 import { crc32 } from "node:zlib";
 
+type ReadExif = (data: Buffer) => void;
 type Dimensions = (width: number, height: number) => boolean;
 
 // Source: DS-233. Bound decode work before the first pixel transform.
@@ -26,7 +27,11 @@ const PNG_CHUNKS = new Set([
 ]);
 const WEBP_CHUNKS = new Set(["VP8X", "ICCP", "ANIM", "ANMF", "ALPH", "VP8 ", "VP8L"]);
 
-export function png(bytes: Buffer, dimensions: Dimensions, readExif?: (data: Buffer) => void) {
+export function png(
+  bytes: Buffer,
+  dimensions: Dimensions,
+  { readExif, stripProfile }: { readExif?: ReadExif; stripProfile?: boolean } = {},
+) {
   const output = Buffer.allocUnsafe(bytes.length);
   let size = bytes.copy(output, 0, 0, 8);
   let image = false;
@@ -52,7 +57,8 @@ export function png(bytes: Buffer, dimensions: Dimensions, readExif?: (data: Buf
       return null;
     if (kind === "IDAT" && length > 0) image = true;
     if (kind === "eXIf") readExif?.(bytes.subarray(at + 8, end - 4));
-    if (PNG_CHUNKS.has(kind)) size += bytes.copy(output, size, at, end);
+    if (PNG_CHUNKS.has(kind) && !(stripProfile && kind === "iCCP"))
+      size += bytes.copy(output, size, at, end);
     if (kind === "IEND")
       return image && !length && end === bytes.length ? output.subarray(0, size) : null;
     at = end;
@@ -198,11 +204,16 @@ function webpImage(kind: string, data: Buffer, dimensions: Dimensions) {
   return false;
 }
 
+interface WebpOptions {
+  readExif?: ReadExif;
+  animated?: boolean;
+}
+
 function webpChunks(
   bytes: Buffer,
   nested: boolean,
   dimensions: Dimensions,
-  readExif?: (data: Buffer) => void,
+  { readExif, animated = true }: WebpOptions = {},
 ): Buffer | null {
   const output = Buffer.allocUnsafe(bytes.length);
   let size = 0,
@@ -214,12 +225,14 @@ function webpChunks(
     if (end > bytes.length) return null;
     const kind = bytes.toString("latin1", at, at + 4);
     const data = bytes.subarray(at + 8, at + 8 + length);
+    if (!animated && (kind === "ANIM" || kind === "ANMF")) return null;
     if (kind === "EXIF") readExif?.(data);
     if (kind === "VP8X") {
       if (
         nested ||
         at !== 0 ||
         length !== 10 ||
+        (!animated && (data.readUInt8(0) & 0x02) !== 0) ||
         !dimensions(data.readUIntLE(4, 3) + 1, data.readUIntLE(7, 3) + 1)
       )
         return null;
@@ -250,9 +263,9 @@ function webpChunks(
   return image ? output.subarray(0, size) : null;
 }
 
-export function webp(bytes: Buffer, dimensions: Dimensions, readExif?: (data: Buffer) => void) {
+export function webp(bytes: Buffer, dimensions: Dimensions, options?: WebpOptions) {
   if (bytes.readUInt32LE(4) !== bytes.length - 8) return null;
-  const chunks = webpChunks(bytes.subarray(12), false, dimensions, readExif);
+  const chunks = webpChunks(bytes.subarray(12), false, dimensions, options);
   if (!chunks) return null;
   const clean = Buffer.concat([bytes.subarray(0, 12), chunks]);
   clean.writeUInt32LE(clean.length - 8, 4);

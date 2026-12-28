@@ -31,7 +31,7 @@ export function inspectLogo(bytes: Buffer) {
     orientation ??= tiffOrientation(tiff);
   };
   if (bytes.subarray(0, 8).equals(PNG)) {
-    const clean = png(bytes, dimensions, readExif);
+    const clean = png(bytes, dimensions, { readExif, stripProfile: true });
     return clean && { bytes: clean, orientation, decode: decodePng };
   }
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
@@ -39,7 +39,7 @@ export function inspectLogo(bytes: Buffer) {
     return clean && { bytes: clean.bytes, orientation: clean.orientation, decode: decodeJpeg };
   }
   if (bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") {
-    const clean = webp(bytes, dimensions, readExif);
+    const clean = webp(bytes, dimensions, { readExif, animated: false });
     return clean && { bytes: clean, orientation, decode: decodeWebp };
   }
   return null;
