@@ -746,6 +746,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give the same result with the same Public Suffix List. The helper defines no custom composition, functor or monad.
 > The typed witness in `packages/merchants/src/governance.test.ts` compares ASCII and international names and rejects invalid hosts.
 
+> **B18/S6 Merchant governance (#435), 2026-12-28**
+> In `apps/api/src/services/platform/merchant-review.ts`, `privateCount` maps a `DistinctSpaceCount` to a `VisibleCount`.
+> The same count and catalogue give the same number or the same privacy message. The function defines no custom composition, functor or monad.
+> The typed witness in `apps/api/src/services/platform/__tests__/merchants.test.ts` examines both sides of the threshold and repeat proposals from one Space.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1267,6 +1272,12 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Assign` and `Undo` represent `assignMerchant` and `restoreAssignmentRows`. `Override` and `Submit` represent `overrideMerchant` and `submitMerchant`.
 > `formal/b18-s5-merchant-corrections/Consent.tla` and `formal/b18-s5-merchant-corrections/Consent.cfg` check `Disclosed`, `Quota`, `Assignment`, `Protected` and `Private`.
 > `formal/b18-s5-merchant-corrections/spec-drift.json` links the tests. The mutation admits a proposal without consent and violates `Disclosed`.
+
+> **B18/S6 Merchant governance (#435), 2026-12-28**
+> `Review` and `Rollback` represent admission and rollback in `superAdminProcedure`. `SaveAlias` represents `approve` before it clears evidence.
+> `Commit` represents `auditedWrite`. `Deliver` represents the callback in `takedown`, private notices and the work of `reResolve` after commit.
+> `formal/b18-s6-merchant-governance/Governance.tla` and `formal/b18-s6-merchant-governance/Governance.cfg` model `Authorized`, `Private`, `Decided`, `Delivery` and `Followers`.
+> `formal/b18-s6-merchant-governance/spec-drift.json` links the tests. Allowing a write at AAL1 violates `Authorized`.
 
 #### Verification
 

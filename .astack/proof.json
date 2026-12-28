@@ -1,462 +1,467 @@
 {
   "version": 1,
-  "change": "B18/S5 Merchant correction and submission preserve consent (#434)",
-  "base": "d4401ff3e1c7b702e89f9251f74801a757e55652",
+  "change": "B18/S6 Governance decisions remain audited and private (#435)",
+  "base": "e54e4ce676903a6c89ece5a247cddba7ee5282ab",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
-    },
-    {
-      "path": "NOTICE.md",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/api/src/__tests__/ladder.test.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "path": "apps/api/src/api/registry.test.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/api/translate.ts",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "path": "apps/api/src/api/registry.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/api/src/app.ts",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "path": "apps/api/src/mcp/annotations.test.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "apps/api/src/rest/routers/mcp.ts",
-      "obligation": "B18-VAULT-UPLOAD",
-      "modelRefs": ["Private"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/merchant-doors.test.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/submission-quotas.test.ts",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts",
-      "obligation": "B18-VAULT-UPLOAD",
-      "modelRefs": ["Private"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/aliases.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "path": "apps/api/src/services/emission.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
       "path": "apps/api/src/services/enrichment/enrich.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "apps/api/src/services/enrichment/events.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "path": "apps/api/src/services/enrichment/jobs/re-resolve.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "apps/api/src/services/enrichment/logos.ts",
-      "obligation": "B18-VAULT-UPLOAD",
-      "modelRefs": ["Private"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/merchants.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "path": "apps/api/src/services/enrichment/merchant-governance.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
       "path": "apps/api/src/services/enrichment/overrides.ts",
-      "obligation": "B18-VAULT-UPLOAD",
-      "modelRefs": ["Private"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "apps/api/src/services/enrichment/read-contracts.ts",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
       "path": "apps/api/src/services/enrichment/submissions.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "apps/api/src/services/ledger/merchant-patches.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "path": "apps/api/src/services/jobs/enrichment.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.test.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
       "path": "apps/api/src/services/notifications/read-contracts.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/api/src/services/platform/read-contracts.ts",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/api/src/services/platform/__tests__/merchants.test.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+    },
+    {
+      "path": "apps/api/src/services/platform/audit.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/api/src/services/platform/events.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "apps/api/src/services/platform/merchant-review.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/api/src/services/platform/merchants.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B18-VAULT-UPLOAD",
-      "modelRefs": ["Private"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "apps/api/src/trpc/routers/merchants.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/dashboard/e2e/merchant-corrections.spec.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "path": "apps/dashboard/e2e/admin-merchants.spec.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-picker__dark__1440.png",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/e2e/screens/admin-audit__dark__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-picker__dark__390.png",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/e2e/screens/admin-audit__dark__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-picker__light__1440.png",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/e2e/screens/admin-audit__light__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-picker__light__390.png",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/e2e/screens/admin-audit__light__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-refusal__dark__1440.png",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "path": "apps/dashboard/e2e/screens/admin-merchants__dark__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Authorized"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-refusal__dark__390.png",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "path": "apps/dashboard/e2e/screens/admin-merchants__dark__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Authorized"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-refusal__light__1440.png",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "path": "apps/dashboard/e2e/screens/admin-merchants__light__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Authorized"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-refusal__light__390.png",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "path": "apps/dashboard/e2e/screens/admin-merchants__light__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Authorized"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-submission__dark__1440.png",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
+      "path": "apps/dashboard/e2e/screens/admin-submissions__dark__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-submission__dark__390.png",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
+      "path": "apps/dashboard/e2e/screens/admin-submissions__dark__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-submission__light__1440.png",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
+      "path": "apps/dashboard/e2e/screens/admin-submissions__light__1440.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--merchant-submission__light__390.png",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
+      "path": "apps/dashboard/e2e/screens/admin-submissions__light__390.png",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions__dark__1440.png",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/src/app/[locale]/(admin)/access.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions__dark__390.png",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/audit/page.tsx",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions__light__1440.png",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/decisions.tsx",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions__light__390.png",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/merchants/page.tsx",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "apps/dashboard/src/components/merchants/merchant-section.tsx",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/review.tsx",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/cells.tsx",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/submissions/page.tsx",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/registry.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "path": "apps/dashboard/src/app/[locale]/(admin)/layout.tsx",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/transaction-files.tsx",
-      "obligation": "B18-VAULT-UPLOAD",
-      "modelRefs": ["Private"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/transaction-sheet.tsx",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/src/components/realtime-bridge.tsx",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
-      "obligation": "B18-DIRECTORY",
-      "modelRefs": ["Private", "Protected", "Assignment"]
+      "path": "apps/dashboard/src/hooks/use-realtime.test.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
+      "path": "apps/dashboard/src/lib/search-params/governance.ts",
+      "obligation": "B18-PRIVACY",
+      "modelRefs": ["Private", "Decided"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/server.tsx",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/enrichment/re-resolve.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
+    },
+    {
+      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "docs/product/blocks/B18.md",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s5-merchant-corrections.md",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "path": "docs/product/pending/alex-b18-s6-merchant-governance.md",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "formal/b18-s5-merchant-corrections/Consent.cfg",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "path": "formal/b18-s6-merchant-governance/Governance.cfg",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "formal/b18-s5-merchant-corrections/Consent.tla",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "path": "formal/b18-s6-merchant-governance/Governance.tla",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "formal/b18-s5-merchant-corrections/contract.md",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "path": "formal/b18-s6-merchant-governance/contract.md",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "formal/b18-s5-merchant-corrections/spec-drift.json",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "path": "formal/b18-s6-merchant-governance/spec-drift.json",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
       "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
-    },
-    {
-      "path": "packages/cli/src/cli.ts",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "packages/cli/src/commands.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
-    },
-    {
-      "path": "packages/cli/src/errors.ts",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
-    },
-    {
-      "path": "packages/cli/src/http.ts",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
       "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
       "path": "packages/i18n/messages/en-GB/ui/c.json",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "packages/mcp/src/guard.ts",
-      "obligation": "B18-ADMISSION",
-      "modelRefs": ["Quota"]
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "packages/merchants/package.json",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
-      "path": "packages/merchants/src/__tests__/resolve.test.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
-    },
-    {
-      "path": "packages/merchants/src/governance.test.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
-    },
-    {
-      "path": "packages/merchants/src/governance.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Protected"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B18-FOLLOWERS",
+      "modelRefs": ["Followers", "Delivery", "Private"]
     },
     {
       "path": "packages/merchants/src/index.ts",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "packages/merchants/src/resolve.ts",
-      "obligation": "B18-CORRECTION",
-      "modelRefs": ["Assignment", "Protected"]
+      "path": "packages/merchants/src/regex.ts",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228173000_version_private_merchant_logos.sql",
-      "obligation": "B18-VAULT-UPLOAD",
-      "modelRefs": ["Private"]
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/38_space_merchant_overrides_logo_versions.sql",
-      "obligation": "B18-VAULT-UPLOAD",
-      "modelRefs": ["Private"]
+      "path": "packages/supabase/src/realtime.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228193000_merchant_takedown.sql",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/39_merchant_takedown.sql",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
       "path": "packages/supabase/supabase/tests/merchants.test.sql",
-      "obligation": "B18-VAULT-UPLOAD",
-      "modelRefs": ["Private"]
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
     },
     {
       "path": "tooling/parity/report.md",
-      "obligation": "B18-SUBMISSION",
-      "modelRefs": ["Disclosed", "Quota", "Assignment", "Protected", "Private"]
+      "obligation": "B18-ACCESS",
+      "modelRefs": ["Authorized", "Private"]
     }
   ],
   "domain": {
     "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/enrichment/submissions.ts",
-      "symbol": "submitMerchant"
+      "path": "apps/api/src/services/platform/merchants.ts",
+      "symbol": "approve"
     },
-    "terms": ["Merchant", "Space", "Transaction"],
+    "terms": ["Merchant", "Space", "Transaction", "Platform Admin"],
     "invariants": [
       {
-        "name": "Disclosed",
-        "modelRef": "Disclosed"
-      },
-      {
-        "name": "Quota",
-        "modelRef": "Quota"
-      },
-      {
-        "name": "Assignment",
-        "modelRef": "Assignment"
-      },
-      {
-        "name": "Protected",
-        "modelRef": "Protected"
+        "name": "Authorized",
+        "modelRef": "Authorized"
       },
       {
         "name": "Private",
         "modelRef": "Private"
+      },
+      {
+        "name": "Decided",
+        "modelRef": "Decided"
+      },
+      {
+        "name": "Delivery",
+        "modelRef": "Delivery"
+      },
+      {
+        "name": "Followers",
+        "modelRef": "Followers"
       }
     ],
     "adrs": [
@@ -466,14 +471,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b18-s5-merchant-corrections/spec-drift.json",
-      "criteria": [
-        "B18-DIRECTORY",
-        "B18-CORRECTION",
-        "B18-SUBMISSION",
-        "B18-ADMISSION",
-        "B18-VAULT-UPLOAD"
-      ]
+      "matrix": "formal/b18-s6-merchant-governance/spec-drift.json",
+      "criteria": ["B18-ACCESS", "B18-PRIVACY", "B18-DECISION", "B18-DELIVERY", "B18-FOLLOWERS"]
     }
   },
   "category": {
@@ -482,156 +481,163 @@
     },
     "objects": [
       {
-        "name": "HostName",
+        "name": "DistinctSpaceCount",
         "link": {
-          "path": "packages/merchants/src/governance.ts",
-          "symbol": "registrableDomain"
+          "path": "apps/api/src/services/platform/merchant-review.ts",
+          "symbol": "privateCount"
         }
       },
       {
-        "name": "OptionalDomain",
+        "name": "VisibleCount",
         "link": {
-          "path": "packages/merchants/src/governance.ts",
-          "symbol": "registrableDomain"
+          "path": "apps/api/src/services/platform/merchant-review.ts",
+          "symbol": "privateCount"
         }
       }
     ],
     "arrows": [
       {
-        "name": "registrableDomain",
-        "from": "HostName",
-        "to": "OptionalDomain",
+        "name": "privateCount",
+        "from": "DistinctSpaceCount",
+        "to": "VisibleCount",
         "link": {
-          "path": "packages/merchants/src/governance.ts",
-          "symbol": "registrableDomain"
+          "path": "apps/api/src/services/platform/merchant-review.ts",
+          "symbol": "privateCount"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal host names and the same Public Suffix List give the same registrable domain or no result.",
+    "equality": "For the same number of distinct Spaces and the same catalogue, reviewers see the same count or the same privacy message.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The domain function defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The domain function defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The domain function defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The domain function defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The domain function defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The domain function defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The domain function defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The domain function defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/merchants/src/governance.test.ts"
+    "typedWitness": "apps/api/src/services/platform/__tests__/merchants.test.ts"
   },
   "abstraction": {
-    "hides": "Enrichment serialises Space changes and records the order of alias writes. Ledger protects the values and locks. Each private upload has a separate path.",
+    "hides": "Platform checks governance and AAL2 inside the transaction, records the human ID and releases private events only after commit.",
     "callersKnow": [
-      "A Merchant correction is private to the Space.",
-      "The caller consents to a specific proposal.",
-      "The caller can supply a file or an upload path."
+      "The reviewer confirms a specific decision.",
+      "A takedown preserves the name and private logo.",
+      "Reviewers see grouped proposals without Space IDs."
     ],
-    "deletionTest": "Separate writes could admit both proposals for the last place or restore only part of a correction.",
+    "deletionTest": "Publishing inside the write would let a rolled back decision reach affected Spaces. Matching by name alone could change another Transaction.",
     "alternatives": [
       {
-        "name": "Count open proposals before the transaction",
-        "rejectedBecause": "Two callers can reserve the same place."
+        "name": "Broadcast before audit",
+        "rejectedBecause": "A failed audit would leave the browser with an uncommitted decision."
       },
       {
-        "name": "Use the Transaction revert payload",
-        "rejectedBecause": "The strict payload has no Merchant evidence or alias."
+        "name": "Use the proposed name as a Transaction key",
+        "rejectedBecause": "Two unrelated Transactions can share a name."
       }
     ],
     "relation": [
       {
-        "modelAction": "Assign",
+        "modelAction": "Review",
         "concrete": {
-          "path": "apps/api/src/services/enrichment/merchants.ts",
-          "symbol": "assignMerchant"
+          "path": "apps/api/src/trpc/init.ts",
+          "symbol": "superAdminProcedure"
         }
       },
       {
-        "modelAction": "Undo",
+        "modelAction": "SaveAlias",
         "concrete": {
-          "path": "apps/api/src/services/ledger/merchant-patches.ts",
-          "symbol": "restoreAssignmentRows"
+          "path": "apps/api/src/services/platform/merchants.ts",
+          "symbol": "approve"
         }
       },
       {
-        "modelAction": "Override",
+        "modelAction": "Commit",
         "concrete": {
-          "path": "apps/api/src/services/enrichment/overrides.ts",
-          "symbol": "overrideMerchant"
+          "path": "apps/api/src/services/platform/audit.ts",
+          "symbol": "auditedWrite"
         }
       },
       {
-        "modelAction": "Submit",
+        "modelAction": "Rollback",
         "concrete": {
-          "path": "apps/api/src/services/enrichment/submissions.ts",
-          "symbol": "submitMerchant"
+          "path": "apps/api/src/trpc/init.ts",
+          "symbol": "superAdminProcedure"
+        }
+      },
+      {
+        "modelAction": "Deliver",
+        "concrete": {
+          "path": "apps/api/src/services/platform/merchants.ts",
+          "symbol": "takedown"
         }
       }
     ],
     "omitted": [
-      "The tests cover SQL windows, duplicate ranking, private name search, country evidence, delayed Activities and the exact logo bytes after rollback.",
-      "Browser tests cover the disclosure, keyboard controls, signed links and both themes."
+      "Integration tests exercise the real TOTP session, Storage, alias syntax and PostgreSQL privileges.",
+      "The jobs test exercises a second batch and checks the Activity count on replay."
     ]
   },
   "model": {
-    "module": "formal/b18-s5-merchant-corrections/Consent.tla",
-    "config": "formal/b18-s5-merchant-corrections/Consent.cfg",
+    "module": "formal/b18-s6-merchant-governance/Governance.tla",
+    "config": "formal/b18-s6-merchant-governance/Governance.cfg",
     "dependencies": [],
     "bounds": [
-      "One Space, one linked alias, one name, one protected field, three upload sources, two callers and one remaining place."
+      "One decision, eight operations, six principals and three Spaces. Two Spaces follow the Merchant and one submitted the proposal."
     ],
     "fairness": [],
-    "invariants": ["Disclosed", "Quota", "Assignment", "Protected", "Private"],
+    "invariants": ["Authorized", "Private", "Decided", "Delivery", "Followers"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b18-s5-merchant-corrections/Consent.tla",
-    "action": "Submit",
-    "original": "       LET admit == owner /\\ eligible /\\ i \\in consent /\\ proposed = {}",
-    "replacement": "       LET admit == owner /\\ eligible /\\ proposed = {}",
-    "defect": "A proposal reaches review without consent.",
+    "file": "formal/b18-s6-merchant-governance/Governance.tla",
+    "action": "Review",
+    "original": "        /\\ stage' = IF admin /\\ confirmed /\\ (decision # \"upload\" \\/ permitted)",
+    "replacement": "        /\\ stage' = IF (admin \\/ principal = \"aal1\") /\\ confirmed /\\ (decision # \"upload\" \\/ permitted)",
+    "defect": "An admin session can write before the second factor.",
     "expect": {
       "kind": "invariant",
-      "name": "Disclosed"
+      "name": "Authorized"
     }
   },
   "limits": [
-    "The model represents the weekly window and pause by an eligibility flag. It serialises the two requests in both orders.",
-    "The model represents assignment and a successful Undo for one row. Tests exercise similar rows and stale Undo.",
-    "The model assumes that Storage completes cleanup. The tests cover a replacement that commits before rollback removes an earlier upload."
+    "One request can commit or roll back. The model represents the identity checks as mutually exclusive principal classes.",
+    "The model assumes successful delivery after commit and represents an override and a name lock as flags. Tests exercise database and browser behaviour.",
+    "The model treats upload validation as one permission flag. The integration tests check URLs and image conversion."
   ]
 }
