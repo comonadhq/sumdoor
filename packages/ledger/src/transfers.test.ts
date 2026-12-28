@@ -915,6 +915,53 @@ describe("Transfer detection across both candidate sets", () => {
     });
   });
 
+  const losingAtm = { ...atm, id: "atm-lose" };
+  const winningDebit: TransferLeg = {
+    ...debit,
+    id: "tx-win",
+    method: "transfer",
+    ownIdentifierMatch: "iban",
+  };
+  const cashIn = { ...real, id: "cash-in-1" };
+  const competition = [
+    { a: losingAtm, b: cashIn },
+    { a: winningDebit, b: cashIn },
+  ];
+
+  test("a claimed cash inflow leaves the losing ATM debit with a mirror", () => {
+    const batch = { ...input, pairs: competition, cashAccounts: [cash] };
+    const result = scoreTransfers(batch);
+    expect(result).toMatchObject({
+      verdicts: [
+        { status: "suggested", reason: "ambiguous", outflowId: losingAtm.id, score: "0.9000" },
+        { status: "auto", outflowId: winningDebit.id, inflowId: cashIn.id, score: "1.0000" },
+      ],
+      withdrawals: [{ action: "mirror", outflowId: losingAtm.id, accountId: cash.id }],
+    });
+    expect(scoreTransfers({ ...batch, pairs: competition.slice().reverse().map(reverse) })).toEqual(
+      result,
+    );
+  });
+
+  test("a claimed cash inflow leaves the debit unallocated without a cash Account", () => {
+    expect(scoreTransfers({ ...input, pairs: competition })).toMatchObject({
+      verdicts: [{ status: "refused", reason: "no_cash_account" }, { status: "auto" }],
+      withdrawals: [{ action: "unallocated", outflowId: losingAtm.id }],
+    });
+  });
+
+  test("a claimed cash inflow in EUR keeps the GBP choice for the unmatched ATM debit", () => {
+    const pairs = [
+      { ...euroPair, a: losingAtm, fees: [] },
+      { ...euroPair, a: winningDebit, fees: [] },
+    ];
+    const cashAccounts = [cash, { ...cash, id: "local" }, euros];
+    expect(scoreTransfers({ ...input, pairs, cashAccounts })).toMatchObject({
+      verdicts: [{ status: "suggested", reason: "ambiguous" }, { status: "auto" }],
+      withdrawals: [{ action: "choose", outflowId: losingAtm.id, accountIds: ["cash", "local"] }],
+    });
+  });
+
   test("conflicting ATM snapshots cannot pick a cash Account by arrival order", () => {
     const pairs = [
       { a: atm, b: real },

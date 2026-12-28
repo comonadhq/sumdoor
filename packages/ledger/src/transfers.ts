@@ -574,6 +574,10 @@ export function scoreTransfers(input: TransferBatch) {
   }
   for (const outflow of input.unmatchedOutflows ?? []) plan(outflow);
   const ranked = rankPairs(input.pairs, { rejected, used, batch: input });
+  const claimed = new Set(
+    ranked.flatMap((verdict) => (verdict.status === "auto" ? pairRows(verdict) : [])),
+  );
+  for (const id of claimed) cash.delete(id);
   const verdicts: TransferVerdict[] = [];
   for (const verdict of ranked) {
     if (verdict.status === "refused") {
@@ -589,7 +593,7 @@ export function scoreTransfers(input: TransferBatch) {
     }
     const { cashChoices, ...decision } = verdict;
     verdicts.push(decision);
-    if (!cash.has(verdict.outflowId)) continue;
+    if (!cash.has(verdict.outflowId) || claimed.has(verdict.inflowId)) continue;
     if (cashChoices) cash.set(verdict.outflowId, { action: "choose", accountIds: cashChoices });
     else cash.delete(verdict.outflowId);
   }
