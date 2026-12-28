@@ -664,3 +664,41 @@ test("a Storage outage does not suppress a committed takedown or its broadcasts"
     }
   });
 }, 20000);
+
+test("a Storage outage during retirement reports both private and public cleanup failures", async () => {
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    const bearer = await enrolTotp();
+    const merchantId = await merchantWithLogo(bearer);
+    const path = `${owner.spaceId}/merchant-logos/${merchantId}/${crypto.randomUUID()}.webp`;
+    const vault = merchantStorage().from("vault");
+    try {
+      expect(
+        (await vault.upload(path, Buffer.from(validLogo, "base64"), { contentType: "image/webp" }))
+          .error,
+      ).toBeNull();
+      await admin
+        .insert(spaceMerchantOverrides)
+        .values({ merchantId, spaceId: owner.spaceId, logoPath: path });
+      const errors = await withStorageOutage(async () => {
+        const answer = await doors.confirmed("rest", {
+          bearer,
+          procedure: "merchants.retire",
+          input: { merchantId, reason: "invalid" },
+        });
+        expect((await directoryRow(merchantId))?.status).toBe("retired");
+        expect(dataOf(answer)).toMatchObject({ merchantId, status: "retired" });
+      });
+      const log = JSON.stringify({
+        level: "error",
+        event: "merchant_logo_cleanup_failed",
+        merchantId,
+      });
+      expect(errors).toEqual([log, log]);
+    } finally {
+      await vault.remove([path]);
+      await merchantStorage()
+        .from("media")
+        .remove([governance.publicLogoPath(merchantId)]);
+    }
+  });
+}, 20000);

@@ -332,8 +332,9 @@ export async function retire(
       await db.execute(
         sql`delete from public.merchant_aliases where merchant_id=${merchantId} and scope='global' and space_id is null`,
       );
-      ctx.onAfterCommit(await helpers.clearPreferences(db, merchantId));
-      if (row.logoPath) ctx.onAfterCommit(() => removePublic(helpers.publicLogoPath(merchantId)));
+      cleanupAfterCommit(ctx, merchantId, await helpers.clearPreferences(db, merchantId));
+      if (row.logoPath)
+        cleanupAfterCommit(ctx, merchantId, () => removePublic(helpers.publicLogoPath(merchantId)));
       return forSpaces(spaces, {
         event: "merchant.retired",
         keyParts: [merchantId],
