@@ -422,6 +422,39 @@ const removeAttachment = async (door: DoorName, attachmentId: string) =>
     }),
   );
 
+test("transactions_attach stores an upright JPEG without metadata for orientation 6", async () => {
+  const orientation6 = Buffer.from(
+    "ffe1002245786966000049492a0008000000010012010300010000000600000000000000",
+    "hex",
+  );
+  const input = Buffer.concat([
+    jpeg.subarray(0, 2),
+    orientation6,
+    Buffer.from("\xff\xfe\x00\x09private", "latin1"),
+    jpeg.subarray(2),
+  ]);
+  const uploaded = await upload(input);
+  const result = ATTACHMENT_RESULT.parse(dataOf(await attach(uploaded)));
+  const path = `${spaceId}/attachments/${result.attachmentId}.jpg`;
+  paths.add(path);
+  try {
+    expect(await exists(uploaded)).toBe(false);
+    expect(await readAll()).toContainEqual(
+      expect.objectContaining({ id: result.attachmentId, path }),
+    );
+    const stored = await object(path, owner);
+    expect(stored.headers.get("content-type")).toContain("image/jpeg");
+    const bytes = Buffer.from(await stored.arrayBuffer());
+    expect(await new Bun.Image(bytes, { autoOrient: false }).metadata()).toMatchObject({
+      width: 3,
+      height: 2,
+    });
+    expect(bytes.toString("latin1")).not.toMatch(/\xff[\xe0-\xef\xfe]/);
+  } finally {
+    expect(await removeAttachment("rest", result.attachmentId)).toEqual(result);
+  }
+});
+
 test.each(["file", "uploadPath"])(
   "[control:B09-S5-FILES] each Door can attach via %s and confirm removal",
   async (source) => {
