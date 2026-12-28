@@ -1111,6 +1111,55 @@ export type Database = {
           },
         ]
       }
+      rejected_transfers: {
+        Row: {
+          a_id: string
+          at: string
+          b_id: string
+          id: string
+          reason: string | null
+          space_id: string
+        }
+        Insert: {
+          a_id: string
+          at?: string
+          b_id: string
+          id?: string
+          reason?: string | null
+          space_id: string
+        }
+        Update: {
+          a_id?: string
+          at?: string
+          b_id?: string
+          id?: string
+          reason?: string | null
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rejected_transfers_space_id_a_id_fkey"
+            columns: ["space_id", "a_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "rejected_transfers_space_id_b_id_fkey"
+            columns: ["space_id", "b_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "rejected_transfers_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       space_merchant_overrides: {
         Row: {
           created_at: string
@@ -1461,6 +1510,7 @@ export type Database = {
           status: string
           superseded_by_id: string | null
           synthetic: boolean
+          transfer_id: string | null
         }
         Insert: {
           account_id: string
@@ -1514,6 +1564,7 @@ export type Database = {
           status: string
           superseded_by_id?: string | null
           synthetic?: boolean
+          transfer_id?: string | null
         }
         Update: {
           account_id?: string
@@ -1567,6 +1618,7 @@ export type Database = {
           status?: string
           superseded_by_id?: string | null
           synthetic?: boolean
+          transfer_id?: string | null
         }
         Relationships: [
           {
@@ -1643,6 +1695,154 @@ export type Database = {
             foreignKeyName: "transactions_superseded_by_fkey"
             columns: ["space_id", "superseded_by_id"]
             isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_transfer_fkey"
+            columns: ["space_id", "transfer_id"]
+            isOneToOne: false
+            referencedRelation: "transfers"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
+      transfer_suggestions: {
+        Row: {
+          a_id: string
+          b_id: string
+          created_at: string
+          evidence: Json
+          id: string
+          kind: string
+          score: number
+          space_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          a_id: string
+          b_id: string
+          created_at?: string
+          evidence?: Json
+          id?: string
+          kind: string
+          score: number
+          space_id: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          a_id?: string
+          b_id?: string
+          created_at?: string
+          evidence?: Json
+          id?: string
+          kind?: string
+          score?: number
+          space_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transfer_suggestions_space_id_a_id_fkey"
+            columns: ["space_id", "a_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transfer_suggestions_space_id_b_id_fkey"
+            columns: ["space_id", "b_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transfer_suggestions_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transfers: {
+        Row: {
+          created_at: string
+          evidence: Json
+          fee_txn_ids: string[]
+          fx_rate_date: string | null
+          fx_spread_currency: string | null
+          fx_spread_minor: number | null
+          id: string
+          inflow_txn_id: string
+          kind: string
+          outflow_txn_id: string
+          score: number
+          space_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          evidence?: Json
+          fee_txn_ids?: string[]
+          fx_rate_date?: string | null
+          fx_spread_currency?: string | null
+          fx_spread_minor?: number | null
+          id?: string
+          inflow_txn_id: string
+          kind: string
+          outflow_txn_id: string
+          score: number
+          space_id: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          evidence?: Json
+          fee_txn_ids?: string[]
+          fx_rate_date?: string | null
+          fx_spread_currency?: string | null
+          fx_spread_minor?: number | null
+          id?: string
+          inflow_txn_id?: string
+          kind?: string
+          outflow_txn_id?: string
+          score?: number
+          space_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transfers_fx_spread_currency_fkey"
+            columns: ["fx_spread_currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transfers_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfers_space_id_inflow_txn_id_fkey"
+            columns: ["space_id", "inflow_txn_id"]
+            isOneToOne: true
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transfers_space_id_outflow_txn_id_fkey"
+            columns: ["space_id", "outflow_txn_id"]
+            isOneToOne: true
             referencedRelation: "transactions"
             referencedColumns: ["space_id", "id"]
           },

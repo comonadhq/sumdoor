@@ -21,4 +21,6 @@ export * from "./space_merchant_overrides";
 export * from "./spaces";
 export * from "./transaction_details";
 export * from "./transactions";
+export * from "./transfer_suggestions";
+export * from "./transfers";
 export * from "./users";

@@ -32,6 +32,8 @@ import type {
   taxRules,
   transactions,
   transactionSplits,
+  transfers,
+  transferSuggestions,
   users,
   valuations,
 } from "./schema";
@@ -134,6 +136,12 @@ import {
   type TransactionMethod,
   type TransactionProviderMode,
   type TransactionStatus,
+  TRANSFER_KINDS,
+  type TRANSFER_STATUSES,
+  type TRANSFER_SUGGESTION_STATUSES,
+  type TransferKind,
+  type TransferStatus,
+  type TransferSuggestionStatus,
   type VALUATION_KINDS,
   type ValuationKind,
   VOCABULARY_COLUMNS,
@@ -922,6 +930,33 @@ type Static = [
   Held<Equal<(typeof accounts.$inferSelect)["costBasisMethod"], CostBasisMethods | null>>,
   Held<Equal<(typeof accountBalancesDaily.$inferSelect)["source"], AccountBalanceSources>>,
   Held<Equal<(typeof valuations.$inferSelect)["kind"], ValuationKinds>>,
+  Held<
+    Equal<
+      typeof TRANSFER_KINDS,
+      readonly [
+        "transfer",
+        "cc_payment",
+        "cash_advance",
+        "balance_transfer",
+        "loan_payment",
+        "cash_withdrawal",
+      ]
+    >
+  >,
+  Held<
+    Equal<
+      TransferKind,
+      Exclude<TransactionKind, "standard" | "loan_interest" | "refund" | "adjustment">
+    >
+  >,
+  Held<Equal<typeof TRANSFER_STATUSES, readonly ["auto", "confirmed"]>>,
+  Held<Equal<TransferStatus, "auto" | "confirmed">>,
+  Held<Equal<typeof TRANSFER_SUGGESTION_STATUSES, readonly ["open", "accepted", "rejected"]>>,
+  Held<Equal<TransferSuggestionStatus, "open" | "accepted" | "rejected">>,
+  Held<Equal<(typeof transfers.$inferSelect)["kind"], TransferKind>>,
+  Held<Equal<(typeof transfers.$inferSelect)["status"], TransferStatus>>,
+  Held<Equal<(typeof transferSuggestions.$inferSelect)["kind"], TransferKind>>,
+  Held<Equal<(typeof transferSuggestions.$inferSelect)["status"], TransferSuggestionStatus>>,
   Held<Equal<(typeof transactions.$inferSelect)["status"], TransactionStatuses>>,
   Held<Equal<(typeof transactions.$inferSelect)["kind"], TransactionKinds>>,
   Held<Equal<(typeof transactions.$inferSelect)["flowType"], FlowTypes>>,
@@ -968,9 +1003,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 152;
+    const held: Static["length"] = 162;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([152, [false, false]]);
+    expect([held, widened]).toEqual([162, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -1027,9 +1062,18 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.transactions.method",
       "public.transactions.provider_mode",
       "public.transactions.status",
+      "public.transfer_suggestions.kind",
+      "public.transfer_suggestions.status",
+      "public.transfers.kind",
+      "public.transfers.status",
       "public.users.analytics_consent",
       "public.valuations.kind",
     ]);
+  });
+
+  test("pairs and suggestions use the same six Transfer Kinds", () => {
+    expect(VOCABULARY_COLUMNS.get("public.transfers.kind")).toBe(TRANSFER_KINDS);
+    expect(VOCABULARY_COLUMNS.get("public.transfer_suggestions.kind")).toBe(TRANSFER_KINDS);
   });
 
   test("[control:B07-S2-VOCABULARIES] FLOW_TYPES and TRANSACTION_KINDS share single canonical tuples on transactions", () => {

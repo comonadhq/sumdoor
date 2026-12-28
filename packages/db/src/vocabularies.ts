@@ -292,6 +292,22 @@ export const LANE_A_ACTIVITY_TYPES = [
 ] as const;
 export type LaneAActivityType = (typeof LANE_A_ACTIVITY_TYPES)[number];
 
+export const TRANSFER_KINDS = vocabulary(
+  ["transfer", "cc_payment", "cash_advance", "balance_transfer", "loan_payment", "cash_withdrawal"],
+  "public.transfers.kind",
+  "public.transfer_suggestions.kind",
+);
+export type TransferKind = (typeof TRANSFER_KINDS)[number];
+
+export const TRANSFER_STATUSES = vocabulary(["auto", "confirmed"], "public.transfers.status");
+export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
+
+export const TRANSFER_SUGGESTION_STATUSES = vocabulary(
+  ["open", "accepted", "rejected"],
+  "public.transfer_suggestions.status",
+);
+export type TransferSuggestionStatus = (typeof TRANSFER_SUGGESTION_STATUSES)[number];
+
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
 
 /** Activity types emitted by Lane B blocks (ADR 0019 D1, DS-86). */
