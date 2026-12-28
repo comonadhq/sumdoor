@@ -85,11 +85,12 @@ export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
     handler: defineUndo({
       requiredScope: "merchants.write",
       schema: z.object({
+        id: z.guid(),
         undo: z.strictObject({ rows: ASSIGNMENT_ROWS, alias: ALIAS_CHANGE.nullable() }),
       }),
       effect: ({ undo }) => tMerchants("merchants.undo", { count: undo.rows.length }),
-      check: async (db, spaceId, { undo }) => {
-        if (!(await checkAlias(db, spaceId, undo.alias, undo.rows))) return staleAlias;
+      check: async (db, spaceId, { id, undo }) => {
+        if (!(await checkAlias(db, spaceId, undo.alias, id))) return staleAlias;
         return checkAssignmentRows(db, spaceId, undo.rows);
       },
       inverse: async (db, spaceId, { undo }) => {

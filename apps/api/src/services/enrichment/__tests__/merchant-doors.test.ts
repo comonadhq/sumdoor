@@ -31,9 +31,11 @@ import { overrideMerchant } from "../overrides";
 const api = openDatabase();
 const admin = openDatabase(loginAs("postgres", "postgres"));
 const merchantId = crypto.randomUUID();
+const secondMerchantId = crypto.randomUUID();
 const pendingId = crypto.randomUUID();
 const accountId = crypto.randomUUID();
 const home = { homeCountry: "IE", baseCurrency: "EUR" };
+let correctionKey: string;
 let doors: FourDoors, owner: Person, other: Person, bearer: string, readOnly: string;
 const env = z
   .object({ SUPABASE_URL: z.url(), SUPABASE_SECRET_KEY: z.string().min(1) })
@@ -46,6 +48,7 @@ beforeAll(async () => {
   owner = await doors.mintPerson("picker", home);
   other = await doors.mintPerson("different", home);
   bearer = await doors.mintKey(owner, ["merchants.read", "merchants.write", "transactions.read"]);
+  correctionKey = await doors.mintKey(owner, ["merchants.write", "notifications.write"]);
   readOnly = await doors.mintKey(owner, ["merchants.read"]);
   await admin.insert(accounts).values({
     spaceId: owner.spaceId,
@@ -66,6 +69,13 @@ beforeAll(async () => {
       status: "approved",
     },
     {
+      id: secondMerchantId,
+      slug: secondMerchantId,
+      canonicalName: "Juniper Roasters",
+      countryCodes: ["IE"],
+      status: "approved",
+    },
+    {
       id: pendingId,
       slug: pendingId,
       canonicalName: "Cedar Orchard Pending",
@@ -78,7 +88,9 @@ afterAll(async () => {
   if (owner) await vault.remove([`${owner.spaceId}/merchant-logos/${merchantId}.webp`]);
   await owner?.user.drop();
   await other?.user.drop();
-  await admin.delete(merchants).where(inArray(merchants.id, [merchantId, pendingId]));
+  await admin
+    .delete(merchants)
+    .where(inArray(merchants.id, [merchantId, secondMerchantId, pendingId]));
   await doors?.close();
   await api.$client.end();
   await admin.$client.end();
@@ -544,18 +556,114 @@ test("[control:B18-DUPLICATES] QID, NSI, domain and shared-country similarities 
   }
 });
 
+const aliasesFor = (pattern: string) =>
+  admin
+    .select()
+    .from(merchantAliases)
+    .where(and(eq(merchantAliases.spaceId, owner.spaceId), eq(merchantAliases.pattern, pattern)));
+async function assign(transactionId: string, merchantId: string, applyToSimilar = false) {
+  const requestId = crypto.randomUUID();
+  const result = dataOf(
+    await doors.call("rest", {
+      bearer: correctionKey,
+      procedure: "merchants.assign",
+      requestId,
+      input: { transactionId, merchantId, applyToSimilar },
+    }),
+  );
+  const [event] = await admin
+    .select()
+    .from(activities)
+    .where(
+      and(
+        eq(activities.spaceId, owner.spaceId),
+        eq(activities.correlationId, requestId),
+        eq(activities.type, "merchant_assigned"),
+      ),
+    );
+  if (!event) throw new Error("No assignment Activity");
+  return { event, result };
+}
+const undo = (id: string) =>
+  doors.confirmed("rest", {
+    bearer: correctionKey,
+    procedure: "activities.undo",
+    input: { id },
+    requestId: crypto.randomUUID(),
+  });
+
+for (const [pattern, repeatSecond, reuse] of [
+  ["deadlock cafe", false, false],
+  ["two tx cafe", true, false],
+  ["reuse cafe", false, true],
+] as const) {
+  test("alias rotation restores assignments in reverse order at " + pattern, async () => {
+    const paymentAtCafe = () => payment("SQ *" + pattern.toUpperCase());
+    const first = await paymentAtCafe();
+    const second = await paymentAtCafe();
+    const third = repeatSecond ? second : await paymentAtCafe();
+    const state = async (id: string) =>
+      admin
+        .select({
+          merchantId: transactions.merchantId,
+          displayName: transactions.displayName,
+          lockedFields: transactions.lockedFields,
+        })
+        .from(transactions)
+        .where(eq(transactions.id, id));
+    const original = await state(first);
+    const one = await assign(first, merchantId);
+    const [alias] = await aliasesFor(pattern);
+    if (!alias) throw new Error("No Space alias");
+    expect(alias.merchantId).toBe(merchantId);
+    const two = await assign(second, secondMerchantId);
+    expect(await aliasesFor(pattern)).toMatchObject([
+      { id: alias.id, merchantId: secondMerchantId },
+    ]);
+    const beforeThird = await state(third);
+    const three = await assign(third, merchantId);
+    const thirdAlias = await aliasesFor(pattern);
+    expect(thirdAlias).toMatchObject([{ id: alias.id, merchantId }]);
+    const assignments = [one, two, three];
+    if (reuse) {
+      expect(await undo(one.event.id)).toMatchObject({
+        status: 409,
+        refusal: { code: "CONFLICT", reason: "undo_stale" },
+      });
+      const fourth = await paymentAtCafe();
+      const four = await assign(fourth, merchantId);
+      assignments.push(four);
+      expect(await undo(three.event.id)).toMatchObject({
+        status: 409,
+        refusal: { code: "CONFLICT", reason: "undo_stale" },
+      });
+      expect(await aliasesFor(pattern)).toEqual(thirdAlias);
+      expect(four.event.undo).toMatchObject({ alias: null });
+      dataOf(await undo(four.event.id));
+      expect(await state(fourth)).toEqual(original);
+      expect(await aliasesFor(pattern)).toEqual(thirdAlias);
+    }
+    dataOf(await undo(three.event.id));
+    expect(await state(third)).toEqual(beforeThird);
+    expect(await aliasesFor(pattern)).toMatchObject([{ merchantId: secondMerchantId }]);
+    dataOf(await undo(two.event.id));
+    expect(await state(second)).toEqual(original);
+    expect(await aliasesFor(pattern)).toMatchObject([{ merchantId }]);
+    dataOf(await undo(one.event.id));
+    expect(await state(first)).toEqual(original);
+    expect(await aliasesFor(pattern)).toEqual([]);
+    for (const { event } of assignments) {
+      expect(event.payload).toMatchObject({ alias: { id: alias.id } });
+    }
+  });
+}
+
 for (const oldestFirst of [true, false]) {
   test("shared alias Undo, " + (oldestFirst ? "oldest first" : "newest first"), async () => {
     const pattern = oldestFirst ? "bay market" : "hill market";
     const first = await payment("SQ *" + pattern.toUpperCase());
     const second = await payment(pattern);
-    const aliases = () =>
-      admin
-        .select()
-        .from(merchantAliases)
-        .where(
-          and(eq(merchantAliases.spaceId, owner.spaceId), eq(merchantAliases.pattern, pattern)),
-        );
+    const aliases = () => aliasesFor(pattern);
     const assigned = () =>
       admin
         .select({
@@ -566,41 +674,11 @@ for (const oldestFirst of [true, false]) {
         .from(transactions)
         .where(inArray(transactions.id, [first, second]))
         .orderBy(transactions.id);
-    const assign = async (transactionId: string, applyToSimilar: boolean) => {
-      const requestId = crypto.randomUUID();
-      const result = dataOf(
-        await doors.call("rest", {
-          bearer: owner.jwt,
-          procedure: "merchants.assign",
-          requestId,
-          input: { transactionId, merchantId, applyToSimilar },
-        }),
-      );
-      const [event] = await admin
-        .select()
-        .from(activities)
-        .where(
-          and(
-            eq(activities.spaceId, owner.spaceId),
-            eq(activities.correlationId, requestId),
-            eq(activities.type, "merchant_assigned"),
-          ),
-        );
-      if (!event) throw new Error("No assignment Activity");
-      return { event, result };
-    };
-    const undo = (id: string) =>
-      doors.confirmed("rest", {
-        bearer: owner.jwt,
-        procedure: "activities.undo",
-        input: { id },
-        requestId: crypto.randomUUID(),
-      });
-    const older = await assign(first, false);
+    const older = await assign(first, merchantId);
     const original = await aliases();
     expect(original).toMatchObject([{ merchantId }]);
     const similar = oldestFirst ? null : await payment(pattern);
-    const newer = await assign(second, !!similar);
+    const newer = await assign(second, merchantId, !!similar);
     expect(newer.result).toMatchObject({ count: similar ? 2 : 1 });
     const both = await assigned();
     expect(both.map((row) => row.merchantId)).toEqual([merchantId, merchantId]);

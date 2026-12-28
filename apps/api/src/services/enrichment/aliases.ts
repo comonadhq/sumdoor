@@ -4,12 +4,12 @@ import { normaliseDescriptor } from "@sumdoor/merchants";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { homeCountry } from "../access/read-contracts";
 import {
   correctionCandidates,
   ENRICHMENT_BATCH_SIZE,
   type EnrichmentRow,
 } from "../ledger/read-contracts";
+import { hasLaterAliasAssignment } from "../notifications/read-contracts";
 
 export const ALIAS_CHANGE = z
   .object({
@@ -46,17 +46,10 @@ export async function* aliasMatches(
   spaceId: string,
   key: ReturnType<typeof aliasKey>,
   home: string | null,
-  assignedMerchantId?: string,
 ) {
   let cursor: string | undefined;
   do {
-    const page = await correctionCandidates(
-      db,
-      spaceId,
-      key.provider === "csv",
-      cursor,
-      assignedMerchantId,
-    );
+    const page = await correctionCandidates(db, spaceId, key.provider === "csv", cursor);
     for (const row of page) {
       if (market(row, home) === key.country && descriptor(row) === key.pattern) yield row;
     }
@@ -68,7 +61,7 @@ export async function checkAlias(
   db: Db,
   spaceId: string,
   alias: AliasChange | null,
-  rows: readonly { id: string }[],
+  activityId: string,
 ) {
   await lockMerchantChanges(db, spaceId);
   if (!alias) return true;
@@ -78,21 +71,10 @@ export async function checkAlias(
     .where(and(eq(merchantAliases.spaceId, spaceId), eq(merchantAliases.id, alias.id)))
     .for("update");
   if (current?.merchantId !== alias.after || current.pattern !== alias.pattern) return false;
-  const { provider, country, pattern } = current;
-  if (provider !== "manual" && provider !== "csv") return false;
-  const home = await homeCountry(db, spaceId);
-  const restoring = new Set(rows.map((row) => row.id));
-  for await (const row of aliasMatches(
-    db,
-    spaceId,
-    { provider, country, pattern },
-    home,
-    alias.after,
-  )) {
-    if (!restoring.has(row.id) && row.lockedFields.includes("merchant_id")) return false;
-  }
-  return true;
+  if (current.provider !== "manual" && current.provider !== "csv") return false;
+  return !(await hasLaterAliasAssignment(db, spaceId, activityId, alias.id));
 }
+
 export async function restoreAlias(db: Db, spaceId: string, alias: AliasChange) {
   if (alias.before)
     await db

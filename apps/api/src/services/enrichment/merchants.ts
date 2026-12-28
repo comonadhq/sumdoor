@@ -74,7 +74,7 @@ async function remember(
       ),
     )
     .for("update");
-  if (previous?.merchantId === merchantId) return null;
+  if (previous?.merchantId === merchantId) return { id: previous.id, undo: null };
   const id = previous?.id ?? crypto.randomUUID();
   if (previous)
     await db
@@ -93,7 +93,7 @@ async function remember(
       country,
       scope: "space",
     });
-  return { id, before: previous?.merchantId ?? null, after: merchantId, pattern };
+  return { id, undo: { id, before: previous?.merchantId ?? null, after: merchantId, pattern } };
 }
 
 export async function assignMerchant(
@@ -170,9 +170,11 @@ export async function assignMerchant(
     payload: {
       ...result,
       applyToSimilar,
-      alias: key.pattern ? { kind: "normalized", pattern: key.pattern, scope: "space" } : null,
+      alias: alias
+        ? { id: alias.id, kind: "normalized", pattern: key.pattern, scope: "space" }
+        : null,
     },
-    undo: { rows, alias },
+    undo: { rows, alias: alias?.undo ?? null },
   };
   return { result, event };
 }

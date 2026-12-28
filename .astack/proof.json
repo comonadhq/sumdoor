@@ -124,6 +124,16 @@
       "modelRefs": ["Private", "Protected", "Assignment"]
     },
     {
+      "path": "apps/api/src/services/notifications/events.test.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/read-contracts.ts",
+      "obligation": "B18-CORRECTION",
+      "modelRefs": ["Assignment", "Protected"]
+    },
+    {
       "path": "apps/api/src/services/platform/read-contracts.ts",
       "obligation": "B18-DIRECTORY",
       "modelRefs": ["Private", "Protected", "Assignment"]
