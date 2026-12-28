@@ -217,3 +217,24 @@ test("the alias and descriptor omit the same format characters", () => {
   const aliases = [{ ...alias, pattern: "BL\u00ADUE TIT CAFE" }];
   expect(resolveMerchant(input, { ...pool, aliases }).merchantId).toBe("blue");
 });
+
+for (const weight of [Number.NaN, Infinity, -Infinity]) {
+  test(`[control:B18-WEIGHT] ignore weight ${weight} in either alias order`, () => {
+    const invalid = { ...alias, merchantId: "books", id: "invalid", weight };
+    const expected = resolveMerchant(input, pool);
+    for (const aliases of [
+      [invalid, alias],
+      [alias, invalid],
+    ]) {
+      expect(resolveMerchant(input, { ...pool, aliases })).toEqual(expected);
+    }
+    expect(resolveMerchant(input, { ...pool, aliases: [invalid] }).resolved).toBe(false);
+  });
+}
+
+test("[control:B18-SPACE-ID] two blank Space IDs cannot establish ownership", () => {
+  for (const spaceId of ["", "   "]) {
+    const candidates = { ...pool, aliases: [{ ...own, spaceId }, alias] };
+    expect(resolveMerchant({ ...input, spaceId }, candidates).matchedAliasId).toBe(alias.id);
+  }
+});

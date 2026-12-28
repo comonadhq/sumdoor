@@ -125,13 +125,16 @@ function eligibleMerchant(merchant: Merchant, input: Filters): boolean {
 }
 
 function eligibleAlias(alias: MerchantAlias, input: Filters): boolean {
-  if (alias.status !== "active" || !acceptsSign(alias, input)) return false;
+  if (alias.status !== "active" || !Number.isFinite(alias.weight) || !acceptsSign(alias, input))
+    return false;
   const country = countryCode(alias.country);
   if (country !== null && country !== input.country) return false;
   if (alias.provider != null && alias.provider !== input.provider) return false;
   if (alias.scope === "global") return alias.spaceId === null;
   return (
     alias.scope === "space" &&
+    alias.spaceId !== null &&
+    input.spaceId.trim() !== "" &&
     alias.spaceId === input.spaceId &&
     alias.provider != null &&
     alias.kind !== "regex"
