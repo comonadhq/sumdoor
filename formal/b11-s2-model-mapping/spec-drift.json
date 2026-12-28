@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "specs": ["formal/b11-s2-model-mapping/contract.md"],
+  "tests": [
+    "packages/import/src/purity.test.ts",
+    "tooling/ci/deploy-filters.test.ts",
+    "packages/import/src/mapping-request.test.ts",
+    "packages/import/src/mapping.eval.test.ts",
+    "apps/api/src/api/extraction.test.ts",
+    "apps/api/src/services/ledger/__tests__/import-mapping.test.ts",
+    "packages/db/src/queries/imports.test.ts"
+  ],
+  "links": [
+    { "criterion": "B11-BUILD", "controls": ["B11-PURE", "CI-DEPLOY-GRAPH", "CI-DEPLOY-WAIT", "T31-TRIGGER-INPUTS", "CI-DEPLOY-DOCKER"] },
+    { "criterion": "B11-REQUEST", "controls": ["B11-MASK", "B11-ROUTE"] },
+    {
+      "criterion": "B11-SOURCE",
+      "controls": ["B11-ANSWER", "B11-ROUTE", "B11-BOOT", "B11-ENV", "B11-INFER", "B11-REFUSE", "B11-REPLAY"]
+    },
+    { "criterion": "B11-WRITE", "controls": ["B11-STORE", "B11-INFER"] }
+  ],
+  "exemptions": []
+}

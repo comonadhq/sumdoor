@@ -1,319 +1,213 @@
 {
   "version": 1,
-  "change": "B11/S1 CSV presets and parser (#334)",
-  "base": "0f9e2033c0d10bd7dcf99068bf4fdc71dd6bc089",
+  "change": "B11/S2 model mapping fallback (#335)",
+  "base": "d92c8d113c94a64be7206ce622e04da7da7776ed",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
       "path": ".github/workflows/production.yml",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
+    },
+    {
+      "path": "apps/api/fly.toml",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
       "path": "apps/api/package.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/import-presets.test.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "path": "apps/api/src/api/extraction.test.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "apps/api/src/api/extraction.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "apps/api/src/index.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-mapping.test.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-mapping.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
       "path": "docs/PRIVACY.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B11-REQUEST",
+      "modelRefs": ["LimitedRequest"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
       "path": "docs/product/blocks/B11.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "docs/product/pending/alex-b11-s2-model-mapping.md",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s1-presets-parser.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "formal/b11-s2-model-mapping/Mapping.cfg",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
-      "path": "formal/b11-s1-presets-parser/ImportChecks.cfg",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "formal/b11-s2-model-mapping/Mapping.tla",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
-      "path": "formal/b11-s1-presets-parser/ImportChecks.tla",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "formal/b11-s2-model-mapping/contract.md",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
-      "path": "formal/b11-s1-presets-parser/contract.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "formal/b11-s1-presets-parser/spec-drift.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "formal/b11-s2-model-mapping/spec-drift.json",
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
       "path": "packages/db/src/queries/imports.test.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "obligation": "B11-WRITE",
+      "modelRefs": ["WriteScope"]
     },
     {
       "path": "packages/db/src/queries/imports.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "obligation": "B11-WRITE",
+      "modelRefs": ["WriteScope"]
     },
     {
-      "path": "packages/db/src/schema/import_presets.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "path": "packages/import/goldens/booked.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "packages/import/goldens/custom.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "packages/import/goldens/holder.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "packages/import/goldens/inferred.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "packages/import/goldens/mappings.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
-      "path": "packages/import/goldens/amex-uk.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/amex-uk.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/barclays.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/barclays.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/chase.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/chase.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/monzo.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/monzo.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/n26.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/n26.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/revolut.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/revolut.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/starling.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/starling.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/wise.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/wise.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/withdrawn.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/withdrawn.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
+      "path": "packages/import/goldens/split.mapping.json",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
       "path": "packages/import/package.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "packages/import/src/amount.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/src/csv.test.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     },
     {
       "path": "packages/import/src/csv.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/import/src/date.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
+      "obligation": "B11-REQUEST",
+      "modelRefs": ["LimitedRequest"]
     },
     {
       "path": "packages/import/src/index.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "packages/import/src/mapping-request.test.ts",
+      "obligation": "B11-REQUEST",
+      "modelRefs": ["LimitedRequest"]
+    },
+    {
+      "path": "packages/import/src/mapping-request.ts",
+      "obligation": "B11-REQUEST",
+      "modelRefs": ["LimitedRequest"]
+    },
+    {
+      "path": "packages/import/src/mapping.eval.test.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
       "path": "packages/import/src/mapping.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/import/src/parser.test.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/src/parser.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
     },
     {
       "path": "packages/import/src/purity.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "packages/import/src/values.test.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/tsconfig.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228112000_import_presets.sql",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228112100_import_presets_data.sql",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/19_import_presets.sql",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/import_presets.test.sql",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B11-BUILD",
+      "modelRefs": ["BuildAllowed"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/import/src/csv.ts",
-      "symbol": "readCsv"
+      "path": "packages/import/src/mapping-request.ts",
+      "symbol": "mappingRequest"
     },
     "terms": ["Import batch", "Transaction", "Account"],
     "invariants": [
       {
-        "name": "GateCoverage",
-        "modelRef": "GateCoverage"
+        "name": "BuildAllowed",
+        "modelRef": "BuildAllowed"
       },
       {
-        "name": "UniqueMatch",
-        "modelRef": "UniqueMatch"
+        "name": "LimitedRequest",
+        "modelRef": "LimitedRequest"
       },
       {
-        "name": "RowPriority",
-        "modelRef": "RowPriority"
+        "name": "SourceChoice",
+        "modelRef": "SourceChoice"
+      },
+      {
+        "name": "WriteScope",
+        "modelRef": "WriteScope"
       }
     ],
     "adrs": [
@@ -323,8 +217,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b11-s1-presets-parser/spec-drift.json",
-      "criteria": ["B11-GATES", "B11-HEADERS", "B11-ROWS"]
+      "matrix": "formal/b11-s2-model-mapping/spec-drift.json",
+      "criteria": ["B11-BUILD", "B11-REQUEST", "B11-SOURCE", "B11-WRITE"]
     }
   },
   "category": {
@@ -333,160 +227,168 @@
     },
     "objects": [
       {
-        "name": "File",
+        "name": "SelectedFile",
         "link": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "readCsv"
+          "path": "packages/import/src/mapping-request.ts",
+          "symbol": "mappingRequest"
         }
       },
       {
-        "name": "Selection",
+        "name": "RequestOrRefusal",
         "link": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "readCsv"
+          "path": "packages/import/src/mapping-request.ts",
+          "symbol": "mappingRequest"
         }
       }
     ],
     "arrows": [
       {
-        "name": "readCsv",
-        "from": "File",
-        "to": "Selection",
+        "name": "mappingRequest",
+        "from": "SelectedFile",
+        "to": "RequestOrRefusal",
         "link": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "readCsv"
+          "path": "packages/import/src/mapping-request.ts",
+          "symbol": "mappingRequest"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two selections agree when their decoded records and header metadata or their refusal reasons agree.",
+    "equality": "Two requests agree when their instructions and masked text agree. Refusals agree by reason.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The request builder defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/import/src/parser.test.ts"
+    "typedWitness": "packages/import/src/mapping-request.test.ts"
   },
   "abstraction": {
-    "hides": "The parser selects the header, applies the preset and classifies rows.",
+    "hides": "The mapping step selects a source and validates its columns. The builder bounds and masks the model input.",
     "callersKnow": [
-      "Supply currency exponents and the UTC load date.",
-      "Settle ambiguous columns and signage before the load."
+      "Supply the file, currency exponents, presets and optional mapping.",
+      "Save the accepted mapping separately under the caller role."
     ],
-    "deletionTest": "Without this parser the preview and load must each implement the same rules.",
+    "deletionTest": "Without this rule each caller must decide when to disclose cells and which answers to accept.",
     "alternatives": [
       {
-        "name": "Match a subset of columns",
-        "rejectedBecause": "An extra column could change the export format."
+        "name": "Always ask the model",
+        "rejectedBecause": "Preset and caller mappings need no disclosure."
       },
       {
-        "name": "Write presets in the seed",
-        "rejectedBecause": "A deployment only replays migrations."
+        "name": "Save the proposed mapping immediately",
+        "rejectedBecause": "An Import batch requires a target Account."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "readCsv"
+          "path": "packages/import/src/mapping-request.ts",
+          "symbol": "mappingRequest"
         },
-        "modelAction": "Check"
+        "modelAction": "Propose"
       },
       {
         "concrete": {
-          "path": "packages/import/src/parser.ts",
-          "symbol": "parseImport"
+          "path": "packages/import/src/mapping.ts",
+          "symbol": "mappingAnswerSchema"
         },
-        "modelAction": "Check"
+        "modelAction": "Propose"
       },
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "checkPurePackageHasNoIo"
+          "path": "apps/api/src/api/extraction.ts",
+          "symbol": "createExtractionProvider"
         },
-        "modelAction": "Check"
+        "modelAction": "Propose"
       },
       {
         "concrete": {
-          "path": "tooling/supabase-layout.test.ts",
-          "symbol": "checkLoadedSeeds"
+          "path": "apps/api/src/services/ledger/import-mapping.ts",
+          "symbol": "proposeMapping"
         },
-        "modelAction": "Check"
+        "modelAction": "Propose"
       },
       {
         "concrete": {
           "path": "tooling/ci/deploy-filters.ts",
           "symbol": "verifyDeployPipeline"
         },
-        "modelAction": "Check"
+        "modelAction": "Propose"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/imports.ts",
+          "symbol": "storeImportMapping"
+        },
+        "modelAction": "Persist"
       }
     ],
     "omitted": [
-      "The model takes the gate results as inputs. Tests inspect actual files, dependency paths and SQL privileges.",
-      "Goldens and unit tests cover encodings, amounts, dates and balances.",
-      "RowPriority takes validity as an input. Tests cover mixed group separators, blank counterparties and date order.",
-      "Tests verify that balances and original amounts can determine the decimal mark."
+      "Inputs summarise the header comparison, the schema checks, provider availability and build checks. Tests exercise each concrete rule.",
+      "The model bounds the sample count. Tests inspect email replacement, digit masks, cell length and the retention option.",
+      "Batch eligibility represents the Space, status, source and file checks. Database tests exercise role changes and read back both fields."
     ]
   },
   "model": {
-    "module": "formal/b11-s1-presets-parser/ImportChecks.tla",
-    "config": "formal/b11-s1-presets-parser/ImportChecks.cfg",
+    "module": "formal/b11-s2-model-mapping/Mapping.tla",
+    "config": "formal/b11-s2-model-mapping/Mapping.cfg",
     "dependencies": [],
-    "bounds": ["One selected header and one row with eight Boolean inputs."],
+    "bounds": [
+      "One selected file, zero to three rows, one target batch, three caller states and five provider outcomes."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "GateCoverage", "UniqueMatch", "RowPriority"],
+    "invariants": ["TypeOK", "BuildAllowed", "LimitedRequest", "SourceChoice", "WriteScope"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b11-s1-presets-parser/ImportChecks.tla",
-    "action": "Check",
-    "original": "  /\\ gate' = IF pure /\\ migrationOnly /\\ covered THEN \"pass\" ELSE \"fail\"",
-    "replacement": "  /\\ gate' = IF migrationOnly /\\ covered THEN \"pass\" ELSE \"fail\"",
-    "defect": "An impure parser passes the gate.",
+    "file": "formal/b11-s2-model-mapping/Mapping.tla",
+    "action": "Propose",
+    "original": "  /\\ samples' = IF called' THEN (IF rows > 2 THEN 2 ELSE rows) ELSE 0",
+    "replacement": "  /\\ samples' = IF called' THEN rows ELSE 0",
+    "defect": "The model receives a third sample row.",
     "expect": {
       "kind": "invariant",
-      "name": "GateCoverage"
+      "name": "LimitedRequest"
     }
   },
   "limits": [
-    "The model checks admission and precedence after format selection. It does not model the model provider or a transaction load."
+    "The model covers a proposal and a separate write. It assumes validated input at the write and does not model the import job or a live Gateway account."
   ]
 }
