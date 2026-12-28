@@ -127,7 +127,7 @@ test("Mailpit dispatch requires the same local lane and no hosted transport", ()
     expect(() => mailpitDatabase({ ...lane, ...override })).toThrow("Expected lane Mailpit");
 });
 
-test("[control:B16B-INTERNAL] missing key, wrong key and a User bearer cannot dispatch", async () => {
+test("[control:B16B-INTERNAL] only an exact key match can dispatch", async () => {
   const id = await enqueue();
   const jwks = await serveJwks();
   const transmit = spyOn(transport, "transmit").mockResolvedValue({
@@ -140,7 +140,8 @@ test("[control:B16B-INTERNAL] missing key, wrong key and a User bearer cannot di
       {},
       { "x-internal-key": "" },
       { "x-internal-key": "wrong" },
-      { "x-internal-key": crypto.randomUUID() },
+      { "x-internal-key": `${key.slice(0, -1)}!` },
+      { "x-internal-key": `${key.slice(0, -1)}é` },
       { Authorization: `Bearer ${await jwks.sign(user.id)}` },
     ];
     for (const headers of cases) {
@@ -156,7 +157,7 @@ test("[control:B16B-INTERNAL] missing key, wrong key and a User bearer cannot di
     expect((await call(id, internal)).status).toBe(200);
     expect(transmit).toHaveBeenCalledTimes(1);
     const source = await Bun.file(new URL("../../../trpc/init.ts", import.meta.url)).text();
-    expect(source).not.toMatch(/createHash\(["']sha256["']\)/);
+    expect(source.match(/\bcreate(?:Hash|Hmac)\s*\(/g)).toBeNull();
   } finally {
     transmit.mockRestore();
     await jwks.stop();
