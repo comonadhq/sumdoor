@@ -940,3 +940,25 @@ test.each([
   });
   checkGraph(report);
 });
+
+test("C2 cash reports a Statement gap for a Transfer Flow type in the purchase list", () => {
+  const rows = [
+    row("p1", -100, { ...card, flowType: "transfer" }),
+    row("p2", -100, card),
+    ...cardPayment(100),
+  ];
+  const report = projectSankeyReport(
+    query(rows, {
+      basis: "cash",
+      transfers: [payment],
+      statements: [{ paymentId: "payment", purchaseIds: ["p1", "p2"] }],
+    }),
+  );
+  expect(report.coverage).toMatchObject({
+    status: "not_available",
+    reasons: ["statement_gap"],
+    countedRows: 0,
+  });
+  expect(report.summary).toBeNull();
+  checkGraph(report);
+});

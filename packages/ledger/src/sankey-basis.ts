@@ -34,7 +34,12 @@ export function isCardRefund(row: SankeyRow) {
 }
 
 export function isCardSpend(row: SankeyRow) {
-  return row.accountKind === "credit_card" && row.amountMinor < 0 && row.flowType !== "income";
+  return (
+    row.accountKind === "credit_card" &&
+    row.amountMinor < 0 &&
+    row.flowType !== "income" &&
+    row.flowType !== "transfer"
+  );
 }
 
 export function hidden({ kind }: SankeyRow) {
