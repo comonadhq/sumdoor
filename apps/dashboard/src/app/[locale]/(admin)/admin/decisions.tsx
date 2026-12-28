@@ -86,8 +86,8 @@ function useDecision() {
       >
         <DialogContent showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>{t("confirm")}</DialogTitle>
-            <DialogDescription>{pending?.effect}</DialogDescription>
+            <DialogTitle className="wrap-anywhere">{t("confirm")}</DialogTitle>
+            <DialogDescription className="wrap-anywhere">{pending?.effect}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={cancel}>

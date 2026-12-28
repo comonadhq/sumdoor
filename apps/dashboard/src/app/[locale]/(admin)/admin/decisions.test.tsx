@@ -263,3 +263,14 @@ test("audit times identify UTC even during summer time", async () => {
   const { container } = await mount("audit");
   expect(container.querySelector("time")?.textContent).toContain("12:34 UTC");
 });
+
+test("confirmation headings and long effects can wrap within the dialog", async () => {
+  const { mutation, click } = await mount();
+  mutation.mockRejectedValueOnce({ data: { ...challenge.data, reason: "x".repeat(300) } });
+  await click("Remove logo");
+  for (const slot of ["dialog-title", "dialog-description"]) {
+    expect(dom.doc.querySelector(`[data-slot="${slot}"]`)?.className.split(" ")).toContain(
+      "wrap-anywhere",
+    );
+  }
+});
