@@ -21,6 +21,18 @@ const data = encode("Day,Text,Amount,Unit\n2026-01-02,Tea,-1.70,EUR");
 const unmatched = encode("\nBooked,Memo,Total (EUR)\n2026-01-10,Book,-7.90");
 const options = { currencies, presets: [preset] };
 
+test("explicit undefined mapping fields keep the preset and its defaults", async () => {
+  const mapping = {
+    ...columns,
+    balance: undefined,
+    date_format: undefined,
+    decimal_separator: undefined,
+  };
+  expect(await proposeMapping(data, { ...options, mapping })).toEqual(
+    await proposeMapping(data, options),
+  );
+});
+
 test("[control:B11-ROUTE] duplicates stop both paths, unique headers use the preset or caller without extraction", async () => {
   const calls: string[] = [];
   const provider: ExtractionProvider = {

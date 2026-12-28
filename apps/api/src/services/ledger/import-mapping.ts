@@ -4,6 +4,7 @@ import {
   callerMappingSchema,
   type Columns,
   type Currencies,
+  definedMapping,
   mappingAnswerSchema,
   mappingRequest,
   parseImport,
@@ -25,8 +26,15 @@ interface MappingOptions {
 export function matchesPreset(preset: TransactionPreset, columns: unknown) {
   if (!columns || typeof columns !== "object" || Array.isArray(columns)) return false;
   const { header: _header, ...expected } = preset.mapping;
-  const defaults = { date_format: preset.dateFormat, decimal_separator: preset.decimalSeparator };
-  return isDeepStrictEqual({ ...defaults, ...expected }, { ...defaults, ...columns });
+  const defaults = {
+    date_format: preset.dateFormat,
+    decimal_separator: preset.decimalSeparator,
+    counterparty: expected.counterparty,
+  };
+  return isDeepStrictEqual(
+    { ...defaults, ...expected },
+    { ...defaults, ...definedMapping(columns) },
+  );
 }
 
 const unavailable = { kind: "refused", reason: "unavailable", status: 503 } as const;

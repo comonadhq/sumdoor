@@ -21,6 +21,7 @@ import {
   type CsvFile,
   type Currencies,
   CURRENCY_REASONS,
+  definedMapping,
   parseImport,
   readCsv,
   type Signage,
@@ -99,7 +100,7 @@ function columnsOf({
   preset: _preset,
   ...columns
 }: Mapping) {
-  return columns;
+  return definedMapping(columns);
 }
 
 function checkedFile(file: CsvFile, currencies: Currencies, input: Mapping) {

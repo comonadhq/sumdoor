@@ -51,6 +51,14 @@ const keys = z.strictObject(fields);
 export type Columns = z.infer<typeof keys>;
 export const columnKeys = z.strictObject(columns).keyof().options;
 
+export function definedMapping<T extends object>(mapping: T) {
+  const defined = { ...mapping };
+  for (const key in defined) {
+    if (Object.hasOwn(defined, key) && defined[key] === undefined) delete defined[key];
+  }
+  return defined;
+}
+
 export function headerNames(header: readonly string[]) {
   return new Set(header.map((cell) => cell.trim()));
 }

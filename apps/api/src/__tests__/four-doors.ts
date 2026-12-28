@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { CLI_COMMANDS, EXIT_CODES, runCli, writeCliConfig } from "@sumdoor/cli";
 import type { Database } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
+import superjson from "superjson";
 import { z } from "zod";
 
 import { CONFIRM_TOKEN_HEADER } from "../api/confirm";
@@ -154,9 +155,8 @@ export async function openFourDoors(
 
   async function onTrpc(call: Call): Promise<Answer> {
     const { confirmToken } = call;
-    const json = JSON.stringify({
-      json: confirmToken === undefined ? call.input : { ...call.input, confirmToken },
-    });
+    const input = confirmToken === undefined ? call.input : { ...call.input, confirmToken };
+    const json = JSON.stringify(superjson.serialize(input));
     const isQuery = doors.get(call.procedure)?.rest.method === "GET";
     const res = await app.request(
       `/trpc/${call.procedure}${isQuery ? `?input=${encodeURIComponent(json)}` : ""}`,

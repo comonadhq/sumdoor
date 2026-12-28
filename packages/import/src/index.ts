@@ -3,6 +3,7 @@ export {
   batchMapping,
   batchMappingSchema,
   callerMappingSchema,
+  definedMapping,
   mappingAnswerSchema,
   presetMappingSchema,
   transactionPresetSchema,

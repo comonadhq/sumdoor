@@ -756,6 +756,36 @@ for (const choice of ["infer", "create", "preview and confirm", "add balance"]) 
   });
 }
 
+const unsetChoices = {
+  counterparty: undefined,
+  date_format: undefined,
+  decimal_separator: undefined,
+};
+const manualMapping = { ...mapping, ...unsetChoices, balance: undefined };
+
+test("tRPC creates a batch with explicit undefined mapping fields", async () => {
+  const input = { ...one(csv("2026-02-04,Tea,-1.25,EUR")), mapping: manualMapping };
+  const [batch] = CREATED.parse(dataOf(await call("trpc", "create", input))).batches;
+  expect(batch?.preview.data).toMatchObject({
+    status: "pending",
+    rows: [{ amountMinor: -125, counterparty: null }],
+  });
+});
+
+test("tRPC previews and confirms a batch with explicit undefined mapping fields", async () => {
+  const { id } = await create(csv("2026-02-05,Bus,-2.50,EUR"));
+  const input = { id, mapping: manualMapping, signage: sign };
+  expect(dataOf(await call("trpc", "preview", input))).toMatchObject({
+    data: { status: "pending", rows: [{ amountMinor: -250, counterparty: null }] },
+  });
+  expect(dataOf(await call("trpc", "confirm", input))).toEqual({ id });
+  const [batch] = await db`select status, mapping from import_batches where id=${id}`;
+  expect(batch?.status).toBe("completed");
+  expect(batch?.mapping).toMatchObject(mapping);
+  expect(batch?.mapping).not.toHaveProperty("counterparty");
+  expect(batch?.mapping).not.toHaveProperty("balance");
+});
+
 for (const preset of ["revolut", "wise", "monzo"]) {
   test(`[control:B11-ROUNDTRIP] ${preset} accepts its proposal and columns without date and decimal choices`, async () => {
     const text = await Bun.file(
@@ -765,6 +795,14 @@ for (const preset of ["revolut", "wise", "monzo"]) {
     const proposed = PROPOSAL.parse(dataOf(await ownerRest("proposeMapping", { file })));
     if (proposed.state !== "ready" || !proposed.data.mapping) throw Error("Missing proposal");
     const { date_format: _date, decimal_separator: _decimal, ...columns } = proposed.data.mapping;
+    const inputWithUnset = { file, mapping: { ...columns, ...unsetChoices } };
+    expect(dataOf(await call("trpc", "proposeMapping", inputWithUnset))).toEqual(proposed);
+    if (preset === "monzo") {
+      const changed = { file, mapping: { ...columns, counterparty: "Notes and #tags" } };
+      expect(dataOf(await call("trpc", "proposeMapping", changed))).toMatchObject({
+        data: { source: "caller", mapping: { counterparty: "Notes and #tags" } },
+      });
+    }
     const accountId = await mintAccount(stores.owner, owner.spaceId, "GBP");
     const [batch] = CREATED.parse(
       dataOf(

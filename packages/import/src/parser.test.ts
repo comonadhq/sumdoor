@@ -25,6 +25,23 @@ function parse(text: string, mapping: Columns = columns, signage?: Signage) {
   return parseImport(file, { ...options, signage, mapping });
 }
 
+test("explicit undefined mapping fields leave no keys in the batch", () => {
+  const result = parse("D|Text|A|C\n02/03/26|Tea|1,234|eur", {
+    ...columns,
+    counterparty: undefined,
+    balance: undefined,
+    original_amount: undefined,
+    original_currency: undefined,
+  });
+  if (result.kind !== "choice") throw Error(result.kind);
+  expect(result.mapping).toStrictEqual({
+    ...columns,
+    header_line: 1,
+    delimiter: "pipe",
+    encoding: "utf-8",
+  });
+});
+
 test("an undecided column requests a choice, a settled file gives a preview", () => {
   expect(parse("D|Text|A|C\n02/03/26|Tea|1,234|eur")).toMatchObject({
     kind: "choice",
