@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b18-s4-logos-and-uploads/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts",
+    "apps/api/src/services/enrichment/__tests__/logo-upload-hygiene.test.ts",
+    "packages/ui/src/components/logo-img.test.tsx",
+    "apps/dashboard/e2e/design-gallery.spec.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B18-SOURCE",
+      "controls": [
+        "B18-ORDER",
+        "B18-TAKEDOWN-UI"
+      ]
+    },
+    {
+      "criterion": "B18-PRIVATE",
+      "controls": [
+        "B18-SIGN",
+        "B18-VAULT"
+      ]
+    },
+    {
+      "criterion": "B18-DISPLAY",
+      "controls": [
+        "ui-logo",
+        "B18-BROWSER",
+        "B18-GALLERY"
+      ]
+    },
+    {
+      "criterion": "B18-UPLOAD",
+      "controls": [
+        "B18-BYTES",
+        "B18-HEADERS",
+        "B18-WEBP",
+        "B18-ORIENT"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "ui-empty",
+      "kind": "shared",
+      "reason": "This test checks empty states and keyboard hints."
+    }
+  ]
+}

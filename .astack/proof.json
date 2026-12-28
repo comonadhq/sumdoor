@@ -1,342 +1,207 @@
 {
   "version": 1,
-  "change": "B18/S3 Enrichment commits id-matched protected updates (#432)",
-  "base": "284db26ea29277f3ac4cffcc044fac5df5484929",
+  "change": "B18/S4 Merchant logos respect takedowns, Space ownership and upload bounds (#433)",
+  "base": "e60858673e1e7dc047b3a33705da0c2c2e6429e2",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
       "path": ".github/workflows/production.yml",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     },
     {
       "path": "apps/api/package.json",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     },
     {
-      "path": "apps/api/src/__tests__/export-doors.test.ts",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "path": "apps/api/src/services/enrichment/__tests__/logo-upload-hygiene.test.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     },
     {
-      "path": "apps/api/src/__tests__/transaction-doors.test.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.test.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/enrich.test.ts",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/enrich.ts",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "path": "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts",
+      "obligation": "B18-PRIVATE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly"]
     },
     {
       "path": "apps/api/src/services/enrichment/env.ts",
-      "obligation": "B18-MATCH",
-      "modelRefs": ["MatchedById", "Complete"]
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "apps/api/src/services/enrichment/events.ts",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["SingleAudit"]
+      "path": "apps/api/src/services/enrichment/logo-upload.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     },
     {
-      "path": "apps/api/src/services/enrichment/model.ts",
-      "obligation": "B18-MATCH",
-      "modelRefs": ["MatchedById", "Complete"]
+      "path": "apps/api/src/services/enrichment/logos.ts",
+      "obligation": "B18-PRIVATE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly"]
     },
     {
-      "path": "apps/api/src/services/enrichment/read-contracts.ts",
-      "obligation": "B18-SPACE",
-      "modelRefs": ["Scoped"]
+      "path": "apps/api/src/services/ledger/attachment-file.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     },
     {
-      "path": "apps/api/src/services/jobs/context.ts",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["Scoped", "SingleAudit"]
+      "path": "apps/api/src/utils/image-file.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     },
     {
-      "path": "apps/api/src/services/jobs/dispatch.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
+      "path": "apps/dashboard/e2e/design-gallery.spec.ts",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "apps/api/src/services/jobs/dispatcher-of.test.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
+      "path": "apps/dashboard/e2e/screens/design-system__dark__1440.png",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
+      "path": "apps/dashboard/e2e/screens/design-system__dark__390.png",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "apps/api/src/services/jobs/enrichment.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
+      "path": "apps/dashboard/e2e/screens/design-system__light__1440.png",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
+      "path": "apps/dashboard/e2e/screens/design-system__light__390.png",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/logo-fixtures.ts",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/enrichment-write-contracts.test.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/merchant-patches.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/consumers.test.ts",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["SingleAudit"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/read-contracts.ts",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["SingleAudit"]
-    },
-    {
-      "path": "apps/api/src/services/platform/read-contracts.ts",
-      "obligation": "B18-SPACE",
-      "modelRefs": ["Scoped"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B18-SPACE",
-      "modelRefs": ["Scoped"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/categories.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/export.ts",
-      "obligation": "B18-SPACE",
-      "modelRefs": ["Scoped"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/merchants.ts",
-      "obligation": "B18-SPACE",
-      "modelRefs": ["Scoped"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/enrichment/enrich.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     },
     {
       "path": "docs/DEPLOYMENT.md",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
       "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
       "path": "docs/product/blocks/B18.md",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["SingleAudit"]
+      "path": "formal/b18-s4-logos-and-uploads/LogoPolicy.cfg",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s3-enrichment-job.md",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "path": "formal/b18-s4-logos-and-uploads/LogoPolicy.tla",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "formal/b18-s3-enrichment-job/Enrichment.cfg",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "path": "formal/b18-s4-logos-and-uploads/contract.md",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "formal/b18-s3-enrichment-job/Enrichment.tla",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "path": "formal/b18-s4-logos-and-uploads/spec-drift.json",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "formal/b18-s3-enrichment-job/contract.md",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "path": "packages/i18n/messages/en-GB/ui/c.json",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "formal/b18-s3-enrichment-job/spec-drift.json",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"]
+      "path": "packages/i18n/src/namespaces.ts",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "packages/db/src/queries/transactions-merchants.test.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["SingleAudit"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B18-COMMIT",
-      "modelRefs": ["SingleAudit"]
-    },
-    {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
-    },
-    {
-      "path": "packages/jobs/src/trigger.ts",
-      "obligation": "B18-INPUT",
-      "modelRefs": ["Scoped", "SingleAudit"]
-    },
-    {
-      "path": "packages/merchants/goldens/model.json",
-      "obligation": "B18-MATCH",
-      "modelRefs": ["MatchedById", "Complete"]
+      "path": "packages/merchants/src/governance.ts",
+      "obligation": "B18-UPLOAD",
+      "modelRefs": ["Bounded"]
     },
     {
       "path": "packages/merchants/src/index.ts",
-      "obligation": "B18-PROTECT",
-      "modelRefs": ["Protected", "Complete"]
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
-      "path": "packages/permissions/src/portal-only.ts",
-      "obligation": "B18-SPACE",
-      "modelRefs": ["Scoped"]
+      "path": "packages/ui/package.json",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     },
     {
-      "path": "tooling/parity/report.md",
-      "obligation": "B18-SPACE",
-      "modelRefs": ["Scoped"]
+      "path": "packages/ui/src/components/logo-img.test.tsx",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
+    },
+    {
+      "path": "packages/ui/src/components/logo-img.tsx",
+      "obligation": "B18-DISPLAY",
+      "modelRefs": ["Takedown", "BrowserOnly"]
     }
   ],
   "domain": {
     "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/enrichment/enrich.ts",
-      "symbol": "enrich"
+      "path": "apps/api/src/services/enrichment/logos.ts",
+      "symbol": "resolveLogos"
     },
-    "terms": ["Merchant", "Transaction", "Flow type", "Space"],
+    "terms": ["Merchant", "Space", "Transaction"],
     "invariants": [
       {
-        "name": "MatchedById",
-        "modelRef": "MatchedById"
+        "name": "Takedown",
+        "modelRef": "Takedown"
       },
       {
-        "name": "Protected",
-        "modelRef": "Protected"
+        "name": "SpaceOnly",
+        "modelRef": "SpaceOnly"
       },
       {
-        "name": "Scoped",
-        "modelRef": "Scoped"
+        "name": "Ordered",
+        "modelRef": "Ordered"
       },
       {
-        "name": "Complete",
-        "modelRef": "Complete"
+        "name": "BrowserOnly",
+        "modelRef": "BrowserOnly"
       },
       {
-        "name": "SingleAudit",
-        "modelRef": "SingleAudit"
+        "name": "Bounded",
+        "modelRef": "Bounded"
       }
     ],
     "adrs": [
@@ -346,8 +211,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b18-s3-enrichment-job/spec-drift.json",
-      "criteria": ["B18-INPUT", "B18-MATCH", "B18-SPACE", "B18-PROTECT", "B18-COMMIT"]
+      "matrix": "formal/b18-s4-logos-and-uploads/spec-drift.json",
+      "criteria": ["B18-SOURCE", "B18-PRIVATE", "B18-DISPLAY", "B18-UPLOAD"]
     }
   },
   "category": {
@@ -356,155 +221,169 @@
     },
     "objects": [
       {
-        "name": "LockAndPatchColumns",
+        "name": "SpaceAndMerchant",
         "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "planTransactionUpdateColumns"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "privateLogoPath"
         }
       },
       {
-        "name": "TransactionUpdatePlan",
+        "name": "VaultPath",
         "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "planTransactionUpdateColumns"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "privateLogoPath"
         }
       }
     ],
     "arrows": [
       {
-        "name": "planTransactionUpdateColumns",
-        "from": "LockAndPatchColumns",
-        "to": "TransactionUpdatePlan",
+        "name": "privateLogoPath",
+        "from": "SpaceAndMerchant",
+        "to": "VaultPath",
         "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "planTransactionUpdateColumns"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "privateLogoPath"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal ordered locks, patch columns and actor give the same ordered lists of columns to write, skip and lock.",
+    "equality": "The same Space ID and Merchant ID give the same Vault path.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The planner defines no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The planner defines no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The planner defines no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The planner defines no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The planner defines no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The planner defines no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The planner defines no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The planner defines no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/db/src/queries/transactions-merchants.test.ts"
+    "typedWitness": "apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts"
   },
   "abstraction": {
-    "hides": "Ledger applies each proposal to its own visible row and checks the current locks before writing.",
+    "hides": "The resolver checks takedown and Space ownership before it signs distinct paths and selects each logo.",
     "callersKnow": [
-      "The caller supplies the Space and expected inputs for each ID.",
-      "Each proposal computes Flow type from the effective Category.",
-      "The caller records an audit for changed rows in the same transaction."
+      "Each row carries its own Plaid source and approved Merchant.",
+      "The caller supplies the current Space ID and Storage client.",
+      "The browser alone constructs the hotlink."
     ],
-    "deletionTest": "Without this helper each writer would have to lock in order and preserve each evidence group.",
+    "deletionTest": "Each caller would repeat the path check and could sign a private path before checking takedown.",
     "alternatives": [
       {
-        "name": "Match answers in request order",
-        "rejectedBecause": "A missing answer would shift later names onto the wrong rows."
+        "name": "Sign every private path first",
+        "rejectedBecause": "Storage would issue a URL during a takedown."
       },
       {
-        "name": "Write before recording the audit",
-        "rejectedBecause": "An audit failure would leave changes that a retry skips."
+        "name": "Probe the hotlink on Fly",
+        "rejectedBecause": "The server would disclose the Merchant domain to a third party."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/model.ts",
-          "symbol": "modelNames"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "resolveLogos"
         },
-        "modelAction": "Match"
+        "modelAction": "Sign"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "planTransactionUpdateColumns"
+          "path": "apps/api/src/services/enrichment/logos.ts",
+          "symbol": "resolveLogos"
         },
-        "modelAction": "Commit"
+        "modelAction": "Resolve"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "applyMerchantProposals"
+          "path": "packages/ui/src/components/logo-img.tsx",
+          "symbol": "LogoImg"
         },
-        "modelAction": "Commit"
+        "modelAction": "Render"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/enrich.ts",
-          "symbol": "commitPage"
+          "path": "packages/ui/src/components/logo-img.tsx",
+          "symbol": "ImageSource"
         },
-        "modelAction": "Commit"
+        "modelAction": "Fail"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/enrichment/logo-upload.ts",
+          "symbol": "inspectLogo"
+        },
+        "modelAction": "Check"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/enrichment/logo-upload.ts",
+          "symbol": "processLogoUpload"
+        },
+        "modelAction": "Convert"
       }
     ],
     "omitted": [
-      "Tests cover exact scores, Category choices, row order and permissions.",
-      "The model treats each eligible patch as a change and each write with its audit as atomic."
+      "The tests check batching, byte formats, orientation and the dimensions of the output.",
+      "The browser tests cover the URL and image load errors."
     ]
   },
   "model": {
-    "module": "formal/b18-s3-enrichment-job/Enrichment.tla",
-    "config": "formal/b18-s3-enrichment-job/Enrichment.cfg",
+    "module": "formal/b18-s4-logos-and-uploads/LogoPolicy.tla",
+    "config": "formal/b18-s4-logos-and-uploads/LogoPolicy.cfg",
     "dependencies": [],
     "bounds": [
-      "Two rows, two answer positions with four possible IDs, two switches, two sets of protected rows and two commit attempts."
+      "One row, three path cases, five switches, four upload checks and at most two failed images."
     ],
     "fairness": [],
-    "invariants": ["MatchedById", "Protected", "Scoped", "Complete", "SingleAudit"],
+    "invariants": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b18-s3-enrichment-job/Enrichment.tla",
-    "action": "Match",
-    "original": "       IF id \\in Eligible /\\ Cardinality(Hits(id)) = 1",
-    "replacement": "       IF id \\in Eligible /\\ Cardinality(Hits(id)) >= 1",
-    "defect": "A repeated answer ID supplies a name when the descriptor should remain.",
+    "file": "formal/b18-s4-logos-and-uploads/LogoPolicy.tla",
+    "action": "Sign",
+    "original": "  /\\ requested' = (~down /\\ path = \"own\")",
+    "replacement": "  /\\ requested' = (path = \"own\")",
+    "defect": "Storage signs the private path during a takedown.",
     "expect": {
       "kind": "invariant",
-      "name": "MatchedById"
+      "name": "Takedown"
     }
   },
   "limits": [
-    "Each lock represents one evidence group. The tests cover independent groups, Flow type overrides and changes to Category defaults.",
-    "The model represents denial and scope mismatch with flags. The tests exercise database roles and the two job runtimes."
+    "The model represents an eligible Plaid URL and a configured browser fallback with separate switches.",
+    "The model checks admission to decode. Tests check the codecs and metadata removal."
   ]
 }

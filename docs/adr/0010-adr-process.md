@@ -715,6 +715,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares each list in order. The function defines no custom composition, functor or monad.
 > The typed witness in `packages/db/src/queries/transactions-merchants.test.ts` locks each part of both evidence groups.
 
+> **B18/S4 Merchant logos (#433), 2026-12-28**
+> In `apps/api/src/services/enrichment/logos.ts`, `privateLogoPath` maps a Space ID and Merchant ID to one Vault path.
+> Equal ID pairs give the same path. The helper defines no custom composition, functor or monad.
+> The typed witness in `apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts` compares the paths that Storage signs with the expected paths.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1205,6 +1210,12 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Match` represents `modelNames`. `Commit` represents `planTransactionUpdateColumns`, `applyMerchantProposals` and `commitPage`.
 > `formal/b18-s3-enrichment-job/Enrichment.tla` and `formal/b18-s3-enrichment-job/Enrichment.cfg` check `MatchedById`, `Protected`, `Scoped`, `Complete` and `SingleAudit`.
 > `formal/b18-s3-enrichment-job/spec-drift.json` links the tests. The mutation accepts a repeated answer and violates `MatchedById`.
+
+> **B18/S4 Merchant logos (#433), 2026-12-28**
+> `Sign` and `Resolve` represent `resolveLogos`. `Render` and `Fail` represent `LogoImg`.
+> `Check` and `Convert` represent `inspectLogo` and `processLogoUpload`.
+> `formal/b18-s4-logos-and-uploads/LogoPolicy.tla` and `formal/b18-s4-logos-and-uploads/LogoPolicy.cfg` check `Takedown`, `SpaceOnly`, `Ordered`, `BrowserOnly` and `Bounded`.
+> `formal/b18-s4-logos-and-uploads/spec-drift.json` links the tests. The mutation signs a private path during a takedown.
 
 #### Verification
 

@@ -24,7 +24,7 @@ async function logoFixtures(page: Page) {
 }
 
 test.describe("design-system gallery", { tag: "@lane:spine" }, () => {
-  test("renders measured tokens, primitives, chart twin, USD minus accessible text, and passes axe in both themes", async ({
+  test("[control:B18-GALLERY] renders measured tokens, primitives, chart twin, USD minus accessible text, and passes axe in both themes", async ({
     page,
     mintedUser,
   }) => {
