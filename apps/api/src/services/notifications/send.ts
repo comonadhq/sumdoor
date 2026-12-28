@@ -23,7 +23,9 @@ const email = z.email();
 
 type Claim = typeof deliveries.$inferSelect;
 type Mail = Parameters<typeof transmit>[1];
-type Decision = { mail: Mail } | { outcome: Outcome };
+type Decision =
+  | { mail: Omit<Mail, "firstAttemptAt"> }
+  | { outcome: Extract<Outcome, { status: "skipped" | "failed" }> };
 
 async function capped(db: Transaction, leader: Claim, type: string, at: number) {
   const previous = await db
@@ -58,7 +60,7 @@ async function evaluate(
   preferences: Awaited<ReturnType<typeof readNotificationPreferences>>,
 ): Promise<Decision> {
   const { id, spaceId, firstAttemptAt, detail } = leader;
-  if (!firstAttemptAt || stale(firstAttemptAt, now))
+  if (firstAttemptAt && stale(firstAttemptAt, now))
     return { outcome: { status: "failed", reason: "stale" } };
   const group = await db
     .select({ type: activities.type, payload: activities.payload })
@@ -109,27 +111,23 @@ async function evaluate(
   const [address] = await db.execute(sql`select private.user_email(${spaceId}) as email`);
   const to = email.safeParse(address?.email);
   if (!to.success) return { outcome: { status: "skipped", reason: "suppressed" } };
-  return { mail: { deliveryId: id, spaceId, notices, detail, firstAttemptAt, to: to.data } };
+  return { mail: { deliveryId: id, spaceId, notices, detail, to: to.data } };
 }
 
 async function claim(db: Transaction, id: string) {
   const [candidate] = await db
-    .select({
-      spaceId: deliveries.spaceId,
-      first: deliveries.firstAttemptAt,
-      attempts: deliveries.attempts,
-      type: activities.type,
-    })
+    .select({ leader: deliveries, type: activities.type })
     .from(deliveries)
     .innerJoin(activities, eq(activities.id, deliveries.activityId))
     .where(and(eq(deliveries.id, id), dueEmailLeader()))
     .for("update", { of: deliveries });
   if (!candidate) return null;
-  const { spaceId } = candidate;
+  const { leader, type } = candidate;
+  const { spaceId, firstAttemptAt: first, attempts } = leader;
   await db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${spaceId} || ':email',0))`);
   const now = Date.now();
-  if (candidate.attempts >= MAX_ATTEMPTS) {
-    const reason = candidate.first && stale(candidate.first, now) ? "stale" : "provider_5xx";
+  if (attempts >= MAX_ATTEMPTS) {
+    const reason = first && stale(first, now) ? "stale" : "provider_5xx";
     await db
       .update(deliveries)
       .set({ status: "failed", reason, finishedAt: sql`now()` })
@@ -139,8 +137,8 @@ async function claim(db: Transaction, id: string) {
   const preferences = await readNotificationPreferences(db, spaceId);
   if (
     preferences &&
-    requireDefinition(candidate.type).class !== "security" &&
-    (!candidate.first || !stale(candidate.first, now))
+    requireDefinition(type).class !== "security" &&
+    (!first || !stale(first, now))
   ) {
     const release = quietUntil(
       now,
@@ -159,7 +157,16 @@ async function claim(db: Transaction, id: string) {
       return null;
     }
   }
-  const [leader] = await db
+  const decision = await evaluate(db, leader, now, preferences);
+  if ("outcome" in decision) {
+    const { status, reason } = decision.outcome;
+    await db
+      .update(deliveries)
+      .set({ status, reason, finishedAt: sql`now()` })
+      .where(eq(deliveries.id, id));
+    return { outcome: decision.outcome, spaceId };
+  }
+  const [reservation] = await db
     .update(deliveries)
     .set({
       status: "sending",
@@ -170,9 +177,12 @@ async function claim(db: Transaction, id: string) {
       scheduledFor: sql`clock_timestamp()+interval '5 minutes'`,
     })
     .where(eq(deliveries.id, id))
-    .returning();
-  if (!leader) return null;
-  return { attempt: leader.attempts, decision: await evaluate(db, leader, now, preferences) };
+    .returning({ attempt: deliveries.attempts, firstAttemptAt: deliveries.firstAttemptAt });
+  if (!reservation?.firstAttemptAt) throw new Error("Missing email claim");
+  return {
+    attempt: reservation.attempt,
+    mail: { ...decision.mail, firstAttemptAt: reservation.firstAttemptAt },
+  };
 }
 
 async function finish(db: Transaction, id: string, attempt: number, outcome: Outcome) {
@@ -212,14 +222,13 @@ export async function send(
 ) {
   const work = await transaction((db) => claim(db, deliveryId));
   if (!work) return;
-  const { attempt, decision } = work;
-  const outcome = settleAttempt({
-    attempt,
-    outcome: "mail" in decision ? await transmit(env, decision.mail) : decision.outcome,
-  });
-  await transaction((db) => finish(db, deliveryId, attempt, outcome));
-  if (outcome.status === "skipped" && outcome.reason === "cap") {
-    captureUnhandledException(new Error("Email delivery cap"), { requestId: deliveryId });
+  if (work.outcome) {
+    if (work.outcome.reason === "cap")
+      captureUnhandledException(new Error("Email delivery cap"), { requestId: deliveryId });
+    return;
   }
+  const { attempt, mail } = work;
+  const outcome = settleAttempt({ attempt, outcome: await transmit(env, mail) });
+  await transaction((db) => finish(db, deliveryId, attempt, outcome));
   if (outcome.status === "pending") throw new Error("Retry email delivery");
 }

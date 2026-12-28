@@ -33,6 +33,7 @@
       "criterion": "B16B-POLICY",
       "controls": [
         "B16B-RACE",
+        "B16B-SLOT",
         "B16B-RECHECK"
       ]
     },

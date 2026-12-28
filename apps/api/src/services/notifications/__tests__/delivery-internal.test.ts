@@ -55,7 +55,7 @@ afterEach(async () => {
   await database.$client.end();
 });
 
-async function enqueue(type = "export_completed") {
+async function enqueue(type = "export_completed", signedUrlExpiresAt?: string) {
   const notice = await asService(database, "read write", (db) =>
     emitNotice(db, {
       spaceId,
@@ -65,7 +65,12 @@ async function enqueue(type = "export_completed") {
       correlationId: crypto.randomUUID(),
       dedupKey: crypto.randomUUID(),
       priority: 2,
-      payload: { jobId: crypto.randomUUID(), merchant: "Synthetic Store", amount: "£381.12" },
+      payload: {
+        jobId: crypto.randomUUID(),
+        ...(signedUrlExpiresAt ? { signedUrlExpiresAt } : {}),
+        merchant: "Synthetic Store",
+        amount: "£381.12",
+      },
     }),
   );
   const [row] = await asServiceRole(
@@ -261,7 +266,12 @@ test("[control:B16B-STALE] no send at 23 hours or after five retries", async () 
   const network = spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));
   try {
     await attempt(stale);
-    expect(await state(stale)).toMatchObject({ status: "failed", reason: "stale", finished: true });
+    expect(await state(stale)).toMatchObject({
+      status: "failed",
+      reason: "stale",
+      attempts: 0,
+      finished: true,
+    });
     for (let n = 0; n < 5; n++) await expect(attempt(exhausted)).rejects.toThrow("Retry");
     await attempt(exhausted);
     await attempt(exhausted);
@@ -310,6 +320,40 @@ test("[control:B16B-RECHECK] relevance, pause and preferences are checked again 
   } finally {
     lookup.mockRestore();
     network.mockRestore();
+  }
+});
+
+test("[control:B16B-SLOT] an expired export never reserves the last email slot", async () => {
+  const expired = await enqueue("export_completed", new Date(0).toISOString());
+  const valid = await enqueue();
+  await asServiceRole(
+    database,
+    sql`insert into public.notification_deliveries(space_id,channel,status,sent_at,finished_at)
+    select ${spaceId},'email','sent',now(),now() from generate_series(1,9)`,
+  );
+  const transmit = spyOn(transport, "transmit").mockResolvedValue({
+    status: "sent",
+    providerMessageId: valid,
+  });
+  let commits = 0;
+  try {
+    await send(
+      expired,
+      async (run) => {
+        const result = await asService(database, "read write", run);
+        if (++commits === 1) await attempt(valid);
+        return result;
+      },
+      env,
+    );
+    expect({ expired: await state(expired), valid: await state(valid), commits }).toMatchObject({
+      expired: { status: "skipped", reason: "resolved", attempts: 0, first: null, finished: true },
+      valid: { status: "sent", reason: null, attempts: 1 },
+      commits: 1,
+    });
+    expect(transmit).toHaveBeenCalledTimes(1);
+  } finally {
+    transmit.mockRestore();
   }
 });
 

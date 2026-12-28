@@ -17,7 +17,7 @@ Init ==
   /\ receipts = {} /\ lastAge = 0 /\ result = "none" /\ finished = FALSE
 
 Join ==
-  /\ first = 0 /\ phase = "idle" /\ members = {Leader}
+  /\ state = "pending" /\ first = 0 /\ phase = "idle" /\ members = {Leader}
   /\ members' = members \cup {2}
   /\ UNCHANGED <<state, owner, phase, snapshot, first, age, attempts,
                  receipts, lastAge, result, finished>>
@@ -28,8 +28,14 @@ Claim(w) ==
   /\ UNCHANGED <<state, members, snapshot, first, age, attempts,
                  receipts, lastAge, result, finished>>
 
-Commit ==
+Decline ==
   /\ phase = "tx1"
+  /\ state' = IF age >= Window THEN "failed" ELSE "skipped"
+  /\ phase' = "idle" /\ owner' = 0 /\ finished' = TRUE
+  /\ UNCHANGED <<members, snapshot, first, age, attempts, receipts, lastAge, result>>
+
+Commit ==
+  /\ phase = "tx1" /\ age < Window
   /\ state' = "sending" /\ phase' = "committed"
   /\ first' = IF first = 0 THEN attempts + 1 ELSE first
   /\ snapshot' = IF first = 0 THEN members ELSE snapshot
@@ -52,7 +58,7 @@ Assess ==
   /\ phase \in {"committed", "transport"}
   /\ phase' = "tx2"
   /\ result' \in IF phase = "transport" THEN {"sent", "concurrent", "conflict", "failed"}
-                   ELSE IF age >= Window THEN {"stale"} ELSE {"skipped", "failed"}
+                   ELSE IF age >= Window THEN {"stale"} ELSE {"failed"}
   /\ UNCHANGED <<state, owner, members, snapshot, first, age, attempts,
                  receipts, lastAge, finished>>
 
@@ -60,13 +66,13 @@ Finish ==
   LET retry == result = "concurrent" /\ attempts < MaxAttempts IN
   /\ phase = "tx2"
   /\ state' = IF retry THEN "pending"
-               ELSE IF result \in {"sent", "skipped"} THEN result ELSE "failed"
+               ELSE IF result = "sent" THEN "sent" ELSE "failed"
   /\ finished' = ~retry
   /\ phase' = "idle" /\ owner' = 0 /\ result' = "none"
   /\ UNCHANGED <<members, snapshot, first, age, attempts, receipts, lastAge>>
 
 Next ==
-  \/ Join \/ (\E w \in Workers : Claim(w)) \/ Commit \/ Tick
+  \/ Join \/ (\E w \in Workers : Claim(w)) \/ Decline \/ Commit \/ Tick
   \/ Transport \/ Assess \/ Finish
   \/ (finished /\ UNCHANGED vars)
 
