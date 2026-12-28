@@ -439,7 +439,8 @@ const CONFIRM_TOKEN_PROPERTY = {
 } as const;
 
 function mcpInputSchema(input: z.ZodObject | null, confirm: boolean): JsonSchema {
-  const base = input === null ? { ...NO_INPUT, properties: {} } : jsonSchemaOf(input, "input");
+  const schema: JsonSchema = input === null ? NO_INPUT : jsonSchemaOf(input, "input");
+  const { oneOf: _oneOf, anyOf: _anyOf, allOf: _allOf, ...base } = schema;
   if (!confirm) return base;
   const existingProps = isJsonObject(base.properties) ? base.properties : {};
   return {

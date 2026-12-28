@@ -1358,15 +1358,7 @@
         }
       },
       "required": ["id"],
-      "additionalProperties": false,
-      "oneOf": [
-        {
-          "required": ["file"]
-        },
-        {
-          "required": ["uploadPath"]
-        }
-      ]
+      "additionalProperties": false
     },
     "annotations": {
       "readOnlyHint": false,
