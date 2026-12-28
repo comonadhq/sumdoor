@@ -7,15 +7,19 @@ const PLACE =
   / (?:(?:dalston )?london(?: gb| gbr| uk)?|new york(?: ny| us| usa)?|dublin(?: ie| irl)?|paris(?: fr)?|berlin(?: de)?|amsterdam(?: nl)?|madrid(?: es)?|rome(?: it)?|toronto(?: on| ca)?|gb|gbr|uk|usa|irl|ie)$/i;
 const LEGAL_SUFFIX = /,? (?:ltd|limited|plc|llc|inc|gmbh|sarl|srl|bv)\.?$/i;
 
+function stripFormatting(text: string): string {
+  return text.replace(/\u200B/gu, " ").replace(/\p{Cf}/gu, "");
+}
+
 export function cleanText(text: string): string {
-  return text
+  return stripFormatting(text)
     .normalize("NFC")
     .replace(/[\p{Cc}\s]+/gu, " ")
     .trim();
 }
 
 export function matchingKey(text: string): string {
-  return text
+  return stripFormatting(text)
     .toLowerCase()
     .normalize("NFD")
     .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")

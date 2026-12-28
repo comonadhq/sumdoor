@@ -56,3 +56,19 @@ test("a marketplace keeps the seller name when present", () => {
   expect(normaliseDescriptor("AMAZON MKTPLACE FR *BAY BOOKS").tidyDescriptor).toBe("BAY BOOKS");
   expect(normaliseDescriptor("AMZN Mktp BOOKS").tidyDescriptor).toBe("BOOKS");
 });
+
+test("[control:B18-TEXT] preserve format characters only in raw evidence", () => {
+  for (const rawDescriptor of [
+    "SQ *\u202EBLUE TIT",
+    "\u202ESQ *BLUE TIT",
+    "BLUE\u200BTIT",
+    "BL\u00ADUE TIT",
+    "\u2066BLUE\u2069 \u2067T\u2069\u2068IT\u2069",
+  ]) {
+    expect(normaliseDescriptor(rawDescriptor)).toEqual({
+      rawDescriptor,
+      tidyDescriptor: "BLUE TIT",
+      normalized: "blue tit",
+    });
+  }
+});

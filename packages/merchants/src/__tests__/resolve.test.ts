@@ -212,3 +212,8 @@ test("country and MCC filters compare both sides without padding", () => {
     true,
   );
 });
+
+test("the alias and descriptor omit the same format characters", () => {
+  const aliases = [{ ...alias, pattern: "BL\u00ADUE TIT CAFE" }];
+  expect(resolveMerchant(input, { ...pool, aliases }).merchantId).toBe("blue");
+});
