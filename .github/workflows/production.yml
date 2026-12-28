@@ -98,6 +98,7 @@ jobs:
               - 'apps/api/src/*.ts'
               - 'apps/api/src/api/**'
               - 'apps/api/src/services/**'
+              - 'apps/api/src/utils/*.ts'
               - 'packages/cache/**'
               - 'packages/categories/**'
               - 'packages/cli/**'
@@ -171,6 +172,7 @@ jobs:
             website:
               - 'apps/website/**'
               - 'packages/i18n/**'
+              - 'packages/merchants/**'
               - 'packages/permissions/**'
               - 'packages/supabase/src/**'
               - 'packages/supabase/supabase/seed/owner-market.json'

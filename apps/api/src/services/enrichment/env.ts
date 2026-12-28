@@ -10,3 +10,7 @@ export function enrichmentProvider() {
     models: { fast: process.env.SUMDOOR_MODEL_FAST?.trim() || "anthropic/claude-haiku-5.5" },
   });
 }
+
+export function brandfetchClientId() {
+  return process.env.BRANDFETCH_CLIENT_ID?.trim() || undefined;
+}

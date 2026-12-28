@@ -1,0 +1,21 @@
+{
+  "merchantLogos": {
+    "admin": "Approved logo",
+    "bell": "Bell Books",
+    "browser": "Brandfetch",
+    "clay": "Clay Studio",
+    "description": "A takedown hides every logo, including your private image. The Merchant name stays visible.",
+    "disabled": "No client ID",
+    "error": "Image unavailable",
+    "fold": "Fold Press",
+    "grove": "Grove Coffee",
+    "heading": "Merchant logos",
+    "missing": "No image",
+    "orbit": "Orbit Cycles",
+    "paper": "Paper Mills",
+    "private": "Private to this Space",
+    "provider": "From Plaid",
+    "takedown": "Takedown",
+    "tide": "Tidal Lines"
+  }
+}

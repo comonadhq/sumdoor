@@ -726,6 +726,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `packages/ledger/src/transfers.test.ts` compares the complete results after reversal.
 > The function defines no custom composition, functor or monad.
 
+> **B18/S4 Merchant logos (#433), 2026-12-28**
+> In `apps/api/src/services/enrichment/logos.ts`, `privateLogoPath` maps a Space ID and Merchant ID to one Vault path.
+> Equal ID pairs give the same path. The helper defines no custom composition, functor or monad.
+> The typed witness in `apps/api/src/services/enrichment/__tests__/takedown-rendering.test.ts` compares the paths that Storage signs with the expected paths.
+
 > **P10 Sankey allocation (#172), 2026-12-28**
 > `projectSankeyReport` maps a `SankeyQuery` to a `SankeyReport`.
 > `packages/ledger/src/sankey.test.ts` compares the complete reports after reversal of the rows and pairs.
@@ -1226,6 +1231,12 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Rank` represents `scoreTransferCandidates`. `Convert` represents `deriveFxSpreadMinor` after conversion at the outflow date.
 > `Review` represents `scoreDuplicateCandidate`. The mutation permits a tie and violates `UniqueBest`.
 > See `formal/s0-p8-transfer-dedup-goldens/contract.md` for the criteria.
+
+> **B18/S4 Merchant logos (#433), 2026-12-28**
+> `Sign` and `Resolve` represent `resolveLogos`. `Render` and `Fail` represent `LogoImg`.
+> `Check` and `Convert` represent `inspectLogo` and `processLogoUpload`.
+> `formal/b18-s4-logos-and-uploads/LogoPolicy.tla` and `formal/b18-s4-logos-and-uploads/LogoPolicy.cfg` check `Takedown`, `SpaceOnly`, `Ordered`, `BrowserOnly` and `Bounded`.
+> `formal/b18-s4-logos-and-uploads/spec-drift.json` links the tests. The mutation signs a private path during a takedown.
 
 > **P10 Sankey allocation (#172), 2026-12-28**
 > `Balance` represents `projectSankeyReport` after the choice of basis and before layout.

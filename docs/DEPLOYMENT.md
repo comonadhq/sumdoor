@@ -193,7 +193,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `SALTEDGE_PRIVATE_KEY` | Yes from B16 | Yes | No | Fly secret, base64 PEM (RUNBOOK §saltedge) | RSA-SHA256 request signing (`Expires-at`, `Signature`) | B16 |
 | `SALTEDGE_CALLBACK_PUBLIC_KEY` | Yes from B16 | No | No | Fly secret, Salt Edge's published key (`Signature-key-version: 6.0`) | verifies callbacks | B16 |
 | `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV` | Yes from B13 (`PLAID_ENV=sandbox` until the Custom contract, then `production`, B32) | `PLAID_SECRET` | No | Fly secret, Plaid dashboard (per environment) | Link, `/transactions/sync`, webhook JWT verification | B13 |
-| `BRANDFETCH_CLIENT_ID` | No | No | No | Fly secret | builds hotlink URLs for plain `<img>`; monogram fallback when unset | B18 |
+| `BRANDFETCH_CLIENT_ID` | No | No | No | Fly secret | Fly sends the optional public client ID and Merchant domain to the browser. Only the browser builds the hotlink. A blank or missing ID gives a monogram. | B18/S4 |
 | `LOGO_DEV_TOKEN` | *planned*, after R4 | Yes | No | Fly secret | logo mirror into Sumdoor's `media` bucket | B32 |
 | `TRIGGER_SECRET_KEY` | Yes on `sumdoor-api` and `sumdoor-api-staging`; unset elsewhere, every task runs inline in the api; unset in production, boot logs an error and routed dispatch answers `503` (ADR 0005 D1, AGENTS.md §9) | Yes | No | Fly secret, Trigger → `prod` environment API key (`staging` key on `sumdoor-api-staging`) | `triggerAfterCommit` hand-off | B04 |
 | `SENTRY_DSN` | No | No | No | Fly secret | error reporting, gated on `NODE_ENV=production` | B04 |
