@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "specs": ["formal/b14-s1-transfer-pairs/contract.md"],
+  "tests": [
+    "packages/supabase/supabase/tests/transfers.test.sql",
+    "packages/db/src/transfer-pairs.test.ts"
+  ],
+  "links": [
+    { "criterion": "B14-PAIR", "controls": ["B14-PAIR", "B14-SEED"] },
+    { "criterion": "B14-FEES", "controls": ["B14-FEES", "B14-RACE"] },
+    { "criterion": "B14-REVIEW", "controls": ["B14-REVIEW"] },
+    { "criterion": "B14-SPACE", "controls": ["B14-SPACE", "B14-GRANTS", "B14-ERASURE"] }
+  ],
+  "exemptions": []
+}

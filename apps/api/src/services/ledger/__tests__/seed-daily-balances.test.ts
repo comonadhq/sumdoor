@@ -19,6 +19,8 @@ import { renderDailyBalances } from "../seed-daily-balances";
 
 const SEED = join(import.meta.dir, "../../../../../../packages/supabase/supabase/seed/lanes/a.sql");
 
+const OWNER_ACCOUNTS = 7 + 4;
+const OTHER_ACCOUNTS = 3 + 2;
 const database = openDatabase();
 afterAll(() => database.$client.end());
 
@@ -54,8 +56,8 @@ describe("the seeded Daily balances", () => {
   });
 
   test.each([
-    ["the owner", OWNER_ID, 7],
-    ["the other User", OTHER_ID, 3],
+    ["the owner", OWNER_ID, OWNER_ACCOUNTS],
+    ["the other User", OTHER_ID, OTHER_ACCOUNTS],
   ])(
     "[control:B08-S3-SEED-STABLE] a run on the seeded day changes no row of %s and leaves no Activity",
     async (_who, userId, accounts) => {
@@ -77,7 +79,7 @@ describe("the seeded Daily balances", () => {
       asService(database, "read write", async (tx) => {
         const seeded = await listDailyBalances(tx, spaceId);
         const result = await snapshotSpace(tx, spaceId, "2026-11-03");
-        expect(result).toMatchObject({ written: 7 * 3, deleted: 0 });
+        expect(result).toMatchObject({ written: OWNER_ACCOUNTS * 3, deleted: 0 });
         const after = await listDailyBalances(tx, spaceId);
         const later = after.filter(({ date }) => date > SEEDED_TODAY);
         const upToSeeded = after.filter(({ date }) => date <= SEEDED_TODAY);
@@ -88,7 +90,7 @@ describe("the seeded Daily balances", () => {
         throw discard;
       }),
     ).rejects.toBe(discard);
-    expect(rolled).toEqual({ rows: 21, seeded: 7 * 365 });
+    expect(rolled).toEqual({ rows: OWNER_ACCOUNTS * 3, seeded: OWNER_ACCOUNTS * 365 });
     expect(await stateOf(spaceId)).toEqual(stored);
   });
 });

@@ -444,7 +444,8 @@ test("a row lock in an unseen Space uses the Transaction id after ANALYZE on 22 
   await helper.withRolledBackTransaction(async (tx) => {
     // Start with fresh index pages even after the 50k fixture. Rollback restores the seed and its indexes.
     await tx.execute(
-      sql`truncate public.transactions, public.transaction_tags, public.transaction_splits, public.attachments`,
+      sql`truncate public.transactions, public.transaction_tags, public.transaction_splits, public.attachments,
+        public.transfers, public.transfer_suggestions, public.rejected_transfers`,
     );
     const prefix = crypto.randomUUID();
     await tx.execute(sql`

@@ -1,487 +1,207 @@
 {
   "version": 1,
-  "change": "B18/S6 Governance decisions remain audited and private (#435)",
-  "base": "fba23bc1d019063bc2606cefad650e34b3ebeeec",
+  "change": "B14/S1 — Transfer pairs enforce same-Space leg invariants (#393)",
+  "base": "8787fe0f128c2a33bff9c9a32cfa7cc737626427",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
+      "path": "apps/api/src/services/ledger/__tests__/seed-daily-balances.test.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/api/src/__tests__/ladder.test.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/api/src/api/registry.test.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/api/src/api/registry.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/api/src/mcp/annotations.test.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/api/src/rest/routers/mcp.ts",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
-    },
-    {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/enrich.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/jobs/re-resolve.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/merchant-governance.ts",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/overrides.ts",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/read-contracts.ts",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/submissions.ts",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/enrichment.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/read-contracts.ts",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/api/src/services/platform/__tests__/merchants.test.ts",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
-    },
-    {
-      "path": "apps/api/src/services/platform/audit.ts",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/api/src/services/platform/events.ts",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "apps/api/src/services/platform/merchant-review.ts",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/api/src/services/platform/merchants.ts",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/merchants.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/dashboard/e2e/admin-merchants.spec.ts",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-audit__dark__1440.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-audit__dark__390.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-audit__light__1440.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-audit__light__390.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-merchants__dark__1440.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Authorized"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-merchants__dark__390.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Authorized"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-merchants__light__1440.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Authorized"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-merchants__light__390.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Authorized"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-submissions__dark__1440.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-submissions__dark__390.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-submissions__light__1440.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/admin-submissions__light__390.png",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(admin)/access.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/audit/page.tsx",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/decisions.test.tsx",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/decisions.tsx",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/merchants/page.tsx",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/review.tsx",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/submissions/page.tsx",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(admin)/layout.tsx",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "apps/dashboard/src/components/realtime-bridge.tsx",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "apps/dashboard/src/hooks/use-realtime.test.ts",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/governance.ts",
-      "obligation": "B18-PRIVACY",
-      "modelRefs": ["Private", "Decided"]
-    },
-    {
-      "path": "apps/dashboard/src/trpc/server.tsx",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/enrichment/re-resolve.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
-    },
-    {
-      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
+      "path": "docs/PRIVACY.md",
+      "obligation": "B14-SPACE",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "docs/product/blocks/B18.md",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "path": "docs/product/blocks/B14.md",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
+      "path": "docs/product/pending/alex-b14-s1-transfer-pairs.md",
+      "obligation": "B14-FEES",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s6-merchant-governance.md",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "path": "formal/b14-s1-transfer-pairs/TransferPairs.cfg",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "formal/b18-s6-merchant-governance/Governance.cfg",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "path": "formal/b14-s1-transfer-pairs/TransferPairs.tla",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "formal/b18-s6-merchant-governance/Governance.tla",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "path": "formal/b14-s1-transfer-pairs/contract.md",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "formal/b18-s6-merchant-governance/contract.md",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "path": "formal/b14-s1-transfer-pairs/spec-drift.json",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "formal/b18-s6-merchant-governance/spec-drift.json",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "path": "packages/db/src/queries/transactions.insert.test.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
+      "path": "packages/db/src/queries/transactions.timing.test.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
+      "path": "packages/db/src/schema/transactions.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
+      "path": "packages/db/src/schema/transfer_suggestions.ts",
+      "obligation": "B14-REVIEW",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
+      "path": "packages/db/src/schema/transfers.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
+      "path": "packages/db/src/transfer-pairs.test.ts",
+      "obligation": "B14-FEES",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
+      "obligation": "B14-REVIEW",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
+      "obligation": "B14-REVIEW",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/ui/c.json",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
+      "path": "packages/supabase/supabase/migrations/20261228201000_transfers.sql",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
+      "path": "packages/supabase/supabase/migrations/20261228201100_transfer_suggestions.sql",
+      "obligation": "B14-REVIEW",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B18-FOLLOWERS",
-      "modelRefs": ["Followers", "Delivery", "Private"]
+      "path": "packages/supabase/supabase/schemas/15_transfers.sql",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/merchants/src/index.ts",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+      "path": "packages/supabase/supabase/schemas/16_transfer_suggestions.sql",
+      "obligation": "B14-REVIEW",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "packages/merchants/src/regex.ts",
-      "obligation": "B18-DECISION",
-      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
-    },
-    {
-      "path": "packages/notifications/src/policy.test.ts",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "packages/notifications/src/registry.test.ts",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "packages/notifications/src/registry.ts",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "packages/permissions/src/portal-only.ts",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
-    },
-    {
-      "path": "packages/supabase/src/realtime.ts",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228193000_merchant_takedown.sql",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/39_merchant_takedown.sql",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/merchants.test.sql",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
+      "path": "packages/supabase/supabase/seed/lanes/a.sql",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
       "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B18-DELIVERY",
-      "modelRefs": ["Authorized", "Private", "Delivery"]
+      "obligation": "B14-SPACE",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     },
     {
-      "path": "tooling/parity/report.md",
-      "obligation": "B18-ACCESS",
-      "modelRefs": ["Authorized", "Private"]
+      "path": "packages/supabase/supabase/tests/purpose.test.sql",
+      "obligation": "B14-SPACE",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/retention.test.sql",
+      "obligation": "B14-SPACE",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "B14-SPACE",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/transactions.test.sql",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/transfers.test.sql",
+      "obligation": "B14-PAIR",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B14-SPACE",
+      "modelRefs": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"]
     }
   ],
   "domain": {
-    "context": "Enrichment — merchants, names, categories, rules",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/platform/merchants.ts",
-      "symbol": "approve"
+      "path": "packages/db/src/schema/transfers.ts",
+      "symbol": "transfers"
     },
-    "terms": ["Merchant", "Space", "Transaction", "Platform Admin"],
+    "terms": ["Space", "Account", "Transaction", "Transfer"],
     "invariants": [
       {
-        "name": "Authorized",
-        "modelRef": "Authorized"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "Private",
-        "modelRef": "Private"
+        "name": "SameSpace",
+        "modelRef": "SameSpace"
       },
       {
-        "name": "Decided",
-        "modelRef": "Decided"
+        "name": "ExactLinks",
+        "modelRef": "ExactLinks"
       },
       {
-        "name": "Delivery",
-        "modelRef": "Delivery"
+        "name": "CanonicalLegs",
+        "modelRef": "CanonicalLegs"
       },
       {
-        "name": "Followers",
-        "modelRef": "Followers"
+        "name": "SingleFee",
+        "modelRef": "SingleFee"
       }
     ],
     "adrs": [
@@ -491,8 +211,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b18-s6-merchant-governance/spec-drift.json",
-      "criteria": ["B18-ACCESS", "B18-PRIVACY", "B18-DECISION", "B18-DELIVERY", "B18-FOLLOWERS"]
+      "matrix": "formal/b14-s1-transfer-pairs/spec-drift.json",
+      "criteria": ["B14-PAIR", "B14-FEES", "B14-REVIEW", "B14-SPACE"]
     }
   },
   "category": {
@@ -501,163 +221,161 @@
     },
     "objects": [
       {
-        "name": "DistinctSpaceCount",
+        "name": "SchemaImports",
         "link": {
-          "path": "apps/api/src/services/platform/merchant-review.ts",
-          "symbol": "privateCount"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "databaseTargets"
         }
       },
       {
-        "name": "VisibleCount",
+        "name": "DatabaseTargets",
         "link": {
-          "path": "apps/api/src/services/platform/merchant-review.ts",
-          "symbol": "privateCount"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "databaseTargets"
         }
       }
     ],
     "arrows": [
       {
-        "name": "privateCount",
-        "from": "DistinctSpaceCount",
-        "to": "VisibleCount",
+        "name": "databaseTargets",
         "link": {
-          "path": "apps/api/src/services/platform/merchant-review.ts",
-          "symbol": "privateCount"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "databaseTargets"
         },
-        "effects": []
+        "effects": [],
+        "from": "SchemaImports",
+        "to": "DatabaseTargets"
       }
     ],
     "composites": [],
-    "equality": "For the same number of distinct Spaces and the same catalogue, reviewers see the same count or the same privacy message.",
+    "equality": "The same schema imports give the same ordered list of names and owners.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The count function defines no custom composition, functor or monad."
+        "reason": "The owner lookup defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The count function defines no custom composition, functor or monad."
+        "reason": "The owner lookup defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The count function defines no custom composition, functor or monad."
+        "reason": "The owner lookup defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The count function defines no custom composition, functor or monad."
+        "reason": "The owner lookup defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The count function defines no custom composition, functor or monad."
+        "reason": "The owner lookup defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The count function defines no custom composition, functor or monad."
+        "reason": "The owner lookup defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The count function defines no custom composition, functor or monad."
+        "reason": "The owner lookup defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The count function defines no custom composition, functor or monad."
+        "reason": "The owner lookup defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/platform/__tests__/merchants.test.ts"
+    "typedWitness": "tooling/boundaries.test.ts"
   },
   "abstraction": {
-    "hides": "Platform checks governance and AAL2 inside the transaction, records the human ID and releases private events only after commit.",
+    "hides": "The deferred check reads the final pair, both pointers and real fees in one Space. Row locks and fee row versions protect competing writes.",
     "callersKnow": [
-      "The reviewer confirms a specific decision.",
-      "A takedown preserves the name and private logo.",
-      "Reviewers see grouped proposals without Space IDs."
+      "Write the pair and its two pointers in one transaction.",
+      "Use ordered Transaction IDs for review and refusal."
     ],
-    "deletionTest": "Publishing inside the write would let a rolled back decision reach affected Spaces. Matching by name alone could change another Transaction.",
+    "deletionTest": "Without the reverse check, an edit to a linked Transaction can leave a pair with one canonical leg.",
     "alternatives": [
       {
-        "name": "Broadcast before audit",
-        "rejectedBecause": "A failed audit would leave the browser with an uncommitted decision."
+        "name": "A flag on each leg",
+        "rejectedBecause": "A flag gives no identity to the pair or its costs."
       },
       {
-        "name": "Use the proposed name as a Transaction key",
-        "rejectedBecause": "Two unrelated Transactions can share a name."
+        "name": "Check only the pair",
+        "rejectedBecause": "A later Transaction update can change the sign or remove a fee."
       }
     ],
     "relation": [
       {
-        "modelAction": "Review",
         "concrete": {
-          "path": "apps/api/src/trpc/init.ts",
-          "symbol": "superAdminProcedure"
-        }
+          "path": "packages/db/src/schema/transfers.ts",
+          "symbol": "transfers"
+        },
+        "modelAction": "Link"
       },
       {
-        "modelAction": "SaveAlias",
         "concrete": {
-          "path": "apps/api/src/services/platform/merchants.ts",
-          "symbol": "approve"
-        }
+          "path": "packages/supabase/supabase/schemas/15_transfers.sql",
+          "symbol": "transfer_pair_guard"
+        },
+        "modelAction": "Unlink"
       },
       {
-        "modelAction": "Commit",
         "concrete": {
-          "path": "apps/api/src/services/platform/audit.ts",
-          "symbol": "auditedWrite"
-        }
+          "path": "packages/supabase/supabase/schemas/15_transfers.sql",
+          "symbol": "transfer_pair_guard"
+        },
+        "modelAction": "Invalidate"
       },
       {
-        "modelAction": "Rollback",
         "concrete": {
-          "path": "apps/api/src/trpc/init.ts",
-          "symbol": "superAdminProcedure"
-        }
+          "path": "packages/supabase/supabase/schemas/15_transfers.sql",
+          "symbol": "transfer_pair_guard"
+        },
+        "modelAction": "RemoveFee"
       },
       {
-        "modelAction": "Deliver",
         "concrete": {
-          "path": "apps/api/src/services/platform/merchants.ts",
-          "symbol": "takedown"
-        }
+          "path": "packages/db/src/schema/transfer_suggestions.ts",
+          "symbol": "transferSuggestions"
+        },
+        "modelAction": "Review"
       }
     ],
     "omitted": [
-      "Integration tests exercise the real TOTP session, Storage, alias syntax and PostgreSQL privileges.",
-      "The jobs test exercises a second batch and checks the Activity count on replay."
+      "The database tests cover score bounds, signal codes, usage grants and actual row locks."
     ]
   },
   "model": {
-    "module": "formal/b18-s6-merchant-governance/Governance.tla",
-    "config": "formal/b18-s6-merchant-governance/Governance.cfg",
+    "module": "formal/b14-s1-transfer-pairs/TransferPairs.tla",
+    "config": "formal/b14-s1-transfer-pairs/TransferPairs.cfg",
     "dependencies": [],
     "bounds": [
-      "One decision, eight operations, six principals and three Spaces. Two Spaces follow the Merchant and one submitted the proposal."
+      "Five rows, two disjoint candidate pairs, one pair with a shared leg and one cross-Space pair.",
+      "One fee and one local review key. Invalid leg edits share one unavailable state."
     ],
     "fairness": [],
-    "invariants": ["Authorized", "Private", "Decided", "Delivery", "Followers"],
+    "invariants": ["TypeOK", "SameSpace", "ExactLinks", "CanonicalLegs", "SingleFee"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b18-s6-merchant-governance/Governance.tla",
-    "action": "Review",
-    "original": "        /\\ stage' = IF admin /\\ confirmed /\\ (decision # \"upload\" \\/ permitted)",
-    "replacement": "        /\\ stage' = IF (admin \\/ principal = \"aal1\") /\\ confirmed /\\ (decision # \"upload\" \\/ permitted)",
-    "defect": "An admin session can write before the second factor.",
+    "file": "formal/b14-s1-transfer-pairs/TransferPairs.tla",
+    "action": "Link",
+    "original": "  /\\ refs = Legs(p)",
+    "replacement": "  /\\ refs \\subseteq Legs(p)",
+    "defect": "Allowing a subset of the two back-links permits a pair with a missing pointer.",
     "expect": {
       "kind": "invariant",
-      "name": "Authorized"
+      "name": "ExactLinks"
     }
   },
   "limits": [
-    "One request can commit or roll back. The model represents the identity checks as mutually exclusive principal classes.",
-    "The model assumes successful delivery after commit and represents an override and a name lock as flags. Tests exercise database and browser behaviour.",
-    "The model treats upload validation as one permission flag. The integration tests check URLs and image conversion."
+    "The model checks committed states. The two-connection tests exercise conflicting PostgreSQL snapshots.",
+    "The SQL tests distinguish null amounts, Account identity, signs, dates, Kind, fee status and the role matrix."
   ]
 }

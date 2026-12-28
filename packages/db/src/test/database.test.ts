@@ -37,6 +37,7 @@ const DATABASE_BACKED = [
   "src/retry.test.ts",
   "src/test/owner.test.ts",
   "src/test/roles.test.ts",
+  "src/transfer-pairs.test.ts",
   "src/vocabularies.test.ts",
   "src/types/round-trip.test.ts",
 ];
