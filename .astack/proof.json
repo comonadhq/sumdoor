@@ -1,319 +1,151 @@
 {
   "version": 1,
-  "change": "B11/S1 CSV presets and parser (#334)",
-  "base": "0f9e2033c0d10bd7dcf99068bf4fdc71dd6bc089",
+  "change": "B18/S2 Merchant resolution (#431)",
+  "base": "d92c8d113c94a64be7206ce622e04da7da7776ed",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/import-presets.test.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "docs/product/blocks/B11.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
+    },
+    {
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
       "path": "docs/product/domain/context-map.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     },
     {
-      "path": "docs/product/pending/alex-b11-s1-presets-parser.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "docs/product/pending/alex-b18-s2-merchants-resolution.md",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "formal/b11-s1-presets-parser/ImportChecks.cfg",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "formal/b18-s2-merchants-resolution/MerchantResolution.cfg",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "formal/b11-s1-presets-parser/ImportChecks.tla",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "formal/b11-s1-presets-parser/contract.md",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "formal/b18-s2-merchants-resolution/contract.md",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "formal/b11-s1-presets-parser/spec-drift.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "formal/b18-s2-merchants-resolution/spec-drift.json",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "packages/db/src/queries/imports.test.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "path": "packages/merchants/goldens/descriptors.csv",
+      "obligation": "B18-NAMES",
+      "modelRefs": ["Unresolved"]
     },
     {
-      "path": "packages/db/src/queries/imports.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "path": "packages/merchants/goldens/resolutions.ts",
+      "obligation": "B18-FALLBACK",
+      "modelRefs": ["Unresolved"]
     },
     {
-      "path": "packages/db/src/schema/import_presets.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "path": "packages/merchants/package.json",
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     },
     {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "packages/merchants/src/__tests__/normalise.test.ts",
+      "obligation": "B18-NAMES",
+      "modelRefs": ["Unresolved"]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "packages/merchants/src/__tests__/resolve.test.ts",
+      "obligation": "B18-FILTER",
+      "modelRefs": ["ApprovedOnly", "SpaceOnly"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "packages/merchants/src/index.ts",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "path": "packages/merchants/src/normalise.ts",
+      "obligation": "B18-NAMES",
+      "modelRefs": ["Unresolved"]
     },
     {
-      "path": "packages/import/goldens/amex-uk.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
+      "path": "packages/merchants/src/regex.ts",
+      "obligation": "B18-FILTER",
+      "modelRefs": ["ApprovedOnly", "SpaceOnly"]
     },
     {
-      "path": "packages/import/goldens/amex-uk.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
+      "path": "packages/merchants/src/resolve.ts",
+      "obligation": "B18-ORDER",
+      "modelRefs": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"]
     },
     {
-      "path": "packages/import/goldens/barclays.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/barclays.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/chase.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/chase.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/monzo.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/monzo.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/n26.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/n26.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/revolut.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/revolut.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/starling.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/starling.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/wise.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/wise.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/withdrawn.csv",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/goldens/withdrawn.rows.json",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/package.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "packages/import/src/amount.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/src/csv.test.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/import/src/csv.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/import/src/date.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/src/index.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "packages/import/src/mapping.ts",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/import/src/parser.test.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/src/parser.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/src/purity.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "packages/import/src/values.test.ts",
-      "obligation": "B11-ROWS",
-      "modelRefs": ["RowPriority"]
-    },
-    {
-      "path": "packages/import/tsconfig.json",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228112000_import_presets.sql",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228112100_import_presets_data.sql",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/19_import_presets.sql",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/import_presets.test.sql",
-      "obligation": "B11-HEADERS",
-      "modelRefs": ["UniqueMatch"]
+      "path": "packages/merchants/tsconfig.json",
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
-    },
-    {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "B11-GATES",
-      "modelRefs": ["GateCoverage"]
+      "obligation": "B18-PURE",
+      "modelRefs": ["Pure"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/import/src/csv.ts",
-      "symbol": "readCsv"
+      "path": "packages/merchants/src/resolve.ts",
+      "symbol": "resolveMerchant"
     },
-    "terms": ["Import batch", "Transaction", "Account"],
+    "terms": ["Merchant", "Merchant alias", "Resolution chain"],
     "invariants": [
       {
-        "name": "GateCoverage",
-        "modelRef": "GateCoverage"
+        "name": "Pure",
+        "modelRef": "Pure"
       },
       {
-        "name": "UniqueMatch",
-        "modelRef": "UniqueMatch"
+        "name": "ApprovedOnly",
+        "modelRef": "ApprovedOnly"
       },
       {
-        "name": "RowPriority",
-        "modelRef": "RowPriority"
+        "name": "SpaceOnly",
+        "modelRef": "SpaceOnly"
+      },
+      {
+        "name": "Ordered",
+        "modelRef": "Ordered"
+      },
+      {
+        "name": "OwnFirst",
+        "modelRef": "OwnFirst"
+      },
+      {
+        "name": "Unresolved",
+        "modelRef": "Unresolved"
       }
     ],
     "adrs": [
@@ -323,8 +155,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b11-s1-presets-parser/spec-drift.json",
-      "criteria": ["B11-GATES", "B11-HEADERS", "B11-ROWS"]
+      "matrix": "formal/b18-s2-merchants-resolution/spec-drift.json",
+      "criteria": ["B18-PURE", "B18-NAMES", "B18-ORDER", "B18-FILTER", "B18-FALLBACK"]
     }
   },
   "category": {
@@ -333,160 +165,148 @@
     },
     "objects": [
       {
-        "name": "File",
+        "name": "MerchantInputAndCandidates",
         "link": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "readCsv"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "resolveMerchant"
         }
       },
       {
-        "name": "Selection",
+        "name": "MerchantResolution",
         "link": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "readCsv"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "resolveMerchant"
         }
       }
     ],
     "arrows": [
       {
-        "name": "readCsv",
-        "from": "File",
-        "to": "Selection",
+        "name": "resolveMerchant",
+        "from": "MerchantInputAndCandidates",
+        "to": "MerchantResolution",
         "link": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "readCsv"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "resolveMerchant"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two selections agree when their decoded records and header metadata or their refusal reasons agree.",
+    "equality": "Equal inputs and candidate sets give the same evidence, even if the candidate order changes.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The CSV reader defines no custom composition, functor or monad."
+        "reason": "The resolver defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/import/src/parser.test.ts"
+    "typedWitness": "packages/merchants/src/__tests__/resolve.test.ts"
   },
   "abstraction": {
-    "hides": "The parser selects the header, applies the preset and classifies rows.",
+    "hides": "The resolver filters candidates and applies the ordered rules before it returns evidence.",
     "callersKnow": [
-      "Supply currency exponents and the UTC load date.",
-      "Settle ambiguous columns and signage before the load."
+      "The caller supplies the Merchant pool and trigram scores.",
+      "A protected assignment stops the search.",
+      "An unresolved result includes a descriptor and no Merchant ID."
     ],
-    "deletionTest": "Without this parser the preview and load must each implement the same rules.",
+    "deletionTest": "Without this function each caller would have to rank aliases and prevent foreign matches.",
     "alternatives": [
       {
-        "name": "Match a subset of columns",
-        "rejectedBecause": "An extra column could change the export format."
+        "name": "Rank all matches by weight",
+        "rejectedBecause": "A global prefix could replace a private exact match."
       },
       {
-        "name": "Write presets in the seed",
-        "rejectedBecause": "A deployment only replays migrations."
+        "name": "Use the first trigram candidate",
+        "rejectedBecause": "The result would depend on input order and could hide an ambiguous score."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/import/src/csv.ts",
-          "symbol": "readCsv"
-        },
-        "modelAction": "Check"
-      },
-      {
-        "concrete": {
-          "path": "packages/import/src/parser.ts",
-          "symbol": "parseImport"
-        },
-        "modelAction": "Check"
-      },
-      {
-        "concrete": {
           "path": "tooling/boundaries.test.ts",
           "symbol": "checkPurePackageHasNoIo"
         },
-        "modelAction": "Check"
+        "modelAction": "Filter"
       },
       {
         "concrete": {
-          "path": "tooling/supabase-layout.test.ts",
-          "symbol": "checkLoadedSeeds"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "eligibleAlias"
         },
-        "modelAction": "Check"
+        "modelAction": "Filter"
       },
       {
         "concrete": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "verifyDeployPipeline"
+          "path": "packages/merchants/src/resolve.ts",
+          "symbol": "resolveMerchant"
         },
-        "modelAction": "Check"
+        "modelAction": "Select"
       }
     ],
     "omitted": [
-      "The model takes the gate results as inputs. Tests inspect actual files, dependency paths and SQL privileges.",
-      "Goldens and unit tests cover encodings, amounts, dates and balances.",
-      "RowPriority takes validity as an input. Tests cover mixed group separators, blank counterparties and date order.",
-      "Tests verify that balances and original amounts can determine the decimal mark."
+      "The model starts with matched candidates. Tests cover string handling, pattern safety and exact confidence.",
+      "Tests cover locks, weight, prefix length, alias ID and repeated Merchant IDs."
     ]
   },
   "model": {
-    "module": "formal/b11-s1-presets-parser/ImportChecks.tla",
-    "config": "formal/b11-s1-presets-parser/ImportChecks.cfg",
+    "module": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
+    "config": "formal/b18-s2-merchants-resolution/MerchantResolution.cfg",
     "dependencies": [],
-    "bounds": ["One selected header and one row with eight Boolean inputs."],
+    "bounds": [
+      "Zero, one or two candidates over seven sources, with one flag for a database import."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "GateCoverage", "UniqueMatch", "RowPriority"],
+    "invariants": ["Pure", "ApprovedOnly", "SpaceOnly", "Ordered", "OwnFirst", "Unresolved"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b11-s1-presets-parser/ImportChecks.tla",
-    "action": "Check",
-    "original": "  /\\ gate' = IF pure /\\ migrationOnly /\\ covered THEN \"pass\" ELSE \"fail\"",
-    "replacement": "  /\\ gate' = IF migrationOnly /\\ covered THEN \"pass\" ELSE \"fail\"",
-    "defect": "An impure parser passes the gate.",
+    "file": "formal/b18-s2-merchants-resolution/MerchantResolution.tla",
+    "action": "Filter",
+    "original": "                   (c.scope = \"global\" \\/ (c.scope = \"own\" /\\ c.tier # Regex))}",
+    "replacement": "                   (c.scope = \"global\" \\/ (c.scope \\in {\"own\", \"foreign\"} /\\ c.tier # Regex))}",
+    "defect": "A foreign Space alias can enter the ranked pool.",
     "expect": {
       "kind": "invariant",
-      "name": "GateCoverage"
+      "name": "SpaceOnly"
     }
   },
   "limits": [
-    "The model checks admission and precedence after format selection. It does not model the model provider or a transaction load."
+    "Each candidate represents a match after text comparison. The model combines country, MCC and sign conflicts into one mismatch.",
+    "The model represents a private alias without a Provider as a distinct scope. The import flag represents an already parsed import."
   ]
 }
