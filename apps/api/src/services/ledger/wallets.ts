@@ -28,12 +28,22 @@ export const WALLET_UPSERT = z.strictObject({ id: z.guid().optional(), name: LED
 
 const UNDO_VALUES = z.strictObject({ name: z.string() });
 
-const WALLET_UPDATE_UNDO = z.object({
-  op: z.literal("wallet.update"),
-  walletId: z.guid(),
-  before: UNDO_VALUES,
-  after: UNDO_VALUES,
-});
+const WALLET_UPDATE_UNDO = z
+  .strictObject({
+    op: z.literal("wallet.update"),
+    walletId: z.guid(),
+    before: UNDO_VALUES,
+    after: UNDO_VALUES,
+  })
+  .refine(({ before, after }) => before.name !== after.name);
+
+export const WALLET_UNDO = z
+  .object({
+    undo: WALLET_UPDATE_UNDO,
+    payload: z.object({ walletId: z.guid() }),
+  })
+  .refine(({ undo, payload }) => undo.walletId === payload.walletId);
+type WalletUndo = z.output<typeof WALLET_UNDO>["undo"];
 
 export type WalletWritten =
   { readonly ok: true; readonly wallet: Wallet; readonly events: readonly DomainEvent[] } | Refused;
@@ -58,15 +68,22 @@ export async function upsertWallet(
   return { ok: true, wallet: walletOf(written.wallet), events: written.events };
 }
 
+export async function checkWalletUndo(db: Db, spaceId: string, { undo }: { undo: WalletUndo }) {
+  const stored = await lockWallet(db, spaceId, undo.walletId);
+  return stored?.name === undo.after.name ? { ok: true as const, prepared: null } : UNDO_STALE;
+}
+
+export async function restoreWallet(db: Db, spaceId: string, { undo }: { undo: WalletUndo }) {
+  const reverted = await upsertWallet(db, spaceId, { id: undo.walletId, name: undo.before.name });
+  return reverted.ok ? { ...reverted, events: withNullUndo(reverted.events) } : UNDO_STALE;
+}
+
 export async function revertWalletChange(
   db: Db,
   spaceId: string,
   undo: unknown,
 ): Promise<WalletWritten> {
-  const { walletId, before, after } = WALLET_UPDATE_UNDO.parse(undo);
-  const stored = await lockWallet(db, spaceId, walletId);
-  if (stored === null) return { ok: false, refusal: { code: "FORBIDDEN" } };
-  if (stored.name !== after.name) return UNDO_STALE;
-  const reverted = await upsertWallet(db, spaceId, { id: walletId, name: before.name });
-  return reverted.ok ? { ...reverted, events: withNullUndo(reverted.events) } : reverted;
+  const change = { undo: WALLET_UPDATE_UNDO.parse(undo) };
+  const checked = await checkWalletUndo(db, spaceId, change);
+  return checked.ok ? restoreWallet(db, spaceId, change) : checked;
 }

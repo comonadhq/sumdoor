@@ -1,6 +1,8 @@
 import { type AccountFigure, listAccountFigures } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
+import { transactions, transactionSplits } from "@sumdoor/db/schema";
 import type { DatedRate } from "@sumdoor/ledger/fx";
+import { sql } from "drizzle-orm";
 
 import { lookupRate } from "../fx/rate-read";
 import { NO_CURRENCY } from "./accounts";
@@ -47,4 +49,13 @@ export async function netWorthParts(
   const codes = new Set(figures.map(({ currency }) => currency));
   const rates = await ratesInto(db, baseCurrency, codes, date);
   return figures.map((figure) => ({ ...figure, rate: rates.get(figure.currency) ?? null }));
+}
+
+/** Hidden Transactions and their Splits still hold their Category keys. */
+export async function referencesCategory(db: Db, spaceId: string, categoryId: string) {
+  const [row] = await db.execute(sql`select
+    exists (select from ${transactions} where ${transactions.spaceId} = ${spaceId} and ${transactions.categoryId} = ${categoryId})
+    or exists (select from ${transactionSplits} where ${transactionSplits.spaceId} = ${spaceId} and ${transactionSplits.categoryId} = ${categoryId})
+    as used`);
+  return row?.used !== false;
 }

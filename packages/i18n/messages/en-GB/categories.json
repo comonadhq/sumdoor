@@ -113,5 +113,8 @@
   },
   "tree": {
     "under": "in {parent}"
-  }
+  },
+  "undoCreatedEffect": "Delete Category {id}?",
+  "undoDeletedEffect": "Restore deleted Category {id}?",
+  "undoUpdatedEffect": "Restore the previous values for Category {id}?"
 }

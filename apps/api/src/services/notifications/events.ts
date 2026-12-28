@@ -9,7 +9,7 @@ import {
 } from "@sumdoor/db/vocabularies";
 import type { Scope } from "@sumdoor/permissions/scopes";
 import { sql } from "drizzle-orm";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { DoorError } from "../../api/errors";
 import type { TriggerAfterCommit } from "../../trpc/init";
@@ -193,6 +193,16 @@ export interface UndoHandler {
   ) =>
     | null
     | ((db: Db, spaceId: string, hooks: UndoHooks, confirm: ConfirmUndo) => Promise<InverseResult>);
+}
+
+export const CREATION_DIGEST = z.hash("sha256");
+
+/** Binds undo to a newly created row without copying its contents into the Activity. */
+export function creationDigest(row: object): string {
+  const fields = Object.entries(row).sort(([left], [right]) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
+  return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 }
 
 export function defineUndo<T, P>(handler: {
@@ -442,15 +452,7 @@ function planActivities(
   return { actorId, planned };
 }
 
-export const WAITING_FOR_UNDO: ReadonlySet<string> = new Set([
-  "account_updated",
-  "wallet_updated",
-  "valuation_anchored",
-  "transactions_posted",
-  "category_created",
-  "category_updated",
-  "category_deleted",
-]);
+export const WAITING_FOR_UNDO: ReadonlySet<string> = new Set();
 
 /** Throws what `emit()` would refuse before it writes, so a producer fails inside its own transaction (ADR 0006 D6). */
 export function assertEmittable(envelope: ActivityEnvelope, events: readonly DomainEvent[]): void {
