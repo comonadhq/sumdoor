@@ -2,9 +2,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
+grant sumdoor_service, sumdoor_api, sumdoor_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
 
-select plan(141);
+select plan(149);
 
 select columns_are('public', 'merchants', array[
   'id','canonical_name','slug','domain','wikidata_id','nsi_id','country_codes','mcc','default_category_id',
@@ -72,6 +73,41 @@ create temporary table people on commit drop as
   from public.spaces s join public.users u on u.id = s.owner_id
   where u.email in ('owner@sumdoor.localhost','other@sumdoor.localhost','admin@sumdoor.localhost');
 grant select on people to public;
+
+select ok((select prosecdef and proconfig = array['search_path=""']
+  from pg_proc where oid = 'private.broadcast_merchant_takedown(uuid,uuid,boolean)'::regprocedure),
+  'The broadcast function runs with its own privileges and an empty path');
+select results_eq(
+  $$select rolname::text collate "default" from pg_roles where rolname in ('anon','authenticated','sumdoor_api','sumdoor_jobs','sumdoor_service')
+      and has_function_privilege(rolname,'private.broadcast_merchant_takedown(uuid,uuid,boolean)','execute')$$,
+  $$values ('sumdoor_service'::text)$$, 'Only the service can send a Merchant refresh');
+set local role anon;
+select throws_ok($$select private.broadcast_merchant_takedown(gen_random_uuid(),gen_random_uuid(),true)$$,
+  '42501', null, 'anon cannot send a Merchant refresh');
+reset role;
+set local role authenticated;
+select throws_ok($$select private.broadcast_merchant_takedown(gen_random_uuid(),gen_random_uuid(),true)$$,
+  '42501', null, 'authenticated cannot send a Merchant refresh');
+reset role;
+set local role sumdoor_api;
+select throws_ok($$select private.broadcast_merchant_takedown(gen_random_uuid(),gen_random_uuid(),true)$$,
+  '42501', null, 'sumdoor_api cannot send a Merchant refresh');
+reset role;
+set local role sumdoor_jobs;
+select throws_ok($$select private.broadcast_merchant_takedown(gen_random_uuid(),gen_random_uuid(),true)$$,
+  '42501', null, 'sumdoor_jobs cannot send a Merchant refresh');
+reset role;
+set local role sumdoor_service;
+select lives_ok($$select private.broadcast_merchant_takedown(space_id,'b1800000-0000-4000-8000-000000000001',lifted)
+  from people cross join (values (true),(false)) action(lifted) where who = 'owner'$$,
+  'The service can announce both a takedown and a lift');
+reset role;
+select results_eq(
+  $$select topic, private, payload - 'id' from realtime.messages where event = 'merchant.taken_down'
+    and payload->>'merchantId' = 'b1800000-0000-4000-8000-000000000001' order by payload->>'lifted'$$,
+  $$select 'space:' || space_id::text, true, jsonb_build_object('merchantId','b1800000-0000-4000-8000-000000000001','lifted',lifted)
+    from people cross join (values (false),(true)) action(lifted) where who = 'owner' order by lifted$$,
+  'Only the chosen private topic receives the Merchant ID and lift flag');
 
 set local role anon;
 select throws_ok(format('select * from public.%I', name), '42501', null,
