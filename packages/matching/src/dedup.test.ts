@@ -61,6 +61,17 @@ describe("[control:P8-DEDUP] duplicate proposals", () => {
     expect(scoreDuplicateCandidate(a, { ...b, effectiveDate: "2024-03-02" })).toBeNull();
   });
 
+  test.each([
+    ["   ", "ref-1"],
+    ["   ", "  "],
+    [" ref-1 ", "ref-1"],
+  ])("ignores spaces around bank references %j and %j", (refA, refB) => {
+    const a = { ...first, providerBankRef: refA };
+    const b = { ...second, providerBankRef: refB };
+    expect(scoreDuplicateCandidate(a, b)).toEqual(scoreDuplicateCandidate(first, second));
+    expect(scoreDuplicateCandidate(b, a)).toEqual(scoreDuplicateCandidate(first, second));
+  });
+
   test("processor drift never overrides a tip, a different bank reference or a dismissal", () => {
     const a: DuplicateRow = {
       ...first,

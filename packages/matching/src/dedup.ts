@@ -56,6 +56,8 @@ export function scoreDuplicateCandidate(
   b: DuplicateRow,
   dismissed: ReadonlySet<string> = new Set(),
 ): DuplicateCandidate | null {
+  const refA = a.providerBankRef?.trim();
+  const refB = b.providerBankRef?.trim();
   if (
     a.id === b.id ||
     a.spaceId !== b.spaceId ||
@@ -66,7 +68,7 @@ export function scoreDuplicateCandidate(
     a.amountMinor !== b.amountMinor ||
     !a.description ||
     !b.description ||
-    (a.providerBankRef && b.providerBankRef && a.providerBankRef !== b.providerBankRef) ||
+    (refA && refB && refA !== refB) ||
     dismissed.has(pairKey(a.id, b.id))
   )
     return null;

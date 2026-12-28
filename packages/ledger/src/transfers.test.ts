@@ -70,7 +70,9 @@ const conversion: TransferPair = {
       ["USD", { rate: "0.75", rateDate }],
     ]),
   },
-  fees: [{ ...fee, currency: "USD", amountMinor: -102, effectiveDate: "2024-03-04" }],
+  fees: [
+    { ...fee, accountId: "usd", currency: "USD", amountMinor: -102, effectiveDate: "2024-03-04" },
+  ],
 };
 
 function reverse({ a, b, ...rest }: TransferPair): TransferPair {
@@ -308,6 +310,12 @@ describe("[control:P8-PAIR] I2 transfer legs and typed windows", () => {
 });
 
 describe("[control:P8-SPREAD] I2_transfer_legs_and_derived_spread", () => {
+  test("the third-currency fee belongs to a separate Account", () => {
+    for (const charge of conversion.fees ?? []) {
+      expect([conversion.a.accountId, conversion.b.accountId]).not.toContain(charge.accountId);
+    }
+  });
+
   test("at one date, 10000 minus 9800 minus 76 (76.5 ties to even) is 124", () => {
     expect(deriveFxSpreadMinor(reverse(conversion))).toBe(124);
     expect(verdict(conversion)).toMatchObject({
