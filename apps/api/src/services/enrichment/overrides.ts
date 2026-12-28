@@ -68,7 +68,7 @@ async function remove(vault: Vault, path: string) {
 async function upload(vault: Vault, path: string, bytes: Buffer) {
   const { error } = await vault.upload(path, bytes, {
     contentType: "image/webp",
-    upsert: true,
+    upsert: false,
     cacheControl: "0",
   });
   if (error) unavailable();
@@ -117,7 +117,7 @@ export async function overrideMerchant(
   db: Db,
   spaceId: string,
   { merchantId, displayName, file, uploadPath }: z.output<typeof OVERRIDE>,
-  onRollback: OnAfterCommit,
+  { onRollback, onAfterCommit }: { onRollback: OnAfterCommit; onAfterCommit: OnAfterCommit },
 ) {
   const vault = merchantStorage().from("vault");
   const bytes =
@@ -131,7 +131,6 @@ export async function overrideMerchant(
   await lockMerchantChanges(db, spaceId);
   if (!(await approvedMerchantsByIds(db, [merchantId])).length)
     throw doorError({ code: "NOT_FOUND" });
-  const path = privateLogoPath(spaceId, merchantId);
   const [prev] = await db
     .select()
     .from(spaceMerchantOverrides)
@@ -142,7 +141,28 @@ export async function overrideMerchant(
       ),
     )
     .for("update");
-  const changes = { ...(displayName ? { displayName } : {}), ...(logo ? { logoPath: path } : {}) };
+  const path = logo ? privateLogoPath(spaceId, merchantId, crypto.randomUUID()) : undefined;
+  if (logo && path) {
+    await upload(vault, path, logo.bytes);
+    onRollback(() => remove(vault, path));
+    const previous = prev?.logoPath;
+    if (previous && previous !== path)
+      onAfterCommit(async () => {
+        try {
+          await remove(vault, previous);
+        } catch {
+          console.error(
+            JSON.stringify({
+              level: "error",
+              event: "merchant_logo_cleanup_failed",
+              spaceId,
+              merchantId,
+            }),
+          );
+        }
+      });
+  }
+  const changes = { ...(displayName ? { displayName } : {}), ...(path ? { logoPath: path } : {}) };
   await db
     .insert(spaceMerchantOverrides)
     .values({ spaceId, merchantId, ...changes })
@@ -150,13 +170,6 @@ export async function overrideMerchant(
       target: [spaceMerchantOverrides.spaceId, spaceMerchantOverrides.merchantId],
       set: { ...changes, updatedAt: sql`now()` },
     });
-  if (logo) {
-    const previous = prev?.logoPath === path ? await vault.download(path) : null;
-    if (previous?.error) unavailable();
-    const backup = previous ? Buffer.from(await previous.data.arrayBuffer()) : null;
-    onRollback(() => (backup ? upload(vault, path, backup) : remove(vault, path)));
-    await upload(vault, path, logo.bytes);
-  }
   const event: DomainEvent = {
     event: "merchant.assigned",
     keyParts: [merchantId],

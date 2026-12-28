@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { crc32 } from "node:zlib";
 
+import type { Db } from "@sumdoor/db/queries/db";
 import {
   accounts,
   activities,
   merchantAliases,
   merchants,
   merchantSubmissions,
+  spaceMerchantOverrides,
   transactions,
 } from "@sumdoor/db/schema";
 import { LOGO_UPLOAD_MAX_BYTES } from "@sumdoor/merchants";
@@ -27,7 +29,6 @@ import { contextFor, loginAs, openDatabase, userPrincipal } from "../../../__tes
 import { afterMutation } from "../../../api/after-mutation";
 import { createCallerFactory, router, spaceProcedure } from "../../../trpc/init";
 import { assignRows } from "../../ledger/merchant-patches";
-import { privateLogoPath } from "../logos";
 import { assignMerchant } from "../merchants";
 import { overrideMerchant } from "../overrides";
 
@@ -88,7 +89,14 @@ beforeAll(async () => {
   ]);
 });
 afterAll(async () => {
-  if (owner) await vault.remove([`${owner.spaceId}/merchant-logos/${merchantId}.webp`]);
+  if (owner) {
+    const rows = await admin
+      .select({ path: spaceMerchantOverrides.logoPath })
+      .from(spaceMerchantOverrides)
+      .where(eq(spaceMerchantOverrides.spaceId, owner.spaceId));
+    const paths = rows.flatMap((row) => row.path ?? []);
+    if (paths.length) await vault.remove(paths);
+  }
   await owner?.user.drop();
   await other?.user.drop();
   await admin
@@ -513,51 +521,94 @@ test("every Door admits a 1 MiB file and refuses one extra decoded byte", async 
   }
 }, 20000);
 
-test("a rollback after a Vault write restores the exact previous logo and name", async () => {
-  const path = privateLogoPath(owner.spaceId, merchantId);
-  const bytes = async () => {
-    const { data, error } = await vault.download(path);
-    if (error) throw error;
-    return Buffer.from(await data.arrayBuffer());
-  };
-  const procedure = "merchants.override";
-  dataOf(
-    await doors.call("rest", {
-      bearer,
-      procedure,
-      input: { merchantId, displayName: "Original name", file: png },
-    }),
-  );
-  const original = await bytes();
-  let replaced = false;
-  const fixture = createCallerFactory(
-    router({
-      replace: spaceProcedure.mutation(async ({ ctx }) => {
-        await overrideMerchant(
-          ctx.db,
-          ctx.principal.spaceId,
-          {
-            merchantId,
-            displayName: "Replacement",
-            file: "UklGRiYAAABXRUJQVlA4TBoAAAAvL8AFAA8Q87//8x8OxILJ/KUz6I7of1Q4AQ==",
-          },
-          ctx.onRollback,
+async function logoPath(db: Db) {
+  const [row] = await db
+    .select({ path: spaceMerchantOverrides.logoPath })
+    .from(spaceMerchantOverrides)
+    .where(
+      and(
+        eq(spaceMerchantOverrides.spaceId, owner.spaceId),
+        eq(spaceMerchantOverrides.merchantId, merchantId),
+      ),
+    );
+  if (!row?.path) throw new Error("Missing private logo");
+  return row.path;
+}
+
+async function logoBytes(path: string) {
+  const { data, error } = await vault.download(path);
+  if (error) throw error;
+  return Buffer.from(await data.arrayBuffer());
+}
+
+for (const concurrent of [false, true]) {
+  test(
+    concurrent
+      ? "[control:B18-LOGO-RACE] a delayed rollback keeps the next committed logo"
+      : "a rollback after a Vault write restores the exact previous logo and name",
+    async () => {
+      const webp = "UklGRiYAAABXRUJQVlA4TBoAAAAvL8AFAA8Q87//8x8OxILJ/KUz6I7of1Q4AQ==";
+      const save = async (displayName: string, file: string) =>
+        dataOf(
+          await doors.call("rest", {
+            bearer,
+            procedure: "merchants.override",
+            requestId: crypto.randomUUID(),
+            input: { merchantId, displayName, file },
+          }),
         );
-        replaced = !(await bytes()).equals(original);
-        throw new Error("Synthetic transaction failure");
-      }),
-    }),
+      await save("Original name", png);
+      const original = await logoPath(admin);
+      const before = await logoBytes(original);
+      let failedPath = "";
+      let uploaded = false;
+      let committed = original;
+      let expected = before;
+      const fixture = createCallerFactory(
+        router({
+          replace: spaceProcedure.mutation(async ({ ctx }) => {
+            await overrideMerchant(
+              ctx.db,
+              ctx.principal.spaceId,
+              { merchantId, displayName: "Failed replacement", file: webp },
+              ctx,
+            );
+            failedPath = await logoPath(ctx.db);
+            uploaded = !(await logoBytes(failedPath)).equals(before);
+            if (concurrent)
+              ctx.onRollback(async () => {
+                await save("New name", webp);
+                committed = await logoPath(admin);
+                expected = await logoBytes(committed);
+              });
+            throw new Error("Synthetic transaction failure");
+          }),
+        }),
+      );
+      const caller = fixture(contextFor(api, userPrincipal(owner.user.id, owner.spaceId)));
+      await expect(caller.replace()).rejects.toThrow();
+      expect(uploaded).toBe(true);
+      expect(await logoPath(admin)).toBe(committed);
+      if (concurrent) expect(expected).not.toEqual(before);
+      expect(await logoBytes(committed)).toEqual(expected);
+      expect(failedPath).not.toBe(committed);
+      expect((await vault.download(failedPath)).data).toBeNull();
+      if (concurrent) expect((await vault.download(original)).data).toBeNull();
+      expect(
+        dataOf(
+          await doors.call("rest", {
+            bearer,
+            procedure: "merchants.get",
+            input: { id: merchantId },
+          }),
+        ),
+      ).toMatchObject({
+        displayName: concurrent ? "New name" : "Original name",
+        logo: { kind: "private" },
+      });
+    },
   );
-  const caller = fixture(contextFor(api, userPrincipal(owner.user.id, owner.spaceId)));
-  await expect(caller.replace()).rejects.toThrow();
-  expect(replaced).toBe(true);
-  expect(await bytes()).toEqual(original);
-  expect(
-    dataOf(
-      await doors.call("rest", { bearer, procedure: "merchants.get", input: { id: merchantId } }),
-    ),
-  ).toMatchObject({ displayName: "Original name" });
-});
+}
 
 test("[control:B18-DUPLICATES] QID, NSI, domain and shared-country similarities rank approved hits only", async () => {
   const transactionId = await payment("SQ *LINDEN");

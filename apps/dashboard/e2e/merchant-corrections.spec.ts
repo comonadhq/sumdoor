@@ -137,14 +137,20 @@ for (const theme of ["light", "dark"])
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
       } finally {
-        const removed = await request.delete(
-          new URL("/storage/v1/object/vault", stack.supabase).href,
-          {
-            headers: { apikey: stack.secretKey },
-            data: { prefixes: [`${spaceId}/merchant-logos/${merchantId}.webp`] },
-          },
+        const logoPath = runPsql(
+          stack.dbUrl,
+          `select logo_path from public.space_merchant_overrides where space_id='${spaceId}' and merchant_id='${merchantId}'`,
         );
-        expect(removed.ok()).toBe(true);
+        if (logoPath) {
+          const removed = await request.delete(
+            new URL("/storage/v1/object/vault", stack.supabase).href,
+            {
+              headers: { apikey: stack.secretKey },
+              data: { prefixes: [logoPath] },
+            },
+          );
+          expect(removed.ok()).toBe(true);
+        }
         runPsql(
           stack.dbUrl,
           `delete from public.transactions where id='${id}';

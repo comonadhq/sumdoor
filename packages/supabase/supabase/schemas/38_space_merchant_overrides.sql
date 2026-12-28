@@ -10,7 +10,8 @@ create table public.space_merchant_overrides (
   primary key (space_id, merchant_id),
   constraint space_merchant_overrides_value_check check (display_name is not null or logo_path is not null),
   constraint space_merchant_overrides_path_check check (
-    logo_path = space_id::text || '/merchant-logos/' || merchant_id::text || '.webp'
+    logo_path ~ ('^' || space_id::text || '/merchant-logos/' || merchant_id::text ||
+      '(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})?\.webp$')
   )
 );
 

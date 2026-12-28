@@ -143,12 +143,7 @@ export const merchantsRouter = router({
     .input(OVERRIDE)
     .output(MERCHANT)
     .mutation(async ({ ctx, input }) => {
-      const { result, event } = await overrideMerchant(
-        ctx.db,
-        ctx.principal.spaceId,
-        input,
-        ctx.onRollback,
-      );
+      const { result, event } = await overrideMerchant(ctx.db, ctx.principal.spaceId, input, ctx);
       afterMutation(ctx, [event]);
       return result;
     }),
