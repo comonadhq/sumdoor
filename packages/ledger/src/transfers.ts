@@ -500,7 +500,7 @@ function scorePair(
   const kind = classifyTransferKind(outflow, inflow);
   if (kind === "standard") return refuse("no_cash_account");
   let cashChoices: string[] | undefined;
-  if (kind === "cash_withdrawal" && batch) {
+  if (isAtm(outflow) && inflow.accountKind === "cash" && batch) {
     const ids = cashAccountIds(batch.cashAccounts, outflow.accountId, inflow);
     if (!ids.includes(inflow.accountId)) return refuse("no_cash_account");
     if (ids.length > 1) cashChoices = ids;

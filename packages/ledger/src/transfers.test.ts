@@ -806,6 +806,42 @@ describe("Transfer detection across both candidate sets", () => {
     b: { ...conversion.b, accountId: euros.id, accountKind: "cash" },
   };
 
+  const cardAtm = { ...debit, accountKind: "credit_card", method: "card_atm" };
+  test.each([
+    ["absent", []],
+    ["non-manual", [{ ...cash, manual: false }]],
+  ] as const)(
+    "a card ATM withdrawal stays unallocated when the cash Account is %s",
+    (_, cashAccounts) => {
+      expect(
+        scoreTransfers({ ...input, pairs: [{ a: cardAtm, b: real }], cashAccounts }),
+      ).toMatchObject({
+        verdicts: [{ status: "refused", reason: "no_cash_account" }],
+        withdrawals: [{ action: "unallocated", outflowId: cardAtm.id }],
+      });
+    },
+  );
+
+  test.each([
+    [cash, { a: cardAtm, b: real }],
+    [euros, { ...euroPair, a: cardAtm }],
+  ] as const)(
+    "a card ATM withdrawal needs a choice in the cash leg currency for %o",
+    (account, pair) => {
+      const cashAccounts = [{ ...account, id: "travel" }, account];
+      const result = scoreTransfers({ ...input, pairs: [pair], cashAccounts });
+      expect(result).toMatchObject({
+        verdicts: [{ status: "suggested", reason: "ambiguous", kind: "cash_advance" }],
+        withdrawals: [
+          { action: "choose", outflowId: cardAtm.id, accountIds: [account.id, "travel"] },
+        ],
+      });
+      expect(
+        scoreTransfers({ ...input, pairs: [reverse(pair)], cashAccounts: cashAccounts.reverse() }),
+      ).toEqual(result);
+    },
+  );
+
   test("a unique EUR cash leg links even with two GBP cash Accounts", () => {
     const cashAccounts = [cash, { ...cash, id: "local" }, euros];
     const result = scoreTransfers({ ...input, pairs: [euroPair], cashAccounts });
