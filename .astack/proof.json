@@ -119,6 +119,11 @@
       "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
     },
     {
+      "path": "docs/product/pending/alex-b18-s4-logos-and-uploads.md",
+      "obligation": "B18-SOURCE",
+      "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
+    },
+    {
       "path": "formal/b18-s4-logos-and-uploads/LogoPolicy.cfg",
       "obligation": "B18-SOURCE",
       "modelRefs": ["Takedown", "SpaceOnly", "Ordered", "BrowserOnly", "Bounded"]
