@@ -1,7 +1,14 @@
 import { type AccountClassification, defaultClassification } from "./accounts";
-import { type CandidateRow, dayGap, isCandidate, orderedIds, pairKey } from "./candidates";
+import {
+  type CandidateRow,
+  dayGap,
+  isCandidate,
+  isVisibleRow,
+  orderedIds,
+  pairKey,
+} from "./candidates";
 import { type DatedRate, type MoneyCurrency, snapshotAtEffectiveDate } from "./fx";
-import { assertExponent, bigintToSafeNumber } from "./money/errors";
+import { assertExponent, bigintToSafeNumber, MAX_SAFE_BIGINT, MoneyError } from "./money/errors";
 
 export const TRANSFER_WINDOWS = {
   same_institution: 1,
@@ -155,14 +162,19 @@ function baseMagnitude(
   fx: TransferFx,
   effectiveDate: string,
 ): number | null {
-  if (row.amountMinor === null) return null;
-  return snapshotAtEffectiveDate({
-    amountMinor: Math.abs(row.amountMinor),
-    currency: { code: row.currency, exponent: row.exponent },
-    effectiveDate,
-    base: fx.base,
-    rate: fx.rates.get(row.currency) ?? null,
-  }).baseAmountMinor;
+  if (row.amountMinor === null || !Number.isSafeInteger(row.amountMinor)) return null;
+  try {
+    return snapshotAtEffectiveDate({
+      amountMinor: Math.abs(row.amountMinor),
+      currency: { code: row.currency, exponent: row.exponent },
+      effectiveDate,
+      base: fx.base,
+      rate: fx.rates.get(row.currency) ?? null,
+    }).baseAmountMinor;
+  } catch (error) {
+    if (error instanceof MoneyError && error.code === "out_of_range") return null;
+    throw error;
+  }
 }
 
 function convertedLegs(outflow: TransferLeg, inflow: TransferLeg, fx: TransferFx) {
@@ -196,6 +208,7 @@ function spread(
     if (amount === null) return null;
     residual -= BigInt(amount);
   }
+  if (residual < -MAX_SAFE_BIGINT || residual > MAX_SAFE_BIGINT) return null;
   return bigintToSafeNumber(residual);
 }
 
@@ -216,6 +229,7 @@ function directedLegs({ a, b }: TransferPair) {
 export function deriveFxSpreadMinor(pair: TransferPair): number | null {
   const { a, b, fx, fees = [] } = pair;
   const directed = directedLegs(pair);
+  if (!isVisibleRow(a) || !isVisibleRow(b)) return null;
   if (!directed || !fx || a.currency === b.currency || !validFees(pair)) return null;
   const { outflow, inflow } = directed;
   const legs = convertedLegs(outflow, inflow, fx);

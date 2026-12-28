@@ -15,16 +15,18 @@ export interface CandidateRow {
   readonly supersededById?: string | null;
 }
 
-export function isCandidate(row: CandidateRow): boolean {
+export function isVisibleRow(row: CandidateRow): boolean {
   return (
-    !row.synthetic &&
     !row.held &&
     row.removedAt == null &&
     row.mergedIntoId == null &&
     row.supersededById == null &&
-    (row.status === "posted" || row.status === "pending") &&
-    Number.isSafeInteger(row.amountMinor)
+    (row.status === "posted" || row.status === "pending")
   );
+}
+
+export function isCandidate(row: CandidateRow): boolean {
+  return !row.synthetic && isVisibleRow(row) && Number.isSafeInteger(row.amountMinor);
 }
 
 export function dayGap(a: CandidateRow, b: CandidateRow): number {

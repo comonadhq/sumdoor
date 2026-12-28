@@ -344,6 +344,51 @@ describe("[control:P8-SPREAD] I2_transfer_legs_and_derived_spread", () => {
     });
   });
 
+  test.each([
+    { removedAt: "today" },
+    { mergedIntoId: "canonical" },
+    { supersededById: "replacement" },
+    { status: "needs_review" },
+    { status: "excluded" },
+    { held: true },
+    { amountMinor: -10000.5 },
+    { amountMinor: -Infinity },
+  ] as const)("spread ignores hidden or invalid legs %o", (change) => {
+    expect(deriveFxSpreadMinor({ ...conversion, a: { ...conversion.a, ...change } })).toBeNull();
+    const incoming =
+      change.amountMinor === undefined ? change : { amountMinor: -change.amountMinor };
+    expect(deriveFxSpreadMinor({ ...conversion, b: { ...conversion.b, ...incoming } })).toBeNull();
+  });
+
+  test("a confirmed synthetic mirror still has a spread", () => {
+    const a = { ...conversion.a, transferId: "link" };
+    const b = { ...conversion.b, transferId: "link", synthetic: true };
+    expect(deriveFxSpreadMinor({ ...conversion, a, b })).toBe(124);
+  });
+
+  test("an overflow in one conversion leaves the rest of the batch intact", () => {
+    const overflow = {
+      a: { ...debit, id: "c", currency: "USD", amountMinor: -Number.MAX_SAFE_INTEGER },
+      b: { ...credit, id: "d" },
+      fx: { base, rates: new Map([["USD", { rate: "1.1", rateDate }]]) },
+    };
+    expect(scoreTransferCandidates([overflow, conversion])).toMatchObject([
+      { status: "auto", fxSpreadMinor: 124 },
+      { status: "refused", aId: "c", bId: "d" },
+    ]);
+    expect(deriveFxSpreadMinor(overflow)).toBeNull();
+  });
+
+  test("fees cannot push the spread outside the safe integer range", () => {
+    const fees = [
+      { ...fee, amountMinor: -Number.MAX_SAFE_INTEGER },
+      { ...fee, id: "second", amountMinor: -250 },
+    ];
+    const pair = { ...conversion, fees };
+    expect(deriveFxSpreadMinor(pair)).toBeNull();
+    expect(verdict(pair)).toMatchObject({ status: "auto", fxSpreadMinor: null });
+  });
+
   test("the larger of 3% and the base floor applies without rounding the ratio", () => {
     for (const [out, within, beyond] of [
       [10000, 9700, 9699],
