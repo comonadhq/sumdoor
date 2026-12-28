@@ -135,6 +135,13 @@
     "scope": "transactions.write"
   },
   {
+    "operationId": "imports.list",
+    "command": "import list",
+    "method": "GET",
+    "path": "/imports",
+    "scope": "transactions.read"
+  },
+  {
     "operationId": "imports.preview",
     "command": "import preview",
     "method": "GET",
@@ -147,6 +154,14 @@
     "method": "POST",
     "path": "/imports/mapping",
     "scope": "transactions.read"
+  },
+  {
+    "operationId": "imports.undo",
+    "command": "import undo",
+    "method": "POST",
+    "path": "/imports/{id}/undo",
+    "scope": "transactions.write",
+    "confirm": true
   },
   {
     "operationId": "job.status",

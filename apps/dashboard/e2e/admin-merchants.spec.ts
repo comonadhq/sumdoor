@@ -86,14 +86,28 @@ test("@lane:c [control:B18-ADMIN] deny AAL1 and missing authority, then review b
           ["submissions", "Submissions"],
           ["audit", "Audit log"],
         ] as const) {
-          await page.goto(`/admin/${route}`);
+          await page.goto(route === "merchants" ? "/admin/merchants?q=Fern" : `/admin/${route}`);
           await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+          if (route === "merchants") {
+            await row.getByRole("button", { name: "Review details" }).click();
+            const domain = row.getByLabel("Public domain");
+            await expect(domain).toBeEditable();
+            await expect(domain).toHaveValue("fern-field.ie");
+          }
           if (route === "submissions") {
+            await expect(
+              page
+                .getByRole("article")
+                .filter({ hasText: "Fern & Field Coffee" })
+                .getByLabel("Public domain"),
+            ).toHaveValue("");
             await expect(page.getByText("Untrusted submission").first()).toBeVisible();
             await expect(page.getByText("fewer than 3").first()).toBeVisible();
           }
-          if (route === "audit")
+          if (route === "audit") {
             await expect(page.getByText(merchantId, { exact: true })).toBeVisible();
+            await expect(page.locator("time").first()).toContainText("UTC");
+          }
           await expect
             .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
             .toBe(theme === "dark");

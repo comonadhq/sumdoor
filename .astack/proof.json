@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S6 Governance decisions remain audited and private (#435)",
-  "base": "13993ad6353a33b99a653b413a56c5c60d353f83",
+  "base": "f05d0ace8d1d16cf333de45a5e9c5d56f0d47f32",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -224,6 +224,11 @@
       "modelRefs": ["Private", "Decided"]
     },
     {
+      "path": "apps/dashboard/src/app/[locale]/(admin)/admin/decisions.test.tsx",
+      "obligation": "B18-DECISION",
+      "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
+    },
+    {
       "path": "apps/dashboard/src/app/[locale]/(admin)/admin/decisions.tsx",
       "obligation": "B18-DECISION",
       "modelRefs": ["Authorized", "Private", "Decided", "Delivery", "Followers"]
@@ -400,6 +405,11 @@
     },
     {
       "path": "packages/notifications/src/policy.test.ts",
+      "obligation": "B18-DELIVERY",
+      "modelRefs": ["Authorized", "Private", "Delivery"]
+    },
+    {
+      "path": "packages/notifications/src/registry.test.ts",
       "obligation": "B18-DELIVERY",
       "modelRefs": ["Authorized", "Private", "Delivery"]
     },

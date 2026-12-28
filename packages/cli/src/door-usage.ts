@@ -70,7 +70,8 @@ function importJson(field: string, description: string): DoorFlag {
 }
 const csvMapping = importJson("mapping", "JSON column mapping");
 const csvSignage = text("signage", "signage", "outflow_negative or outflow_positive");
-const csvBatch = [text("id", "id", "Import batch id"), csvMapping, csvSignage];
+const importId = text("id", "id", "Import batch id");
+const csvBatch = [importId, csvMapping, csvSignage];
 
 const CATEGORY_ID = text("id", "id", "Category id");
 const CATEGORY_NAME = text("name", "name", "Category name");
@@ -90,7 +91,7 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
-  ["import", "Map, upload, preview and confirm a CSV"],
+  ["import", "List and undo imports or load a CSV"],
   ["categories", "List the Category tree and change your own Categories"],
   ["tx", "Read, search and change your Transactions"],
   ["export", "Export Transactions to a zip"],
@@ -508,6 +509,8 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       }),
     },
   ],
+  ["imports.list", { description: "List Import batches", flags: [] }],
+  ["imports.undo", { description: "Undo a completed Import batch", flags: [importId] }],
   [
     "imports.proposeMapping",
     { description: "Check a CSV mapping and currencies", flags: [csvFile, csvMapping] },

@@ -56,7 +56,7 @@ async function screen(page: Page, state: string) {
       );
       const bytes = await page.screenshot({
         animations: "disabled",
-        fullPage: state !== "--state-confirm",
+        fullPage: state !== "--state-confirm" && state !== "--state-undo-dialog",
         path: join(
           import.meta.dirname,
           "screens",
@@ -102,7 +102,32 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       await signInWithLink(stack, page, persona + "@sumdoor.localhost");
       await page.goto("/import");
       await expect(button(page, "Choose file")).toBeVisible();
-      await screen(page, persona === "owner" ? "" : "--as-other");
+      await expect(page.getByRole("heading", { name: "Import history" })).toBeVisible();
+      if (persona === "other") {
+        await expect(page.getByText("You haven’t imported any files yet.")).toBeVisible();
+        await expect(page.getByText("Statement account")).toHaveCount(0);
+        await expect(button(page, "Undo")).toHaveCount(0);
+        await screen(page, "--as-other");
+        return;
+      }
+      const seeded = "00000000-0000-4000-8b11-000000000002";
+      await expect(page.getByText("Statement account")).toBeVisible();
+      await expect(page.getByText("Completed", { exact: true })).toBeVisible();
+      await expect(page.getByText("2 rows", { exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "View transactions" })).toHaveAttribute(
+        "href",
+        "/transactions?importBatch=" + seeded,
+      );
+      await screen(page, "");
+      await button(page, "Undo").press("Enter");
+      await expect(page.getByRole("dialog")).toContainText("untouched transactions");
+      await screen(page, "--state-undo-dialog");
+      await button(page, "Cancel").click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(button(page, "Undo")).toBeVisible();
+      expect(
+        sql("SELECT undone_at IS NULL FROM public.import_batches WHERE id='" + seeded + "'"),
+      ).toBe("t");
     });
   }
 
@@ -119,6 +144,70 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
           { headers: { apikey: stack.secretKey } },
         );
         expect(response.ok()).toBe(true);
+      }
+    });
+
+    test("history links to pending previews and keeps a noted transaction after undo", async ({
+      page,
+      mintedUser,
+    }) => {
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto("/import");
+      await pick(page, "statement");
+      await button(page, "Choose accounts").click();
+      await account(page, "Travel log", /\(EUR\)$/);
+      await button(page, "Preview transactions").click();
+      await expect(previewTable(page)).toBeVisible();
+      const id = batchId(page);
+      await button(page, "Start again").click();
+      const preview = page.getByRole("link", { name: "Continue preview" });
+      await expect(preview).toHaveAttribute("href", "/import?step=preview&batch=" + id);
+      await expect(page.getByText("Pending", { exact: true })).toBeVisible();
+      await expect(button(page, "Undo")).toHaveCount(0);
+      for (const [status, word] of [
+        ["running", "Running"],
+        ["failed", "Failed"],
+        ["pending", "Pending"],
+      ] as const) {
+        sql("UPDATE public.import_batches SET status='" + status + "' WHERE id='" + id + "'");
+        await expect(page.getByText(word, { exact: true })).toBeVisible();
+        await expect(button(page, "Undo")).toHaveCount(0);
+      }
+      await preview.click();
+      await expect(previewTable(page)).toContainText("Workshop refund");
+      await confirm(page);
+      const kept = z
+        .uuid()
+        .parse(
+          sql(
+            "UPDATE public.transactions SET notes='Keep receipt' WHERE import_batch_id='" +
+              id +
+              "' AND booked_date='2026-10-06' RETURNING id",
+          ),
+        );
+      await button(page, "Start again").click();
+      await expect(page.getByText("Travel log")).toBeVisible();
+      await expect(page.getByText("3 rows", { exact: true })).toBeVisible();
+      await button(page, "Undo").click();
+      await expect(page.getByRole("dialog")).toContainText("untouched transactions");
+      await button(page, "Undo import").click();
+      await expect(page.getByText("Undone", { exact: true })).toBeVisible();
+      await expect(button(page, "Undo")).toHaveCount(0);
+      await expect(page.getByText("Note", { exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Transaction 1" })).toHaveAttribute(
+        "href",
+        "/transactions?sheet=transaction&id=" + kept,
+      );
+      await expect(page.getByRole("link", { name: "View transactions" })).toHaveAttribute(
+        "href",
+        "/transactions?importBatch=" + id,
+      );
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((value) => {
+          document.documentElement.classList.remove("light", "dark");
+          document.documentElement.classList.add(value);
+        }, theme);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       }
     });
 

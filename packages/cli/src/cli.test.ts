@@ -280,6 +280,36 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect(confirmAttempt).toBe(2);
   });
 
+  test("import undo sends the batch ID in the path with an empty object", async () => {
+    const configPath = join(makeTempDir("sumdoor-cli-undo-"), "config.json");
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: { apiUrl: "https://api.sumdoor.test", authKind: "api_key", apiKey: "the-key" },
+      },
+    });
+    const sent: unknown[] = [];
+    const exitCode = await runCli(
+      ["node", "sumdoor", "import", "undo", "--id", "a/b", "--dry-run"],
+      {
+        env: { SUMDOOR_CONFIG_PATH: configPath },
+        stdout: () => {},
+        stderr: () => {},
+        fetch: async (url, init) => {
+          sent.push({ url: String(url), method: init?.method, body: init?.body });
+          return new Response(JSON.stringify({ code: "CONFIRM_REQUIRED", reason: "Undo import" }), {
+            status: 412,
+            headers: { "sumdoor-confirm-token": "the-token" },
+          });
+        },
+      },
+    );
+    expect(exitCode).toBe(EXIT_CODES.OK);
+    expect(sent).toEqual([
+      { url: "https://api.sumdoor.test/v1/imports/a%2Fb/undo", method: "POST", body: "{}" },
+    ]);
+  });
+
   describe("--dry-run on a command that asks for a Confirm token", () => {
     const EFFECT = "Deletes the Category “Tea”.";
     const answerWith =
