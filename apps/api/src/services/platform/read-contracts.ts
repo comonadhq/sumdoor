@@ -162,20 +162,18 @@ export async function approvedCandidates(
 
 export async function approvedSearch(db: Db, query: string, privateIds: string[], limit: number) {
   const term = sql`nullif(btrim(lower(util.immutable_unaccent(${query}))), '')`;
-  const hits = await db
-    .select({ id: merchants.id })
-    .from(merchants)
-    .where(
-      and(
-        eq(merchants.status, "approved"),
-        isNull(merchants.mergedInto),
-        or(
+  const matches =
+    query.trim() === ""
+      ? undefined
+      : or(
           sql`strpos(lower(util.immutable_unaccent(${merchants.canonicalName})), ${term}) > 0`,
           sql`strpos(lower(util.immutable_unaccent(${merchants.domain})), ${term}) > 0`,
           inArray(merchants.id, privateIds),
-        ),
-      ),
-    )
+        );
+  const hits = await db
+    .select({ id: merchants.id })
+    .from(merchants)
+    .where(and(eq(merchants.status, "approved"), isNull(merchants.mergedInto), matches))
     .orderBy(asc(merchants.canonicalName), asc(merchants.id))
     .limit(limit);
   return hits.map((hit) => hit.id);

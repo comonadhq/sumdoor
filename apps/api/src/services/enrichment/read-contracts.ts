@@ -339,17 +339,20 @@ export async function searchMerchants(
   { query: rawQuery, limit }: { query: string; limit: number },
 ) {
   const query = rawQuery.trim();
-  if (!query || !Number.isSafeInteger(limit) || limit <= 0) return [];
+  if (!Number.isSafeInteger(limit) || limit <= 0) return [];
   const term = sql`nullif(btrim(lower(util.immutable_unaccent(${query}))), '')`;
-  const overrides = await db
-    .select({ id: spaceMerchantOverrides.merchantId })
-    .from(spaceMerchantOverrides)
-    .where(
-      and(
-        eq(spaceMerchantOverrides.spaceId, spaceId),
-        sql`strpos(lower(util.immutable_unaccent(${spaceMerchantOverrides.displayName})), ${term}) > 0`,
-      ),
-    );
+  const overrides =
+    query === ""
+      ? []
+      : await db
+          .select({ id: spaceMerchantOverrides.merchantId })
+          .from(spaceMerchantOverrides)
+          .where(
+            and(
+              eq(spaceMerchantOverrides.spaceId, spaceId),
+              sql`strpos(lower(util.immutable_unaccent(${spaceMerchantOverrides.displayName})), ${term}) > 0`,
+            ),
+          );
   const ids = await approvedSearch(
     db,
     query,

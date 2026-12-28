@@ -15,11 +15,12 @@ import {
   loginAs,
   openDatabase,
   SEED_PAT_READ,
+  userPrincipal,
 } from "../../../__tests__/harness";
-import { asService } from "../../../api/roles";
+import { asService, rlsContextStatement } from "../../../api/roles";
 import { MERCHANT } from "../../enrichment/read-contracts";
 import { ACCOUNTS_READ } from "../accounts";
-import { SEARCH_READ } from "../search";
+import { globalSearch, SEARCH_READ } from "../search";
 import { TRANSACTIONS_READ } from "../transactions";
 
 const database = openDatabase();
@@ -124,6 +125,19 @@ test("global search treats NUL bytes as word separators", async () => {
   const wallet = await search("Travel\0Wallet");
   if (wallet.state !== "ready") throw new Error("expected Wallet hits");
   expect(wallet.data.accounts).toHaveLength(3);
+});
+
+test("[control:B18-RESOURCE] blank global search never browses the Merchant directory", async () => {
+  const principal = userPrincipal(owner.user.id, owner.spaceId);
+  await database.transaction(async (db) => {
+    await db.execute(rlsContextStatement(principal));
+    for (const query of ["", "   "]) {
+      expect(await globalSearch(db, principal, { query, limit: 5 })).toEqual({
+        ok: true,
+        read: { state: "empty" },
+      });
+    }
+  });
 });
 
 test("global search returns no hits for a standalone combining accent", async () => {

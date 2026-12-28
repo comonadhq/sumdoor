@@ -71,7 +71,7 @@ test("[control:B18-SEARCH] approved names and private names match without accent
       await db
         .insert(merchants)
         .values({ id, slug: id, canonicalName: "Café Lumière", status: "approved" });
-      const find = (query: string) => searchMerchants(db, owner, { query, limit: 5 });
+      const find = (query: string) => searchMerchants(db, owner, { query, limit: 50 });
       expect(await find("cafe")).toContainEqual(
         expect.objectContaining({ id, canonicalName: "Café Lumière" }),
       );
@@ -85,15 +85,36 @@ test("[control:B18-SEARCH] approved names and private names match without accent
   }
 });
 
+test("[control:B18-RESOURCE] browsing applies only the caller's private name with RLS off", async () => {
+  await asService(api, "read only", async (db) => {
+    for (const [spaceId, privateName] of [
+      [owner, "Morning cafe"],
+      [other, "Corner cafe"],
+    ] as const) {
+      const hits = await searchMerchants(db, spaceId, { query: "", limit: 50 });
+      expect(hits.find(({ id }) => id === cafe)).toMatchObject({
+        canonicalName: "Blue Tit",
+        displayName: privateName,
+        privateName,
+        logo: { name: privateName },
+      });
+    }
+  });
+});
+
 test.each([
   [" Blue Tit ", 1, [cafe]],
-  ["   ", 1, []],
-  ["\u0301", 1, []],
-  ["", 1, []],
+  ["   ", 1, [cafe]],
+  ["\u0301", 50, []],
+  ["%", 50, []],
+  ["_", 50, []],
+  ["\\", 50, []],
+  ["", 0, []],
+  ["", 1.5, []],
   ["Blue Tit", 0, []],
   ["Blue Tit", -1, []],
 ] as const)(
-  "[control:B18-SEARCH] direct query '%s' with limit %i",
+  "[control:B18-SEARCH] direct query '%s' with limit %d",
   async (query, limit, expected) => {
     await asService(api, "read only", async (db) => {
       const hits = await searchMerchants(db, owner, { query, limit });
