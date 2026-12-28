@@ -697,6 +697,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares all result fields. The function defines no custom composition, functor or monad.
 > The typed witness in `packages/merchants/src/__tests__/resolve.test.ts` reverses the candidate order.
 
+> **B18/S3 Enrichment (#432), 2026-12-28**
+> In `packages/db/src/queries/transactions.ts`, `planTransactionUpdateColumns` maps locks, patch fields and actor to a write plan.
+> Equality compares each list in order. The function defines no custom composition, functor or monad.
+> The typed witness in `packages/db/src/queries/transactions-merchants.test.ts` locks each part of both evidence groups.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1169,6 +1174,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Filter` represents `eligibleAlias` and the import rule in `checkPurePackageHasNoIo`. `Select` represents `resolveMerchant`.
 > `formal/b18-s2-merchants-resolution/MerchantResolution.tla` and `formal/b18-s2-merchants-resolution/MerchantResolution.cfg` cover `Pure`, `ApprovedOnly`, `SpaceOnly`, `Ordered`, `OwnFirst` and `Unresolved`.
 > `formal/b18-s2-merchants-resolution/spec-drift.json` links the tests. The mutation admits a foreign Space and violates `SpaceOnly`.
+
+> **B18/S3 Enrichment (#432), 2026-12-28**
+> `Match` represents `modelNames`. `Commit` represents `planTransactionUpdateColumns`, `applyMerchantProposals` and `commitPage`.
+> `formal/b18-s3-enrichment-job/Enrichment.tla` and `formal/b18-s3-enrichment-job/Enrichment.cfg` check `MatchedById`, `Protected`, `Scoped`, `Complete` and `SingleAudit`.
+> `formal/b18-s3-enrichment-job/spec-drift.json` links the tests. The mutation accepts a repeated answer and violates `MatchedById`.
 
 #### Verification
 

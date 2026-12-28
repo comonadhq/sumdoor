@@ -176,10 +176,10 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `SUMDOOR_API_URL` | Yes | No | No | `fly.toml [env]`, `https://api.sumdoor.com` | OAuth issuer and URLs, `.well-known/*`, MCP 401 `resource_metadata`, OpenAPI server URL | B05 |
 | `SUMDOOR_APP_URL` | Yes | No | No | `fly.toml [env]`, `https://app.sumdoor.com` | first CORS origin, OAuth consent redirect, email links | B04 |
 | `SUMDOOR_CORS_ORIGINS` | No | No | No | unset in production; a lane's `.env` carries its own dashboard origin | extra browser origins, comma-separated | B04 |
-| `SUMDOOR_SYNC_ENABLED`, `SUMDOOR_ENRICHMENT_ENABLED` | No (unset = on) | No | No | `fly secrets set` to `false` to stop | kill switches (module-map §7): manual refresh, webhook-triggered syncs and inline enrichment refuse with `not_enabled` | B17 · B18 |
-| `SUMDOOR_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`) | No | No | `fly.toml [env]` | enrichment, CSV mapping, extraction (`model-ids.test.ts` rejects date-suffixed and retired literals) | B11 |
+| `SUMDOOR_SYNC_ENABLED`, `SUMDOOR_ENRICHMENT_ENABLED` | No (unset = on) | No | No | `fly secrets set` to `false` to stop | With the matching switch off, manual refresh, webhook syncs and inline enrichment refuse with `not_enabled` (module-map §7). | B17 · B18/S3 |
+| `SUMDOOR_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`) | No | No | `fly.toml [env]` | Inline enrichment, CSV mapping and extraction use the fast model. | B11 · B18/S3 |
 | `SUMDOOR_MODEL_SMART` | Yes from B24 (`anthropic/claude-sonnet-5.5`) | No | No | `fly.toml [env]` | Assistant (`model-ids.test.ts` rejects date-suffixed and retired literals) | B24 |
-| `AI_GATEWAY_API_KEY` | Yes from B11 | Yes | No | Fly secret, Vercel AI Gateway | the only LLM credential (D36) | B11 |
+| `AI_GATEWAY_API_KEY` | Yes from B11 | Yes | No | Fly secret, Vercel AI Gateway | The Gateway key lets inline enrichment call the fast model with zero data retention (D36). | B11 · B18/S3 |
 | `RESEND_API_KEY` | Yes; checked at send time; unset locally, notification email goes to Mailpit through `SMTP_URL` (§5.5) | Yes | No | Fly secret only, never Trigger: a `sending_access` key restricted to `mail.sumdoor.com` | notification email (DZ-76); the Inbox read (`emails.receiving.get` + `attachments.list`) moves to its own key, named by B19 | B04 · B16 |
 | `RESEND_WEBHOOK_SECRET` | Yes from B19 | Yes | No | Fly secret, Resend → Webhooks (Svix signing secret) | verifies `email.received` over raw bytes | B19 |
 | `RESEND_EVENTS_WEBHOOK_SECRET` | Yes from B29 | Yes | No | Fly secret, Resend → Webhooks (Svix signing secret of the delivery-events webhook) | verifies `/webhook/resend-events` over raw bytes | B29 |
@@ -234,9 +234,9 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `API_INTERNAL_URL` | Yes (`https://api.sumdoor.com`) | No | No | Trigger env | `internalProcedure` calls for credential decryption and Storage | B04 |
 | `INTERNAL_API_KEY` | Yes | Yes | No | Trigger env, same value as Fly | `x-internal-key` | B04 |
 | `SUMDOOR_CRONS_ENABLED` | Yes (`true` in `prod`, `false` in `staging`) | No | No | Trigger env | `gatedCron`: fan-out crons do nothing when false | B04 |
-| `SUMDOOR_SYNC_ENABLED`, `SUMDOOR_ENRICHMENT_ENABLED` | No (unset = on) | No | No | Trigger env | kill switches: `bank.*` and `ledger.enrich` runs exit early with a `skipped` `sync_runs` row | B17 · B18 |
-| `SUMDOOR_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`, as on Fly) | No | No | Trigger env | enrichment and extraction inside tasks | B11 |
-| `AI_GATEWAY_API_KEY` | Yes from B11 | Yes | No | Trigger env | same | B11 |
+| `SUMDOOR_SYNC_ENABLED`, `SUMDOOR_ENRICHMENT_ENABLED` | No (unset = on) | No | No | Trigger env | With enrichment off, `ledger.enrich` exits before any read or model call. Manual and CSV work has no Sync run. The sync producer records a skip for `bank.*`. | B17 · B18/S3 |
+| `SUMDOOR_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`, as on Fly) | No | No | Trigger env | Enrichment and extraction tasks use the fast model. | B11 · B18/S3 |
+| `AI_GATEWAY_API_KEY` | Yes from B11 | Yes | No | Trigger env | The Gateway key lets enrichment send only filtered fragments and local row IDs with zero data retention. | B11 · B18/S3 |
 | `SENTRY_DSN` | No | No | No | Trigger env | task errors | B04 |
 | `NODE_ENV` | set by Trigger (`production` in deployed runs) | No | No | — | the Sentry gate | B04 |
 | `TRIGGER_PROJECT_REF` | Yes, build-time | No | No | CI variable → `trigger.config.ts`; a lane's `.env` carries an empty value, never another worktree's ref | which project `deploy-trigger` and `trigger dev` target | B04 |
