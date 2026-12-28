@@ -658,13 +658,18 @@ describe("defaults, identity, generated columns and keys, from the catalog", () 
 });
 
 describe("the array note", () => {
-  test("a file with an array column says what its element type does not promise; one without does not", () => {
+  test("[control:B18-ARRAYS] a file with an array column says what its element type does not promise; one without does not", () => {
     const withArray =
       renderDerived([ledger], catalog, { fileFor: probeFile }).get("probe.ts") ?? "";
-    expect(withArray.split("\n").slice(3, 3 + ARRAY_NOTE.length)).toEqual(ARRAY_NOTE);
+    expect(withArray.split("\n").slice(0, 3)).toEqual([
+      "// Derived by `bun run schema:derive` (ADR 0003 D5): change the SQL, never this file.",
+      "// Source: a test model",
+      "",
+    ]);
+    expect(withArray).toContain(`${ARRAY_NOTE.join("\n")}\nexport const ${ledger.exportName} =`);
     // What a NULL element and a nested array arrive as, by element type and on the read path they
     // were measured on (round-trip.test.ts pins each, for the 14 element types an array derives with).
-    expect(ARRAY_NOTE.join(" ").replaceAll(" // ", " ")).toContain(
+    expect(ARRAY_NOTE.join(" ").replaceAll("  * ", " ")).toContain(
       'Read by a core select, a NULL element arrives as the string "NULL" among strings, as NaN among numbers and as false among booleans; a nested array arrives nested, except that the read of a nested `date[]`, `timestamp[]` or `timestamptz[]` throws and a nested `numeric[]` comes back with each inner array as one comma-joined string (round-trip.test.ts).',
     );
     const without =
@@ -679,18 +684,19 @@ describe("the array note", () => {
       "// Source: a test model",
       "",
     ]);
-    expect(withArray.split("\n")[3 + ARRAY_NOTE.length]).toBe("// Source: a test model");
   });
 
   test("the committed files with an array column carry it", () => {
     const schemaDir = join(DB_PACKAGE, "src/schema");
     for (const [file, arrays] of [
       ["spaces.ts", true],
+      ["merchants.ts", true],
       ["private.ts", true],
       ["users.ts", false],
       ["currencies.ts", false],
     ] as const) {
       const text = readFileSync(join(schemaDir, file), "utf8");
+      expect(text.split("\n")[2]).toBe("");
       expect([file, text.includes(ARRAY_NOTE.join("\n"))]).toEqual([file, arrays]);
       expect([file, /\.array\(\)/.test(text)]).toEqual([file, arrays]);
     }

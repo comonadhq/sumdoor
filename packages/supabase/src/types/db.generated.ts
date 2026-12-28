@@ -764,6 +764,257 @@ export type Database = {
           },
         ]
       }
+      merchant_aliases: {
+        Row: {
+          country: string | null
+          id: string
+          kind: string
+          merchant_id: string
+          pattern: string
+          provider: string | null
+          scope: string
+          space_id: string | null
+          status: string
+          weight: number
+        }
+        Insert: {
+          country?: string | null
+          id?: string
+          kind: string
+          merchant_id: string
+          pattern: string
+          provider?: string | null
+          scope: string
+          space_id?: string | null
+          status?: string
+          weight: number
+        }
+        Update: {
+          country?: string | null
+          id?: string
+          kind?: string
+          merchant_id?: string
+          pattern?: string
+          provider?: string | null
+          scope?: string
+          space_id?: string | null
+          status?: string
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merchant_aliases_country_fkey"
+            columns: ["country"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "merchant_aliases_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "merchant_aliases_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      merchant_submissions: {
+        Row: {
+          country: string | null
+          created_at: string
+          decided_at: string | null
+          decision_note: string | null
+          dedup_hits: Json | null
+          descriptor: string | null
+          domain: string | null
+          evidence: string | null
+          id: string
+          kind: string
+          merchant_id: string | null
+          proposed_name: string
+          space_id: string
+          status: string
+        }
+        Insert: {
+          country?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decision_note?: string | null
+          dedup_hits?: Json | null
+          descriptor?: string | null
+          domain?: string | null
+          evidence?: string | null
+          id?: string
+          kind: string
+          merchant_id?: string | null
+          proposed_name: string
+          space_id: string
+          status?: string
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decision_note?: string | null
+          dedup_hits?: Json | null
+          descriptor?: string | null
+          domain?: string | null
+          evidence?: string | null
+          id?: string
+          kind?: string
+          merchant_id?: string | null
+          proposed_name?: string
+          space_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merchant_submissions_country_fkey"
+            columns: ["country"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "merchant_submissions_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "merchant_submissions_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      merchants: {
+        Row: {
+          canonical_name: string
+          country_codes: string[]
+          created_at: string
+          default_category_id: string | null
+          domain: string | null
+          id: string
+          logo_etag: string | null
+          logo_path: string | null
+          logo_source: string | null
+          mcc: string[]
+          merged_into: string | null
+          nsi_id: string | null
+          slug: string
+          status: string
+          takedown: boolean
+          updated_at: string
+          wikidata_id: string | null
+        }
+        Insert: {
+          canonical_name: string
+          country_codes?: string[]
+          created_at?: string
+          default_category_id?: string | null
+          domain?: string | null
+          id?: string
+          logo_etag?: string | null
+          logo_path?: string | null
+          logo_source?: string | null
+          mcc?: string[]
+          merged_into?: string | null
+          nsi_id?: string | null
+          slug: string
+          status: string
+          takedown?: boolean
+          updated_at?: string
+          wikidata_id?: string | null
+        }
+        Update: {
+          canonical_name?: string
+          country_codes?: string[]
+          created_at?: string
+          default_category_id?: string | null
+          domain?: string | null
+          id?: string
+          logo_etag?: string | null
+          logo_path?: string | null
+          logo_source?: string | null
+          mcc?: string[]
+          merged_into?: string | null
+          nsi_id?: string | null
+          slug?: string
+          status?: string
+          takedown?: boolean
+          updated_at?: string
+          wikidata_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merchants_default_category_id_fkey"
+            columns: ["default_category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "merchants_merged_into_fkey"
+            columns: ["merged_into"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      space_merchant_overrides: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          logo_path: string | null
+          merchant_id: string
+          space_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          logo_path?: string | null
+          merchant_id: string
+          space_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          logo_path?: string | null
+          merchant_id?: string
+          space_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_merchant_overrides_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "space_merchant_overrides_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spaces: {
         Row: {
           base_currency: string | null
@@ -1048,6 +1299,9 @@ export type Database = {
           lon: number | null
           manual: boolean
           mcc: string | null
+          merchant_confidence: number | null
+          merchant_id: string | null
+          merchant_source: string | null
           merged_into_id: string | null
           method: string | null
           notes: string | null
@@ -1098,6 +1352,9 @@ export type Database = {
           lon?: number | null
           manual?: boolean
           mcc?: string | null
+          merchant_confidence?: number | null
+          merchant_id?: string | null
+          merchant_source?: string | null
           merged_into_id?: string | null
           method?: string | null
           notes?: string | null
@@ -1148,6 +1405,9 @@ export type Database = {
           lon?: number | null
           manual?: boolean
           mcc?: string | null
+          merchant_confidence?: number | null
+          merchant_id?: string | null
+          merchant_source?: string | null
           merged_into_id?: string | null
           method?: string | null
           notes?: string | null
@@ -1212,6 +1472,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "import_batches"
             referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "transactions_merged_into_fkey"

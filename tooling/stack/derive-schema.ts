@@ -607,26 +607,20 @@ function renderTable(t: TableModel, catalog: Map<string, ColumnCatalog>, problem
 
 /** What a derived file says of its array columns: the element type is not all that SQL admits. */
 export const ARRAY_NOTE = [
-  "// Arrays: the element types below are not all SQL admits. `<type>[]` fixes neither dimensions nor",
-  "// NOT NULL elements, so wherever no CHECK in the source refuses it a row can hold a NULL element or",
-  '// a nested array. Read by a core select, a NULL element arrives as the string "NULL" among strings,',
-  "// as NaN among numbers and as false among booleans; a nested array arrives nested, except that the",
-  "// read of a nested `date[]`, `timestamp[]` or `timestamptz[]` throws and a nested `numeric[]` comes",
-  "// back with each inner array as one comma-joined string (round-trip.test.ts).",
+  "/**",
+  " * Arrays: the element types below are not all SQL admits. `<type>[]` fixes neither dimensions nor",
+  " * NOT NULL elements, so wherever no CHECK in the source refuses it a row can hold a NULL element or",
+  ' * a nested array. Read by a core select, a NULL element arrives as the string "NULL" among strings,',
+  " * as NaN among numbers and as false among booleans; a nested array arrives nested, except that the",
+  " * read of a nested `date[]`, `timestamp[]` or `timestamptz[]` throws and a nested `numeric[]` comes",
+  " * back with each inner array as one comma-joined string (round-trip.test.ts).",
+  " */",
 ];
 
-const DERIVED_NOTE = [
-  "// Derived by `bun run schema:derive` (tooling/stack/derive-schema.ts) — never edit by hand: change",
-  "// the SQL and re-derive (ADR 0003 D5); `bun run schema:drift` fails while the two disagree. Types and",
-  "// queries only: policies, constraints, indexes and foreign keys live in SQL.",
-];
-
-const HEADER = (sources: string[], arrays: boolean) =>
+const HEADER = (sources: string[]) =>
   [
-    ...(arrays
-      ? [...DERIVED_NOTE, ...ARRAY_NOTE]
-      : ["// Derived by `bun run schema:derive` (ADR 0003 D5): change the SQL, never this file."]),
-    ...sources.map((source) => `// Source: ${source}`),
+    "// Derived by `bun run schema:derive` (ADR 0003 D5): change the SQL, never this file.",
+    `// Source: ${sources.join(", ")}`,
   ].join("\n");
 
 /** Formats `text` with `bun fmt` as the file at `virtualPath` would be. */
@@ -691,7 +685,7 @@ export function renderDerived(
     if (schemas.size > 0) pgCore.add("pgSchema");
     const sorted = (s: Set<string>) => [...s].sort().join(", ");
     const arrays = group.tables.some((t) => t.columns.some((c) => c.sqlType.endsWith("[]")));
-    const lines = [HEADER([...group.sources].sort(), arrays), ""];
+    const lines = [HEADER([...group.sources].sort()), ""];
     if (usesSql) lines.push(`import { sql } from ${q(imports.orm)};`);
     lines.push(`import { ${sorted(pgCore)} } from ${q(imports.pgCore)};`);
     if (types.size > 0) lines.push(`import { ${sorted(types)} } from ${q(imports.types)};`);
@@ -700,6 +694,7 @@ export function renderDerived(
     for (const schema of [...schemas].sort()) {
       lines.push(`export const ${schemaConst(schema)} = pgSchema(${q(schema)});`, "");
     }
+    if (arrays) lines.push(...ARRAY_NOTE);
     lines.push(bodies.join("\n\n"), "");
     const name = `${file}.ts`;
     files.set(name, biomeFormat(lines.join("\n"), `packages/db/src/schema/${name}`));
