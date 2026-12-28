@@ -2555,6 +2555,19 @@ export const q = (db: Db) => db.insert(map).values([]);`,
     );
   });
 
+  test("[control:B18-PURE] pure-packages-have-no-io covers packages/merchants", () => {
+    expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/merchants/src"))).toEqual([]);
+    const planted = plantFiles("sumdoor-merchants-client-", {
+      "resolve.ts": 'import { db } from "@sumdoor/db/client";',
+    });
+    expect(checkPurePackageHasNoIo(planted)).toEqual([
+      'resolve.ts: forbidden @sumdoor/db import "@sumdoor/db/client" in pure package',
+    ]);
+    expect(readFileSync(CONTEXT_MAP, "utf8")).toMatch(
+      /\| `pure-packages-have-no-io` \|[^\n]*active for [^;\n]*`packages\/merchants` · B18/,
+    );
+  });
+
   test("[control:B07-S4-BOUNDARY-PURE] pure-packages-have-no-io is green on packages/ledger and reds on planted breaches", () => {
     expect(checkPurePackageHasNoIo(LEDGER_SRC_DIR)).toEqual([]);
 

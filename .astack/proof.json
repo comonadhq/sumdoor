@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B11/S2 model mapping fallback (#335)",
-  "base": "d92c8d113c94a64be7206ce622e04da7da7776ed",
+  "base": "ea2d06fd143840f1996a7ce3e14b9281959c7b64",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -104,6 +104,11 @@
       "modelRefs": ["BuildAllowed"]
     },
     {
+      "path": "packages/db/src/queries/import-batches.ts",
+      "obligation": "B11-WRITE",
+      "modelRefs": ["WriteScope"]
+    },
+    {
       "path": "packages/db/src/queries/imports.test.ts",
       "obligation": "B11-WRITE",
       "modelRefs": ["WriteScope"]
@@ -175,6 +180,11 @@
     },
     {
       "path": "packages/import/src/mapping.ts",
+      "obligation": "B11-SOURCE",
+      "modelRefs": ["SourceChoice"]
+    },
+    {
+      "path": "packages/import/src/parser.ts",
       "obligation": "B11-SOURCE",
       "modelRefs": ["SourceChoice"]
     },
@@ -363,7 +373,7 @@
     "omitted": [
       "Inputs summarise the header comparison, the schema checks, provider availability and build checks. Tests exercise each concrete rule.",
       "The model bounds the sample count. Tests inspect email replacement, digit masks, cell length and the retention option.",
-      "Batch eligibility represents the Space, status, source and file checks. Database tests exercise role changes and read back both fields."
+      "Batch eligibility represents the Space, status, source, file and undo checks. Database tests exercise role changes, reject invalid input before SQL and read back both fields."
     ]
   },
   "model": {
