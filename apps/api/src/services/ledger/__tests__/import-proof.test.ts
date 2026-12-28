@@ -16,7 +16,7 @@ import {
 import { openDatabase, withPinnedDay } from "../../../__tests__/harness";
 import { INLINE_BODIES } from "../../jobs/inline-bodies";
 import { CREATED, fileHash, IMPORT_ROW, IMPORT_UNDONE, PROPOSAL } from "../import-contract";
-import { removeImports } from "../import-storage";
+import { downloadImport, removeImports } from "../import-storage";
 import { openRecomputeStores } from "./recompute-commits";
 import { mintAccount } from "./snapshot-fixture";
 
@@ -149,6 +149,14 @@ test("the same file is refused until imports.undo releases its hash for this Acc
     { id: before[0]?.id, batch: first, removed: true },
     { id: expect.any(String), batch: second, removed: false },
   ]);
+});
+
+test("imports.create stores the CSV in vault at import_batches.file_path", async () => {
+  const accountId = await mintAccount(stores.owner, owner.spaceId, "EUR");
+  const batch = await csvBatch(stores.owner, await createStatement(accountId));
+  if (!batch?.filePath) throw Error("Missing CSV path");
+  expect(await objects()).toEqual([batch.filePath]);
+  expect(await downloadImport(batch)).toEqual(csv);
 });
 
 const goldens = join(import.meta.dir, "../../../../../../packages/import/goldens");
