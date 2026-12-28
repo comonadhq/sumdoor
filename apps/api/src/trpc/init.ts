@@ -353,7 +353,15 @@ export function superAdminProcedure(capability: PlatformCapability) {
       }
       await openAuditCount(db);
       const result = await next({
-        ctx: { db, ...hooks, capability, door: path, ...NO_POOL },
+        ctx: {
+          db,
+          ...hooks,
+          capability,
+          door: path,
+          ...NO_POOL,
+          afterServiceCommit: (work: (db: Transaction) => Promise<void>) =>
+            hooks.onAfterCommit(() => asService(ctx.database, "read write", work)),
+        },
       });
       const mayHaveWritten = result.ok && accessMode === "read write";
       if (mayHaveWritten && (await hasUnauditedWrite(db))) {
