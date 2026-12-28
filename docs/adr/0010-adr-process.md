@@ -681,6 +681,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The function defines no custom composition, functor or monad.
 > `tooling/market-defaults.test.ts` supplies the typed witness.
 
+> **Note 2026-12-28, B11/S1, CSV presets (#334).**
+> `readCsv` maps bytes and presets to a selected header and records or a refusal.
+> Equality compares the returned data. This function defines no custom composition, functor or monad.
+> `packages/import/src/parser.test.ts` supplies the typed witness.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1137,6 +1142,12 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Check` represents `scanned`, `literalsIn` and `violations` in `tooling/market-defaults.test.ts`.
 > `formal/s0-b11-board-precheck/PackageGoldens.tla` and `formal/s0-b11-board-precheck/PackageGoldens.cfg` check `GoldensExempt`, `SourceGated` and `ScanPreserved`.
 > `formal/s0-b11-board-precheck/spec-drift.json` links the tests. The negative control skips `src` and violates `SourceGated`.
+
+> **Note 2026-12-28, B11/S1, CSV presets (#334).**
+> ADR 0010 D4 governs `formal/b11-s1-presets-parser/contract.md`.
+> `Check` represents `readCsv`, `parseImport`, `checkPurePackageHasNoIo`, `checkLoadedSeeds` and `verifyDeployPipeline`.
+> `formal/b11-s1-presets-parser/ImportChecks.tla` and `formal/b11-s1-presets-parser/ImportChecks.cfg` check `GateCoverage`, `UniqueMatch` and `RowPriority`.
+> `formal/b11-s1-presets-parser/spec-drift.json` links the tests. The negative control omits the purity check and violates `GateCoverage`.
 
 #### Verification
 

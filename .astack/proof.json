@@ -1,79 +1,319 @@
 {
   "version": 1,
-  "change": "S0 B11 purity rule and market defaults in package goldens (#334)",
-  "base": "d91b9d3be42974e384bb2321001bc2b821a9f17e",
+  "change": "B11/S1 CSV presets and parser (#334)",
+  "base": "81db0c26fff105ee525caeebce3defddae57b365",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B11-GOLDENS",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-presets.test.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B11-GOLDENS",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "B11-GOLDENS",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "path": "docs/product/blocks/B11.md",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
       "path": "docs/product/domain/context-map.md",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "docs/product/pending/alex-s0-b11-board-precheck.md",
-      "obligation": "B11-GOLDENS",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "path": "docs/product/pending/alex-b11-s1-presets-parser.md",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "formal/s0-b11-board-precheck/PackageGoldens.cfg",
-      "obligation": "B11-GOLDENS",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "path": "formal/b11-s1-presets-parser/ImportChecks.cfg",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "formal/s0-b11-board-precheck/PackageGoldens.tla",
-      "obligation": "B11-GOLDENS",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "path": "formal/b11-s1-presets-parser/ImportChecks.tla",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "formal/s0-b11-board-precheck/contract.md",
-      "obligation": "B11-GOLDENS",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "path": "formal/b11-s1-presets-parser/contract.md",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "formal/s0-b11-board-precheck/spec-drift.json",
-      "obligation": "B11-GOLDENS",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "path": "formal/b11-s1-presets-parser/spec-drift.json",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "tooling/market-defaults.test.ts",
-      "obligation": "B11-SOURCE",
-      "modelRefs": ["GoldensExempt", "SourceGated", "ScanPreserved"]
+      "path": "packages/db/src/queries/imports.test.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/db/src/queries/imports.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/db/src/schema/import_presets.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/import/goldens/amex-uk.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/amex-uk.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/barclays.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/barclays.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/chase.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/chase.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/monzo.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/monzo.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/n26.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/n26.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/revolut.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/revolut.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/starling.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/starling.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/wise.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/wise.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/withdrawn.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/withdrawn.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/package.json",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/import/src/amount.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/src/csv.test.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/import/src/csv.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/import/src/date.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/src/index.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/import/src/mapping.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/import/src/parser.test.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/src/parser.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/src/purity.test.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/import/src/values.test.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/tsconfig.json",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228112000_import_presets.sql",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261228112100_import_presets_data.sql",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/19_import_presets.sql",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/import_presets.test.sql",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/market-defaults.test.ts",
-      "symbol": "violations"
+      "path": "packages/import/src/csv.ts",
+      "symbol": "readCsv"
     },
-    "terms": ["Market", "Base currency", "Tax year"],
+    "terms": ["Import batch", "Transaction", "Account"],
     "invariants": [
       {
-        "name": "GoldensExempt",
-        "modelRef": "GoldensExempt"
+        "name": "GateCoverage",
+        "modelRef": "GateCoverage"
       },
       {
-        "name": "SourceGated",
-        "modelRef": "SourceGated"
+        "name": "UniqueMatch",
+        "modelRef": "UniqueMatch"
       },
       {
-        "name": "ScanPreserved",
-        "modelRef": "ScanPreserved"
+        "name": "RowPriority",
+        "modelRef": "RowPriority"
       }
     ],
     "adrs": [
@@ -83,8 +323,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-b11-board-precheck/spec-drift.json",
-      "criteria": ["B11-GOLDENS", "B11-SOURCE"]
+      "matrix": "formal/b11-s1-presets-parser/spec-drift.json",
+      "criteria": ["B11-GATES", "B11-HEADERS", "B11-ROWS"]
     }
   },
   "category": {
@@ -93,147 +333,158 @@
     },
     "objects": [
       {
-        "name": "Path",
+        "name": "File",
         "link": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "scanned"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "readCsv"
         }
       },
       {
-        "name": "ScanDecision",
+        "name": "Selection",
         "link": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "scanned"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "readCsv"
         }
       }
     ],
     "arrows": [
       {
-        "name": "scanned",
-        "from": "Path",
-        "to": "ScanDecision",
+        "name": "readCsv",
+        "from": "File",
+        "to": "Selection",
         "link": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "scanned"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "readCsv"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two decisions agree when their Boolean values match.",
+    "equality": "Two selections agree when their decoded records and header metadata or their refusal reasons agree.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The path predicate defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The path predicate defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The path predicate defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The path predicate defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The path predicate defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The path predicate defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The path predicate defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The path predicate defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/market-defaults.test.ts"
+    "typedWitness": "packages/import/src/parser.test.ts"
   },
   "abstraction": {
-    "hides": "The path predicate combines the exemptions into one scan decision.",
+    "hides": "The parser selects the header, applies the preset and classifies rows.",
     "callersKnow": [
-      "Package goldens can retain market literals.",
-      "Application code in the same package must still pass the market gate."
+      "Supply currency exponents and the UTC load date.",
+      "Settle ambiguous columns and signage before the load."
     ],
-    "deletionTest": "Without the predicate the file scan would need to repeat the path rules.",
+    "deletionTest": "Without this parser the preview and load must each implement the same rules.",
     "alternatives": [
       {
-        "name": "Exempt the import package",
-        "rejectedBecause": "The parser could then set a market default in code."
+        "name": "Match a subset of columns",
+        "rejectedBecause": "An extra column could change the export format."
       },
       {
-        "name": "Change the bank statement cells",
-        "rejectedBecause": "The test would lose the market data that the parser must preserve."
+        "name": "Write presets in the seed",
+        "rejectedBecause": "A deployment only replays migrations."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "scanned"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "readCsv"
         },
         "modelAction": "Check"
       },
       {
         "concrete": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "literalsIn"
+          "path": "packages/import/src/parser.ts",
+          "symbol": "parseImport"
         },
         "modelAction": "Check"
       },
       {
         "concrete": {
-          "path": "tooling/market-defaults.test.ts",
-          "symbol": "violations"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "checkPurePackageHasNoIo"
+        },
+        "modelAction": "Check"
+      },
+      {
+        "concrete": {
+          "path": "tooling/supabase-layout.test.ts",
+          "symbol": "checkLoadedSeeds"
+        },
+        "modelAction": "Check"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "verifyDeployPipeline"
         },
         "modelAction": "Check"
       }
     ],
     "omitted": [
-      "One package name and the path below its first folder do not affect the new glob. The tests exercise the actual paths.",
-      "The tests cover Git discovery, quote styles, date variants and the baseline."
+      "The model takes the gate results as inputs. Tests inspect actual files, dependency paths and SQL privileges.",
+      "Goldens and unit tests cover encodings, amounts, dates and balances."
     ]
   },
   "model": {
-    "module": "formal/s0-b11-board-precheck/PackageGoldens.tla",
-    "config": "formal/s0-b11-board-precheck/PackageGoldens.cfg",
+    "module": "formal/b11-s1-presets-parser/ImportChecks.tla",
+    "config": "formal/b11-s1-presets-parser/ImportChecks.cfg",
     "dependencies": [],
-    "bounds": [
-      "One file, two root classes, three folder classes, both previous exemption states and six text classes."
-    ],
+    "bounds": ["One selected header and one row with eight Boolean inputs."],
     "fairness": [],
-    "invariants": ["TypeOK", "GoldensExempt", "SourceGated", "ScanPreserved"],
+    "invariants": ["TypeOK", "GateCoverage", "UniqueMatch", "RowPriority"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-b11-board-precheck/PackageGoldens.tla",
+    "file": "formal/b11-s1-presets-parser/ImportChecks.tla",
     "action": "Check",
-    "original": "  /\\ LET golden == root = \"packages\" /\\ folder = \"goldens\"",
-    "replacement": "  /\\ LET golden == root = \"packages\" /\\ folder \\in {\"goldens\", \"src\"}",
-    "defect": "The exemption also skips application code in the source directory.",
+    "original": "  /\\ gate' = IF pure /\\ migrationOnly /\\ covered THEN \"pass\" ELSE \"fail\"",
+    "replacement": "  /\\ gate' = IF migrationOnly /\\ covered THEN \"pass\" ELSE \"fail\"",
+    "defect": "An impure parser passes the gate.",
     "expect": {
       "kind": "invariant",
-      "name": "SourceGated"
+      "name": "GateCoverage"
     }
   },
   "limits": [
-    "The model assumes an empty baseline and takes existing exemptions as input.",
-    "It checks the market gate. B11/S1 will activate the separate purity rule when it creates the package."
+    "The model checks admission and precedence after format selection. It does not model the model provider or a transaction load."
   ]
 }
