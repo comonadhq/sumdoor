@@ -219,7 +219,8 @@ test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] go
   const { spaceId } = person;
   const accept = crypto.randomUUID(),
     decline = crypto.randomUUID(),
-    alias = crypto.randomUUID();
+    alias = crypto.randomUUID(),
+    erase = crypto.randomUUID();
   let merchantId: string | undefined;
   try {
     await admin.insert(merchantSubmissions).values(
@@ -232,9 +233,15 @@ test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] go
         evidence: "Hidden evidence",
       })),
     );
+    await admin.insert(merchants).values({
+      id: erase,
+      slug: erase,
+      canonicalName: "Maple Arcade",
+      status: "approved",
+    });
     await admin.insert(merchantAliases).values({
       id: alias,
-      merchantId: cafe,
+      merchantId: erase,
       spaceId,
       scope: "space",
       provider: "manual",
@@ -244,19 +251,12 @@ test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] go
     });
     await admin.insert(spaceMerchantOverrides).values({
       spaceId,
-      merchantId: cafe,
+      merchantId: erase,
       displayName: "Hidden override",
     });
     await withLocalTotpUser("governance", async ({ id, enrolTotp }) => {
       const bearer = await enrolTotp();
-      const check = async (name: string, input: Record<string, unknown>) => {
-        const command = { procedure: `merchants.${name}`, bearer, input };
-        const raw = dataOf(
-          name === "reviewQueue"
-            ? await doors.call("trpc", command)
-            : await doors.confirmed("trpc", command),
-        );
-        const wire = JSON.stringify(raw);
+      const checkPublic = (wire: string) => {
         for (const value of [
           owner,
           other,
@@ -269,7 +269,23 @@ test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] go
           "Corner cafe",
         ])
           expect(wire).not.toContain(value);
-        expect(wire).not.toMatch(/space_?id|private_?name|logo_?path|aliases|overrides|evidence/i);
+        expect(wire).not.toMatch(
+          /space_?id|reviewer_?id|private_?name|logo_?path|aliases|overrides|evidence/i,
+        );
+      };
+      const check = async (name: string, input: Record<string, unknown>) => {
+        const command = { procedure: `merchants.${name}`, bearer, input };
+        let answer = await doors.call("trpc", command);
+        if (name !== "reviewQueue") {
+          if (answer.ok || !answer.confirmToken) throw new Error("Expected confirmation");
+          expect(answer.status).toBe(412);
+          expect(answer.refusal.code).toBe("CONFIRM_REQUIRED");
+          expect(answer.refusal.reason).toMatch(/\S/);
+          checkPublic(answer.text);
+          answer = await doors.call("trpc", { ...command, confirmToken: answer.confirmToken });
+        }
+        const raw = dataOf(answer);
+        checkPublic(JSON.stringify(raw));
         return raw;
       };
       expect(JSON.stringify(await check("reviewQueue", { view: "submissions" }))).toContain(accept);
@@ -283,11 +299,14 @@ test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] go
       merchantId = z.object({ merchantId: z.guid() }).parse(approved).merchantId;
       await check("update", { merchantId, canonicalName: "Lime Grove Studio" });
       await check("takedown", { merchantId, lifted: false });
+      await check("takedown", { merchantId, lifted: true });
       await check("retire", { merchantId, reason: "invalid" });
+      await check("retire", { merchantId: erase, reason: "erasure" });
       for (const view of ["directory", "audit", "access"]) await check("reviewQueue", { view });
     });
   } finally {
     await person.user.drop();
+    await admin.delete(merchants).where(eq(merchants.id, erase));
     if (merchantId) {
       await admin.delete(merchantAliases).where(eq(merchantAliases.merchantId, merchantId));
       await admin.delete(merchants).where(eq(merchants.id, merchantId));
