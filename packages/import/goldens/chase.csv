@@ -1,0 +1,6 @@
+Transaction Date,Post Date,Description,Category,Type,Amount,Memo
+01/14/2026,01/15/2026,p_3_c1736ad09256,Groceries,Sale,-52.34,
+01/16/2026,01/18/2026,p_3_b575f17b654b,Travel,Sale,-2.90,
+01/20/2026,01/21/2026,p_3_1cf4a5507c7a,Shopping,Sale,-18.50,p_7_038c4e3c5607
+01/22/2026,01/23/2026,p_3_1cf4a5507c7a,Shopping,Return,18.50,p_7_914792b075d2
+01/28/2026,01/28/2026,p_3_995990957234,,Payment,55.24,

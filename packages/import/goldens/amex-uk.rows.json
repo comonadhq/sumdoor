@@ -1,0 +1,42 @@
+[
+  {
+    "line": 2,
+    "bookedDate": "2026-01-04",
+    "description": "p_2_5705ff6e1b43",
+    "counterparty": null,
+    "amountMinor": -24560,
+    "currency": "GBP"
+  },
+  {
+    "line": 3,
+    "bookedDate": "2026-01-09",
+    "description": "p_2_35d14137a32c",
+    "counterparty": null,
+    "amountMinor": -18900,
+    "currency": "GBP"
+  },
+  {
+    "line": 4,
+    "bookedDate": "2026-01-12",
+    "description": "p_2_c9dd2ac31538",
+    "counterparty": null,
+    "amountMinor": -1999,
+    "currency": "GBP"
+  },
+  {
+    "line": 5,
+    "bookedDate": "2026-01-18",
+    "description": "p_2_35d14137a32c",
+    "counterparty": null,
+    "amountMinor": 3500,
+    "currency": "GBP"
+  },
+  {
+    "line": 6,
+    "bookedDate": "2026-01-25",
+    "description": "p_2_9f37238d8393",
+    "counterparty": null,
+    "amountMinor": 41959,
+    "currency": "GBP"
+  }
+]

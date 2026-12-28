@@ -1541,6 +1541,7 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["exports", "Ledger"],
   ["fxRates", "Ledger"],
   ["importBatches", "Ledger"],
+  ["importPresets", "Ledger"],
   ["tags", "Ledger"],
   ["transactionSplits", "Ledger"],
   ["transactionTags", "Ledger"],
@@ -1574,6 +1575,7 @@ const QUERY_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["queries/fx_rates", "Ledger"],
   ["queries/fx_snapshots", "Ledger"],
   ["queries/import-batches", "Ledger"],
+  ["queries/imports", "Ledger"],
   ["queries/job-status", "Ledger"],
   ["queries/space_base_currency", "Ledger"],
   ["queries/splits", "Ledger"],
@@ -2536,6 +2538,20 @@ export const q = (db: Db) => db.insert(map).values([]);`,
     ]);
     expect(readFileSync(CONTEXT_MAP, "utf8")).toMatch(
       /\| `globals-written-by-platform-or-jobs` \|[^\n]*\| active · B10 \|/,
+    );
+  });
+
+  test("[control:B11-BOUNDARY] pure-packages-have-no-io covers packages/import", () => {
+    const source = join(REPO_ROOT, "packages/import/src");
+    expect(checkPurePackageHasNoIo(source)).toEqual([]);
+    const planted = plantFiles("sumdoor-import-client-", {
+      "parser.ts": 'import { db } from "@sumdoor/db/client";',
+    });
+    expect(checkPurePackageHasNoIo(planted)).toEqual([
+      'parser.ts: forbidden @sumdoor/db import "@sumdoor/db/client" in pure package',
+    ]);
+    expect(readFileSync(CONTEXT_MAP, "utf8")).toMatch(
+      /\| `pure-packages-have-no-io` \|[^\n]*active for `packages\/ledger` · B07, `packages\/import` · B11/,
     );
   });
 

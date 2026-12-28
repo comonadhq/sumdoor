@@ -1,258 +1,319 @@
 {
   "version": 1,
-  "change": "B18/S1 Merchant ownership (#430)",
-  "base": "81db0c26fff105ee525caeebce3defddae57b365",
+  "change": "B11/S1 CSV presets and parser (#334)",
+  "base": "0f9e2033c0d10bd7dcf99068bf4fdc71dd6bc089",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "apps/api/src/services/platform/__tests__/read-contracts.test.ts",
-      "obligation": "B18-APPROVAL",
-      "modelRefs": ["ApprovedOnly"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "apps/api/src/services/platform/read-contracts.ts",
-      "obligation": "B18-APPROVAL",
-      "modelRefs": ["ApprovedOnly"]
+      "path": "apps/api/package.json",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-presets.test.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
       "path": "docs/PRIVACY.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "docs/product/blocks/B11.md",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "docs/product/blocks/B18.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "docs/product/pending/alex-b18-s1-merchant-schema.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "docs/product/pending/alex-b11-s1-presets-parser.md",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "formal/b18-s1-merchant-schema/MerchantOwnership.cfg",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "formal/b11-s1-presets-parser/ImportChecks.cfg",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "formal/b18-s1-merchant-schema/MerchantOwnership.tla",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "formal/b11-s1-presets-parser/ImportChecks.tla",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "formal/b18-s1-merchant-schema/contract.md",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "formal/b11-s1-presets-parser/contract.md",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "formal/b18-s1-merchant-schema/spec-drift.json",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "formal/b11-s1-presets-parser/spec-drift.json",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "packages/db/src/queries/transactions.insert.test.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "path": "packages/db/src/queries/imports.test.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
     },
     {
-      "path": "packages/db/src/schema/categories.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
+      "path": "packages/db/src/queries/imports.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
     },
     {
-      "path": "packages/db/src/schema/exports.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
+      "path": "packages/db/src/schema/import_presets.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
     },
     {
       "path": "packages/db/src/schema/index.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "packages/db/src/schema/merchant_aliases.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/db/src/schema/merchant_submissions.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/db/src/schema/merchants.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
-    },
-    {
-      "path": "packages/db/src/schema/private.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
-    },
-    {
-      "path": "packages/db/src/schema/space_merchant_overrides.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/db/src/schema/spaces.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
-    },
-    {
-      "path": "packages/db/src/schema/transactions.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"]
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/import/goldens/amex-uk.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/amex-uk.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/barclays.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/barclays.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/chase.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/chase.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/monzo.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/monzo.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/n26.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/n26.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/revolut.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/revolut.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/starling.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/starling.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/wise.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/wise.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/withdrawn.csv",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/goldens/withdrawn.rows.json",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/package.json",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/import/src/amount.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/src/csv.test.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/import/src/csv.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/import/src/date.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/src/index.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/import/src/mapping.ts",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
+    },
+    {
+      "path": "packages/import/src/parser.test.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/src/parser.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/src/purity.test.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
+    },
+    {
+      "path": "packages/import/src/values.test.ts",
+      "obligation": "B11-ROWS",
+      "modelRefs": ["RowPriority"]
+    },
+    {
+      "path": "packages/import/tsconfig.json",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
       "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228113000_transactions_merchants.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
+      "path": "packages/supabase/supabase/migrations/20261228112000_import_presets.sql",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228113100_merchants.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
+      "path": "packages/supabase/supabase/migrations/20261228112100_import_presets_data.sql",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228113200_merchant_aliases.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "path": "packages/supabase/supabase/schemas/19_import_presets.sql",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228113300_merchant_submissions.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261228113400_space_merchant_overrides.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/17_transactions_merchants.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/35_merchants.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/36_merchant_aliases.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/37_merchant_submissions.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/38_space_merchant_overrides.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/c.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/merchants.test.sql",
-      "obligation": "B18-INTEGRITY",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed", "ApprovedOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/retention.test.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/transactions.test.sql",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "path": "packages/supabase/supabase/tests/import_presets.test.sql",
+      "obligation": "B11-HEADERS",
+      "modelRefs": ["UniqueMatch"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "B18-OWNERSHIP",
-      "modelRefs": ["GlobalProtected", "SpaceAllowed"]
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     },
     {
-      "path": "tooling/stack/derive-schema.test.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
-    },
-    {
-      "path": "tooling/stack/derive-schema.ts",
-      "obligation": "B18-ARRAYS",
-      "modelRefs": ["ArrayNote"]
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "B11-GATES",
+      "modelRefs": ["GateCoverage"]
     }
   ],
   "domain": {
-    "context": "Enrichment — merchants, names, categories, rules",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/boundaries.test.ts",
-      "symbol": "globalWriteProblem"
+      "path": "packages/import/src/csv.ts",
+      "symbol": "readCsv"
     },
-    "terms": ["Merchant", "Merchant alias", "Merchant submission"],
+    "terms": ["Import batch", "Transaction", "Account"],
     "invariants": [
       {
-        "name": "GlobalProtected",
-        "modelRef": "GlobalProtected"
+        "name": "GateCoverage",
+        "modelRef": "GateCoverage"
       },
       {
-        "name": "SpaceAllowed",
-        "modelRef": "SpaceAllowed"
+        "name": "UniqueMatch",
+        "modelRef": "UniqueMatch"
       },
       {
-        "name": "ApprovedOnly",
-        "modelRef": "ApprovedOnly"
-      },
-      {
-        "name": "ArrayNote",
-        "modelRef": "ArrayNote"
+        "name": "RowPriority",
+        "modelRef": "RowPriority"
       }
     ],
     "adrs": [
@@ -262,8 +323,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b18-s1-merchant-schema/spec-drift.json",
-      "criteria": ["B18-OWNERSHIP", "B18-APPROVAL", "B18-ARRAYS", "B18-INTEGRITY"]
+      "matrix": "formal/b11-s1-presets-parser/spec-drift.json",
+      "criteria": ["B11-GATES", "B11-HEADERS", "B11-ROWS"]
     }
   },
   "category": {
@@ -272,149 +333,160 @@
     },
     "objects": [
       {
-        "name": "TableAndStatement",
+        "name": "File",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "globalWriteProblem"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "readCsv"
         }
       },
       {
-        "name": "RefusalOrNull",
+        "name": "Selection",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "globalWriteProblem"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "readCsv"
         }
       }
     ],
     "arrows": [
       {
-        "name": "globalWriteProblem",
-        "from": "TableAndStatement",
-        "to": "RefusalOrNull",
+        "name": "readCsv",
+        "from": "File",
+        "to": "Selection",
         "link": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "globalWriteProblem"
+          "path": "packages/import/src/csv.ts",
+          "symbol": "readCsv"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same table and statement give the same reason or null.",
+    "equality": "Two selections agree when their decoded records and header metadata or their refusal reasons agree.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure write rule defines no custom composition, functor or monad."
+        "reason": "The CSV reader defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/boundaries.test.ts"
+    "typedWitness": "packages/import/src/parser.test.ts"
   },
   "abstraction": {
-    "hides": "The gate classifies writes by table and Space key before a service reaches the database.",
+    "hides": "The parser selects the header, applies the preset and classifies rows.",
     "callersKnow": [
-      "Platform owns the directory and global alias writes.",
-      "Space services must supply a Space key for a private alias.",
-      "Platform reads expose only requested Merchants with approval."
+      "Supply currency exponents and the UTC load date.",
+      "Settle ambiguous columns and signage before the load."
     ],
-    "deletionTest": "Without the guard a Space service could request a global alias write with a null Space key.",
+    "deletionTest": "Without this parser the preview and load must each implement the same rules.",
     "alternatives": [
       {
-        "name": "Treat every alias as global",
-        "rejectedBecause": "This would reject an explicit Space alias write."
+        "name": "Match a subset of columns",
+        "rejectedBecause": "An extra column could change the export format."
       },
       {
-        "name": "Test only for the presence of the key",
-        "rejectedBecause": "A null value names a global alias."
+        "name": "Write presets in the seed",
+        "rejectedBecause": "A deployment only replays migrations."
       }
     ],
     "relation": [
       {
         "concrete": {
+          "path": "packages/import/src/csv.ts",
+          "symbol": "readCsv"
+        },
+        "modelAction": "Check"
+      },
+      {
+        "concrete": {
+          "path": "packages/import/src/parser.ts",
+          "symbol": "parseImport"
+        },
+        "modelAction": "Check"
+      },
+      {
+        "concrete": {
           "path": "tooling/boundaries.test.ts",
-          "symbol": "globalWriteProblem"
+          "symbol": "checkPurePackageHasNoIo"
         },
-        "modelAction": "Decide"
+        "modelAction": "Check"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/platform/read-contracts.ts",
-          "symbol": "approvedMerchantsByIds"
+          "path": "tooling/supabase-layout.test.ts",
+          "symbol": "checkLoadedSeeds"
         },
-        "modelAction": "Read"
+        "modelAction": "Check"
       },
       {
         "concrete": {
-          "path": "tooling/stack/derive-schema.ts",
-          "symbol": "renderDerived"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "verifyDeployPipeline"
         },
-        "modelAction": "Render"
+        "modelAction": "Check"
       }
     ],
     "omitted": [
-      "The model starts after the gate identifies a writer outside Platform. Tests cover job paths and syntax.",
-      "Database tests cover role grants, row policies, constraints, merge targets and erasure.",
-      "Generator tests compare the two header lines and the text of the array warning."
+      "The model takes the gate results as inputs. Tests inspect actual files, dependency paths and SQL privileges.",
+      "Goldens and unit tests cover encodings, amounts, dates and balances.",
+      "RowPriority takes validity as an input. Tests cover mixed group separators, blank counterparties and date order.",
+      "Tests verify that balances and original amounts can determine the decimal mark."
     ]
   },
   "model": {
-    "module": "formal/b18-s1-merchant-schema/MerchantOwnership.tla",
-    "config": "formal/b18-s1-merchant-schema/MerchantOwnership.cfg",
+    "module": "formal/b11-s1-presets-parser/ImportChecks.tla",
+    "config": "formal/b11-s1-presets-parser/ImportChecks.cfg",
     "dependencies": [],
-    "bounds": [
-      "Two tables, five Space key forms, four directory states, a request flag and an array flag."
-    ],
+    "bounds": ["One selected header and one row with eight Boolean inputs."],
     "fairness": [],
-    "invariants": ["TypeOK", "GlobalProtected", "SpaceAllowed", "ApprovedOnly", "ArrayNote"],
+    "invariants": ["TypeOK", "GateCoverage", "UniqueMatch", "RowPriority"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b18-s1-merchant-schema/MerchantOwnership.tla",
-    "action": "Decide",
-    "original": "  /\\ allowed' = (target = \"alias\" /\\ scope = \"own\")",
-    "replacement": "  /\\ allowed' = (target = \"alias\" /\\ scope \\in {\"own\", \"snakeNull\"})",
-    "defect": "A Space service can write a global alias with a null space_id.",
+    "file": "formal/b11-s1-presets-parser/ImportChecks.tla",
+    "action": "Check",
+    "original": "  /\\ gate' = IF pure /\\ migrationOnly /\\ covered THEN \"pass\" ELSE \"fail\"",
+    "replacement": "  /\\ gate' = IF migrationOnly /\\ covered THEN \"pass\" ELSE \"fail\"",
+    "defect": "An impure parser passes the gate.",
     "expect": {
       "kind": "invariant",
-      "name": "GlobalProtected"
+      "name": "GateCoverage"
     }
   },
   "limits": [
-    "The model classifies representative inputs. It does not parse source text or evaluate SQL.",
-    "The model treats the array note as one value and leaves the exact words to the generator tests."
+    "The model checks admission and precedence after format selection. It does not model the model provider or a transaction load."
   ]
 }

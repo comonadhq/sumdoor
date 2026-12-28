@@ -1,0 +1,6 @@
+Date;Payee;Account number;Transaction type;Payment reference;Amount (EUR);Amount (Foreign Currency);Type Foreign Currency;Exchange Rate
+2026-01-03;p_2_fb5cc123ebd9;p_3_fdccc98ba15c;MasterCard Payment;p_5_ff807cabeee2;-34,75;-34,75;EUR;1,0
+2026-01-07;p_2_beee334d66da;p_3_30b123150901;Outgoing Transfer;p_5_73774dfa63bf;-1.250,00;;;
+2026-01-12;p_2_dca4eb6fef2c;p_3_0cb1cbeab281;Income;p_5_f48b3d16ecc2;3.400,00;;;
+2026-01-18;p_2_5ab8ee57dbe7;p_3_fdccc98ba15c;MasterCard Payment;p_5_f020e86c5a13;-6,40;-5,50;GBP;0,859375
+2026-01-24;p_2_1c6c1e53668a;p_3_fdccc98ba15c;Direct Debit;p_5_1db01cab0b69;-89,90;-89,90;EUR;1,0
