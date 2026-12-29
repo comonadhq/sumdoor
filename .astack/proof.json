@@ -1,317 +1,182 @@
 {
   "version": 1,
-  "change": "B15/S2 Rollups preserve the derive-on-read answer",
-  "base": "8e4025747e90773ad7a120200c8b28fabe04c3ad",
+  "change": "B15/S3 Both Sankey renderers honour one accessible contract",
+  "base": "4096dce98eb393e19970281f3d57fcd90025ec74",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "path": "NOTICE.md",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "path": "apps/dashboard/e2e/design-gallery.spec.ts",
+      "obligation": "FLOW-FOCUS",
+      "modelRefs": ["Roving"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/category-undo.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/dashboard/e2e/sankey-gallery.spec.ts",
+      "obligation": "FLOW-FOCUS",
+      "modelRefs": ["Roving"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/enrich.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/dashboard/e2e/screens/design-system__dark__1440.png",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/rules.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/dashboard/e2e/screens/design-system__dark__390.png",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "apps/dashboard/e2e/screens/design-system__light__1440.png",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/services/insights/events.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "path": "apps/dashboard/e2e/screens/design-system__light__390.png",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/services/insights/jobs/rollup.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/services/insights/monthly.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/dashboard/src/components/design-system/sankey-gallery.tsx",
+      "obligation": "FLOW-FOCUS",
+      "modelRefs": ["Roving"]
     },
     {
-      "path": "apps/api/src/services/insights/reports.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "apps/api/src/services/insights/sankey.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/consumers.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/registry.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/api/src/services/platform/__tests__/merchants.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/insights/rollup.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "bun.lock",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
       "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
       "path": "docs/product/blocks/B15.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "path": "formal/b15-s3-sankey/Chart.cfg",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "docs/product/domain/model.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "formal/b15-s3-sankey/Chart.tla",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "docs/product/pending/alex-b15-s2-rollups.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "formal/b15-s3-sankey/contract.md",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "formal/b15-s2-rollups/Rollup.cfg",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "formal/b15-s3-sankey/spec-drift.json",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "formal/b15-s2-rollups/Rollup.tla",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "packages/i18n/messages/en-GB/reports.json",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "formal/b15-s2-rollups/contract.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "packages/i18n/src/namespaces.ts",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "formal/b15-s2-rollups/spec-drift.json",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "packages/ui/package.json",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "packages/ui/src/charts/chart-shell.tsx",
+      "obligation": "FLOW-PRIVACY",
+      "modelRefs": ["Privacy", "Parity"]
     },
     {
-      "path": "packages/db/src/queries/rollups.ts",
-      "obligation": "MONTH-RANGE",
-      "modelRefs": ["TypeOK"]
+      "path": "packages/ui/src/charts/charts.test.tsx",
+      "obligation": "FLOW-PRIVACY",
+      "modelRefs": ["Privacy", "Parity"]
     },
     {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "packages/ui/src/charts/data-table-twin.tsx",
+      "obligation": "FLOW-PRIVACY",
+      "modelRefs": ["Privacy", "Parity"]
     },
     {
-      "path": "packages/db/src/schema/rollups.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "packages/ui/src/sankey.test.tsx",
+      "obligation": "FLOW-PRIVACY",
+      "modelRefs": ["Privacy", "Parity"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "packages/ui/src/sankey/index.tsx",
+      "obligation": "FLOW-FOCUS",
+      "modelRefs": ["Roving"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "packages/ui/src/sankey/layouts.tsx",
+      "obligation": "FLOW-MOTION",
+      "modelRefs": ["Motion"]
     },
     {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "path": "packages/ui/src/sankey/view.ts",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "packages/ledger/src/sankey.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261229141000_rollups.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/60_rollups.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/purpose.test.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/retention.test.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/rollups.test.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "packages/ui/src/styles/classes.test.ts",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     }
   ],
   "domain": {
     "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/insights/monthly.ts",
-      "symbol": "monthGroups"
+      "path": "packages/ui/src/sankey/view.ts",
+      "symbol": "flowSeries"
     },
-    "terms": ["Sankey", "Space", "Transaction", "Flow type", "Minor units"],
+    "terms": ["Sankey", "Allocation band", "Minor units"],
     "invariants": [
       {
-        "name": "OwnSpace",
-        "modelRef": "OwnSpace"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "Fresh",
-        "modelRef": "Fresh"
+        "name": "Privacy",
+        "modelRef": "Privacy"
       },
       {
-        "name": "Equivalent",
-        "modelRef": "Equivalent"
+        "name": "Parity",
+        "modelRef": "Parity"
       },
       {
-        "name": "Atomic",
-        "modelRef": "Atomic"
+        "name": "Roving",
+        "modelRef": "Roving"
       },
       {
-        "name": "Retry",
-        "modelRef": "Retry"
+        "name": "Motion",
+        "modelRef": "Motion"
       }
     ],
     "adrs": [
@@ -321,8 +186,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b15-s2-rollups/spec-drift.json",
-      "criteria": ["MONTH-READ", "MONTH-WRITE", "MONTH-EVENT", "MONTH-RANGE"]
+      "matrix": "formal/b15-s3-sankey/spec-drift.json",
+      "criteria": ["FLOW-DATA", "FLOW-PRIVACY", "FLOW-FOCUS", "FLOW-MOTION"]
     }
   },
   "category": {
@@ -331,34 +196,34 @@
     },
     "objects": [
       {
-        "name": "MonthlyFacts",
+        "name": "SankeyInput",
         "link": {
-          "path": "apps/api/src/services/insights/monthly.ts",
-          "symbol": "monthGroups"
+          "path": "packages/ui/src/sankey/view.ts",
+          "symbol": "flowSeries"
         }
       },
       {
-        "name": "MonthlyContributions",
+        "name": "ChartRows",
         "link": {
-          "path": "apps/api/src/services/insights/monthly.ts",
-          "symbol": "monthGroups"
+          "path": "packages/ui/src/sankey/view.ts",
+          "symbol": "flowSeries"
         }
       }
     ],
     "arrows": [
       {
-        "name": "monthGroups",
+        "name": "flowSeries",
         "link": {
-          "path": "apps/api/src/services/insights/monthly.ts",
-          "symbol": "monthGroups"
+          "path": "packages/ui/src/sankey/view.ts",
+          "symbol": "flowSeries"
         },
         "effects": [],
-        "from": "MonthlyFacts",
-        "to": "MonthlyContributions"
+        "from": "SankeyInput",
+        "to": "ChartRows"
       }
     ],
     "composites": [],
-    "equality": "One basis, Base currency and ordered set of source facts gives identical signed groups.",
+    "equality": "The same graph, words, point descriptions and mask produce identical ordered rows.",
     "laws": [
       {
         "law": "id-left",
@@ -401,63 +266,75 @@
         "reason": "The projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/insights/__tests__/rollup.test.ts"
+    "typedWitness": "packages/ui/src/sankey.test.tsx"
   },
   "abstraction": {
-    "hides": "Insights retains signed groups and verifies the revision before it balances the selected period.",
+    "hides": "One projection sets the labels, amounts and drill targets for both layouts and the table.",
     "callersKnow": [
-      "Supply a Space and an inclusive period.",
-      "Request reuse only for complete months."
+      "Pass the netted graph and translated words.",
+      "Supply drill targets and respond to the selected point."
     ],
-    "deletionTest": "Callers would need to check the scope, coverage, basis, currency and freshness of each group.",
+    "deletionTest": "Each layout would have to mask the same fields, keep one Tab stop and select the same target.",
     "alternatives": [
       {
-        "name": "Use the display revision",
-        "rejectedBecause": "The job cannot read Merchant names that the User sees."
+        "name": "Independent tables",
+        "rejectedBecause": "The table and the graph could disclose different amounts."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/insights/monthly.ts",
-          "symbol": "cachedContributions"
+          "path": "packages/ui/src/sankey/index.tsx",
+          "symbol": "Chart"
         },
-        "modelAction": "Read"
+        "modelAction": "Hydrate"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/insights/jobs/rollup.ts",
-          "symbol": "run"
+          "path": "packages/ui/src/sankey/index.tsx",
+          "symbol": "useMask"
         },
-        "modelAction": "Replace"
+        "modelAction": "Toggle"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/sankey/view.ts",
+          "symbol": "nextStop"
+        },
+        "modelAction": "Navigate"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/sankey/layouts.tsx",
+          "symbol": "PrimaryLayout"
+        },
+        "modelAction": "Period"
       }
     ],
-    "omitted": [
-      "Database tests check grants, the lock and transaction rollback. Report tests compare the complete JSON."
-    ]
+    "omitted": ["Browser checks compare both layouts, labels, table rows and colours."]
   },
   "model": {
-    "module": "formal/b15-s2-rollups/Rollup.tla",
-    "config": "formal/b15-s2-rollups/Rollup.cfg",
+    "module": "formal/b15-s3-sankey/Chart.tla",
+    "config": "formal/b15-s3-sankey/Chart.cfg",
     "dependencies": [],
-    "bounds": ["Two source revisions, three initial states, seven Boolean facts and two attempts."],
+    "bounds": ["Two renderers, two nodes, one link, two mask states and two motion preferences."],
     "fairness": [],
-    "invariants": ["TypeOK", "OwnSpace", "Fresh", "Equivalent", "Atomic", "Retry"],
+    "invariants": ["TypeOK", "Privacy", "Parity", "Roving", "Motion"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b15-s2-rollups/Rollup.tla",
-    "action": "Read",
-    "original": "  /\\ LET hit == Eligible /\\ Current",
-    "replacement": "  /\\ LET hit == Eligible",
-    "defect": "A stale or missing group passes the read guard.",
+    "file": "formal/b15-s3-sankey/Chart.tla",
+    "action": "Toggle",
+    "original": "  /\\ twin' = hidden",
+    "replacement": "  /\\ twin' = TRUE",
+    "defect": "The table exposes an amount after the mask shortcut hides it.",
     "expect": {
       "kind": "invariant",
-      "name": "Fresh"
+      "name": "Privacy"
     }
   },
   "limits": [
-    "The two revisions stand for different exact amounts. Service tests exercise the safe integer bound and graph IDs.",
-    "The model orders attempts by the Space lock. Database tests race the two job roles."
+    "The model represents visible amounts with a Boolean. The tests check exact values and translated names.",
+    "The model covers motion choices. Browser tests check path identity and the overlap of layers."
   ]
 }

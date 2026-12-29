@@ -167,10 +167,14 @@ describe("charts kit [control:chart-kit]", () => {
     expect(shouldAnimateChart({ isFirstPaint: false, prefersReducedMotion: false })).toBe(true);
   });
 
-  test("every paint variable in packages/ui/src/charts comes from charts/palette.ts", () => {
-    const files = readdirSync(import.meta.dir).filter(
-      (name) => /\.(?:ts|tsx)$/.test(name) && !name.includes(".test."),
-    );
+  test("charts and Sankey paint only with charts/palette.ts", () => {
+    const files = [".", "../sankey"]
+      .flatMap((dir) =>
+        readdirSync(join(import.meta.dir, dir), { recursive: true, encoding: "utf8" }).map((name) =>
+          join(dir, name),
+        ),
+      )
+      .filter((name) => /\.(?:ts|tsx)$/.test(name) && !name.includes(".test."));
     const bad: string[] = [];
     for (const file of files) {
       const source = readFileSync(join(import.meta.dir, file), "utf8");

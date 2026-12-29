@@ -1,0 +1,41 @@
+{
+  "sankey": {
+    "accrual": "Accrual",
+    "august": "August",
+    "change": "{delta} from last month",
+    "columns": {
+      "basis": "Basis",
+      "currency": "Currency",
+      "date": "Period end",
+      "series": "Flow",
+      "source": "Source",
+      "value": "Amount"
+    },
+    "drawer": "View transactions",
+    "drill": "Explore allocation",
+    "empty": "No money moved in this period.",
+    "essential": "Essentials",
+    "example": "Example",
+    "fallback": "Recharts",
+    "flexible": "Flexible",
+    "food": "Food",
+    "heading": "Money flow",
+    "hidden": "Hidden amount",
+    "instructions": "Use the arrow keys to explore. Press Enter for details, Esc to clear or m to hide amounts.",
+    "kept": "Kept in accounts",
+    "link": "{source} to {target}",
+    "maskedSummary": "{renderer} money flow for {month} 2026 on an accrual basis. Amounts are hidden.",
+    "october": "October",
+    "partial": "Partial",
+    "primary": "Visx",
+    "rent": "Rent",
+    "salary": "Salary",
+    "selected": "Selected {name}",
+    "september": "September",
+    "share": "{share} of income",
+    "summary": "{renderer} money flow for {month} 2026 on an accrual basis. Income was {amount}.",
+    "surplus": "Money that stayed in your current accounts this period.",
+    "table": "Data table",
+    "unavailable": "Not available"
+  }
+}

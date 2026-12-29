@@ -164,6 +164,9 @@ The matrix in `formal/b19-s6-inbox-ui/spec-drift.json` links each criterion to i
 For B15/S2 (#402), `formal/b15-s2-rollups/Rollup.tla` and `formal/b15-s2-rollups/Rollup.cfg` check `TypeOK`, `OwnSpace`, `Fresh`, `Equivalent`, `Atomic` and `Retry`.
 The matrix in `formal/b15-s2-rollups/spec-drift.json` links each criterion to its tests.
 
+For B15/S3 (#403), `formal/b15-s3-sankey/Chart.tla` and `formal/b15-s3-sankey/Chart.cfg` test `TypeOK`, `Privacy`, `Parity`, `Roving` and `Motion`.
+The matrix in `formal/b15-s3-sankey/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -925,6 +928,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give equal groups. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/services/insights/__tests__/rollup.test.ts`.
 
+> **Note 2026-12-29, B15/S3, Sankey rows (#403)**
+> In `packages/ui/src/sankey/view.ts`, `flowSeries` maps report data and display choices to ordered rows.
+> Equal inputs give equal rows. The function defines no custom composition, functor or monad.
+> The typed witness is `packages/ui/src/sankey.test.tsx`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1569,6 +1577,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > **Note 2026-12-29, B15/S2, monthly reads (#402)**
 > `Read` represents the checks in `cachedContributions`. `Replace` represents the write and audit in `run` under the Space lock.
 > Removing the source revision check violates `Fresh`. See `formal/b15-s2-rollups/contract.md` for the bounds.
+
+> **Note 2026-12-29, B15/S3, chart visibility (#403)**
+> `Hydrate` adds the graph to the table. `Toggle` applies the mask to both. `Navigate` moves focus or changes the selection.
+> `Period` chooses the motion for a new graph. An exposed table value violates `Privacy`.
+> See `formal/b15-s3-sankey/contract.md` for the criteria.
 
 #### Verification
 
