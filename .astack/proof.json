@@ -40,11 +40,6 @@
       ]
     },
     {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "B21-ORDER",
-      "modelRefs": ["Completion"]
-    },
-    {
       "path": "docs/product/blocks/B21.md",
       "obligation": "B21-ORDER",
       "modelRefs": [
