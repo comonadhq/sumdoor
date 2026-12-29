@@ -19,6 +19,7 @@ import { z } from "zod";
 
 import {
   dataOf,
+  type DoorName,
   DOORS,
   type FourDoors,
   openFourDoors,
@@ -26,15 +27,18 @@ import {
   refusalOf,
 } from "../../../__tests__/four-doors";
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
-import { rlsContextStatement } from "../../../api/roles";
+import { asService, rlsContextStatement } from "../../../api/roles";
 import { dispatchConsumers, type DomainEvent } from "../../emission";
 import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { importJobContext } from "../../ledger/__tests__/import-context";
+import { receiptPdf } from "../../ledger/__tests__/pdf-fixture";
 import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
 import { insertRow, mintAccount } from "../../ledger/__tests__/snapshot-fixture";
 import { fileHash } from "../../ledger/import-contract";
 import { run as importCsv } from "../../ledger/jobs/import-csv";
 import { run as recomputeBase } from "../../ledger/jobs/recompute-base";
+import { attachmentStorage } from "../../ledger/transaction-attachments";
+import { moveCanonical } from "../../ledger/transfers";
 import { defaultActivityRegistry } from "../../notifications/registry";
 import { run } from "../jobs/match";
 import { withInboxWrite } from "../match";
@@ -212,6 +216,7 @@ test.each(DOORS)(
     });
     expect(refusalOf(await undo(confirmed.id)).reason).toBe("undo_stale");
     const removed = await one(id, "receipt_unmatched");
+    expect(removed.undo).toMatchObject({ transactionId, suggestionId: best.id });
     dataOf(await undo(removed.id));
     expect(refusalOf(await undo(removed.id)).reason).toBe("already_undone");
     expect(refusalOf(await undo(confirmed.id)).reason).toBe("undo_stale");
@@ -293,11 +298,7 @@ test.each(["removed", "excluded", "attached", "merged"])(
   async (change) => {
     const { spaceId, id, transactionId, suggestionId, add } = await proposedReceipt();
     if (change === "attached") {
-      await createAttachment(db, spaceId, {
-        transactionId,
-        path: spaceId + "/attachments/proof.pdf",
-        kind: "receipt",
-      });
+      await manualAttachment(spaceId, transactionId);
     } else {
       await db
         .update(transactions)
@@ -443,7 +444,7 @@ test("[control:MATCH-BASE-FACTS] both saved snapshots must agree even when nativ
   expect(await visible()).toMatchObject({ suggestions: [] });
 });
 
-async function createDirect(id: string, spaceId: string) {
+async function manualInput(id: string, spaceId: string) {
   const { account } = await createAccount(db, spaceId, {
     name: "Cash",
     kind: "cash",
@@ -451,7 +452,7 @@ async function createDirect(id: string, spaceId: string) {
     currency: "EUR",
     manual: true,
   });
-  const input = {
+  return {
     id,
     accountId: account.id,
     amountMinor: -125,
@@ -459,9 +460,13 @@ async function createDirect(id: string, spaceId: string) {
     bookedDate: "2026-10-31",
     description: "Pencil",
   };
+}
+
+async function createDirect(id: string, spaceId: string) {
+  const input = await manualInput(id, spaceId);
   const create = async () => {
     const created = dataOf(await doors.call("rest", call("inbox.createTransaction", input)));
-    expect(created).toMatchObject({ accountId: account.id });
+    expect(created).toMatchObject({ accountId: input.accountId });
     return z.object({ id: z.guid() }).parse(created).id;
   };
   return { create, transactionId: await create() };
@@ -1157,3 +1162,243 @@ test("[control:MATCH-INSTANT] calibration uses the latest instant across offsets
     .where(eq(suggestions.transactionId, transactionId));
   expect((await matchHistory(db, spaceId, 90)).previous).toEqual({ calibratedAt: later });
 });
+
+test("[control:inbox_match_audit] unmatch keeps the old evidence and Undo restores the survivor", async () => {
+  const { spaceId, add, document } = await fixture();
+  const id = await document({ date: "2026-10-01", merchantGuess: "Amazon" });
+  const from = await add({ bookedDate: "2026-10-01", rawDescription: "PENDING - AMAZON" });
+  const search = async () => MATCH_READ.parse(dataOf(await doors.call("rest", start(id))));
+  const [first] = (await search()).suggestions;
+  if (!first) throw new Error("Missing proposal");
+  const { attachmentId } = z
+    .object({ attachmentId: z.guid() })
+    .parse(
+      dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId: first.id }))),
+    );
+  const confirmed = await one(id, "receipt_matched");
+  const to = await add({ bookedDate: "2026-10-03", rawDescription: "AMAZON UK MARKETPLACE" });
+  await stores.jobs.transaction((tx) => moveCanonical(tx, spaceId, from, to, "merge"));
+
+  const result = dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
+  const removed = await one(id, "receipt_unmatched");
+  const history = await db.select().from(suggestions).where(eq(suggestions.id, first.id));
+  const fresh = await search();
+  const restored = await undo(removed.id);
+  expect({
+    proposals: fresh.suggestions.length,
+    undo: restored.ok ? "restored" : restored.refusal.reason,
+  }).toEqual({ proposals: 1, undo: "restored" });
+  const direct = { inboxItemId: id, transactionId: to, suggestionId: null, attachmentId };
+  expect(result).toEqual(direct);
+  expect(removed.payload).toMatchObject(direct);
+  expect(removed.undo).toEqual({ op: "unmatch", ...direct });
+  expect(history).toMatchObject([
+    { transactionId: from, status: "expired", evidence: first.evidence },
+  ]);
+  expect(fresh.suggestions).toMatchObject([{ transactionId: to }]);
+  expect(
+    await db.select().from(suggestions).where(eq(suggestions.transactionId, to)),
+  ).toMatchObject([
+    { id: fresh.suggestions[0]?.id, status: "expired", evidence: { supersededByConfirm: true } },
+  ]);
+  expect(dataOf(await doors.call("rest", call("inbox.get", { id })))).toMatchObject({
+    status: "matched",
+    link: { transactionId: to },
+    suggestions: [],
+  });
+  expect(refusalOf(await undo(confirmed.id))).toMatchObject({
+    code: "CONFLICT",
+    reason: "undo_stale",
+  });
+});
+
+async function manualAttachment(spaceId: string, transactionId: string) {
+  const created = await createAttachment(db, spaceId, {
+    transactionId,
+    path: spaceId + "/attachments/proof.pdf",
+    kind: "receipt",
+  });
+  if (!created) throw new Error("Missing manual Attachment");
+  return created.attachment;
+}
+
+const mergeAsOwner = (from: string, to: string) =>
+  api.transaction(async (tx) => {
+    await tx.execute(rlsContextStatement(userPrincipal(owner.user.id, owner.spaceId)));
+    await moveCanonical(tx, owner.spaceId, from, to, "merge");
+  });
+
+test("[control:inbox_match_audit] a partial Attachment move rolls back the entire merge", async () => {
+  const { spaceId, id, suggestionId, transactionId: from, add } = await proposedReceipt();
+  dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId })));
+  const manual = await manualAttachment(spaceId, from);
+  const to = await add();
+  const files = () =>
+    db.select().from(attachments).where(eq(attachments.spaceId, spaceId)).orderBy(attachments.id);
+  const before = await files();
+  expect(before).toHaveLength(2);
+  expect(before).toContainEqual(manual);
+  expect(before).toContainEqual(expect.objectContaining({ inboxItemId: id, transactionId: from }));
+  const source = () =>
+    db
+      .select({ mergedIntoId: transactions.mergedIntoId })
+      .from(transactions)
+      .where(eq(transactions.id, from));
+  await expect(mergeAsOwner(from, to)).rejects.toThrow("Incomplete canonical Attachment move");
+  expect(await source()).toEqual([{ mergedIntoId: null }]);
+  expect(await files()).toEqual(before);
+
+  await asService(api, "read write", (tx) => moveCanonical(tx, spaceId, from, to, "merge"));
+  expect(await source()).toEqual([{ mergedIntoId: to }]);
+  expect(await files()).toEqual(before.map((file) => ({ ...file, transactionId: to })));
+});
+
+test.each([false, true])(
+  "the owner can merge with a manual Attachment present: %p",
+  async (present) => {
+    const { spaceId, add } = await fixture();
+    const from = await add();
+    const to = await add();
+    const manual = present ? await manualAttachment(spaceId, from) : null;
+    await mergeAsOwner(from, to);
+    expect(await db.select().from(transactions).where(eq(transactions.id, from))).toMatchObject([
+      { mergedIntoId: to },
+    ]);
+    expect(await db.select().from(attachments).where(eq(attachments.spaceId, spaceId))).toEqual(
+      manual ? [{ ...manual, transactionId: to }] : [],
+    );
+  },
+);
+
+async function readMatchedDocument(door: DoorName, id: string) {
+  const get = call("documents.get", { id }, owner.jwt);
+  expect(dataOf(await doors.call(door, get))).toMatchObject({
+    id,
+    type: "receipt",
+    status: "matched",
+  });
+  const file = dataOf(await doors.call(door, call("documents.download", { id }, owner.jwt)));
+  if (door === "rest") return file;
+  const { signedUrl } = z.object({ signedUrl: z.url() }).parse(file);
+  const response = await fetch(signedUrl);
+  expect(response.status).toBe(200);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+test.each([false, true])(
+  "[control:inbox_match_audit] all Doors preserve the original through supersession and merge (manual file: %p)",
+  async (withManual) => {
+    const { spaceId, id, suggestionId, transactionId, add } = await proposedReceipt();
+    dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId })));
+    const links = () => db.select().from(attachments).where(eq(attachments.inboxItemId, id));
+    const [original] = await links();
+    if (!original) throw new Error("Missing confirmed Attachment");
+    const manual = withManual ? await manualAttachment(spaceId, transactionId) : null;
+    const files = manual ? [original, manual] : [original];
+    const vault = attachmentStorage();
+    if (!vault) throw new Error("Local storage required");
+    const bytes = await receiptPdf();
+    await vault.store(original.path, { bytes, mediaType: "application/pdf", ext: "pdf" });
+    try {
+      await db
+        .update(transactions)
+        .set({ status: "pending" })
+        .where(eq(transactions.id, transactionId));
+      let previous = transactionId;
+      for (const change of ["supersession", "merge"] as const) {
+        const survivor = await add();
+        await stores.jobs.transaction((tx) =>
+          moveCanonical(tx, spaceId, previous, survivor, change),
+        );
+        const moved = await db.select().from(attachments).where(eq(attachments.spaceId, spaceId));
+        expect(moved).toHaveLength(files.length);
+        for (const file of files)
+          expect(moved).toContainEqual({ ...file, transactionId: survivor });
+        for (const door of DOORS) {
+          expect(dataOf(await doors.call(door, call("inbox.get", { id })))).toMatchObject({
+            status: "matched",
+            link: { transactionId: survivor, attachmentId: original.id },
+          });
+          expect(
+            dataOf(await doors.call(door, call("transactions.get", { id: survivor }))),
+          ).toMatchObject({
+            attachments: expect.arrayContaining(
+              files.map(({ id, inboxItemId, path }) =>
+                expect.objectContaining({ id, inboxItemId, path }),
+              ),
+            ),
+          });
+          expect(await readMatchedDocument(door, id)).toEqual(new Uint8Array(bytes));
+        }
+        previous = survivor;
+      }
+      expect(refusalOf(await undo((await one(id, "receipt_matched")).id)).reason).toBe(
+        "undo_stale",
+      );
+      dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
+      expect(await links()).toEqual([]);
+      const removed = await one(id, "receipt_unmatched");
+      expect(removed.payload).toMatchObject({ transactionId: previous });
+      if (manual) {
+        expect(await db.select().from(attachments).where(eq(attachments.spaceId, spaceId))).toEqual(
+          [{ ...manual, transactionId: previous }],
+        );
+      } else {
+        dataOf(await undo(removed.id));
+        expect(await links()).toMatchObject([
+          { transactionId: previous, inboxItemId: id, path: original.path },
+        ]);
+      }
+    } finally {
+      await vault.remove(original.path);
+    }
+  },
+  30000,
+);
+
+test("[control:inbox_match_audit] concurrent confirmation, decline and creation leave one link and audit each success", async () => {
+  const { id, transactionId, spaceId, suggestionId } = await proposedReceipt();
+  const manual = await manualInput(id, spaceId);
+  const pair = { id, suggestionId };
+  const [confirm, decline, create] = await Promise.all([
+    doors.call("rest", call("inbox.confirmMatch", pair)),
+    doors.call("rest", call("inbox.declineMatch", pair)),
+    doors.call("rest", call("inbox.createTransaction", manual)),
+  ]);
+  expect([confirm.ok, create.ok].sort()).toEqual([false, true]);
+  if (decline.ok) expect(create.ok).toBe(true);
+  for (const response of [confirm, decline, create]) {
+    if (!response.ok)
+      expect(response.refusal).toMatchObject({ code: "CONFLICT", reason: "stale_match" });
+  }
+  const target = create.ok ? z.object({ id: z.guid() }).parse(create.data).id : transactionId;
+  const manualRows = await db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(eq(transactions.accountId, manual.accountId));
+  expect(manualRows).toEqual(create.ok ? [{ id: target }] : []);
+  expect(await db.select().from(attachments).where(eq(attachments.inboxItemId, id))).toMatchObject([
+    { transactionId: target },
+  ]);
+  expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
+  for (const [action, response] of [
+    ["receipt_matched", confirm],
+    ["receipt_match_declined", decline],
+    ["inbox_transaction_created", create],
+  ] as const) {
+    const events = await audit(id, action);
+    expect(events).toHaveLength(response.ok ? 1 : 0);
+    if (response.ok)
+      expect(events[0]).toMatchObject({
+        priority: 4,
+        payload: { inboxItemId: id, transactionId: response === create ? target : transactionId },
+      });
+  }
+  for (const door of DOORS) {
+    expect(dataOf(await doors.call(door, call("inbox.get", { id })))).toMatchObject({
+      status: "matched",
+      link: { transactionId: target },
+      suggestions: [],
+    });
+  }
+}, 30000);

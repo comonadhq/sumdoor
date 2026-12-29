@@ -47,7 +47,7 @@
 | [0028](./0028-the-rest-caller-rate-limit-counts-each-resolved-principal.md) | The REST caller rate limit counts each resolved principal, and a bearer that does not resolve is refused before it counts | Proposed | B05 | Agentic · Access |
 | [0029](./0029-interactive-ui-primitives-run-on-ui-sdk-gated-by-ui-sdk-test.md) | Every interactive UI primitive runs on UI SDK (`@ui-sdk/react` and `@ui-sdk/core`), styled on Sumdoor's tokens and gated by `ui-sdk.test.ts` | Proposed | W0 spine | — (design system; every UI-bearing context) |
 | [0030](./0030-sumdoor-is-licensed-under-agpl-3-0-with-optional-commercial-licensing-and-an-mit-cli.md) | Sumdoor is licensed under AGPL-3.0 with optional commercial licensing from Comonad Limited; `@sumdoor/cli` stays MIT and third-party dependencies stay permissive | Accepted · docs PR | docs PR | — (programme-wide) |
-| [0031](./0031-inbox-addresses-remain-reserved-after-retirement.md) | Inbox addresses remain reserved after retirement without a Space or email link | Proposed | B19 | Access · Inbox & Documents |
+| [0031](./0031-inbox-addresses-remain-reserved-after-retirement.md) | Inbox addresses remain reserved after retirement without a Space or email link | Accepted · B19 | B19 | Access · Inbox & Documents |
 
 > Reserved numbers: 0001–0031 are allocated. **0032 is the next free number**.
 
