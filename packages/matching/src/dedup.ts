@@ -149,6 +149,17 @@ function similarity(a: string, b: string): number {
   return shared / (left.size + right.size - shared);
 }
 
+function isCardPresentPurchase(pending: DuplicateRow, posted: DuplicateRow) {
+  const method = pending.method ?? posted.method;
+  const channel = pending.paymentChannel ?? posted.paymentChannel;
+  return (
+    method === "card_purchase" &&
+    channel === "in store" &&
+    (posted.method == null || posted.method === method) &&
+    (posted.paymentChannel == null || posted.paymentChannel === channel)
+  );
+}
+
 function pendingLink(
   pending: DuplicateRow,
   posted: DuplicateRow,
@@ -179,13 +190,12 @@ function pendingLink(
   const daysApart = dayGap(pending, posted);
   if (!Number.isFinite(daysApart)) return refuse("invalid_date");
   if (daysApart > rules.windowDays) return refuse("outside_window");
-  const difference = before - after;
+  const difference = before - after || 0;
   if (
     difference !== 0 &&
     (before >= 0 ||
       difference < 0 ||
-      pending.method !== "card_purchase" ||
-      pending.paymentChannel !== "in store" ||
+      !isCardPresentPurchase(pending, posted) ||
       BigInt(difference) * 100n > -BigInt(before) * BigInt(rules.maxTipPercent))
   )
     return refuse("unequal_amount");

@@ -357,6 +357,46 @@ describe("[control:B21-PENDING] pending links", () => {
     ).toEqual({ kind: "refusal", reason: "unequal_amount" });
   });
 
+  test("a tip requires consistent card and channel evidence on both rows", () => {
+    for (const change of [
+      { method: "ach", paymentChannel: "online" },
+      { method: "ach" },
+      { paymentChannel: "online" },
+    ]) {
+      expect(score(pending, { ...posted, ...change, amountMinor: -625 })).toEqual({
+        kind: "refusal",
+        reason: "unequal_amount",
+      });
+    }
+  });
+
+  test("the posted row can supply missing card and channel evidence for a tip", () => {
+    const tip = {
+      ...posted,
+      amountMinor: -625,
+      method: "card_purchase",
+      paymentChannel: "in store",
+    };
+    for (const change of [
+      { method: null, paymentChannel: null },
+      { method: null },
+      { paymentChannel: null },
+    ]) {
+      expect(score({ ...pending, ...change }, tip)).toMatchObject({
+        kind: "carry",
+        tier: "2b",
+        amountChanged: true,
+        evidence: { amountDifferenceMinor: 125 },
+      });
+    }
+  });
+
+  test("tier 2b reports positive zero for a change from negative zero to zero", () => {
+    const result = score({ ...pending, amountMinor: -0 }, { ...posted, amountMinor: 0 });
+    if (result.kind !== "carry" || result.tier !== "2b") throw new Error("expected tier 2b");
+    expect(Object.is(result.evidence.amountDifferenceMinor, 0)).toBe(true);
+  });
+
   test("a failed pending link never falls through to a flag or fingerprint", () => {
     const a = { ...pending, bookedDate: first.bookedDate, description: "Coffee Shop" };
     const b = { ...second, duplicated: true };
