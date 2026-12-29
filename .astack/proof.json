@@ -51,6 +51,11 @@
       "modelRefs": ["ReadOnly", "Isolation"]
     },
     {
+      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
+      "obligation": "B21-CURRENT",
+      "modelRefs": ["FreshEvidence", "Completion"]
+    },
+    {
       "path": "apps/api/src/services/jobs/inline-bodies.ts",
       "obligation": "B21-CURRENT",
       "modelRefs": ["FreshEvidence", "Completion"]
@@ -108,6 +113,11 @@
       "modelRefs": ["LiveOnly", "DecisionMemory"]
     },
     {
+      "path": "apps/api/src/services/notifications/__tests__/unsubscribe.test.ts",
+      "obligation": "B21-NEWS",
+      "modelRefs": ["LiveOnly"]
+    },
+    {
       "path": "apps/api/src/services/notifications/consumers.test.ts",
       "obligation": "B21-NEWS",
       "modelRefs": ["LiveOnly", "DecisionMemory"]
@@ -116,6 +126,11 @@
       "path": "apps/api/src/services/notifications/events.ts",
       "obligation": "B21-NEWS",
       "modelRefs": ["LiveOnly", "DecisionMemory"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/unsubscribe.ts",
+      "obligation": "B21-NEWS",
+      "modelRefs": ["LiveOnly"]
     },
     {
       "path": "apps/api/src/trpc/routers/imports.ts",
@@ -192,7 +207,43 @@
       "modelRefs": ["DecisionMemory", "FreshEvidence"]
     },
     {
-      "path": "formal/b21-s3-duplicate-candidates/*",
+      "path": "formal/b21-s3-duplicate-candidates/StatementOverlap.cfg",
+      "obligation": "B21-CURRENT",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "DecisionMemory",
+        "FreshEvidence",
+        "LiveOnly",
+        "Completion"
+      ]
+    },
+    {
+      "path": "formal/b21-s3-duplicate-candidates/StatementOverlap.tla",
+      "obligation": "B21-CURRENT",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "DecisionMemory",
+        "FreshEvidence",
+        "LiveOnly",
+        "Completion"
+      ]
+    },
+    {
+      "path": "formal/b21-s3-duplicate-candidates/contract.md",
+      "obligation": "B21-CURRENT",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "DecisionMemory",
+        "FreshEvidence",
+        "LiveOnly",
+        "Completion"
+      ]
+    },
+    {
+      "path": "formal/b21-s3-duplicate-candidates/spec-drift.json",
       "obligation": "B21-CURRENT",
       "modelRefs": [
         "ReadOnly",
