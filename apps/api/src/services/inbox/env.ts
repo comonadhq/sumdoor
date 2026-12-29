@@ -1,3 +1,4 @@
+import { gatewayProvider } from "@sumdoor/llm/gateway";
 import { z } from "zod";
 
 const signingKey = z.base64().min(1);
@@ -13,4 +14,27 @@ export function inboundKeys(secret: string | undefined): Buffer[] {
     keys.push(Buffer.from(encoded.data, "base64"));
   }
   return keys;
+}
+
+const fastModel = "anthropic/claude-haiku-5.5";
+const extractionEnv = z.object({
+  SUMDOOR_MODEL_FAST: z.string().trim().optional(),
+  AI_GATEWAY_API_KEY: z.string().trim().min(1),
+});
+
+export function inboxProvider(
+  env: NodeJS.ProcessEnv = process.env,
+  fetch?: typeof globalThis.fetch,
+  timeoutMs = 8_000,
+) {
+  const parsed = extractionEnv.safeParse(env);
+  if (!parsed.success) return null;
+  const fast = parsed.data.SUMDOOR_MODEL_FAST || fastModel;
+  if (fast !== fastModel) return null;
+  return gatewayProvider({
+    apiKey: parsed.data.AI_GATEWAY_API_KEY,
+    models: { fast },
+    timeoutMs,
+    fetch,
+  });
 }

@@ -46,6 +46,7 @@
     "@sumdoor/cache": "workspace:*",
     "@sumdoor/categories": "workspace:*",
     "@sumdoor/db": "workspace:*",
+    "@sumdoor/documents": "workspace:*",
     "@sumdoor/email": "workspace:*",
     "@sumdoor/health": "workspace:*",
     "@sumdoor/i18n": "workspace:*",
@@ -68,6 +69,7 @@
     "jose": "catalog:",
     "pino": "catalog:",
     "superjson": "catalog:",
+    "unpdf": "3.1.0",
     "zod": "catalog:"
   },
   "devDependencies": {

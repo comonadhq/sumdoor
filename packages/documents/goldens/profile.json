@@ -1,0 +1,104 @@
+{
+  "kind": "synthetic-replay",
+  "reviewer": "independent-reviewer:orchestrator-2026-12-29",
+  "model": "anthropic/claude-haiku-5.5",
+  "requestVersion": 1,
+  "corpusSha256": "d83521dd91f1c2032500b25e9b82f7840728421750fbf811f52422f69d8dc096",
+  "metrics": {
+    "type": {
+      "correct": 6,
+      "samples": 6,
+      "minimum": 1
+    },
+    "receipt.merchant": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "receipt.date": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "receipt.currency": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "receipt.total": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "receipt.subtotal": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "receipt.tax": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "receipt.taxRate": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "receipt.lineItems": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.issuer": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.invoiceDate": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.dueDate": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.invoiceNumber": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.currency": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.total": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.subtotal": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.tax": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.taxRate": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoice.lineItems": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    }
+  }
+}
