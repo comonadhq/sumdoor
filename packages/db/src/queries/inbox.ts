@@ -5,12 +5,12 @@ import type { InboxSource } from "../vocabularies";
 import type { Db } from "./db";
 
 export async function hasSenderBlock(db: Db, spaceId: string, senderPattern: string) {
+  const pattern = senderPattern.trim().toLowerCase();
+  if (!pattern) return false;
   const [block] = await db
     .select({ id: inboxBlocklist.id })
     .from(inboxBlocklist)
-    .where(
-      and(eq(inboxBlocklist.spaceId, spaceId), eq(inboxBlocklist.senderPattern, senderPattern)),
-    );
+    .where(and(eq(inboxBlocklist.spaceId, spaceId), eq(inboxBlocklist.senderPattern, pattern)));
   return block !== undefined;
 }
 

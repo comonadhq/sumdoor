@@ -93,6 +93,9 @@ test("[control:INBOX-READS] the sender and suggestion lookups require a Space un
     ] as const) {
       await inRole(tx, role, async (db) => {
         expect(await hasSenderBlock(db, owner.spaceId, sender)).toBe(true);
+        expect(await hasSenderBlock(db, owner.spaceId, "Offers@Example.Test")).toBe(true);
+        expect(await hasSenderBlock(db, owner.spaceId, " offers@example.test ")).toBe(true);
+        expect(await hasSenderBlock(db, owner.spaceId, "   ")).toBe(false);
         expect(await hasSenderBlock(db, other.spaceId, sender)).toBe(false);
         expect((await inboxItemByPath(db, owner.spaceId, path))?.id).toBe(itemId);
         const open = await openSuggestionForTransaction(db, owner.spaceId, transactionId);

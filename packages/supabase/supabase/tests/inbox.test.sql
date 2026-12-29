@@ -161,6 +161,9 @@ select throws_ok($$insert into inbox_blocklist(space_id,sender_pattern) select s
   '23505',null,'a sender block is unique in a Space');
 select throws_ok($$insert into inbox_blocklist(space_id,sender_pattern) select space_id,' ' from people where who=1$$,
   '23514',null,'blank pattern refused');
+select throws_ok(format('insert into inbox_blocklist(space_id,sender_pattern) select space_id,%L from people where who=1', pattern),
+  '23514', null, 'refuses a noncanonical sender pattern: ' || pattern)
+  from unnest(array['Offers@Example.Test', ' offers@example.test ', E'\toffers@example.test', E'\t']) pattern;
 select throws_ok($$insert into inbox_blocklist(space_id,sender_pattern) select space_id,'foreign' from people where who=2$$,
   '42501',null,'owner cannot block mail in another Space');
 select ok(exists(select from realtime.messages m join people p on m.topic=p.topic where p.who=1 and m.private

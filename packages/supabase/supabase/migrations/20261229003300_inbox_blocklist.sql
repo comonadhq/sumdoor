@@ -4,7 +4,8 @@
 create table public.inbox_blocklist (
   id uuid primary key default gen_random_uuid(),
   space_id uuid not null references public.spaces (id) on delete cascade,
-  sender_pattern text not null check (sender_pattern ~ '\S'),
+  sender_pattern text not null check (sender_pattern = lower(btrim(sender_pattern)) and sender_pattern <> '')
+    check (sender_pattern !~ '^\s|\s$'),
   reason text,
   unique (space_id, id),
   unique (space_id, sender_pattern)
