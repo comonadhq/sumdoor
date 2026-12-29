@@ -676,6 +676,7 @@ type ActivityTypesByLane = [
         "merchant_retired",
         "merchant_updated",
         "inbox_received",
+        "receipt_extracted",
       ]
     >
   >,

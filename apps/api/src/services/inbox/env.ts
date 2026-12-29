@@ -16,14 +16,24 @@ export function inboundKeys(secret: string | undefined): Buffer[] {
   return keys;
 }
 
-const fastModel = "anthropic/claude-haiku-5.5";
-const extractionEnv = z.object({
-  SUMDOOR_MODEL_FAST: z
+function modelId(fallback: string) {
+  return z
     .string()
     .trim()
     .optional()
-    .transform((model) => model || fastModel)
-    .pipe(z.string().regex(/^anthropic\/claude-(?:haiku|sonnet|opus)-\d+(?:\.\d+)?$/)),
+    .transform((model) => model || fallback)
+    .pipe(
+      z
+        .string()
+        .regex(
+          /^anthropic\/claude-(?:haiku|sonnet|opus)-(?:5\.(?:[5-9]|[1-9]\d+)|(?:[6-9]|[1-9]\d+)(?:\.\d+)?)$/,
+        ),
+    );
+}
+
+const extractionEnv = z.object({
+  SUMDOOR_MODEL_FAST: modelId("anthropic/claude-haiku-5.5"),
+  SUMDOOR_MODEL_SMART: modelId("anthropic/claude-sonnet-5.5"),
   AI_GATEWAY_API_KEY: z.string().trim().min(1),
 });
 
@@ -36,7 +46,7 @@ export function inboxProvider(
   if (!parsed.success) return null;
   return gatewayProvider({
     apiKey: parsed.data.AI_GATEWAY_API_KEY,
-    models: { fast: parsed.data.SUMDOOR_MODEL_FAST },
+    models: { fast: parsed.data.SUMDOOR_MODEL_FAST, smart: parsed.data.SUMDOOR_MODEL_SMART },
     timeoutMs,
     fetch,
   });

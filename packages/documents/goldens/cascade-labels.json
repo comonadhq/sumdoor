@@ -1,0 +1,43 @@
+[
+  {
+    "id": "restore",
+    "text": "Invoice SYN-41 from Synthetic Press. Issued 2026-10-02. Due 2026-10-20. Card 6.00, paper 4.00. Subtotal 10.00. Tax 2.00. Total GBP 12.00.",
+    "expected": {
+      "type": "invoice",
+      "issuer": "Synthetic Press",
+      "invoiceNumber": "SYN-41",
+      "invoiceDate": "2026-10-02",
+      "dueDate": "2026-10-20",
+      "currency": "GBP",
+      "total": 1200,
+      "subtotal": 1000,
+      "tax": 200,
+      "taxRate": "0.2",
+      "lineItems": [
+        { "name": "Card", "amountMinor": 600 },
+        { "name": "paper", "amountMinor": 400 }
+      ],
+      "repairs": ["total", "taxRate"],
+      "flags": []
+    }
+  },
+  {
+    "id": "review",
+    "text": "Invoice SYN-42 from Synthetic Mill. Issued 2026-10-09. Due 2026-10-08. Reel 7.00. Subtotal 8.00. Tax 1.00 (20%). Total EUR 10.00.",
+    "expected": {
+      "type": "invoice",
+      "issuer": "Synthetic Mill",
+      "invoiceNumber": "SYN-42",
+      "invoiceDate": "2026-10-09",
+      "dueDate": "2026-10-08",
+      "currency": "EUR",
+      "total": 1000,
+      "subtotal": 800,
+      "tax": 100,
+      "taxRate": "0.20",
+      "lineItems": [{ "name": "Reel", "amountMinor": 700 }],
+      "repairs": [],
+      "flags": ["total", "taxRate", "lineItems", "dueDate"]
+    }
+  }
+]

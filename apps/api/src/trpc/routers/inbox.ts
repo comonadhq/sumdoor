@@ -6,6 +6,7 @@ import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
 import { spaceOwnerId } from "../../services/access/read-contracts";
 import { ingest } from "../../services/inbox/ingest";
+import { ingestResult } from "../../services/inbox/jobs/ingest";
 import { getInboxItem, listInbox } from "../../services/inbox/read-contracts";
 import { prepareUpload, saveOriginal } from "../../services/inbox/upload";
 import {
@@ -146,6 +147,7 @@ export const inboxRouter = router({
     }),
   ingestEmail: explicitInternalProcedure
     .input(TASK_PAYLOADS["inbox.ingest"])
+    .output(ingestResult)
     .mutation(async ({ ctx, input }) => {
       const unavailable = () => {
         const reason = "ingest_unavailable";
@@ -162,10 +164,9 @@ export const inboxRouter = router({
       };
       if (input.emailId && !ctx.receiving) throw unavailable();
       try {
-        await ingest(ctx.withServiceTransaction, input, ctx.receiving, files());
+        return await ingest(ctx.withServiceTransaction, input, ctx.receiving, files());
       } catch {
         throw unavailable();
       }
-      return input;
     }),
 });

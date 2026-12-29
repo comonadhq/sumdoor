@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b19-s4b-extraction-cascade/contract.md"
+  ],
+  "tests": [
+    "packages/documents/src/cascade.test.ts",
+    "apps/api/src/services/inbox/__tests__/extraction.test.ts",
+    "apps/api/src/services/inbox/__tests__/ingest.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "CASCADE-ACCESS",
+      "controls": [
+        "CASCADE-SPACE",
+        "EXTRACT-ACCESS",
+        "EXTRACT-IMAGE",
+        "EXTRACT-PDF",
+        "EXTRACT-PRESERVE",
+        "EXTRACT-RETRY",
+        "EXTRACT-MAIL",
+        "EXTRACT-STOP",
+        "INGEST-PATH",
+        "INGEST-JOB"
+      ]
+    },
+    {
+      "criterion": "CASCADE-FIELDS",
+      "controls": [
+        "CASCADE-SCORE",
+        "CASCADE-ROUTE",
+        "CASCADE-MERGE",
+        "CASCADE-SELECT",
+        "CASCADE-CHECK",
+        "CASCADE-PROFILE",
+        "EXTRACT-SCALE",
+        "CASCADE-MERCHANT"
+      ]
+    },
+    {
+      "criterion": "CASCADE-COMMIT",
+      "controls": [
+        "CASCADE-MAIL",
+        "CASCADE-RECOVER",
+        "INGEST-ROLLBACK"
+      ]
+    }
+  ],
+  "exemptions": []
+}

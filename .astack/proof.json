@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B14/S7 Transfer and Rule capabilities have four-Door parity (#399)",
-  "base": "f5eb3cd44cc84148beb66db77080bfa5b91f0a65",
+  "base": "c69a2cd6e3e143690fe2c8a090c1fc8cc8ce4a0b",
   "scope": [
     {
       "path": ".astack/proof.json",
