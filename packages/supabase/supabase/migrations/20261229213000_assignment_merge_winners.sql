@@ -10,8 +10,15 @@ as $$
 declare
   snapshot jsonb;
 begin
-  select a.undo into snapshot from public.activities a
-  where a.id = assignment_id and a.type = 'merchant_assigned' and a.band = 'audit'
+  select case a.type
+    when 'merchant_assigned' then a.undo
+    when 'rule_applied' then (
+      select r.undo from public.rule_runs r
+      where r.space_id = a.space_id and r.id = (a.payload->>'ruleRunId')::uuid
+    )
+  end into snapshot
+  from public.activities a
+  where a.id = assignment_id and a.band = 'audit'
     and a.space_id in (select private.space_ids_for_user());
   if snapshot is null then return; end if;
 
@@ -31,7 +38,7 @@ end;
 $$;
 
 comment on function private.assignment_merge_winners(uuid) is
-  'Lock the original Merchants through Undo and return only the merge pairs from the caller''s Merchant assignment.';
+  'Lock the original Merchants through Undo and return only the merge pairs from the caller''s Merchant assignment or Rule run.';
 revoke all on function private.assignment_merge_winners(uuid)
   from public, anon, sumdoor_api, sumdoor_jobs, sumdoor_service;
 grant execute on function private.assignment_merge_winners(uuid) to authenticated;

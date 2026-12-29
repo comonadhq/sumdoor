@@ -45,7 +45,7 @@ import { mergeTransactions } from "../../ledger/read-contracts";
 import { merge } from "../../platform/merchants";
 import { governance } from "../merchant-governance";
 import { mergePreferenceSpaces, preferenceSpaces } from "../read-contracts";
-import { RULE } from "../rule-contract";
+import { RULE, RULE_PREVIEW_RESULT } from "../rule-contract";
 
 const api = openDatabase();
 const admin = openDatabase(loginAs("postgres", "postgres"));
@@ -836,6 +836,83 @@ test.each(["unlocked", "merchant_id", "display_name", "winner alias", "retiremen
         aliases: [{ id: aliasId, merchantId: target }],
       });
       if (mode === "unlocked") expect(await groups()).toEqual([winnerId, winnerId]);
+    });
+  },
+  15000,
+);
+
+test.each(["unlocked", "merchant_id", "display_name", "retirement"] as const)(
+  "Rule application Undo restores the original Merchant through a merge (%s)",
+  async (mode) => {
+    await doorFixture(async (input, spaceId, call, otherId) => {
+      const { loserId, winnerId } = input;
+      const accountId = await mintAccount(admin, spaceId, "EUR");
+      await admin.execute(
+        sql`update public.accounts set history_complete_from = '2026-01-01' where id = ${accountId}`,
+      );
+      const lockedFields = mode === "merchant_id" || mode === "display_name" ? [mode] : [];
+      const id = await insertInBase(
+        admin,
+        { accountId, spaceId, currency: "EUR" },
+        {
+          merchantId: loserId,
+          merchantSource: "normalized",
+          merchantConfidence: 90,
+          displayName: "Old Orchard",
+          lockedFields,
+        },
+      );
+      const actions =
+        mode === "merchant_id" ? { ...display, merchantId: otherId } : { merchantId: otherId };
+      const { id: ruleId } = RULE.parse(
+        dataOf(await call("rules.create", { ...fruit, conditions: currency, actions })),
+      );
+      const { previewRevision } = RULE_PREVIEW_RESULT.parse(
+        dataOf(await call("rules.preview", { ruleId })),
+      );
+      dataOf(
+        await call("rules.applyRule", { ruleId, previewRevision, mutationId: crypto.randomUUID() }),
+      );
+      const temporary = mode === "merchant_id" ? loserId : otherId;
+      expect(await merchantRows(spaceId)).toMatchObject([{ id, merchantId: temporary }]);
+      const [application] = await admin
+        .select({ id: activities.id })
+        .from(activities)
+        .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "rule_applied")));
+      if (!application) throw new Error("Missing Rule application");
+      if (mode === "retirement") {
+        await admin.update(merchants).set({ status: "retired" }).where(eq(merchants.id, loserId));
+      } else {
+        await retireAndQueue(input);
+        await jobs.dispatchNow("merchants.apply_merge", input);
+      }
+      if (mode !== "merchant_id") expect(await mergedSpaces(loserId)).toEqual([]);
+      const groups = async () => (await listRollups(admin, spaceId)).map((row) => row.merchantId);
+      expect(await groups()).toEqual([temporary, temporary]);
+      expect(dataOf(await call("activities.undo", application))).toEqual({
+        ...application,
+        type: "rule_applied",
+      });
+      const merchantId = mode === "merchant_id" || mode === "retirement" ? loserId : winnerId;
+      const displayName = mode === "unlocked" ? "Synthetic Orchard" : "Old Orchard";
+      expect({
+        stored: await merchantRows(spaceId),
+        read: dataOf(await call("transactions.get", { id })),
+        groups: await groups(),
+      }).toMatchObject({
+        stored: [{ id, merchantId, displayName, lockedFields }],
+        read: { merchantId: merchantId === loserId ? null : winnerId },
+        groups: [merchantId, merchantId],
+      });
+      const events = await admin
+        .select({ payload: activities.payload })
+        .from(activities)
+        .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "transactions_enriched")));
+      expect(events).toMatchObject(
+        mode === "merchant_id"
+          ? []
+          : [{ payload: { transactionIds: [id], resolved: [{ merchantId }] } }],
+      );
     });
   },
   15000,

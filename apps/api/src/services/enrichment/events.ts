@@ -1,3 +1,4 @@
+import type { Db } from "@sumdoor/db/queries/db";
 import { LANE_B_ACTIVITY_TYPES, type LaneBActivityType } from "@sumdoor/db/vocabularies";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 
@@ -86,6 +87,23 @@ import { assignmentMergeWinners } from "../platform/read-contracts";
 import { ALIAS_CHANGE, checkAlias, restoreAlias } from "./aliases";
 import { enrichedEvent } from "./enrich";
 import { merchantDisplayNames } from "./read-contracts";
+
+async function restoredMerchantEvents(
+  db: Db,
+  spaceId: string,
+  activityId: string,
+  requestId: string,
+  changed: string[],
+) {
+  const events = [];
+  for (let i = 0; i < changed.length; i += RESOLUTION_BATCH_SIZE) {
+    const transactionIds = changed.slice(i, i + RESOLUTION_BATCH_SIZE);
+    const page = await resolutionRows(db, spaceId, { transactionIds });
+    events.push(enrichedEvent([activityId, requestId], page));
+  }
+  return events;
+}
+
 const tMerchants = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
 const staleAlias = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
@@ -143,12 +161,7 @@ export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
               before.merchantId !== after.merchantId || before.displayName !== after.displayName,
           )
           .map((row) => row.id);
-        const events = [];
-        for (let i = 0; i < changed.length; i += RESOLUTION_BATCH_SIZE) {
-          const transactionIds = changed.slice(i, i + RESOLUTION_BATCH_SIZE);
-          const page = await resolutionRows(db, spaceId, { transactionIds });
-          events.push(enrichedEvent([id, requestId], page));
-        }
+        const events = await restoredMerchantEvents(db, spaceId, id, requestId, changed);
         return { ok: true, events };
       },
     }),
@@ -249,16 +262,18 @@ export const ENRICHMENT_LANE_A_EVENT_REGISTRATIONS = [
     activities: [{ type: "rule_applied", band: "audit", priority: 4 }],
     handler: defineUndo({
       requiredScope: "rules.write",
-      schema: z.object({ undo: z.object({ ruleRunId: z.guid() }) }),
+      schema: z.object({ id: z.guid(), undo: z.object({ ruleRunId: z.guid() }) }),
       effect: () => tRules("undoEffect"),
-      async check(db, spaceId, { undo }) {
+      async check(db, spaceId, { id, undo }) {
         const row = await findRun(db, spaceId, undo.ruleRunId, true);
-        return checkRuleChanges(db, spaceId, row?.undo);
+        const winners = await assignmentMergeWinners(db, id);
+        return checkRuleChanges(db, spaceId, row?.undo, winners);
       },
-      async inverse(db, spaceId, { undo }, _hooks, prepared) {
-        await restoreRuleChanges(db, spaceId, prepared);
+      async inverse(db, spaceId, { id, undo }, { requestId }, prepared) {
+        const changed = await restoreRuleChanges(db, spaceId, prepared);
         await db.update(ruleRuns).set({ undo: null }).where(runWhere(spaceId, undo.ruleRunId));
-        return { ok: true, events: [] };
+        const events = await restoredMerchantEvents(db, spaceId, id, requestId, changed);
+        return { ok: true, events };
       },
     }),
   },
