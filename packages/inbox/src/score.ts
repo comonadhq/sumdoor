@@ -91,7 +91,8 @@ function nameSignal(left: string, right: string) {
     : 0;
 }
 
-function magnitude(value: number) {
+function magnitude(value: number | null) {
+  if (value === null) return null;
   if (!Number.isSafeInteger(value)) throw new RangeError("Invalid minor units");
   return BigInt(Math.abs(value));
 }
@@ -125,38 +126,38 @@ function moneyAndDate(side: Side) {
 type MoneyAndDate = ReturnType<typeof moneyAndDate>;
 
 function compareAmounts(document: MoneyAndDate, transaction: MoneyAndDate, same: boolean) {
+  const total = magnitude(document.amountMinor);
+  const paid = magnitude(transaction.amountMinor);
   const a = document.base;
   const b = transaction.base;
+  const baseTotal = a && magnitude(a.amountMinor);
+  const basePaid = b && magnitude(b.amountMinor);
   const common =
-    a?.amountMinor != null &&
-    b?.amountMinor != null &&
+    a !== null &&
+    b !== null &&
+    baseTotal !== null &&
+    basePaid !== null &&
     a.currency !== null &&
     a.currency === b.currency &&
     a.exponent === b.exponent;
   const currencyScore = same ? CURRENCY.same : common ? CURRENCY.commonBase : CURRENCY.other;
   if (
-    document.amountMinor === null ||
-    transaction.amountMinor === null ||
+    total === null ||
+    paid === null ||
     document.currency === null ||
     transaction.currency === null
   ) {
     return { currencyScore, amountScore: 0, amountBasis: "missing_amount" } as const;
   }
   if (same) {
-    const amountScore = amountSignal(
-      magnitude(document.amountMinor),
-      magnitude(transaction.amountMinor),
-      false,
-      true,
-    );
+    const amountScore = amountSignal(total, paid, false, true);
     return { currencyScore, amountScore, amountBasis: "native" } as const;
   }
   if (!common) return { currencyScore, amountScore: 0, amountBasis: "missing_rate" } as const;
   if (!Number.isSafeInteger(a.exponent) || a.exponent < 0 || a.exponent > MAX_EXPONENT)
     throw new RangeError("Invalid currency exponent");
-  const total = magnitude(a.amountMinor);
-  const large = total >= LARGE_BASE_MAJOR * 10n ** BigInt(a.exponent);
-  const amountScore = amountSignal(total, magnitude(b.amountMinor), large, false);
+  const large = baseTotal >= LARGE_BASE_MAJOR * 10n ** BigInt(a.exponent);
+  const amountScore = amountSignal(baseTotal, basePaid, large, false);
   return { currencyScore, amountScore, amountBasis: large ? "large_base" : "base" } as const;
 }
 

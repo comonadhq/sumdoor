@@ -132,6 +132,36 @@ function foreign(total: number, paid: number, exponent = 2): MatchFacts {
   };
 }
 
+const invalidAmounts = [NaN, Infinity, -Infinity, 100.5, Number.MAX_SAFE_INTEGER + 1];
+
+for (const side of ["document", "transaction"] as const) {
+  const pair = foreign(10000, 10000);
+  for (const [basis, facts] of [
+    ["base", pair],
+    ["missing_rate", { ...pair, transaction: { ...pair.transaction, base: null } }],
+    ["missing_amount", { ...pair, [side]: { ...pair[side], currency: null } }],
+    ["invalid currency", { ...pair, [side]: { ...pair[side], currency: " " } }],
+  ] as const) {
+    test.each(invalidAmounts)(`${basis} rejects ${side} minor units of %p`, (amountMinor) => {
+      expect(() => scoreMatch({ ...facts, [side]: { ...facts[side], amountMinor } })).toThrow(
+        RangeError,
+      );
+    });
+  }
+}
+
+test("a missing total cannot hide invalid minor units on the other side", () => {
+  expect(() => amount(null, NaN)).toThrow(RangeError);
+  expect(() => amount(Infinity, null)).toThrow(RangeError);
+});
+
+test("evidence rejects invalid minor units in an unused snapshot", () => {
+  const base = { currency: "", exponent: 2, amountMinor: 100.5 };
+  expect(() => scoreMatch({ ...receipt, document: { ...receipt.document, base } })).toThrow(
+    RangeError,
+  );
+});
+
 test.each([
   [99999, 100999, 950],
   [99999, 100998, 980],
