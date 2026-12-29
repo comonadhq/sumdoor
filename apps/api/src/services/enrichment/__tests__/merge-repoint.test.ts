@@ -279,9 +279,10 @@ test("[control:B18-EVIDENCE] Inbox keeps the original receipt evidence and recog
 
 async function mergedSpaces(loserId: string) {
   const rows = await admin
-    .select({ spaceId: activities.spaceId })
+    .select({ spaceId: activities.spaceId, band: activities.band })
     .from(activities)
     .where(and(eq(activities.type, "merchant_merged"), eq(activities.dedupKey, loserId)));
+  for (const row of rows) expect(row.band).toBe("audit");
   return rows.map(({ spaceId }) => spaceId).sort();
 }
 
@@ -327,6 +328,44 @@ async function ruleFixture(
 
 const fruit = { name: "Fruit", effectiveFrom: "2026-01-01", priority: 0 };
 
+async function deleteRule(call: RuleCall, spaceId: string, id: string) {
+  expect(dataOf(await call("rules.delete", { id }))).toEqual({ id });
+  const [deletion] = await admin
+    .select({ id: activities.id })
+    .from(activities)
+    .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "rule_deleted")));
+  if (!deletion) throw new Error("Missing Rule deletion");
+  return deletion;
+}
+
+test("Undo restores an active Rule deleted before the Merchant merge", async () => {
+  await ruleFixture(async (input, spaceId, call) => {
+    const { loserId, winnerId } = input;
+    const { id, active } = RULE.parse(
+      dataOf(
+        await call("rules.create", { ...fruit, conditions: merchant(loserId), actions: display }),
+      ),
+    );
+    expect(active).toBe(true);
+    const deletion = await deleteRule(call, spaceId, id);
+    expect(dataOf(await call("rules.list", {}))).toMatchObject({ rules: [] });
+
+    await retireAndQueue(input);
+    await jobs.dispatchNow("merchants.apply_merge", input);
+    const spaces = await mergePreferenceSpaces(admin, loserId);
+    const audit = await mergedSpaces(loserId);
+    const undo = await call("activities.undo", deletion);
+    expect({ spaces, audit, undo }).toMatchObject({
+      spaces: [spaceId],
+      audit: [spaceId],
+      undo: { ok: true, data: { ...deletion, type: "rule_deleted" } },
+    });
+    expect(dataOf(await call("rules.list", {}))).toMatchObject({
+      rules: [{ id, active: true, conditions: merchant(winnerId), actions: display }],
+    });
+  });
+}, 15000);
+
 for (const mode of ["condition", "action", "retired"] as const)
   test(
     mode === "retired"
@@ -347,12 +386,7 @@ for (const mode of ["condition", "action", "retired"] as const)
             .set({ status: "retired" })
             .where(eq(merchants.id, input.loserId));
         else await retireAndQueue(input);
-        expect(dataOf(await call("rules.delete", { id }))).toEqual({ id });
-        const [deletion] = await admin
-          .select({ id: activities.id })
-          .from(activities)
-          .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "rule_deleted")));
-        if (!deletion) throw new Error("Missing Rule deletion");
+        const deletion = await deleteRule(call, spaceId, id);
         const undo = await call("activities.undo", deletion);
         if (mode === "retired") {
           expect(undo).toMatchObject({

@@ -453,12 +453,9 @@ export async function mergePreferenceSpaces(db: Db, merchantId: string) {
     .selectDistinct({ spaceId: rules.spaceId })
     .from(rules)
     .where(
-      and(
-        isNull(rules.deletedAt),
-        or(
-          sql`${rules.actions}->>'merchantId' = ${merchantId}`,
-          sql`${rules.conditions} @> ${condition}::jsonb`,
-        ),
+      or(
+        sql`${rules.actions}->>'merchantId' = ${merchantId}`,
+        sql`${rules.conditions} @> ${condition}::jsonb`,
       ),
     );
   const corrections = await db
