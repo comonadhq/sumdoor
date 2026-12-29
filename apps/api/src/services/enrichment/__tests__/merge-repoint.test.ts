@@ -581,3 +581,48 @@ test("only merge counts open correction submissions and reports each Space once"
     expect(await mergedSpaces(loserId)).toEqual(spaces);
   });
 }, 15000);
+
+test("a locked Merchant still matches the first Rule after merge", async () => {
+  await fixture(async (input, { userId, spaceId }) => {
+    const { locked } = await payments(spaceId, input.loserId, 1);
+    await admin.execute(sql`update public.users set onboarded_at = now() where id = ${userId}`);
+    const caller = rulesRouter.createCaller(contextFor(api, userPrincipal(userId, spaceId)));
+    const { id: ruleId } = await caller.create({
+      ...fruit,
+      conditions: merchant(input.loserId),
+      actions: { ...display, merchantId: input.loserId },
+    });
+    const later = await caller.create({
+      ...fruit,
+      priority: 1,
+      conditions: currency,
+      actions: { displayName: "Fallback" },
+    });
+    expect((await caller.preview({ ruleId })).affectedCount).toBe(1);
+    await retireAndQueue(input);
+    await jobs.dispatchNow("merchants.apply_merge", input);
+    const preview = await caller.preview({ ruleId });
+    expect(preview.changes).toEqual([{ id: locked, actions: display }]);
+    expect(await caller.preview({ ruleId, transactionIds: [locked] })).toEqual(preview);
+    expect((await caller.preview({ ruleId: later.id })).skipped).toEqual([
+      { id: locked, reason: "earlier_rule" },
+    ]);
+    const { runId } = await caller.applyRule({
+      ruleId,
+      previewRevision: preview.previewRevision,
+      mutationId: crypto.randomUUID(),
+    });
+    expect((await caller.list({ runId })).run).toMatchObject({
+      status: "completed",
+      appliedIds: [locked],
+      actionCodes: ["displayName"],
+    });
+    const [row] = await admin.select().from(transactions).where(eq(transactions.id, locked));
+    expect(row).toMatchObject({
+      ...display,
+      merchantId: input.loserId,
+      lockedFields: ["merchant_id"],
+    });
+    expect((await caller.preview({ ruleId })).skipped).toEqual([{ id: locked, reason: "locked" }]);
+  });
+}, 15000);

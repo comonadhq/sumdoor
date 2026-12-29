@@ -28,6 +28,7 @@ import {
   type RuleWriter,
   similarTransactions,
 } from "../ledger/read-contracts";
+import { mergedMerchantWinners } from "../notifications/read-contracts";
 import { appliedEvent, ruleEnvelope } from "./jobs/apply";
 import { categoriesByIds } from "./read-contracts";
 import {
@@ -148,16 +149,22 @@ async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREV
     ids: transactionIds,
   });
   if (transactionIds && transactionIds.length !== candidates.length) throw forbidden();
+  const merchantIds = ordered.some((rule) =>
+    rule.conditions.all.some((condition) => condition.field === "merchantId"),
+  )
+    ? [...new Set(candidates.flatMap((row) => row.merchantId ?? []))]
+    : [];
+  const winners = await mergedMerchantWinners(db, spaceId, merchantIds);
   const targets = transactionIds
     ? candidates
-    : candidates.filter((row) => matchesRule(requested, row));
+    : candidates.filter((row) => matchesRule(requested, row, winners));
   async function addSplitDefaults(rows: typeof targets) {
     const ids = rows.flatMap((row) => row.splits.flatMap((part) => part.categoryId ?? []));
     for (const category of await categoriesByIds(db, spaceId, ids))
       defaults.set(category.id, category.flowTypeDefault);
   }
   await addSplitDefaults(targets);
-  const matches = evaluateRule(requested, ordered, targets, defaults);
+  const matches = evaluateRule(requested, ordered, targets, defaults, winners);
   const inputs = await ruleProjectionInputs(db, spaceId, targets, matches.changes);
   const { versions, dependencies } = inputs;
   await addSplitDefaults(dependencies);
