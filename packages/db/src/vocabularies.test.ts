@@ -18,6 +18,8 @@ import type {
   fxRates,
   importBatches,
   importPresets,
+  inboxItems,
+  matchSuggestions,
   merchantAliases,
   merchants,
   merchantSubmissions,
@@ -96,8 +98,18 @@ import {
   type ImportPresetDateFormat,
   type ImportPresetDecimalSeparator,
   type ImportPresetTarget,
+  type INBOX_SOURCES,
+  type INBOX_STATUSES,
+  type INBOX_TYPES,
+  type InboxSource,
+  type InboxStatus,
+  type InboxType,
   LANE_B_ACTIVITY_TYPES,
   type LANE_C_ACTIVITY_TYPES,
+  type MATCH_SUGGESTION_STATUSES,
+  type MATCH_TYPES,
+  type MatchSuggestionStatus,
+  type MatchType,
   type MERCHANT_ALIAS_KINDS,
   type MERCHANT_ALIAS_PROVIDERS,
   type MERCHANT_ALIAS_SCOPES,
@@ -836,6 +848,23 @@ type Static = [
       readonly ["exact", "normalized", "regex", "prefix", "provider_entity"]
     >
   >,
+  Held<Equal<typeof INBOX_SOURCES, readonly ["email", "upload", "chat", "mcp"]>>,
+  Held<Equal<(typeof inboxItems.$inferSelect)["source"], InboxSource>>,
+  Held<Equal<typeof INBOX_TYPES, readonly ["receipt", "invoice", "statement", "other"]>>,
+  Held<Equal<(typeof inboxItems.$inferSelect)["type"], InboxType | null>>,
+  Held<
+    Equal<
+      typeof INBOX_STATUSES,
+      readonly ["processing", "archived", "pending", "suggested", "matched", "no_match"]
+    >
+  >,
+  Held<Equal<(typeof inboxItems.$inferSelect)["status"], InboxStatus>>,
+  Held<Equal<typeof MATCH_TYPES, readonly ["suggested", "high_confidence"]>>,
+  Held<Equal<(typeof matchSuggestions.$inferSelect)["matchType"], MatchType>>,
+  Held<
+    Equal<typeof MATCH_SUGGESTION_STATUSES, readonly ["open", "confirmed", "declined", "expired"]>
+  >,
+  Held<Equal<(typeof matchSuggestions.$inferSelect)["status"], MatchSuggestionStatus>>,
   Held<Equal<typeof MERCHANT_ALIAS_PROVIDERS, readonly ["saltedge", "plaid", "csv", "manual"]>>,
   Held<Equal<typeof MERCHANT_ALIAS_SCOPES, readonly ["global", "space"]>>,
   Held<Equal<typeof MERCHANT_ALIAS_STATUSES, readonly ["active", "rejected"]>>,
@@ -1020,9 +1049,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 165;
+    const held: Static["length"] = 175;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([165, [false, false]]);
+    expect([held, widened]).toEqual([175, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -1056,6 +1085,11 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.import_presets.decimal_separator",
       "public.import_presets.signage",
       "public.import_presets.target",
+      "public.inbox_items.source",
+      "public.inbox_items.status",
+      "public.inbox_items.type",
+      "public.match_suggestions.match_type",
+      "public.match_suggestions.status",
       "public.merchant_aliases.kind",
       "public.merchant_aliases.provider",
       "public.merchant_aliases.scope",

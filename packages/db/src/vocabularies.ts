@@ -513,6 +513,36 @@ export const TRANSACTION_MERCHANT_SOURCES = vocabulary(
 );
 export type TransactionMerchantSource = (typeof TRANSACTION_MERCHANT_SOURCES)[number];
 
+export const INBOX_SOURCES = vocabulary(
+  ["email", "upload", "chat", "mcp"],
+  "public.inbox_items.source",
+);
+export type InboxSource = (typeof INBOX_SOURCES)[number];
+
+export const INBOX_TYPES = vocabulary(
+  ["receipt", "invoice", "statement", "other"],
+  "public.inbox_items.type",
+);
+export type InboxType = (typeof INBOX_TYPES)[number];
+
+export const INBOX_STATUSES = vocabulary(
+  ["processing", "archived", "pending", "suggested", "matched", "no_match"],
+  "public.inbox_items.status",
+);
+export type InboxStatus = (typeof INBOX_STATUSES)[number];
+
+export const MATCH_TYPES = vocabulary(
+  ["suggested", "high_confidence"],
+  "public.match_suggestions.match_type",
+);
+export type MatchType = (typeof MATCH_TYPES)[number];
+
+export const MATCH_SUGGESTION_STATUSES = vocabulary(
+  ["open", "confirmed", "declined", "expired"],
+  "public.match_suggestions.status",
+);
+export type MatchSuggestionStatus = (typeof MATCH_SUGGESTION_STATUSES)[number];
+
 /* spine */
 export const PROVIDER_WEBHOOK_SENDERS = vocabulary(
   ["saltedge", "plaid", "resend"],

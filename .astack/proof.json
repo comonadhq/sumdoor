@@ -1,473 +1,253 @@
 {
   "version": 1,
-  "change": "B14/S4 — Kind and refund derivation preserve spend (#396)",
-  "base": "1f883566b3084ac0b54753e91ea1530627e128a7",
+  "change": "B19/S1 — Inbox documents have one stable same-Space identity",
+  "base": "b17794599f9ef53ecd9bba2f942d41dfd3ca9672",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "apps/api/src/services/enrichment/events.ts",
-      "obligation": "B14-LOCK",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/import-job.test.ts",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "apps/api/src/services/ledger/__tests__/inbox-attachments.test.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/refund-rule.test.ts",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "apps/api/src/services/ledger/transaction-attachments.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "apps/api/src/services/ledger/fx.ts",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "apps/api/src/services/ledger/write-contracts.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "apps/api/src/services/ledger/import-undo.ts",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/import.ts",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/merchant-patches.ts",
-      "obligation": "B14-LOCK",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/refund-history.ts",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/refunds.ts",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B14-LOCK",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transfers.ts",
-      "obligation": "B14-LOCK",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "docs/PRIVACY.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
-      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B14-LOCK",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "docs/product/blocks/B19.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
     },
     {
-      "path": "docs/product/blocks/B14.md",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "docs/product/domain/model.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "docs/product/pending/alex-b14-s4-refunds-flow-type.md",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "docs/product/pending/alex-b19-s1-inbox-schema.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "formal/b14-s4-refunds/Refunds.cfg",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "formal/b19-s1-inbox-schema/Inbox.cfg",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "formal/b14-s4-refunds/Refunds.tla",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "formal/b19-s1-inbox-schema/Inbox.tla",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "formal/b14-s4-refunds/contract.md",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "formal/b19-s1-inbox-schema/contract.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "formal/b14-s4-refunds/spec-drift.json",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "formal/b19-s1-inbox-schema/spec-drift.json",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "packages/db/src/queries/fx_snapshots.test.ts",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/queries/attachments.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "packages/db/src/queries/fx_snapshots.ts",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/queries/inbox.test.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
-      "path": "packages/db/src/queries/transfers.ts",
-      "obligation": "B14-LOCK",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/queries/inbox.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/queries/transactions.timing.test.ts",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace", "SingleLink"]
     },
     {
-      "path": "packages/ledger/src/refunds.test.ts",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/schema/inbox_blocklist.ts",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
     },
     {
-      "path": "packages/ledger/src/refunds.ts",
-      "obligation": "B14-HISTORY",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/schema/inbox_items.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
-      "path": "packages/ledger/src/sankey-basis.ts",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "packages/ledger/src/sankey-contract.ts",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/schema/match_suggestions.ts",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace", "SingleLink"]
     },
     {
-      "path": "packages/ledger/src/sankey-graph.ts",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/schema/transaction_details.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "packages/ledger/src/sankey.test.ts",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "packages/ledger/src/sankey.ts",
-      "obligation": "B14-RATE",
-      "modelRefs": [
-        "TypeOK",
-        "KindPolicy",
-        "SplitPolicy",
-        "RateOwnership",
-        "LockPreserved",
-        "ReplaySafe"
-      ]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261229003000_attachments_inbox.sql",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261229003100_inbox_items.sql",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261229003200_match_suggestions.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace", "SingleLink"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261229003300_inbox_blocklist.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/17_attachments_inbox.sql",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/65_inbox_items.sql",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/66_match_suggestions.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace", "SingleLink"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/67_inbox_blocklist.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/c.sql",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/attachments.test.sql",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/inbox.test.sql",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Inbox and documents",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/refunds.ts",
-      "symbol": "classifyTransactions"
+      "path": "packages/db/src/queries/inbox.ts",
+      "symbol": "createOrReuseInboxItem"
     },
-    "terms": ["Space", "Account", "Transaction", "Kind", "Split", "Transfer"],
+    "terms": ["Space", "Inbox item", "Match suggestion", "Transaction", "Attachment"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "StableIdentity",
+        "modelRef": "StableIdentity"
       },
       {
-        "name": "KindPolicy",
-        "modelRef": "KindPolicy"
+        "name": "SameSpace",
+        "modelRef": "SameSpace"
       },
       {
-        "name": "SplitPolicy",
-        "modelRef": "SplitPolicy"
+        "name": "SingleLink",
+        "modelRef": "SingleLink"
       },
       {
-        "name": "RateOwnership",
-        "modelRef": "RateOwnership"
-      },
-      {
-        "name": "LockPreserved",
-        "modelRef": "LockPreserved"
-      },
-      {
-        "name": "ReplaySafe",
-        "modelRef": "ReplaySafe"
+        "name": "ManualUndo",
+        "modelRef": "ManualUndo"
       }
     ],
     "adrs": [
@@ -477,8 +257,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b14-s4-refunds/spec-drift.json",
-      "criteria": ["B14-HISTORY", "B14-LOCK", "B14-RATE"]
+      "matrix": "formal/b19-s1-inbox-schema/spec-drift.json",
+      "criteria": ["INBOX-ORIGINAL", "INBOX-SPACE", "INBOX-LEDGER"]
     }
   },
   "category": {
@@ -487,168 +267,157 @@
     },
     "objects": [
       {
-        "name": "CreditAndHistory",
+        "name": "AttachmentRow",
         "link": {
-          "path": "packages/ledger/src/refunds.ts",
-          "symbol": "refundHistory"
+          "path": "packages/db/src/queries/attachments.ts",
+          "symbol": "AttachmentRow"
         }
       },
       {
-        "name": "PurchaseSelection",
+        "name": "AttachmentSnapshot",
         "link": {
-          "path": "packages/ledger/src/refunds.ts",
-          "symbol": "refundHistory"
+          "path": "packages/db/src/queries/attachments.ts",
+          "symbol": "toAttachmentSnapshot"
         }
       }
     ],
     "arrows": [
       {
-        "name": "refundHistory",
+        "name": "toAttachmentSnapshot",
+        "from": "AttachmentRow",
+        "to": "AttachmentSnapshot",
         "link": {
-          "path": "packages/ledger/src/refunds.ts",
-          "symbol": "refundHistory"
+          "path": "packages/db/src/queries/attachments.ts",
+          "symbol": "toAttachmentSnapshot"
         },
-        "effects": [],
-        "from": "CreditAndHistory",
-        "to": "PurchaseSelection"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal credit and purchase facts give the same age and purchase ID in any input order.",
+    "equality": "Snapshots agree exactly when their Attachment ID, kind and path agree.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The purchase selector defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The purchase selector defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The purchase selector defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The purchase selector defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The purchase selector defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The purchase selector defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The purchase selector defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The purchase selector defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       }
     ],
-    "typedWitness": "packages/ledger/src/refunds.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/inbox-attachments.test.ts"
   },
   "abstraction": {
-    "hides": "Ledger selects a purchase and derives Kind and Flow type under the locks of the caller. The snapshot writer uses the same selection.",
+    "hides": "Inbox selects the winning original. Ledger verifies Transaction visibility and decides whether an Attachment has a manual inverse.",
     "callersKnow": [
-      "Supply a Space and visible Transaction IDs.",
-      "Use the same transaction for a change and its derived fields."
+      "Supply the trusted Space and the original path. Keep the same service transaction for the link and the decision.",
+      "Use the returned IDs and events. Only unmatch can reverse a confirmed link."
     ],
-    "deletionTest": "Removing the purchase input lets a refund use the credit date rate.",
+    "deletionTest": "Without these contracts a caller must repeat the path conflict rule, the Transaction checks and the distinction between link and file removal.",
     "alternatives": [
       {
-        "name": "Store a purchase ID",
-        "rejectedBecause": "A Merchant correction can invalidate a stored match."
-      },
-      {
-        "name": "Wait for the purchase Account during a switch",
-        "rejectedBecause": "The refund child can run first."
+        "name": "One document per message",
+        "rejectedBecause": "A message can carry several files and another message can deliver the same file."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/refunds.ts",
-          "symbol": "classifyTransactions"
+          "path": "packages/db/src/queries/inbox.ts",
+          "symbol": "createOrReuseInboxItem"
         },
-        "modelAction": "Apply"
+        "modelAction": "Receive"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/merchant-patches.ts",
-          "symbol": "writeMerchantPatches"
+          "path": "packages/db/src/queries/inbox.ts",
+          "symbol": "inboxItemByPath"
         },
-        "modelAction": "Apply"
+        "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/transfers.ts",
-          "symbol": "writeLeg"
+          "path": "apps/api/src/services/ledger/write-contracts.ts",
+          "symbol": "linkInboxAttachment"
         },
-        "modelAction": "Apply"
+        "modelAction": "Link"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/fx.ts",
-          "symbol": "fillAbsentSnapshots"
+          "path": "apps/api/src/services/ledger/write-contracts.ts",
+          "symbol": "unlinkInboxAttachment"
         },
-        "modelAction": "Apply"
+        "modelAction": "Unlink"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/fx.ts",
-          "symbol": "recomputeSnapshots"
+          "path": "packages/db/src/queries/attachments.ts",
+          "symbol": "createAttachment"
         },
-        "modelAction": "Apply"
+        "modelAction": "Manual"
       }
     ],
     "omitted": [
-      "Tests check exact dates, currency conversion, Category sums, Split IDs and access across Spaces."
+      "The SQL tests cover the grants, Broadcast, search, field shapes and retention predicates.",
+      "The import tests check the source ownership of services, tables and queries."
     ]
   },
   "model": {
-    "module": "formal/b14-s4-refunds/Refunds.tla",
-    "config": "formal/b14-s4-refunds/Refunds.cfg",
+    "module": "formal/b19-s1-inbox-schema/Inbox.tla",
+    "config": "formal/b19-s1-inbox-schema/Inbox.cfg",
     "dependencies": [],
     "bounds": [
-      "One credit, one purchase and one Split. Four history classes describe the available evidence.",
-      "Two Base currencies and an available or absent purchase rate. A lock protects the complete snapshot."
+      "Two Spaces, four deliveries with three distinct document keys and three Transactions."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "KindPolicy",
-      "SplitPolicy",
-      "RateOwnership",
-      "LockPreserved",
-      "ReplaySafe"
-    ],
+    "invariants": ["TypeOK", "StableIdentity", "SameSpace", "SingleLink", "ManualUndo"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b14-s4-refunds/Refunds.tla",
-    "action": "Apply",
-    "original": "  /\\ snapshot' = Rate(h, pair, target, ready)",
-    "replacement": "  /\\ snapshot' = IF locked THEN Frozen ELSE <<target, \"credit\">>",
-    "defect": "Using the credit date for a matched refund breaks purchase rate reuse.",
+    "file": "formal/b19-s1-inbox-schema/Inbox.tla",
+    "action": "Receive",
+    "original": "  /\\ LET found == {r \\in rows : Key(r) = Key(d)}",
+    "replacement": "  /\\ LET found == {r \\in rows : Space[r] = Space[d] /\\ Message[r] = Message[d]}",
+    "defect": "A second file in the same message would reuse the first document.",
     "expect": {
       "kind": "invariant",
-      "name": "RateOwnership"
+      "name": "StableIdentity"
     }
   },
   "limits": [
-    "The model treats a write as one atomic change. Integration tests cover rollback and distinct Account chunks.",
-    "The model uses rate identities. The tests check the amount in minor units and the FX difference."
+    "Each committed write is atomic. PostgreSQL arbitrates concurrent writes and the transaction tests cover rollback.",
+    "A pair represents one live Attachment or open suggestion. SQL and query tests check physical IDs, decision times and retention. The model assumes visible canonical Transactions."
   ]
 }
