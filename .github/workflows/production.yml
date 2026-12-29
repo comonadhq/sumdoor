@@ -159,6 +159,7 @@ jobs:
               - 'packages/cli/**'
               - 'packages/db/**'
               - 'packages/documents/**'
+              - 'packages/e2e/**'
               - 'packages/health/**'
               - 'packages/i18n/**'
               - 'packages/import/**'
