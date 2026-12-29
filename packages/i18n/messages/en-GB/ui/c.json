@@ -54,6 +54,8 @@
     "loading": "Loading…",
     "logo": "Public logo",
     "manage": "Review details",
+    "mergeEffect": "Retire the duplicate Merchant and move its matches to the winner in {spaceCount} Spaces.",
+    "mergeRows": "The duplicate appears on {transactionCount} Transactions, including any locked matches.",
     "new": "New Merchant",
     "none": "No matches in the directory.",
     "readFailed": "We couldn’t load these records. Try again.",

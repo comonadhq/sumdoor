@@ -6,6 +6,7 @@ import {
   CANDIDATE_PROCEDURE,
   candidateInput,
   DECISION_PROCEDURE,
+  MERGE_PROCEDURE,
 } from "../enrichment/read-contracts";
 import type { Receiving } from "../inbox/ingest";
 import { INGEST_PROCEDURE } from "../inbox/jobs/ingest";
@@ -72,6 +73,12 @@ export async function callInline(
     case READ_FILE: {
       const { importsRouter } = await import("../../trpc/routers/imports");
       return importsRouter.createCaller(context).readFile(RANGE_INPUT.parse(input));
+    }
+    case MERGE_PROCEDURE: {
+      const { merchantsRouter } = await import("../../trpc/routers/merchants");
+      return merchantsRouter
+        .createCaller(context)
+        .mergeSource(TASK_PAYLOADS["merchants.apply_merge"].parse(input));
     }
     case DECISION_PROCEDURE: {
       const { merchantsRouter } = await import("../../trpc/routers/merchants");

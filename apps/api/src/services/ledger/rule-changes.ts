@@ -20,7 +20,7 @@ import {
 import { USER_CONFIDENCE } from "@sumdoor/merchants";
 import { z } from "zod";
 
-import { categoriesByIds } from "../enrichment/read-contracts";
+import { categoriesByIds, merchantDisplayNames } from "../enrichment/read-contracts";
 import { UNDO_STALE } from "./accounts";
 import { derivedFlow } from "./classification";
 import { storedSnapshot } from "./fx";
@@ -46,7 +46,12 @@ const fields = z.strictObject({
   merchantConfidence: z.int().nullable().optional(),
   tagIds: z.array(z.guid()).optional(),
 });
-const inverse = z.strictObject({ id: z.guid(), before: fields, after: fields });
+const inverse = z.strictObject({
+  id: z.guid(),
+  before: fields,
+  after: fields,
+  displayNameLocked: z.literal(true).optional(),
+});
 const undo = z.object({ rows: z.array(inverse).min(1) });
 type Values = z.output<typeof fields>;
 type Row = Awaited<ReturnType<typeof ruleTransactionRows>>[number];
@@ -189,7 +194,14 @@ export async function applyRuleChanges(
         ...(addTagIds ?? []),
       ].sort();
     await write(db, spaceId, row, after);
-    applied.push({ id, before: selected(row, after), after });
+    applied.push({
+      id,
+      before: selected(row, after),
+      after,
+      ...(merchantId && row.lockedFields.includes("display_name")
+        ? { displayNameLocked: true }
+        : {}),
+    });
   }
   const appliedIds = applied.map(({ id }) => id);
   const saved = await lockedRows(db, spaceId, appliedIds);
@@ -282,12 +294,23 @@ async function refundsMatchUndo(
   return true;
 }
 
-export async function checkRuleChanges(db: Db, spaceId: string, data: unknown) {
+export async function checkRuleChanges(
+  db: Db,
+  spaceId: string,
+  data: unknown,
+  winners: ReadonlyMap<string, string> = new Map(),
+) {
   const parsed = undo.safeParse(data);
   if (!parsed.success) return UNDO_STALE;
   const { rows } = parsed.data;
   const checkRefunds = rows.some(({ after }) => after.snapshot || after.merchantId !== undefined);
-  const before = new Map(rows.map((row) => [row.id, row.before]));
+  const names = await merchantDisplayNames(db, spaceId, [...winners.values()]);
+  const before = new Map<string, Values>();
+  for (const change of rows) {
+    const original = change.before.merchantId;
+    const winner = original && winners.get(original);
+    before.set(change.id, winner ? { ...change.before, merchantId: winner } : change.before);
+  }
   const ids = new Set(before.keys());
   if (checkRefunds) {
     await holdSpaceBaseCurrency(db, spaceId);
@@ -334,7 +357,19 @@ export async function checkRuleChanges(db: Db, spaceId: string, data: unknown) {
       (change.after.splitFlows && row.splitsStale)
     )
       return UNDO_STALE;
-    prepared.push({ row, before: change.before });
+    const restore = before.get(row.id);
+    if (!restore) return UNDO_STALE;
+    if (
+      restore.merchantId &&
+      restore.merchantId !== change.before.merchantId &&
+      !change.displayNameLocked &&
+      !row.lockedFields.includes("display_name")
+    ) {
+      const name = names.get(restore.merchantId);
+      if (name === undefined) return UNDO_STALE;
+      restore.displayName = name;
+    }
+    prepared.push({ row, before: restore });
   }
   if (checkRefunds && !(await refundsMatchUndo(db, spaceId, locked, before))) return UNDO_STALE;
   return { ok: true as const, prepared };
@@ -344,5 +379,11 @@ export async function restoreRuleChanges(
   spaceId: string,
   prepared: readonly { row: Row; before: Values }[],
 ) {
-  for (const { row, before } of prepared) await write(db, spaceId, row, before);
+  const changed: string[] = [];
+  for (const { row, before } of prepared) {
+    await write(db, spaceId, row, before);
+    if (before.merchantId !== undefined && before.merchantId !== row.merchantId)
+      changed.push(row.id);
+  }
+  return changed;
 }

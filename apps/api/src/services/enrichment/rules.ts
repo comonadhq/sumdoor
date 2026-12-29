@@ -28,6 +28,7 @@ import {
   type RuleWriter,
   similarTransactions,
 } from "../ledger/read-contracts";
+import { mergedMerchantWinners } from "../notifications/read-contracts";
 import { appliedEvent, ruleEnvelope } from "./jobs/apply";
 import { categoriesByIds } from "./read-contracts";
 import {
@@ -38,24 +39,24 @@ import {
   type RULE_UPDATE,
   type SavedRule,
 } from "./rule-contract";
-import { ruleReferences } from "./rule-references";
+import { resolveRuleMerchants, ruleDefinition, ruleReferences } from "./rule-references";
 
 const forbidden = () => doorError({ code: "FORBIDDEN" });
 const conflict = (reason: string) => doorError({ code: "CONFLICT", reason });
 const digest = (input: unknown) => createHash("sha256").update(JSON.stringify(input)).digest("hex");
 
-function definition(row: typeof rules.$inferSelect) {
-  const { id, name, priority, active, effectiveFrom, conditions, actions } = row;
-  return RULE.parse({ id, name, priority, active, effectiveFrom, conditions, actions });
+async function currentRules(db: Db, spaceId: string) {
+  return resolveRuleMerchants(db, spaceId, (await orderedRules(db, spaceId)).map(ruleDefinition));
 }
+
 export async function listRules(db: Db, spaceId: string, runId?: string) {
   const run = runId ? await findRun(db, spaceId, runId) : null;
   if (runId && !run) throw forbidden();
-  return { rules: (await orderedRules(db, spaceId)).map(definition), run: run ?? null };
+  return { rules: await currentRules(db, spaceId), run: run ?? null };
 }
 
-async function validate(db: Db, spaceId: string, rule: SavedRule) {
-  const defaults = await ruleReferences(db, spaceId, rule);
+async function validate(db: Db, spaceId: string, rule: SavedRule, mode: "preview" | "write") {
+  const defaults = await ruleReferences(db, spaceId, rule, mode);
   if (!defaults) throw forbidden();
   return defaults;
 }
@@ -77,21 +78,29 @@ async function insert(db: Db, spaceId: string, rule: SavedRule) {
 export async function createRule(db: Db, spaceId: string, input: z.output<typeof RULE_CREATE>) {
   await lockRuleOrder(db, spaceId);
   const rule = RULE.parse({ ...input, id: crypto.randomUUID(), active: input.active ?? true });
-  await validate(db, spaceId, rule);
+  await validate(db, spaceId, rule, "write");
   return { rule, events: [await insert(db, spaceId, rule)] };
 }
 export async function updateRule(db: Db, spaceId: string, input: z.output<typeof RULE_UPDATE>) {
   const row = await lockRule(db, spaceId, input.id);
   if (!row || row.deletedAt !== null) throw forbidden();
-  const previous = definition(row);
+  const previous = ruleDefinition(row);
   const defined = Object.entries(input).filter(([, value]) => value !== undefined);
-  const rule = RULE.parse({ ...previous, ...Object.fromEntries(defined) });
+  const [current, rule] = await resolveRuleMerchants(db, spaceId, [
+    previous,
+    RULE.parse({ ...previous, ...Object.fromEntries(defined) }),
+  ]);
+  if (!current || !rule) throw forbidden();
   const { id, ...patch } = rule;
   const fields = Object.keys(patch).filter(
     (key) => !isDeepStrictEqual(Reflect.get(previous, key), Reflect.get(patch, key)),
   );
-  if (rule.active || fields.includes("conditions") || fields.includes("actions"))
-    await validate(db, spaceId, rule);
+  if (
+    rule.active ||
+    !isDeepStrictEqual(current.conditions, rule.conditions) ||
+    !isDeepStrictEqual(current.actions, rule.actions)
+  )
+    await validate(db, spaceId, rule, "write");
   if (!fields.length) throw conflict("unchanged");
   await db
     .update(rules)
@@ -121,8 +130,13 @@ export async function deleteRule(
   return { event: "rule.deleted", keyParts: [id], payload: { ruleId: id }, undo: deletion };
 }
 
-async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREVIEW>) {
-  const ordered = (await orderedRules(db, spaceId)).map(definition);
+async function preview(
+  db: Db,
+  spaceId: string,
+  input: z.output<typeof RULE_PREVIEW>,
+  mode: "preview" | "write" = "preview",
+) {
+  const ordered = await currentRules(db, spaceId);
   const { draft, transactionIds } = input;
   let requested = ordered.find((rule) => rule.id === input.ruleId);
   if (draft) {
@@ -134,22 +148,28 @@ async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREV
   }
   if (!requested) throw forbidden();
   if (!requested.active) throw conflict("inactive_rule");
-  const defaults = await validate(db, spaceId, requested);
+  const defaults = await validate(db, spaceId, requested, mode);
   const candidates = await ruleCandidates(db, spaceId, {
     effectiveFrom: requested.effectiveFrom,
     ids: transactionIds,
   });
   if (transactionIds && transactionIds.length !== candidates.length) throw forbidden();
+  const merchantIds = ordered.some((rule) =>
+    rule.conditions.all.some((condition) => condition.field === "merchantId"),
+  )
+    ? [...new Set(candidates.flatMap((row) => row.merchantId ?? []))]
+    : [];
+  const winners = await mergedMerchantWinners(db, spaceId, merchantIds);
   const targets = transactionIds
     ? candidates
-    : candidates.filter((row) => matchesRule(requested, row));
+    : candidates.filter((row) => matchesRule(requested, row, winners));
   async function addSplitDefaults(rows: typeof targets) {
     const ids = rows.flatMap((row) => row.splits.flatMap((part) => part.categoryId ?? []));
     for (const category of await categoriesByIds(db, spaceId, ids))
       defaults.set(category.id, category.flowTypeDefault);
   }
   await addSplitDefaults(targets);
-  const matches = evaluateRule(requested, ordered, targets, defaults);
+  const matches = evaluateRule(requested, ordered, targets, defaults, winners);
   const inputs = await ruleProjectionInputs(db, spaceId, targets, matches.changes);
   const { versions, dependencies } = inputs;
   await addSplitDefaults(dependencies);
@@ -204,7 +224,12 @@ export async function applyRule(db: Db, spaceId: string, input: z.output<typeof 
     if (prior.requestHash !== requestHash) throw conflict("mutation_reused");
     return { ruleId: prior.ruleId, runId: prior.id, events };
   }
-  const { requested, targets, result } = await preview(db, spaceId, input);
+  const { requested, targets, result } = await preview(
+    db,
+    spaceId,
+    input,
+    input.draft ? "write" : "preview",
+  );
   if (result.previewRevision !== previewRevision) throw conflict("stale_preview");
   const ruleId = requested.id;
   if (input.draft) events.push(await insert(db, spaceId, requested));

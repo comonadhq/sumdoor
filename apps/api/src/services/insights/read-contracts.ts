@@ -1,4 +1,5 @@
 export { REPORT_QUERY, resolvePeriod } from "./basis";
+export { needsRollup } from "./monthly";
 export {
   FLOW_READ,
   CASH_FLOW,

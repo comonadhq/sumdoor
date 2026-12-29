@@ -26,6 +26,7 @@ export const LANE_C_TASK_IDS = [
   "ledger.recompute_base_account",
   "ledger.export",
   "ledger.enrich",
+  "merchants.apply_merge",
   "merchants.re_resolve",
   "inbox.ingest",
   "inbox.match",

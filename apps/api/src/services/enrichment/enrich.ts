@@ -156,7 +156,15 @@ export async function commitPage(
   const written = await write(db, spaceId, await proposals(db, spaceId, changes));
   if (!written.ok || written.staleIds.length) throw new EnrichmentInputsChanged();
   if (!written.changed.length) return 0;
-  const resolved = written.changed.map((row) => ({
+  record(spaceId, [enrichedEvent(keyParts, written.changed)]);
+  return written.changed.length;
+}
+
+export function enrichedEvent(
+  keyParts: readonly [string, ...string[]],
+  changed: readonly EnrichmentRow[],
+) {
+  const resolved = changed.map((row) => ({
     id: row.id,
     merchantId: row.merchantId,
     source: row.merchantSource,
@@ -170,20 +178,17 @@ export async function commitPage(
     transactionIds.length > ENRICHMENT_BATCH_SIZE
       ? [createHash("sha256").update(JSON.stringify(transactionIds)).digest("hex")]
       : transactionIds;
-  record(spaceId, [
-    {
-      event: "transaction.enriched",
-      keyParts: [...keyParts, ...pageKey],
-      payload: {
-        transactionIds,
-        resolved,
-        count: resolved.length,
-        unresolvedCount: resolved.filter((r) => r.merchantId === null).length,
-      },
-      undo: null,
+  return {
+    event: "transaction.enriched",
+    keyParts: [...keyParts, ...pageKey] as const,
+    payload: {
+      transactionIds,
+      resolved,
+      count: resolved.length,
+      unresolvedCount: resolved.filter((r) => r.merchantId === null).length,
     },
-  ]);
-  return resolved.length;
+    undo: null,
+  };
 }
 
 export async function refreshCategory(

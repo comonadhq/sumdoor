@@ -5,7 +5,7 @@ import type {
   LaneBActivityType,
   LaneCActivityType,
 } from "@sumdoor/db/vocabularies";
-import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 /** Looks up edits by the first key part, the row UUID, for a creation. */
 export async function hasRowActivity(
@@ -105,4 +105,63 @@ export async function latestUnmatchedAttachment(
     .orderBy(desc(activities.createdAt), desc(activities.id))
     .limit(1);
   return last?.attachmentId;
+}
+
+export async function mergedMerchantWinners(
+  db: Db,
+  spaceId: string,
+  ids: string[],
+  lookup: "losers" | "equivalents" = "losers",
+) {
+  if (!ids.length) return new Map<string, string>();
+  const scope = and(
+    eq(activities.spaceId, spaceId),
+    eq(activities.band, "audit"),
+    eq(activities.type, "merchant_merged"),
+    eq(activities.actorKind, "platform"),
+  );
+  const winnerId = sql<string>`${activities.payload}->>'winnerId'`;
+  const losers = inArray(activities.dedupKey, ids);
+  const matches =
+    lookup === "losers"
+      ? losers
+      : or(
+          inArray(winnerId, ids),
+          inArray(winnerId, db.select({ winnerId }).from(activities).where(and(scope, losers))),
+        );
+  const rows = await db
+    .select({ loserId: activities.dedupKey, winnerId })
+    .from(activities)
+    .where(and(scope, matches));
+  return new Map(rows.map(({ loserId, winnerId }) => [loserId, winnerId]));
+}
+
+export function mergeBatches(
+  db: Db,
+  loserId: string,
+  winnerId: string,
+  limit: number,
+  afterId?: string,
+) {
+  return db
+    .select({
+      id: activities.id,
+      spaceId: activities.spaceId,
+      correlationId: activities.correlationId,
+      dedupKey: activities.dedupKey,
+      payload: activities.payload,
+    })
+    .from(activities)
+    .where(
+      and(
+        eq(activities.type, "transactions_enriched"),
+        eq(activities.band, "audit"),
+        eq(activities.actorKind, "system"),
+        eq(activities.door, "job"),
+        sql`${activities.dedupKey} like ${loserId + ":" + winnerId + ":%"}`,
+        afterId ? gt(activities.id, afterId) : undefined,
+      ),
+    )
+    .orderBy(asc(activities.id))
+    .limit(limit);
 }

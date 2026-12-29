@@ -1,6 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { listRollups, type MonthlyRow, rollupMinorUnits } from "@sumdoor/db/queries/rollups";
 import { MinorUnitsError } from "@sumdoor/db/types";
+import { ROLLUP_BASES } from "@sumdoor/db/vocabularies";
 import {
   sankeyContributions,
   type SankeyQuery,
@@ -70,6 +71,22 @@ export function monthGroups(source: ReportData, spaceId: string, importBatchId: 
     incomeMinor: group.flowType === "income" ? rollupMinorUnits(amount) : 0,
     expenseMinor: group.flowType === "income" ? 0 : rollupMinorUnits(amount),
   }));
+}
+
+export async function needsRollup(db: Db, spaceId: string, month: string) {
+  const stored = await listRollups(db, spaceId, { fromMonth: month, toMonth: month });
+  for (const basis of ROLLUP_BASES) {
+    const source = await reportRows(db, spaceId, { from: month, to: monthEnd(month), basis });
+    const groups = stored.filter((row) => row.basis === basis);
+    if (source.state !== "ready") {
+      if (groups.length) return true;
+      continue;
+    }
+    if (source.data.baseCurrencyRun) continue;
+    if (groups.some((row) => row.sourceRevision !== source.data.sourceRevision)) return true;
+    if (!groups.length && monthGroups(source.data, spaceId, null).length) return true;
+  }
+  return false;
 }
 
 function simpleRow(row: SankeyRow, basis: SankeyQuery["basis"]) {

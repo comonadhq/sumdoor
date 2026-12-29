@@ -1102,6 +1102,7 @@ describe("superAdminCapabilities", () => {
       "merchants.update": "governance",
       "merchants.retire": "governance",
       "merchants.takedown": "governance",
+      "merchants.merge": "governance",
     });
   });
 });

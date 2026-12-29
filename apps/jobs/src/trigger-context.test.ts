@@ -18,6 +18,7 @@ import { logger } from "@trigger.dev/sdk";
 import { DrizzleQueryError, type SQL, sql } from "drizzle-orm";
 
 import { registerActivityConsumer } from "../../api/src/services/notifications/events";
+import { runApplyMergeTask } from "./tasks/enrichment/apply-merge";
 import { runReResolveTask } from "./tasks/enrichment/re-resolve";
 import { runFxDailyTask } from "./tasks/fx/daily";
 import {
@@ -723,3 +724,79 @@ test("[control:B18-TRIGGER] Fly reads decisions by ID and the jobs role refreshe
     await maintenance.$client.end({ timeout: 1 });
   }
 }, 30000);
+
+test("[control:B18-MERGE-WORKER] the jobs role follows a verified pair once and sends no Space to the lookup", async () => {
+  const maintenance = createDatabase(databaseUrlAs("postgres", "postgres").toString(), { max: 1 });
+  const userId = crypto.randomUUID();
+  const loserId = crypto.randomUUID();
+  const winnerId = crypto.randomUUID();
+  const payload = { loserId, winnerId };
+  try {
+    await maintenance.execute(
+      sql`insert into auth.users(id,email) values(${userId},${userId} || '@sumdoor.localhost')`,
+    );
+    const [space] = await maintenance.execute(sql`update public.spaces set base_currency='EUR'
+      where owner_id=${userId} returning id`);
+    const spaceId = String(space?.id);
+    const { account } = await createAccount(maintenance, spaceId, {
+      name: "Orchard",
+      kind: "checking",
+      classification: "asset",
+      currency: "EUR",
+    });
+    await maintenance.execute(sql`insert into public.merchants(id,slug,canonical_name,status,merged_into)
+      values (${winnerId},${winnerId},'Orchard','approved',null),
+      (${loserId},${loserId},'Old Orchard','retired',${winnerId})`);
+    await maintenance.execute(sql`insert into public.transactions
+      (space_id,account_id,currency,booked_date,amount_minor,status,merchant_id,merchant_source,locked_fields)
+      values (${spaceId},${account.id},'EUR','2026-10-20',-300,'posted',${loserId},'exact',array['display_name']),
+      (${spaceId},${account.id},'EUR','2026-10-21',-400,'posted',${loserId},'exact',array['merchant_confidence'])`);
+    const lookup = {
+      url: RUN_DEPS.apiInternalUrl + "/trpc/merchants.mergeSource",
+      body: { json: payload },
+    };
+    const rollups: unknown[] = [];
+    for (let run = 0; run < 2; run++) {
+      const requests: unknown[] = [];
+      await runTriggerExplicitBody(
+        {
+          ...RUN_DEPS,
+          correlationId: crypto.randomUUID(),
+          databaseUrl: databaseUrlAs("sumdoor_jobs", "sumdoor_jobs").toString(),
+          fetch: async (url, init) => {
+            requests.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+            return Response.json({ result: { data: { json: { canonicalName: "Orchard" } } } });
+          },
+          batchWaiter: async (taskIdentifier, items) => {
+            rollups.push(...items.map(({ payload }) => ({ taskIdentifier, payload })));
+            return {
+              id: crypto.randomUUID(),
+              runs: items.map(() => ({
+                id: crypto.randomUUID(),
+                ok: true as const,
+                taskIdentifier,
+                output: { spaceId },
+              })),
+            };
+          },
+        },
+        (ctx) => runApplyMergeTask(payload, ctx),
+      );
+      expect(requests).toEqual([lookup, lookup, lookup]);
+    }
+    expect(rollups).toEqual([{ taskIdentifier: "analytics.rollup", payload: { spaceId } }]);
+    const rows =
+      await maintenance.execute(sql`select merchant_id, display_name from public.transactions
+      where space_id=${spaceId} order by booked_date`);
+    expect([...rows]).toEqual([
+      { merchant_id: winnerId, display_name: null },
+      { merchant_id: loserId, display_name: null },
+    ]);
+  } finally {
+    await maintenance.execute(sql`delete from auth.users where id=${userId}`);
+    await maintenance.execute(
+      sql`delete from public.merchants where id in (${loserId},${winnerId})`,
+    );
+    await maintenance.$client.end({ timeout: 1 });
+  }
+});
