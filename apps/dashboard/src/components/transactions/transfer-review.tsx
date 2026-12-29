@@ -33,7 +33,7 @@ function Proposal({ proposal, format }: { proposal: Suggestion; format: MoneyFor
   return (
     <li className="space-y-3 rounded-md border border-border bg-card p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusChip variant="info" word={copy(KIND_MESSAGE_KEYS[proposal.kind])} />
+        <StatusChip variant="neutral" word={copy(KIND_MESSAGE_KEYS[proposal.kind])} />
         {Object.keys(proposal.evidence).map((signal) => (
           <span className="text-xs text-muted-foreground" key={signal}>
             {t("signals", { signal })}

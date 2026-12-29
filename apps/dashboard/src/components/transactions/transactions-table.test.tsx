@@ -4,12 +4,14 @@ import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 import * as browser from "@sumdoor/supabase/clients/browser";
 import * as amounts from "@sumdoor/ui/components/amount";
+import * as chips from "@sumdoor/ui/components/status-chip";
 
 const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
 import { focusManager, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { createTRPCClient } from "@trpc/client";
+import type { inferRouterOutputs } from "@trpc/server";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createLoader } from "nuqs/server";
@@ -116,6 +118,7 @@ function pageOf(
     }[];
     readonly tags?: readonly { readonly id: string; readonly name: string }[];
     readonly partial?: { readonly completeFrom?: string };
+    readonly suggestions?: inferRouterOutputs<AppRouter>["transfers"]["suggestions"];
     readonly initialSelection?: RowSelectionState;
     readonly initialBulkAlert?: string;
   } = {},
@@ -149,6 +152,7 @@ function pageOf(
   } else {
     client.setQueryData(key("transactions.list", query), read);
   }
+  if (extra.suggestions) client.setQueryData(key("transfers.suggestions"), extra.suggestions);
   client.setQueryData(key("accounts.list"), { state: "ready", data: extra.accounts ?? [] });
   client.setQueryData(
     key("tags.list"),
@@ -277,6 +281,33 @@ const incomingLeg = {
   description: "Deposit",
 };
 const outgoingLeg = { ...incomingLeg, id: "out", accountId: "current", amountMinor: -1250 };
+
+test("Transfer review shows the suggested card payment as a neutral Kind", () => {
+  const chip = spyOn(chips, "StatusChip");
+  try {
+    pageOf([], TRANSACTION_PLACES, "?view=review", {
+      suggestions: {
+        items: [
+          {
+            id: "proposal",
+            kind: "cc_payment",
+            score: "0.8500",
+            evidence: { exact_amount: true },
+            outgoing: outgoingLeg,
+            incoming: incomingLeg,
+          },
+        ],
+        unallocated: null,
+      },
+    });
+    const kind = chip.mock.calls.find(
+      ([props]) => props.word === enGB.ledger.transactions.kind.ccPayment,
+    );
+    expect(kind?.[0].variant).toBe("neutral");
+  } finally {
+    chip.mockRestore();
+  }
+});
 
 describe("Transfer money", () => {
   const render = (child: ReactNode) =>
