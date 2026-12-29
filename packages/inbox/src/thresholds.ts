@@ -56,6 +56,7 @@ export const INVOICE_BANDS = [
   [90, 700],
 ] as const;
 export const RECEIPT_BEFORE_DAYS = 10;
+export const INVOICE_ADVANCE_DAYS = 90;
 export const ADVANCE_SCORE = 850;
 export const DATE_FLOOR = 100;
 

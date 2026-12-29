@@ -316,7 +316,7 @@
     }
   },
   "limits": [
-    "The model starts after weighting and rounding. Tests exercise each signal and the decline curve.",
+    "The model starts after weighting and rounding. Tests exercise each signal, the 90-day invoice advance window and the decline curve.",
     "The model represents one pair and profile integrity as a flag. Replay verifies all 27 predictions and their order."
   ]
 }

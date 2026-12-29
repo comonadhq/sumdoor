@@ -12,6 +12,7 @@ import {
   DECLINE,
   EXACT_BOOSTS,
   HIGH_CONFIDENCE,
+  INVOICE_ADVANCE_DAYS,
   INVOICE_BANDS,
   KNOWN_FOREIGN_WEIGHTS,
   LARGE_BAND_DIVISOR,
@@ -171,7 +172,8 @@ function dateSignal(type: MatchFacts["type"], days: number | null) {
   if (days === null) return DATE_FLOOR;
   if (type === "receipt" && days > 0)
     return days <= RECEIPT_BEFORE_DAYS ? ADVANCE_SCORE : DATE_FLOOR;
-  if (type === "invoice" && days < 0) return ADVANCE_SCORE;
+  if (type === "invoice" && days < 0)
+    return days >= -INVOICE_ADVANCE_DAYS ? ADVANCE_SCORE : DATE_FLOOR;
   const gap = Math.max(0, Math.abs(days) - BANK_DELAY_DAYS);
   const bands = type === "receipt" ? RECEIPT_BANDS : INVOICE_BANDS;
   return bands.find(([last]) => gap <= last)?.[1] ?? DATE_FLOOR;

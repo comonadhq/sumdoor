@@ -330,6 +330,19 @@ test.each([
 });
 
 test.each([
+  ["2026-04-02", -90, 850, 962, "high_confidence"],
+  ["2026-04-01", -91, 100, 507, null],
+  ["2020-01-01", -2373, 100, 507, null],
+] as const)(
+  "invoice advance on %s uses the 90-day boundary for the stale factor",
+  (date, days, dateScore, confidence, matchType) => {
+    expect(
+      scoreMatch({ ...receipt, type: "invoice", transaction: { ...receipt.transaction, date } }),
+    ).toMatchObject({ dateScore, confidence, matchType, evidence: { days } });
+  },
+);
+
+test.each([
   ["2026-06-30", 850],
   ["2026-07-01", 990],
   ["2026-07-11", 990],
