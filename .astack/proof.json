@@ -64,6 +64,16 @@
       "modelRefs": ["Storage", "Retirement"]
     },
     {
+      "path": "apps/api/src/services/enrichment/merchants.ts",
+      "obligation": "MERGE-STATE",
+      "modelRefs": ["Locks", "Retirement"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/overrides.ts",
+      "obligation": "MERGE-STATE",
+      "modelRefs": ["Locks", "Retirement"]
+    },
+    {
       "path": "apps/api/src/services/enrichment/read-contracts.ts",
       "obligation": "MERGE-PRIVATE",
       "modelRefs": ["Privacy", "Isolation"]
@@ -77,6 +87,11 @@
       "path": "apps/api/src/services/enrichment/rules.ts",
       "obligation": "MERGE-PRIVATE",
       "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/submissions.ts",
+      "obligation": "MERGE-STATE",
+      "modelRefs": ["Locks", "Retirement"]
     },
     {
       "path": "apps/api/src/services/inbox/events.ts",
@@ -127,6 +142,11 @@
       "path": "apps/api/src/services/ledger/read-contracts.ts",
       "obligation": "MERGE-REPLAY",
       "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/refund-history.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Isolation"]
     },
     {
       "path": "apps/api/src/services/ledger/rule-changes.ts",

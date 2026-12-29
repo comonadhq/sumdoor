@@ -43,7 +43,7 @@ import {
 } from "../../ledger/__tests__/snapshot-fixture";
 import { CREATED } from "../../ledger/import-contract";
 import { importPath, removeImports } from "../../ledger/import-storage";
-import { mergeTransactions } from "../../ledger/read-contracts";
+import { budgetRows, mergeTransactions } from "../../ledger/read-contracts";
 import { merge } from "../../platform/merchants";
 import { governance } from "../merchant-governance";
 import { mergePreferenceSpaces, preferenceSpaces } from "../read-contracts";
@@ -251,6 +251,92 @@ test("[control:B18-REPOINT] resume after 500 changes, isolate locks and replay w
   });
 }, 60000);
 
+test.each(["purchase", "refund"] as const)(
+  "a Merchant merge preserves a refund when the %s has a locked Merchant",
+  async (locked) => {
+    await doorFixture(async (input, spaceId, call) => {
+      const { loserId, winnerId } = input;
+      const accountId = await mintAccount(admin, spaceId, "EUR");
+      const account = { accountId, spaceId, currency: "EUR" };
+      const merchant = {
+        merchantId: loserId,
+        merchantSource: "exact" as const,
+        merchantConfidence: 100,
+      };
+      const purchaseDate = "2026-10-29";
+      const purchase = await insertInBase(admin, account, {
+        ...merchant,
+        bookedDate: purchaseDate,
+        amountMinor: -1000,
+        lockedFields: locked === "purchase" ? ["merchant_id"] : [],
+      });
+      const refund = await insertInBase(admin, account, {
+        ...merchant,
+        bookedDate: "2026-10-30",
+        amountMinor: 500,
+        kind: "refund",
+        flowType: "refund",
+        fxRateDate: purchaseDate,
+        lockedFields: locked === "refund" ? ["merchant_id"] : [],
+      });
+      const credit = () => budgetRows(admin, spaceId, { transactionIds: [refund] });
+      const expected = [{ id: refund, kind: "refund", flowType: "refund", refundOfId: purchase }];
+      expect(await credit()).toMatchObject(expected);
+      await retireAndQueue(input);
+      await jobs.dispatchNow("merchants.apply_merge", input);
+      const rows = await merchantRows(spaceId);
+      expect(rows.find((row) => row.id === purchase)).toMatchObject({
+        merchantId: locked === "purchase" ? loserId : winnerId,
+        lockedFields: locked === "purchase" ? ["merchant_id"] : [],
+      });
+      expect(rows.find((row) => row.id === refund)).toMatchObject({
+        merchantId: locked === "refund" ? loserId : winnerId,
+        lockedFields: locked === "refund" ? ["merchant_id"] : [],
+      });
+      expect(await credit()).toMatchObject(expected);
+      const [snapshot] = await admin
+        .select({ date: transactions.fxRateDate })
+        .from(transactions)
+        .where(eq(transactions.id, refund));
+      expect(snapshot?.date).toBe(purchaseDate);
+      dataOf(await call("transactions.exclude", { ids: [purchase], excluded: true }));
+      expect(await credit()).toMatchObject([{ id: refund, kind: "standard", flowType: "income" }]);
+    });
+  },
+  15000,
+);
+
+test("a refund can match a purchase locked to another loser of the same winner", async () => {
+  await doorFixture(async (input, spaceId, call, otherId) => {
+    const accountId = await mintAccount(admin, spaceId, "EUR");
+    const account = { accountId, spaceId, currency: "EUR" };
+    const locked = {
+      merchantSource: "exact" as const,
+      merchantConfidence: 100,
+      lockedFields: ["merchant_id"],
+    };
+    const purchase = await insertInBase(admin, account, {
+      ...locked,
+      merchantId: otherId,
+      bookedDate: "2026-10-29",
+    });
+    const refund = await insertInBase(admin, account, {
+      ...locked,
+      merchantId: input.loserId,
+      amountMinor: 500,
+      kind: "refund",
+      flowType: "refund",
+    });
+    const credit = () => budgetRows(admin, spaceId, { transactionIds: [refund] });
+    await retireAndQueue(input);
+    expect((await credit())[0]?.refundOfId).toBeUndefined();
+    await retireAndQueue({ loserId: otherId, winnerId: input.winnerId });
+    expect(await credit()).toMatchObject([{ refundOfId: purchase }]);
+    dataOf(await call("transactions.exclude", { ids: [purchase], excluded: true }));
+    expect(await credit()).toMatchObject([{ kind: "standard", flowType: "income" }]);
+  });
+}, 15000);
+
 test.each(["before paging", "during the first page", "during the last page"] as const)(
   "merge keeps the current winner name after a rename %s",
   async (timing) => {
@@ -420,7 +506,7 @@ async function doorFixture(
     input: ReturnType<typeof pair>,
     spaceId: string,
     call: RuleCall,
-    otherId: string,
+    otherId: ReturnType<typeof crypto.randomUUID>,
   ) => Promise<void>,
 ) {
   const input = pair();

@@ -107,23 +107,32 @@ export async function latestUnmatchedAttachment(
   return last?.attachmentId;
 }
 
-export async function mergedMerchantWinners(db: Db, spaceId: string, ids: string[]) {
+export async function mergedMerchantWinners(
+  db: Db,
+  spaceId: string,
+  ids: string[],
+  lookup: "losers" | "equivalents" = "losers",
+) {
   if (!ids.length) return new Map<string, string>();
+  const scope = and(
+    eq(activities.spaceId, spaceId),
+    eq(activities.band, "audit"),
+    eq(activities.type, "merchant_merged"),
+    eq(activities.actorKind, "platform"),
+  );
+  const winnerId = sql<string>`${activities.payload}->>'winnerId'`;
+  const losers = inArray(activities.dedupKey, ids);
+  const matches =
+    lookup === "losers"
+      ? losers
+      : or(
+          inArray(winnerId, ids),
+          inArray(winnerId, db.select({ winnerId }).from(activities).where(and(scope, losers))),
+        );
   const rows = await db
-    .select({
-      loserId: activities.dedupKey,
-      winnerId: sql<string>`${activities.payload}->>'winnerId'`,
-    })
+    .select({ loserId: activities.dedupKey, winnerId })
     .from(activities)
-    .where(
-      and(
-        eq(activities.spaceId, spaceId),
-        eq(activities.band, "audit"),
-        eq(activities.type, "merchant_merged"),
-        eq(activities.actorKind, "platform"),
-        inArray(activities.dedupKey, ids),
-      ),
-    );
+    .where(and(scope, matches));
   return new Map(rows.map(({ loserId, winnerId }) => [loserId, winnerId]));
 }
 
