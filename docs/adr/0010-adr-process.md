@@ -116,6 +116,9 @@ For S0 (#440), `formal/s0-provider-webhooks/Callbacks.tla` and `formal/s0-provid
 For B14/S3 (#395), `formal/b14-s3-transfer-detection/Detection.tla` and `formal/b14-s3-transfer-detection/Detection.cfg` check `TypeOK`, `ExactLinks`, `Canonical`, `KeptLeg`, `BalanceDelivery`, `SpreadOwnership` and `ReplaySafe`.
 The criteria and tests are in `formal/b14-s3-transfer-detection/spec-drift.json`.
 
+For DS-407 (#391), `formal/s0-ci-shard-scaling/ShardScaling.tla` and `formal/s0-ci-shard-scaling/ShardScaling.cfg` check that the workflow and full plan agree on four unit shards and six DB shards.
+Each file goes to one shard in its pool. `formal/s0-ci-shard-scaling/spec-drift.json` links the plan, workflow and inventory tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -1372,6 +1375,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Link` and `Detach` model both pointers. `Move` carries the pair or refusal to the canonical ID. `UndoImport` protects the linked leg.
 > `Deliver` represents the balance child after commit. `Rebuild` requires an active target and a changed spread.
 > Omitting the credit pointer violates `ExactLinks`. See `formal/b14-s3-transfer-detection/contract.md` for the bounds.
+
+> **S0 — CI shard counts (DS-407), 2026-12-29**
+> `CheckCounts` models how `verifyCheckWorkflow` compares both flags with the counts from `buildTestPlan`.
+> `Assign` models one append in `assignShards`. Replacing the contents of a used shard loses a file and violates `NoOmissions`.
 
 #### Verification
 

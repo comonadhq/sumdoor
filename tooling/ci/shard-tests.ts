@@ -48,6 +48,8 @@ export interface ShardReport {
 }
 
 export const ROOT = resolve(import.meta.dir, "../..");
+export const DEFAULT_UNIT_SHARDS = 4;
+export const DEFAULT_DB_SHARDS = 6;
 export const DEFAULT_TIMINGS_PATH = "tooling/ci/test-timings.json";
 export const EXCLUDED_TEST_FILES = new Set(["tooling/ledger.test.ts"]);
 export const SIZE_FALLBACK_MS_PER_BYTE = 0.05;
@@ -587,8 +589,8 @@ if (import.meta.main) {
   const timingsPath = parseFlag(args, "--timings") ?? DEFAULT_TIMINGS_PATH;
 
   if (args.includes("--check-completeness")) {
-    const unitShards = Number(parseFlag(args, "--unit-shards") ?? "3");
-    const dbShards = Number(parseFlag(args, "--db-shards") ?? "4");
+    const unitShards = Number(parseFlag(args, "--unit-shards") ?? DEFAULT_UNIT_SHARDS);
+    const dbShards = Number(parseFlag(args, "--db-shards") ?? DEFAULT_DB_SHARDS);
     process.exit(checkCompleteness(unitShards, dbShards, timingsPath));
   }
 
