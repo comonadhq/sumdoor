@@ -13,7 +13,7 @@ import {
   type EnrichmentRow,
   MERCHANT_COLUMNS,
 } from "../ledger/read-contracts";
-import { approvedMerchantsByIds } from "../platform/read-contracts";
+import { approvedMerchantsByIds, lockApprovedMerchants } from "../platform/read-contracts";
 import { aliasKey, aliasMatches, lockMerchantChanges } from "./aliases";
 import { categoryChoices, proposals } from "./enrich";
 import { merchantNames, merchantViews } from "./read-contracts";
@@ -99,6 +99,7 @@ export async function assignMerchant(
   await lockMerchantChanges(db, spaceId);
   const [source] = await correctionSource(db, spaceId, transactionId);
   if (!source) throw doorError({ code: "FORBIDDEN" });
+  if (!(await lockApprovedMerchants(db, [merchantId]))) throw doorError({ code: "NOT_FOUND" });
   const [merchant] = await approvedMerchantsByIds(db, [merchantId]);
   if (!merchant) throw doorError({ code: "NOT_FOUND" });
   const home = await homeCountry(db, spaceId);

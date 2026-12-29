@@ -89,7 +89,7 @@ export async function assignmentMergeWinners(db: Db, activityId: string) {
   return new Map(pairs.map(({ loser_id, winner_id }) => [loser_id, winner_id]));
 }
 
-export async function lockRuleMerchants(db: Db, ids: readonly string[]) {
+export async function lockApprovedMerchants(db: Db, ids: readonly string[]) {
   if (!ids.length) return true;
   const [row] = await db.execute(sql`select private.lock_rule_merchants(
     array[${sql.join(

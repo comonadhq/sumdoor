@@ -3,7 +3,7 @@ import type { rules } from "@sumdoor/db/schema";
 
 import { ruleReferencesExist } from "../ledger/read-contracts";
 import { mergedMerchantWinners } from "../notifications/read-contracts";
-import { approvedMerchantsByIds, lockRuleMerchants } from "../platform/read-contracts";
+import { approvedMerchantsByIds, lockApprovedMerchants } from "../platform/read-contracts";
 import { categoriesByIds } from "./read-contracts";
 import { RULE, type SavedRule } from "./rule-contract";
 
@@ -59,7 +59,7 @@ export async function ruleReferences(
   const tags = refs("tagId", ...(actions.addTagIds ?? []), ...(actions.removeTagIds ?? []));
   const approved =
     mode === "write"
-      ? await lockRuleMerchants(db, merchants)
+      ? await lockApprovedMerchants(db, merchants)
       : (await approvedMerchantsByIds(db, merchants)).length === merchants.length;
   if (!approved) return null;
   const resolved = await categoriesByIds(db, spaceId, categories);

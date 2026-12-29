@@ -463,6 +463,70 @@ async function waitsOn(holder: Db, request: Promise<unknown>) {
   throw new Error("No lock wait or completion");
 }
 
+test.each(["assign", "override", "submit"] as const)(
+  "concurrent merchants.%s waits for a merge and refuses the retired Merchant",
+  async (operation) => {
+    await doorFixture(async (input, spaceId, call) => {
+      const accountId = await mintAccount(admin, spaceId, "EUR");
+      const transactionId = await insertInBase(
+        admin,
+        { spaceId, accountId, currency: "EUR" },
+        { rawDescription: "Synthetic Orchard" },
+      );
+      const before = await merchantRows(spaceId);
+      const merchantId = input.loserId;
+      const requests = {
+        assign: { transactionId, merchantId },
+        override: { merchantId, displayName: "Orchard" },
+        submit: { transactionId, merchantId, consent: true, proposedName: "Orchard" },
+      };
+      let pending: Promise<Answer> | undefined;
+      let blocked = false;
+      let writing = false;
+      await retireAndQueue(input, async (db) => {
+        pending = call(`merchants.${operation}`, requests[operation]);
+        blocked = await waitsOn(db, pending);
+        const [writer] = await db.execute(sql`select from pg_locks
+          where pg_backend_pid() = any(pg_blocking_pids(pid))
+          and granted and mode = 'RowExclusiveLock' and relation in (
+            'public.merchant_aliases'::regclass, 'public.space_merchant_overrides'::regclass,
+            'public.merchant_submissions'::regclass)`);
+        writing = Boolean(writer);
+      });
+      const response = await pending;
+      expect({
+        blocked,
+        writing,
+        response,
+        rows: await merchantRows(spaceId),
+        aliases: await admin
+          .select({ merchantId: merchantAliases.merchantId })
+          .from(merchantAliases)
+          .where(eq(merchantAliases.spaceId, spaceId)),
+        overrides: await admin
+          .select({ merchantId: spaceMerchantOverrides.merchantId })
+          .from(spaceMerchantOverrides)
+          .where(eq(spaceMerchantOverrides.spaceId, spaceId)),
+        submissions: await admin
+          .select({ merchantId: merchantSubmissions.merchantId })
+          .from(merchantSubmissions)
+          .where(eq(merchantSubmissions.spaceId, spaceId)),
+        audit: await mergedSpaces(merchantId),
+      }).toMatchObject({
+        blocked: true,
+        writing: false,
+        response: { status: 404, refusal: { code: "NOT_FOUND" } },
+        rows: before,
+        aliases: [],
+        overrides: [],
+        submissions: [],
+        audit: [],
+      });
+    });
+  },
+  15000,
+);
+
 test("concurrent Rule creation waits for a merge and refuses the retired Merchant", async () => {
   await doorFixture(async (input, spaceId, call) => {
     let pending: Promise<Answer> | undefined;
