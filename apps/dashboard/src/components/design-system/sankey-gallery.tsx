@@ -2,6 +2,7 @@
 
 import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
 import type { SankeyProps as ReportGraph } from "@sumdoor/ledger/sankey";
+import market from "@sumdoor/supabase/seed/owner-market.json" with { type: "json" };
 import { formatAmount } from "@sumdoor/ui/components/amount";
 import { Button } from "@sumdoor/ui/components/button";
 import { RechartsSankey, Sankey, type SankeyPoint, type SankeyProps } from "@sumdoor/ui/sankey";
@@ -9,7 +10,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 const incomeMinor = 300000;
-const currency = { code: "GBP", exponent: 2 };
+const { currency } = market;
 const salary = "source:income:salary";
 const essential = "band:essential_regular";
 const flexible = "band:discretionary_irregular";
@@ -34,7 +35,11 @@ const months = [
     food: 90000,
     kept: 60000,
     shares: ["50%", "30%", "20%"],
-    changes: ["−17%", "−25%", "+£600"],
+    changes: [
+      "−17%",
+      "−25%",
+      formatAmount({ amountMinor: 60000, currency, locale: SOURCE_LOCALE }).text,
+    ],
   },
   {
     from: "2026-10-01",
