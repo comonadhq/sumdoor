@@ -131,6 +131,9 @@ The matrix in `formal/b19-s1-inbox-schema/spec-drift.json` links each criterion 
 For B19/S2 (#440), `formal/b19-s2-inbound-webhook/Inbound.tla` and `formal/b19-s2-inbound-webhook/Inbound.cfg` check `TypeOK`, `VerifyFirst`, `CurrentOnly`, `StoreOnce`, `Response` and `CallbackOnly`.
 The matrix in `formal/b19-s2-inbound-webhook/spec-drift.json` links each criterion to its tests.
 
+For B19/S3 (#441), `formal/b19-s3-inbox-ingest/Ingest.tla` and `formal/b19-s3-inbox-ingest/Ingest.cfg` check `TypeOK`, `CheckedFirst`, `Durable`, `Provenance` and `DistinctEvents`.
+The matrix in `formal/b19-s3-inbox-ingest/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -838,6 +841,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal bytes give equal results. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/services/inbox/__tests__/inbound.test.ts`.
 
+> **Note 2026-12-29, B19/S3, document identity (#441)**
+> In `apps/api/src/services/inbox/upload.ts`, `originalPath` maps a Space and checked bytes to the first Vault path.
+> Equal inputs give equal paths. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/inbox/__tests__/ingest.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1430,6 +1438,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > **Note 2026-12-29, B19/S2, Inbox callbacks (#440)**
 > `Verify` and `Parse` represent `verifySvix` and `parseInbound`. `Route` models `spaceForInboxSlug`. `Store` models the commit in `storeInbound`.
 > Routing on a reservation violates `CurrentOnly`. See `formal/b19-s2-inbound-webhook/contract.md` for the bounds.
+
+> **Note 2026-12-29, B19/S3, document ingest (#441)**
+> `Check` models `checkAttachment` and the route checks in `ingest`. `Store` and `Compensate` model the Vault operations in `saveOriginal`.
+> `Commit` models `createOrReuseInboxItem` and the event key. Removal of a committed file violates `Durable`.
+> The bounds are in `formal/b19-s3-inbox-ingest/contract.md`.
 
 #### Verification
 

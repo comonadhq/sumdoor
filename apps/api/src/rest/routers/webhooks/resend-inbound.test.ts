@@ -59,13 +59,18 @@ afterAll(async () => {
   }
 });
 
-function mounted(config: string | undefined) {
+function mounted(
+  config: string | undefined,
+  dispatchInbox: (id: string) => Promise<unknown> = async () => {},
+) {
   const logs: string[] = [];
   const app = createApp({
+    dispatchInbox,
     database: api,
     router: appRouter,
     env: {
       RESEND_WEBHOOK_SECRET: config,
+      RESEND_RECEIVING_API_KEY: "synthetic",
       INTERNAL_API_KEY: "synthetic",
       SUMDOOR_EMAIL_LINK_SECRET: "synthetic",
       SUMDOOR_ENCRYPTION_KEY: "synthetic",
@@ -152,12 +157,19 @@ async function documents() {
 }
 
 test("[control:INBOUND-ONCE] concurrent deliveries commit one callback for S3 and no document", async () => {
-  const { app, logs } = mounted(secret);
+  const dispatched: string[] = [];
+  const { app, logs } = mounted(secret, async (emailId) => {
+    const callback = await asService(api, "read only", (db) =>
+      resendCallbackByEmailId(db, emailId),
+    );
+    if (callback) dispatched.push(emailId);
+  });
   const event = recordedEvent();
   const body = JSON.stringify(event, null, 2);
   const deliver = () => app.request(path, { method: "POST", body, headers: signed(body) });
   const responses = await Promise.all([deliver(), deliver()]);
   expect(responses.map((r) => r.status)).toEqual([200, 200]);
+  expect(dispatched).toEqual([event.data.email_id]);
   expect(logs.map((line) => JSON.parse(line).reason).sort()).toEqual(["repeat", "stored"]);
   const idempotencyKey = `resend:${event.data.message_id}`;
   const rows = await asService(api, "read only", (tx) =>
@@ -449,3 +461,124 @@ test("[control:INBOUND-PRIVATE] only the service can read the callback, includin
     ),
   ).toEqual([{ subject: slug }]);
 });
+
+test("[control:INGEST-DISPATCH] a lost dispatch leaves the committed callback and a repeat does not dispatch", async () => {
+  const event = recordedEvent();
+  const body = JSON.stringify(event);
+  const attempts: string[] = [];
+  const { app } = mounted(secret, async (emailId) => {
+    attempts.push(emailId);
+    throw new Error("unavailable");
+  });
+  const deliver = (text: string) =>
+    app.request(path, { method: "POST", body: text, headers: signed(text) });
+  expect((await deliver(body)).status).toBe(503);
+  expect((await deliver(body)).status).toBe(200);
+  const blocked = recordedEvent();
+  blocked.data.from = "blocked@example.test";
+  expect((await deliver(JSON.stringify(blocked))).status).toBe(200);
+  expect(attempts).toEqual([event.data.email_id]);
+  const saved = await asService(api, "read only", (tx) =>
+    resendCallbackByEmailId(tx, event.data.email_id),
+  );
+  expect(saved?.subjectRef).toBe(slug);
+});
+
+test.each([undefined, "  "])(
+  "[control:INGEST-BOOT] missing or blank receiving key leaves health up and the Fly fetch unavailable (%j)",
+  (value) => {
+    const result = Bun.spawnSync({
+      cmd: [
+        process.execPath,
+        "--no-env-file",
+        "-e",
+        `
+ const {default:api}=await import("../../../index.ts");
+ console.log("ready");
+ const health=await api.fetch(new Request("http://localhost/health"));
+ const inbound=await api.fetch(new Request("http://localhost/trpc/inbox.ingestEmail",{method:"POST",headers:{"content-type":"application/json","x-internal-key":"synthetic"},body:JSON.stringify({json:{emailId:crypto.randomUUID()}})}),{timeout(){}});
+ console.log(health.status,inbound.status);
+ `,
+      ],
+      cwd: import.meta.dir,
+      env: {
+        DATABASE_URL: loginAs("sumdoor_api", "sumdoor_api"),
+        INTERNAL_API_KEY: "synthetic",
+        RESEND_API_KEY: "outbound-only-test",
+        ...(value ? { RESEND_RECEIVING_API_KEY: value } : {}),
+      },
+    });
+    expect(result.exitCode).toBe(0);
+    const output = result.stdout.toString();
+    const boot = output.split("ready")[0] ?? "";
+    expect(
+      boot
+        .split("\n")
+        .filter((line) => line.includes("RESEND_RECEIVING_API_KEY"))
+        .map((line) => JSON.parse(line)),
+    ).toEqual([
+      {
+        level: 50,
+        time: expect.any(String),
+        service: "api",
+        event: "missing_env",
+        variable: "RESEND_RECEIVING_API_KEY",
+      },
+    ]);
+    expect(output + result.stderr.toString()).not.toContain("outbound-only-test");
+    expect(output.trim().split("\n").at(-1)).toBe("200 503");
+  },
+);
+
+test("[control:INGEST-TIMEOUT] the real Fly procedure can wait past ten seconds and ordinary routes retain the idle timeout", async () => {
+  const event = recordedEvent();
+  const body = JSON.stringify(event);
+  await send(body, signed(body), "stored");
+  const child = Bun.spawn({
+    cmd: [
+      process.execPath,
+      "--no-env-file",
+      "-e",
+      `
+ const local=fetch;
+ globalThis.fetch=async url=>{
+ if(url.endsWith("/attachments"))return Response.json({data:[]});
+ if(!url.startsWith("https://api.resend.com/emails/receiving/"))throw new Error("unexpected fetch");
+ await Bun.sleep(14500);
+ return Response.json({id:process.env.EMAIL_ID});
+ };
+ const {default:api}=await import("../../../index.ts");
+ const server=Bun.serve({hostname:"127.0.0.1",port:0,idleTimeout:10,async fetch(request,server){
+ const response=await api.fetch(request,{timeout(req,seconds){console.log("extend",new URL(req.url).pathname,seconds);server.timeout(req,seconds);}});
+ if(new URL(request.url).pathname==="/health")await Bun.sleep(14500);
+ return response;
+ }});
+ try{
+ const [ingest,health]=await Promise.all([
+ local(new URL("/trpc/inbox.ingestEmail",server.url),{method:"POST",headers:{"content-type":"application/json","x-internal-key":"synthetic"},body:JSON.stringify({json:{emailId:process.env.EMAIL_ID}})}),
+ local(new URL("/health",server.url)).then(r=>r.status,()=>"timeout"),
+ ]);
+ console.log(ingest.status,health);
+ }finally{server.stop(true);}
+ process.exit(0);
+ `,
+    ],
+    cwd: import.meta.dir,
+    env: {
+      DATABASE_URL: loginAs("sumdoor_api", "sumdoor_api"),
+      EMAIL_ID: event.data.email_id,
+      RESEND_RECEIVING_API_KEY: "test",
+      SUPABASE_URL: "http://localhost",
+      SUPABASE_SECRET_KEY: "test",
+      INTERNAL_API_KEY: "synthetic",
+    },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const output = await new Response(child.stdout).text();
+  expect(await child.exited).toBe(0);
+  expect(output.split("\n").filter((line) => line.startsWith("extend"))).toEqual([
+    "extend /trpc/inbox.ingestEmail 0",
+  ]);
+  expect(output.trim().split("\n").at(-1)).toBe("200 timeout");
+}, 25000);

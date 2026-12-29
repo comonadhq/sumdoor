@@ -9,6 +9,7 @@ import { developerRouter } from "./developer";
 import { exportRouter } from "./export";
 import { fxRouter } from "./fx";
 import { importsRouter } from "./imports";
+import { inboxRouter } from "./inbox";
 import { jobRouter } from "./job";
 import { merchantsRouter } from "./merchants";
 import { notificationsRouter } from "./notifications";
@@ -51,6 +52,7 @@ export const appRouter = router({
   imports: importsRouter,
   notifications: notificationsRouter,
   /* lane: C */
+  inbox: inboxRouter,
   onboarding: onboardingRouter,
   merchants: merchantsRouter,
 });

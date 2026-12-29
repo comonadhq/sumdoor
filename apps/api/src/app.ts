@@ -21,6 +21,9 @@ import { resendInbound } from "./rest/routers/webhooks/resend-inbound";
 import { wellKnownRouter } from "./rest/routers/well-known";
 import { emailUnsubscribe } from "./routes/email-unsubscribe";
 import { createHealthRouter } from "./routes/health";
+import type { RequestFile } from "./services/inbox/receive";
+import { createJobDispatcher } from "./services/jobs/dispatch";
+import { callInline } from "./services/jobs/dispatcher-of";
 import { type EmailConfig, emailConfig } from "./services/notifications/transport";
 import { createContext } from "./trpc/context";
 import type { LadderRouter } from "./trpc/init";
@@ -30,6 +33,7 @@ type AppEnv = EmailConfig &
   Parameters<typeof jwksFrom>[0] &
   Readonly<{
     INTERNAL_API_KEY?: string | undefined;
+    RESEND_RECEIVING_API_KEY?: string | undefined;
     RESEND_WEBHOOK_SECRET?: string | undefined;
     SUMDOOR_BUILD_SHA?: string | undefined;
     SUMDOOR_ENCRYPTION_KEY?: string | undefined;
@@ -79,6 +83,8 @@ export function createApp(deps: {
   readonly onToolCalled?: (event: McpToolCallEvent) => void;
   readonly logger?: Logger;
   readonly fetchImpl?: FetchLike;
+  readonly receiveRequest?: RequestFile;
+  readonly dispatchInbox?: (emailId: string) => Promise<unknown>;
   readonly cacheTtlMs?: number;
 }) {
   const { database, env, router } = deps;
@@ -86,6 +92,22 @@ export function createApp(deps: {
   const logger = deps.logger ?? createApiLogger();
   const doors = buildRegistry(router);
   logMissingEnv(env);
+  const key = env.RESEND_RECEIVING_API_KEY?.trim();
+  if (!key) logger.error({ event: "missing_env", variable: "RESEND_RECEIVING_API_KEY" });
+  const receiving = key ? { key, request: deps.receiveRequest ?? fetch } : undefined;
+  const inboundDispatcher = createJobDispatcher({
+    database,
+    env,
+    callApi: (procedure, input) => callInline(database, procedure, input, receiving),
+  });
+  const dispatchInbox =
+    deps.dispatchInbox ??
+    ((emailId: string) =>
+      inboundDispatcher.dispatchNow(
+        "inbox.ingest",
+        { emailId },
+        { idempotencyKey: "inbox.ingest:" + emailId },
+      ));
   const { resolve, evict } = createPrincipalResolver({
     database,
     jwks: jwksFrom(env),
@@ -118,7 +140,7 @@ export function createApp(deps: {
       return c.json(body, status);
     })
     .use(apiCors(env))
-    .route("/", resendInbound(database, env.RESEND_WEBHOOK_SECRET, logger))
+    .route("/", resendInbound(database, env.RESEND_WEBHOOK_SECRET, logger, dispatchInbox))
     .use(requestId())
     .use(requestLoggerMiddleware(logger))
     .route("/", emailUnsubscribe(database, env.SUMDOOR_EMAIL_LINK_SECRET))
@@ -151,6 +173,7 @@ export function createApp(deps: {
             entryDoor: "trpc",
             principal: c.get("principal"),
             request: c.req.raw,
+            receiving,
             emailConfig: emailConfig(env),
             internalApiKey: env.INTERNAL_API_KEY,
             encryptionKey,

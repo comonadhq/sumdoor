@@ -192,6 +192,17 @@ export const enrichmentRun = z
 export type EnrichmentRun = z.infer<typeof enrichmentRun>;
 
 const LANE_C_TASK_PAYLOADS = {
+  "inbox.ingest": z
+    .strictObject({
+      emailId: jobUuid().optional(),
+      spaceId: jobUuid().optional(),
+      inboxItemId: jobUuid().optional(),
+    })
+    .refine(({ emailId, spaceId, inboxItemId }) =>
+      emailId === undefined
+        ? spaceId !== undefined && inboxItemId !== undefined
+        : spaceId === undefined && inboxItemId === undefined,
+    ),
   "merchants.re_resolve": z
     .strictObject({ merchantId: jobUuid().optional(), submissionId: jobUuid().optional() })
     .refine(

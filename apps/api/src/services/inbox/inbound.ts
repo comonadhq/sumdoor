@@ -95,6 +95,10 @@ export function parseInbound(raw: Uint8Array) {
   } catch {
     return { kind: "invalid" } as const;
   }
+  return parseStoredDelivery(json);
+}
+
+export function parseStoredDelivery(json: unknown) {
   const parsed = received.safeParse(json);
   if (!parsed.success) return { kind: "invalid" } as const;
   const { data } = parsed.data;
@@ -135,12 +139,10 @@ export async function storeInbound(db: Db, delivery: Delivery, bindings: Binding
     payload,
   });
   if (result === "repeat") return "repeat";
+  return (await senderBlocked(db, space.spaceId, sender)) ? "blocked" : "stored";
+}
+
+export async function senderBlocked(db: Db, spaceId: string, sender: string) {
   const domain = sender.slice(sender.lastIndexOf("@"));
-  if (
-    (await hasSenderBlock(db, space.spaceId, sender)) ||
-    (await hasSenderBlock(db, space.spaceId, domain))
-  ) {
-    return "blocked";
-  }
-  return "stored";
+  return (await hasSenderBlock(db, spaceId, sender)) || (await hasSenderBlock(db, spaceId, domain));
 }

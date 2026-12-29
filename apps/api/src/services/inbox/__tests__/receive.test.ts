@@ -1,0 +1,137 @@
+import { expect, test } from "bun:test";
+
+import { receiveEmail, type RequestFile } from "../receive";
+
+const emailId = crypto.randomUUID();
+const url = "https://cdn.resend.app/receipt";
+const pdf = {
+  id: crypto.randomUUID(),
+  content_type: "application/pdf",
+  size: 3,
+  download_url: url,
+};
+const message = {
+  id: emailId,
+  headers: { "Authentication-Results": "mx.resend.com; spf=pass; dkim=fail" },
+};
+const options = { key: "synthetic", maxBytes: 10 * 1024 * 1024 };
+const json = (data: unknown) => Response.json(data);
+async function read(request: RequestFile) {
+  const result = await receiveEmail(emailId, { ...options, request });
+  const files = [];
+  for await (const file of result.files) files.push(file);
+  return { files, verdict: result.verdict };
+}
+
+test("[control:INGEST-REFRESH] refresh a 403 once and send the key only to the receiving API", async () => {
+  const calls: string[] = [];
+  const received = await read(async (address, init) => {
+    const target = new URL(address);
+    calls.push(target.pathname);
+    expect(init.redirect).toBe("manual");
+    expect(init.signal).toBeDefined();
+    if (target.hostname === "api.resend.com") {
+      expect(new Headers(init.headers).get("authorization")).toBe("Bearer synthetic");
+      if (!target.pathname.endsWith("/attachments")) return json(message);
+      return json({ data: [{ ...pdf, download_url: calls.length === 2 ? url : url + "2" }] });
+    }
+    expect(new Headers(init.headers).has("authorization")).toBe(false);
+    return address === url
+      ? new Response(null, { status: 403 })
+      : new Response("pdf", { headers: { "content-type": "application/pdf" } });
+  });
+  expect(received.verdict).toEqual({ spf: "pass", dkim: "fail" });
+  expect(received.files[0]?.bytes.toString()).toBe("pdf");
+  expect(calls).toEqual([
+    "/emails/receiving/" + emailId,
+    "/emails/receiving/" + emailId + "/attachments",
+    "/receipt",
+    "/emails/receiving/" + emailId + "/attachments",
+    "/receipt2",
+  ]);
+});
+test.each([
+  "http://cdn.resend.app/a",
+  "https://localhost/a",
+  "https://127.0.0.1/",
+  "https://169.254.169.254/",
+  "https://[::1]/",
+  "https://10.0.0.1/",
+  "https://cdn.resend.app.example.test/",
+  "https://cdn.resend.app@evil.test/",
+  "https://cdn.resend.app:444/x",
+])("[control:INGEST-URL] refuse %s before the first request and on redirect", async (bad) => {
+  for (const redirect of [true, false]) {
+    const downloads: string[] = [];
+    await expect(
+      read(async (address) => {
+        if (address.endsWith(emailId)) return json(message);
+        if (address.includes("/attachments"))
+          return json({ data: [{ ...pdf, download_url: redirect ? url : bad }] });
+        downloads.push(address);
+        return Response.redirect(bad);
+      }),
+    ).rejects.toThrow();
+    expect(downloads).toEqual(redirect ? [url] : []);
+  }
+});
+test("bound bytes, reject a different type and stop on the second 403", async () => {
+  for (const status of [200, 403, 301, 413]) {
+    let requests = 0;
+    await expect(
+      read(async (address) => {
+        if (address.endsWith(emailId)) return json(message);
+        if (address.includes("/attachments")) return json({ data: [pdf] });
+        requests++;
+        if (status === 200)
+          return new Response("abc", { headers: { "content-type": "text/html" } });
+        if (status === 413)
+          return new Response("abcd", { headers: { "content-type": "application/pdf" } });
+        if (status === 301) return Response.redirect(url);
+        return new Response(null, { status });
+      }),
+    ).rejects.toThrow();
+    expect(requests).toBe(status === 403 ? 2 : status === 301 ? 4 : 1);
+  }
+});
+test.each([99_999, 100_000, 100_001])(
+  "[control:INGEST-SIZE] email image with %i bytes and a small PDF",
+  async (size) => {
+    const { files } = await read(async (address) => {
+      if (address.endsWith(emailId)) return json(message);
+      if (address.includes("/attachments"))
+        return json({
+          data: [
+            pdf,
+            {
+              ...pdf,
+              id: crypto.randomUUID(),
+              content_type: "image/png",
+              size,
+              download_url: url + "2",
+            },
+          ],
+        });
+      const image = address.endsWith("2");
+      return new Response(Buffer.alloc(image ? size : 3), {
+        headers: { "content-type": image ? "image/png" : "application/pdf" },
+      });
+    });
+    expect(files.map((file) => file.bytes.length)).toEqual(size < 100_000 ? [3] : [3, size]);
+  },
+);
+test("keep plain preview text without remote resources, scripts, raw mail or untrusted results", async () => {
+  const { files, verdict } = await read(async (address) => {
+    if (address.endsWith(emailId))
+      return json({
+        id: emailId,
+        headers: { "authentication-results": "sender.test; spf=pass; dkim=pass" },
+        raw: { download_url: url },
+        html: '<style>hidden</style><script>bad()</script><p>Tea &amp; cake</p><img src="https://example.test/img">',
+      });
+    if (address.includes("/attachments")) return json({ data: [] });
+    throw new Error("unexpected request");
+  });
+  expect(files.map((file) => file.bytes.toString())).toEqual(["Tea & cake"]);
+  expect(verdict).toEqual({ spf: "unknown", dkim: "unknown" });
+});
