@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
-import { inboxItems } from "@sumdoor/db/schema";
-import { eq } from "drizzle-orm";
+import { createOrReuseInboxItem } from "@sumdoor/db/queries/inbox";
+import { activities, inboxItems } from "@sumdoor/db/schema";
+import { fakeProvider, goldenSchema } from "@sumdoor/llm";
+import { and, eq } from "drizzle-orm";
 
+import replies from "../../../../../../packages/documents/goldens/cascade-answers.json";
+import labels from "../../../../../../packages/documents/goldens/cascade-labels.json";
 import {
   type MintedUser,
   mintUser,
@@ -202,7 +206,9 @@ test("[control:INGEST-JOB] inline and routed runs use the same IDs and productio
     env: {},
     callApi: async (procedure, payload) => {
       calls.push([procedure, payload]);
-      return payload;
+      return typeof payload === "object" && payload && "inboxItemId" in payload
+        ? { spaceId, itemIds: [payload.inboxItemId] }
+        : null;
     },
   });
   const routed = createJobDispatcher({
@@ -214,10 +220,15 @@ test("[control:INGEST-JOB] inline and routed runs use the same IDs and productio
     },
   });
   const unavailable = createJobDispatcher({ database: db, env: { NODE_ENV: "production" } });
-  for (const input of [
-    { emailId: crypto.randomUUID() },
-    { spaceId, inboxItemId: crypto.randomUUID() },
-  ]) {
+  const { item } = await transact((db) =>
+    createOrReuseInboxItem(db, spaceId, {
+      source: "upload",
+      original: spaceId + "/inbox/" + "e".repeat(64) + ".pdf",
+    }),
+  );
+  await inline.dispatchNow("inbox.ingest", { spaceId: crypto.randomUUID(), inboxItemId: item.id });
+  expect(calls).toEqual([]);
+  for (const input of [{ emailId: crypto.randomUUID() }, { spaceId, inboxItemId: item.id }]) {
     await inline.dispatchNow("inbox.ingest", input);
     await routed.dispatchNow("inbox.ingest", input);
     expect(calls.splice(0)).toEqual([
@@ -237,4 +248,73 @@ test("[control:INGEST-PATH] the first path follows checked bytes within one lowe
   expect(originalPath(spaceId, { ...file, bytes: Buffer.from("abc") })).toBe(path);
   expect(originalPath(crypto.randomUUID(), file)).not.toBe(path);
   expect(originalPath(spaceId, { ...file, bytes: Buffer.from("abcd") })).not.toBe(path);
+});
+
+test("[control:CASCADE-MAIL] replay the email ID after a failed smart call without a second write", async () => {
+  const restore = labels.find((label) => label.id === "restore");
+  if (!restore) throw new Error("Missing invoice");
+  const provider = fakeProvider(goldenSchema.array().parse(replies));
+  await withDelivery(async (tx, emailId) => {
+    const stored = new Map<string, Buffer>();
+    let writes = 0;
+    let fail = true;
+    const retry = () =>
+      ingest(
+        (work) => tx.transaction(work),
+        { emailId },
+        {
+          key: "synthetic",
+          request: async (url) =>
+            Response.json(
+              url.endsWith(emailId) ? { id: emailId, text: restore.text } : { data: [] },
+            ),
+        },
+        {
+          maxBytes: 1024,
+          check: async () => null,
+          vault: {
+            read: async (path) => stored.get(path) ?? null,
+            store: async (path, file) => {
+              writes++;
+              stored.set(path, file.bytes);
+            },
+            remove: async (path) => {
+              stored.delete(path);
+            },
+          },
+        },
+        {
+          extract: async (call) =>
+            fail && call.role === "smart"
+              ? { ok: false, refusal: "unavailable" }
+              : provider.extract(call),
+        },
+      );
+    const rows = () =>
+      tx
+        .select()
+        .from(inboxItems)
+        .where(and(eq(inboxItems.spaceId, spaceId), eq(inboxItems.messageId, emailId)));
+    await expect(retry()).rejects.toThrow("unavailable");
+    expect(await rows()).toMatchObject([
+      { status: "processing", source: "email", amountMinor: null },
+    ]);
+    fail = false;
+    const delivery = await retry();
+    expect(await retry()).toEqual(delivery);
+    expect(writes).toBe(1);
+    const saved = await rows();
+    expect(saved).toMatchObject([
+      { status: "pending", source: "email", amountMinor: 1200, dueDate: "2026-10-20" },
+    ]);
+    const [item] = saved;
+    if (!item) throw new Error("Missing invoice");
+    expect(delivery).toEqual({ spaceId, itemIds: [item.id] });
+    expect(
+      await tx
+        .select({ type: activities.type })
+        .from(activities)
+        .where(and(eq(activities.spaceId, spaceId), eq(activities.correlationId, item.id))),
+    ).toEqual([{ type: "receipt_extracted" }]);
+  });
 });

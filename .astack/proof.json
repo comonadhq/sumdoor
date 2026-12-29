@@ -1,461 +1,207 @@
 {
   "version": 1,
-  "change": "B14/S6 Transfer and similar-row actions use shared services (#398)",
-  "base": "65981922b9fd943bd0e621a1b0c1fbf92b95fc87",
+  "change": "B19/S4b The extraction cascade preserves valid fields and invoice facts",
+  "base": "f5eb3cd44cc84148beb66db77080bfa5b91f0a65",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "apps/api/fly.preview.toml",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "apps/api/src/__tests__/rule-doors.test.ts",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "apps/api/fly.toml",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "apps/api/src/__tests__/transfer-doors.test.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "apps/api/src/services/inbox/__tests__/extraction.test.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
+      "path": "apps/api/src/services/inbox/__tests__/ingest.test.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "apps/api/src/services/inbox/env.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/rules.test.ts",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "apps/api/src/services/inbox/events.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "apps/api/src/services/enrichment/rules.ts",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "apps/api/src/services/inbox/extraction.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/similar-transactions.test.ts",
-      "obligation": "B14-SIMILAR",
-      "modelRefs": ["TypeOK", "SpaceBound"]
+      "path": "apps/api/src/services/inbox/ingest.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B14-SIMILAR",
-      "modelRefs": ["TypeOK", "SpaceBound"]
+      "path": "apps/api/src/services/inbox/jobs/ingest.ts",
+      "obligation": "CASCADE-ACCESS",
+      "modelRefs": ["OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "CASCADE-ACCESS",
+      "modelRefs": ["OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/ledger/transfer-actions.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "apps/api/src/services/inbox/receive.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "apps/api/src/services/ledger/transfer-reads.ts",
-      "obligation": "B14-ESTIMATE",
-      "modelRefs": ["TypeOK", "Estimate"]
+      "path": "apps/api/src/trpc/routers/inbox.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "apps/api/src/services/ledger/transfers.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/rules.ts",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/transactions.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/transfers.ts",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/fixtures/transfer-review.sql",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other--state-transfer-chip__dark__1440.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other--state-transfer-chip__dark__390.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other--state-transfer-chip__light__1440.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other--state-transfer-chip__light__390.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other--state-transfer-review__dark__1440.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other--state-transfer-review__dark__390.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other--state-transfer-review__light__1440.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--as-other--state-transfer-review__light__390.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-similar-preview__dark__1440.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-similar-preview__dark__390.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-similar-preview__light__1440.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-similar-preview__light__390.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-bulk__dark__1440.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-bulk__dark__390.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-bulk__light__1440.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-bulk__light__390.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-chip__dark__1440.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-chip__dark__390.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-chip__light__1440.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-chip__light__390.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-linked__dark__1440.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-linked__dark__390.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-linked__light__1440.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-linked__light__390.png",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-missing__dark__1440.png",
-      "obligation": "B14-ESTIMATE",
-      "modelRefs": ["TypeOK", "Estimate"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-missing__dark__390.png",
-      "obligation": "B14-ESTIMATE",
-      "modelRefs": ["TypeOK", "Estimate"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-missing__light__1440.png",
-      "obligation": "B14-ESTIMATE",
-      "modelRefs": ["TypeOK", "Estimate"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-missing__light__390.png",
-      "obligation": "B14-ESTIMATE",
-      "modelRefs": ["TypeOK", "Estimate"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-review__dark__1440.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-review__dark__390.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-review__light__1440.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-transfer-review__light__390.png",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/transfers.spec.ts",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/src/components/rules/rule-summary.tsx",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
-    },
-    {
-      "path": "apps/dashboard/src/components/rules/similar-action.tsx",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/registry.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/search-filter.test.tsx",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/search-filter.tsx",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transactions-table-config.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transfer-actions.tsx",
-      "obligation": "B14-ESTIMATE",
-      "modelRefs": ["TypeOK", "Estimate"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transfer-review.tsx",
-      "obligation": "B14-REFUSE",
-      "modelRefs": ["TypeOK", "RejectionRemembered"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/transactions.test.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
-    },
-    {
-      "path": "apps/dashboard/src/test/dom.ts",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+      "obligation": "CASCADE-ACCESS",
+      "modelRefs": ["OwnSpace"]
     },
     {
-      "path": "docs/product/blocks/B14.md",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "docs/product/blocks/B19.md",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b14-s6-transfers-similar-ui.md",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "formal/b14-s6-transfers-similar/Review.cfg",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "docs/product/pending/alex-b19-s4b-extraction-cascade.md",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "formal/b14-s6-transfers-similar/Review.tla",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "formal/b19-s4b-extraction-cascade/ExtractionCascade.cfg",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "formal/b14-s6-transfers-similar/contract.md",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "formal/b19-s4b-extraction-cascade/ExtractionCascade.tla",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "formal/b14-s6-transfers-similar/spec-drift.json",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "formal/b19-s4b-extraction-cascade/contract.md",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "formal/b19-s4b-extraction-cascade/spec-drift.json",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "packages/db/src/queries/inbox.ts",
+      "obligation": "CASCADE-ACCESS",
+      "modelRefs": ["OwnSpace"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "packages/documents/goldens/cascade-answers.json",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "packages/documents/goldens/cascade-labels.json",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "packages/db/src/queries/transfers.ts",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "packages/documents/goldens/cascade-profile.json",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "packages/documents/package.json",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/rules.json",
-      "obligation": "B14-REVIEW",
-      "modelRefs": ["TypeOK", "ExactSelection"]
+      "path": "packages/documents/src/cascade.test.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "tooling/parity/report.md",
-      "obligation": "B14-PAIR",
-      "modelRefs": ["TypeOK", "PairVisible"]
+      "path": "packages/documents/src/checks.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+    },
+    {
+      "path": "packages/documents/src/merge.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+    },
+    {
+      "path": "packages/documents/src/quality.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Inbox and documents",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/transfers.ts",
-      "symbol": "linkPair"
+      "path": "apps/api/src/services/inbox/extraction.ts",
+      "symbol": "extractInboxDocument"
     },
-    "terms": ["Space", "Transaction", "Transfer", "Rule"],
+    "terms": ["Space", "Inbox item", "Minor units"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "OwnSpace",
+        "modelRef": "OwnSpace"
       },
       {
-        "name": "PairVisible",
-        "modelRef": "PairVisible"
+        "name": "Threshold",
+        "modelRef": "Threshold"
       },
       {
-        "name": "RejectionRemembered",
-        "modelRef": "RejectionRemembered"
+        "name": "KeepValid",
+        "modelRef": "KeepValid"
       },
       {
-        "name": "Estimate",
-        "modelRef": "Estimate"
+        "name": "Selective",
+        "modelRef": "Selective"
       },
       {
-        "name": "ExactSelection",
-        "modelRef": "ExactSelection"
-      },
-      {
-        "name": "SpaceBound",
-        "modelRef": "SpaceBound"
+        "name": "CommitOnce",
+        "modelRef": "CommitOnce"
       }
     ],
     "adrs": [
@@ -465,8 +211,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b14-s6-transfers-similar/spec-drift.json",
-      "criteria": ["B14-PAIR", "B14-REFUSE", "B14-ESTIMATE", "B14-SIMILAR", "B14-REVIEW"]
+      "matrix": "formal/b19-s4b-extraction-cascade/spec-drift.json",
+      "criteria": ["CASCADE-ACCESS", "CASCADE-FIELDS", "CASCADE-COMMIT"]
     }
   },
   "category": {
@@ -475,182 +221,205 @@
     },
     "objects": [
       {
-        "name": "TransferLegs",
+        "name": "AnswerAndExponents",
         "link": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "classifyTransferKind"
+          "path": "packages/documents/src/quality.ts",
+          "symbol": "quality"
         }
       },
       {
-        "name": "TransferKind",
+        "name": "QualityScore",
         "link": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "classifyTransferKind"
+          "path": "packages/documents/src/quality.ts",
+          "symbol": "quality"
         }
       }
     ],
     "arrows": [
       {
-        "name": "classifyTransferKind",
+        "name": "quality",
+        "from": "AnswerAndExponents",
+        "to": "QualityScore",
         "link": {
-          "path": "packages/ledger/src/transfers.ts",
-          "symbol": "classifyTransferKind"
+          "path": "packages/documents/src/quality.ts",
+          "symbol": "quality"
         },
-        "from": "TransferLegs",
-        "to": "TransferKind",
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal ordered legs give the same Transfer Kind.",
+    "equality": "Equal typed fields, confidence and currency exponents yield the same score.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The classifier defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The classifier defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The classifier defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The classifier defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The classifier defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The classifier defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The classifier defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The classifier defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/transfers.test.ts"
+    "typedWitness": "packages/documents/src/cascade.test.ts"
   },
   "abstraction": {
-    "hides": "Ledger checks both legs under lock. Enrichment binds the preview to the Space, selected rows and Rule order.",
+    "hides": "The service checks ownership, scores typed answers, fills gaps and commits each result with its audit.",
     "callersKnow": [
-      "Submit the suggestion ID or the two leg IDs. Read the counterpart through either leg.",
-      "Preview selected IDs again and supply the revision and mutation ID."
+      "Supply the Space, Inbox item ID, transaction and Vault reader.",
+      "Retry a failure with the same IDs. Read the saved invoice in its Space."
     ],
-    "deletionTest": "If apply uses all candidates, a change reaches an unselected Transaction.",
+    "deletionTest": "Each caller would have to merge competing answers, check the dates and prevent repeated publication.",
     "alternatives": [
       {
-        "name": "Use all matches as the selection",
-        "rejectedBecause": "Discovery does not authorise a write."
-      },
-      {
-        "name": "Remove a rejected suggestion without a refusal",
-        "rejectedBecause": "Detection could offer the same pair again."
+        "name": "Use the last answer",
+        "rejectedBecause": "A later missing field could erase a valid amount."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/transfers.ts",
-          "symbol": "linkPair"
+          "path": "apps/api/src/services/inbox/extraction.ts",
+          "symbol": "extractInboxDocument"
         },
-        "modelAction": "Link"
+        "modelAction": "Extract"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/transfers.ts",
-          "symbol": "unlink"
+          "path": "apps/api/src/services/inbox/extraction.ts",
+          "symbol": "cascade"
         },
-        "modelAction": "Unlink"
+        "modelAction": "Extract"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/transfers.ts",
-          "symbol": "reject"
+          "path": "packages/documents/src/quality.ts",
+          "symbol": "quality"
         },
-        "modelAction": "Reject"
+        "modelAction": "Extract"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/read-contracts.ts",
-          "symbol": "similarTransactions"
+          "path": "packages/documents/src/merge.ts",
+          "symbol": "merge"
         },
-        "modelAction": "Discover"
+        "modelAction": "Merge"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/rules.ts",
-          "symbol": "previewRule"
+          "path": "packages/documents/src/merge.ts",
+          "symbol": "retryFields"
         },
-        "modelAction": "Preview"
+        "modelAction": "Select"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/rules.ts",
-          "symbol": "applyRule"
+          "path": "packages/documents/src/merge.ts",
+          "symbol": "merge"
         },
-        "modelAction": "Apply"
+        "modelAction": "Retry"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/enrichment/rules.ts",
-          "symbol": "applyRule"
+          "path": "packages/documents/src/checks.ts",
+          "symbol": "checkFields"
+        },
+        "modelAction": "Check"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/extraction.ts",
+          "symbol": "failure"
+        },
+        "modelAction": "Refuse"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/extraction.ts",
+          "symbol": "persist"
+        },
+        "modelAction": "Commit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/jobs/ingest.ts",
+          "symbol": "deliver"
+        },
+        "modelAction": "Publish"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/inbox.ts",
+          "symbol": "saveExtraction"
+        },
+        "modelAction": "Commit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/jobs/ingest.ts",
+          "symbol": "run"
         },
         "modelAction": "Replay"
       }
     ],
     "omitted": [
-      "Role tests cover grants and scope checks. Database tests cover similarity ranking and FX inputs. Browser tests cover focus and selection."
+      "Tests check PDF timing, model selection, confidence, arithmetic, roles and the reviewed corpus."
     ]
   },
   "model": {
-    "module": "formal/b14-s6-transfers-similar/Review.tla",
-    "config": "formal/b14-s6-transfers-similar/Review.cfg",
+    "module": "formal/b19-s4b-extraction-cascade/ExtractionCascade.tla",
+    "config": "formal/b19-s4b-extraction-cascade/ExtractionCascade.cfg",
     "dependencies": [],
     "bounds": [
-      "One caller, one suggestion, two legs and three possible cross-currency cost states.",
-      "Two eligible matches, one preview at a time, one mutation ID and one replay."
+      "One document, one field, one key, two ownership outcomes, scores 69 and 70 and three candidate states."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "PairVisible",
-      "RejectionRemembered",
-      "Estimate",
-      "ExactSelection",
-      "SpaceBound"
-    ],
+    "invariants": ["TypeOK", "OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b14-s6-transfers-similar/Review.tla",
-    "action": "Apply",
-    "original": "  /\\ written' = selected",
-    "replacement": "  /\\ written' = candidates",
-    "defect": "Apply changes every candidate even when the User selects only one.",
+    "file": "formal/b19-s4b-extraction-cascade/ExtractionCascade.tla",
+    "action": "Merge",
+    "original": "  /\\ value' = IF candidate = \"valid\" THEN candidate ELSE value",
+    "replacement": "  /\\ value' = candidate",
+    "defect": "The second pass erases a valid field with a missing or invalid value.",
     "expect": {
       "kind": "invariant",
-      "name": "ExactSelection"
+      "name": "KeepValid"
     }
   },
   "limits": [
-    "A link and an apply each represent a committed transaction. The tests also check refusals before commit.",
-    "Both matches are eligible for the Rule. Tests cover skipped rows, fees and same-currency pairs."
+    "The model represents validity and omits individual amounts, dates and model accuracy.",
+    "One replay represents a race to commit. Tests check real transactions and independent Space reads."
   ]
 }
