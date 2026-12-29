@@ -305,3 +305,14 @@ test("Merchant predicates and actions require approval and Undo restores all thr
     await restoreRuleChanges(db, spaceId, check.prepared);
     expect((await previewRule(db, spaceId, accepted)).changes).toEqual(result.changes);
   }));
+
+test("a removed Rule still reserves its ID for drafts in the same Space", () =>
+  withOwner(async (db, spaceId) => {
+    await db
+      .update(rules)
+      .set({ deletedAt: new Date().toISOString() })
+      .where(and(eq(rules.spaceId, spaceId), eq(rules.id, ruleId)));
+    await expect(
+      previewRule(db, spaceId, { draft: { ...draft, draftId: ruleId } }),
+    ).rejects.toMatchObject({ code: "CONFLICT", cause: { doorError: { reason: "draft_exists" } } });
+  }));

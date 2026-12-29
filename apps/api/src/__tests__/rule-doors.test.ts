@@ -34,40 +34,45 @@ afterAll(async () => {
   await database.$client.end();
 });
 
+async function createFare(spaceId: string) {
+  const accountId = crypto.randomUUID();
+  const tagId = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  await asService(database, "read write", async (db) => {
+    await db.insert(accounts).values({
+      id: accountId,
+      spaceId,
+      kind: "checking",
+      classification: "asset",
+      currency: "GBP",
+      name: "Fares",
+      manual: true,
+    });
+    await db.insert(tags).values({ id: tagId, spaceId, name: "Commute" });
+    await db.insert(transactions).values({
+      id,
+      accountId,
+      spaceId,
+      bookedDate: "2026-10-01",
+      currency: "GBP",
+      amountMinor: -200,
+      manual: true,
+      status: "posted",
+      rawDescription: "TFL FARE",
+      baseAmountMinor: -200,
+      baseCurrency: "GBP",
+      fxRate: "1.0000000000",
+      fxRateDate: "2026-10-01",
+    });
+  });
+  return { id, tagId };
+}
+
 for (const door of DOORS)
   test(`Rules persist, preview, apply, replay and Undo through ${door}`, async () => {
     const owner = await doors.mintPerson("rules-" + door, home);
     const { spaceId } = owner;
-    const accountId = crypto.randomUUID();
-    const tagId = crypto.randomUUID();
-    const id = crypto.randomUUID();
-    await asService(database, "read write", async (db) => {
-      await db.insert(accounts).values({
-        id: accountId,
-        spaceId,
-        kind: "checking",
-        classification: "asset",
-        currency: "GBP",
-        name: "Fares",
-        manual: true,
-      });
-      await db.insert(tags).values({ id: tagId, spaceId, name: "Commute" });
-      await db.insert(transactions).values({
-        id,
-        accountId,
-        spaceId,
-        bookedDate: "2026-10-01",
-        currency: "GBP",
-        amountMinor: -200,
-        manual: true,
-        status: "posted",
-        rawDescription: "TFL FARE",
-        baseAmountMinor: -200,
-        baseCurrency: "GBP",
-        fxRate: "1.0000000000",
-        fxRateDate: "2026-10-01",
-      });
-    });
+    const { id, tagId } = await createFare(spaceId);
     const bearer = await doors.mintKey(owner, [
       "rules.read",
       "rules.write",
@@ -215,6 +220,24 @@ for (const door of DOORS)
           }),
         ).code,
       ).toBe("FORBIDDEN");
+      const fare = await createFare(foreign.spaceId);
+      for (const draftId of [crypto.randomUUID(), ruleId]) {
+        const otherDraft = { ...definition, draftId, actions: { displayName: "Other fares" } };
+        const otherPreview = RULE_PREVIEW_RESULT.parse(
+          await call("rules.preview", { draft: otherDraft, transactionIds: [fare.id] }, foreignKey),
+        );
+        const answer = await doors.call(door, {
+          procedure: "rules.applyRule",
+          input: {
+            draft: otherDraft,
+            transactionIds: [fare.id],
+            previewRevision: otherPreview.previewRevision,
+            mutationId: crypto.randomUUID(),
+          },
+          bearer: foreignKey,
+        });
+        expect(answer).toMatchObject({ ok: true, data: { ruleId: draftId } });
+      }
     }
   });
 

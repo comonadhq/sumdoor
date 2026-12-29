@@ -2,7 +2,7 @@
 -- Context: Enrichment · Block: B14/S5 · Band: 33–34 · Hand-written from schemas/33_rules.sql
 
 create table public.rules (
-  id uuid primary key default gen_random_uuid(),
+  id uuid not null default gen_random_uuid(),
   space_id uuid not null references public.spaces (id) on delete cascade,
   name text not null check (name ~ '[^[:space:]]'),
   priority integer not null,
@@ -13,7 +13,7 @@ create table public.rules (
   deleted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (space_id, id)
+  primary key (space_id, id)
 );
 
 create index rules_display_idx on public.rules (space_id, priority, id) where deleted_at is null;

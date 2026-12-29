@@ -8,6 +8,7 @@ import {
   findRun,
   lockRuleOrder,
   orderedRules,
+  ruleIdExists,
   runWhere,
 } from "@sumdoor/db/queries/rules";
 import { ruleRuns, rules } from "@sumdoor/db/schema";
@@ -127,7 +128,7 @@ async function preview(
   let requested = ordered.find((rule) => rule.id === input.ruleId);
   if (draft) {
     const { draftId, ...props } = draft;
-    if (ordered.some((rule) => rule.id === draftId)) throw conflict("draft_exists");
+    if (await ruleIdExists(db, spaceId, draftId)) throw conflict("draft_exists");
     requested = RULE.parse({ ...props, id: draftId, active: true });
     ordered.push(requested);
     ordered.sort(ruleOrder);

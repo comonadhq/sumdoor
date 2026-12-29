@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
-select plan(20);
+select plan(22);
 create temp table fixture as
  select id as space_id, right(owner_id::text, 1) as who, json_build_object('sub',owner_id,'role','authenticated','aal','aal1')::text as claims,
  gen_random_uuid() as mutation_id,gen_random_uuid() as run_id,gen_random_uuid() as rule_id from spaces
@@ -58,5 +58,15 @@ select is((select count(*) from realtime.messages m join fixture f on f.who='1' 
  (jsonb_build_object('id',f.rule_id),jsonb_build_object('id',f.run_id))),4::bigint,'key-only broadcasts on the private Space topic');
 select is_empty($$select 1 from realtime.messages m join fixture f on f.who='1' and m.topic<>'space:'||f.space_id
  where m.payload #>> '{record,id}' in (f.rule_id::text,f.run_id::text)$$,'no delivery to another Space');
+set local role authenticated;
+select set_config('request.jwt.claims',(select claims from fixture where who='2'),true);
+select lives_ok($$insert into rules (space_id,id,name,priority,effective_from,conditions,actions)
+ select space_id,(select rule_id from fixture where who='1'),'Other',1,'2026-10-01',
+ '{"all":[{"field":"currency","values":["GBP"]}]}','{"displayName":"Trip"}' from fixture where who='2'$$,
+ 'another Space may use the same Rule ID');
+select throws_ok($$insert into rules (space_id,id,name,priority,effective_from,conditions,actions)
+ select space_id,id,name,priority,effective_from,conditions,actions from rules
+ where id=(select rule_id from fixture where who='1')$$,'23505',null,'the same Space cannot repeat a Rule ID');
+reset role;
 select * from finish();
 rollback;
