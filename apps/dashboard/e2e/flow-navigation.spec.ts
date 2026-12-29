@@ -305,11 +305,13 @@ test.describe("Report states", { tag: "@lane:a" }, () => {
     await page.keyboard.press("]");
     await expect(root.getByText("No money moved in this period.")).toBeVisible();
     await root.getByRole("button", { name: "Choose another period" }).click();
-    await root.locator("#flow-from").focus();
+    await expect(root.locator("#flow-from")).toBeFocused();
     await page.keyboard.press("m");
     await page.keyboard.press("[");
     await expect(root.getByRole("button", { name: "Hide amounts" })).toBeVisible();
     await expect(root.locator("#flow-from")).toHaveValue("2026-10-01");
+    await root.getByRole("button", { name: "Choose another period" }).click();
+    await expect(root.locator("#flow-from")).toBeFocused();
     expect(errors).toEqual([]);
   });
   test("[control:S4-REFRESH] a private Activity updates totals in place and preserves unavailable states", async ({

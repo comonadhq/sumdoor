@@ -9,7 +9,7 @@ import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
 import {
@@ -27,6 +27,10 @@ import { calendarDate } from "../accounts/history-start";
 import { LoadFailed } from "../accounts/load-failed";
 import { EmptyView } from "../empty/empty-view";
 import { FlowChart } from "./flow-chart";
+
+function focusStartDate() {
+  document.getElementById("flow-from")?.focus();
+}
 
 function CustomDates({
   period,
@@ -135,6 +139,13 @@ export function FlowView({ custom }: { custom: boolean }) {
   const run = report?.currencySwitch;
   const basis = report?.basis;
   const date = (day: string) => calendarDate(day, locale);
+  const focusAfterMount = useRef(false);
+  useEffect(() => {
+    if (!focusAfterMount.current || !dates) return;
+    focusAfterMount.current = false;
+    if (period === "custom") focusStartDate();
+  }, [period, dates]);
+
   function choose(next: Period) {
     void set({
       period: next,
@@ -359,8 +370,9 @@ export function FlowView({ custom }: { custom: boolean }) {
       {(read?.state === "empty" || (graph && !graph.nodes.length && !partial)) && (
         <FlowEmpty
           choose={() => {
+            if (period === "custom") return focusStartDate();
+            focusAfterMount.current = true;
             choose("custom");
-            document.getElementById("flow-from")?.focus();
           }}
         />
       )}
