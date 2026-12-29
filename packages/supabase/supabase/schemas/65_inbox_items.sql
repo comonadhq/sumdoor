@@ -28,6 +28,7 @@ create table public.inbox_items (
   constraint inbox_items_classification_check check (
     (type is not null or status = 'processing') and (type <> 'other' or status = 'archived')
   ),
+  constraint inbox_items_currency_known_check check (currency <> 'XXX'),
   constraint inbox_items_total_check check ((amount_minor is null) = (currency is null))
 );
 

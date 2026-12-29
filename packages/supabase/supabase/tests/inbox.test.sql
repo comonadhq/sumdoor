@@ -59,6 +59,9 @@ select throws_ok($$update inbox_items set currency='EUR' where id in (select doc
   '23514', null, 'currency requires a total');
 select throws_ok($$update inbox_items set amount_minor=350, currency='ZZZ' where id in (select doc from people)$$,
   '23503', null, 'currency must exist');
+select throws_ok($$insert into inbox_items (space_id, source, file_paths, amount_minor, currency)
+  select space_id, 'upload', array['unknown-currency'], 1500, 'XXX' from people where who=1$$,
+  '23514', null, 'a document total cannot use the no-currency code XXX');
 select is((select product_names from inbox_items where id = (select doc from people where who=1)),
   'Brioche Tea', 'the trigger collects product names in purchase order');
 update inbox_items set file_paths[2] = 'preview', line_items = '[{"name":"Crème"}]', product_names = 'ignored'
