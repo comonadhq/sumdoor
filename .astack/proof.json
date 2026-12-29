@@ -344,6 +344,11 @@
       "modelRefs": ["TypeOK", "PairVisible"]
     },
     {
+      "path": "docs/product/pending/alex-b14-s6-transfers-similar-ui.md",
+      "obligation": "B14-REVIEW",
+      "modelRefs": ["TypeOK", "ExactSelection"]
+    },
+    {
       "path": "formal/b14-s6-transfers-similar/Review.cfg",
       "obligation": "B14-REVIEW",
       "modelRefs": ["TypeOK", "ExactSelection"]
