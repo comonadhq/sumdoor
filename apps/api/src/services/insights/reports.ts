@@ -38,6 +38,18 @@ export type ReportRead = Read<Report> & {
 
 type ReportOptions = { useRollup?: boolean; onRollupHit?: () => void };
 
+export function reportDimensionIds(nodes: Report["nodes"]) {
+  const categoryIds = new Set<string>();
+  const merchantIds = new Set<string>();
+  for (const { column, id } of nodes) {
+    const [, key] = /:id:([^:]+)$/.exec(id) ?? [];
+    if (!key) continue;
+    if (column === "merchant") merchantIds.add(key);
+    else categoryIds.add(key);
+  }
+  return { categoryIds, merchantIds };
+}
+
 async function project(
   db: Db,
   spaceId: string,
@@ -72,14 +84,7 @@ async function project(
     },
     cached,
   );
-  const categoryIds = new Set<string>();
-  const merchantIds = new Set<string>();
-  for (const { column, id } of report.nodes) {
-    const [, key] = /:id:([^:]+)$/.exec(id) ?? [];
-    if (!key) continue;
-    if (column === "merchant") merchantIds.add(key);
-    else categoryIds.add(key);
-  }
+  const { categoryIds, merchantIds } = reportDimensionIds(report.nodes);
   const categories = (await categoriesByIds(db, spaceId, [...categoryIds])).map(({ id, name }) => ({
     id,
     name,
@@ -323,6 +328,40 @@ const spending = readSchema(
 export const CASH_FLOW = z.object({ current: cash, previous: cash });
 export const SPENDING_BY_CATEGORY = z.object({ current: spending, previous: spending });
 
+export const FIXED_VS_VARIABLE = readSchema(
+  z.object({
+    ...dimensions,
+    summary: z.object({
+      fixedMinor: z.int(),
+      variableMinor: z.int(),
+      feesAndInterestMinor: z.int(),
+    }),
+  }),
+);
+export const SAVINGS_RATE = readSchema(
+  z.object({
+    ...dimensions,
+    summary: z.discriminatedUnion("rateState", [
+      z.object({
+        rateState: z.literal("ready"),
+        numeratorMinor: z.int(),
+        denominatorMinor: z.int().positive(),
+      }),
+      z.object({
+        rateState: z.literal("not_available"),
+        numeratorMinor: z.int(),
+        denominatorMinor: z.int().nonpositive(),
+      }),
+    ]),
+  }),
+);
+export const FEES_AND_INTEREST = readSchema(
+  z.object({
+    ...dimensions,
+    summary: z.object({ feesAndInterestMinor: z.int(), impliedFxCostMinor }),
+  }),
+);
+
 function categorySpend(report: Report) {
   const totals = new Map<string | null, bigint>();
   for (const node of report.nodes) {
@@ -345,21 +384,47 @@ function categorySpend(report: Report) {
   })).sort((a, b) => b.amountMinor - a.amountMinor);
 }
 
-export function reportFigures(read: ReportRead, kind: "cashFlow" | "spendingByCategory") {
+type Comparison = "cashFlow" | "spendingByCategory";
+type Breakdown = Comparison | "fixedVsVariable" | "savingsRate" | "feesAndInterest";
+
+function breakdown(report: Report, kind: Breakdown) {
+  if (!report.summary) throw new Error("Expected figures for a readable report");
+  const { incomeMinor, spendMinor, bands } = report.summary;
+  const feesAndInterestMinor = bands.fees_interest;
+  const net = () => minorUnitsFromDriver(BigInt(incomeMinor) - BigInt(spendMinor));
+  switch (kind) {
+    case "cashFlow":
+      return { summary: { incomeMinor, spendMinor, netMinor: net() } };
+    case "spendingByCategory":
+      return { summary: { spendMinor }, categories: categorySpend(report) };
+    case "fixedVsVariable":
+      return {
+        summary: {
+          fixedMinor: bands.essential_regular,
+          variableMinor: bands.discretionary_irregular,
+          feesAndInterestMinor,
+        },
+      };
+    case "savingsRate":
+      return {
+        summary: {
+          numeratorMinor: net(),
+          denominatorMinor: incomeMinor,
+          rateState: incomeMinor > 0 ? "ready" : "not_available",
+        },
+      };
+    case "feesAndInterest":
+      return { summary: { feesAndInterestMinor, impliedFxCostMinor: report.impliedFxCostMinor } };
+    default: {
+      const unhandled: never = kind;
+      return unhandled;
+    }
+  }
+}
+
+export function reportFigures(read: ReportRead, kind: Breakdown) {
   if (read.state !== "ready" && read.state !== "partial") return read;
-  const { period, basis, baseCurrency, currencySwitch, coverage, summary } = read.data;
-  if (!summary) throw new Error("Expected figures for a readable report");
-  const { incomeMinor, spendMinor } = summary;
-  const figures =
-    kind === "cashFlow"
-      ? {
-          summary: {
-            incomeMinor,
-            spendMinor,
-            netMinor: minorUnitsFromDriver(String(BigInt(incomeMinor) - BigInt(spendMinor))),
-          },
-        }
-      : { summary: { spendMinor }, categories: categorySpend(read.data) };
+  const { period, basis, baseCurrency, currencySwitch, coverage } = read.data;
   return {
     ...read,
     data: {
@@ -368,18 +433,13 @@ export function reportFigures(read: ReportRead, kind: "cashFlow" | "spendingByCa
       baseCurrency,
       ...(currencySwitch ? { currencySwitch } : {}),
       coverage,
-      ...figures,
+      ...breakdown(read.data, kind),
     },
   };
 }
 
 type ComparisonQuery = z.output<typeof COMPARISON_QUERY>;
-async function compareReports(
-  db: Db,
-  spaceId: string,
-  input: ComparisonQuery,
-  kind: "cashFlow" | "spendingByCategory",
-) {
+async function compareReports(db: Db, spaceId: string, input: ComparisonQuery, kind: Comparison) {
   const range = resolvePeriod(
     input,
     today(await timeZone(db, spaceId)),
@@ -399,6 +459,22 @@ export async function readCashFlow(db: Db, spaceId: string, input: ComparisonQue
 
 export async function readSpendingByCategory(db: Db, spaceId: string, input: ComparisonQuery) {
   return SPENDING_BY_CATEGORY.parse(await compareReports(db, spaceId, input, "spendingByCategory"));
+}
+
+export async function readFixedVsVariable(db: Db, spaceId: string, input: ComparisonQuery) {
+  return FIXED_VS_VARIABLE.parse(
+    reportFigures(await readSankey(db, spaceId, input), "fixedVsVariable"),
+  );
+}
+
+export async function readSavingsRate(db: Db, spaceId: string, input: ComparisonQuery) {
+  return SAVINGS_RATE.parse(reportFigures(await readSankey(db, spaceId, input), "savingsRate"));
+}
+
+export async function readFeesAndInterest(db: Db, spaceId: string, input: ComparisonQuery) {
+  return FEES_AND_INTEREST.parse(
+    reportFigures(await readSankey(db, spaceId, input), "feesAndInterest"),
+  );
 }
 
 export function drillRows(rows: readonly SankeyReportRow[], ids: readonly string[]) {
@@ -431,7 +507,7 @@ export async function readFlow(
     const { coverage, ...rest } = read;
     return FLOW_READ.parse({
       ...rest,
-      coverage: coverage && publicCoverage.partial().strip().parse(coverage),
+      ...(coverage ? { coverage: publicCoverage.partial().strip().parse(coverage) } : {}),
     });
   }
   const { sourceRevision: _revision, links, coverage, ...report } = read.data;

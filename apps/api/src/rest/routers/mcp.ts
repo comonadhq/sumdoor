@@ -4,7 +4,9 @@ import {
   isToolDisabled,
   isToolVisible,
   type McpToolCallEvent,
+  MONEY_FLOW_PROMPT,
   principalHoldsDescriptorScope,
+  SANKEY_TOOL,
   validateMcpHostAndOrigin,
 } from "@sumdoor/mcp";
 import { LOGO_BASE64_MAX } from "@sumdoor/merchants";
@@ -79,38 +81,29 @@ function inlineFileLength(body: unknown, budgets: ReadonlyMap<string, number>): 
     : 0;
 }
 
-function calledToolNames(parsedBody: unknown): string[] {
-  const messages = Array.isArray(parsedBody) ? parsedBody : [parsedBody];
-  const names: string[] = [];
-  for (const message of messages) {
-    if (!isRecord(message)) continue;
-    if (message.method !== "tools/call") continue;
-    const params = message.params;
-    if (isRecord(params) && typeof params.name === "string") {
-      names.push(params.name);
-    }
-  }
-  return names;
-}
-
 function hiddenToolRefusal(
   runtime: ReturnType<typeof createApiMcpRuntime>,
   principal: SpacePrincipal,
   parsedBody: unknown,
 ): DoorError | null {
-  for (const name of calledToolNames(parsedBody)) {
+  let missingScope: DoorError | null = null;
+  for (const message of Array.isArray(parsedBody) ? parsedBody : [parsedBody]) {
+    if (!isRecord(message) || !isRecord(message.params)) continue;
+    const { method, params } = message;
+    let name: string;
+    if (method === "tools/call" && typeof params.name === "string") name = params.name;
+    else if (method === "prompts/get" && params.name === MONEY_FLOW_PROMPT) name = SANKEY_TOOL;
+    else if (method === "resources/read" && typeof params.uri === "string") {
+      const report = runtime.reports.get(URL.parse(params.uri)?.href ?? "");
+      if (!report) continue;
+      name = report.name;
+    } else continue;
     const descriptor = runtime.descriptorsByName.get(name);
-    if (descriptor === undefined) {
-      return { code: "FORBIDDEN" };
-    }
-    if (isToolDisabled(descriptor, principal)) {
-      return { code: "FORBIDDEN" };
-    }
-    if (!principalHoldsDescriptorScope(descriptor, principal)) {
-      return { code: "SCOPE_REQUIRED", requiredScope: descriptor.scope };
-    }
+    if (!descriptor || isToolDisabled(descriptor, principal)) return { code: "FORBIDDEN" };
+    if (!principalHoldsDescriptorScope(descriptor, principal))
+      missingScope ??= { code: "SCOPE_REQUIRED", requiredScope: descriptor.scope };
   }
-  return null;
+  return missingScope;
 }
 
 async function readBoundedText(

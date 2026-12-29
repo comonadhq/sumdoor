@@ -183,6 +183,9 @@ The matrix in `formal/b21-s2-dedup-goldens/spec-drift.json` links each criterion
 For B15/S5 (#405), `formal/b15-s5-home/Home.tla` and `formal/b15-s5-home/Home.cfg` cover the first render, device privacy and report isolation.
 The matrix in `formal/b15-s5-home/spec-drift.json` links the criteria to tests.
 
+For B15/S6 (#406), `formal/b15-s6-reports/Reports.tla` and `formal/b15-s6-reports/Reports.cfg` cover report access and graph balance.
+The matrix in `formal/b15-s6-reports/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -974,6 +977,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give the same order, widths, periods and visibility. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/dashboard/src/lib/home-layout.test.ts`.
 
+> **Note 2026-12-29, B15/S6, report figures (#406)**
+> In `apps/api/src/services/insights/reports.ts`, `reportFigures` maps an allocation and a report choice to a breakdown.
+> The same inputs give the same figures and coverage. The projection defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/insights/sankey.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1650,6 +1658,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Rebuild` represents a new pair of results from `reportFigures`. Each period keeps its own coverage.
 > See `formal/b15-s5-home/contract.md` for the criteria.
 
+> **Note 2026-12-29, B15/S6, report access (#406)**
+> `Dispatch` uses `hiddenToolRefusal`. `Read` uses `reportFigures` in the Space of the caller.
+> `Fold` represents `boundSankey`. `Answer` covers the order of the reason and figures in `moneyFlowPrompt`.
+> See `formal/b15-s6-reports/contract.md` for the criteria.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1707,6 +1720,9 @@ The model proves selected finite validation safety only. It grants no readiness,
 
 For B15/S5 (#405), let `Choose` save a layout while the device opts out. This must violate `Privacy`.
 Restore the guard and check that both positive runs visit the same states.
+
+For B15/S6 (#406), let `Dispatch` admit a disabled tool. This must violate `Visibility`.
+Restore the guard and compare the two positive runs.
 
 ### D5 — Landed ledgers
 

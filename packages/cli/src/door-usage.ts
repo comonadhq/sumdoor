@@ -309,6 +309,12 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     { description: "Compare spending by Category in the Base currency", flags: reportFlags },
   ],
   [
+    "reports.fixedVsVariable",
+    { description: "Read fixed and variable spending", flags: reportFlags },
+  ],
+  ["reports.savingsRate", { description: "Read the savings rate", flags: reportFlags }],
+  ["reports.feesAndInterest", { description: "Read fees and interest", flags: reportFlags }],
+  [
     "reports.netWorth",
     {
       description: "Read the net worth of the Space in its Base currency",

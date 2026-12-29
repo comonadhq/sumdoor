@@ -6,6 +6,7 @@ import {
   type McpDescriptor,
   type McpDoor,
   type McpToolCallEvent,
+  SANKEY_TOOL,
   type SumdoorMcpHttpHandler,
 } from "@sumdoor/mcp";
 import { callTRPCProcedure } from "@trpc/server";
@@ -24,7 +25,7 @@ import {
 import { createContext } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
 import { translateMcpConfirmation, translateMcpError } from "./error-translation";
-import { sanitizeOutput, truncateListResponse } from "./limits";
+import { boundSankey, sanitizeOutput, truncateListResponse } from "./limits";
 import { withResolvedAccount } from "./resolvers";
 
 const merchantList = z.array(z.object({ id: z.guid(), canonicalName: z.string() }));
@@ -95,6 +96,7 @@ export type McpRequestBinding = {
 
 export type ApiMcpRuntime = {
   readonly descriptors: readonly McpDescriptor[];
+  readonly reports: ReadonlyMap<string, McpDescriptor>;
   readonly descriptorsByName: ReadonlyMap<string, McpDescriptor>;
   readonly handleRequest: (
     request: Request,
@@ -128,12 +130,25 @@ export function createApiMcpRuntime(deps: {
     descriptors.map((descriptor) => [descriptor.name, descriptor]),
   );
   const doorsByPath = new Map<string, Door>(deps.doors.map((door) => [door.path, door]));
+  const reports = new Map<string, McpDescriptor>();
+  for (const descriptor of descriptors) {
+    const door = doorsByPath.get(descriptor.operationId);
+    if (
+      door?.type === "query" &&
+      door.scope === "reports.read" &&
+      door.rest.path.startsWith("/reports/") &&
+      door.input?.shape.period &&
+      descriptor.annotations.readOnlyHint
+    )
+      reports.set("sumdoor:/" + door.rest.path, descriptor);
+  }
   const bindings = new Map<string, McpRequestBinding>();
 
   async function createServerFor(binding: McpRequestBinding, request?: Request) {
     const instructions = await loadInstructions(deps.database, binding.principal);
     return createSumdoorMcpServer({
       descriptors,
+      reports,
       idResources: [
         {
           uriTemplate: "sumdoor://merchants/{id}",
@@ -156,7 +171,7 @@ export function createApiMcpRuntime(deps: {
           type: "mcp",
           principalKind: binding.principal.kind,
         }),
-      execute: async (descriptor, args) => {
+      execute: async (descriptor, args, rpcId) => {
         const door = doorsByPath.get(descriptor.operationId);
         if (door === undefined) {
           throw new Error(`missing door ${descriptor.operationId}`);
@@ -189,7 +204,10 @@ export function createApiMcpRuntime(deps: {
           return translateMcpConfirmation(error);
         }
         const sanitized = sanitizeOutput(output ?? null, door.output);
-        const bounded = truncateListResponse(sanitized);
+        const bounded =
+          descriptor.name === SANKEY_TOOL
+            ? boundSankey(sanitized, rpcId)
+            : truncateListResponse(sanitized);
         return {
           content: [{ type: "text", text: JSON.stringify(bounded) }],
         };
@@ -233,6 +251,7 @@ export function createApiMcpRuntime(deps: {
   return {
     descriptors,
     descriptorsByName,
+    reports,
     handleRequest,
     handler,
     createServerFor,
