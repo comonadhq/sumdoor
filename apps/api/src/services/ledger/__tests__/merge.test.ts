@@ -573,3 +573,48 @@ test.each(["confirm", "dismiss", "undo"])(
     });
   },
 );
+
+test.each(["essential_regular", "uncategorised"] as const)(
+  "preview and evidence compare the final flow and %s Split with both inputs",
+  async (flowType) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId } = space;
+      const { input, loserId, preview, merge } = await fixture(space);
+      await db
+        .update(tx)
+        .set({
+          flowType: "essential_regular",
+          authorizedDate: "2026-10-28",
+          fxRateDate: "2026-10-28",
+          lockedFields: ["authorized_date"],
+        })
+        .where(eq(tx.id, loserId));
+      await db
+        .insert(splits)
+        .values({ transactionId: loserId, spaceId, currency: "EUR", amountMinor: -1000, flowType });
+      const seen = await preview();
+      if (!seen.ok) throw new Error("Missing Split preview");
+      expect(seen.result.survivingFields).toMatchObject({
+        flowType: "essential_regular",
+        fxRateDate: "2026-10-28",
+        splits: [{ flowType: "essential_regular" }],
+      });
+      expect(seen.result.conflicts).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: "flowType", winner: "loser" }),
+          expect.objectContaining({ field: "fxRateDate", winner: "loser" }),
+          expect.objectContaining({
+            field: "splits",
+            winner: flowType === "essential_regular" ? "loser" : "derived",
+          }),
+        ]),
+      );
+      await merge(seen.result.effect);
+      const [stored] = await db
+        .select()
+        .from(candidates)
+        .where(eq(candidates.id, input.candidateId));
+      expect(stored?.evidence).toMatchObject({ merge: { conflicts: seen.result.conflicts } });
+    });
+  },
+);

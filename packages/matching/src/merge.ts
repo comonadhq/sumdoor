@@ -202,6 +202,36 @@ export function planMerge(a: MergeRow, b: MergeRow, choice: string) {
     attachments: union(keep.attachments, other.attachments),
     splits: pick("splits", keep.splits.length === 0),
   };
+  return {
+    kind: "merge",
+    canonicalId: keep.id,
+    loserId: other.id,
+    survivingFields,
+    loserValues,
+    conflicts: mergeConflicts(survivor, loserValues, survivingFields),
+  } as const;
+}
+
+function sameField(field: keyof Fields, a: Fields, b: Fields) {
+  if (field !== "splits") return a[field] === b[field];
+  return (
+    a.splits.length === b.splits.length &&
+    a.splits.every((part, index) => {
+      const other = b.splits[index];
+      return (
+        other &&
+        part.id === other.id &&
+        part.amountMinor === other.amountMinor &&
+        part.currency === other.currency &&
+        part.categoryId === other.categoryId &&
+        part.flowType === other.flowType &&
+        part.note === other.note
+      );
+    })
+  );
+}
+
+export function mergeConflicts(survivor: Fields, loserValues: Fields, survivingFields: Fields) {
   const conflicts = [];
   for (const field in survivor) {
     if (
@@ -213,22 +243,19 @@ export function planMerge(a: MergeRow, b: MergeRow, choice: string) {
       continue;
     const left = survivor[field],
       right = loserValues[field];
-    if (JSON.stringify(left) === JSON.stringify(right)) continue;
+    if (sameField(field, survivor, loserValues)) continue;
     conflicts.push({
       field,
       survivor: left,
       loser: right,
-      winner: survivingFields[field] === right ? ("loser" as const) : ("survivor" as const),
+      winner: sameField(field, survivingFields, loserValues)
+        ? ("loser" as const)
+        : sameField(field, survivingFields, survivor)
+          ? ("survivor" as const)
+          : ("derived" as const),
     });
   }
-  return {
-    kind: "merge",
-    canonicalId: keep.id,
-    loserId: other.id,
-    survivingFields,
-    loserValues,
-    conflicts,
-  } as const;
+  return conflicts;
 }
 
 function isField(key: string, value: Fields): key is keyof Fields {

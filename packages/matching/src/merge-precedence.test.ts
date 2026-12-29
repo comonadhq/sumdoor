@@ -214,3 +214,10 @@ test("a locked authorisation date moves with its edit while the Provider keeps t
     ]),
   });
 });
+
+test("equal Splits with different property order produce no merge conflict", () => {
+  const other = parts.map(({ id, ...part }) => ({ ...part, id }));
+  const result = planMerge(row("a", { splits: parts }), row("b", { splits: other }), "a");
+  if (result.kind !== "merge") throw new Error("Missing plan");
+  expect(result.conflicts.map(({ field }) => field)).toEqual(["rawDescription"]);
+});

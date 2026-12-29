@@ -26,7 +26,7 @@ import {
   TRANSACTION_MERCHANT_SOURCES,
 } from "@sumdoor/db/vocabularies";
 import { orderedIds } from "@sumdoor/ledger/candidates";
-import { mergeFields, type MergeRow, planMerge } from "@sumdoor/matching";
+import { mergeConflicts, mergeFields, type MergeRow, planMerge } from "@sumdoor/matching";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -187,9 +187,11 @@ async function preview(
 ) {
   const [a, b] = state.rows;
   if (!a || !b || candidate.status !== "open") return missing;
-  const plan = planMerge(mergeRow(state, a), mergeRow(state, b), choice);
+  const first = mergeRow(state, a);
+  const second = mergeRow(state, b);
+  const plan = planMerge(first, second, choice);
   if (plan.kind === "refusal") return conflict;
-  const { canonicalId, loserId, loserValues, conflicts } = plan;
+  const { canonicalId, loserId, loserValues } = plan;
   const keep = a.id === canonicalId ? a : b;
   const changes = edits.parse(plan.survivingFields);
   const account = await getAccountById(db, spaceId, keep.accountId);
@@ -249,7 +251,11 @@ async function preview(
     movedLinks,
     survivingFields,
     loserValues,
-    conflicts,
+    conflicts: mergeConflicts(
+      mergeFields(keep === a ? first : second),
+      loserValues,
+      survivingFields,
+    ),
   };
   return {
     ok: true,
