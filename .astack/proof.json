@@ -1,157 +1,167 @@
 {
   "version": 1,
-  "change": "B19/S4 Classification and the first extraction pass are typed",
-  "base": "77ec4cd73f2d333818b2c747442989291a191984",
+  "change": "B19/S4b The extraction cascade preserves valid fields and invoice facts",
+  "base": "ce9af8ca8ad488d126a3c1106c87d3ddce48202d",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "EXTRACT-ROUTE",
-      "modelRefs": ["StopEarly", "OneFallback"]
-    },
-    {
-      "path": "NOTICE.md",
-      "obligation": "EXTRACT-ROUTE",
-      "modelRefs": ["StopEarly", "OneFallback"]
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
       "path": "apps/api/fly.preview.toml",
-      "obligation": "EXTRACT-ROUTE",
-      "modelRefs": ["StopEarly", "OneFallback"]
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "EXTRACT-ROUTE",
-      "modelRefs": ["StopEarly", "OneFallback"]
+      "path": "apps/api/fly.toml",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
       "path": "apps/api/src/services/inbox/__tests__/extraction.test.ts",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/__tests__/ingest.test.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
       "path": "apps/api/src/services/inbox/env.ts",
-      "obligation": "EXTRACT-ROUTE",
-      "modelRefs": ["StopEarly", "OneFallback"]
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/events.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
       "path": "apps/api/src/services/inbox/extraction.ts",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "EXTRACT-ROUTE",
-      "modelRefs": ["StopEarly", "OneFallback"]
+      "path": "apps/api/src/services/inbox/ingest.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/jobs/ingest.ts",
+      "obligation": "CASCADE-ACCESS",
+      "modelRefs": ["OwnSpace"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "CASCADE-ACCESS",
+      "modelRefs": ["OwnSpace"]
     },
     {
       "path": "docs/DEPLOYMENT.md",
-      "obligation": "EXTRACT-ROUTE",
-      "modelRefs": ["StopEarly", "OneFallback"]
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
       "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
+      "obligation": "CASCADE-ACCESS",
+      "modelRefs": ["OwnSpace"]
     },
     {
       "path": "docs/product/blocks/B19.md",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "EXTRACT-ROUTE",
-      "modelRefs": ["StopEarly", "OneFallback"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b19-s4-documents-extract.md",
-      "obligation": "EXTRACT-ROUTE",
-      "modelRefs": ["StopEarly", "OneFallback"]
+      "path": "docs/product/pending/alex-b19-s4b-extraction-cascade.md",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "formal/b19-s4-documents-extract/Extraction.cfg",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
+      "path": "formal/b19-s4b-extraction-cascade/ExtractionCascade.cfg",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "formal/b19-s4-documents-extract/Extraction.tla",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
+      "path": "formal/b19-s4b-extraction-cascade/ExtractionCascade.tla",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "formal/b19-s4-documents-extract/contract.md",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
+      "path": "formal/b19-s4b-extraction-cascade/contract.md",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "formal/b19-s4-documents-extract/spec-drift.json",
-      "obligation": "EXTRACT-ACCESS",
-      "modelRefs": ["OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"]
+      "path": "formal/b19-s4b-extraction-cascade/spec-drift.json",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
     },
     {
-      "path": "packages/documents/goldens/answers.json",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
+      "path": "packages/db/src/queries/inbox.ts",
+      "obligation": "CASCADE-ACCESS",
+      "modelRefs": ["OwnSpace"]
     },
     {
-      "path": "packages/documents/goldens/labels.json",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
     },
     {
-      "path": "packages/documents/goldens/profile.json",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
+    },
+    {
+      "path": "packages/documents/goldens/cascade-answers.json",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+    },
+    {
+      "path": "packages/documents/goldens/cascade-labels.json",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+    },
+    {
+      "path": "packages/documents/goldens/cascade-profile.json",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
       "path": "packages/documents/package.json",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "packages/documents/src/classify.ts",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
+      "path": "packages/documents/src/cascade.test.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "packages/documents/src/extract.test.ts",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
+      "path": "packages/documents/src/checks.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "packages/documents/src/extract.ts",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
+      "path": "packages/documents/src/merge.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     },
     {
-      "path": "packages/documents/src/index.ts",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
-    },
-    {
-      "path": "packages/documents/src/schemas.ts",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
-    },
-    {
-      "path": "packages/documents/tsconfig.json",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "EXTRACT-FIELDS",
-      "modelRefs": ["KnownScale"]
+      "path": "packages/documents/src/quality.ts",
+      "obligation": "CASCADE-FIELDS",
+      "modelRefs": ["Threshold", "KeepValid", "Selective"]
     }
   ],
   "domain": {
@@ -168,20 +178,20 @@
         "modelRef": "OwnSpace"
       },
       {
-        "name": "KeepOriginal",
-        "modelRef": "KeepOriginal"
+        "name": "Threshold",
+        "modelRef": "Threshold"
       },
       {
-        "name": "StopEarly",
-        "modelRef": "StopEarly"
+        "name": "KeepValid",
+        "modelRef": "KeepValid"
       },
       {
-        "name": "OneFallback",
-        "modelRef": "OneFallback"
+        "name": "Selective",
+        "modelRef": "Selective"
       },
       {
-        "name": "KnownScale",
-        "modelRef": "KnownScale"
+        "name": "CommitOnce",
+        "modelRef": "CommitOnce"
       }
     ],
     "adrs": [
@@ -191,8 +201,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b19-s4-documents-extract/spec-drift.json",
-      "criteria": ["EXTRACT-ACCESS", "EXTRACT-ROUTE", "EXTRACT-FIELDS"]
+      "matrix": "formal/b19-s4b-extraction-cascade/spec-drift.json",
+      "criteria": ["CASCADE-ACCESS", "CASCADE-FIELDS", "CASCADE-COMMIT"]
     }
   },
   "category": {
@@ -201,126 +211,140 @@
     },
     "objects": [
       {
-        "name": "DecimalAndExponent",
+        "name": "AnswerAndExponents",
         "link": {
-          "path": "packages/documents/src/extract.ts",
-          "symbol": "amountMinor"
+          "path": "packages/documents/src/quality.ts",
+          "symbol": "quality"
         }
       },
       {
-        "name": "OptionalMinorUnits",
+        "name": "QualityScore",
         "link": {
-          "path": "packages/documents/src/extract.ts",
-          "symbol": "amountMinor"
+          "path": "packages/documents/src/quality.ts",
+          "symbol": "quality"
         }
       }
     ],
     "arrows": [
       {
-        "name": "amountMinor",
-        "from": "DecimalAndExponent",
-        "to": "OptionalMinorUnits",
+        "name": "quality",
+        "from": "AnswerAndExponents",
+        "to": "QualityScore",
         "link": {
-          "path": "packages/documents/src/extract.ts",
-          "symbol": "amountMinor"
+          "path": "packages/documents/src/quality.ts",
+          "symbol": "quality"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal decimal strings and currency exponents yield equal minor units or the same missing result.",
+    "equality": "Equal typed fields, confidence and currency exponents yield the same score.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The amount function defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The amount function defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The amount function defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The amount function defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The amount function defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The amount function defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The amount function defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The amount function defines no custom composition, functor or monad."
+        "reason": "The score uses no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/documents/src/extract.test.ts"
+    "typedWitness": "packages/documents/src/cascade.test.ts"
   },
   "abstraction": {
-    "hides": "The service checks the Space, reads the original and selects a typed request or the archive. It can retry a PDF with text once.",
+    "hides": "The service checks ownership, scores typed answers, fills gaps and commits each result with its audit.",
     "callersKnow": [
       "Supply the Space, Inbox item ID, transaction and Vault reader.",
-      "Use the typed first pass or retain the processing row on refusal."
+      "Retry a failure with the same IDs. Read the saved invoice in its Space."
     ],
-    "deletionTest": "Each caller would have to enforce ownership, select the schema and preserve partial results.",
+    "deletionTest": "Each caller would have to merge competing answers, check the dates and prevent repeated publication.",
     "alternatives": [
       {
-        "name": "Extract every file",
-        "rejectedBecause": "A statement balance could become a receipt total."
+        "name": "Use the last answer",
+        "rejectedBecause": "A later missing field could erase a valid amount."
       }
     ],
     "relation": [
       {
         "concrete": {
           "path": "apps/api/src/services/inbox/extraction.ts",
-          "symbol": "readOriginal"
-        },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/extraction.ts",
           "symbol": "extractInboxDocument"
-        },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/extraction.ts",
-          "symbol": "extractInboxDocument"
-        },
-        "modelAction": "Classify"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/extraction.ts",
-          "symbol": "reader"
-        },
-        "modelAction": "Fallback"
-      },
-      {
-        "concrete": {
-          "path": "packages/documents/src/extract.ts",
-          "symbol": "normalise"
         },
         "modelAction": "Extract"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/extraction.ts",
+          "symbol": "cascade"
+        },
+        "modelAction": "Extract"
+      },
+      {
+        "concrete": {
+          "path": "packages/documents/src/quality.ts",
+          "symbol": "quality"
+        },
+        "modelAction": "Extract"
+      },
+      {
+        "concrete": {
+          "path": "packages/documents/src/merge.ts",
+          "symbol": "merge"
+        },
+        "modelAction": "Merge"
+      },
+      {
+        "concrete": {
+          "path": "packages/documents/src/merge.ts",
+          "symbol": "retryFields"
+        },
+        "modelAction": "Select"
+      },
+      {
+        "concrete": {
+          "path": "packages/documents/src/merge.ts",
+          "symbol": "merge"
+        },
+        "modelAction": "Retry"
+      },
+      {
+        "concrete": {
+          "path": "packages/documents/src/checks.ts",
+          "symbol": "checkFields"
+        },
+        "modelAction": "Check"
       },
       {
         "concrete": {
@@ -328,36 +352,64 @@
           "symbol": "failure"
         },
         "modelAction": "Refuse"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/extraction.ts",
+          "symbol": "persist"
+        },
+        "modelAction": "Commit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/extraction.ts",
+          "symbol": "persist"
+        },
+        "modelAction": "Publish"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/inbox.ts",
+          "symbol": "saveExtraction"
+        },
+        "modelAction": "Commit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/extraction.ts",
+          "symbol": "extractInboxDocument"
+        },
+        "modelAction": "Replay"
       }
     ],
     "omitted": [
-      "The tests check the file formats, model routing, rounding and the reviewed corpus."
+      "Tests check PDF timing, model selection, confidence, arithmetic, roles and the reviewed corpus."
     ]
   },
   "model": {
-    "module": "formal/b19-s4-documents-extract/Extraction.tla",
-    "config": "formal/b19-s4-documents-extract/Extraction.cfg",
+    "module": "formal/b19-s4b-extraction-cascade/ExtractionCascade.tla",
+    "config": "formal/b19-s4b-extraction-cascade/ExtractionCascade.cfg",
     "dependencies": [],
     "bounds": [
-      "One document, two ownership outcomes, two input forms, four classes, two exponent outcomes and at most one text retry."
+      "One document, one field, one key, two ownership outcomes, scores 69 and 70 and three candidate states."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "OwnSpace", "KeepOriginal", "StopEarly", "OneFallback", "KnownScale"],
+    "invariants": ["TypeOK", "OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b19-s4-documents-extract/Extraction.tla",
-    "action": "Read",
-    "original": "  /\\ owned",
-    "replacement": "  /\\ TRUE",
-    "defect": "The service reads a file without establishing Space ownership.",
+    "file": "formal/b19-s4b-extraction-cascade/ExtractionCascade.tla",
+    "action": "Merge",
+    "original": "  /\\ value' = IF candidate = \"valid\" THEN candidate ELSE value",
+    "replacement": "  /\\ value' = candidate",
+    "defect": "The second pass erases a valid field with a missing or invalid value.",
     "expect": {
       "kind": "invariant",
-      "name": "OwnSpace"
+      "name": "KeepValid"
     }
   },
   "limits": [
-    "The model follows one attempt and omits concurrent changes and network timing.",
-    "It checks availability of an exponent. Tests exercise the arithmetic and partial fields."
+    "The model represents validity and omits individual amounts, dates and model accuracy.",
+    "One replay represents a race to commit. Tests check real transactions and independent Space reads."
   ]
 }
