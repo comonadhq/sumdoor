@@ -445,8 +445,9 @@ describe("affected test selection", () => {
 
     const uncovered: string[] = [];
     for (const file of tracked) {
-      const inbox = /^(packages\/inbox\/(src|goldens)|tooling\/eval)\//.test(file);
-      if (!inbox && !isSourceFile(file)) continue;
+      const inbox = /^(packages\/inbox\/(src|goldens)\/|tooling\/eval\/inbox)/.test(file);
+      const duplicates = file === "tooling/eval/duplicates.ts";
+      if (!inbox && !duplicates && !isSourceFile(file)) continue;
       const verdict = selectAffectedTests({
         event: "pull_request",
         changedFiles: [file],
@@ -456,9 +457,13 @@ describe("affected test selection", () => {
         workspacePackages,
       });
       if (verdict.mode === "error") uncovered.push(file);
-      if (!inbox) continue;
+      if (!inbox && !duplicates) continue;
       expect(verdict.mode, file).toBe("affected");
       if (verdict.mode !== "affected") continue;
+      if (duplicates) {
+        expect(verdict.unitFiles, file).toContain("packages/matching/src/dedup.test.ts");
+        continue;
+      }
       if (file.startsWith("packages/inbox/src/")) {
         expect(verdict.unitFiles, file).toContain("packages/inbox/src/score.test.ts");
       }
