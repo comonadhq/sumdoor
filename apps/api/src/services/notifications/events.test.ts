@@ -15,9 +15,11 @@ import { eq } from "drizzle-orm";
 
 import {
   ActivityValidationError,
+  assertEmittable,
   DuplicateActivityEventError,
   emit,
   emitNotice,
+  type EmitNoticeInput,
   joinDedupKey,
   registerActivityEvents,
   SpaceAccessError,
@@ -79,6 +81,7 @@ beforeAll(async () => {
     },
     {
       event: "s3_fixture.dual",
+      handler: { requiredScope: "transactions.write", prepare: () => null },
       activities: [
         { type: "s3_fixture_dual", band: "notify", priority: 2 },
         { type: "s3_fixture_dual", band: "audit", priority: 4 },
@@ -162,6 +165,52 @@ test("Merchant assignments with identical timestamps use the alias revision acro
 });
 
 describe("[control:B07-S3-ACTIVITIES-EMIT] emitNotice() and emit() on the database", () => {
+  test("only the audit row receives the inverse when a notice is deferred", async () => {
+    const { spaceId, userId } = personas.owner;
+    const correlationId = crypto.randomUUID();
+    const undo = { op: "unmatch", id: crypto.randomUUID() };
+    const notices: EmitNoticeInput[] = [];
+    await helper.withRolledBackRole({ role: "authenticated", userId }, async (db) => {
+      await emit(
+        db,
+        { spaceId, actorKind: "user", actorId: userId, door: "trpc", correlationId },
+        [{ event: "s3_fixture.dual", keyParts: [correlationId], payload: {}, undo }],
+        (notice) => notices.push(notice),
+      );
+      expect(notices).toMatchObject([{ type: "s3_fixture_dual", undo: null }]);
+      for (const notice of notices) await emitNotice(db, notice);
+      const rows = await db
+        .select({ band: activities.band, undo: activities.undo })
+        .from(activities)
+        .where(eq(activities.correlationId, correlationId))
+        .orderBy(activities.band);
+      expect(rows).toEqual([
+        { band: "audit", undo },
+        { band: "notify", undo: null },
+      ]);
+    });
+  });
+
+  test("preflight refuses an inverse that borrows another event's handler for the same type", () => {
+    registerActivityEvents(FIXTURE_ACTIVITY_TYPES, [
+      {
+        event: "s3_fixture.temp",
+        activities: [{ type: "s3_fixture_audit", band: "audit", priority: 4 }],
+      },
+    ]);
+    expect(() =>
+      assertEmittable(
+        {
+          spaceId: personas.owner.spaceId,
+          actorKind: "system",
+          door: null,
+          correlationId: "preflight",
+        },
+        [{ event: "s3_fixture.temp", keyParts: ["id"], payload: {}, undo: { op: "reverse" } }],
+      ),
+    ).toThrow("Missing undo handler for s3_fixture_audit");
+  });
+
   test("emitNotice() resolves Space owner and deduplicates repeat calls with one key", async () => {
     const uniqueKey = `notice-dedup-${crypto.randomUUID()}`;
 
@@ -313,7 +362,7 @@ describe("[control:B07-S3-ACTIVITIES-EMIT] emitNotice() and emit() on the databa
     expect(leaked).toEqual([]);
   });
 
-  test("emit() refuses unregistered events and duplicate (band, type, key) in one call without writing anything", async () => {
+  test("emit() rejects an invalid event, inverse or duplicate key before any write", async () => {
     const keyBase = `refuse-${crypto.randomUUID()}`;
 
     await helper.withRolledBackRole(
@@ -333,6 +382,18 @@ describe("[control:B07-S3-ACTIVITIES-EMIT] emitNotice() and emit() on the databa
             { event: "s3_fixture.does_not_exist", keyParts: [keyBase], payload: {} },
           ]),
         ).rejects.toThrow(UnregisteredActivityEventError);
+
+        await expect(
+          emit(tx, envelope, [
+            { event: "s3_fixture.audited", keyParts: [keyBase], payload: {} },
+            {
+              event: "s3_fixture.notified",
+              keyParts: [keyBase],
+              payload: {},
+              undo: { op: "reverse" },
+            },
+          ]),
+        ).rejects.toThrow(ActivityValidationError);
 
         await expect(
           emit(tx, envelope, [

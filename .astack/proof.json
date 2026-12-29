@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B14/S3 — Detection preserves legs and publishes Ledger reads (#395)",
-  "base": "cb0bb9e6cbef544fe622ea7071d0c906770b1d47",
+  "base": "e5e21b63e7ab953b64f982cdb9815e833fbe58e0",
   "scope": [
     {
       "path": ".astack/proof.json",

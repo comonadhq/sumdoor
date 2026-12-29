@@ -5,7 +5,7 @@ import { matchesGlobalPattern } from "./regex";
 export const USER_CONFIDENCE = 100;
 export const NORMALIZED_CONFIDENCE = 90;
 
-const ALIAS_TIERS = [
+export const ALIAS_TIERS = [
   ["provider_entity", 100],
   ["exact", 95],
   ["normalized", NORMALIZED_CONFIDENCE],

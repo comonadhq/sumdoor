@@ -9,7 +9,6 @@ import {
   GET,
   getMerchant,
   SEARCH,
-  searchMerchants,
 } from "../../services/enrichment/merchants";
 import { OVERRIDE, overrideMerchant } from "../../services/enrichment/overrides";
 import {
@@ -19,6 +18,7 @@ import {
   merchantCandidates,
   resolutionSource,
   resolutionSourceFor,
+  searchMerchants,
 } from "../../services/enrichment/read-contracts";
 import { SUBMIT, submitMerchant, SUBMITTED } from "../../services/enrichment/submissions";
 import { assignRows, suggestName } from "../../services/ledger/merchant-patches";
@@ -63,7 +63,9 @@ export const merchantsRouter = router({
     })
     .input(SEARCH)
     .output(MERCHANT.array())
-    .query(({ ctx, input }) => searchMerchants(ctx.db, ctx.principal.spaceId, input.query)),
+    .query(({ ctx, input }) =>
+      searchMerchants(ctx.db, ctx.principal.spaceId, { query: input.query, limit: 50 }),
+    ),
   get: spaceProcedure
     .meta({
       rest: {

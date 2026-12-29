@@ -8,7 +8,7 @@ test("[control:B09-S6-REGISTRATION] TypeScript rejects swapped search results an
   const probe = `search-${crypto.randomUUID()}.ts`;
   const path = join(dashboard, probe);
   const check = async (source: string) => {
-    await Bun.write(path, source.replaceAll("../transactions/", "./src/components/transactions/"));
+    await Bun.write(path, source.replaceAll('import("../', 'import("./src/components/'));
     return Bun.spawnSync([process.execPath, "check", "--no-pretty", "-p", "tsconfig.json", probe], {
       cwd: dashboard,
     });

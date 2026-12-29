@@ -97,7 +97,7 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["export", "Export Transactions to a zip"],
   ["job", "Read the status of a job"],
   ["tags", "List the Tags of your Space"],
-  ["search", "Search Transactions and Accounts"],
+  ["search", "Search Transactions, Accounts and Merchants"],
   ["activities", "Undo changes in your Space"],
 ]);
 
@@ -488,7 +488,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
   [
     "search.global",
     {
-      description: "Search Transactions and Accounts",
+      description: "Search Transactions, Accounts and Merchants",
       flags: flagsOf({
         query: textFlag("Text to find"),
         limit: wholeNumber("Hits per kind, from 1 to 20, default 5"),

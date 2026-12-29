@@ -97,7 +97,13 @@ export async function approvedMerchantsByIds(db: Db, ids: readonly string[]) {
       takedown: merchants.takedown,
     })
     .from(merchants)
-    .where(and(eq(merchants.status, "approved"), inArray(merchants.id, ids)))
+    .where(
+      and(
+        eq(merchants.status, "approved"),
+        isNull(merchants.mergedInto),
+        inArray(merchants.id, ids),
+      ),
+    )
     .orderBy(asc(merchants.id));
 }
 
@@ -154,22 +160,24 @@ export async function approvedCandidates(
   };
 }
 
-export async function approvedSearch(db: Db, query: string, privateIds: string[]) {
+export async function approvedSearch(db: Db, query: string, privateIds: string[], limit: number) {
+  if (!Number.isSafeInteger(limit) || limit <= 0) return [];
+  const trimmed = query.trim();
+  const term = sql`nullif(btrim(lower(util.immutable_unaccent(${trimmed}))), '')`;
+  const matches =
+    trimmed === ""
+      ? undefined
+      : or(
+          sql`strpos(lower(util.immutable_unaccent(${merchants.canonicalName})), ${term}) > 0`,
+          sql`strpos(lower(util.immutable_unaccent(${merchants.domain})), ${term}) > 0`,
+          inArray(merchants.id, privateIds),
+        );
   const hits = await db
     .select({ id: merchants.id })
     .from(merchants)
-    .where(
-      and(
-        eq(merchants.status, "approved"),
-        or(
-          sql`strpos(lower(${merchants.canonicalName}),lower(${query}))>0`,
-          sql`strpos(lower(${merchants.domain}),lower(${query}))>0`,
-          inArray(merchants.id, privateIds),
-        ),
-      ),
-    )
+    .where(and(eq(merchants.status, "approved"), isNull(merchants.mergedInto), matches))
     .orderBy(asc(merchants.canonicalName), asc(merchants.id))
-    .limit(50);
+    .limit(limit);
   return hits.map((hit) => hit.id);
 }
 

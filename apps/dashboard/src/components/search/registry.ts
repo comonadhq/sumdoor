@@ -64,6 +64,15 @@ export const SEARCH_REGISTRY: readonly SearchRegistration[] = [
   })(),
   /* lane: B */
   /* lane: C */
+  {
+    kind: "results",
+    id: "merchants",
+    block: "B18",
+    component: (() => {
+      const { lazy }: typeof import("react") = require("react");
+      return lazy(() => import("../merchants/merchant-results"));
+    })(),
+  },
 ];
 
 export function resolveSearchRegistry(registrations: readonly SearchRegistration[]): {
