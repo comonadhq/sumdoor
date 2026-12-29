@@ -128,6 +128,9 @@ The criteria and tests are in `formal/b14-s4-refunds/spec-drift.json`.
 For B14/S5 (#397), `formal/b14-s5-rules/Rules.tla` and `formal/b14-s5-rules/Rules.cfg` check `TypeOK`, `FirstMatch`, `Protected`, `RevisionBound`, `AtomicRun` and `UndoSafe`.
 The criteria and tests are in `formal/b14-s5-rules/spec-drift.json`.
 
+For B19/S1 (#439), `formal/b19-s1-inbox-schema/Inbox.tla` and `formal/b19-s1-inbox-schema/Inbox.cfg` check `TypeOK`, `StableIdentity`, `SameSpace`, `SingleLink` and `ManualUndo`.
+The matrix in `formal/b19-s1-inbox-schema/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -830,6 +833,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give the same result. The function defines no custom composition, functor or monad.
 > The typed witness is `packages/categories/src/rules.test.ts`.
 
+> **Note 2026-12-29, B19/S1, Inbox Attachments (#439)**
+> In `packages/db/src/queries/attachments.ts`, `toAttachmentSnapshot` maps an Attachment row to its ID, path and kind.
+> Equality compares those three fields. This pure projection defines no custom composition, functor or monad.
+> The typed witness in `apps/api/src/services/ledger/__tests__/inbox-attachments.test.ts` checks the change and the manual inverse.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1417,6 +1425,12 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Request` represents `applyRule`. The worker's `run` and `endUnfinishedRun` correspond to `Start` and `Fail`.
 > `Apply` covers `run` in the API and `applyRuleChanges`. `Undo` covers `restoreRuleChanges`.
 > Removing the lock test violates `Protected`. See `formal/b14-s5-rules/contract.md` for the bounds.
+
+> **Note 2026-12-29, B19/S1, Inbox identity (#439)**
+> `Receive` models the original path check in `createOrReuseInboxItem`. `Read` models the Space filter in `inboxItemByPath`.
+> `Link` and `Unlink` represent `linkInboxAttachment` and `unlinkInboxAttachment`. `Manual` represents the removal inverse in `createAttachment`.
+> `Propose` and `Decide` check the open pair constraint. A mutation that selects by message violates `StableIdentity`.
+> The bounds and database checks are in `formal/b19-s1-inbox-schema/contract.md`.
 
 #### Verification
 

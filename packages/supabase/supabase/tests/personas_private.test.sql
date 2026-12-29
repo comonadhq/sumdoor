@@ -357,6 +357,7 @@ select results_eq(
             ('private.merchants_guard()', ''),
             ('private.owns_space(uuid)', 'authenticated'),
             ('private.platform_audit_append_only()', ''),
+            ('private.prepare_inbox_item()', ''),
             ('private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)', 'sumdoor_service'),
             ('private.rotate_inbox_slug(uuid)', 'sumdoor_service'),
             ('private.search_transaction_ids(uuid,text,text)', 'authenticated,sumdoor_service'),

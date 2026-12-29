@@ -327,6 +327,7 @@ export type Database = {
         Row: {
           extracted: Json | null
           id: string
+          inbox_item_id: string | null
           kind: string
           line_items: Json | null
           path: string
@@ -336,6 +337,7 @@ export type Database = {
         Insert: {
           extracted?: Json | null
           id?: string
+          inbox_item_id?: string | null
           kind: string
           line_items?: Json | null
           path: string
@@ -345,6 +347,7 @@ export type Database = {
         Update: {
           extracted?: Json | null
           id?: string
+          inbox_item_id?: string | null
           kind?: string
           line_items?: Json | null
           path?: string
@@ -352,6 +355,13 @@ export type Database = {
           transaction_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "attachments_inbox_item_fkey"
+            columns: ["space_id", "inbox_item_id"]
+            isOneToOne: false
+            referencedRelation: "inbox_items"
+            referencedColumns: ["space_id", "id"]
+          },
           {
             foreignKeyName: "attachments_space_id_fkey"
             columns: ["space_id"]
@@ -793,6 +803,186 @@ export type Database = {
           target?: string
         }
         Relationships: []
+      }
+      inbox_blocklist: {
+        Row: {
+          id: string
+          reason: string | null
+          sender_pattern: string
+          space_id: string
+        }
+        Insert: {
+          id?: string
+          reason?: string | null
+          sender_pattern: string
+          space_id: string
+        }
+        Update: {
+          id?: string
+          reason?: string | null
+          sender_pattern?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbox_blocklist_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inbox_items: {
+        Row: {
+          amount_minor: number | null
+          auth_verdict: Json | null
+          currency: string | null
+          date: string | null
+          due_date: string | null
+          extracted: Json | null
+          file_paths: string[]
+          id: string
+          line_items: Json | null
+          merchant_guess: string | null
+          message_id: string | null
+          product_names: string | null
+          received_at: string
+          sender: string | null
+          source: string
+          space_id: string
+          status: string
+          subject: string | null
+          type: string | null
+        }
+        Insert: {
+          amount_minor?: number | null
+          auth_verdict?: Json | null
+          currency?: string | null
+          date?: string | null
+          due_date?: string | null
+          extracted?: Json | null
+          file_paths: string[]
+          id?: string
+          line_items?: Json | null
+          merchant_guess?: string | null
+          message_id?: string | null
+          product_names?: string | null
+          received_at?: string
+          sender?: string | null
+          source: string
+          space_id: string
+          status?: string
+          subject?: string | null
+          type?: string | null
+        }
+        Update: {
+          amount_minor?: number | null
+          auth_verdict?: Json | null
+          currency?: string | null
+          date?: string | null
+          due_date?: string | null
+          extracted?: Json | null
+          file_paths?: string[]
+          id?: string
+          line_items?: Json | null
+          merchant_guess?: string | null
+          message_id?: string | null
+          product_names?: string | null
+          received_at?: string
+          sender?: string | null
+          source?: string
+          space_id?: string
+          status?: string
+          subject?: string | null
+          type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbox_items_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "inbox_items_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      match_suggestions: {
+        Row: {
+          amount_score: number
+          confidence: number
+          currency_score: number
+          date_score: number
+          decided_at: string | null
+          evidence: Json
+          id: string
+          inbox_item_id: string
+          match_type: string
+          name_score: number
+          space_id: string
+          status: string
+          transaction_id: string
+        }
+        Insert: {
+          amount_score: number
+          confidence: number
+          currency_score: number
+          date_score: number
+          decided_at?: string | null
+          evidence: Json
+          id?: string
+          inbox_item_id: string
+          match_type: string
+          name_score: number
+          space_id: string
+          status?: string
+          transaction_id: string
+        }
+        Update: {
+          amount_score?: number
+          confidence?: number
+          currency_score?: number
+          date_score?: number
+          decided_at?: string | null
+          evidence?: Json
+          id?: string
+          inbox_item_id?: string
+          match_type?: string
+          name_score?: number
+          space_id?: string
+          status?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_suggestions_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_suggestions_space_id_inbox_item_id_fkey"
+            columns: ["space_id", "inbox_item_id"]
+            isOneToOne: false
+            referencedRelation: "inbox_items"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "match_suggestions_space_id_transaction_id_fkey"
+            columns: ["space_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
       }
       merchant_aliases: {
         Row: {

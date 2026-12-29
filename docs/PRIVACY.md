@@ -72,8 +72,9 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `private.provider_webhooks` | P90D from `received_at`, delete · no export. B17/S1 reduces this to P30D from `processed_at` for processed rows and keeps P90D from `received_at` for unprocessed rows. | Connections · S0 for B19/S2 (DS-402), reused by B13/S4, refined by B17/S1 |
 | `base_currency_runs` | finished: P90D from `finished_at`, `keep_latest_per` `space_id`, delete · export | B12/S3 |
 | `sync_runs` | P90D from `finished_at`, `keep_latest_per` `connection_id`, delete · export | B13, B17 |
-| `inbox_items` | `type = other`: P30D; `no_match` or `archived`: P12M with `objects` = `file_path`; otherwise `space_life` · export | B19/S1 |
-| `match_suggestions` | declined or expired: P90D, delete · export | B19/S1 |
+| `inbox_items` | Keep `other` for P30D from `received_at` with `objects = file_paths`. Keep receipts, invoices and statements in `no_match` or `archived` for P12M from `received_at` with `objects = file_paths`. Keep `processing`, `pending`, `suggested` and `matched` for `space_life` with `objects = file_paths`. Delete the objects before the row in all three cases · export | B19/S1 |
+| `match_suggestions` | Keep declined or expired suggestions for P90D from `decided_at`. Keep open or confirmed suggestions for `space_life`. Delete · export | B19/S1 |
+| `inbox_blocklist` | `space_life`, delete · export | B19/S1 |
 | `import_presets` | `global`, delete · no export | B11/S1 |
 | `import_batches` | P90D from creation: `{"null": ["file_path"]}` with `objects` = `file_path`; the row stays · export | B07/S3. B11/S5 checks the clause and reads the CSV from `vault` at the stored `file_path`. B31/S8 tests the sweep after 90 days. |
 | `exports` (export zips) | P7D from `created_at`, delete with `objects` = `path` · no export | B09/S7 stores the zip at `{space_id}/exports/{id}.zip`. B31/S1 adds the whole Space. |
