@@ -448,6 +448,7 @@ export const LANE_C_ACTIVITY_TYPES = [
   "merchant_retired",
   "merchant_updated",
   "inbox_received",
+  "receipt_extracted",
 ] as const;
 export type LaneCActivityType = (typeof LANE_C_ACTIVITY_TYPES)[number];
 

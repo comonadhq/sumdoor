@@ -6,6 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./classify": "./src/classify.ts",
+    "./checks": "./src/checks.ts",
+    "./merge": "./src/merge.ts",
+    "./quality": "./src/quality.ts",
     "./schemas": "./src/schemas.ts",
     "./extract": "./src/extract.ts"
   },
