@@ -17,6 +17,7 @@ import { contextFor, loginAs, openDatabase, userPrincipal } from "./harness";
 const database = openDatabase();
 const admin = openDatabase(loginAs("postgres", "postgres"));
 const accountId = crypto.randomUUID();
+const foreignId = crypto.randomUUID();
 const name = "Pocket cash";
 let doors: FourDoors, owner: Person, other: Person;
 const sent: string[] = [];
@@ -36,16 +37,20 @@ beforeAll(async () => {
   doors = await openFourDoors(database);
   owner = await doors.mintPerson("inbox-actions", home);
   other = await doors.mintPerson("other-inbox-actions", home);
-  await admin.insert(accounts).values({
-    id: accountId,
-    spaceId: owner.spaceId,
-    name,
-    kind: "cash",
-    classification: "asset",
-    currency: "EUR",
-    manual: true,
-    historyCompleteFrom: "2026-10-01",
-  });
+  for (const [id, spaceId] of [
+    [accountId, owner.spaceId],
+    [foreignId, other.spaceId],
+  ] as const)
+    await admin.insert(accounts).values({
+      id,
+      spaceId,
+      name,
+      kind: "cash",
+      classification: "asset",
+      currency: "EUR",
+      manual: true,
+      historyCompleteFrom: "2026-10-01",
+    });
 });
 afterAll(async () => {
   trigger.mockRestore();
@@ -209,6 +214,22 @@ test("[control:INBOX-ADMIN] a Platform Admin has no access to another Space's do
     await person.user.drop();
   }
 }, 30000);
+test.each(DOORS)("%s requires transactions.write before resolving an Account", async (door) => {
+  const bearer = await doors.mintKey(owner, ["inbox.write"]);
+  const input = await document();
+  for (const accountId of [input.accountId, foreignId, crypto.randomUUID(), name]) {
+    const answer = await doors.call(door, {
+      procedure: "inbox.createTransaction",
+      bearer,
+      input: { ...input, accountId },
+    });
+    expect(refusalOf(answer)).toMatchObject({
+      code: "SCOPE_REQUIRED",
+      requiredScope: "transactions.write",
+    });
+  }
+});
+
 test("[control:INBOX-SCOPES] both write scopes are required before a single insert, link, audit or dispatch", async () => {
   const procedure = "inbox.createTransaction";
   const inbox = await doors.mintKey(owner, ["inbox.write"]);

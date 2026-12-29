@@ -1,10 +1,12 @@
 import type { Database } from "@sumdoor/db";
+import type { Scope } from "@sumdoor/permissions/scopes";
 import { z } from "zod";
 
 import { doorError } from "../api/errors";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import { rlsContextStatement } from "../api/roles";
 import { requireScope } from "../api/scope";
+import { INBOX_TRANSACTION_SCOPE } from "../services/inbox/create-transaction";
 import { readAccount, readAccounts } from "../services/ledger/accounts";
 
 export type NamedRow = {
@@ -52,10 +54,12 @@ export function resolveNameOrId(
   });
 }
 
+type AccountArgument = string | { readonly field: string; readonly requiredScope: Scope };
+
 export function accountArgumentMap(
-  entries: readonly (readonly [string, string])[] = [],
-): ReadonlyMap<string, string> {
-  const result = new Map<string, string>();
+  entries: readonly (readonly [string, AccountArgument])[] = [],
+): ReadonlyMap<string, AccountArgument> {
+  const result = new Map<string, AccountArgument>();
   for (const [tool, argument] of entries) {
     if (result.has(tool)) throw new Error(`Duplicate MCP Account argument for ${tool}`);
     result.set(tool, argument);
@@ -79,14 +83,16 @@ const LANE_A_ACCOUNT_ARGUMENTS = accountArgumentMap([
 const LANE_B_ACCOUNT_ARGUMENTS = accountArgumentMap();
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0011 D5) ═══════════════════════════════════ */
-const LANE_C_ACCOUNT_ARGUMENTS = accountArgumentMap([["inbox_create_transaction", "accountId"]]);
+const LANE_C_ACCOUNT_ARGUMENTS = accountArgumentMap([
+  ["inbox_create_transaction", { field: "accountId", requiredScope: INBOX_TRANSACTION_SCOPE }],
+]);
 
 export function composeAccountArgumentMaps({
   spine = SPINE_ACCOUNT_ARGUMENTS,
   laneA = LANE_A_ACCOUNT_ARGUMENTS,
   laneB = LANE_B_ACCOUNT_ARGUMENTS,
   laneC = LANE_C_ACCOUNT_ARGUMENTS,
-} = {}): ReadonlyMap<string, string> {
+} = {}): ReadonlyMap<string, AccountArgument> {
   return accountArgumentMap([...spine, ...laneA, ...laneB, ...laneC]);
 }
 
@@ -152,8 +158,10 @@ export async function withResolvedAccount(
   args: Readonly<Record<string, unknown>>,
   argumentByTool = ACCOUNT_ARGUMENT_OF_TOOL,
 ): Promise<Readonly<Record<string, unknown>>> {
-  const argument = argumentByTool.get(call.tool);
-  if (argument === undefined) return args;
+  const mapping = argumentByTool.get(call.tool);
+  if (mapping === undefined) return args;
+  if (typeof mapping !== "string") requireScope(call.principal, mapping.requiredScope);
+  const argument = typeof mapping === "string" ? mapping : mapping.field;
   const value = args[argument];
   if (typeof value !== "string") return args;
   return { ...args, [argument]: await resolveAccount(call, value) };

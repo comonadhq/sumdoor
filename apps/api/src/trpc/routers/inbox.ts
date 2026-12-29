@@ -9,7 +9,7 @@ import { spaceOwnerId } from "../../services/access/read-contracts";
 import { rotateInboxAddress } from "../../services/access/write-contracts";
 import { addressOf, readAddress, rotationEffect } from "../../services/inbox/address";
 import { SENDER_BLOCK, setSenderBlock } from "../../services/inbox/blocklist";
-import { createFromItem } from "../../services/inbox/create-transaction";
+import { createFromItem, INBOX_TRANSACTION_SCOPE } from "../../services/inbox/create-transaction";
 import { decideMatch, unmatchItem } from "../../services/inbox/decisions";
 import { ingest } from "../../services/inbox/ingest";
 import { ingestResult } from "../../services/inbox/jobs/ingest";
@@ -156,10 +156,13 @@ export const inboxRouter = router({
         ...write,
       },
     })
+    .use(({ ctx, next }) => {
+      requireScope(ctx.principal, INBOX_TRANSACTION_SCOPE);
+      return next();
+    })
     .input(CREATE_FROM_INBOX)
     .output(TRANSACTION_DETAIL)
     .mutation(async ({ ctx, input }) => {
-      requireScope(ctx.principal, "transactions.write");
       const created = await createFromItem(
         ctx.db,
         ctx.principal.spaceId,

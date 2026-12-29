@@ -7,6 +7,8 @@ import type { DomainEvent } from "../emission";
 import { type CreateTransactionFromInbox, inboxLink } from "../ledger/read-contracts";
 import { withInboxWrite } from "./match";
 
+export const INBOX_TRANSACTION_SCOPE = "transactions.write";
+
 export function createFromItem(
   db: Db,
   spaceId: string,
