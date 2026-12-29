@@ -545,11 +545,7 @@ async function competingPairs(rows: Leg[], rate: RateReader, usedFees: Set<strin
   const fees = available.filter((row) => !usedFees.has(row.id) && isProviderFee(row));
   const incoming = available
     .filter((row) => row.amountMinor > 0)
-    .map((row) =>
-      row.kind === "refund" && row.classification === "liability" && row.merchantId === null
-        ? { ...row, kind: "standard" as const }
-        : row,
-    )
+    .map((row) => (row.kind === "refund" ? { ...row, kind: "standard" as const } : row))
     .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
   const outgoing = available
     .filter((row) => row.amountMinor < 0 && row.mode !== "fee" && row.method !== "fee")

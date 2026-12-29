@@ -667,3 +667,50 @@ test("I6_flow_type_precedence automatic Merchant assignment preserves manual Und
     expect(await checkPostedUndo(db, spaceId, change)).toMatchObject({ ok: false });
   });
 });
+
+test.each([
+  ["credit_card", "cc_payment"],
+  ["loan", "loan_payment"],
+  ["savings", "transfer"],
+] as const)(
+  "I3_hidden_kinds_never_spend a %s credit can pair after Merchant resolution",
+  async (kind, expected) => {
+    await stores.withRolledBack(async (db) => {
+      const { spaceId, accountId, currency } = await fixture(db);
+      const { account } = await createAccount(db, spaceId, {
+        name: kind,
+        kind,
+        classification: kind === "savings" ? "asset" : "liability",
+        currency,
+      });
+      const row = { spaceId, accountId, currency };
+      const purchase = await insertRow(db, {
+        ...row,
+        ...merchant,
+        bookedDate: dayBefore,
+        amountMinor: -20000,
+      });
+      const incoming = await insertRow(db, { ...row, accountId: account.id, amountMinor: 1000 });
+      const out = await insertRow(db, { ...row, method: "transfer" });
+      await resnapshotTransactions(db, spaceId, [purchase, out, incoming]);
+      await assign(db, spaceId, incoming);
+      expect(await getTransactionById(db, spaceId, incoming)).toMatchObject({
+        kind: "refund",
+        merchantId: merchant.merchantId,
+        fxRateDate: dayBefore,
+      });
+      const { events } = await detectTransfers(db, spaceId, { transactionId: out });
+      expect(events).toHaveLength(1);
+      const transferId = events[0]?.payload.transferId;
+      expect(transferId).toBeString();
+      for (const id of [out, incoming]) {
+        expect(await getTransactionById(db, spaceId, id)).toMatchObject({
+          kind: expected,
+          flowType: "transfer",
+          transferId,
+          fxRateDate: date,
+        });
+      }
+    });
+  },
+);
