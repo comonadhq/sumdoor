@@ -572,7 +572,7 @@ const creditRate = {
   fxRateDate: "2026-10-30",
 };
 
-async function purchaseRule(
+async function purchaseFixture(
   db: Db,
   spaceId: string,
   creditAt: "from" | "to" | "later",
@@ -617,7 +617,6 @@ async function purchaseRule(
       lockedFields,
     });
   if (creditAt !== "later") await addCredit(creditAt === "from" ? from : to, creditAt === "from");
-  const input = { draft: { ...draft, actions: { merchantId: to } }, transactionIds: [purchase] };
   const read = async () => {
     const [row] = await budgetRows(db, spaceId, { transactionIds: [credit] });
     const outflow = await getTransactionById(db, spaceId, purchase);
@@ -629,9 +628,68 @@ async function purchaseRule(
       snapshot: await storedSnapshot(db, credit),
     };
   };
-  const request = await requestRule(db, spaceId, input);
-  return { ...request, read, from, to, purchase, credit, common, addCredit };
+  return { read, from, to, purchase, credit, common, addCredit };
 }
+
+async function purchaseRule(...args: Parameters<typeof purchaseFixture>) {
+  const fixture = await purchaseFixture(...args);
+  const [db, spaceId] = args;
+  const request = await requestRule(db, spaceId, {
+    draft: { ...draft, actions: { merchantId: fixture.to } },
+    transactionIds: [fixture.purchase],
+  });
+  return { ...request, ...fixture };
+}
+
+for (const moved of ["purchase", "credit"] as const)
+  test("Rule Undo restores a prior credit Flow type after a Rule moves the " + moved, () =>
+    withOwner(async (db, spaceId) => {
+      const { read, purchase, credit, from, to } = await purchaseFixture(db, spaceId, "to");
+      const first = await requestRule(db, spaceId, {
+        draft: {
+          ...draft,
+          draftId: crypto.randomUUID(),
+          conditions: { all: [{ field: "flowType", values: ["income"] }] },
+          actions: { flowType: "discretionary_irregular" },
+        },
+        transactionIds: [credit],
+      });
+      expect(await first.execute()).toMatchObject({ affectedCount: 1 });
+      const before = await read();
+      expect(before).toEqual({
+        merchantId: from,
+        kind: "standard",
+        flowType: "discretionary_irregular",
+        refundOfId: null,
+        snapshot: creditRate,
+      });
+      const creditRow = () => getTransactionById(db, spaceId, credit);
+      const original = { merchantId: to, lockedFields: [], flowTypeOverride: null };
+      expect(await creditRow()).toMatchObject(original);
+      const movePurchase = moved === "purchase";
+      const merchantId = movePurchase ? to : from;
+      const second = await requestRule(db, spaceId, {
+        draft: {
+          ...draft,
+          conditions: { all: [{ field: "merchantId", values: [movePurchase ? from : to] }] },
+          actions: { merchantId },
+        },
+        transactionIds: [movePurchase ? purchase : credit],
+      });
+      expect(await second.execute()).toMatchObject({ affectedCount: movePurchase ? 2 : 1 });
+      expect(await read()).toEqual({
+        merchantId,
+        kind: "refund",
+        flowType: "refund",
+        refundOfId: purchase,
+        snapshot: purchaseRate,
+      });
+      expect(await creditRow()).toMatchObject({ merchantId });
+      await second.undo();
+      expect(await read()).toEqual(before);
+      expect(await creditRow()).toMatchObject(original);
+    }),
+  );
 
 for (const direction of ["loses", "gains"] as const) {
   const loses = direction === "loses";

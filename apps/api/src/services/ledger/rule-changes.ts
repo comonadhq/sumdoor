@@ -252,9 +252,12 @@ async function refundsMatchUndo(
       continue;
     }
     if (!change && !saved.kind && !saved.snapshot && row.kind !== "refund") continue;
+    if ((change?.derived?.kind ?? row.kind) !== (saved.kind ?? row.kind)) return false;
+    const restoreStandardFlow =
+      saved.kind === "standard" && saved.flowType !== undefined && saved.flowType !== "transfer";
     if (
-      (change?.derived?.kind ?? row.kind) !== (saved.kind ?? row.kind) ||
-      (change?.actions.flowType ?? row.flowType) !== (saved.flowType ?? row.flowType) ||
+      (!restoreStandardFlow &&
+        (change?.actions.flowType ?? row.flowType) !== (saved.flowType ?? row.flowType)) ||
       !isDeepStrictEqual(
         change?.derived?.snapshot ?? storedSnapshot(row),
         saved.snapshot ?? storedSnapshot(row),
