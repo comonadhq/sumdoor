@@ -675,3 +675,32 @@ test("Transfer Undo restores a pair with an available Provider fee", async () =>
     await db.execute(sql`set constraints all immediate`);
   });
 });
+
+test("Cash reports retain the Cash node for a prior card ATM withdrawal", async () => {
+  await rollback.withRolledBack(async (db) => {
+    const { spaceId } = await mintSpace(db, "EUR");
+    const { account } = await createAccount(db, spaceId, {
+      name: "Card",
+      kind: "credit_card",
+      classification: "liability",
+      currency: "EUR",
+    });
+    const card = { spaceId, accountId: account.id, currency: account.currency };
+    const id = await insertInBase(db, card, { bookedDate: "2026-10-29", method: "card_atm" });
+    await detectTransfers(db, spaceId, { transactionId: id });
+    const outflowId = await insertInBase(db, {
+      ...card,
+      accountId: await mintAccount(db, spaceId, "EUR"),
+    });
+    const inflowId = await insertInBase(db, card, { amountMinor: 1000 });
+    await linkPair(db, spaceId, { outflowId, inflowId });
+    const report = await reportRows(db, spaceId, { ...period, basis: "cash" });
+    if (report.state !== "ready" && report.state !== "partial") throw new Error("Missing report");
+    expect(report.data.transfers).toMatchObject([{ kind: "cc_payment" }]);
+    expect(report.data.rows.find((row) => row.id === id)).toMatchObject({
+      inPeriod: false,
+      sankeyNode: "cash_unallocated",
+    });
+    expect(report.data.coverage.countedRows).toBe(2);
+  });
+});

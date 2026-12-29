@@ -470,7 +470,7 @@ export async function reportRows(
   );
   const all = new Map([...selected, ...extra].map((row) => [row.id, row]));
   const splits = await splitsFor(db, spaceId, [...all.keys()]);
-  const cashCategory = selected.some((row) => row.method === "card_atm")
+  const cashCategory = [...all.values()].some((row) => row.method === "card_atm")
     ? await (await import("../enrichment/read-contracts")).systemCategoryBySlug(db, "cash")
     : undefined;
   const rows: ReportRow[] = [];
