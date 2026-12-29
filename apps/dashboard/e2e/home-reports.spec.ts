@@ -341,7 +341,7 @@ test.describe("Home reports", { tag: "@lane:a" }, () => {
     expect(errors).toEqual([]);
   });
 
-  test("[control:HOME-COVERAGE] partial history and an unavailable previous month do not become zero", async ({
+  test("[control:HOME-COVERAGE] partial history and an unavailable previous month retain their coverage", async ({
     page,
     mintedUser,
   }) => {

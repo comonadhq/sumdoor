@@ -204,6 +204,16 @@
       "modelRefs": ["Isolation", "ReadBack"]
     },
     {
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "docs/product/pending/alex-b15-s5-home-report-widgets.md",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
       "path": "formal/b15-s5-home/Home.cfg",
       "obligation": "HOME-DISPLAY",
       "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
