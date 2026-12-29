@@ -90,6 +90,7 @@ async function twin(chart: Locator, values: { amountMinor: number }[]) {
 }
 
 async function capture(page: Page, route: string, check: (width: number) => Promise<void>) {
+  const reports = route.startsWith("home") ? page.locator('[data-slot="home-report"]') : null;
   for (const theme of ["light", "dark"]) {
     await page.evaluate((theme) => localStorage.setItem("theme", theme), theme);
     await page.reload();
@@ -99,6 +100,15 @@ async function capture(page: Page, route: string, check: (width: number) => Prom
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await check(width);
       await page.mouse.move(width - 1, 1);
+      if (reports) {
+        await reports.evaluateAll((widgets) => {
+          for (const widget of widgets) widget.scrollTop = 0;
+        });
+        const height = await page.evaluate(() =>
+          Math.max(window.innerHeight, document.documentElement.scrollHeight),
+        );
+        await page.setViewportSize({ width, height });
+      }
       await page.evaluate(() => window.scrollTo(0, 0));
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
@@ -107,6 +117,21 @@ async function capture(page: Page, route: string, check: (width: number) => Prom
         "../screens",
         route + "--state-csv__" + theme + "__" + width + ".png",
       );
+      if (reports) {
+        for (const report of await reports.all()) {
+          await expect(report).toHaveJSProperty("scrollTop", 0);
+        }
+        if (width === 390) {
+          const { height, scrollHeight } = await page.evaluate(() => ({
+            height: window.innerHeight,
+            scrollHeight: document.documentElement.scrollHeight,
+          }));
+          expect(height).toBeGreaterThanOrEqual(scrollHeight);
+        }
+        for (const name of ["Last month", "This month", "All money flow"]) {
+          await expect(reports.getByText(name, { exact: true })).toBeInViewport({ ratio: 1 });
+        }
+      }
       const png = await page.screenshot({
         ...(process.env.SUMDOOR_CAPTURE_SCREENS === "1" ? { path } : {}),
         animations: "disabled",
