@@ -4,6 +4,7 @@ import { enGB, selectClientMessages } from "@sumdoor/i18n";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createTRPCClient } from "@trpc/client";
 import { NextIntlClientProvider } from "next-intl";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createLoader } from "nuqs/server";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -53,15 +54,17 @@ function renderSearchFilter(search: string) {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
       <QueryClientProvider client={client}>
-        <TRPCProvider trpcClient={trpcClient} queryClient={client}>
-          <SearchFilter
-            params={params}
-            query={query}
-            locale="en-GB"
-            places={TRANSACTION_PLACES}
-            onUpdate={() => {}}
-          />
-        </TRPCProvider>
+        <NuqsTestingAdapter searchParams={search}>
+          <TRPCProvider trpcClient={trpcClient} queryClient={client}>
+            <SearchFilter
+              params={params}
+              query={query}
+              locale="en-GB"
+              places={TRANSACTION_PLACES}
+              onUpdate={() => {}}
+            />
+          </TRPCProvider>
+        </NuqsTestingAdapter>
       </QueryClientProvider>
     </NextIntlClientProvider>,
   );

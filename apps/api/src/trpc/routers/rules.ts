@@ -115,7 +115,7 @@ export const rulesRouter = router({
         tool: "rules_preview",
         title: "Preview a Rule",
         description:
-          "Supply either ruleId or a draft with draftId. Preview changes and skips for transactionIds or all matches. Similarity search is unavailable.",
+          "Supply either ruleId or a draft with draftId. Preview changes and skips for transactionIds or all matches. Use similarToTransactionId with a draft to find candidates without selecting them.",
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,
@@ -158,6 +158,7 @@ export const rulesRouter = router({
             ),
           onFailure: () => ctx.dispatchFailed(ids),
         });
+      else afterMutation(ctx, events);
       return { ruleId, runId };
     }),
   run: internalProcedure

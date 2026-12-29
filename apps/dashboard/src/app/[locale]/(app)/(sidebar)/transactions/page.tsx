@@ -43,6 +43,7 @@ export default async function TransactionsPage({
     params.sheet === TRANSACTION_SHEET && params.id !== null
       ? prefetch(trpc.transactions.get.queryOptions({ id: params.id }))
       : undefined,
+    params.view === "review" ? prefetch(trpc.transfers.suggestions.queryOptions()) : undefined,
     prefetch(trpc.accounts.list.queryOptions()),
     prefetch(trpc.tags.list.queryOptions()),
     prefetch(trpc.categories.list.queryOptions()),

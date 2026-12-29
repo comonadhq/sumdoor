@@ -6,6 +6,7 @@ import { type APIResponse, expect, type Locator, type Page, type Route } from "@
 import { enGB, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 import { z } from "zod";
 
+import { receiptPdf } from "../../api/src/services/ledger/__tests__/pdf-fixture";
 import { lane } from "./lane";
 import { runPsql, signInWithLink, test } from "./sign-in";
 
@@ -3677,7 +3678,7 @@ test.describe("B09/S5", { tag: "@lane:a" }, () => {
     await panel.locator('input[type="file"]').setInputFiles({
       name: "receipt.pdf",
       mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.7\nReceipt\n%%EOF\n"),
+      buffer: await receiptPdf(),
     });
     const download = panel.getByRole("link", { name: "Open receipt 1" });
     await expect(download).toHaveAttribute(

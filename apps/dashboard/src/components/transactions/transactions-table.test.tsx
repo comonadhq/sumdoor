@@ -53,6 +53,7 @@ import {
 } from "./transactions-table";
 import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
 import { TransactionsView, useBulkRequests } from "./transactions-view";
+import { orderedLegs } from "./transfer-actions";
 
 const FORMAT = {
   locale: "en-GB",
@@ -92,6 +93,7 @@ const transaction = (id: string, change: Partial<Transaction> = {}): Transaction
   fxRateDate: null,
   manual: true,
   synthetic: false,
+  transferId: null,
   ...change,
 });
 
@@ -153,7 +155,7 @@ function pageOf(
       ? { state: "empty" }
       : { state: "ready", data: extra.tags ?? [] },
   );
-  client.setQueryData(key("profile.get"), { locale: "en-GB" });
+  client.setQueryData(key("profile.get"), { locale: "en-GB", space: { id: "owner" } });
   client.setQueryData(key("profile.options"), { currencies: [{ code: "GBP", exponent: 2 }] });
   const queue = createRefreshQueue(() => {});
   const refresh = spyOn(trpc, "useRouterRefresh").mockImplementation(() => queue);
@@ -250,6 +252,20 @@ const PLANTED = {
 const plantedIn = (html: string) =>
   Object.keys(PLANTED).filter((place) => html.includes(`data-planted="${place}"`));
 
+test("[control:B14-BULK] both selection orders give the same outflow and inflow", () => {
+  const out = transaction("out"),
+    incoming = transaction("in", { amountMinor: money(1250) });
+  expect(orderedLegs(incoming, out)).toEqual([out, incoming]);
+  expect(orderedLegs(out, incoming)).toEqual([out, incoming]);
+  const linked = pageOf(
+    [{ ...out, kind: "transfer", transferId: "pair" }],
+    TRANSACTION_PLACES,
+    "?transfer=true",
+  );
+  expect(linked).toContain('data-filter-chip="transfer"');
+  expect(linked).toContain("Linked transfers");
+});
+
 describe("the places of /transactions", () => {
   const rows = [transaction("t1", { synthetic: true })];
 
@@ -261,6 +277,7 @@ describe("the places of /transactions", () => {
       attachments: [],
       splits: [],
       splitsStale: false,
+      transfer: null,
       flowTypeOverride: null,
     };
     const render = (places: readonly TransactionPlaceRow[]) =>
@@ -982,6 +999,7 @@ test("[control:B09-S5-FOCUS] the sheet refreshes a stale Attachment link when th
     attachments: [{ id: "file", path, name: "receipt.pdf", kind: "receipt" as const }],
     splits: [],
     splitsStale: false,
+    transfer: null,
     flowTypeOverride: null,
   };
   const render = () =>
@@ -1047,6 +1065,7 @@ test("[control:B09-S5-ROWS] the sheet shows each saved Split with its Category, 
     tags: [],
     attachments: [],
     splitsStale: false,
+    transfer: null,
     flowTypeOverride: null,
     splits: [
       {

@@ -51,7 +51,16 @@ import {
 import { classifyTransactions, refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
-const evidenceSchema = z.record(z.string(), z.literal(true));
+export class TransferRefusal extends Error {
+  constructor(
+    message: string,
+    readonly code: "FORBIDDEN" | "CONFLICT" = "FORBIDDEN",
+  ) {
+    super(message);
+  }
+}
+
+export const evidenceSchema = z.record(z.string(), z.literal(true));
 type Legs = ReadonlyMap<string, Leg>;
 type Base = MoneyCurrency | null;
 const byId = (rows: Leg[]) => new Map(rows.map((row) => [row.id, row]));
@@ -67,7 +76,8 @@ function hasAmount(row: Leg): row is Leg & { amountMinor: number } {
 
 function requireLeg(rows: Legs, id: string) {
   const row = rows.get(id);
-  if (!row || !isVisibleRow(row) || !hasAmount(row)) throw new Error("Transfer leg unavailable");
+  if (!row || !isVisibleRow(row) || !hasAmount(row))
+    throw new TransferRefusal("Transfer leg unavailable");
   return row;
 }
 
@@ -172,9 +182,11 @@ function isProviderFee(fee: Leg | typeof t.$inferSelect) {
 }
 
 function checkFees(rows: Legs, ids: readonly string[]) {
-  if (new Set(ids).size !== ids.length) throw new Error("Repeated Transfer fee");
+  if (new Set(ids).size !== ids.length)
+    throw new TransferRefusal("Repeated Transfer fee", "CONFLICT");
   for (const id of ids) {
-    if (!isProviderFee(requireLeg(rows, id))) throw new Error("Invalid Transfer fee");
+    if (!isProviderFee(requireLeg(rows, id)))
+      throw new TransferRefusal("Invalid Transfer fee", "CONFLICT");
   }
 }
 
@@ -184,7 +196,7 @@ export async function setTransferFees(db: Db, spaceId: string, id: string, feeTx
     pairs: [pair],
     rows,
   } = await lockedPairs(db, spaceId, [id], feeTxnIds);
-  if (!pair) throw new Error("Transfer unavailable");
+  if (!pair) throw new TransferRefusal("Transfer unavailable");
   checkFees(rows, feeTxnIds);
   const values = await spread(
     datedPairs(db, base),
@@ -241,7 +253,7 @@ async function writeLeg(
   transferId: string | null,
   remove = false,
 ) {
-  if (!canWriteKind(row, kind)) throw new Error("Locked Transaction kind");
+  if (!canWriteKind(row, kind)) throw new TransferRefusal("Locked Transaction kind", "CONFLICT");
   await db
     .update(t)
     .set({ transferId, kind, ...(remove ? { removedAt: sql`now()` } : {}) })
@@ -280,7 +292,7 @@ async function storePair(db: Db, spaceId: string, rows: Legs, locked: RefundLock
     input;
   const out = requireLeg(rows, outflowId);
   const incoming = requireLeg(rows, inflowId);
-  if (!canPair(out, incoming)) throw new Error("Invalid Transfer legs");
+  if (!canPair(out, incoming)) throw new TransferRefusal("Invalid Transfer legs", "CONFLICT");
   checkFees(rows, input.feeTxnIds);
   const [aId, bId] = orderedIds(outflowId, inflowId);
   const [pair] = await db
@@ -318,11 +330,16 @@ async function storePair(db: Db, spaceId: string, rows: Legs, locked: RefundLock
   return linkEvent(pair);
 }
 
-type Confirmation = { outflowId: string; inflowId: string; feeTxnIds?: readonly string[] };
+type Confirmation = {
+  suggestionId?: string;
+  outflowId: string;
+  inflowId: string;
+  feeTxnIds?: readonly string[];
+};
 export async function linkPair(
   db: Db,
   spaceId: string,
-  { outflowId, inflowId, feeTxnIds = [] }: Confirmation,
+  { outflowId, inflowId, feeTxnIds = [], suggestionId }: Confirmation,
   scope?: RefundLocks,
 ) {
   const base = await holdBaseCurrency(db, spaceId);
@@ -333,7 +350,7 @@ export async function linkPair(
   const out = requireLeg(rows, outflowId),
     incoming = requireLeg(rows, inflowId);
   const kind = classifyTransferKind(out, incoming);
-  if (kind === "standard") throw new Error("Invalid Transfer destination");
+  if (kind === "standard") throw new TransferRefusal("Invalid Transfer destination", "CONFLICT");
   const [aId, bId] = orderedIds(outflowId, inflowId);
   await db.delete(refusals).where(refusalWhere(spaceId, aId, bId));
   const [proposal] = await db
@@ -347,6 +364,8 @@ export async function linkPair(
         eq(suggestions.status, "open"),
       ),
     );
+  if (suggestionId && proposal?.id !== suggestionId)
+    throw new TransferRefusal("Suggestion unavailable");
   const values = await spread(datedPairs(db, base), rows, outflowId, inflowId, feeTxnIds);
   return storePair(db, spaceId, rows, locked, {
     outflowId,
@@ -371,7 +390,7 @@ async function mirror(db: Db, spaceId: string, leg: Leg, accountId: string, amou
     leg.amountMinor === null ||
     Math.sign(amountMinor) !== -Math.sign(leg.amountMinor)
   )
-    throw new Error("Invalid mirror Account or amount");
+    throw new TransferRefusal("Invalid mirror Account or amount");
   const { currency } = account;
   const bookedDate = leg.effectiveDate;
   const snapshot = await snapshotBase(db, spaceId, {
@@ -414,7 +433,8 @@ export async function linkMirror(
   await holdBaseCurrency(db, spaceId);
   const locked = await lockPurchaseCredits(db, spaceId, [input.transactionId]);
   const [leg] = await transferRows(db, spaceId, eq(t.id, input.transactionId));
-  if (!leg || !isCandidate(leg) || leg.transferId) throw new Error("Unavailable mirror source");
+  if (!leg || !isCandidate(leg) || leg.transferId)
+    throw new TransferRefusal("Unavailable mirror source");
   const ids = await mirror(db, spaceId, leg, input.accountId, input.amountMinor);
   const event = await linkPair(db, spaceId, ids, new Set([...locked, ids.outflowId, ids.inflowId]));
   await triggerSnapshot(db, spaceId, hooks);
@@ -812,7 +832,7 @@ async function detach(
     rows,
     locked,
   } = await lockedPairs(db, spaceId, [id], [], scope);
-  if (!pair) throw new Error("Transfer unavailable");
+  if (!pair) throw new TransferRefusal("Transfer unavailable");
   const { outflowTxnId: outflowId, inflowTxnId: inflowId, kind, status, score, feeTxnIds } = pair;
   const [aId, bId] = orderedIds(outflowId, inflowId);
   const evidence = evidenceSchema.parse(pair.evidence);
@@ -867,14 +887,14 @@ export async function reject(
     .select({ aId: suggestions.aId, bId: suggestions.bId })
     .from(suggestions)
     .where(open);
-  if (!proposed) throw new Error("Suggestion unavailable");
+  if (!proposed) throw new TransferRefusal("Suggestion unavailable");
   const legs = await transferRows(db, spaceId, inArray(t.id, [proposed.aId, proposed.bId]), {
     lock: true,
   });
   if (legs.length !== 2 || legs.some((leg) => leg.transferId || !isCandidate(leg)))
-    throw new Error("Suggestion unavailable");
+    throw new TransferRefusal("Suggestion unavailable");
   const [row] = await db.update(suggestions).set({ status: "rejected" }).where(open).returning();
-  if (!row) throw new Error("Suggestion unavailable");
+  if (!row) throw new TransferRefusal("Suggestion unavailable");
   const { aId, bId, kind, score } = row;
   const refusalId = await remember(db, spaceId, aId, bId, reason);
   return {

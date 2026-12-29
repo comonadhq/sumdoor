@@ -20,6 +20,7 @@ import { rulesRouter } from "./rules";
 import { searchRouter } from "./search";
 import { tagsRouter } from "./tags";
 import { transactionsRouter } from "./transactions";
+import { transfersRouter } from "./transfers";
 import { walletsRouter } from "./wallets";
 
 let cachedTools: readonly DeveloperToolDescriptor[] | null = null;
@@ -44,6 +45,7 @@ export const appRouter = router({
   categories: categoriesRouter,
   fx: fxRouter,
   transactions: transactionsRouter,
+  transfers: transfersRouter,
   tags: tagsRouter,
   search: searchRouter,
   activities: activitiesRouter,

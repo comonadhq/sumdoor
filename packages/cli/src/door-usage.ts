@@ -105,6 +105,7 @@ const CATEGORY_DETAILS = [
 ];
 
 export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+  ["transfers", "Review and link Transfers"],
   ["inbox", "Upload and read Inbox items"],
   ["merchants", "Find, correct, submit and review Merchants"],
   ["accounts", "Read, create and update your Accounts"],
@@ -158,6 +159,7 @@ const TRANSACTION_FILTER_FLAGS: Readonly<Record<string, FlagSpec>> = {
   flowType: anyOf("Flow type, for example income"),
   tagId: anyOf("Tag id"),
   importBatchId: textFlag("Import batch id"),
+  transfer: booleanFlag("true for linked Transactions, false for unlinked Transactions"),
   synthetic: booleanFlag("true for only rows added by Sumdoor, false for all other rows"),
   amountMinMinor: wholeNumber("Lowest amount in minor units"),
   amountMaxMinor: wholeNumber("Highest amount in minor units"),
@@ -533,6 +535,47 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     },
   ],
   [
+    "transactions.markTransfer",
+    {
+      description: "Pair a Transaction or add its manual counterpart",
+      flags: flagsOf({
+        id: textFlag("Transaction id"),
+        counterpartId: textFlag("Other Transaction id"),
+        feeTxnIds: anyOf("Fee Transaction id"),
+        accountId: textFlag("Manual Account id"),
+        amountMinor: wholeNumber("Signed counterpart in minor units"),
+      }),
+    },
+  ],
+  ["transfers.suggestions", { description: "Review suggested Transfers", flags: [] }],
+  [
+    "transfers.linkPair",
+    {
+      description: "Link a suggestion or two Transactions",
+      flags: flagsOf({
+        suggestionId: textFlag("Suggestion id"),
+        outflowId: textFlag("Outflow id"),
+        inflowId: textFlag("Inflow id"),
+        feeTxnIds: anyOf("Fee Transaction id"),
+      }),
+    },
+  ],
+  [
+    "transfers.unlink",
+    { description: "Unlink a Transfer", flags: flagsOf({ id: textFlag("Transfer id") }) },
+  ],
+  [
+    "transfers.reject",
+    {
+      description: "Reject a pair or a suggestion",
+      flags: flagsOf({
+        transferId: textFlag("Transfer id"),
+        suggestionId: textFlag("Suggestion id"),
+        reason: textFlag("Reason for rejection"),
+      }),
+    },
+  ],
+  [
     "rules.list",
     { description: "List Rules and read a run", flags: [text("runId", "run-id", "Rule run id")] },
   ],
@@ -550,7 +593,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
         text(
           "similarToTransactionId",
           "similar-to-transaction-id",
-          "Reserved for similarity search",
+          "Find Transactions similar to this Transaction id",
         ),
       ],
     },

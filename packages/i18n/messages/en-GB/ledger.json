@@ -260,7 +260,10 @@
       "syntheticTrue": "Added by Sumdoor",
       "tag": "Tag",
       "tagUnknown": "Selected tag",
-      "toDate": "To date"
+      "toDate": "To date",
+      "transfer": "Transfer",
+      "transferFalse": "Unlinked transactions",
+      "transferTrue": "Linked transfers"
     },
     "kind": {
       "adjustment": "Adjustment",
@@ -331,9 +334,33 @@
     "views": "Views of your transactions"
   },
   "transfer": {
+    "accept": "Accept transfer",
+    "amount": "Amount in {currency}",
+    "back": "Show transactions",
+    "busy": "Working…",
+    "cash": "Cash withdrawal",
+    "cashAction": "Add a cash account",
+    "cashHint": "Add a cash account to track withdrawals as transfers.",
+    "cost": "Implied FX cost (est.)",
+    "counterpart": "Other account",
+    "dismiss": "Dismiss",
+    "failure": "We could not update this transfer. Check the transactions and try again.",
+    "fees": "Fees & interest",
+    "loadFailure": "We could not load the suggestions.",
+    "mark": "Mark as transfer",
+    "mirror": "Add the other side to a manual account. To link two existing transactions, select both in the table.",
+    "none": "There are no transfers to review.",
+    "pair": "Link these transactions?",
+    "reject": "Not a transfer",
+    "rejectPrompt": "Remove this link and remember that these transactions do not form a transfer?",
     "reopen": "Return this suggested transfer to review.",
     "restore": "Restore the transfer between these accounts.",
-    "unlink": "Unlink the two transactions."
+    "review": "Review",
+    "signals": "{signal, select, exact_amount {Matching amounts} fee_explained {Difference matches fees} within_floor {Similar amounts} within_fx_tolerance {Similar converted amounts} domestic {Domestic transfer} international {International transfer} same_institution {Same institution} cross_currency {Different currencies} account_name {Matching account name} provider_transfer {Bank transfer} own_account {Own account} atm {Cash withdrawal} other {Possible match}}",
+    "title": "Suggested transfers",
+    "unlink": "Unlink the two transactions.",
+    "unlinkPair": "Unlink transfer",
+    "unlinkPrompt": "Unlink both sides and recalculate their categories?"
   },
   "valuation": {
     "amountHint": "Enter the amount you owe as a positive number.",

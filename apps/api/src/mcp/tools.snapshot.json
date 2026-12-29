@@ -878,6 +878,9 @@
         "synthetic": {
           "type": "boolean"
         },
+        "transfer": {
+          "type": "boolean"
+        },
         "dateFrom": {
           "type": "string",
           "format": "date",
@@ -1015,6 +1018,9 @@
         "synthetic": {
           "type": "boolean"
         },
+        "transfer": {
+          "type": "boolean"
+        },
         "dateFrom": {
           "type": "string",
           "format": "date",
@@ -1055,6 +1061,55 @@
     "confirm": false,
     "scope": "transactions.read",
     "operationId": "transactions.search"
+  },
+  {
+    "name": "transactions_mark_transfer",
+    "title": "Mark a Transaction as a Transfer",
+    "description": "Pair this Transaction with counterpartId and optional feeTxnIds, or supply accountId and a signed amountMinor to create a manual counterpart.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "counterpartId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "amountMinor": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "feeTxnIds": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          }
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "transactions.markTransfer"
   },
   {
     "name": "transactions_update_bulk",
@@ -1456,6 +1511,125 @@
     "operationId": "transactions.detach"
   },
   {
+    "name": "transfers_suggestions",
+    "title": "Review suggested Transfers",
+    "description": "List open pairs with evidence and the first unallocated cash withdrawal.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transfers.read",
+    "operationId": "transfers.suggestions"
+  },
+  {
+    "name": "transfers_link_pair",
+    "title": "Link two Transactions",
+    "description": "Confirm a suggestionId or supply outflowId and inflowId. Include feeTxnIds for real fees.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "suggestionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "outflowId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "inflowId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "feeTxnIds": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transfers.write",
+    "operationId": "transfers.linkPair"
+  },
+  {
+    "name": "transfers_unlink",
+    "title": "Unlink a Transfer",
+    "description": "Detach both legs by Transfer id and restore their classifications.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transfers.write",
+    "operationId": "transfers.unlink"
+  },
+  {
+    "name": "transfers_reject",
+    "title": "Reject a Transfer or suggestion",
+    "description": "Supply transferId or suggestionId to remember that the Transactions do not form a pair.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "transferId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "suggestionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transfers.write",
+    "operationId": "transfers.reject"
+  },
+  {
     "name": "tags_list",
     "title": "List the Tags",
     "description": "Lists the Tags of the Space in case-insensitive name order, returning ready with each Tag's id and name, or empty when no Tag matches. Prefer it to look up tagId values before filtering transactions_list or transactions_search. Pass search to match a case-insensitive substring of the Tag name, limit (1 to 500) to cap the batch size, and afterId set to the last returned Tag id to resume after it when a large list truncates at the MCP response-size cap.",
@@ -1652,6 +1826,9 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
             },
             "synthetic": {
+              "type": "boolean"
+            },
+            "transfer": {
               "type": "boolean"
             },
             "dateFrom": {
@@ -2223,7 +2400,7 @@
   {
     "name": "rules_preview",
     "title": "Preview a Rule",
-    "description": "Supply either ruleId or a draft with draftId. Preview changes and skips for transactionIds or all matches. Similarity search is unavailable.",
+    "description": "Supply either ruleId or a draft with draftId. Preview changes and skips for transactionIds or all matches. Use similarToTransactionId with a draft to find candidates without selecting them.",
     "inputSchema": {
       "type": "object",
       "properties": {

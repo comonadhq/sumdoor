@@ -417,6 +417,13 @@
     "scope": "transactions.read"
   },
   {
+    "operationId": "transactions.markTransfer",
+    "command": "tx mark-transfer",
+    "method": "POST",
+    "path": "/transactions/{id}/mark-transfer",
+    "scope": "transactions.write"
+  },
+  {
     "operationId": "transactions.search",
     "command": "tx search",
     "method": "GET",
@@ -443,6 +450,35 @@
     "method": "PATCH",
     "path": "/transactions/bulk",
     "scope": "transactions.write"
+  },
+  {
+    "operationId": "transfers.linkPair",
+    "command": "transfers link-pair",
+    "method": "POST",
+    "path": "/transfers/link-pair",
+    "scope": "transfers.write"
+  },
+  {
+    "operationId": "transfers.reject",
+    "command": "transfers reject",
+    "method": "POST",
+    "path": "/transfers/reject",
+    "scope": "transfers.write"
+  },
+  {
+    "operationId": "transfers.suggestions",
+    "command": "transfers suggestions",
+    "method": "GET",
+    "path": "/transfers/suggestions",
+    "scope": "transfers.read"
+  },
+  {
+    "operationId": "transfers.unlink",
+    "command": "transfers unlink",
+    "method": "POST",
+    "path": "/transfers/{id}/unlink",
+    "scope": "transfers.write",
+    "allowEmptyBody": true
   },
   {
     "operationId": "wallets.list",
