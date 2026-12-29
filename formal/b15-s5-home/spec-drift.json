@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/b15-s5-home/contract.md"],
+  "tests": [
+    "apps/dashboard/src/lib/home-layout.test.ts",
+    "apps/dashboard/src/components/home/report-card.test.tsx",
+    "apps/api/src/__tests__/home-report-doors.test.ts",
+    "apps/dashboard/e2e/home-reports.spec.ts"
+  ],
+  "links": [
+    {"criterion": "HOME-DISPLAY", "controls": ["HOME-LAYOUT","HOME-WRITE","HOME-PRIVACY","HOME-EDIT","HOME-COOKIE"]},
+    {"criterion": "HOME-REPORT", "controls": ["HOME-DATES","HOME-FIGURES","HOME-DOORS","HOME-COVERAGE","HOME-OTHER"]},
+    {"criterion": "HOME-REFRESH", "controls": ["HOME-CHART","HOME-SSR","HOME-NAMES","HOME-SIGN","HOME-LIVE"]}
+  ],
+  "exemptions": []
+}

@@ -1,78 +1,321 @@
 {
   "version": 1,
-  "change": "B21/S2 Measure duplicate precision and recall for each tier",
-  "base": "f99a2978ddb312201e2be1ed7fb79b511d696e86",
+  "change": "B15/S5 Home report widgets preserve saved layout and coverage",
+  "base": "d2d4af44d2491a85a58f662cf3b0f2112c2d6e90",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B21-QUALITY",
-      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "apps/api/src/__tests__/home-report-doors.test.ts",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "apps/api/src/services/insights/basis.ts",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "apps/api/src/services/insights/read-contracts.ts",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "apps/api/src/services/insights/reports.ts",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/reports.ts",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "apps/dashboard/e2e/home-reports.spec.ts",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__1440.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__390.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__1440.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__390.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-customise__dark__1440.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-customise__dark__390.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-customise__light__1440.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-customise__light__390.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__dark__1440.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__dark__390.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__light__1440.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__light__390.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/package.json",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/page.tsx",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/components/accounts/net-worth.test.tsx",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/components/home/home-grid.tsx",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/components/home/mini-flow.tsx",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/home/render.tsx",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/home/report-card.test.tsx",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/home/report-card.tsx",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/reports/flow-chart.tsx",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/reports/flow-nodes.ts",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/reports/flow-sheet.tsx",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/widgets/registry.test.ts",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/components/widgets/registry.ts",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/components/widgets/slot.tsx",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/display-preferences.test.ts",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/display-preferences.ts",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/home-layout.test.ts",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/home-layout.ts",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B21-QUALITY",
-      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
     },
     {
-      "path": "docs/product/blocks/B21.md",
-      "obligation": "B21-OUTPUT",
-      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
+      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
     },
     {
-      "path": "docs/product/pending/alex-b21-s2-dedup-goldens.md",
-      "obligation": "B21-QUALITY",
-      "modelRefs": ["IndependentFloors", "OnlyIds"]
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
     },
     {
-      "path": "formal/b21-s2-dedup-goldens/*",
-      "obligation": "B21-QUALITY",
-      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
+      "path": "docs/product/pending/alex-b15-s5-home-report-widgets.md",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
     },
     {
-      "path": "packages/matching/goldens/dedup/controls.json",
-      "obligation": "B21-INPUTS",
-      "modelRefs": ["RejectInvalid", "IndependentFloors"]
+      "path": "formal/b15-s5-home/Home.cfg",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
     },
     {
-      "path": "packages/matching/src/dedup.test.ts",
-      "obligation": "B21-PAIRS",
-      "modelRefs": ["IndependentFloors"]
+      "path": "formal/b15-s5-home/Home.tla",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
     },
     {
-      "path": "tooling/eval/duplicates.test.ts",
-      "obligation": "B21-OUTPUT",
-      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
+      "path": "formal/b15-s5-home/contract.md",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
     },
     {
-      "path": "tooling/eval/duplicates.ts",
-      "obligation": "B21-QUALITY",
-      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
+      "path": "formal/b15-s5-home/spec-drift.json",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/reports.json",
+      "obligation": "HOME-DISPLAY",
+      "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
     }
   ],
   "domain": {
-    "context": "Ledger \u2014 accounts, transactions, transfers, FX",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/eval/duplicates.ts",
-      "symbol": "measureTier"
+      "path": "apps/dashboard/src/lib/home-layout.ts",
+      "symbol": "parseHomeLayout"
     },
-    "terms": ["Duplicate candidate", "Transaction", "Account", "Effective date"],
+    "terms": ["Widget", "Space", "User", "Category"],
     "invariants": [
       {
-        "name": "RejectInvalid",
-        "modelRef": "RejectInvalid"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "IndependentFloors",
-        "modelRef": "IndependentFloors"
+        "name": "FirstPaint",
+        "modelRef": "FirstPaint"
       },
       {
-        "name": "OnlyIds",
-        "modelRef": "OnlyIds"
+        "name": "Privacy",
+        "modelRef": "Privacy"
       },
       {
-        "name": "ExitStatus",
-        "modelRef": "ExitStatus"
+        "name": "Persistence",
+        "modelRef": "Persistence"
+      },
+      {
+        "name": "Isolation",
+        "modelRef": "Isolation"
+      },
+      {
+        "name": "ReadBack",
+        "modelRef": "ReadBack"
       }
     ],
     "adrs": [
@@ -82,8 +325,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b21-s2-dedup-goldens/spec-drift.json",
-      "criteria": ["B21-INPUTS", "B21-PAIRS", "B21-QUALITY", "B21-OUTPUT"]
+      "matrix": "formal/b15-s5-home/spec-drift.json",
+      "criteria": ["HOME-REPORT", "HOME-DISPLAY", "HOME-REFRESH"]
     }
   },
   "category": {
@@ -92,149 +335,157 @@
     },
     "objects": [
       {
-        "name": "PredictionsAndFloors",
+        "name": "DeviceCookies",
         "link": {
-          "path": "tooling/eval/duplicates.ts",
-          "symbol": "Prediction"
+          "path": "apps/dashboard/src/lib/home-layout.ts",
+          "symbol": "parseHomeLayout"
         }
       },
       {
-        "name": "TierMetrics",
+        "name": "HomeLayout",
         "link": {
-          "path": "tooling/eval/duplicates.ts",
-          "symbol": "measureTier"
+          "path": "apps/dashboard/src/lib/home-layout.ts",
+          "symbol": "parseHomeLayout"
         }
       }
     ],
     "arrows": [
       {
-        "name": "measureTier",
-        "from": "PredictionsAndFloors",
-        "to": "TierMetrics",
+        "name": "parseHomeLayout",
         "link": {
-          "path": "tooling/eval/duplicates.ts",
-          "symbol": "measureTier"
+          "path": "apps/dashboard/src/lib/home-layout.ts",
+          "symbol": "parseHomeLayout"
         },
-        "effects": []
+        "effects": [],
+        "from": "DeviceCookies",
+        "to": "HomeLayout"
       }
     ],
     "composites": [],
-    "equality": "The same predictions and floors give identical counts, ratios and decisions in any order.",
+    "equality": "The same device preferences and registered cards select the same order, widths, periods and visibility.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The tier calculation defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The tier calculation defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The tier calculation defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The tier calculation defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The tier calculation defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The tier calculation defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The tier calculation defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The tier calculation defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/eval/duplicates.test.ts"
+    "typedWitness": "apps/dashboard/src/lib/home-layout.test.ts"
   },
   "abstraction": {
-    "hides": "The evaluator validates two label formats and counts hits, false positives and misses for each tier.",
+    "hides": "The layout parser separates device preferences from reports that belong to the current Space.",
     "callersKnow": [
-      "Supply the two sets of labels and a threshold file.",
-      "Each tier must meet both floors. A failure report identifies cases by ID."
+      "Supply device cookies and the card registry.",
+      "Read figures with the current User and period."
     ],
-    "deletionTest": "Callers would repeat the label checks and could pool the two tiers or use the wrong denominator.",
+    "deletionTest": "Each card would parse device settings and decide whether a saved display could be used.",
     "alternatives": [
       {
-        "name": "Pool both tiers",
-        "rejectedBecause": "A large group of correct exact matches could hide missed fuzzy matches."
-      },
-      {
-        "name": "Print fixture rows",
-        "rejectedBecause": "A case ID identifies the pair without disclosing its contents."
+        "name": "Save the complete card",
+        "rejectedBecause": "A later User on the device would receive figures from another Space."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/eval/duplicates.ts",
-          "symbol": "validateLabels"
+          "path": "apps/dashboard/src/lib/home-layout.ts",
+          "symbol": "parseHomeLayout"
         },
-        "modelAction": "Validate"
+        "modelAction": "Visit"
       },
       {
         "concrete": {
-          "path": "tooling/eval/duplicates.ts",
-          "symbol": "measureTier"
+          "path": "apps/dashboard/src/lib/home-layout.ts",
+          "symbol": "layoutCookie"
         },
-        "modelAction": "Measure"
+        "modelAction": "Choose"
       },
       {
         "concrete": {
-          "path": "tooling/eval/duplicates.ts",
-          "symbol": "evaluateDuplicates"
+          "path": "apps/dashboard/src/lib/home-layout.ts",
+          "symbol": "defaultLayout"
         },
-        "modelAction": "Report"
+        "modelAction": "Reset"
+      },
+      {
+        "concrete": {
+          "path": "apps/dashboard/src/components/home/home-grid.tsx",
+          "symbol": "HomeGrid"
+        },
+        "modelAction": "Hydrate"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/insights/reports.ts",
+          "symbol": "reportFigures"
+        },
+        "modelAction": "Rebuild"
       }
     ],
     "omitted": [
-      "The tests exercise both file formats and the exact command output.",
-      "The scorer tests check booked dates, similarity, refusals and symmetry."
+      "The browser tests cover keyboard input, pointer movement, chart geometry and the private broadcast."
     ]
   },
   "model": {
-    "module": "formal/b21-s2-dedup-goldens/DuplicateEvaluation.tla",
-    "config": "formal/b21-s2-dedup-goldens/DuplicateEvaluation.cfg",
+    "module": "formal/b15-s5-home/Home.tla",
+    "config": "formal/b15-s5-home/Home.cfg",
     "dependencies": [],
     "bounds": [
-      "Three labelled pairs can each predict tier 4, tier 5 or refusal.",
-      "Each tier adds 0, 18 or 19 correct matches to cross the 95 percent boundary.",
-      "One of seven input defects can replace the valid input."
+      "Two Users, two revisions, two Scope states and three coverage states per period.",
+      "Three valid layouts and three missing or invalid inputs."
     ],
-    "fairness": ["Weak fairness of Next requires the evaluator to finish."],
-    "invariants": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus"],
-    "properties": ["Completion"]
+    "fairness": [],
+    "invariants": ["TypeOK", "FirstPaint", "Privacy", "Persistence", "Isolation", "ReadBack"],
+    "properties": []
   },
   "negative": {
-    "file": "formal/b21-s2-dedup-goldens/DuplicateEvaluation.tla",
-    "action": "Measure",
-    "original": "precision /\\ recall",
-    "replacement": "precision \\/ recall",
-    "defect": "A tier passes when only one ratio reaches its floor.",
+    "file": "formal/b15-s5-home/Home.tla",
+    "action": "Choose",
+    "original": "  /\\ stored' = IF opted THEN \"missing\" ELSE shown'",
+    "replacement": "  /\\ stored' = shown'",
+    "defect": "A choice persists while the device opts out.",
     "expect": {
       "kind": "invariant",
-      "name": "IndependentFloors"
+      "name": "Privacy"
     }
   },
   "limits": [
-    "The model checks the DS-320 floors with integer ratios. Tests exercise the decimal thresholds.",
-    "Predictions stand for scorer results. The model abstracts fixture text and invalid fields as input classes."
+    "Layouts represent valid choices as a whole. Unit tests cover individual rows and invalid spans.",
+    "A report value represents a period and revision. The Door tests compare exact figures and the browser tests compare the chart with the table."
   ]
 }

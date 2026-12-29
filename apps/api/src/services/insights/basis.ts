@@ -21,14 +21,16 @@ export const REPORT_QUERY = z.union([
     from: date.optional(),
     basis: basis.optional(),
   }),
-  z.strictObject({ basis: basis.optional() }),
+  z.strictObject({ period: z.literal("this_month").optional(), basis: basis.optional() }),
 ]);
 
 export function resolvePeriod(input: unknown, today: string, preference: SankeyQuery["basis"]) {
   const query = REPORT_QUERY.parse(input);
   const selected = query.basis ?? preference;
   if ("to" in query) return { from: query.from, to: query.to, basis: selected };
-  const width = "period" in query ? months[query.period] : months.month;
+  if (query.period === "this_month")
+    return { from: today.slice(0, 8) + "01", to: today, basis: selected };
+  const width = months[query.period ?? "month"];
   const anchor = "from" in query ? query.from : undefined;
   const start = new Date(date.parse(anchor ?? today));
   const month = Math.floor(start.getUTCMonth() / width) * width;
@@ -36,6 +38,28 @@ export function resolvePeriod(input: unknown, today: string, preference: SankeyQ
   const from = date.parse(start.toISOString().slice(0, 10));
   start.setUTCMonth(start.getUTCMonth() + width, 0);
   return { from, to: date.parse(start.toISOString().slice(0, 10)), basis: selected };
+}
+
+export function previousPeriod(
+  { from, to, basis }: ReturnType<typeof resolvePeriod>,
+  period: z.output<typeof REPORT_QUERY>["period"],
+) {
+  const start = new Date(from);
+  const end = new Date(from);
+  end.setUTCDate(0);
+  if (period === "custom") {
+    end.setTime(start.getTime() - 86400000);
+    start.setTime(end.getTime() - (new Date(to).getTime() - start.getTime()));
+  } else {
+    start.setUTCMonth(
+      start.getUTCMonth() - (period === "this_month" ? 1 : months[period ?? "month"]),
+      1,
+    );
+    if (period === "this_month")
+      end.setUTCDate(Math.min(end.getUTCDate(), new Date(to).getUTCDate()));
+  }
+  if (start.getUTCFullYear() < 1) return null;
+  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10), basis };
 }
 
 export function statementEvidence({ basis, rows, transfers, statements }: SankeyQuery) {
