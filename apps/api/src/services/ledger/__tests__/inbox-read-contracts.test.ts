@@ -109,3 +109,26 @@ test("[control:MATCH-CAP] filter before the cap and break equal name scores by I
     ).toEqual([]);
   });
 });
+
+test("[control:MATCH-TRIGRAM] the shorter Transaction name alone admits and ranks a candidate", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async ({ spaceId, accountId, currency }) => {
+    const id = await insertRow(db, {
+      spaceId,
+      accountId,
+      currency,
+      bookedDate: query.date,
+      amountMinor: -99999,
+      baseAmountMinor: -99999,
+      baseCurrency: currency,
+      fxRate: "1.0000000000",
+      fxRateDate: query.date,
+      displayName: "Amazon",
+    });
+    const { candidates } = await inboxMatchCandidates(db, spaceId, {
+      ...query,
+      name: "Amazon UK Services Marketplace Ltd",
+    });
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]).toMatchObject({ id, similarity: 1 });
+  });
+});

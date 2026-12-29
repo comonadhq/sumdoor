@@ -101,7 +101,10 @@ export async function inboxMatchCandidates(db: Db, spaceId: string, query: Inbox
   const title = sql<
     string | null
   >`coalesce(nullif(${tx.displayName},''),nullif(${tx.counterpartyName},''),${tx.rawDescription})`;
-  const similarity = sql<number>`coalesce(extensions.word_similarity(${name}::text, ${title}),0)`;
+  const similarity = sql<number>`greatest(
+    extensions.word_similarity(${name}::text, ${title}),
+    extensions.word_similarity(${title}, ${name}::text), 0
+  )`;
   const total = Math.abs(amountMinor);
   const native = sql`${tx.currency}=${currency} and
     abs(abs(${tx.amountMinor}::numeric)-${total}::numeric) <= greatest(${CANDIDATES.native.units * 10 ** exponent}::numeric,
