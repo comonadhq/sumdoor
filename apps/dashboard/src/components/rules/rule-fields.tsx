@@ -89,7 +89,8 @@ export function Values({
   onChange: (values: string[]) => void;
 }) {
   const t = useTranslations("rules");
-  const remaining = items.filter((item) => !values.includes(item.value));
+  const selected = new Set(values);
+  const remaining = items.filter((item) => !selected.has(item.value));
   return (
     <div className="space-y-2">
       {[...values, ""].map((value, i) => {
@@ -228,13 +229,14 @@ export function Conditions({
                   values={row.values}
                   items={choices[row.field]}
                   onChange={(values) => {
+                    const selected = new Set(values);
                     if (row.field === "kind")
                       set({
                         ...row,
-                        values: TRANSACTION_KIND_VALUES.filter((v) => values.includes(v)),
+                        values: TRANSACTION_KIND_VALUES.filter((v) => selected.has(v)),
                       });
                     else if (row.field === "flowType")
-                      set({ ...row, values: FLOW_TYPES.filter((v) => values.includes(v)) });
+                      set({ ...row, values: FLOW_TYPES.filter((v) => selected.has(v)) });
                     else set({ ...row, values });
                   }}
                 />
