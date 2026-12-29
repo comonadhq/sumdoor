@@ -518,6 +518,34 @@ describe("affected test selection", () => {
       expect(verdict.unitFiles).toContain("packages/ledger/src/sankey.test.ts");
   });
 
+  test("[control:S7-SELECT] each CSV smoke input selects the fixture suite on its own", () => {
+    const files = discoverTrackedFiles(ROOT).filter((file) => file.startsWith("packages/e2e/"));
+    const workspacePackages = discoverWorkspacePackages(ROOT);
+    const reverseGraph = buildReverseImportGraph(
+      files,
+      (file) => readFileSync(join(ROOT, file), "utf8"),
+      workspacePackages,
+    );
+    const allTestFiles = discoverRunnableTestFiles(ROOT);
+    const helpers = files.filter(
+      (file) => file.startsWith("packages/e2e/src/") && file.endsWith(".ts"),
+    );
+    expect(helpers).toContain("packages/e2e/src/login.ts");
+    for (const changed of ["packages/e2e/sankey.spec.ts", ...helpers]) {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [changed],
+        allTestFiles,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages,
+      });
+      expect(verdict.mode).toBe("affected");
+      if (verdict.mode === "affected")
+        expect(verdict.unitFiles).toContain("packages/e2e/sankey.test.ts");
+    }
+  });
+
   test("selects the purity test of packages/categories for a change to any of its source files", () => {
     const purityTest = "packages/categories/src/purity.test.ts";
     const allTestFiles = discoverRunnableTestFiles(ROOT);

@@ -4,17 +4,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { z } from "zod";
 
+import { batchId, confirm, importStatement, pick, previewTable } from "./fixtures/statement";
 import { lane } from "./lane";
 import { runPsql, signInWithLink, test } from "./sign-in";
 
 const stack = lane();
 const sql = (statement: string) => runPsql(stack.dbUrl, statement);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const previewTable = (page: Page) => page.locator('[data-table-id="transactions-preview"]');
-const fixture = (name: string) => join(import.meta.dirname, "fixtures", "import", name + ".csv");
-const pick = (page: Page, name: string) =>
-  page.locator("input[type=file]").setInputFiles(fixture(name));
-const batchId = (page: Page) => z.uuid().parse(new URL(page.url()).searchParams.get("batch"));
 const transactions = (id: string) =>
   sql(
     "SELECT count(*) FROM public.transactions WHERE import_batch_id='" + z.uuid().parse(id) + "'",
@@ -57,11 +53,15 @@ async function screen(page: Page, state: string) {
       const bytes = await page.screenshot({
         animations: "disabled",
         fullPage: state !== "--state-confirm" && state !== "--state-undo-dialog",
-        path: join(
-          import.meta.dirname,
-          "screens",
-          "import" + state + "__" + theme + "__" + width + ".png",
-        ),
+        ...(process.env.SUMDOOR_CAPTURE_SCREENS === "0"
+          ? {}
+          : {
+              path: join(
+                import.meta.dirname,
+                "screens",
+                "import" + state + "__" + theme + "__" + width + ".png",
+              ),
+            }),
       });
       expect(bytes.length).toBeLessThanOrEqual(300000);
       const { violations } = await new AxeBuilder({ page }).analyze();
@@ -87,23 +87,6 @@ async function account(page: Page, name: string, currency: RegExp, capture = fal
       url.searchParams.get("step") === "targets" &&
       !url.searchParams.has("sheet"),
   );
-}
-
-async function confirm(page: Page) {
-  await button(page, "Confirm import").click();
-  await button(page, "Import now").click();
-  await expect(page.getByText("Completed", { exact: true }).first()).toBeVisible();
-}
-
-async function importStatement(page: Page) {
-  await pick(page, "statement");
-  await expect(page.getByText("Matched the N26 preset.")).toBeVisible();
-  await button(page, "Choose accounts").click();
-  await button(page, "Preview transactions").click();
-  await expect(previewTable(page)).toContainText("Workshop refund");
-  const id = batchId(page);
-  await confirm(page);
-  return id;
 }
 
 test.describe("CSV import", { tag: "@lane:b" }, () => {

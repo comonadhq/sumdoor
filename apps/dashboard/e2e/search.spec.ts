@@ -21,11 +21,15 @@ async function capture(page: Page, name: string) {
       const axe = await new AxeBuilder({ page }).analyze();
       expect(axe.violations).toEqual([]);
       const png = await page.screenshot({
-        path: join(
-          import.meta.dirname,
-          "screens",
-          `transactions--state-${name}__${theme}__${width}.png`,
-        ),
+        ...(process.env.SUMDOOR_CAPTURE_SCREENS === "0"
+          ? {}
+          : {
+              path: join(
+                import.meta.dirname,
+                "screens",
+                `transactions--state-${name}__${theme}__${width}.png`,
+              ),
+            }),
         animations: "disabled",
       });
       expect(png.length).toBeLessThanOrEqual(300000);

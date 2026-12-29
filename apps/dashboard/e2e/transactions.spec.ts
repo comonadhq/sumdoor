@@ -480,7 +480,9 @@ async function captureNamed(page: Page, prefix: string): Promise<void> {
           .toBe(width);
       }
       await page.screenshot({
-        path: join(SCREENS, `${prefix}__${theme}__${width}.png`),
+        ...(process.env.SUMDOOR_CAPTURE_SCREENS === "0"
+          ? {}
+          : { path: join(SCREENS, `${prefix}__${theme}__${width}.png`) }),
         animations: "disabled",
       });
     }
