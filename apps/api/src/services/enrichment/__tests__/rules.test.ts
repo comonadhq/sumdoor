@@ -35,7 +35,15 @@ import { defaultActivityRegistry } from "../../notifications/registry";
 import { undoActivity } from "../../notifications/undo";
 import { endUnfinishedRun, run as worker } from "../jobs/apply";
 import { RULE_APPLY, RULE_PREVIEW, RULE_PREVIEW_RESULT, RULE_UPDATE } from "../rule-contract";
-import { applyRule, createRule, listRules, previewRule, run, updateRule } from "../rules";
+import {
+  applyRule,
+  createRule,
+  deleteRule,
+  listRules,
+  previewRule,
+  run,
+  updateRule,
+} from "../rules";
 
 let store: RoleTestDb;
 let personas: SeededPersonas;
@@ -1031,4 +1039,36 @@ test("Rule Undo leaves a later credit on its own purchase", () =>
     expect(after.refundOfId).toBe(other);
     await undo();
     expect(await read()).toEqual({ ...after, merchantId: from });
+  }));
+
+test("[control:S7-SPACE] a Rule deletion rolls back and AAL2 confers no access to the owner's Rule", () =>
+  withOwner(async (db, spaceId) => {
+    const before = await listRules(db, spaceId);
+    const audit = () =>
+      db.select().from(activities).where(eq(activities.spaceId, spaceId)).orderBy(activities.id);
+    const original = await audit();
+    for (const { userId } of [personas.other, personas.admin]) {
+      await inRole(db, { role: "authenticated", userId, aal: "aal2" }, async (tx) => {
+        expect(await listRules(tx, spaceId)).toEqual({ rules: [], run: null });
+        await expect(
+          deleteRule(tx, spaceId, ruleId, () => {
+            throw new Error("Unexpected effect");
+          }),
+        ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      });
+    }
+    await expect(
+      db.transaction(async (tx) => {
+        const event = await deleteRule(tx, spaceId, ruleId, () => {});
+        expect(event).toMatchObject({
+          event: "rule.deleted",
+          keyParts: [ruleId],
+          payload: { ruleId },
+        });
+        expect((await listRules(tx, spaceId)).rules.some((r) => r.id === ruleId)).toBe(false);
+        throw new Error("Rollback deletion");
+      }),
+    ).rejects.toThrow("Rollback deletion");
+    expect(await listRules(db, spaceId)).toEqual(before);
+    expect(await audit()).toEqual(original);
   }));

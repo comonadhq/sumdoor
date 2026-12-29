@@ -104,6 +104,7 @@ import {
   type InboxSource,
   type InboxStatus,
   type InboxType,
+  LANE_A_ACTIVITY_TYPES,
   LANE_B_ACTIVITY_TYPES,
   type LANE_C_ACTIVITY_TYPES,
   type MATCH_SUGGESTION_STATUSES,
@@ -1170,4 +1171,15 @@ describe("vocabularies.ts as a file", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+test("Lane A has one audit type for each Rule change", () => {
+  expect(LANE_A_ACTIVITY_TYPES.filter((type) => type.startsWith("rule_"))).toEqual([
+    "rule_created",
+    "rule_updated",
+    "rule_apply_requested",
+    "rule_applied",
+    "rule_deleted",
+    "rule_restored",
+  ]);
 });

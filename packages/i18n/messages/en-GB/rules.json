@@ -22,6 +22,7 @@
   "contains": "Contains",
   "create": "New Rule",
   "currency": "Currency",
+  "deleteEffect": "Delete the Rule “{name}” and keep its run history.",
   "description": "Description",
   "displayName": "Nice name",
   "done": "Done",
@@ -96,6 +97,7 @@
   "tagId": "Tag",
   "unavailable": "Unavailable",
   "unchanged": "Already up to date",
+  "undoDeletedEffect": "Restore the deleted Rule {id}.",
   "undoEffect": "Restore the fields and Tags changed by this Rule.",
   "value": "Value",
   "working": "Working…"

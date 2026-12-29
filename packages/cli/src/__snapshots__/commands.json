@@ -329,6 +329,14 @@
     "scope": "rules.write"
   },
   {
+    "operationId": "rules.delete",
+    "command": "rules delete",
+    "method": "DELETE",
+    "path": "/rules/{id}",
+    "scope": "rules.write",
+    "confirm": true
+  },
+  {
     "operationId": "rules.list",
     "command": "rules list",
     "method": "GET",
@@ -457,6 +465,13 @@
     "method": "POST",
     "path": "/transfers/link-pair",
     "scope": "transfers.write"
+  },
+  {
+    "operationId": "transfers.list",
+    "command": "transfers list",
+    "method": "GET",
+    "path": "/transfers",
+    "scope": "transfers.read"
   },
   {
     "operationId": "transfers.reject",

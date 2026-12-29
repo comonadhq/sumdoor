@@ -1,0 +1,15 @@
+# Pending register rows for `alex/b14-s7-four-door-parity`
+
+Stack lane: `a`
+
+## programme.md §5
+
+| Block | Status |
+|---|---|
+| B14 | in progress (S7) |
+
+## decision-log.md
+
+| # | Decision | Date | Decided by | Recorded in | Lands |
+|---|---|---|---|---|---|
+| DS-240 | **All four Doors list Transfers and delete Rules.** Ledger lists both visible legs, fees and FX estimates in Transfer ID order. Enrichment checks the Rule revision at confirmation and keeps the run history. Undo requires `rules.write` and the same deletion and revision in the Space. The receipt prevents a second restore. | 2026-12-29 | session B14/S7 | `docs/product/blocks/B14.md` | B14/S7 |

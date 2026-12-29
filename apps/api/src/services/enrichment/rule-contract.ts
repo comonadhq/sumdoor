@@ -127,6 +127,7 @@ export const RULE_PREVIEW_RESULT = z.union([
   z.object({ ...result, draftId: id, similarTransactions: z.array(z.object({ id })).optional() }),
 ]);
 export const RULE_REQUEST = z.object({ ruleId: id, runId: id });
+export const RULE_ID = z.strictObject({ id });
 export const RULE_LIST = z.strictObject({ runId: id.optional() });
 export const RULES_RESULT = z.object({
   rules: z.array(RULE),

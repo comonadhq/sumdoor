@@ -105,7 +105,8 @@ const CATEGORY_DETAILS = [
 ];
 
 export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
-  ["transfers", "Review and link Transfers"],
+  ["transfers", "List, review and link Transfers"],
+  ["rules", "Manage, preview and apply Rules"],
   ["inbox", "Upload and read Inbox items"],
   ["merchants", "Find, correct, submit and review Merchants"],
   ["accounts", "Read, create and update your Accounts"],
@@ -547,6 +548,20 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       }),
     },
   ],
+  [
+    "transfers.list",
+    {
+      description: "List both legs, fees and FX estimates in Transfer ID order",
+      flags: flagsOf({
+        id: textFlag("Transfer id"),
+        accountId: textFlag("Account id of either leg"),
+        kind: textFlag("Transfer Kind"),
+        status: textFlag("auto or confirmed"),
+        afterId: textFlag("Use nextAfterId from the previous page"),
+        limit: wholeNumber("Transfers per page, from 1 to 200"),
+      }),
+    },
+  ],
   ["transfers.suggestions", { description: "Review suggested Transfers", flags: [] }],
   [
     "transfers.linkPair",
@@ -583,6 +598,10 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
   [
     "rules.update",
     { description: "Edit a Rule", flags: [text("id", "id", "Rule id"), ...ruleDetails] },
+  ],
+  [
+    "rules.delete",
+    { description: "Delete a Rule and keep its run history", flags: [text("id", "id", "Rule id")] },
   ],
   [
     "rules.preview",

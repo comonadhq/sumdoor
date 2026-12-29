@@ -73,7 +73,7 @@ import { ASSIGNMENT_ROWS, checkAssignmentRows, restoreAssignmentRows } from "../
 import { registerActivityConsumer } from "../notifications/events";
 import { ALIAS_CHANGE, checkAlias, restoreAlias } from "./aliases";
 const tMerchants = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
-const staleAlias = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
+const stale = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
   {
     event: "merchant.submitted",
@@ -100,8 +100,7 @@ export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
       }),
       effect: ({ undo }) => tMerchants("merchants.undo", { count: undo.rows.length }),
       check: async (db, spaceId, { id, payload, undo }) => {
-        if (!(await checkAlias(db, spaceId, undo.alias, id, payload.alias?.revision)))
-          return staleAlias;
+        if (!(await checkAlias(db, spaceId, undo.alias, id, payload.alias?.revision))) return stale;
         return checkAssignmentRows(db, spaceId, undo.rows);
       },
       inverse: async (db, spaceId, { undo }, _hooks, locked) => {
@@ -151,13 +150,21 @@ registerActivityConsumer({
   },
 });
 
-import { findRun, lockRuleOrder, orderedRules, runWhere } from "@sumdoor/db/queries/rules";
+import {
+  findRun,
+  lockRule,
+  lockRuleOrder,
+  orderedRules,
+  restoreRule,
+  runWhere,
+} from "@sumdoor/db/queries/rules";
 import { ruleRuns, rules } from "@sumdoor/db/schema";
 import { LANE_A_ACTIVITY_TYPES, type LaneAActivityType } from "@sumdoor/db/vocabularies";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { checkRuleChanges, restoreRuleChanges } from "../ledger/events";
 import { RULE } from "./rule-contract";
+import { ruleReferences } from "./rule-references";
 
 const tRules = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "rules" });
 export const ENRICHMENT_LANE_A_EVENT_REGISTRATIONS = [
@@ -188,6 +195,42 @@ export const ENRICHMENT_LANE_A_EVENT_REGISTRATIONS = [
         return { ok: true, events: [] };
       },
     }),
+  },
+  {
+    event: "rule.deleted",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "rule_deleted", band: "audit", priority: 4 }],
+    handler: defineUndo({
+      requiredScope: "rules.write",
+      schema: z.object({
+        payload: z.object({ ruleId: z.guid() }),
+        undo: z.strictObject({ deletedAt: z.string(), updatedAt: z.string() }),
+      }),
+      effect: ({ payload }) => tRules("undoDeletedEffect", { id: payload.ruleId }),
+      async check(db, spaceId, { payload, undo }) {
+        const row = await lockRule(db, spaceId, payload.ruleId);
+        if (!row || row.deletedAt !== undo.deletedAt || row.updatedAt !== undo.updatedAt)
+          return stale;
+        const refs = RULE.pick({ conditions: true, actions: true }).parse({
+          conditions: row.conditions,
+          actions: row.actions,
+        });
+        if (row.active && !(await ruleReferences(db, spaceId, refs))) return stale;
+        return { ok: true, prepared: row.id };
+      },
+      async inverse(db, spaceId, { undo }, _hooks, ruleId) {
+        if (!(await restoreRule(db, spaceId, ruleId, undo.deletedAt, undo.updatedAt))) return stale;
+        return {
+          ok: true,
+          events: [{ event: "rule.restored", keyParts: [ruleId], payload: { ruleId }, undo: null }],
+        };
+      },
+    }),
+  },
+  {
+    event: "rule.restored",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "rule_restored", band: "audit", priority: 4 }],
   },
 ] as const satisfies readonly EventRegistration<LaneAActivityType>[];
 registerActivityEvents(LANE_A_ACTIVITY_TYPES, ENRICHMENT_LANE_A_EVENT_REGISTRATIONS);

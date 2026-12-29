@@ -289,13 +289,14 @@ export async function openFourDoors(
     argv: readonly string[],
     stdin = "",
     requestId?: string,
+    replayToken?: string,
   ) {
     const configPath = join(configDir, `${crypto.randomUUID()}.json`);
     writeCliConfig(configPath, {
       activeProfile: "default",
       profiles: { default: { apiUrl: API_URL, authKind: "api_key", apiKey: bearer } },
     });
-    const refused: string[] = [];
+    const refused: { text: string; confirmToken: string | undefined }[] = [];
     const stdout: string[] = [];
     const stderr: string[] = [];
     const exitCode = await runCli(["node", "sumdoor", ...argv], {
@@ -308,7 +309,12 @@ export async function openFourDoors(
         const headers = new Headers(init?.headers);
         if (requestId !== undefined) headers.set("x-request-id", requestId);
         const res = await app.request(String(input), { ...init, headers });
-        if (!res.ok) refused.push(await res.clone().text());
+        if (!res.ok) {
+          const confirmToken = res.headers.get(CONFIRM_TOKEN_HEADER) ?? undefined;
+          refused.push({ text: await res.clone().text(), confirmToken });
+          // Exercise the CLI retry with a stale challenge without exposing tokens in CLI output.
+          if (confirmToken && replayToken) res.headers.set(CONFIRM_TOKEN_HEADER, replayToken);
+        }
         return res;
       },
     });
@@ -321,14 +327,21 @@ export async function openFourDoors(
     const stdin = call.input === undefined ? [] : ["--stdin"];
     const ran = await runCommand(
       call.bearer,
-      ["--json", ...flags, ...stdin, ...entry.command.split(" ")],
+      [
+        "--json",
+        ...flags,
+        ...(call.confirmToken ? ["--yes"] : []),
+        ...stdin,
+        ...entry.command.split(" "),
+      ],
       JSON.stringify(call.input),
       call.requestId,
+      call.confirmToken,
     );
     if (ran.exitCode === EXIT_CODES.OK) return { ok: true, data: JSON.parse(ran.stdout) };
-    const [text] = ran.refused;
-    if (text === undefined) throw new Error(`the CLI sent no request: ${ran.stderr}`);
-    return refusedWith(text);
+    const last = ran.refused.at(-1);
+    if (!last) throw new Error(`the CLI sent no request: ${ran.stderr}`);
+    return { ...refusedWith(last.text), confirmToken: last.confirmToken };
   }
 
   const callOn = {
