@@ -180,6 +180,10 @@ describe("proxy with a session cookie", () => {
     ["/accounts?sheet=account-create", "/accounts"],
     ["/accounts?createdAccount=one", "/accounts"],
     ["/accounts?id=one", "/accounts?id=one"],
+    [
+      "/flow?basis=cash&focus=groceries&sheet=flow&id=groceries",
+      "/flow?basis=cash&focus=groceries",
+    ],
     ["/transactions?sheet=account&id=one", "/transactions?sheet=account&id=one"],
   ])("keeps the requested URL %s while the server renders %s", async (path, rendered) => {
     const response = await proxy(

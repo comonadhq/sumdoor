@@ -211,12 +211,16 @@ test.describe("Flow navigation", { tag: "@lane:a" }, () => {
         expect(page.url()).toBe(sheetUrl);
         await page.goBack();
         await expect(link).toBeFocused();
+        const opener = page.url();
         await page.goForward();
         await expect(rows).toHaveCount(3);
         await page.reload();
         await expect(rows).toHaveCount(3);
+        const origin = await page.evaluate(() => performance.timeOrigin);
         await page.keyboard.press("Escape");
+        await expect(page).toHaveURL(opener);
         await expect(link).toBeFocused();
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin);
         await accessible(page);
       }
       if (custom === undefined) {

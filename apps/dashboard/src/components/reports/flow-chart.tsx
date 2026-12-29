@@ -17,7 +17,7 @@ import {
   movePeriod,
   periodOf,
 } from "../../lib/search-params/flow";
-import { useTRPC } from "../../trpc/client";
+import { useRouterRefresh, useTRPC } from "../../trpc/client";
 import { calendarDate } from "../accounts/history-start";
 
 type Colour = ReturnType<SankeyProps["describe"]>["band"];
@@ -98,6 +98,7 @@ export function FlowChart({
   const t = useTranslations();
   const name = useNodeName(graph);
   const trpc = useTRPC();
+  const refresh = useRouterRefresh();
   const before = movePeriod(periodOf(params), graph.period, -1);
   const previous = useQuery(
     trpc.reports.sankey.queryOptions({ ...before, basis: graph.basis }, { enabled: !!before }),
@@ -162,6 +163,11 @@ export function FlowChart({
       const focus = edges.get(edgeId(point.link))?.drill;
       if (!focus) return;
       await set({ focus }, { history: "replace" });
+      // Next restores the opener's server query after a reload. Commit the focused report first.
+      const opener = window.location.href;
+      refresh.request();
+      await refresh.wait();
+      if (!root.current || window.location.href !== opener) return;
       await set({ sheet: FLOW_SHEET, id: focus });
     } else {
       await set({ node: point?.node.id ?? null, focus: null });
