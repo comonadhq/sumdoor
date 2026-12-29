@@ -80,6 +80,25 @@ export async function hasClientAuthorisation(
   return existing.length > 0;
 }
 
+const assignmentMerge = z.object({ loser_id: z.guid(), winner_id: z.guid() });
+
+export async function assignmentMergeWinners(db: Db, activityId: string) {
+  const rows = await db.execute(sql`select loser_id, winner_id
+    from private.assignment_merge_winners(${activityId})`);
+  const pairs = z.array(assignmentMerge).parse(rows);
+  return new Map(pairs.map(({ loser_id, winner_id }) => [loser_id, winner_id]));
+}
+
+export async function lockApprovedMerchants(db: Db, ids: readonly string[]) {
+  if (!ids.length) return true;
+  const [row] = await db.execute(sql`select private.lock_rule_merchants(
+    array[${sql.join(
+      ids.map((id) => sql`${id}`),
+      sql`,`,
+    )}]::uuid[]) as approved`);
+  return row?.approved === true;
+}
+
 export async function approvedMerchantsByIds(db: Db, ids: readonly string[]) {
   if (ids.length === 0) return [];
   return db

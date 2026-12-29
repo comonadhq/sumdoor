@@ -6,6 +6,8 @@ import { transactions as t } from "@sumdoor/db/schema";
 import { PURCHASE_WINDOW_DAYS, refundHistory } from "@sumdoor/ledger/refunds";
 import { and, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 
+import { mergedMerchantWinners } from "../notifications/read-contracts";
+
 type Target = Pick<
   Leg,
   "id" | "merchantId" | "effectiveDate" | "currency" | "amountMinor" | "kind"
@@ -20,6 +22,14 @@ function range(rows: readonly Target[]) {
   };
 }
 
+async function refundMerchants(db: Db, spaceId: string, merchants: string[]) {
+  const winners = await mergedMerchantWinners(db, spaceId, merchants, "equivalents");
+  return {
+    ids: [...new Set([...merchants, ...winners.keys(), ...winners.values()])],
+    resolve: (id: string) => winners.get(id) ?? id,
+  };
+}
+
 export async function historyFor(
   db: Db,
   spaceId: string,
@@ -30,12 +40,13 @@ export async function historyFor(
     targets.filter((row) => row.amountMinor !== null && row.amountMinor > 0),
   );
   const grouped = new Map<string, Leg[]>();
-  if (merchants.length && from && to) {
+  const { ids, resolve } = await refundMerchants(db, spaceId, merchants);
+  if (ids.length && from && to) {
     const rows = await transferRows(
       db,
       spaceId,
       and(
-        inArray(t.merchantId, merchants),
+        inArray(t.merchantId, ids),
         lt(t.amountMinor, 0),
         eq(t.kind, "standard"),
         isNull(t.transferId),
@@ -45,13 +56,16 @@ export async function historyFor(
     const replaced = new Set(projected.map((row) => row.id));
     for (const row of [...rows.filter((row) => !replaced.has(row.id)), ...projected]) {
       if (!row.merchantId) continue;
-      const list = grouped.get(row.merchantId) ?? [];
-      list.push(row);
-      grouped.set(row.merchantId, list);
+      const merchantId = resolve(row.merchantId);
+      const list = grouped.get(merchantId) ?? [];
+      list.push(merchantId === row.merchantId ? row : { ...row, merchantId });
+      grouped.set(merchantId, list);
     }
   }
-  return (row: Target) =>
-    refundHistory({ ...row, spaceId }, grouped.get(row.merchantId ?? "") ?? []);
+  return (row: Target) => {
+    const merchantId = row.merchantId && resolve(row.merchantId);
+    return refundHistory({ ...row, spaceId, merchantId }, grouped.get(merchantId ?? "") ?? []);
+  };
 }
 
 export async function purchasesFor(db: Db, spaceId: string, targets: readonly Target[]) {
@@ -91,11 +105,14 @@ export async function creditsAfter(
   const earliest = priorDates[0];
   const latest = priorDates.at(-1);
   const missing = mode === "edit" && outflows.some((row) => row.fxRateDate === null);
+  const { ids } = await refundMerchants(db, spaceId, [
+    ...new Set([...merchants, ...otherMerchants]),
+  ]);
   return transferRows(
     db,
     spaceId,
     and(
-      inArray(t.merchantId, [...new Set([...merchants, ...otherMerchants])]),
+      inArray(t.merchantId, ids),
       gt(t.amountMinor, 0),
       mode === "classify" ? inArray(t.kind, ["standard", "refund"]) : eq(t.kind, "refund"),
       or(

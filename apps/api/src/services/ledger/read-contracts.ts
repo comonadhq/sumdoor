@@ -13,7 +13,11 @@ import {
   reportFacts,
   reportMinorUnits,
 } from "@sumdoor/db/queries/report-rows";
-import { ENRICHMENT_FIELDS, visibleTransactionsWhere } from "@sumdoor/db/queries/transactions";
+import {
+  ENRICHMENT_FIELDS,
+  MERCHANT_COLUMNS,
+  visibleTransactionsWhere,
+} from "@sumdoor/db/queries/transactions";
 import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
 import { accounts, importBatches, transactions, transactionSplits } from "@sumdoor/db/schema";
 import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
@@ -214,6 +218,31 @@ export function correctionSource(db: Db, spaceId: string, id: string) {
     );
 }
 
+export async function mergeTransactions(db: Db, loserId: string) {
+  const visible = isNull(transactions.removedAt);
+  const locked = sql`${transactions.lockedFields} && array[${sql.join(
+    MERCHANT_COLUMNS.map((name) => sql`${name}`),
+    sql`,`,
+  )}]::text[]`;
+  return db
+    .select({
+      spaceId: transactions.spaceId,
+      count: sql<number>`count(*) filter (where ${visible})::int`,
+      lockedIds: sql<
+        string[]
+      >`coalesce(array_agg(${transactions.id} order by ${transactions.id}) filter (where ${visible} and ${locked}), '{}')`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.merchantId, loserId),
+        isNull(transactions.mergedIntoId),
+        isNull(transactions.supersededById),
+      ),
+    )
+    .groupBy(transactions.spaceId);
+}
+
 export async function merchantSpaces(db: Db, merchantId?: string) {
   const rows = await db
     .selectDistinct({ spaceId: transactions.spaceId })
@@ -230,10 +259,23 @@ export async function merchantSpaces(db: Db, merchantId?: string) {
 
 // Source: B18/S6
 export const RESOLUTION_BATCH_SIZE = 500;
+export const IMPORT_RESTORED = z.object({
+  importBatchId: z.guid(),
+  restoredIds: z.array(z.guid()),
+});
+export type RestoredImport = z.output<typeof IMPORT_RESTORED>;
+export type RestoredTransactions = RestoredImport | { transactionId: string };
+
 export function resolutionRows(
   db: Db,
   spaceId: string,
-  filter: { merchantId?: string; transactionId?: string; displayName?: string },
+  filter: {
+    merchantId?: string;
+    transactionId?: string;
+    transactionIds?: string[];
+    displayName?: string;
+    restored?: RestoredImport;
+  },
   afterId?: string,
 ) {
   return db
@@ -245,7 +287,14 @@ export function resolutionRows(
         visibleTransactionsWhere(),
         filter.merchantId ? eq(transactions.merchantId, filter.merchantId) : undefined,
         filter.transactionId ? eq(transactions.id, filter.transactionId) : undefined,
+        filter.transactionIds ? inArray(transactions.id, filter.transactionIds) : undefined,
         filter.displayName ? eq(transactions.displayName, filter.displayName) : undefined,
+        filter.restored
+          ? and(
+              eq(transactions.importBatchId, filter.restored.importBatchId),
+              inArray(transactions.id, filter.restored.restoredIds),
+            )
+          : undefined,
         afterId ? gt(transactions.id, afterId) : undefined,
       ),
     )
@@ -471,6 +520,7 @@ export async function affectedReportMonths(
     toMonth?: string;
     importBatchId?: string;
     transactionId?: string;
+    transactionIds?: readonly string[];
     syncRunId?: string;
   },
 ) {
@@ -491,6 +541,7 @@ export async function affectedReportMonths(
       and(
         eq(transactions.spaceId, spaceId),
         fromMonth && toMonth ? between(month, fromMonth, toMonth) : undefined,
+        source.transactionIds ? inArray(transactions.id, source.transactionIds) : undefined,
       ),
     );
   return rows.map((row) => row.month);

@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant sumdoor_service, sumdoor_api, sumdoor_jobs to postgres with set true, inherit false;
 grant usage on schema extensions to sumdoor_api;
 
-select plan(149);
+select plan(155);
 
 select columns_are('public', 'merchants', array[
   'id','canonical_name','slug','domain','wikidata_id','nsi_id','country_codes','mcc','default_category_id',
@@ -386,6 +386,47 @@ select throws_ok(format('update merchants set status = %L where slug = %L', stat
 from unnest(array['pending','rejected','retired']) status;
 select throws_ok($$update merchants set status = 'retired' where slug in ('winner-batch','test-three')$$,
   '23514', null, 'I9_merchant_approval_is_platform_only: a batch cannot retire a winner');
+reset role;
+
+select results_eq(
+  $$select rolname::text collate "default" from pg_roles
+    where rolname in ('anon','authenticated','sumdoor_api','sumdoor_jobs','sumdoor_service')
+      and has_function_privilege(rolname,'private.assignment_merge_winners(uuid)','execute')$$,
+  $$values ('authenticated'::text)$$, 'Only the User role can look up assignment merges');
+insert into public.activities (id, space_id, type, band, priority, actor_kind, actor_id, undo, dedup_key, correlation_id)
+select 'b1890000-0000-4000-8000-000000000001', space_id, 'merchant_assigned', 'audit', 4, 'user', owner_id,
+  '{"alias":{"before":"b1830000-0000-4000-8000-000000000001"},"rows":[]}', 'alias', 'assignment'
+from people where who = 'owner';
+with created as (
+  insert into public.rules (space_id, name, priority, effective_from, conditions, actions)
+  select space_id, 'Orchard', 0, current_date, '{"all":[{"field":"currency","values":["EUR"]}]}',
+    '{"displayName":"Fruit"}' from people where who = 'owner'
+  returning id, space_id
+)
+insert into public.rule_runs (id, space_id, rule_id, mutation_id, request_hash, preview_revision, target_ids, status, undo)
+select 'b1890000-0000-4000-8000-000000000003', space_id, id, gen_random_uuid(), 'request', 'revision',
+  array[gen_random_uuid()], 'completed',
+  '{"rows":[{"before":{"merchantId":"b1830000-0000-4000-8000-000000000001"}}]}' from created;
+insert into public.activities (id, space_id, type, band, priority, actor_kind, payload, dedup_key, correlation_id)
+select 'b1890000-0000-4000-8000-000000000002', space_id, 'rule_applied', 'audit', 4, 'system',
+  '{"ruleRunId":"b1890000-0000-4000-8000-000000000003"}', 'rule', 'application' from people where who = 'owner';
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub',owner_id,'role','authenticated')::text, true)
+from people where who = 'other';
+select is_empty($$select * from private.assignment_merge_winners('b1890000-0000-4000-8000-000000000001')$$,
+  'Another Space cannot read the assignment');
+select is_empty($$select * from private.assignment_merge_winners('b1890000-0000-4000-8000-000000000002')$$,
+  'Another Space cannot read the Rule run');
+select set_config('request.jwt.claims', json_build_object('sub',owner_id,'role','authenticated')::text, true)
+from people where who = 'owner';
+select results_eq($$select * from private.assignment_merge_winners('b1890000-0000-4000-8000-000000000001')$$,
+  $$values ('b1830000-0000-4000-8000-000000000001'::uuid, 'b1830000-0000-4000-8000-000000000002'::uuid)$$,
+  'The owner gets only the merge in the assignment alias');
+select results_eq($$select * from private.assignment_merge_winners('b1890000-0000-4000-8000-000000000002')$$,
+  $$values ('b1830000-0000-4000-8000-000000000001'::uuid, 'b1830000-0000-4000-8000-000000000002'::uuid)$$,
+  'The owner gets the merge for the original Merchant in the Rule run');
+select is_empty($$select * from merchants where slug = 'test-one'$$,
+  'The retired Merchant stays hidden');
 reset role;
 
 insert into categories (space_id,name) select space_id,'Private cafe' from people where who = 'owner';

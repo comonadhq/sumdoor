@@ -56,6 +56,12 @@ export const PORTAL_ONLY = [
   },
   { procedure: "inbox.ingestEmail", kind: "portal_only", reason: "jobs → API only", lands: "B19" },
   {
+    procedure: "merchants.mergeSource",
+    kind: "portal_only",
+    reason: "jobs → API only",
+    lands: "B18",
+  },
+  {
     procedure: "merchants.resolutionSource",
     kind: "portal_only",
     reason: "jobs → API only",

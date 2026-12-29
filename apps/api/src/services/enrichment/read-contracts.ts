@@ -5,6 +5,7 @@ import {
   categoryMappings as mappings,
   merchantAliases,
   merchantSubmissions,
+  rules,
   spaceMerchantOverrides,
 } from "@sumdoor/db/schema";
 import {
@@ -444,6 +445,44 @@ export async function preferenceSpaces(db: Db, merchantId: string) {
     .from(spaceMerchantOverrides)
     .where(eq(spaceMerchantOverrides.merchantId, merchantId));
   return [...aliases, ...overrides].flatMap(({ spaceId }) => (spaceId ? [spaceId] : []));
+}
+
+export async function mergePreferenceSpaces(db: Db, merchantId: string) {
+  const condition = JSON.stringify({ all: [{ field: "merchantId", values: [merchantId] }] });
+  const ruleSpaces = await db
+    .selectDistinct({ spaceId: rules.spaceId })
+    .from(rules)
+    .where(
+      or(
+        sql`${rules.actions}->>'merchantId' = ${merchantId}`,
+        sql`${rules.conditions} @> ${condition}::jsonb`,
+      ),
+    );
+  const corrections = await db
+    .selectDistinct({ spaceId: merchantSubmissions.spaceId })
+    .from(merchantSubmissions)
+    .where(
+      and(eq(merchantSubmissions.status, "open"), eq(merchantSubmissions.merchantId, merchantId)),
+    );
+  return [
+    ...(await preferenceSpaces(db, merchantId)),
+    ...ruleSpaces.map(({ spaceId }) => spaceId),
+    ...corrections.map(({ spaceId }) => spaceId),
+  ];
+}
+
+export const MERGE_PROCEDURE = "merchants.mergeSource";
+export const mergeSource = z.object({ canonicalName: z.string() }).nullable();
+
+export function duplicateAliasIds(loserId: string, winnerId: string, scope: "space" | "global") {
+  return sql`select id from (
+    select id, row_number() over (
+      partition by space_id, kind, pattern, provider, country
+      order by (merchant_id = ${winnerId}) desc, (status = 'active') desc, weight desc, id
+    ) as position
+    from public.merchant_aliases
+    where scope = ${scope} and merchant_id in (${loserId}, ${winnerId})
+  ) ranked where position > 1`;
 }
 
 export const DECISION_PROCEDURE = "merchants.resolutionSource";
