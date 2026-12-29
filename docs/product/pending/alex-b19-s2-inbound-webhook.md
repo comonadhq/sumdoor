@@ -6,7 +6,7 @@ Stack lane: `c`
 
 | Block | Status |
 |---|---|
-| B19 | in progress (S2) — PR pending |
+| B19 | in progress (S2) — [#702](https://github.com/comonadhq/sumdoor/pull/702) |
 
 ## decision-log.md
 
