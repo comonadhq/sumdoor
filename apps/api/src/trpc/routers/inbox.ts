@@ -115,8 +115,8 @@ export const inboxRouter = router({
         { source: ctx.entryDoor === "mcp" ? "mcp" : "upload", principal: ctx.principal },
         ctx.onRollbackInTransaction,
       );
+      afterMutation(ctx, event ? [event] : []);
       if (event) {
-        afterMutation(ctx, [event]);
         ctx.triggerAfterCommit(
           "inbox.ingest",
           { spaceId, inboxItemId: id },
