@@ -1,6 +1,11 @@
+import type { Database } from "@sumdoor/db";
 import { z } from "zod";
 
 import { doorError } from "../api/errors";
+import type { SpacePrincipal } from "../api/resolve-principal";
+import { rlsContextStatement } from "../api/roles";
+import { requireScope } from "../api/scope";
+import { readAccount, readAccounts } from "../services/ledger/accounts";
 
 export type NamedRow = {
   readonly id: string;
@@ -8,8 +13,6 @@ export type NamedRow = {
 };
 
 const UUID_VALUE = z.guid();
-
-/* ═══ Spine (stack lane ops) — Access · Platform; B01–B06, B34 and spine PRs (ADR 0011 D5) ═══ */
 
 // Source: B05 Contracts › MCP (name-or-id resolvers).
 export function resolveNameOrId(
@@ -49,16 +52,11 @@ export function resolveNameOrId(
   });
 }
 
+/* ═══ Spine (stack lane ops) — Access · Platform; B01–B06, B34 and spine PRs (ADR 0011 D5) ═══ */
+const SPINE_ACCOUNT_ARGUMENTS: ReadonlyMap<string, string> = new Map();
+
 /* ═══ Lane A — ledger & rhythm (ADR 0011 D5) ══════════════════════════════════════════════════ */
-
-import type { Database } from "@sumdoor/db";
-
-import type { SpacePrincipal } from "../api/resolve-principal";
-import { rlsContextStatement } from "../api/roles";
-import { requireScope } from "../api/scope";
-import { readAccount, readAccounts } from "../services/ledger/accounts";
-
-const ACCOUNT_ARGUMENT_OF_TOOL: ReadonlyMap<string, string> = new Map([
+const LANE_A_ACCOUNT_ARGUMENTS: ReadonlyMap<string, string> = new Map([
   ["accounts_get", "id"],
   ["accounts_update", "id"],
   ["accounts_valuations", "id"],
@@ -66,48 +64,90 @@ const ACCOUNT_ARGUMENT_OF_TOOL: ReadonlyMap<string, string> = new Map([
   ["accounts_history", "id"],
 ]);
 
-async function resolveAccount(
-  database: Database,
-  principal: SpacePrincipal,
-  value: string,
+/* ═══ Lane B — connections & budgets (ADR 0011 D5) ════════════════════════════════════════════ */
+const LANE_B_ACCOUNT_ARGUMENTS: ReadonlyMap<string, string> = new Map();
+
+/* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0011 D5) ═══════════════════════════════════ */
+const LANE_C_ACCOUNT_ARGUMENTS: ReadonlyMap<string, string> = new Map();
+
+export function composeAccountArgumentMaps({
+  spine = SPINE_ACCOUNT_ARGUMENTS,
+  laneA = LANE_A_ACCOUNT_ARGUMENTS,
+  laneB = LANE_B_ACCOUNT_ARGUMENTS,
+  laneC = LANE_C_ACCOUNT_ARGUMENTS,
+} = {}): ReadonlyMap<string, string> {
+  const result = new Map<string, string>();
+  for (const lane of [spine, laneA, laneB, laneC]) {
+    for (const [tool, argument] of lane) {
+      if (result.has(tool)) throw new Error(`Duplicate MCP Account argument for ${tool}`);
+      result.set(tool, argument);
+    }
+  }
+  return result;
+}
+
+const ACCOUNT_ARGUMENT_OF_TOOL = composeAccountArgumentMaps();
+
+interface AccountReader {
+  readonly byId: (id: string) => Promise<Pick<NamedRow, "id"> | null>;
+  readonly list: () => Promise<readonly NamedRow[]>;
+}
+
+type AccountCall = {
+  readonly principal: SpacePrincipal;
+  readonly tool: string;
+} & ({ readonly database: Database } | { readonly accounts: AccountReader });
+
+function withAccountReader(
+  call: AccountCall,
+  read: (accounts: AccountReader) => Promise<string>,
 ): Promise<string> {
-  const isId = UUID_VALUE.safeParse(value.trim()).success;
-  if (!isId) requireScope(principal, "accounts.read");
-  return database.transaction(
+  if (!("database" in call)) return read(call.accounts);
+  const { principal } = call;
+  return call.database.transaction(
     async (tx) => {
       await tx.execute(rlsContextStatement(principal));
-      if (isId) {
-        const account = await readAccount(tx, principal.spaceId, value.trim());
-        if (account === null) throw doorError({ code: "FORBIDDEN" });
-        return account.id;
-      }
-      const { data: accounts } = await readAccounts(tx, principal.spaceId);
-      const needle = value.trim().toLowerCase();
-      const matches = accounts.filter(({ name }) => name.trim().toLowerCase() === needle);
-      if (matches.length > 1) {
-        const listed = matches.map(({ id, name }) => `${name} (${id})`).join(", ");
-        throw doorError({
-          code: "BAD_REQUEST",
-          reason: `Multiple Accounts match "${value.trim()}". Send one of these ids: ${listed}`,
-        });
-      }
-      return resolveNameOrId(value, accounts, "Account");
+      return read({
+        byId: (id) => readAccount(tx, principal.spaceId, id),
+        list: async () => (await readAccounts(tx, principal.spaceId)).data,
+      });
     },
     { accessMode: "read only" },
   );
 }
 
+async function resolveAccount(call: AccountCall, value: string): Promise<string> {
+  const trimmed = value.trim();
+  const isId = UUID_VALUE.safeParse(trimmed).success;
+  if (!isId) requireScope(call.principal, "accounts.read");
+  return withAccountReader(call, async (reader) => {
+    if (isId) {
+      const account = await reader.byId(trimmed);
+      if (account === null) throw doorError({ code: "FORBIDDEN" });
+      return account.id;
+    }
+    const accounts = await reader.list();
+    const needle = trimmed.toLowerCase();
+    const matches = accounts.filter(({ name }) => name.trim().toLowerCase() === needle);
+    if (matches.length > 1) {
+      const listed = matches.map(({ id, name }) => `${name} (${id})`).join(", ");
+      throw doorError({
+        code: "BAD_REQUEST",
+        reason: `Multiple Accounts match "${trimmed}". Send one of these ids: ${listed}`,
+      });
+    }
+    return resolveNameOrId(value, accounts, "Account");
+  });
+}
+
 export async function withResolvedAccount(
-  call: { readonly database: Database; readonly principal: SpacePrincipal; readonly tool: string },
+  call: AccountCall,
   args: Readonly<Record<string, unknown>>,
+  argumentByTool = ACCOUNT_ARGUMENT_OF_TOOL,
 ): Promise<Readonly<Record<string, unknown>>> {
-  const argument = ACCOUNT_ARGUMENT_OF_TOOL.get(call.tool);
+  const argument = argumentByTool.get(call.tool);
   if (argument === undefined) return args;
   const value = args[argument];
   if (typeof value !== "string") return args;
-  return { ...args, [argument]: await resolveAccount(call.database, call.principal, value) };
+  return { ...args, [argument]: await resolveAccount(call, value) };
 }
-
-/* ═══ Lane B — connections & budgets (ADR 0011 D5) ════════════════════════════════════════════ */
-
-/* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0011 D5) ═══════════════════════════════════ */
