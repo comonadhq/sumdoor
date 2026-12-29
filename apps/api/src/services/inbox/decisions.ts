@@ -93,7 +93,11 @@ async function mark(db: Db, spaceId: string, change: Decision) {
   if (op === "confirm") {
     await db
       .update(s)
-      .set({ status: "expired", decidedAt: sql`clock_timestamp()` })
+      .set({
+        status: "expired",
+        decidedAt: sql`clock_timestamp()`,
+        evidence: sql`${s.evidence} || '{"supersededByConfirm":true}'::jsonb`,
+      })
       .where(
         and(
           eq(s.spaceId, spaceId),

@@ -31,6 +31,8 @@
       "criterion": "MATCH-DECISION",
       "controls": [
         "MATCH-DOORS",
+        "MATCH-ALTERNATIVE",
+        "MATCH-SECOND-RECEIPT",
         "MATCH-REASON",
         "MATCH-ROLE",
         "MATCH-RACE",

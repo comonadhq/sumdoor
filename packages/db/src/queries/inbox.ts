@@ -355,7 +355,8 @@ export async function matchExclusions(
         eq(s.spaceId, spaceId),
         sql`(${s.status}='open' or (${s.inboxItemId}=${inboxItemId} and
        not (${s.status}='expired' and (
-         ${s.evidence} ? 'staleFacts' or (${restore} and ${s.evidence} ? 'importUndoKey')))))`,
+         ${s.evidence} ? 'staleFacts' or ${s.evidence} @> '{"supersededByConfirm":true}'::jsonb
+         or (${restore} and ${s.evidence} ? 'importUndoKey')))))`,
       ),
     )
     .orderBy(s.id)

@@ -435,10 +435,50 @@ test("[control:MATCH-BASE-FACTS] both saved snapshots must agree even when nativ
   expect(await visible()).toMatchObject({ suggestions: [] });
 });
 
+test("[control:MATCH-ALTERNATIVE] unmatch releases only the alternative that the owner never chose", async () => {
+  const { spaceId, id, suggestionId, add } = await proposedReceipt();
+  const alternative = await add();
+  const declined = await add();
+  const search = async () =>
+    MATCH_READ.parse(dataOf(await doors.call("rest", start(id)))).suggestions;
+  const open = await search();
+  expect(open).toHaveLength(3);
+  const rejected = open.find((row) => row.transactionId === declined);
+  const other = open.find((row) => row.transactionId === alternative);
+  if (!rejected || !other) throw new Error("Missing competing proposal");
+  dataOf(await doors.call("rest", call("inbox.declineMatch", { id, suggestionId: rejected.id })));
+  dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId })));
+  expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
+  dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
+  expect((await getInboxItem(db, spaceId, id))?.status).toBe("pending");
+  const fresh = await search();
+  expect(fresh.map((row) => row.transactionId)).toEqual([alternative]);
+  expect(fresh[0]?.id).not.toBe(other.id);
+  expect(await search()).toEqual(fresh);
+  expect(await db.select().from(suggestions).where(eq(suggestions.id, other.id))).toMatchObject([
+    { status: "expired", evidence: { supersededByConfirm: true } },
+  ]);
+});
+
+test("[control:MATCH-SECOND-RECEIPT] unmatch frees a Transaction for a competing receipt", async () => {
+  const { spaceId, id, suggestionId, transactionId, document } = await proposedReceipt();
+  const second = await document();
+  const search = async () => {
+    await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
+    return openSuggestionsForItem(db, spaceId, second);
+  };
+  expect(await search()).toEqual([]);
+  dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId })));
+  expect(await search()).toEqual([]);
+  dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
+  expect(await search()).toMatchObject([{ transactionId }]);
+  expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
+});
+
 test("[control:MATCH-RACE] only one confirmation wins and only the audit can undo it", async () => {
   const { add, document, spaceId } = await fixture();
   const id = await document();
-  const transactionId = await add();
+  await add();
   await add();
   const { suggestions: open } = MATCH_READ.parse(dataOf(await doors.call("rest", start(id))));
   expect(open).toHaveLength(2);
@@ -451,10 +491,20 @@ test("[control:MATCH-RACE] only one confirmation wins and only the audit can und
   );
   expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
   const confirmed = await one(id, "receipt_matched");
+  const { transactionId } = z.object({ transactionId: z.guid() }).parse(confirmed.payload);
+  const alternative = open.find((row) => row.transactionId !== transactionId);
+  if (!alternative) throw new Error("Missing alternative");
   dataOf(await undo(confirmed.id));
   expect(refusalOf(await undo(confirmed.id)).reason).toBe("already_undone");
   await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
   expect((await getInboxItem(db, spaceId, id))?.status).toBe("pending");
+  await run(
+    { spaceId, transactionId: alternative.transactionId },
+    stores.jobContext(crypto.randomUUID()),
+  );
+  expect(await openSuggestionsForItem(db, spaceId, id)).toMatchObject([
+    { transactionId: alternative.transactionId },
+  ]);
   expect(await db.select().from(attachments).where(eq(attachments.inboxItemId, id))).toHaveLength(
     0,
   );

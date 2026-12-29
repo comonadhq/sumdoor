@@ -23,7 +23,7 @@ Calibrate ==
   /\ UNCHANGED <<facts, state, links, removed>>
 
 Suggest(t) ==
-  /\ calibrated /\ t \in eligible \ removed /\ state[t] = "none" /\ links = {}
+  /\ calibrated /\ t \in eligible \ removed /\ state[t] \in {"none","superseded"} /\ links = {}
   /\ state' = [state EXCEPT ![t] = "open"]
   /\ links' = links
   /\ UNCHANGED <<facts, profile, removed>>
@@ -31,7 +31,7 @@ Suggest(t) ==
 Confirm(t) ==
   /\ state[t] = "open" /\ links = {} /\ t \notin removed
   /\ state' = [i \in Candidates |-> IF i = t THEN "confirmed"
-       ELSE IF state[i] = "open" THEN "expired" ELSE state[i]]
+       ELSE IF state[i] = "open" THEN "superseded" ELSE state[i]]
   /\ links' = {t}
   /\ UNCHANGED <<facts, profile, removed>>
 
@@ -64,10 +64,12 @@ Next == Calibrate \/ Replay \/ (\E t \in Candidates :
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
-  /\ state \in [Candidates -> {"none","open","confirmed","declined","expired"}]
+  /\ state \in [Candidates -> {"none","open","confirmed","declined","expired","superseded"}]
   /\ links \subseteq Candidates /\ removed \subseteq Candidates /\ calibrated \in BOOLEAN
 ExplicitLink == links = {t \in Candidates : state[t] = "confirmed"}
 SingleLink == Cardinality(links) <= 1
+Alternatives == \A t \in Candidates :
+  (state[t] = "superseded" /\ links = {}) => ENABLED Suggest(t)
 EligibleOnly == \A t \in Candidates : state[t] \in {"open","confirmed"} =>
   (t \in eligible /\ t \notin removed /\ calibrated)
 Bounded == floor \in 550..850 /\ auto = Above(floor) /\

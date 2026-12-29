@@ -56,7 +56,7 @@
     {
       "path": "apps/api/src/services/inbox/decisions.ts",
       "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly", "Alternatives"]
     },
     {
       "path": "apps/api/src/services/inbox/events.ts",
@@ -231,7 +231,7 @@
     {
       "path": "packages/db/src/queries/inbox.ts",
       "obligation": "MATCH-PROFILE",
-      "modelRefs": ["Bounded", "Stable"]
+      "modelRefs": ["Bounded", "Stable", "Alternatives"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
@@ -340,6 +340,10 @@
       {
         "name": "SingleLink",
         "modelRef": "SingleLink"
+      },
+      {
+        "name": "Alternatives",
+        "modelRef": "Alternatives"
       },
       {
         "name": "EligibleOnly",
@@ -524,7 +528,15 @@
       "One document, two Transactions, four eligibility sets, 19 or 20 labels, three starting floors and two targets."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "ExplicitLink", "SingleLink", "EligibleOnly", "Bounded", "Stable"],
+    "invariants": [
+      "TypeOK",
+      "ExplicitLink",
+      "SingleLink",
+      "Alternatives",
+      "EligibleOnly",
+      "Bounded",
+      "Stable"
+    ],
     "properties": []
   },
   "negative": {
