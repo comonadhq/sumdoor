@@ -13,7 +13,7 @@ grant usage on schema extensions to sumdoor_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(33);
+select plan(36);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'realtime-owner@test.sumdoor.localhost'),
@@ -222,9 +222,27 @@ select throws_ok(
   '22023', null, '[control:RT-MODE] an unknown mode fails before delivery'
 );
 create or replace trigger bad_mode after insert on public.realtime_bad_mode
-  for each row execute function private.broadcast_space_change('space_id', 'id', 'extra');
+  for each row execute function private.broadcast_space_change('space_id', '');
 select throws_ok(
   $$ insert into public.realtime_bad_mode select 2, space_id, 'private' from topic where who = 'owner' $$,
+  '22023', null, 'an empty mode fails before delivery'
+);
+create or replace trigger bad_mode after insert on public.realtime_bad_mode
+  for each row execute function private.broadcast_space_change('space_id', 'ID');
+select throws_ok(
+  $$ insert into public.realtime_bad_mode select 3, space_id, 'private' from topic where who = 'owner' $$,
+  '22023', null, 'uppercase ID fails before delivery'
+);
+create or replace trigger bad_mode after insert on public.realtime_bad_mode
+  for each row execute function private.broadcast_space_change('', 'id');
+select throws_ok(
+  $$ insert into public.realtime_bad_mode select 4, space_id, 'private' from topic where who = 'owner' $$,
+  '42703', null, 'an empty Space column name fails even with a valid mode'
+);
+create or replace trigger bad_mode after insert on public.realtime_bad_mode
+  for each row execute function private.broadcast_space_change('space_id', 'id', 'extra');
+select throws_ok(
+  $$ insert into public.realtime_bad_mode select 5, space_id, 'private' from topic where who = 'owner' $$,
   '22023', null, '[control:RT-ARGS] a third argument fails even with a valid mode'
 );
 alter table public.realtime_bad_mode drop column id;
