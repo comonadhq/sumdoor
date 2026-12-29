@@ -107,9 +107,13 @@ export async function latestUnmatchedAttachment(
   return last?.attachmentId;
 }
 
-export async function mergedMerchantWinner(db: Db, spaceId: string, loserId: string) {
-  const [row] = await db
-    .select({ winnerId: sql<string>`${activities.payload}->>'winnerId'` })
+export async function mergedMerchantWinners(db: Db, spaceId: string, ids: string[]) {
+  if (!ids.length) return new Map<string, string>();
+  const rows = await db
+    .select({
+      loserId: activities.dedupKey,
+      winnerId: sql<string>`${activities.payload}->>'winnerId'`,
+    })
     .from(activities)
     .where(
       and(
@@ -117,9 +121,12 @@ export async function mergedMerchantWinner(db: Db, spaceId: string, loserId: str
         eq(activities.band, "audit"),
         eq(activities.type, "merchant_merged"),
         eq(activities.actorKind, "platform"),
-        eq(activities.dedupKey, loserId),
+        inArray(activities.dedupKey, ids),
       ),
-    )
-    .limit(1);
-  return row?.winnerId;
+    );
+  return new Map(rows.map(({ loserId, winnerId }) => [loserId, winnerId]));
+}
+
+export async function mergedMerchantWinner(db: Db, spaceId: string, loserId: string) {
+  return (await mergedMerchantWinners(db, spaceId, [loserId])).get(loserId);
 }

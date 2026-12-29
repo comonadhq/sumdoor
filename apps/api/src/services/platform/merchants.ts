@@ -23,6 +23,7 @@ import {
   duplicateAliasIds,
   type Governance,
   merchantStorage,
+  mergePreferenceSpaces,
   preferenceSpaces,
 } from "../enrichment/read-contracts";
 import { merchantSpaces, mergeTransactions } from "../ledger/read-contracts";
@@ -472,7 +473,7 @@ export async function merge(ctx: Context, input: z.output<typeof MERGE>, helpers
 
   const rows = await mergeTransactions(ctx.db, loserId);
   const locked = new Map(rows.map((r) => [r.spaceId, r.lockedIds]));
-  const spaces = new Set([...locked.keys(), ...(await preferenceSpaces(ctx.db, loserId))]);
+  const spaces = new Set([...locked.keys(), ...(await mergePreferenceSpaces(ctx.db, loserId))]);
   const spaceCount = privateCount(spaces.size);
   const transactionCount = privateCount(rows.reduce((total, row) => total + row.count, 0));
   ctx.confirmation.confirm(

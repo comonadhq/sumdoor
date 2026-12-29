@@ -5,6 +5,7 @@ import {
   categoryMappings as mappings,
   merchantAliases,
   merchantSubmissions,
+  rules,
   spaceMerchantOverrides,
 } from "@sumdoor/db/schema";
 import {
@@ -444,6 +445,23 @@ export async function preferenceSpaces(db: Db, merchantId: string) {
     .from(spaceMerchantOverrides)
     .where(eq(spaceMerchantOverrides.merchantId, merchantId));
   return [...aliases, ...overrides].flatMap(({ spaceId }) => (spaceId ? [spaceId] : []));
+}
+
+export async function mergePreferenceSpaces(db: Db, merchantId: string) {
+  const condition = JSON.stringify({ all: [{ field: "merchantId", values: [merchantId] }] });
+  const affected = await db
+    .selectDistinct({ spaceId: rules.spaceId })
+    .from(rules)
+    .where(
+      and(
+        isNull(rules.deletedAt),
+        or(
+          sql`${rules.actions}->>'merchantId' = ${merchantId}`,
+          sql`${rules.conditions} @> ${condition}::jsonb`,
+        ),
+      ),
+    );
+  return [...(await preferenceSpaces(db, merchantId)), ...affected.map(({ spaceId }) => spaceId)];
 }
 
 export const MERGE_PROCEDURE = "merchants.mergeSource";

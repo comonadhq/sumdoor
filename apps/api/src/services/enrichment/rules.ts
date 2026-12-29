@@ -28,6 +28,7 @@ import {
   type RuleWriter,
   similarTransactions,
 } from "../ledger/read-contracts";
+import { mergedMerchantWinners } from "../notifications/read-contracts";
 import { appliedEvent, ruleEnvelope } from "./jobs/apply";
 import { categoriesByIds } from "./read-contracts";
 import {
@@ -48,10 +49,43 @@ function definition(row: typeof rules.$inferSelect) {
   const { id, name, priority, active, effectiveFrom, conditions, actions } = row;
   return RULE.parse({ id, name, priority, active, effectiveFrom, conditions, actions });
 }
+
+async function resolveMerchants(db: Db, spaceId: string, saved: SavedRule[]) {
+  const ids = new Set<string>();
+  for (const { conditions, actions } of saved) {
+    if (actions.merchantId) ids.add(actions.merchantId);
+    for (const condition of conditions.all) {
+      if (condition.field !== "merchantId") continue;
+      for (const id of condition.values) ids.add(id);
+    }
+  }
+  const winners = await mergedMerchantWinners(db, spaceId, [...ids]);
+  if (!winners.size) return saved;
+  const resolve = (id: string) => winners.get(id) ?? id;
+  return saved.map(({ conditions, actions, ...rule }) => {
+    const all = conditions.all.map((condition) =>
+      condition.field === "merchantId"
+        ? { ...condition, values: [...new Set(condition.values.map(resolve))] }
+        : condition,
+    );
+    return RULE.parse({
+      ...rule,
+      conditions: { all },
+      actions: actions.merchantId
+        ? { ...actions, merchantId: resolve(actions.merchantId) }
+        : actions,
+    });
+  });
+}
+
+async function currentRules(db: Db, spaceId: string) {
+  return resolveMerchants(db, spaceId, (await orderedRules(db, spaceId)).map(definition));
+}
+
 export async function listRules(db: Db, spaceId: string, runId?: string) {
   const run = runId ? await findRun(db, spaceId, runId) : null;
   if (runId && !run) throw forbidden();
-  return { rules: (await orderedRules(db, spaceId)).map(definition), run: run ?? null };
+  return { rules: await currentRules(db, spaceId), run: run ?? null };
 }
 
 async function validate(db: Db, spaceId: string, rule: SavedRule) {
@@ -85,7 +119,10 @@ export async function updateRule(db: Db, spaceId: string, input: z.output<typeof
   if (!row || row.deletedAt !== null) throw forbidden();
   const previous = definition(row);
   const defined = Object.entries(input).filter(([, value]) => value !== undefined);
-  const rule = RULE.parse({ ...previous, ...Object.fromEntries(defined) });
+  const [rule] = await resolveMerchants(db, spaceId, [
+    RULE.parse({ ...previous, ...Object.fromEntries(defined) }),
+  ]);
+  if (!rule) throw forbidden();
   const { id, ...patch } = rule;
   const fields = Object.keys(patch).filter(
     (key) => !isDeepStrictEqual(Reflect.get(previous, key), Reflect.get(patch, key)),
@@ -122,7 +159,7 @@ export async function deleteRule(
 }
 
 async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREVIEW>) {
-  const ordered = (await orderedRules(db, spaceId)).map(definition);
+  const ordered = await currentRules(db, spaceId);
   const { draft, transactionIds } = input;
   let requested = ordered.find((rule) => rule.id === input.ruleId);
   if (draft) {

@@ -5,19 +5,32 @@ import {
   inboxItems,
   matchSuggestions,
   merchants,
+  rules,
   transactions,
 } from "@sumdoor/db/schema";
 import { TASK_PAYLOADS } from "@sumdoor/jobs";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { contextFor, loginAs, openDatabase, spaceIdOf } from "../../../__tests__/harness";
+import {
+  contextFor,
+  loginAs,
+  openDatabase,
+  spaceIdOf,
+  userPrincipal,
+} from "../../../__tests__/harness";
 import { withLocalTotpUser } from "../../../__tests__/local-totp";
 import { router, superAdminProcedure } from "../../../trpc/init";
+import { rulesRouter } from "../../../trpc/routers/rules";
 import { createInlineExplicitContext } from "../../jobs/context";
 import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { runMerge } from "../../jobs/enrichment";
-import { mintAccount, mintSpace } from "../../ledger/__tests__/snapshot-fixture";
+import {
+  insertRow,
+  mintAccount,
+  type MintedSpace,
+  mintSpace,
+} from "../../ledger/__tests__/snapshot-fixture";
 import { merge } from "../../platform/merchants";
 import { governance } from "../merchant-governance";
 
@@ -46,6 +59,7 @@ test("the merge task takes exactly two scalar IDs", () => {
 });
 
 async function retireAndQueue(input: ReturnType<typeof pair>) {
+  let spaceCount: number | string | undefined;
   await withLocalTotpUser("governance", async ({ id }) => {
     const spaceId = await spaceIdOf(api, id);
     const tasks: unknown[] = [];
@@ -66,9 +80,10 @@ async function retireAndQueue(input: ReturnType<typeof pair>) {
       ),
     }).createCaller(contextFor(api, { kind: "user", userId: id, spaceId, aal: "aal2" }));
     const counts = await caller.queue();
-    expect(counts.spaceCount).toBe("fewer than 3");
+    spaceCount = counts.spaceCount;
     expect(tasks).toEqual([{ task: "merchants.apply_merge", payload: input }]);
   });
+  return spaceCount;
 }
 
 async function payments(spaceId: string, merchantId: string, count: number) {
@@ -96,11 +111,17 @@ async function payments(spaceId: string, merchantId: string, count: number) {
 }
 
 async function fixture(
-  run: (input: ReturnType<typeof pair>, spaceId: string, other: string) => Promise<void>,
+  run: (
+    input: ReturnType<typeof pair>,
+    first: MintedSpace,
+    second: MintedSpace,
+    third: MintedSpace,
+  ) => Promise<void>,
 ) {
   const input = pair();
   const first = await mintSpace(admin, "EUR");
   const second = await mintSpace(admin, "EUR");
+  const third = await mintSpace(admin, "EUR");
   try {
     await admin.insert(merchants).values(
       Object.values(input).map((id) => ({
@@ -110,15 +131,17 @@ async function fixture(
         status: "approved" as const,
       })),
     );
-    await run(input, first.spaceId, second.spaceId);
+    await run(input, first, second, third);
   } finally {
-    await admin.execute(sql`delete from auth.users where id in (${first.userId},${second.userId})`);
+    await admin.execute(
+      sql`delete from auth.users where id in (${first.userId},${second.userId},${third.userId})`,
+    );
     await admin.delete(merchants).where(inArray(merchants.id, Object.values(input)));
   }
 }
 
 test("[control:B18-REPOINT] resume after 500 changes, isolate locks and replay without writes or events", async () => {
-  await fixture(async (input, spaceId, other) => {
+  await fixture(async (input, { spaceId }, { spaceId: other }) => {
     const { loserId, winnerId } = input;
     const { locked, movable } = await payments(spaceId, loserId, 502);
     const foreign = await payments(other, loserId, 1);
@@ -146,7 +169,7 @@ test("[control:B18-REPOINT] resume after 500 changes, isolate locks and replay w
     const initial = await state();
     await jobs.dispatchNow("merchants.apply_merge", input);
     expect(await state()).toEqual(initial);
-    await retireAndQueue(input);
+    expect(await retireAndQueue(input)).toBe("fewer than 3");
     const reports = await history();
     expect(reports.map((r) => r.spaceId).sort()).toEqual([spaceId, other].sort());
     for (const report of reports) {
@@ -211,7 +234,7 @@ test("[control:B18-REPOINT] resume after 500 changes, isolate locks and replay w
 }, 60000);
 
 test("[control:B18-EVIDENCE] Inbox keeps the original receipt evidence and recognises the winner", async () => {
-  await fixture(async (input, spaceId) => {
+  await fixture(async (input, { spaceId }) => {
     const { movable } = await payments(spaceId, input.loserId, 2);
     const inboxItemId = crypto.randomUUID();
     const extracted = { merchantEvidence: { merchantId: input.loserId, source: "normalized" } };
@@ -228,7 +251,7 @@ test("[control:B18-EVIDENCE] Inbox keeps the original receipt evidence and recog
       status: "pending",
       extracted,
     });
-    await retireAndQueue(input);
+    expect(await retireAndQueue(input)).toBe("fewer than 3");
     await jobs.dispatchNow("merchants.apply_merge", input);
     await jobs.dispatchNow("inbox.match", { spaceId, inboxItemId });
     const matches = await admin
@@ -243,3 +266,86 @@ test("[control:B18-EVIDENCE] Inbox keeps the original receipt evidence and recog
     expect(receipt?.extracted).toEqual(extracted);
   });
 }, 15000);
+
+async function mergedSpaces(loserId: string) {
+  const rows = await admin
+    .select({ spaceId: activities.spaceId })
+    .from(activities)
+    .where(and(eq(activities.type, "merchant_merged"), eq(activities.dedupKey, loserId)));
+  return rows.map(({ spaceId }) => spaceId).sort();
+}
+
+test("Rule-only Spaces can preview, update and apply Merchant conditions and actions after merge", async () => {
+  await fixture(async (input, first, second, third) => {
+    const { loserId, winnerId } = input;
+    const merchant = (...values: string[]) => ({ all: [{ field: "merchantId" as const, values }] });
+    const currency = { all: [{ field: "currency" as const, values: ["EUR"] }] };
+    const display = { displayName: "Orchard" };
+    const cases = [
+      { owner: first, conditions: merchant(loserId), actions: display },
+      { owner: second, conditions: merchant(loserId, winnerId), actions: display },
+      { owner: third, conditions: currency, actions: { merchantId: loserId } },
+    ];
+    const saved = [];
+    for (const { owner, conditions, actions } of cases) {
+      await admin.execute(
+        sql`update public.users set onboarded_at = now() where id = ${owner.userId}`,
+      );
+      const caller = rulesRouter.createCaller(
+        contextFor(api, userPrincipal(owner.userId, owner.spaceId)),
+      );
+      const rule = await caller.create({
+        name: "Fruit",
+        effectiveFrom: "2026-01-01",
+        priority: 0,
+        conditions,
+        actions,
+      });
+      saved.push({
+        caller,
+        ruleId: rule.id,
+        spaceId: owner.spaceId,
+        assignsMerchant: "merchantId" in actions,
+      });
+    }
+    const count = await retireAndQueue(input);
+    for (const { caller, ruleId, spaceId, assignsMerchant } of saved) {
+      const accountId = await mintAccount(admin, spaceId, "EUR");
+      const transactionId = await insertRow(admin, {
+        spaceId,
+        accountId,
+        currency: "EUR",
+        ...(assignsMerchant
+          ? {}
+          : {
+              merchantId: winnerId,
+              merchantSource: "normalized" as const,
+              merchantConfidence: 90,
+            }),
+      });
+      const { previewRevision, affectedCount } = await caller.preview({ ruleId });
+      expect(affectedCount).toBe(1);
+      const { runId } = await caller.applyRule({
+        ruleId,
+        previewRevision,
+        mutationId: crypto.randomUUID(),
+      });
+      expect((await caller.list({ runId })).run).toMatchObject({
+        status: "completed",
+        appliedIds: [transactionId],
+      });
+      const expected = assignsMerchant
+        ? { conditions: currency, actions: { merchantId: winnerId } }
+        : { conditions: merchant(winnerId), actions: display };
+      expect((await caller.list({})).rules).toMatchObject([expected]);
+      expect(await caller.update({ id: ruleId, name: "Orchard fruit" })).toMatchObject(expected);
+      const [stored] = await admin
+        .select()
+        .from(rules)
+        .where(and(eq(rules.spaceId, spaceId), eq(rules.id, ruleId)));
+      expect(stored).toMatchObject(expected);
+    }
+    expect(count).toBe(3);
+    expect(await mergedSpaces(loserId)).toEqual(cases.map(({ owner }) => owner.spaceId).sort());
+  });
+}, 30000);
