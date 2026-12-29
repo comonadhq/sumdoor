@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B14/S4 — Kind and refund derivation preserve spend (#396)",
-  "base": "6d3698dcd3e29ae6288e3c3166050f0aa92f9a44",
+  "base": "1f883566b3084ac0b54753e91ea1530627e128a7",
   "scope": [
     {
       "path": ".astack/proof.json",
