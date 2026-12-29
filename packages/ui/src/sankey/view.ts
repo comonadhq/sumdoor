@@ -73,7 +73,7 @@ export function flowSeries(props: SankeyProps, masked: boolean) {
       (point.kind === "node" ? point.node.id : point.link.target) === "band:kept_in_accounts"
         ? words.surplus
         : "";
-    const comparison = masked ? "" : [share, change].join(" · ");
+    const comparison = masked ? "" : [share, change].filter(Boolean).join(" · ");
     return {
       id,
       point,

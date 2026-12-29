@@ -114,6 +114,21 @@ test("[control:S3-SSR] both islands reserve space before hydration and serve the
   expect(primary?.split("<details")[1]).toBe(fallback?.split("<details")[1]);
 });
 
+test.each([
+  ["50% of income", "", "50% of income"],
+  ["", "", ""],
+  ["", "Up 2%", "Up 2%"],
+])(
+  "flowSeries omits empty comparison parts for share %p and change %p",
+  (share, change, expected) => {
+    const [income] = flowSeries(
+      { ...example, describe: (point) => ({ ...example.describe(point), share, change }) },
+      false,
+    );
+    expect(income?.comparison).toBe(expected);
+  },
+);
+
 test("[control:S3-NAV] one stop follows focus across nodes and drawer links, then wraps", () => {
   const rows = flowSeries(example, false);
   expect(rows.map((row) => row.id)).toEqual([
