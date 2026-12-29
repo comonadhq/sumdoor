@@ -136,3 +136,81 @@ describe("packages/mcp stateless per-request isolation [control:MCP-stateless]",
     await handler.close();
   });
 });
+
+test("[control:S6-SDK] the prompt runs the visible Sankey descriptor once with the caller's period and basis", async () => {
+  const descriptor: McpDescriptor = {
+    name: "reports_sankey",
+    operationId: "reports.sankey",
+    scope: "reports.read",
+    title: "Money flow",
+    description: "Read the allocations.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    confirm: false,
+    inputSchema: { type: "object" },
+  };
+  const args = { period: "custom", from: "2026-03-10", to: "2026-03-25", basis: "cash" };
+  const calls: unknown[] = [];
+  const handler = createMcpHttpHandler(() =>
+    createSumdoorMcpServer({
+      descriptors: [descriptor],
+      reports: new Map([["sumdoor://reports/sankey", descriptor]]),
+      principal: {
+        kind: "oauth",
+        userId: "reader",
+        spaceId: "own",
+        clientId: "connector",
+        scopes: ["reports.read"],
+      },
+      execute: async (tool, input) => {
+        calls.push({ tool: tool.name, input });
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                state: "partial",
+                data: { amountMinor: 532 },
+                reason: "history_shallow",
+              }),
+            },
+          ],
+        };
+      },
+      translateError: () => ({ error: "Internal error", code: "INTERNAL", requestId: "test" }),
+    }),
+  );
+  try {
+    const name = "where_did_my_money_go";
+    const method = "prompts/get";
+    const response = await handler.fetch(
+      new Request("https://api.sumdoor.com/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": method,
+          "mcp-name": name,
+        },
+        body: JSON.stringify({
+          id: 1,
+          jsonrpc: "2.0",
+          method,
+          params: {
+            name,
+            arguments: args,
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(calls).toEqual([{ tool: "reports_sankey", input: args }]);
+    expect(await response.text()).toMatch(/history_shallow.*532/);
+  } finally {
+    await handler.close();
+  }
+});
