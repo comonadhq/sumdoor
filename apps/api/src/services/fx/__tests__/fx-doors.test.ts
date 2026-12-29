@@ -288,6 +288,9 @@ describe("[control:B12-S4-PERSONAS] who can read a rate (REVIEW.md §2.2)", () =
       "reports_sankey",
       "reports_cash_flow",
       "reports_spending_by_category",
+      "reports_fixed_vs_variable",
+      "reports_savings_rate",
+      "reports_fees_and_interest",
       "reports_net_worth",
       "fx_rates_get",
     ]);

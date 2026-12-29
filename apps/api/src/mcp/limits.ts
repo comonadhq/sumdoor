@@ -1,4 +1,9 @@
+import { minorUnitsFromDriver } from "@sumdoor/db/types";
+import { moneyFlowPrompt } from "@sumdoor/mcp";
 import { z } from "zod";
+
+import { doorError } from "../api/errors";
+import { FLOW_READ, reportDimensionIds } from "../services/insights/read-contracts";
 
 // Source: ADR 0011 D5.
 export const MAX_LIST_RESPONSE_CHARS = 25_000;
@@ -289,11 +294,129 @@ function emptyTruncatedPage(value: Record<string, unknown>, list: NestedList, ma
   return emptyTruncatedEnvelope();
 }
 
+type Graph = Extract<z.output<typeof FLOW_READ>, { state: "ready" }>["data"];
+type Edge = Omit<Graph["links"][number], "drill"> & { drill?: string };
+type Projection = Omit<Graph, "links"> & { links: Edge[] };
+
+function visibleDimensions(nodes: Graph["nodes"], data: Projection) {
+  const { categoryIds, merchantIds } = reportDimensionIds(nodes);
+  return {
+    categories: data.categories.filter(({ id }) => categoryIds.has(id)),
+    merchants: data.merchants.filter(({ id }) => merchantIds.has(id)),
+  };
+}
+
+function tailGroups(graph: Projection, column: "merchant" | "category") {
+  const targets = new Set(
+    graph.nodes.filter((node) => node.column === column).map((node) => node.id),
+  );
+  const groups = new Map<string, Edge[]>();
+  for (const edge of graph.links) {
+    if (!targets.has(edge.target)) continue;
+    const group = groups.get(edge.source) ?? [];
+    group.push(edge);
+    groups.set(edge.source, group);
+  }
+  for (const group of groups.values()) {
+    group.sort(
+      (a, b) =>
+        Number(a.target.endsWith(":other")) - Number(b.target.endsWith(":other")) ||
+        b.amountMinor - a.amountMinor ||
+        a.target.localeCompare(b.target),
+    );
+  }
+  return groups;
+}
+
+function foldTails(
+  graph: Projection,
+  groups: Map<string, Edge[]>,
+  column: "merchant" | "category",
+  retain: number,
+): Projection {
+  const hidden = new Set<string>();
+  const other: Graph["nodes"] = [];
+  const combined: Edge[] = [];
+  for (const [source, group] of groups) {
+    if (group.length <= retain) continue;
+    let amount = 0n;
+    for (const edge of group.slice(retain)) {
+      hidden.add(edge.target);
+      amount += BigInt(edge.amountMinor);
+    }
+    const id = column + source.slice(source.indexOf(":")) + ":other";
+    const amountMinor = minorUnitsFromDriver(amount);
+    other.push({ id, column, amountMinor });
+    combined.push({ source, target: id, amountMinor });
+  }
+  if (column === "category") {
+    for (const edge of graph.links) if (hidden.has(edge.source)) hidden.add(edge.target);
+  }
+  const nodes = graph.nodes.filter((node) => !hidden.has(node.id)).concat(other);
+  const links = graph.links.filter((edge) => !hidden.has(edge.target)).concat(combined);
+  return { ...graph, nodes, links, ...visibleDimensions(nodes, graph) };
+}
+
+function fitsFlow(value: unknown, maxChars: number, id: string | number) {
+  const text = JSON.stringify(value);
+  if (text.length > maxChars) return false;
+  const wire = JSON.stringify({ jsonrpc: "2.0", id, result: moneyFlowPrompt(text) });
+  return wire.length <= maxChars && Buffer.byteLength(wire) <= MAX_LIST_RESPONSE_CHARS;
+}
+
+export function boundSankey(
+  value: unknown,
+  rpcId: string | number = 0,
+  maxChars = MAX_LIST_RESPONSE_CHARS,
+) {
+  if (fitsFlow(value, maxChars, rpcId)) return value;
+  const read = FLOW_READ.parse(value);
+  if (read.state !== "ready" && read.state !== "partial")
+    throw doorError({ code: "BAD_REQUEST", reason: "report_too_large" });
+  const result = (data: Projection) => ({ ...read, data, meta: { truncated: true } });
+  let graph: Projection = read.data;
+  for (const column of ["merchant", "category"] as const) {
+    const groups = tailGroups(graph, column);
+    if (!groups.size) continue;
+    const smallest = foldTails(graph, groups, column, 0);
+    if (!fitsFlow(result(smallest), maxChars, rpcId)) {
+      graph = smallest;
+      continue;
+    }
+    let low = 0;
+    let high = 0;
+    for (const group of groups.values()) high = Math.max(high, group.length);
+    let best = smallest;
+    while (low + 1 < high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidate = foldTails(graph, groups, column, mid);
+      if (fitsFlow(result(candidate), maxChars, rpcId)) {
+        low = mid;
+        best = candidate;
+      } else high = mid;
+    }
+    return result(best);
+  }
+  const nodes = graph.nodes.filter((node) => node.column === "source" || node.column === "band");
+  const bands = new Set(nodes.filter((node) => node.column === "band").map((node) => node.id));
+  const links = graph.links.filter((edge) => bands.has(edge.target));
+  const summary = result({ ...graph, nodes, links, categories: [], merchants: [] });
+  if (fitsFlow(summary, maxChars, rpcId)) return summary;
+  throw doorError({ code: "BAD_REQUEST", reason: "report_too_large" });
+}
+
 // Source: ADR 0011 D5 (drop trailing list items until JSON fits 25,000 characters).
 export function truncateListResponse(
   value: unknown,
   maxChars: number = MAX_LIST_RESPONSE_CHARS,
 ): unknown {
+  if (
+    isRecord(value) &&
+    isRecord(value.data) &&
+    Array.isArray(value.data.nodes) &&
+    Array.isArray(value.data.links)
+  )
+    return boundSankey(value, undefined, maxChars);
   const initialLength = safeJsonLength(value);
   if (initialLength !== null && initialLength <= maxChars) return value;
   if (Array.isArray(value)) {

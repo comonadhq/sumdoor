@@ -7,6 +7,8 @@ export {
   type McpDescriptor,
 } from "./descriptors";
 export {
+  MONEY_FLOW_PROMPT,
+  SANKEY_TOOL,
   filterDescriptors,
   guardToolRegistration,
   isToolDisabled,
@@ -27,6 +29,7 @@ export {
   type HostOriginCheck,
   type HostOriginPolicy,
   isJsonMediaType,
+  moneyFlowPrompt,
   type SumdoorMcpFactory,
   type SumdoorMcpHttpHandler,
   validateMcpHostAndOrigin,

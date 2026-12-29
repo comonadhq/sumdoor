@@ -4,11 +4,17 @@ import { NET_WORTH_QUERY, NET_WORTH_READ, readNetWorth } from "../../services/in
 import {
   CASH_FLOW,
   COMPARISON_QUERY,
+  FEES_AND_INTEREST,
+  FIXED_VS_VARIABLE,
   FLOW_QUERY,
   FLOW_READ,
   readCashFlow,
+  readFeesAndInterest,
+  readFixedVsVariable,
   readFlow,
+  readSavingsRate,
   readSpendingByCategory,
+  SAVINGS_RATE,
   SPENDING_BY_CATEGORY,
 } from "../../services/insights/reports";
 import { router, spaceProcedure } from "../init";
@@ -78,6 +84,65 @@ export const reportsRouter = router({
     .input(COMPARISON_QUERY.default({}))
     .output(SPENDING_BY_CATEGORY)
     .query(({ ctx, input }) => readSpendingByCategory(ctx.db, ctx.principal.spaceId, input)),
+  fixedVsVariable: spaceProcedure
+    .meta({
+      rest: {
+        method: "GET",
+        path: "/reports/fixed-vs-variable",
+        summary: "Read fixed and variable spending",
+      },
+      mcp: {
+        tool: "reports_fixed_vs_variable",
+        title: "Read fixed and variable spending",
+        description:
+          "Compare Essential regular and Discretionary irregular spending. Fees and interest appear separately. Amounts use Base currency minor units. Dates are inclusive. State coverage gaps before amounts.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "reports.read",
+    })
+    .input(COMPARISON_QUERY.default({}))
+    .output(FIXED_VS_VARIABLE)
+    .query(({ ctx, input }) => readFixedVsVariable(ctx.db, ctx.principal.spaceId, input)),
+  savingsRate: spaceProcedure
+    .meta({
+      rest: { method: "GET", path: "/reports/savings-rate", summary: "Read the savings rate" },
+      mcp: {
+        tool: "reports_savings_rate",
+        title: "Read the savings rate",
+        description:
+          "Read the exact ratio of income less spend to income. Refunds never count as income. A non-positive denominator gives no rate. Amounts use Base currency minor units. Dates are inclusive. State coverage gaps before amounts.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "reports.read",
+    })
+    .input(COMPARISON_QUERY.default({}))
+    .output(SAVINGS_RATE)
+    .query(({ ctx, input }) => readSavingsRate(ctx.db, ctx.principal.spaceId, input)),
+  feesAndInterest: spaceProcedure
+    .meta({
+      rest: {
+        method: "GET",
+        path: "/reports/fees-and-interest",
+        summary: "Read fees and interest",
+      },
+      mcp: {
+        tool: "reports_fees_and_interest",
+        title: "Read fees and interest",
+        description:
+          "Read actual fees and interest separately from estimated FX cost. A missing estimate is unavailable. Amounts use Base currency minor units. Dates are inclusive. State coverage gaps before amounts.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "reports.read",
+    })
+    .input(COMPARISON_QUERY.default({}))
+    .output(FEES_AND_INTEREST)
+    .query(({ ctx, input }) => readFeesAndInterest(ctx.db, ctx.principal.spaceId, input)),
   netWorth: spaceProcedure
     .meta({
       rest: {

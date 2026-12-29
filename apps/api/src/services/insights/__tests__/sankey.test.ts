@@ -11,7 +11,14 @@ import { insertInBase, type MintedAccount } from "../../ledger/__tests__/recompu
 import { insertRow, mintAccount } from "../../ledger/__tests__/snapshot-fixture";
 import { reportRows } from "../../ledger/read-contracts";
 import { linkPair } from "../../ledger/transfers";
-import { buildSankey, readSankey, type ReportRead } from "../read-contracts";
+import {
+  buildSankey,
+  readFeesAndInterest,
+  readFixedVsVariable,
+  readSankey,
+  readSavingsRate,
+  type ReportRead,
+} from "../read-contracts";
 
 const stores = openRecomputeStores(1);
 const api = openDatabase();
@@ -718,9 +725,10 @@ test("I3b_sankey_balances [control:B15-RANGE] #254 refuses an unsafe sum through
       data: { summary: { incomeMinor: 9007199254740991 } },
     });
     await income(2);
-    await expect(readSankey(stores.jobs, space.spaceId, period)).rejects.toThrow(
-      expect.objectContaining({ code: "out_of_range" }),
-    );
+    for (const read of [readSankey, readFixedVsVariable, readSavingsRate, readFeesAndInterest])
+      await expect(read(stores.jobs, space.spaceId, period)).rejects.toThrow(
+        expect.objectContaining({ code: "out_of_range" }),
+      );
   });
 });
 

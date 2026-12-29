@@ -68,7 +68,10 @@ export type Person = {
 
 export type Home = { readonly homeCountry: string; readonly baseCurrency: string };
 
+type Rpc = { method: string; params?: Input };
+
 export type FourDoors = {
+  readonly rpc: (bearer: string, first: Rpc, ...rest: Rpc[]) => Promise<Response>;
   readonly call: (door: DoorName, call: Call) => Promise<Answer>;
   readonly confirmed: (door: DoorName, call: Call) => Promise<Answer>;
   readonly cli: (
@@ -391,6 +394,20 @@ export async function openFourDoors(
         );
       }
       return person;
+    },
+    rpc: async (bearer, first, ...rest) => {
+      if (!rest.length) return mcpRequest(bearer, first.method, first.params ?? {});
+      return app.request("/mcp", {
+        method: "POST",
+        headers: {
+          ...headersOf({ bearer }),
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2025-11-25",
+        },
+        body: JSON.stringify(
+          [first, ...rest].map((request, id) => ({ jsonrpc: "2.0", id, ...request })),
+        ),
+      });
     },
     resource: async (bearer, method, uri) => {
       const res = await mcpRequest(bearer, method, { uri });
