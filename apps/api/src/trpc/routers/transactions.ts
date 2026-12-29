@@ -32,7 +32,9 @@ import {
   updateTransaction,
   updateTransactionsBulk,
 } from "../../services/ledger/transactions";
+import { LINKED, MARK_TRANSFER, markTransfer } from "../../services/ledger/transfer-actions";
 import { router, rowScoped, spaceProcedure } from "../init";
+import { transferError } from "./transfers";
 
 export const transactionsRouter = router({
   list: spaceProcedure
@@ -76,6 +78,33 @@ export const transactionsRouter = router({
       const answered = await readTransactionsSearch(ctx.db, ctx.principal.spaceId, input);
       if (!answered.ok) throw doorError(answered.refusal);
       return answered.read;
+    }),
+  markTransfer: spaceProcedure
+    .meta({
+      scope: "transactions.write",
+      rest: {
+        method: "POST",
+        path: "/transactions/{id}/mark-transfer",
+        summary: "Mark a Transaction as a Transfer",
+      },
+      mcp: {
+        tool: "transactions_mark_transfer",
+        title: "Mark a Transaction as a Transfer",
+        description:
+          "Pair this Transaction with counterpartId and optional feeTxnIds, or supply accountId and a signed amountMinor to create a manual counterpart.",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+    })
+    .input(MARK_TRANSFER)
+    .output(LINKED)
+    .mutation(async ({ ctx, input }) => {
+      const event = await markTransfer(ctx.db, ctx.principal.spaceId, input, ctx).catch(
+        transferError,
+      );
+      afterMutation(ctx, [event]);
+      return LINKED.parse(event.payload);
     }),
   updateBulk: spaceProcedure
     .meta({

@@ -107,8 +107,16 @@ test("[control:B14-REVISION] a stale draft, inaccessible ID or failed run insert
   withOwner(async (db, spaceId) => {
     const { previewRevision } = await previewRule(db, spaceId, selected);
     const request = { ...selected, previewRevision, mutationId: crypto.randomUUID() };
+    expect(
+      await previewRule(db, spaceId, { ...selected, similarToTransactionId: id }),
+    ).toMatchObject({
+      previewRevision,
+      similarTransactions: expect.arrayContaining([
+        expect.objectContaining({ id: expect.any(String) }),
+      ]),
+    });
     await expect(
-      previewRule(db, spaceId, { ...selected, similarToTransactionId: id }),
+      previewRule(db, spaceId, { ...selected, similarToTransactionId: crypto.randomUUID() }),
     ).rejects.toThrow();
     await expect(
       previewRule(db, spaceId, { ...selected, transactionIds: [crypto.randomUUID()] }),

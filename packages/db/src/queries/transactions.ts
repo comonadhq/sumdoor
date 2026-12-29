@@ -1,4 +1,17 @@
-import { asc, count, desc, eq, gte, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+import {
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 
 import {
   attachments,
@@ -177,6 +190,7 @@ export type TransactionFilters = {
   readonly tagId?: OneOrMore<string>;
   readonly importBatchId?: string;
   readonly synthetic?: boolean;
+  readonly transfer?: boolean;
   readonly dateFrom?: string;
   readonly dateTo?: string;
   readonly amountMinMinor?: number;
@@ -458,6 +472,16 @@ function buildFilterConditions(spaceId: string, filters: TransactionFilters | un
       );
     }
     conditions.push(eq(transactions.synthetic, filters.synthetic));
+  }
+  if (filters.transfer !== undefined) {
+    if (typeof filters.transfer !== "boolean")
+      throw new TransactionsQueryError(
+        "invalid_filter",
+        "transactions query: transfer must be a boolean",
+      );
+    conditions.push(
+      filters.transfer ? isNotNull(transactions.transferId) : isNull(transactions.transferId),
+    );
   }
   let validDateFrom: string | undefined;
   if (filters.dateFrom !== undefined) {

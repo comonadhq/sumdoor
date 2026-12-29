@@ -6,10 +6,14 @@ import { TransactionsEmptyView } from "../empty/empty-view";
 import { ExportAction, ExportSelectionAction } from "../export/start-dialog";
 /* lane: C */
 import { MerchantLogo, MerchantSection } from "../merchants/merchant-section";
-import type { Transaction, TransactionDetail } from "./door-types";
 /* lane: A */
+import { SimilarAction } from "../rules/similar-action";
+import type { Transaction, TransactionDetail } from "./door-types";
+import { TransferChip } from "./search-filter";
 import { SplitEditor } from "./split-editor";
 import { TransactionFiles } from "./transaction-files";
+import { TransferBulk, TransferSection, TransferSignal } from "./transfer-actions";
+import { TransferReview } from "./transfer-review";
 
 export const EMPTY_KEYS = {
   sentenceKey: "ledger.empty.transactions.sentence",
@@ -98,6 +102,49 @@ export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
     place: "sheet_section",
     after: "notes",
     component: TransactionFiles,
+  },
+  {
+    id: "transfer",
+    block: "B14",
+    place: "row_signal",
+    after: "synthetic_glyph",
+    component: TransferSignal,
+  },
+  {
+    id: "transfer_filter",
+    block: "B14",
+    place: "filter_chip",
+    after: "synthetic",
+    component: TransferChip,
+  },
+  {
+    id: "transfer_link",
+    block: "B14",
+    place: "sheet_section",
+    after: "amount",
+    component: TransferSection,
+  },
+  {
+    id: "similar",
+    block: "B14",
+    place: "sheet_section",
+    after: "amount",
+    component: SimilarAction,
+  },
+  {
+    id: "transfer_actions",
+    block: "B14",
+    place: "bulk_action",
+    after: "tags",
+    component: TransferBulk,
+  },
+  {
+    id: "review",
+    block: "B14",
+    place: "view",
+    after: "list",
+    component: TransferReview,
+    titleKey: "ledger.transfer.review",
   },
   /* lane: B */
   /* lane: C */

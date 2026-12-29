@@ -32,9 +32,20 @@ test("the URL keys reach the Door as its own filters, several values as a list",
     tagId: [ACCOUNT],
     importBatchId: ACCOUNT,
     synthetic: true,
+    transfer: undefined,
   });
   expect(searchTextOf(params)).toBe("waitrose");
   expect(isFiltered(query)).toBe(true);
+});
+
+test("[control:B14-FILTER] the URL distinguishes unlinked, linked and all Transactions", () => {
+  expect(queryOf("transfer=true&synthetic=false")).toMatchObject({
+    transfer: true,
+    synthetic: false,
+  });
+  expect(queryOf("transfer=false").transfer).toBe(false);
+  expect(queryOf("transfer=1").transfer).toBeUndefined();
+  expect(isFiltered(queryOf("transfer=false"))).toBe(true);
 });
 
 test("a value the Door cannot take leaves the query", () => {
@@ -66,6 +77,7 @@ test("duplicate URL filter values are deduplicated in first-seen order", () => {
     tagId: [second, ACCOUNT],
     importBatchId: undefined,
     synthetic: undefined,
+    transfer: undefined,
   });
 });
 

@@ -602,6 +602,7 @@ export function createTestDom() {
     ["document", doc],
     ["HTMLElement", DomNode],
     ["HTMLInputElement", DomNode],
+    ["HTMLButtonElement", DomNode],
     ["HTMLLabelElement", DomNode],
     ["HTMLIFrameElement", FakeIFrameElement],
     ["HTMLFieldSetElement", FakeFieldSetElement],

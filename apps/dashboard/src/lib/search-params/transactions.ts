@@ -92,6 +92,7 @@ const FILTER_PARAMS = {
   tag: parseAsArrayOf(ID),
   importBatch: ID,
   synthetic: STRICT_BOOLEAN,
+  transfer: STRICT_BOOLEAN,
 };
 
 export const TRANSACTIONS_PARAMS = {
@@ -125,6 +126,7 @@ export function transactionsQuery(params: TransactionsParams) {
     tagId: listed(params.tag),
     importBatchId: params.importBatch ?? undefined,
     synthetic: params.synthetic ?? undefined,
+    transfer: params.transfer ?? undefined,
   } satisfies ListInput;
 }
 
@@ -145,4 +147,5 @@ export const NO_FILTERS = {
   tag: null,
   importBatch: null,
   synthetic: null,
+  transfer: null,
 } as const satisfies Partial<Record<keyof TransactionsParams, null>>;

@@ -235,6 +235,15 @@ for (const door of DOORS)
           }),
         ).code,
       ).toBe("FORBIDDEN");
+      expect(
+        (
+          await doors.call(door, {
+            procedure: "rules.applyRule",
+            input: apply,
+            bearer: foreignKey,
+          })
+        ).ok,
+      ).toBe(false);
       const fare = await createFare(foreign.spaceId);
       for (const draftId of [crypto.randomUUID(), ruleId]) {
         const otherDraft = { ...definition, draftId, actions: { displayName: "Other fares" } };
@@ -247,11 +256,12 @@ for (const door of DOORS)
             draft: otherDraft,
             transactionIds: [fare.id],
             previewRevision: otherPreview.previewRevision,
-            mutationId: crypto.randomUUID(),
+            mutationId: draftId === ruleId ? apply.mutationId : crypto.randomUUID(),
           },
           bearer: foreignKey,
         });
         expect(answer).toMatchObject({ ok: true, data: { ruleId: draftId } });
+        expect(RULE_REQUEST.parse(dataOf(answer)).runId).not.toBe(created.runId);
       }
     }
   });

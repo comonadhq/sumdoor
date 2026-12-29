@@ -226,6 +226,42 @@ export const CLI_COMMANDS = [
   },
 
   {
+    operationId: "transactions.markTransfer",
+    command: "tx mark-transfer",
+    method: "POST",
+    path: "/transactions/{id}/mark-transfer",
+    scope: "transactions.write",
+  },
+  {
+    operationId: "transfers.suggestions",
+    command: "transfers suggestions",
+    method: "GET",
+    path: "/transfers/suggestions",
+    scope: "transfers.read",
+  },
+  {
+    operationId: "transfers.linkPair",
+    command: "transfers link-pair",
+    method: "POST",
+    path: "/transfers/link-pair",
+    scope: "transfers.write",
+  },
+  {
+    operationId: "transfers.unlink",
+    command: "transfers unlink",
+    method: "POST",
+    path: "/transfers/{id}/unlink",
+    scope: "transfers.write",
+    allowEmptyBody: true,
+  },
+  {
+    operationId: "transfers.reject",
+    command: "transfers reject",
+    method: "POST",
+    path: "/transfers/reject",
+    scope: "transfers.write",
+  },
+  {
     operationId: "rules.list",
     command: "rules list",
     method: "GET",

@@ -24,6 +24,7 @@ import {
   ruleProjectionInputs,
   ruleReferencesExist,
   type RuleWriter,
+  similarTransactions,
 } from "../ledger/read-contracts";
 import { approvedMerchantsByIds } from "../platform/read-contracts";
 import { appliedEvent, ruleEnvelope } from "./jobs/apply";
@@ -125,8 +126,6 @@ export async function updateRule(db: Db, spaceId: string, input: z.output<typeof
 }
 
 async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREVIEW>) {
-  if (input.similarToTransactionId)
-    throw doorError({ code: "BAD_REQUEST", reason: "similarity_unavailable" });
   const ordered = (await orderedRules(db, spaceId)).map(definition);
   const { draft, transactionIds } = input;
   let requested = ordered.find((rule) => rule.id === input.ruleId);
@@ -184,7 +183,14 @@ async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREV
 }
 export async function previewRule(db: Db, spaceId: string, input: z.output<typeof RULE_PREVIEW>) {
   const { requested, result } = await preview(db, spaceId, input);
-  return input.draft ? { ...result, draftId: requested.id } : { ...result, ruleId: requested.id };
+  if (!input.draft) return { ...result, ruleId: requested.id };
+  const draft = { ...result, draftId: requested.id };
+  if (!input.similarToTransactionId) return draft;
+  const similar = await similarTransactions(db, spaceId, {
+    transactionId: input.similarToTransactionId,
+  });
+  if (!similar) throw forbidden();
+  return { ...draft, similarTransactions: similar };
 }
 export async function applyRule(db: Db, spaceId: string, input: z.output<typeof RULE_APPLY>) {
   await lockRuleOrder(db, spaceId);
