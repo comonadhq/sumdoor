@@ -1,5 +1,6 @@
 {
   "windowDays": 3,
+  "maxTipPercent": 25,
   "minDescriptorSimilarity": 0.6,
   "tier4": {
     "minPrecision": 0.95,

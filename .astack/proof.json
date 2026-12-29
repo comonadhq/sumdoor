@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B15/S5 Home report widgets preserve saved layout and coverage",
-  "base": "e1a935e643c6a655dfda57e1d00bb4265c4e388d",
+  "base": "f99a2978ddb312201e2be1ed7fb79b511d696e86",
   "scope": [
     {
       "path": ".astack/proof.json",
