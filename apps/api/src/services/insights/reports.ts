@@ -157,7 +157,7 @@ export async function readSankey(
       period: data.period,
       basis: data.basis,
       baseCurrency: data.baseCurrency,
-      currencySwitch,
+      ...(currencySwitch ? { currencySwitch } : {}),
     };
   return {
     state: "partial",

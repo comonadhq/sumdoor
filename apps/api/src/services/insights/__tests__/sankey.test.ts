@@ -269,7 +269,8 @@ test.each(["missing", "previous currency"] as const)(
 test("I3b_sankey_balances [control:B15-SPREAD-ONLY] a missing spread alone has no contributing rows", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
     await fxTransfer(space, period.to, "missing");
-    expect(await readSankey(stores.jobs, space.spaceId, period)).toMatchObject({
+    const read = await readSankey(stores.jobs, space.spaceId, period);
+    expect(read).toMatchObject({
       state: "not_available",
       reason: "missing_rate",
       coverage: {
@@ -279,6 +280,7 @@ test("I3b_sankey_balances [control:B15-SPREAD-ONLY] a missing spread alone has n
         omittedRows: 0,
       },
     });
+    expect("currencySwitch" in read).toBe(false);
   });
 });
 
