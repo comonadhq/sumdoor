@@ -85,15 +85,20 @@ export async function updateRule(db: Db, spaceId: string, input: z.output<typeof
   if (!row || row.deletedAt !== null) throw forbidden();
   const previous = ruleDefinition(row);
   const defined = Object.entries(input).filter(([, value]) => value !== undefined);
-  const [rule] = await resolveRuleMerchants(db, spaceId, [
+  const [current, rule] = await resolveRuleMerchants(db, spaceId, [
+    previous,
     RULE.parse({ ...previous, ...Object.fromEntries(defined) }),
   ]);
-  if (!rule) throw forbidden();
+  if (!current || !rule) throw forbidden();
   const { id, ...patch } = rule;
   const fields = Object.keys(patch).filter(
     (key) => !isDeepStrictEqual(Reflect.get(previous, key), Reflect.get(patch, key)),
   );
-  if (rule.active || fields.includes("conditions") || fields.includes("actions"))
+  if (
+    rule.active ||
+    !isDeepStrictEqual(current.conditions, rule.conditions) ||
+    !isDeepStrictEqual(current.actions, rule.actions)
+  )
     await validate(db, spaceId, rule);
   if (!fields.length) throw conflict("unchanged");
   await db

@@ -39,6 +39,11 @@
       "modelRefs": ["Locks", "Replay"]
     },
     {
+      "path": "apps/api/src/services/enrichment/events.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
       "path": "apps/api/src/services/enrichment/jobs/apply-merge.ts",
       "obligation": "MERGE-REPLAY",
       "modelRefs": ["Locks", "Replay"]
@@ -50,6 +55,11 @@
     },
     {
       "path": "apps/api/src/services/enrichment/read-contracts.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/rule-references.ts",
       "obligation": "MERGE-PRIVATE",
       "modelRefs": ["Privacy", "Isolation"]
     },
@@ -127,6 +137,11 @@
       "path": "apps/jobs/src/trigger-context.test.ts",
       "obligation": "MERGE-REPLAY",
       "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "MERGE-STATE",
+      "modelRefs": ["Storage", "Retirement"]
     },
     {
       "path": "docs/product/blocks/B18.md",
@@ -272,7 +287,7 @@
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "e442b1e9b70d4da13741853b3e6b02bf27047a74",
+          "integratedAt": "e1a935e643c6a655dfda57e1d00bb4265c4e388d",
           "proofRecord": "formal/b18-s9-merchant-merge/contract.md"
         }
       },
@@ -285,7 +300,7 @@
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "e442b1e9b70d4da13741853b3e6b02bf27047a74",
+          "integratedAt": "e1a935e643c6a655dfda57e1d00bb4265c4e388d",
           "proofRecord": "formal/b18-s9-merchant-merge/contract.md"
         }
       }

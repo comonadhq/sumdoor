@@ -292,24 +292,35 @@ const display = { displayName: "Orchard" };
 type RuleCall = (procedure: string, input: Record<string, unknown>) => Promise<Answer>;
 
 async function ruleFixture(
-  run: (input: ReturnType<typeof pair>, spaceId: string, call: RuleCall) => Promise<void>,
+  run: (
+    input: ReturnType<typeof pair>,
+    spaceId: string,
+    call: RuleCall,
+    otherId: string,
+  ) => Promise<void>,
 ) {
   const input = pair();
+  const otherId = crypto.randomUUID();
+  const ids = [...Object.values(input), otherId];
   const doors = await openFourDoors(api);
   const owner = await doors.mintPerson("merge-rule", { homeCountry: "DE", baseCurrency: "EUR" });
   try {
-    await admin.insert(merchants).values(Object.values(input).map(approvedMerchant));
-    await run(input, owner.spaceId, (procedure, input) =>
-      doors.confirmed("rest", {
-        bearer: owner.jwt,
-        procedure,
-        input,
-        requestId: crypto.randomUUID(),
-      }),
+    await admin.insert(merchants).values(ids.map(approvedMerchant));
+    await run(
+      input,
+      owner.spaceId,
+      (procedure, input) =>
+        doors.confirmed("rest", {
+          bearer: owner.jwt,
+          procedure,
+          input,
+          requestId: crypto.randomUUID(),
+        }),
+      otherId,
     );
   } finally {
     await owner.user.drop();
-    await admin.delete(merchants).where(inArray(merchants.id, Object.values(input)));
+    await admin.delete(merchants).where(inArray(merchants.id, ids));
     await doors.close();
   }
 }
@@ -356,6 +367,48 @@ for (const mode of ["condition", "action", "retired"] as const)
           rules: [{ id, active: true, ...definition(input.winnerId) }],
         });
         expect(dataOf(await call("rules.preview", { ruleId: id }))).toMatchObject({ ruleId: id });
+      });
+    },
+    15000,
+  );
+
+for (const mode of ["condition and action", "one condition with two IDs"] as const)
+  test(
+    "Deactivate a Rule with mixed Merchant references in " + mode,
+    async () => {
+      await ruleFixture(async (input, spaceId, call, retiredId) => {
+        const mixed = (id: string) =>
+          mode === "condition and action"
+            ? { conditions: merchant(id), actions: { merchantId: retiredId } }
+            : { conditions: merchant(id, retiredId), actions: display };
+        const create = async (fields: Record<string, unknown>) =>
+          RULE.parse(dataOf(await call("rules.create", { ...fruit, ...fields }))).id;
+        const id = await create(mixed(input.loserId));
+        const inactive = await create({ ...mixed(input.loserId), active: false });
+        const clean = await create({ conditions: merchant(input.loserId), actions: display });
+        await retireAndQueue(input);
+        await admin.update(merchants).set({ status: "retired" }).where(eq(merchants.id, retiredId));
+
+        const refused = { status: 403, refusal: { code: "FORBIDDEN" } };
+        expect(
+          await call("rules.update", { id: clean, active: false, ...mixed(input.loserId) }),
+        ).toMatchObject(refused);
+        const expected = { active: false, ...mixed(input.winnerId) };
+        expect(await call("rules.update", { id, active: false })).toMatchObject({
+          ok: true,
+          data: { id, ...expected },
+        });
+        const [stored] = await admin
+          .select()
+          .from(rules)
+          .where(and(eq(rules.spaceId, spaceId), eq(rules.id, id)));
+        expect(stored).toMatchObject(expected);
+        expect(await call("rules.update", { id, active: true })).toMatchObject(refused);
+        const rename = { id: inactive, name: "Retired fruit" };
+        expect(dataOf(await call("rules.update", rename))).toMatchObject({
+          ...rename,
+          ...expected,
+        });
       });
     },
     15000,
