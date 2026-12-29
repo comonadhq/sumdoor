@@ -175,6 +175,11 @@
       "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
+      "path": "docs/product/pending/alex-b19-s7-doors-retention.md",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+    },
+    {
       "path": "formal/b19-s7-retention/Retention.cfg",
       "obligation": "INBOX-REMOVE",
       "modelRefs": [
