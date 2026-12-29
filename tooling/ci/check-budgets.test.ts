@@ -92,6 +92,38 @@ describe("CI duration budgets", () => {
     expect(normalizeJobKey("static")).toBe("static");
   });
 
+  test.each([
+    [90, 260, "pass"],
+    [91, 260, "fail"],
+    [90, 261, "fail"],
+  ] as const)(
+    "[control:DS408-BUDGET] checks DB shard 8 at %i seconds and a full run at %i seconds",
+    (step, wall, expected) => {
+      const planSeconds = 30;
+      const verdict = evaluateRunBudgets({
+        config: loadRepoBudgets(),
+        mode: "full",
+        jobs: [
+          {
+            name: "plan",
+            status: "completed",
+            conclusion: "success",
+            durationSeconds: planSeconds,
+            steps: [],
+          },
+          {
+            name: "db-test (8)",
+            status: "completed",
+            conclusion: "success",
+            durationSeconds: wall - planSeconds,
+            steps: [{ name: "db test shard", conclusion: "success", durationSeconds: step }],
+          },
+        ],
+      });
+      expect(verdict.kind).toBe(expected);
+    },
+  );
+
   test("[control:CI-BUDGET-EVAL] admits measured compliant runs and fails on exceeded job, step, wall, or empty runs", () => {
     const config = loadRepoBudgets();
 

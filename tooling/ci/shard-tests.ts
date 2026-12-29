@@ -50,7 +50,8 @@ export interface ShardReport {
 export const ROOT = resolve(import.meta.dir, "../..");
 // Source: DS-407.
 export const DEFAULT_UNIT_SHARDS = 4;
-export const DEFAULT_DB_SHARDS = 6;
+// Source: DS-408.
+export const DEFAULT_DB_SHARDS = 8;
 export const DEFAULT_TIMINGS_PATH = "tooling/ci/test-timings.json";
 export const EXCLUDED_TEST_FILES = new Set(["tooling/ledger.test.ts"]);
 export const SIZE_FALLBACK_MS_PER_BYTE = 0.05;

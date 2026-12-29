@@ -1,187 +1,113 @@
 {
   "version": 1,
-  "change": "B15/S3 Both Sankey renderers honour one accessible contract",
-  "base": "a2b3310907659278b9edc1fbf39af0e97db23148",
+  "change": "S0 Scale db-test shards to eight and refresh test timings",
+  "base": "141634041520c3c0a55bde38304f2fcef97b6952",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "obligation": "DS408-PARTITION",
+      "modelRefs": [
+        "CountParity",
+        "InRange",
+        "NoOmissions",
+        "NoDuplicates",
+        "BudgetBoundary",
+        "Completion"
+      ]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "apps/dashboard/e2e/design-gallery.spec.ts",
-      "obligation": "FLOW-FOCUS",
-      "modelRefs": ["Roving"]
-    },
-    {
-      "path": "apps/dashboard/e2e/sankey-gallery.spec.ts",
-      "obligation": "FLOW-FOCUS",
-      "modelRefs": ["Roving"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/design-system__dark__1440.png",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/design-system__dark__390.png",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/design-system__light__1440.png",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/design-system__light__390.png",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "apps/dashboard/src/components/design-system/sankey-gallery.tsx",
-      "obligation": "FLOW-FOCUS",
-      "modelRefs": ["Roving"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": ".github/workflows/check.yml",
+      "obligation": "DS408-COUNTS",
+      "modelRefs": ["CountParity"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "obligation": "DS408-PARTITION",
+      "modelRefs": [
+        "CountParity",
+        "InRange",
+        "NoOmissions",
+        "NoDuplicates",
+        "BudgetBoundary",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "docs/product/pending/alex-s0-db-shards-8.md",
+      "obligation": "DS408-PLAN",
+      "modelRefs": ["CountParity"]
     },
     {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "formal/s0-ci-shard-scaling/*",
+      "obligation": "DS408-PARTITION",
+      "modelRefs": [
+        "CountParity",
+        "InRange",
+        "NoOmissions",
+        "NoDuplicates",
+        "BudgetBoundary",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b15-s3-sankey-renderers.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "tooling/ci/check-budgets.test.ts",
+      "obligation": "DS408-BUDGET",
+      "modelRefs": ["BudgetBoundary"]
     },
     {
-      "path": "formal/b15-s3-sankey/Chart.cfg",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "tooling/ci/check-workflow.test.ts",
+      "obligation": "DS408-COUNTS",
+      "modelRefs": ["CountParity"]
     },
     {
-      "path": "formal/b15-s3-sankey/Chart.tla",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "DS408-PLAN",
+      "modelRefs": ["CountParity", "InRange"]
     },
     {
-      "path": "formal/b15-s3-sankey/contract.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "tooling/ci/shard-tests.test.ts",
+      "obligation": "DS408-PARTITION",
+      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
     },
     {
-      "path": "formal/b15-s3-sankey/spec-drift.json",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "tooling/ci/shard-tests.ts",
+      "obligation": "DS408-PARTITION",
+      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/reports.json",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "packages/ui/package.json",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "packages/ui/src/charts/chart-shell.tsx",
-      "obligation": "FLOW-PRIVACY",
-      "modelRefs": ["Privacy", "Parity"]
-    },
-    {
-      "path": "packages/ui/src/charts/charts.test.tsx",
-      "obligation": "FLOW-PRIVACY",
-      "modelRefs": ["Privacy", "Parity"]
-    },
-    {
-      "path": "packages/ui/src/charts/data-table-twin.tsx",
-      "obligation": "FLOW-PRIVACY",
-      "modelRefs": ["Privacy", "Parity"]
-    },
-    {
-      "path": "packages/ui/src/sankey.test.tsx",
-      "obligation": "FLOW-PRIVACY",
-      "modelRefs": ["Privacy", "Parity"]
-    },
-    {
-      "path": "packages/ui/src/sankey/index.tsx",
-      "obligation": "FLOW-FOCUS",
-      "modelRefs": ["Roving"]
-    },
-    {
-      "path": "packages/ui/src/sankey/layouts.tsx",
-      "obligation": "FLOW-MOTION",
-      "modelRefs": ["Motion"]
-    },
-    {
-      "path": "packages/ui/src/sankey/view.ts",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
-    },
-    {
-      "path": "packages/ui/src/styles/classes.test.ts",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "tooling/ci/test-timings.json",
+      "obligation": "DS408-PARTITION",
+      "modelRefs": ["InRange", "NoOmissions", "NoDuplicates"]
     }
   ],
   "domain": {
-    "context": "Insights and reports",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ui/src/sankey/view.ts",
-      "symbol": "flowSeries"
+      "path": "tooling/ci/shard-tests.ts",
+      "symbol": "assignShards"
     },
-    "terms": ["Sankey", "Allocation band", "Minor units"],
+    "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "CountParity",
+        "modelRef": "CountParity"
       },
       {
-        "name": "Privacy",
-        "modelRef": "Privacy"
+        "name": "InRange",
+        "modelRef": "InRange"
       },
       {
-        "name": "Parity",
-        "modelRef": "Parity"
+        "name": "NoOmissions",
+        "modelRef": "NoOmissions"
       },
       {
-        "name": "Roving",
-        "modelRef": "Roving"
+        "name": "NoDuplicates",
+        "modelRef": "NoDuplicates"
       },
       {
-        "name": "Motion",
-        "modelRef": "Motion"
+        "name": "BudgetBoundary",
+        "modelRef": "BudgetBoundary"
       }
     ],
     "adrs": [
@@ -191,8 +117,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b15-s3-sankey/spec-drift.json",
-      "criteria": ["FLOW-DATA", "FLOW-PRIVACY", "FLOW-FOCUS", "FLOW-MOTION"]
+      "matrix": "formal/s0-ci-shard-scaling/spec-drift.json",
+      "criteria": ["DS408-PLAN", "DS408-COUNTS", "DS408-PARTITION", "DS408-BUDGET"]
     }
   },
   "category": {
@@ -201,145 +127,161 @@
     },
     "objects": [
       {
-        "name": "SankeyInput",
+        "name": "WorkflowYaml",
         "link": {
-          "path": "packages/ui/src/sankey/view.ts",
-          "symbol": "flowSeries"
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "WorkflowYaml"
         }
       },
       {
-        "name": "ChartRows",
+        "name": "CheckWorkflowVerdict",
         "link": {
-          "path": "packages/ui/src/sankey/view.ts",
-          "symbol": "flowSeries"
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "CheckWorkflowVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "flowSeries",
+        "name": "verifyCheckWorkflow",
+        "from": "WorkflowYaml",
+        "to": "CheckWorkflowVerdict",
         "link": {
-          "path": "packages/ui/src/sankey/view.ts",
-          "symbol": "flowSeries"
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "verifyCheckWorkflow"
         },
-        "effects": [],
-        "from": "SankeyInput",
-        "to": "ChartRows"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same graph, words, point descriptions and mask produce identical ordered rows.",
+    "equality": "Structural equality covers the result and the ordered job names or violations.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The workflow check defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The workflow check defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The workflow check defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The workflow check defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The workflow check defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The workflow check defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The workflow check defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The workflow check defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ui/src/sankey.test.tsx"
+    "typedWitness": "tooling/ci/check-workflow.test.ts"
   },
   "abstraction": {
-    "hides": "One projection sets the labels, amounts and drill targets for both layouts and the table.",
+    "hides": "The planner supplies the pool counts. The workflow check reads both flags. The allocator ranks files by weight and appends each to a shard in its pool.",
     "callersKnow": [
-      "Pass the netted graph and translated words.",
-      "Supply drill targets and respond to the selected point."
+      "A full plan has four unit shards and eight DB shards. Both workflow flags must match.",
+      "Each runnable file belongs to exactly one shard in its pool.",
+      "The DB step budget is 90 seconds. The full run wall budget is 260 seconds."
     ],
-    "deletionTest": "Each layout would have to mask the same fields, keep one Tab stop and select the same target.",
+    "deletionTest": "Without the count check, the static job can verify a different partition from the one the plan runs.",
     "alternatives": [
       {
-        "name": "Independent tables",
-        "rejectedBecause": "The table and the graph could disclose different amounts."
+        "name": "Increase the step budgets",
+        "rejectedBecause": "A slower run would pass without reducing the duration of a shard."
+      },
+      {
+        "name": "Edit only the workflow flags",
+        "rejectedBecause": "The matrices still read the old counts from the plan."
+      },
+      {
+        "name": "Run every affected pool at full size",
+        "rejectedBecause": "A small change would start jobs with no assigned files."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ui/src/sankey/index.tsx",
-          "symbol": "Chart"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "buildTestPlan"
         },
-        "modelAction": "Hydrate"
+        "modelAction": "CheckCounts"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/sankey/index.tsx",
-          "symbol": "useMask"
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "verifyCheckWorkflow"
         },
-        "modelAction": "Toggle"
+        "modelAction": "CheckCounts"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/sankey/view.ts",
-          "symbol": "nextStop"
+          "path": "tooling/ci/shard-tests.ts",
+          "symbol": "assignShards"
         },
-        "modelAction": "Navigate"
+        "modelAction": "Assign"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/sankey/layouts.tsx",
-          "symbol": "PrimaryLayout"
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "evaluateRunBudgets"
         },
-        "modelAction": "Period"
+        "modelAction": "CheckBudget"
       }
     ],
-    "omitted": ["Browser checks compare both layouts, labels, table rows and colours."]
+    "omitted": [
+      "File IDs represent rank within a pool. The inventory test uses the actual timings and paths.",
+      "The budget check uses the longest DB step and the effective wall time. Other checks pass in the model."
+    ]
   },
   "model": {
-    "module": "formal/b15-s3-sankey/Chart.tla",
-    "config": "formal/b15-s3-sankey/Chart.cfg",
+    "module": "formal/s0-ci-shard-scaling/ShardScaling.tla",
+    "config": "formal/s0-ci-shard-scaling/ShardScaling.cfg",
     "dependencies": [],
-    "bounds": ["Two renderers, two nodes, one link, two mask states and two motion preferences."],
-    "fairness": [],
-    "invariants": ["TypeOK", "Privacy", "Parity", "Roving", "Motion"],
-    "properties": []
+    "bounds": [
+      "Workflow flags range from one to five unit shards and one to nine DB shards.",
+      "Six unit files and ten DB files fill their shards and allow two more assignments per pool.",
+      "The longest DB step takes 89 to 91 seconds. The full run takes 259 to 261 seconds."
+    ],
+    "fairness": ["Weak fairness of Next requires both checks and the assignment loop to finish."],
+    "invariants": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "BudgetBoundary"],
+    "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b15-s3-sankey/Chart.tla",
-    "action": "Toggle",
-    "original": "  /\\ twin' = hidden",
-    "replacement": "  /\\ twin' = TRUE",
-    "defect": "The table exposes an amount after the mask shortcut hides it.",
+    "file": "formal/s0-ci-shard-scaling/ShardScaling.tla",
+    "action": "Assign",
+    "original": "Append(@, done[p] + 1)",
+    "replacement": "<<done[p] + 1>>",
+    "defect": "Replacing the sequence on a used shard drops the file it already holds.",
     "expect": {
       "kind": "invariant",
-      "name": "Privacy"
+      "name": "NoOmissions"
     }
   },
   "limits": [
-    "The model represents visible amounts with a Boolean. The tests check exact values and translated names.",
-    "The model covers motion choices. Browser tests check path identity and the overlap of layers."
+    "The model covers full plans. Tests cover affected plans and the running average.",
+    "After each shard has one file, the model permits any target in that pool. Hosted CI measures duration."
   ]
 }
