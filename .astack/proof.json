@@ -74,6 +74,11 @@
       "modelRefs": ["TypeOK", "Parity"]
     },
     {
+      "path": "docs/product/pending/alex-b15-s3-sankey-renderers.md",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
+    },
+    {
       "path": "formal/b15-s3-sankey/Chart.cfg",
       "obligation": "FLOW-DATA",
       "modelRefs": ["TypeOK", "Parity"]
