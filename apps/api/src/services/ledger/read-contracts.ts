@@ -219,7 +219,7 @@ export function correctionSource(db: Db, spaceId: string, id: string) {
 }
 
 export async function mergeTransactions(db: Db, loserId: string) {
-  const visible = isNull(transactions.removedAt);
+  const visible = visibleTransactionsWhere();
   const locked = sql`${transactions.lockedFields} && array[${sql.join(
     MERCHANT_COLUMNS.map((name) => sql`${name}`),
     sql`,`,
@@ -233,13 +233,7 @@ export async function mergeTransactions(db: Db, loserId: string) {
       >`coalesce(array_agg(${transactions.id} order by ${transactions.id}) filter (where ${visible} and ${locked}), '{}')`,
     })
     .from(transactions)
-    .where(
-      and(
-        eq(transactions.merchantId, loserId),
-        isNull(transactions.mergedIntoId),
-        isNull(transactions.supersededById),
-      ),
-    )
+    .where(and(eq(transactions.merchantId, loserId), isNull(transactions.supersededById)))
     .groupBy(transactions.spaceId);
 }
 

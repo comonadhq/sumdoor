@@ -535,5 +535,5 @@ async function restorePair(
   });
   await refreshPurchaseCredits(db, spaceId, ids, locked);
   await triggerSnapshot(db, spaceId, hooks);
-  return { ok: true, events: [canonicalMove(loserId, canonicalId)] } as const;
+  return { ok: true, events: [canonicalMove(loserId, canonicalId, "undo")] } as const;
 }

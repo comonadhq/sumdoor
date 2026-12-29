@@ -177,6 +177,17 @@ registerActivityEvents(LANE_C_ACTIVITY_TYPES, ENRICHMENT_LANE_C_EVENT_REGISTRATI
 const categoryEdit = z.object({ categoryId: z.guid(), fields: z.array(z.string()) });
 
 registerActivityConsumer({
+  event: "transaction.canonical_moved",
+  id: "merchants.apply_merge",
+  kind: "inline",
+  async run({ envelope, event }, runtime) {
+    if (event.payload.direction !== "undo") return;
+    const transactionId = z.guid().parse(event.payload.canonicalId);
+    await transactionsRestored(envelope, { transactionId }, runtime);
+  },
+});
+
+registerActivityConsumer({
   event: "import.restored",
   id: "merchants.apply_merge",
   kind: "inline",

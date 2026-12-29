@@ -595,11 +595,15 @@ export async function moveCanonical(
   return canonicalMove(to, from);
 }
 
-export function canonicalMove(canonicalId: string, loserId: string) {
+export function canonicalMove(
+  canonicalId: string,
+  loserId: string,
+  direction: "forward" | "undo" = "forward",
+) {
   return {
     event: "transaction.canonical_moved",
     keyParts: [canonicalId, loserId],
-    payload: { canonicalId, loserId },
+    payload: { canonicalId, loserId, direction },
     undo: null,
   } as const;
 }
