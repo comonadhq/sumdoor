@@ -575,6 +575,7 @@ export async function moveCanonical(
         from,
         to,
         existing.map((row) => row.id),
+        "forward",
       )
     : await db
         .update(attachments)

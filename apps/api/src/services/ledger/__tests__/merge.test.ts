@@ -4,6 +4,7 @@ import { listSplitsByTransaction } from "@sumdoor/db/queries/splits";
 import { getTransactionById } from "@sumdoor/db/queries/transactions";
 import { transferPairs } from "@sumdoor/db/queries/transfers";
 import {
+  attachments,
   duplicateCandidates as candidates,
   rejectedTransfers,
   tags,
@@ -22,6 +23,7 @@ import { undoActivity } from "../../notifications/undo";
 import { confirmMerge, detectDuplicates, dismissDuplicate, previewMerge } from "../duplicates";
 import { reportRows } from "../read-contracts";
 import { linkPair } from "../transfers";
+import { moveLedgerAttachments } from "../write-contracts";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
 import { mintAccount } from "./snapshot-fixture";
@@ -681,5 +683,99 @@ test("a hidden Split protects its Category until Undo without entering reports",
       refusal: { code: "CONFLICT", reason: "category_in_use" },
     });
     expect(await read()).toEqual(before);
+  });
+});
+
+async function attachmentPair(space: MintedAccount) {
+  const { spaceId } = space;
+  const to = await insertInBase(db, space, { id: "a" + crypto.randomUUID().slice(1) });
+  const from = await insertInBase(db, space, {
+    id: "b" + crypto.randomUUID().slice(1),
+    mergedIntoId: to,
+  });
+  const id = crypto.randomUUID();
+  await db
+    .insert(attachments)
+    .values({ id, spaceId, transactionId: from, kind: "receipt", path: "original.pdf" });
+  return { id, from, to };
+}
+
+test("Attachment moves accept uppercase IDs in both directions and deny a foreign Space", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { from, to, id } = await attachmentPair(space);
+    await stores.withCommittedSpace("EUR", "EUR", (other) =>
+      owner(other, async (write) => {
+        await expect(
+          moveLedgerAttachments(write, spaceId, from, to, [id], "forward"),
+        ).rejects.toThrow("Invalid canonical pair");
+      }),
+    );
+    await owner(space, async (write) => {
+      const ids = [id.toUpperCase()];
+      expect(
+        await moveLedgerAttachments(
+          write,
+          spaceId,
+          from.toUpperCase(),
+          to.toUpperCase(),
+          ids,
+          "forward",
+        ),
+      ).toEqual([{ id }]);
+      await expect(moveLedgerAttachments(write, spaceId, to, from, ids, "forward")).rejects.toThrow(
+        "Invalid canonical pair",
+      );
+      expect(
+        await moveLedgerAttachments(
+          write,
+          spaceId,
+          to.toUpperCase(),
+          from.toUpperCase(),
+          ids,
+          "undo",
+        ),
+      ).toEqual([{ id }]);
+      expect(await write.execute(sql`select current_user as role`)).toMatchObject([
+        { role: "authenticated" },
+      ]);
+    });
+  });
+});
+
+test.each([
+  "removed source",
+  "removed target",
+  "merged target",
+  "superseded target",
+  "wrong direction",
+])("Attachment moves refuse a %s", async (mode) => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { from, to, id } = await attachmentPair(space);
+    if (mode.startsWith("removed"))
+      await db
+        .update(tx)
+        .set({ removedAt: "2026-10-31T00:00:00Z" })
+        .where(eq(tx.id, mode === "removed source" ? from : to));
+    if (mode === "merged target" || mode === "superseded target") {
+      const next = await insertInBase(db, space);
+      await db
+        .update(tx)
+        .set(mode === "merged target" ? { mergedIntoId: next } : { supersededById: next })
+        .where(eq(tx.id, to));
+    }
+    await owner(space, async (write) => {
+      const direction = mode === "wrong direction" ? "undo" : "forward";
+      await expect(
+        moveLedgerAttachments(write, spaceId, from, to, [id], direction),
+      ).rejects.toThrow("Invalid canonical pair");
+      expect(await write.execute(sql`select current_user as role`)).toMatchObject([
+        { role: "authenticated" },
+      ]);
+    });
+    expect(await db.select().from(attachments).where(eq(attachments.id, id))).toMatchObject([
+      { transactionId: from },
+    ]);
   });
 });

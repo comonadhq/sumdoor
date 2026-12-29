@@ -476,7 +476,7 @@ async function restorePair(
   { before, state, locked, splits }: Prepared,
 ) {
   const ids = [canonicalId, loserId];
-  await moveLedgerAttachments(db, spaceId, canonicalId, loserId, before.attachments);
+  await moveLedgerAttachments(db, spaceId, canonicalId, loserId, before.attachments, "undo");
   for (const { id, transferId, ...values } of before.rows)
     await db
       .update(t)

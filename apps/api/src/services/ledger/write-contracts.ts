@@ -90,13 +90,17 @@ export async function withLedgerWrite<T>(db: Db, spaceId: string, work: (write: 
 export async function moveLedgerAttachments(
   db: Db,
   spaceId: string,
-  from: string,
-  to: string,
+  fromId: string,
+  toId: string,
   ids: readonly string[],
+  direction: "forward" | "undo",
 ) {
+  const from = fromId.toLowerCase();
+  const to = toId.toLowerCase();
   const pair = await db
     .select({
       id: transactions.id,
+      removedAt: transactions.removedAt,
       mergedIntoId: transactions.mergedIntoId,
       supersededById: transactions.supersededById,
     })
@@ -104,12 +108,18 @@ export async function moveLedgerAttachments(
     .where(and(eq(transactions.spaceId, spaceId), inArray(transactions.id, [from, to])))
     .orderBy(transactions.id)
     .for("update");
+  const [hiddenId, canonicalId] = direction === "forward" ? [from, to] : [to, from];
+  const canonical = pair.find((row) => row.id === canonicalId);
+  const hidden = pair.find((row) => row.id === hiddenId);
+  const merged = hidden?.mergedIntoId === canonicalId && hidden.supersededById === null;
+  const superseded = hidden?.supersededById === canonicalId && hidden.mergedIntoId === null;
   if (
     pair.length !== 2 ||
-    !pair.some((row) => {
-      const target = row.id === from ? to : from;
-      return row.mergedIntoId === target || row.supersededById === target;
-    })
+    canonical?.removedAt !== null ||
+    hidden?.removedAt !== null ||
+    canonical.mergedIntoId !== null ||
+    canonical.supersededById !== null ||
+    !(merged || (direction === "forward" && superseded))
   )
     throw new Error("Invalid canonical pair");
   return withLedgerWrite(db, spaceId, async (write) => {
