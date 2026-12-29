@@ -18,18 +18,23 @@ import type {
   CategoryMappingMatch,
   CategoryMappingProvider,
 } from "@sumdoor/db/vocabularies";
-import { normaliseDescriptor } from "@sumdoor/merchants";
+import { ALIAS_TIERS, normaliseDescriptor, resolveMerchant } from "@sumdoor/merchants";
 import { createClient } from "@supabase/supabase-js";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { homeCountry } from "../access/read-contracts";
 import {
   descriptorsByIds,
   ENRICHMENT_BATCH_SIZE,
   type SearchMatchMode,
 } from "../ledger/read-contracts";
 import { submittedTransaction } from "../notifications/read-contracts";
-import { approvedCandidates, approvedMerchantsByIds } from "../platform/read-contracts";
+import {
+  approvedCandidates,
+  approvedMerchantsByIds,
+  approvedSearch,
+} from "../platform/read-contracts";
 import { CATEGORY_COLUMNS, categoryName, shownColour } from "./category-row";
 import { resolveLogos } from "./logos";
 
@@ -165,7 +170,18 @@ export async function merchantCandidates(
   const rows = await descriptorsByIds(db, spaceId, transactionIds);
   if (!rows.length || rows.length !== new Set(transactionIds).size)
     return { merchants: [], aliases: [], trigrams: [] };
-  const aliases = await db
+  const aliases = await activeAliases(db, spaceId);
+  const names = rows.flatMap((row) =>
+    [row.rawDescription, row.counterpartyName].flatMap((text) => {
+      const name = text && normaliseDescriptor(text).normalized;
+      return name ? [{ id: row.id, name }] : [];
+    }),
+  );
+  return approvedCandidates(db, names, aliases);
+}
+
+function activeAliases(db: Db, spaceId: string) {
+  return db
     .select()
     .from(merchantAliases)
     .where(
@@ -177,13 +193,55 @@ export async function merchantCandidates(
         ),
       ),
     );
-  const names = rows.flatMap((row) =>
-    [row.rawDescription, row.counterpartyName].flatMap((text) => {
-      const name = text && normaliseDescriptor(text).normalized;
-      return name ? [{ id: row.id, name }] : [];
-    }),
+}
+
+const GUESS_TIERS: readonly string[] = [...ALIAS_TIERS.map(([source]) => source), "trigram"];
+
+export async function merchantGuess(db: Db, spaceId: string, descriptor: string) {
+  const unresolved = {
+    resolved: false,
+    merchantId: null,
+    source: "descriptor",
+    confidence: null,
+  } as const;
+  const name = normaliseDescriptor(descriptor).normalized;
+  if (!name) return unresolved;
+  const country = await homeCountry(db, spaceId);
+  if (!country) return unresolved;
+  const { merchants, aliases, trigrams } = await approvedCandidates(
+    db,
+    [{ id: "descriptor", name }],
+    await activeAliases(db, spaceId),
   );
-  return approvedCandidates(db, names, aliases);
+  const spaceAliasIds = new Set(
+    aliases.filter((alias) => alias.scope === "space").map((alias) => alias.id),
+  );
+  const matches = MERCHANT_ALIAS_PROVIDERS.map((provider) =>
+    resolveMerchant(
+      { rawDescriptor: descriptor, provider, spaceId, homeCountry: country, amountSign: "debit" },
+      { merchants, aliases, trigramCandidates: trigrams },
+    ),
+  ).filter((match) => match.resolved);
+  const corrections = matches.filter(
+    (match) => match.matchedAliasId !== null && spaceAliasIds.has(match.matchedAliasId),
+  );
+  const candidates = corrections.length ? corrections : matches;
+  const [best] = candidates.sort(
+    (a, b) =>
+      GUESS_TIERS.indexOf(a.source) - GUESS_TIERS.indexOf(b.source) ||
+      b.confidence - a.confidence ||
+      (a.matchedAliasId ?? "").localeCompare(b.matchedAliasId ?? ""),
+  );
+  if (!best || candidates.some((match) => match.merchantId !== best.merchantId)) return unresolved;
+  const merchant = merchants.find((m) => m.id === best.merchantId);
+  if (!merchant) return unresolved;
+  return {
+    resolved: true as const,
+    merchantId: merchant.id,
+    canonicalName: merchant.canonicalName,
+    source: best.source,
+    confidence: best.confidence,
+  };
 }
 
 export async function merchantNames(db: Db, spaceId: string, ids: readonly string[]) {
@@ -273,6 +331,36 @@ export async function matchingPrivateNames(
     rows.map((row) => row.merchantId),
   );
   return approved.map((row) => row.id);
+}
+
+export async function searchMerchants(
+  db: Db,
+  spaceId: string,
+  { query: rawQuery, limit }: { query: string; limit: number },
+) {
+  const query = rawQuery.trim();
+  if (!Number.isSafeInteger(limit) || limit <= 0) return [];
+  const term = sql`nullif(btrim(lower(util.immutable_unaccent(${query}))), '')`;
+  const overrides =
+    query === ""
+      ? []
+      : await db
+          .select({ id: spaceMerchantOverrides.merchantId })
+          .from(spaceMerchantOverrides)
+          .where(
+            and(
+              eq(spaceMerchantOverrides.spaceId, spaceId),
+              sql`strpos(lower(util.immutable_unaccent(${spaceMerchantOverrides.displayName})), ${term}) > 0`,
+            ),
+          );
+  const ids = await approvedSearch(
+    db,
+    query,
+    overrides.map((o) => o.id),
+    limit,
+  );
+  const views = await merchantViews(db, spaceId, ids);
+  return ids.flatMap((id) => views.get(id) ?? []);
 }
 
 export async function merchantViews(

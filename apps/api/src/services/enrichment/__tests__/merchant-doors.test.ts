@@ -41,6 +41,7 @@ const admin = openDatabase(loginAs("postgres", "postgres"));
 const merchantId = crypto.randomUUID();
 const secondMerchantId = crypto.randomUUID();
 const pendingId = crypto.randomUUID();
+const mergedId = crypto.randomUUID();
 const singleCountry = crypto.randomUUID();
 const multipleCountries = crypto.randomUUID();
 const noCountries = crypto.randomUUID();
@@ -114,6 +115,13 @@ beforeAll(async () => {
       countryCodes: ["IE"],
       status: "pending",
     },
+    {
+      id: mergedId,
+      slug: mergedId,
+      canonicalName: "Former Orchard",
+      status: "retired",
+      mergedInto: merchantId,
+    },
   ]);
 });
 afterAll(async () => {
@@ -134,6 +142,7 @@ afterAll(async () => {
         merchantId,
         secondMerchantId,
         pendingId,
+        mergedId,
         singleCountry,
         multipleCountries,
         noCountries,
@@ -180,6 +189,34 @@ test("[control:B18-READ] only approved hits reach the picker", async () => {
     expect(JSON.stringify(results)).not.toContain(pendingId);
   }
 });
+test("[control:B18-RESOURCE] merchants.search without a query lists approved Merchants on every Door", async () => {
+  const displayName = "My station";
+  dataOf(
+    await doors.call("trpc", {
+      bearer: other.jwt,
+      procedure: "merchants.override",
+      input: { merchantId: singleCountry, displayName },
+    }),
+  );
+  for (const door of DOORS) {
+    const browse = async (bearer: string) =>
+      dataOf(await doors.call(door, { bearer, procedure: "merchants.search", input: {} }));
+    const hits = await browse(other.jwt);
+    expect(hits).toContainEqual(
+      expect.objectContaining({ id: singleCountry, displayName, privateName: displayName }),
+    );
+    for (const id of [pendingId, mergedId])
+      expect(hits).not.toContainEqual(expect.objectContaining({ id }));
+    expect(await browse(readOnly)).toContainEqual(
+      expect.objectContaining({
+        id: singleCountry,
+        displayName: "Station North",
+        privateName: null,
+      }),
+    );
+  }
+});
+
 test("[control:B18-SCOPES] read and write grants are independent on every Door", async () => {
   const input = { merchantId: noCountries, displayName: "Café + Tea & Co" };
   const writeOnly = await doors.mintKey(owner, ["merchants.write"]);
