@@ -174,6 +174,9 @@ The matrix in `formal/b15-s3-sankey/spec-drift.json` links each criterion to its
 For B15/S4 (#404), `formal/b15-s4-flow/Flow.tla` and `formal/b15-s4-flow/Flow.cfg` check `TypeOK`, `Privacy`, `Identity`, `ReadBack`, `Drill` and `Category`.
 The matrix in `formal/b15-s4-flow/spec-drift.json` links each criterion to its tests.
 
+For B15/S5 (#405), `formal/b15-s5-home/Home.tla` and `formal/b15-s5-home/Home.cfg` cover the first render, device privacy and report isolation.
+The matrix in `formal/b15-s5-home/spec-drift.json` links the criteria to tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -950,6 +953,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The same period and basis give the same query. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/dashboard/src/lib/search-params/flow.test.ts`.
 
+> **Note 2026-12-29, B15/S5, Home display choices (#405)**
+> In `apps/dashboard/src/lib/home-layout.ts`, `parseHomeLayout` maps device cookies and registered Widgets to display choices.
+> Equal inputs give the same order, widths, periods and visibility. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/dashboard/src/lib/home-layout.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1613,6 +1621,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Refresh` follows `reportsChanged`. `Filter` selects the Categories in `transactionsQuery`.
 > See `formal/b15-s4-flow/contract.md` for the criteria.
 
+> **Note 2026-12-29, B15/S5, Home reports (#405)**
+> `Visit` uses `parseHomeLayout`. `Hydrate` covers expiry in `HomeGrid`. `Choose` uses `layoutCookie` and `Reset` uses `defaultLayout`.
+> `Rebuild` represents a new pair of results from `reportFigures`. Each period keeps its own coverage.
+> See `formal/b15-s5-home/contract.md` for the criteria.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1667,6 +1680,9 @@ The model assumes authentic parsed history and correct London conversion.
 The normal ledger gate checks actual commit history separately.
 The negative control accepts every record and must violate `ExactConsistency`.
 The model proves selected finite validation safety only. It grants no readiness, Shipping, or merge authority.
+
+For B15/S5 (#405), let `Choose` save a layout while the device opts out. This must violate `Privacy`.
+Restore the guard and check that both positive runs visit the same states.
 
 ### D5 — Landed ledgers
 

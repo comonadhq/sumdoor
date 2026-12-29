@@ -194,6 +194,11 @@
       "modelRefs": ["TypeOK", "FirstPaint", "Privacy", "Persistence"]
     },
     {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "HOME-REPORT",
+      "modelRefs": ["Isolation", "ReadBack"]
+    },
+    {
       "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
       "obligation": "HOME-REPORT",
       "modelRefs": ["Isolation", "ReadBack"]
