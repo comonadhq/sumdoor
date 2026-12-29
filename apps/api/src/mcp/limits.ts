@@ -360,8 +360,10 @@ function foldTails(
 function fitsFlow(value: unknown, maxChars: number, id: string | number) {
   const text = JSON.stringify(value);
   if (text.length > maxChars) return false;
+  const maxBytes = Math.min(maxChars, MAX_LIST_RESPONSE_CHARS);
   for (const wire of sankeyResponseBodies(text, id)) {
-    if (wire.length > maxChars || Buffer.byteLength(wire) > MAX_LIST_RESPONSE_CHARS) return false;
+    const fits = wire.length <= maxChars && Buffer.byteLength(wire) <= maxBytes;
+    if (!fits) return false;
   }
   return true;
 }

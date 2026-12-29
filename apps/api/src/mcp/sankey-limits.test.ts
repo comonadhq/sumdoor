@@ -117,6 +117,26 @@ test("[control:S6-FOLD] oversized Merchant tails combine within their own Catego
   expect(other).toHaveLength(6);
   expect(other.map((n) => n.amountMinor)).toEqual(Array(6).fill(197));
 });
+
+test("a smaller Sankey limit also bounds the UTF-8 bytes of a Merchant name", () => {
+  const input = fixture(1, 1, "Discretionary coffee shops");
+  if (input.state !== "partial") throw new Error("Expected partial report");
+  const mb = FLOW_READ.parse({
+    ...input,
+    data: {
+      ...input.data,
+      merchants: input.data.merchants.map(({ id }) => ({ id, name: "東京".repeat(1000) })),
+    },
+  });
+  const output = truncateListResponse(mb, 5000);
+  const serialized = JSON.stringify(output);
+  expect(serialized.length).toBeLessThanOrEqual(5000);
+  expect(Buffer.byteLength(serialized)).toBeLessThanOrEqual(5000);
+  const { data } = reduced.parse(output);
+  expect(data.merchants).toHaveLength(0);
+  expect(data.summary).toEqual(input.data.summary);
+});
+
 test("[control:S6-CATEGORIES] Category tails combine per band with conserved totals", () => {
   const input = fixture(140, 2, "Large");
   const graph = check(input);
