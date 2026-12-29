@@ -1,5 +1,5 @@
 -- stack lane: c
--- Context: Enrichment · Block: B18/S9 · Band: 35–39
+-- Context: Enrichment · Block: B18/S9 · Band: 35–39 · Hand-written from schemas/39_assignment_merge_winners.sql
 
 create function private.assignment_merge_winners(assignment_id uuid)
 returns table (loser_id uuid, winner_id uuid)
