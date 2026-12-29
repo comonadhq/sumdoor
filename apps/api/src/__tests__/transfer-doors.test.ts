@@ -26,7 +26,7 @@ import { confirmPair, LINKED } from "../services/ledger/transfer-actions";
 import { listTransfers, readSuggestions, TRANSFER_PAGE } from "../services/ledger/transfer-reads";
 import { setTransferFees } from "../services/ledger/transfers";
 import { dashboardReads } from "./dashboard-readback";
-import { dataOf, DOORS, type FourDoors, openFourDoors } from "./four-doors";
+import { dataOf, DOORS, type FourDoors, openFourDoors, refusalOf } from "./four-doors";
 import { ADMIN_ID, openDatabase, OTHER_ID, serveJwks } from "./harness";
 
 const database = openDatabase();
@@ -723,6 +723,7 @@ test("refused reads and writes leave the owner's legs, links, refusals and Rules
     const reader = await doors.mintKey(owner, ["transactions.read"]);
     const foreign = await doors.mintKey(other, [
       "transactions.read",
+      "transactions.write",
       "transfers.read",
       "transfers.write",
       "rules.read",
@@ -732,31 +733,46 @@ test("refused reads and writes leave the owner's legs, links, refusals and Rules
     const original = await read("transactions.get", { id: first.outflowId });
     expect(original).toMatchObject({ id: first.outflowId, transferId });
     const platform = await jwks.sign(ADMIN_ID, "aal2");
+    const scopeRequired = (requiredScope: string) => ({ code: "SCOPE_REQUIRED", requiredScope });
     for (const door of DOORS) {
       for (const bearer of [foreign, reader, ...(door === "trpc" ? [platform] : [])]) {
         const call = (procedure: string, input: Record<string, unknown>) =>
           (bearer === platform ? admin : doors).call(door, { bearer, procedure, input });
         const pairs = await call("transfers.list", { id: transferId });
+        const suggestions = await call("transfers.suggestions", {});
         const definitions = await call("rules.list", {});
         const detail = await call("transactions.get", { id: first.outflowId });
         if (bearer === reader) {
           expect(dataOf(detail)).toEqual(original);
-          expect(pairs.ok).toBe(false);
-          expect(definitions.ok).toBe(false);
+          expect(refusalOf(pairs)).toEqual(scopeRequired("transfers.read"));
+          expect(refusalOf(suggestions)).toEqual(scopeRequired("transfers.read"));
+          expect(refusalOf(definitions)).toEqual(scopeRequired("rules.read"));
         } else {
-          expect(detail.ok).toBe(false);
+          expect(refusalOf(detail)).toEqual({ code: "FORBIDDEN" });
           expect(dataOf(pairs)).toMatchObject({ items: [] });
+          expect(dataOf(suggestions)).toEqual({ items: [], unallocated: null });
           expect(dataOf(definitions)).toMatchObject({ rules: [] });
         }
-        for (const [procedure, input] of [
-          ["transfers.linkPair", { suggestionId: pending.suggestionId }],
-          ["transfers.reject", { suggestionId: pending.suggestionId }],
-          ["transfers.unlink", { id: transferId }],
-          ["transfers.reject", { transferId }],
-          ["transactions.markTransfer", { id: second.outflowId, counterpartId: second.inflowId }],
-          ["rules.applyRule", { ruleId, previewRevision, mutationId: crypto.randomUUID() }],
+        for (const [procedure, input, scope] of [
+          ["transfers.linkPair", { suggestionId: pending.suggestionId }, "transfers.write"],
+          ["transfers.reject", { suggestionId: pending.suggestionId }, "transfers.write"],
+          ["transfers.unlink", { id: transferId }, "transfers.write"],
+          ["transfers.reject", { transferId }, "transfers.write"],
+          [
+            "transactions.markTransfer",
+            { id: second.outflowId, counterpartId: second.inflowId },
+            "transactions.write",
+          ],
+          ["rules.preview", { ruleId }, "rules.read"],
+          [
+            "rules.applyRule",
+            { ruleId, previewRevision, mutationId: crypto.randomUUID() },
+            "rules.write",
+          ],
         ] as const)
-          expect((await call(procedure, input)).ok).toBe(false);
+          expect(refusalOf(await call(procedure, input))).toEqual(
+            bearer === reader ? scopeRequired(scope) : { code: "FORBIDDEN" },
+          );
         expect(await snapshot()).toEqual(before);
       }
     }
