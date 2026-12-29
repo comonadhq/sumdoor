@@ -279,7 +279,11 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "profile_options",
     ]);
     for (const { scopes, disabledTools, expected } of [
-      { scopes: ["transfers.read"], disabledTools: [], expected: ["transfers_suggestions"] },
+      {
+        scopes: ["transfers.read"],
+        disabledTools: [],
+        expected: ["transfers_list", "transfers_suggestions"],
+      },
       {
         scopes: ["transfers.write"],
         disabledTools: [],
@@ -289,12 +293,12 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       {
         scopes: ["rules.write"],
         disabledTools: [],
-        expected: ["rules_apply_rule", "rules_create", "rules_update"],
+        expected: ["rules_apply_rule", "rules_create", "rules_delete", "rules_update"],
       },
       {
         scopes: ["rules.read", "rules.write"],
         disabledTools: ["rules_preview", "rules_apply_rule"],
-        expected: ["rules_create", "rules_list", "rules_update"],
+        expected: ["rules_create", "rules_delete", "rules_list", "rules_update"],
       },
     ]) {
       const key = await insertKey(db, {
@@ -352,6 +356,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "reports_net_worth",
       "rules_apply_rule",
       "rules_create",
+      "rules_delete",
       "rules_list",
       "rules_preview",
       "rules_update",
@@ -370,6 +375,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "transactions_update",
       "transactions_update_bulk",
       "transfers_link_pair",
+      "transfers_list",
       "transfers_reject",
       "transfers_suggestions",
       "transfers_unlink",

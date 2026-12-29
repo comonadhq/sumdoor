@@ -360,6 +360,10 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
         },
       },
       {
+        args: ["rules", "delete", "--id", "r"],
+        request: { url: "https://api.sumdoor.test/v1/rules/r", method: "DELETE", body: undefined },
+      },
+      {
         args: ["categories", "delete", "--id", "c"],
         request: {
           url: "https://api.sumdoor.test/v1/categories/c",
@@ -389,6 +393,38 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       expect(exitCode).toBe(EXIT_CODES.USAGE);
       expect(sent).toEqual([]);
       expect(stderr).toContain(error);
+    });
+
+    test("Transfer list flags use flat query parameters and mark-transfer sends the counterpart", async () => {
+      const list = await run([
+        "transfers",
+        "list",
+        "--account-id",
+        "a",
+        "--kind",
+        "loan_payment",
+        "--status",
+        "confirmed",
+        "--after-id",
+        "b",
+        "--json",
+      ]);
+      expect(list.exitCode).toBe(EXIT_CODES.OK);
+      expect(list.sent).toMatchObject([
+        {
+          method: "GET",
+          url: "https://api.sumdoor.test/v1/transfers?accountId=a&kind=loan_payment&status=confirmed&afterId=b",
+        },
+      ]);
+      expect(JSON.parse(list.stdout)).toEqual({});
+      const mark = await run(["tx", "mark-transfer", "--id", "out", "--counterpart-id", "in"]);
+      expect(mark.sent).toMatchObject([
+        {
+          method: "POST",
+          url: "https://api.sumdoor.test/v1/transactions/out/mark-transfer",
+          body: JSON.stringify({ counterpartId: "in" }),
+        },
+      ]);
     });
 
     test("Transfer flags keep false on the URL and unlink sends an empty body", async () => {

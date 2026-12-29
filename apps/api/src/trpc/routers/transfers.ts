@@ -12,7 +12,13 @@ import {
   rejectPair,
   UNLINK,
 } from "../../services/ledger/transfer-actions";
-import { readSuggestions, SUGGESTIONS } from "../../services/ledger/transfer-reads";
+import {
+  listTransfers,
+  readSuggestions,
+  SUGGESTIONS,
+  TRANSFER_LIST,
+  TRANSFER_PAGE,
+} from "../../services/ledger/transfer-reads";
 import { TransferRefusal, unlink } from "../../services/ledger/transfers";
 import { router, spaceProcedure } from "../init";
 
@@ -29,6 +35,23 @@ export function transferError(error: unknown): never {
 }
 
 export const transfersRouter = router({
+  list: spaceProcedure
+    .meta({
+      rest: { method: "GET", path: "/transfers", summary: "List Transfers" },
+      mcp: {
+        tool: "transfers_list",
+        title: "List Transfers",
+        description:
+          "Read both legs, fees, evidence and the FX estimate in Transfer ID order. Filter by id, accountId, kind or status. If the result is truncated, repeat the request with a smaller limit. Pass nextAfterId as afterId for the next page.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "transfers.read",
+    })
+    .input(TRANSFER_LIST)
+    .output(TRANSFER_PAGE)
+    .query(({ ctx, input }) => listTransfers(ctx.db, ctx.principal.spaceId, input)),
   suggestions: spaceProcedure
     .meta({
       rest: {

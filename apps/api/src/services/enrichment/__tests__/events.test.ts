@@ -51,11 +51,13 @@ test("Rule audits have stable keys except for distinct edits", () => {
     "rule.updated",
     "rule.apply_requested",
     "rule.applied",
+    "rule.deleted",
+    "rule.restored",
   ]);
   for (const { event } of ENRICHMENT_LANE_A_EVENT_REGISTRATIONS) {
     expect(defaultActivityRegistry.get(event)).toEqual({
       event,
-      includeCorrelationIdInKey: event === "rule.updated",
+      includeCorrelationIdInKey: ["rule.updated", "rule.deleted", "rule.restored"].includes(event),
       activities: [{ type: event.replace(".", "_"), band: "audit", priority: 4 }],
     });
   }

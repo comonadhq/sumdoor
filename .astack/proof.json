@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B19/S5 Score Inbox candidates and verify the frozen pairs",
-  "base": "c69a2cd6e3e143690fe2c8a090c1fc8cc8ce4a0b",
+  "base": "d73b36fe737027741f9e95b4fa2747f0ae81a727",
   "scope": [
     {
       "path": ".astack/proof.json",

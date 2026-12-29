@@ -8,6 +8,7 @@ import {
   RULE,
   RULE_APPLY,
   RULE_CREATE,
+  RULE_ID,
   RULE_LIST,
   RULE_PREVIEW,
   RULE_PREVIEW_RESULT,
@@ -18,6 +19,7 @@ import {
 import {
   applyRule,
   createRule,
+  deleteRule,
   listRules,
   previewRule,
   run,
@@ -106,6 +108,33 @@ export const rulesRouter = router({
       const { rule, events } = await updateRule(ctx.db, ctx.principal.spaceId, input);
       afterMutation(ctx, events);
       return rule;
+    }),
+  delete: spaceProcedure
+    .meta({
+      scope: "rules.write",
+      rest: { method: "DELETE", path: "/rules/{id}", summary: "Delete a Rule" },
+      mcp: {
+        tool: "rules_delete",
+        title: "Delete a Rule",
+        description:
+          "Remove a Rule from evaluation and keep its run history. Review the effect, then repeat with the confirmToken to delete.",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        confirm: true,
+      },
+    })
+    .input(RULE_ID)
+    .output(RULE_ID)
+    .mutation(async ({ ctx, input }) => {
+      const event = await deleteRule(
+        ctx.db,
+        ctx.principal.spaceId,
+        input.id,
+        ctx.confirmation.confirm,
+      );
+      afterMutation(ctx, [event]);
+      return input;
     }),
   preview: spaceProcedure
     .meta({

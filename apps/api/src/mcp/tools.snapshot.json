@@ -1511,6 +1511,60 @@
     "operationId": "transactions.detach"
   },
   {
+    "name": "transfers_list",
+    "title": "List Transfers",
+    "description": "Read both legs, fees, evidence and the FX estimate in Transfer ID order. Filter by id, accountId, kind or status. If the result is truncated, repeat the request with a smaller limit. Pass nextAfterId as afterId for the next page.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "transfer",
+            "cc_payment",
+            "cash_advance",
+            "balance_transfer",
+            "loan_payment",
+            "cash_withdrawal"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["auto", "confirmed"]
+        },
+        "afterId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transfers.read",
+    "operationId": "transfers.list"
+  },
+  {
     "name": "transfers_suggestions",
     "title": "Review suggested Transfers",
     "description": "List open pairs with evidence and the first unallocated cash withdrawal.",
@@ -2396,6 +2450,35 @@
     "confirm": false,
     "scope": "rules.write",
     "operationId": "rules.update"
+  },
+  {
+    "name": "rules_delete",
+    "title": "Delete a Rule",
+    "description": "Remove a Rule from evaluation and keep its run history. Review the effect, then repeat with the confirmToken to delete.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "confirmToken": {
+          "type": "string",
+          "description": "Signed confirmation token returned by a prior call to this tool."
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    },
+    "confirm": true,
+    "scope": "rules.write",
+    "operationId": "rules.delete"
   },
   {
     "name": "rules_preview",

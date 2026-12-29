@@ -72,13 +72,14 @@ function thrownBy(run: () => void): unknown {
 }
 
 describe("Confirm tokens (ADR 0006 D6, ADR 0011 D5) [control:MCP-confirm]", () => {
+  const call = {
+    procedure: PROCEDURE,
+    principal: OWNER_KEY,
+    encryptionKey: KEY,
+    input: { ids: ["tx-1", "tx-2"] },
+  };
+
   test("a call without a token answers the effect with a 10-minute token, and the replay goes on", () => {
-    const call = {
-      procedure: PROCEDURE,
-      principal: OWNER_KEY,
-      encryptionKey: KEY,
-      input: { ids: ["tx-1", "tx-2"] },
-    };
     const before = Date.now();
     const first = openConfirmation({ ...call, token: null });
     const required = confirmRequiredOf(thrownBy(() => first.confirm(EFFECT)));
@@ -98,6 +99,33 @@ describe("Confirm tokens (ADR 0006 D6, ADR 0011 D5) [control:MCP-confirm]", () =
       confirmRequiredOf(thrownBy(() => openConfirmation(otherInput).confirm(EFFECT)))?.code,
     ).toBe("CONFIRM_REQUIRED");
   });
+
+  function replayForRevision(revision: string | undefined) {
+    const first = openConfirmation({ ...call, token: null });
+    const required = confirmRequiredOf(thrownBy(() => first.confirm(EFFECT, revision)));
+    if (required === null) throw new Error("the first call asked for no token");
+    return openConfirmation({ ...call, token: required.confirmToken });
+  }
+
+  test("a token confirms the same revision", () => {
+    const replay = replayForRevision("1");
+    replay.confirm(EFFECT, "1");
+    replay.requireSettled();
+  });
+
+  test.each([
+    ["1", "2"],
+    [undefined, "1"],
+    ["1", undefined],
+  ] as const)(
+    "a token for revision %p requires fresh confirmation for revision %p",
+    (issued, current) => {
+      const replay = replayForRevision(issued);
+      const error = thrownBy(() => replay.confirm(EFFECT, current));
+      expect(confirmRequiredOf(error)).toMatchObject({ code: "CONFIRM_REQUIRED", reason: EFFECT });
+      expect(replay.requireSettled).toThrow(PROCEDURE);
+    },
+  );
 
   test("an unconditional Door cannot skip confirmation through a conditional check", async () => {
     const confirmation = openConfirmation({

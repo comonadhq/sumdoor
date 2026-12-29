@@ -10,6 +10,7 @@ import {
   transferSuggestions,
 } from "@sumdoor/db/schema";
 import { inRole } from "@sumdoor/db/test/roles";
+import { TRANSFER_KINDS, type TransferKind } from "@sumdoor/db/vocabularies";
 import { orderedIds } from "@sumdoor/ledger/candidates";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -19,10 +20,10 @@ import { snapshotDocument } from "../rest/openapi-snapshot";
 import { insertRow } from "../services/ledger/__tests__/snapshot-fixture";
 import { TRANSACTIONS_READ } from "../services/ledger/transactions";
 import { confirmPair, LINKED } from "../services/ledger/transfer-actions";
-import { readSuggestions } from "../services/ledger/transfer-reads";
+import { listTransfers, readSuggestions, TRANSFER_PAGE } from "../services/ledger/transfer-reads";
 import { setTransferFees } from "../services/ledger/transfers";
 import { dataOf, DOORS, type FourDoors, openFourDoors } from "./four-doors";
-import { ADMIN_ID, openDatabase } from "./harness";
+import { ADMIN_ID, openDatabase, OTHER_ID } from "./harness";
 
 const database = openDatabase();
 let doors: FourDoors;
@@ -35,23 +36,46 @@ afterAll(async () => {
   await database.$client.end();
 });
 
-async function createPair(spaceId: string, targetCurrency = "GBP") {
+const accountKinds = {
+  transfer: ["checking", "checking"],
+  cc_payment: ["checking", "credit_card"],
+  balance_transfer: ["credit_card", "credit_card"],
+  cash_advance: ["credit_card", "checking"],
+  cash_withdrawal: ["checking", "cash"],
+  loan_payment: ["checking", "loan"],
+} as const satisfies Record<TransferKind, readonly [string, string]>;
+
+async function createPair(
+  spaceId: string,
+  targetCurrency = "GBP",
+  kind: TransferKind = "transfer",
+) {
   return asService(database, "read write", async (db) => {
     const currency = "GBP";
     const source = crypto.randomUUID(),
       target = crypto.randomUUID();
-    for (const id of [source, target])
+    const [from, to] = accountKinds[kind];
+    for (const [id, accountKind] of [
+      [source, from],
+      [target, to],
+    ] as const)
       await db.insert(accounts).values({
         spaceId,
         id,
-        kind: "checking",
-        classification: "asset",
+        kind: accountKind,
+        classification:
+          accountKind === "credit_card" || accountKind === "loan" ? "liability" : "asset",
         name: id === source ? "Current" : "Reserve",
         currency: id === source ? currency : targetCurrency,
         manual: true,
       });
     const row = { spaceId, currency, rawDescription: "Harbour reserve", manual: true };
-    const outflowId = await insertRow(db, { ...row, accountId: source, amountMinor: -900 });
+    const outflowId = await insertRow(db, {
+      ...row,
+      accountId: source,
+      amountMinor: -900,
+      method: kind === "cash_withdrawal" ? "card_atm" : "transfer",
+    });
     const inflowId = await insertRow(db, {
       ...row,
       accountId: target,
@@ -74,7 +98,7 @@ async function createPair(spaceId: string, targetCurrency = "GBP") {
       id: suggestionId,
       aId,
       bId,
-      kind: "transfer",
+      kind,
       score: "0.8500",
       status: "open",
       evidence: { exact_amount: true },
@@ -152,6 +176,31 @@ for (const door of DOORS)
     );
     expect(linked).toMatchObject({ outflowId, inflowId });
     const afterLink = await changes();
+    const list = (key: string) =>
+      doors.call(door, {
+        procedure: "transfers.list",
+        input: { id: linked.transferId },
+        bearer: key,
+      });
+    expect(dataOf(await list(foreign))).toEqual({ items: [], nextAfterId: null });
+    const outflow = { id: outflowId, amountMinor: -900 };
+    const inflow = { id: inflowId, amountMinor: 900 };
+    expect(dataOf(await list(reader))).toMatchObject({
+      items: [
+        {
+          id: linked.transferId,
+          kind: "transfer",
+          status: "confirmed",
+          score: "0.8500",
+          outflow,
+          inflow,
+          fees: [{ id: fee, amountMinor: -30 }],
+          evidence: { exact_amount: true },
+          estimate: { state: "empty" },
+        },
+      ],
+      nextAfterId: null,
+    });
     expect(
       (
         await doors.call(door, {
@@ -203,7 +252,9 @@ for (const door of DOORS)
       { method: "DELETE", headers: { apikey: storage.SUPABASE_SECRET_KEY } },
     );
     await response.body?.cancel();
-    await call("transfers.unlink", { id: linked.transferId });
+    const [aId, bId] = orderedIds(outflowId, inflowId);
+    expect(await call("transfers.unlink", { id: linked.transferId })).toEqual({ aId, bId });
+    expect(dataOf(await list(reader))).toEqual({ items: [], nextAfterId: null });
     expect(await call("transactions.get", { id: inflowId })).toMatchObject({
       transfer: null,
       kind: "standard",
@@ -211,7 +262,8 @@ for (const door of DOORS)
     const marked = LINKED.parse(
       await call("transactions.markTransfer", { id: inflowId, counterpartId: outflowId }),
     );
-    await call("transfers.reject", { transferId: marked.transferId });
+    expect(await call("transfers.reject", { transferId: marked.transferId })).toEqual({ aId, bId });
+    expect(await call("transfers.list")).toEqual({ items: [], nextAfterId: null });
     expect(await call("transfers.suggestions")).toMatchObject({ items: [] });
     expect(
       await asService(database, "read only", (db) =>
@@ -235,6 +287,42 @@ for (const door of DOORS)
     await owner.user.drop();
     await other.user.drop();
   }, 30000);
+
+test("MCP retries a truncated Transfer list without skipping pairs", async () => {
+  const owner = await doors.mintPerson("transfer-pages", home);
+  try {
+    const { spaceId } = owner;
+    const bearer = await doors.mintKey(owner, ["transfers.read"]);
+    const expected: string[] = [];
+    for (let i = 0; i < 52; i++) {
+      const { suggestionId } = await createPair(spaceId);
+      const event = await asService(database, "read write", (db) =>
+        confirmPair(db, spaceId, { suggestionId }),
+      );
+      expected.push(LINKED.parse(event.payload).transferId);
+    }
+    expected.sort();
+    const list = async (input: Record<string, unknown>) =>
+      dataOf(await doors.call("mcp", { procedure: "transfers.list", bearer, input }));
+    expect(await list({})).toMatchObject({
+      nextAfterId: null,
+      meta: { truncated: true, hint: expect.stringContaining("smaller limit") },
+    });
+
+    const limit = 20;
+    const ids: string[] = [];
+    let afterId: string | undefined;
+    for (let offset = 0; offset < expected.length; offset += limit) {
+      const page = TRANSFER_PAGE.parse(await list({ limit, afterId }));
+      ids.push(...page.items.map(({ id }) => id));
+      expect(page.nextAfterId).toBe(expected[offset + limit - 1] ?? null);
+      afterId = page.nextAfterId ?? undefined;
+    }
+    expect(ids).toEqual(expected);
+  } finally {
+    await owner.user.drop();
+  }
+}, 30000);
 
 test("[control:B14-REFUSE] reject a suggestion once and refuse stale acceptance on every Door", async () => {
   const owner = await doors.mintPerson("proposal", home);
@@ -270,7 +358,11 @@ test("[control:B14-ESTIMATE] distinguish missing inputs, a real zero and an olde
   try {
     const { spaceId } = owner;
     const { outflowId, inflowId, fee } = await createPair(spaceId, "EUR");
-    const bearer = await doors.mintKey(owner, ["transactions.read", "transfers.write"]);
+    const bearer = await doors.mintKey(owner, [
+      "transactions.read",
+      "transfers.write",
+      "transfers.read",
+    ]);
     const pair = LINKED.parse(
       dataOf(
         await doors.call("trpc", {
@@ -285,14 +377,33 @@ test("[control:B14-ESTIMATE] distinguish missing inputs, a real zero and an olde
         }),
       ),
     );
-    const read = async () =>
-      dataOf(
+    const read = async () => {
+      const detail = dataOf(
         await doors.call("trpc", {
           procedure: "transactions.get",
           bearer,
           input: { id: outflowId },
         }),
       );
+      const { transfer } = z
+        .object({
+          transfer: z.object({
+            fxSpreadMinor: z.int().nullable(),
+            fxSpreadCurrency: z.string().nullable(),
+            estimate: z.unknown(),
+          }),
+        })
+        .parse(detail);
+      for (const door of DOORS) {
+        const page = dataOf(
+          await doors.call(door, { procedure: "transfers.list", input: {}, bearer }),
+        );
+        expect(page).toMatchObject({
+          items: [{ ...transfer, id: pair.transferId, fees: [{ id: fee, amountMinor: -30 }] }],
+        });
+      }
+      return detail;
+    };
     expect(await read()).toMatchObject({
       transfer: {
         fxSpreadMinor: null,
@@ -422,3 +533,132 @@ for (const [path, oneOf] of [
     });
   });
 }
+
+for (const door of DOORS)
+  test(`[control:S7-PAIRS] ${door} links all six Kinds and lists the same visible pairs on every Door`, async () => {
+    const owner = await doors.mintPerson("owner", home);
+    try {
+      const { spaceId } = owner;
+      const writer = await doors.mintKey(owner, ["transfers.write"]);
+      const reader = await doors.mintKey(owner, ["transfers.read"]);
+      const expected = [];
+      for (const kind of TRANSFER_KINDS) {
+        const { outflowId, inflowId, fee, target } = await createPair(spaceId, "GBP", kind);
+        const input = { outflowId, inflowId, feeTxnIds: [fee] };
+        expect(
+          (await doors.call(door, { procedure: "transfers.linkPair", bearer: reader, input })).ok,
+        ).toBe(false);
+        const { transferId } = LINKED.parse(
+          dataOf(
+            await doors.call(door, { procedure: "transfers.linkPair", bearer: writer, input }),
+          ),
+        );
+        const outflow = { id: outflowId, amountMinor: -900, currency: "GBP" };
+        const inflow = { id: inflowId, accountId: target, amountMinor: 900, currency: "GBP" };
+        expected.push({
+          id: transferId,
+          kind,
+          status: "confirmed",
+          score: "0.8500",
+          evidence: { exact_amount: true },
+          outflow,
+          inflow,
+          fees: [{ id: fee, amountMinor: -30, currency: "GBP" }],
+          estimate: { state: "empty" },
+        });
+      }
+      expected.sort((a, b) => a.id.localeCompare(b.id));
+      const list = async (transport: typeof door, input: Record<string, unknown>) =>
+        TRANSFER_PAGE.parse(
+          dataOf(
+            await doors.call(transport, { procedure: "transfers.list", input, bearer: reader }),
+          ),
+        );
+      const page = await list(door, {});
+      expect(page.items).toMatchObject(expected);
+      expect(page.nextAfterId).toBeNull();
+      const cli = await doors.cli(reader, ["transfers", "list", "--limit", "2", "--json"]);
+      expect(cli.exitCode).toBe(0);
+      expect(JSON.parse(cli.stdout)).toEqual(await list("rest", { limit: 2 }));
+      const loan = page.items.find((row) => row.kind === "loan_payment");
+      if (!loan) throw new Error("Missing loan payment");
+      for (const transport of DOORS) {
+        expect(await list(transport, { status: "confirmed" })).toEqual(page);
+        const first = await list(transport, { limit: 2 });
+        expect(first).toEqual({
+          items: page.items.slice(0, 2),
+          nextAfterId: page.items[1]?.id ?? null,
+        });
+        expect(await list(transport, { afterId: first.nextAfterId })).toEqual({
+          items: page.items.slice(2),
+          nextAfterId: null,
+        });
+        for (const accountId of [loan.outflow.accountId, loan.inflow.accountId]) {
+          expect(
+            await list(transport, {
+              accountId,
+              kind: "loan_payment",
+              status: "confirmed",
+              limit: 1,
+            }),
+          ).toEqual({ items: [loan], nextAfterId: null });
+        }
+        expect(await list(transport, { status: "auto" })).toEqual({ items: [], nextAfterId: null });
+      }
+      const audit = await asService(database, "read only", (db) =>
+        db.select().from(activities).where(eq(activities.spaceId, spaceId)),
+      );
+      const linked = audit.filter((a) => a.type === "transfer_linked");
+      expect(linked).toHaveLength(expected.length);
+      for (const pair of expected)
+        expect(linked).toContainEqual(
+          expect.objectContaining({
+            door,
+            actorKind: "agent",
+            payload: expect.objectContaining({
+              transferId: pair.id,
+              kind: pair.kind,
+              outflowId: pair.outflow.id,
+              inflowId: pair.inflow.id,
+              status: pair.status,
+            }),
+          }),
+        );
+      await database.transaction(async (tx) => {
+        for (const userId of [ADMIN_ID, OTHER_ID])
+          await inRole(tx, { role: "authenticated", userId, aal: "aal2" }, async (db) => {
+            expect(await listTransfers(db, spaceId, { id: loan.id })).toEqual({
+              items: [],
+              nextAfterId: null,
+            });
+          });
+      });
+      if (door === "rest") {
+        for (const limit of ["1.1", "0x2", "201", "0"])
+          expect(
+            await doors.call("rest", {
+              procedure: "transfers.list",
+              bearer: reader,
+              input: { limit },
+            }),
+          ).toMatchObject({ ok: false, status: 400 });
+        await expect(
+          database.transaction(async (tx) => {
+            await inRole(tx, { role: "sumdoor_service" }, async (db) => {
+              await db
+                .update(transactions)
+                .set({ removedAt: "2026-10-31T00:00:00Z" })
+                .where(eq(transactions.id, loan.inflow.id));
+              expect(await listTransfers(db, spaceId, { id: loan.id })).toEqual({
+                items: [],
+                nextAfterId: null,
+              });
+            });
+            throw new Error("Rollback hidden leg");
+          }),
+        ).rejects.toThrow("Rollback hidden leg");
+      }
+    } finally {
+      await owner.user.drop();
+    }
+  }, 30000);

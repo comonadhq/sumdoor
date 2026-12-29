@@ -3,14 +3,17 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import {
   accounts,
   activities,
+  activityUndoReceipts,
   ruleRuns,
   rules,
   tags,
   transactions,
   transactionTags,
 } from "@sumdoor/db/schema";
+import { inRole } from "@sumdoor/db/test/roles";
 import { eq } from "drizzle-orm";
 
+import { CONFIRM_TOKEN_TTL_MS } from "../api/confirm";
 import { asService } from "../api/roles";
 import { CATEGORY } from "../services/enrichment/categories";
 import {
@@ -317,4 +320,302 @@ test("deleting a Category deactivates both uses and Undo restores only the Categ
     }),
   );
   await check();
+});
+
+const fareRule = {
+  name: "Fare test",
+  priority: 1,
+  effectiveFrom: "2026-01-01",
+  conditions: { all: [{ field: "description", op: "prefix", value: "TFL" }] },
+  actions: { displayName: "Transit" },
+};
+
+function ruleAudit(spaceId: string) {
+  return asService(database, "read only", async (db) => ({
+    rows: await db
+      .select()
+      .from(activities)
+      .where(eq(activities.spaceId, spaceId))
+      .orderBy(activities.id),
+    receipts: await db
+      .select()
+      .from(activityUndoReceipts)
+      .where(eq(activityUndoReceipts.spaceId, spaceId)),
+  }));
+}
+
+for (const door of DOORS)
+  test(`[control:S7-DELETE] ${door} requires a fresh confirmation, preserves runs and restores once`, async () => {
+    const owner = await doors.mintPerson("owner", home);
+    const other = await doors.mintPerson("other", home);
+    try {
+      const { spaceId } = owner;
+      const scopes = ["rules.read", "rules.write", "notifications.write"];
+      const bearer = await doors.mintKey(owner, scopes);
+      const foreign = await doors.mintKey(other, scopes);
+      const read = await doors.mintKey(owner, ["rules.read"]);
+      const undoOnly = await doors.mintKey(owner, ["notifications.write"]);
+      const { id: fare } = await createFare(spaceId);
+      const call = async (procedure: string, input: Record<string, unknown>) =>
+        dataOf(await doors.call(door, { procedure, bearer, input }));
+      const { id } = RULE.parse(await call("rules.create", fareRule));
+      const alternate = RULE.parse(
+        await call("rules.create", { ...fareRule, priority: 2, name: "Another fare" }),
+      );
+      const saved = RULE.parse(await call("rules.update", { id, name: "Transit fares" }));
+      const selection = { ruleId: id, transactionIds: [fare] };
+      const preview = RULE_PREVIEW_RESULT.parse(await call("rules.preview", selection));
+      expect(preview).toMatchObject({
+        changes: [{ id: fare, actions: { displayName: "Transit" } }],
+        affectedCount: 1,
+      });
+      const request = {
+        ...selection,
+        previewRevision: preview.previewRevision,
+        mutationId: crypto.randomUUID(),
+      };
+      const { runId } = RULE_REQUEST.parse(await call("rules.applyRule", request));
+      const later = RULE_PREVIEW_RESULT.parse(await call("rules.preview", selection));
+      expect(later.skipped).toEqual([{ id: fare, reason: "unchanged" }]);
+      const { runId: skippedId } = RULE_REQUEST.parse(
+        await call("rules.applyRule", {
+          ...request,
+          previewRevision: later.previewRevision,
+          mutationId: crypto.randomUUID(),
+        }),
+      );
+      const before = RULES_RESULT.parse(await call("rules.list", { runId }));
+      const skipped = RULES_RESULT.parse(await call("rules.list", { runId: skippedId }));
+      expect(before).toMatchObject({
+        rules: [saved, alternate],
+        run: { id: runId, ruleId: id, appliedIds: [fare], status: "completed", affectedCount: 1 },
+      });
+      expect(skipped.run).toMatchObject({
+        status: "completed",
+        appliedIds: [],
+        skipped: later.skipped,
+      });
+      const remove = {
+        procedure: "rules.delete",
+        input: { id },
+        bearer,
+        requestId: crypto.randomUUID(),
+      };
+      const audit = await ruleAudit(spaceId);
+      const otherAudit = await ruleAudit(other.spaceId);
+      const denied = await doors.call(door, { ...remove, bearer: foreign });
+      expect(refusalOf(denied)).toEqual({ code: "FORBIDDEN" });
+      expect(denied.ok || denied.confirmToken).toBeUndefined();
+      expect(
+        refusalOf(
+          await doors.call(door, {
+            ...remove,
+            bearer: foreign,
+            input: { id: crypto.randomUUID() },
+          }),
+        ),
+      ).toEqual(refusalOf(denied));
+      expect(
+        refusalOf(
+          await doors.call(door, { procedure: "rules.list", input: { runId }, bearer: foreign }),
+        ),
+      ).toEqual({ code: "FORBIDDEN" });
+      expect((await doors.call(door, { ...remove, bearer: read })).ok).toBe(false);
+      const prompt = await doors.call(door, remove);
+      expect(refusalOf(prompt)).toEqual({
+        code: "CONFIRM_REQUIRED",
+        reason: "Delete the Rule “Transit fares” and keep its run history.",
+      });
+      if (prompt.ok || !prompt.confirmToken) throw new Error("No confirmation token");
+      const confirmed = { ...remove, confirmToken: prompt.confirmToken };
+      expect(
+        refusalOf(await doors.call(door, { ...confirmed, input: { id: alternate.id } })).code,
+      ).toBe("CONFIRM_REQUIRED");
+      const clock = spyOn(Date, "now").mockReturnValue(Date.now() + CONFIRM_TOKEN_TTL_MS + 1);
+      try {
+        expect(refusalOf(await doors.call(door, confirmed)).code).toBe("CONFIRM_REQUIRED");
+      } finally {
+        clock.mockRestore();
+      }
+      if (door === "cli") {
+        const dry = await doors.cli(bearer, ["rules", "delete", "--id", id, "--dry-run", "--json"]);
+        expect(dry.exitCode).toBe(0);
+        expect(JSON.parse(dry.stdout)).toMatchObject({ effect: refusalOf(prompt).reason });
+        expect(dry.stdout).not.toContain("sumdoor_cfm_");
+      }
+      expect(await ruleAudit(spaceId)).toEqual(audit);
+      expect(await call("rules.list", { runId })).toEqual(before);
+      expect(dataOf(await doors.call(door, confirmed))).toEqual({ id });
+      const deleted = await ruleAudit(spaceId);
+      const removals = deleted.rows.filter((a) => a.type === "rule_deleted");
+      expect(removals).toHaveLength(1);
+      const [removed] = removals;
+      if (!removed) throw new Error("Missing deletion audit");
+      expect(removed).toMatchObject({
+        band: "audit",
+        priority: 4,
+        actorId: owner.user.id,
+        door,
+        payload: { ruleId: id },
+        undo: { deletedAt: expect.any(String), updatedAt: expect.any(String) },
+      });
+      expect(refusalOf(await doors.call(door, confirmed))).toEqual({ code: "FORBIDDEN" });
+      for (const transport of DOORS) {
+        for (const result of [before, skipped]) {
+          const listed = dataOf(
+            await doors.call(transport, {
+              procedure: "rules.list",
+              input: { runId: result.run?.id },
+              bearer: read,
+            }),
+          );
+          expect(listed).toEqual({ rules: [alternate], run: result.run });
+        }
+        for (const [procedure, input] of [
+          ["rules.preview", selection],
+          ["rules.applyRule", { ...request, mutationId: crypto.randomUUID() }],
+          ["rules.update", { id, name: "Gone" }],
+        ] as const)
+          expect(refusalOf(await doors.call(transport, { procedure, input, bearer }))).toEqual({
+            code: "FORBIDDEN",
+          });
+      }
+      expect(await call("rules.applyRule", request)).toEqual({ runId, ruleId: id });
+      const undo = { procedure: "activities.undo", input: { id: removed.id }, bearer };
+      expect(refusalOf(await doors.call(door, { ...undo, bearer: foreign }))).toEqual({
+        code: "FORBIDDEN",
+      });
+      expect(refusalOf(await doors.call(door, { ...undo, bearer: undoOnly }))).toMatchObject({
+        code: "SCOPE_REQUIRED",
+        requiredScope: "rules.write",
+      });
+      expect(refusalOf(await doors.call(door, undo)).code).toBe("CONFIRM_REQUIRED");
+      expect(await ruleAudit(spaceId)).toEqual(deleted);
+      expect(await ruleAudit(other.spaceId)).toEqual(otherAudit);
+      expect(dataOf(await doors.confirmed(door, undo))).toEqual({
+        id: removed.id,
+        type: "rule_deleted",
+      });
+      const restored = await ruleAudit(spaceId);
+      expect(restored.receipts).toEqual([{ spaceId, activityId: removed.id }]);
+      expect(restored.rows.filter((a) => a.type === "rule_restored")).toMatchObject([
+        { door, payload: { ruleId: id }, undo: null },
+      ]);
+      expect(restored.rows.filter((a) => a.type === "activity_undone")).toHaveLength(1);
+      for (const transport of DOORS) {
+        expect(
+          dataOf(
+            await doors.call(transport, {
+              procedure: "rules.list",
+              input: { runId },
+              bearer: read,
+            }),
+          ),
+        ).toEqual(before);
+        expect(refusalOf(await doors.call(transport, undo))).toEqual({
+          code: "CONFLICT",
+          reason: "already_undone",
+        });
+      }
+      expect(refusalOf(await doors.call(door, confirmed)).code).toBe("CONFIRM_REQUIRED");
+      expect(await ruleAudit(spaceId)).toEqual(restored);
+    } finally {
+      await owner.user.drop();
+      await other.user.drop();
+    }
+  }, 30000);
+
+for (const conflict of ["new deletion", "restored", "edited"] as const)
+  test(`[control:S7-STALE] reject a stale Rule inverse after a conflicting change: ${conflict}`, async () => {
+    const owner = await doors.mintPerson("owner", home);
+    try {
+      const bearer = await doors.mintKey(owner, ["rules.write", "notifications.write"]);
+      const { id } = RULE.parse(
+        dataOf(await doors.call("rest", { procedure: "rules.create", input: fareRule, bearer })),
+      );
+      dataOf(await doors.confirmed("rest", { procedure: "rules.delete", input: { id }, bearer }));
+      const audit = await ruleAudit(owner.spaceId);
+      const removal = audit.rows.find((a) => a.type === "rule_deleted");
+      if (!removal) throw new Error("No deletion");
+      const undo = { procedure: "activities.undo", input: { id: removal.id }, bearer };
+      const prompt = await doors.call("rest", undo);
+      if (prompt.ok || !prompt.confirmToken) throw new Error("Expected Undo confirmation");
+      const patch = {
+        "new deletion": { deletedAt: "2026-10-31T00:00:00Z" },
+        restored: { deletedAt: null },
+        edited: { name: "Changed" },
+      }[conflict];
+      const role = { role: "authenticated", userId: owner.user.id } as const;
+      const [after] = await database.transaction((tx) =>
+        inRole(tx, role, (db) => db.update(rules).set(patch).where(eq(rules.id, id)).returning()),
+      );
+      if (!after) throw new Error("Expected a conflicting change");
+      for (const door of DOORS) {
+        const answer = await doors.call(door, { ...undo, confirmToken: prompt.confirmToken });
+        expect(refusalOf(answer)).toEqual({ code: "CONFLICT", reason: "undo_stale" });
+        if (door === "rest") expect(answer).toMatchObject({ status: 409 });
+      }
+      expect(
+        await asService(database, "read only", (db) =>
+          db.select().from(rules).where(eq(rules.id, id)),
+        ),
+      ).toEqual([after]);
+      expect(await ruleAudit(owner.spaceId)).toEqual(audit);
+    } finally {
+      await owner.user.drop();
+    }
+  });
+
+test("Undo cannot return an active Rule to evaluation after its Category disappears", async () => {
+  const owner = await doors.mintPerson("owner", home);
+  try {
+    const bearer = await doors.mintKey(owner, [
+      "categories.write",
+      "rules.write",
+      "rules.read",
+      "notifications.write",
+    ]);
+    const { id: categoryId } = CATEGORY.parse(
+      dataOf(
+        await doors.call("rest", {
+          procedure: "categories.create",
+          input: { name: "Fares" },
+          bearer,
+        }),
+      ),
+    );
+    const { id } = RULE.parse(
+      dataOf(
+        await doors.call("rest", {
+          procedure: "rules.create",
+          input: { ...fareRule, actions: { categoryId } },
+          bearer,
+        }),
+      ),
+    );
+    dataOf(await doors.confirmed("cli", { procedure: "rules.delete", input: { id }, bearer }));
+    dataOf(
+      await doors.confirmed("rest", {
+        procedure: "categories.delete",
+        input: { id: categoryId },
+        bearer,
+      }),
+    );
+    const audit = await ruleAudit(owner.spaceId);
+    const removal = audit.rows.find((a) => a.type === "rule_deleted");
+    if (!removal) throw new Error("No deletion");
+    expect(
+      await doors.call("rest", { procedure: "activities.undo", input: { id: removal.id }, bearer }),
+    ).toMatchObject({
+      ok: false,
+      status: 409,
+      refusal: { code: "CONFLICT", reason: "undo_stale" },
+    });
+    expect(
+      dataOf(await doors.call("rest", { procedure: "rules.list", input: {}, bearer })),
+    ).toEqual({ rules: [], run: null });
+    expect(await ruleAudit(owner.spaceId)).toEqual(audit);
+  } finally {
+    await owner.user.drop();
+  }
 });

@@ -233,6 +233,13 @@ export const CLI_COMMANDS = [
     scope: "transactions.write",
   },
   {
+    operationId: "transfers.list",
+    command: "transfers list",
+    method: "GET",
+    path: "/transfers",
+    scope: "transfers.read",
+  },
+  {
     operationId: "transfers.suggestions",
     command: "transfers suggestions",
     method: "GET",
@@ -281,6 +288,14 @@ export const CLI_COMMANDS = [
     method: "PATCH",
     path: "/rules/{id}",
     scope: "rules.write",
+  },
+  {
+    operationId: "rules.delete",
+    command: "rules delete",
+    method: "DELETE",
+    path: "/rules/{id}",
+    scope: "rules.write",
+    confirm: true,
   },
   {
     operationId: "rules.preview",
