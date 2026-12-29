@@ -40,6 +40,8 @@ export type CreateSumdoorMcpServerParams = {
 };
 
 const DEFAULT_SERVER_INFO = { name: "sumdoor", version: "0.1.0" } as const;
+const SANKEY_URI = "sumdoor://reports/sankey";
+const REPORT_MIME_TYPE = "application/json";
 
 const promptArgs = z.strictObject({
   period: z.string().optional(),
@@ -76,6 +78,29 @@ export function moneyFlowPrompt(text: string) {
   };
 }
 
+function reportResource(uri: string, text: string) {
+  return { contents: [{ uri, mimeType: REPORT_MIME_TYPE, text }] };
+}
+
+export function* sankeyResponseBodies(text: string, id: string | number) {
+  const tool = { content: [{ type: "text", text }] };
+  const prompt = moneyFlowPrompt(text);
+  const resource = reportResource(SANKEY_URI, text);
+  const rpc = (result: object) => JSON.stringify({ jsonrpc: "2.0", id, result });
+  const complete = (result: object) =>
+    rpc({
+      ...result,
+      resultType: "complete",
+      _meta: { "io.modelcontextprotocol/serverInfo": DEFAULT_SERVER_INFO },
+    });
+
+  // Source: @modelcontextprotocol/server 2.4.0 adds cache fields to resources/read on 2026-07-28.
+  yield complete(prompt);
+  yield complete({ ...resource, ttlMs: 0, cacheScope: "private" });
+  yield complete(tool);
+  for (const result of [prompt, resource, tool]) yield `event: message\ndata: ${rpc(result)}\n\n`;
+}
+
 function registerReports(server: McpServer, params: CreateSumdoorMcpServerParams) {
   const reports = new Map(
     [...(params.reports ?? [])].filter(
@@ -97,7 +122,6 @@ function registerReports(server: McpServer, params: CreateSumdoorMcpServerParams
       throw new ProtocolError(ProtocolErrorCode.InvalidParams, "Report unavailable");
     return text;
   }
-  const mimeType = "application/json";
   server.registerResource(
     "reports",
     new ResourceTemplate("sumdoor://reports/{type}", {
@@ -110,16 +134,14 @@ function registerReports(server: McpServer, params: CreateSumdoorMcpServerParams
         })),
       }),
     }),
-    { mimeType },
+    { mimeType: REPORT_MIME_TYPE },
     async (uri, _variables, ctx) => {
       const descriptor = reports.get(uri.href);
       if (!descriptor) throw new ResourceNotFoundError(uri.href);
-      return {
-        contents: [{ uri: uri.href, mimeType, text: await read(descriptor, {}, ctx.mcpReq.id) }],
-      };
+      return reportResource(uri.href, await read(descriptor, {}, ctx.mcpReq.id));
     },
   );
-  const sankey = reports.get("sumdoor://reports/sankey");
+  const sankey = reports.get(SANKEY_URI);
   if (sankey?.name !== SANKEY_TOOL) return;
   server.registerPrompt(
     MONEY_FLOW_PROMPT,

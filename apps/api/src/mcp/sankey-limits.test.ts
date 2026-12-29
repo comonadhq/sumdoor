@@ -131,6 +131,108 @@ test("[control:S6-SUMMARY] reduce to sources and bands or refuse without slicing
   expect(() => truncateListResponse(fixture(1, 1, "東京", 150))).toThrow();
 });
 
+const prompt = { method: "prompts/get", params: { name: "where_did_my_money_go", arguments: {} } };
+const requests = [
+  prompt,
+  { method: "resources/read", params: { uri: "sumdoor://reports/sankey" } },
+  { method: "tools/call", params: { name: "reports_sankey", arguments: {} } },
+];
+
+function reportRouter(read: (spaceId: string) => ReturnType<typeof fixture>) {
+  const sankey = spaceProcedure
+    .meta(reportsRouter.sankey._def.meta ?? {})
+    .input(FLOW_QUERY.default({}))
+    .output(FLOW_READ)
+    .query(({ ctx }) => read(ctx.principal.spaceId));
+  return router({ reports: router({ sankey }) });
+}
+
+const content = z.object({ text: z.string() });
+const results = z.union([
+  z.object({ content: z.tuple([content]) }).transform((r) => r.content[0].text),
+  z
+    .object({ messages: z.tuple([z.object({ content })]) })
+    .transform((r) => r.messages[0].content.text),
+  z.object({ contents: z.tuple([content]) }).transform((r) => r.contents[0].text),
+]);
+
+function reportOf(answer: unknown): unknown {
+  const text = z.object({ result: results }).parse(answer).result;
+  return JSON.parse(text.slice(text.indexOf("{")));
+}
+
+function expectRefusal(method: string, answer: unknown) {
+  if (method === "tools/call") {
+    expect(answer).toMatchObject({ result: { isError: true } });
+    expect(JSON.stringify(answer)).toContain("report_too_large");
+  } else expect(answer).toMatchObject({ error: { code: -32602 } });
+  expect(JSON.stringify(answer)).not.toContain("sourcesMinor");
+}
+
+for (const version of ["2026-07-28", "2025-11-25"] as const) {
+  test.each([
+    { shape: "full", input: fixture(1, 1, "a", 1, "s".repeat(22000)) },
+    { shape: "folded", input: fixture(1, 3, "a", 1, "s".repeat(21700)) },
+    { shape: "summary", input: fixture(1, 1, "a", 72, "s".repeat(MAX_LIST_RESPONSE_CHARS)) },
+  ])(`/mcp ${version} bounds the $shape graph at the wire limit`, async ({ shape, input }) => {
+    const db = openDatabase();
+    const auth = await openFourDoors(db);
+    const owner = await auth.mintPerson("wire-limit", { homeCountry: "GB", baseCurrency: "GBP" });
+    const doors = await openFourDoors(
+      db,
+      reportRouter(() => input),
+    );
+    try {
+      const reader = await auth.mintKey(owner, ["reports.read"]);
+      const baseline = await (await doors.rpc(reader, { ...prompt, id: "" })).text();
+      const expected = reportOf(JSON.parse(baseline));
+      if (shape === "full") expect(expected).toEqual(input);
+      else {
+        const { data } = reduced.parse(expected);
+        if (shape === "folded") expect(data.merchants).toHaveLength(1);
+        else
+          expect(new Set(data.nodes.map((node) => node.column))).toEqual(
+            new Set(["source", "band"]),
+          );
+      }
+      const exactId = "x".repeat(MAX_LIST_RESPONSE_CHARS - baseline.length);
+      const legacy = version === "2025-11-25";
+      for (const extra of [0, 108, 1]) {
+        const id = exactId + "x".repeat(extra);
+        for (const request of requests) {
+          const response = await doors.rpc(reader, { ...request, version, id });
+          expect(response.status).toBe(200);
+          expect(response.headers.get("content-type")).toContain(
+            legacy ? "text/event-stream" : "application/json",
+          );
+          const body = await response.text();
+          expect(Buffer.byteLength(body)).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+          expect(body.length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+          const answer: unknown = JSON.parse(
+            legacy ? (body.match(/^data: (.+)$/m)?.[1] ?? "") : body,
+          );
+          expect(answer).toMatchObject({ id });
+          if (extra === 0) {
+            if (!legacy && request === prompt) expect(body.length).toBe(MAX_LIST_RESPONSE_CHARS);
+            expect(reportOf(answer)).toEqual(expected);
+          } else if (shape === "summary") {
+            expectRefusal(request.method, answer);
+          } else {
+            const { data } = reduced.parse(reportOf(answer));
+            expect(data.merchants).toHaveLength(0);
+            expect(data.categories).toHaveLength(2);
+          }
+        }
+      }
+    } finally {
+      await owner.user.drop();
+      await doors.close();
+      await auth.close();
+      await db.$client.end();
+    }
+  });
+}
+
 test("[control:S6-WIRE] the tool, prompt and resource bound each graph after sanitization and refuse excess sources", async () => {
   const db = openDatabase();
   const auth = await openFourDoors(db);
@@ -143,20 +245,13 @@ test("[control:S6-WIRE] the tool, prompt and resource bound each graph after san
   const refused = fixture(1, 1, "東京", 150);
   let report = refused;
   const spaces: string[] = [];
-  const sankey = spaceProcedure
-    .meta(reportsRouter.sankey._def.meta ?? {})
-    .input(FLOW_QUERY.default({}))
-    .output(FLOW_READ)
-    .query(({ ctx }) => {
-      spaces.push(ctx.principal.spaceId);
+  const doors = await openFourDoors(
+    db,
+    reportRouter((spaceId) => {
+      spaces.push(spaceId);
       return report;
-    });
-  const doors = await openFourDoors(db, router({ reports: router({ sankey }) }));
-  const requests = [
-    { method: "tools/call", params: { name: "reports_sankey", arguments: {} } },
-    { method: "prompts/get", params: { name: "where_did_my_money_go", arguments: {} } },
-    { method: "resources/read", params: { uri: "sumdoor://reports/sankey" } },
-  ] as const;
+    }),
+  );
   try {
     const reader = await auth.mintKey(owner, ["reports.read"]);
     const disabled = await auth.mintKey(owner, ["reports.read"], ["reports_sankey"]);
@@ -177,26 +272,13 @@ test("[control:S6-WIRE] the tool, prompt and resource bound each graph after san
         const body = await response.text();
         expect(body.length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
         expect(Buffer.byteLength(body)).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
-        const content = z.object({ text: z.string() });
-        const results = z.union([
-          z.object({ content: z.tuple([content]) }).transform((r) => r.content[0].text),
-          z
-            .object({ messages: z.tuple([z.object({ content })]) })
-            .transform((r) => r.messages[0].content.text),
-          z.object({ contents: z.tuple([content]) }).transform((r) => r.contents[0].text),
-        ]);
-        const text = z.object({ result: results }).parse(JSON.parse(body)).result;
-        expect(JSON.parse(text.slice(text.indexOf("{")))).toEqual(expected);
+        expect(reportOf(JSON.parse(body))).toEqual(expected);
       }
     }
     report = refused;
     for (const request of requests) {
       const answer = await (await doors.rpc(reader, request)).json();
-      if (request.method === "tools/call") {
-        expect(answer).toMatchObject({ result: { isError: true } });
-        expect(JSON.stringify(answer)).toContain("report_too_large");
-      } else expect(answer).toMatchObject({ error: { code: -32602 } });
-      expect(JSON.stringify(answer)).not.toContain("sourcesMinor");
+      expectRefusal(request.method, answer);
     }
     expect(spaces).toEqual(Array((scenarios.length + 1) * requests.length).fill(owner.spaceId));
   } finally {

@@ -69,9 +69,10 @@ export type Person = {
 export type Home = { readonly homeCountry: string; readonly baseCurrency: string };
 
 type Rpc = { method: string; params?: Input };
+type SingleRpc = Rpc & { id?: string | number; version?: "2026-07-28" | "2025-11-25" };
 
 export type FourDoors = {
-  readonly rpc: (bearer: string, first: Rpc, ...rest: Rpc[]) => Promise<Response>;
+  readonly rpc: (bearer: string, first: SingleRpc, ...rest: Rpc[]) => Promise<Response>;
   readonly call: (door: DoorName, call: Call) => Promise<Answer>;
   readonly confirmed: (door: DoorName, call: Call) => Promise<Answer>;
   readonly cli: (
@@ -255,7 +256,13 @@ export async function openFourDoors(
     };
   }
 
-  function mcpRequest(bearer: string, method: string, params: Input, requestId = REQUEST_ID) {
+  function mcpRequest(
+    bearer: string,
+    method: string,
+    params: Input,
+    requestId = REQUEST_ID,
+    id: string | number = 1,
+  ) {
     const name = params.name ?? params.uri;
     return app.request("/mcp", {
       method: "POST",
@@ -268,7 +275,7 @@ export async function openFourDoors(
       },
       body: JSON.stringify({
         jsonrpc: "2.0",
-        id: 1,
+        id,
         method,
         params: { ...params, _meta: MCP_META },
       }),
@@ -395,8 +402,9 @@ export async function openFourDoors(
       }
       return person;
     },
-    rpc: async (bearer, first, ...rest) => {
-      if (!rest.length) return mcpRequest(bearer, first.method, first.params ?? {});
+    rpc: async (bearer, { version, id = 1, ...first }, ...rest) => {
+      if (!rest.length && version !== "2025-11-25")
+        return mcpRequest(bearer, first.method, first.params ?? {}, REQUEST_ID, id);
       return app.request("/mcp", {
         method: "POST",
         headers: {
@@ -405,7 +413,9 @@ export async function openFourDoors(
           "mcp-protocol-version": "2025-11-25",
         },
         body: JSON.stringify(
-          [first, ...rest].map((request, id) => ({ jsonrpc: "2.0", id, ...request })),
+          rest.length
+            ? [first, ...rest].map((request, index) => ({ jsonrpc: "2.0", id: index, ...request }))
+            : { jsonrpc: "2.0", id, ...first },
         ),
       });
     },

@@ -1,5 +1,5 @@
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
-import { moneyFlowPrompt } from "@sumdoor/mcp";
+import { sankeyResponseBodies } from "@sumdoor/mcp";
 import { z } from "zod";
 
 import { doorError } from "../api/errors";
@@ -360,8 +360,10 @@ function foldTails(
 function fitsFlow(value: unknown, maxChars: number, id: string | number) {
   const text = JSON.stringify(value);
   if (text.length > maxChars) return false;
-  const wire = JSON.stringify({ jsonrpc: "2.0", id, result: moneyFlowPrompt(text) });
-  return wire.length <= maxChars && Buffer.byteLength(wire) <= MAX_LIST_RESPONSE_CHARS;
+  for (const wire of sankeyResponseBodies(text, id)) {
+    if (wire.length > maxChars || Buffer.byteLength(wire) > MAX_LIST_RESPONSE_CHARS) return false;
+  }
+  return true;
 }
 
 export function boundSankey(
