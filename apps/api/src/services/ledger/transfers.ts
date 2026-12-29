@@ -553,10 +553,14 @@ export async function moveCanonical(
   await classifyTransactions(db, spaceId, [next.id], { locked });
   await refreshPurchaseCredits(db, spaceId, [from], locked);
   await moveRejections(db, spaceId, from, to);
-  await db
+  const onSource = and(eq(attachments.spaceId, spaceId), eq(attachments.transactionId, from));
+  const existing = await db.select({ id: attachments.id }).from(attachments).where(onSource);
+  const moved = await db
     .update(attachments)
     .set({ transactionId: to })
-    .where(and(eq(attachments.spaceId, spaceId), eq(attachments.transactionId, from)));
+    .where(onSource)
+    .returning({ id: attachments.id });
+  if (moved.length !== existing.length) throw new Error("Incomplete canonical Attachment move");
   await db
     .update(suggestions)
     .set({ status: "rejected" })

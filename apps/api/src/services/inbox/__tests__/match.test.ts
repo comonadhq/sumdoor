@@ -26,7 +26,7 @@ import {
   refusalOf,
 } from "../../../__tests__/four-doors";
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
-import { rlsContextStatement } from "../../../api/roles";
+import { asService, rlsContextStatement } from "../../../api/roles";
 import { dispatchConsumers, type DomainEvent } from "../../emission";
 import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { importJobContext } from "../../ledger/__tests__/import-context";
@@ -295,11 +295,7 @@ test.each(["removed", "excluded", "attached", "merged"])(
   async (change) => {
     const { spaceId, id, transactionId, suggestionId, add } = await proposedReceipt();
     if (change === "attached") {
-      await createAttachment(db, spaceId, {
-        transactionId,
-        path: spaceId + "/attachments/proof.pdf",
-        kind: "receipt",
-      });
+      await manualAttachment(spaceId, transactionId);
     } else {
       await db
         .update(transactions)
@@ -1212,6 +1208,64 @@ test("[control:inbox_match_audit] unmatch keeps the old evidence and Undo restor
     reason: "undo_stale",
   });
 });
+
+async function manualAttachment(spaceId: string, transactionId: string) {
+  const created = await createAttachment(db, spaceId, {
+    transactionId,
+    path: spaceId + "/attachments/proof.pdf",
+    kind: "receipt",
+  });
+  if (!created) throw new Error("Missing manual Attachment");
+  return created.attachment;
+}
+
+const mergeAsOwner = (from: string, to: string) =>
+  api.transaction(async (tx) => {
+    await tx.execute(rlsContextStatement(userPrincipal(owner.user.id, owner.spaceId)));
+    await moveCanonical(tx, owner.spaceId, from, to, "merge");
+  });
+
+test("[control:inbox_match_audit] a partial Attachment move rolls back the entire merge", async () => {
+  const { spaceId, id, suggestionId, transactionId: from, add } = await proposedReceipt();
+  dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId })));
+  const manual = await manualAttachment(spaceId, from);
+  const to = await add();
+  const files = () =>
+    db.select().from(attachments).where(eq(attachments.spaceId, spaceId)).orderBy(attachments.id);
+  const before = await files();
+  expect(before).toHaveLength(2);
+  expect(before).toContainEqual(manual);
+  expect(before).toContainEqual(expect.objectContaining({ inboxItemId: id, transactionId: from }));
+  const source = () =>
+    db
+      .select({ mergedIntoId: transactions.mergedIntoId })
+      .from(transactions)
+      .where(eq(transactions.id, from));
+  await expect(mergeAsOwner(from, to)).rejects.toThrow("Incomplete canonical Attachment move");
+  expect(await source()).toEqual([{ mergedIntoId: null }]);
+  expect(await files()).toEqual(before);
+
+  await asService(api, "read write", (tx) => moveCanonical(tx, spaceId, from, to, "merge"));
+  expect(await source()).toEqual([{ mergedIntoId: to }]);
+  expect(await files()).toEqual(before.map((file) => ({ ...file, transactionId: to })));
+});
+
+test.each([false, true])(
+  "the owner can merge with a manual Attachment present: %p",
+  async (present) => {
+    const { spaceId, add } = await fixture();
+    const from = await add();
+    const to = await add();
+    const manual = present ? await manualAttachment(spaceId, from) : null;
+    await mergeAsOwner(from, to);
+    expect(await db.select().from(transactions).where(eq(transactions.id, from))).toMatchObject([
+      { mergedIntoId: to },
+    ]);
+    expect(await db.select().from(attachments).where(eq(attachments.spaceId, spaceId))).toEqual(
+      manual ? [{ ...manual, transactionId: to }] : [],
+    );
+  },
+);
 
 test("[control:inbox_match_audit] the same Attachment follows supersession and merge on all Doors", async () => {
   const { spaceId, id, suggestionId, transactionId, add } = await proposedReceipt();
