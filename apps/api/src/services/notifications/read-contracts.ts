@@ -5,7 +5,7 @@ import type {
   LaneBActivityType,
   LaneCActivityType,
 } from "@sumdoor/db/vocabularies";
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 /** Looks up edits by the first key part, the row UUID, for a creation. */
 export async function hasRowActivity(
@@ -80,4 +80,29 @@ export async function submittedTransaction(db: Db, spaceId: string, submissionId
     )
     .limit(1);
   return row?.id ?? null;
+}
+
+export async function latestUnmatchedAttachment(
+  db: Db,
+  spaceId: string,
+  inboxItemId: string,
+  transactionId: string,
+) {
+  const [last] = await db
+    .select({ attachmentId: sql<string | null>`${activities.payload}->>'attachmentId'` })
+    .from(activities)
+    .where(
+      and(
+        eq(activities.spaceId, spaceId),
+        eq(activities.band, "audit"),
+        eq(activities.type, "receipt_unmatched"),
+        or(
+          sql`${activities.payload}->>'inboxItemId' = ${inboxItemId}`,
+          sql`${activities.payload}->>'transactionId' = ${transactionId}`,
+        ),
+      ),
+    )
+    .orderBy(desc(activities.createdAt), desc(activities.id))
+    .limit(1);
+  return last?.attachmentId;
 }

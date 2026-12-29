@@ -34,7 +34,8 @@
         "INBOX-ADDRESS",
         "INBOX-EMAIL",
         "INBOX-PREVIEW",
-        "INBOX-EMPTY"
+        "INBOX-EMPTY",
+        "INBOX-DIRECT-UNDO"
       ]
     }
   ],

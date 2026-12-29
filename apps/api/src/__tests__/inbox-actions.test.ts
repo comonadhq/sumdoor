@@ -324,6 +324,40 @@ test("[control:INBOX-SCOPES] both write scopes are required before a single inse
   ).toMatchObject({ link: null, status: "pending" });
 }, 30000);
 
+test("[control:INBOX-DIRECT-UNDO] Undo needs Inbox write access and restores the existing Transaction without a second insert", async () => {
+  const bearer = owner.jwt;
+  const input = await document();
+  const created = TRANSACTION_DETAIL.parse(
+    dataOf(await doors.call("rest", { bearer, procedure: "inbox.createTransaction", input })),
+  );
+  const original = await totals();
+  const { id } = input;
+  dataOf(await doors.call("rest", { bearer, procedure: "inbox.unmatch", input: { id } }));
+  const [row] = await admin.execute(sql`select id from activities
+    where space_id=${owner.spaceId} and type='receipt_unmatched' and band='audit'
+    and payload->>'inboxItemId'=${id}`);
+  const request = { procedure: "activities.undo", input: { id: z.guid().parse(row?.id) } };
+  const limited = await doors.mintKey(owner, ["notifications.write"]);
+  expect(refusalOf(await doors.call("rest", { ...request, bearer: limited }))).toMatchObject({
+    code: "SCOPE_REQUIRED",
+    requiredScope: "inbox.write",
+  });
+  const writer = await doors.mintKey(owner, ["notifications.write", "inbox.write"]);
+  sent.length = 0;
+  dataOf(await doors.confirmed("rest", { ...request, bearer: writer }));
+  expect(
+    dataOf(await doors.call("rest", { bearer, procedure: "inbox.get", input: { id } })),
+  ).toMatchObject({
+    status: "matched",
+    link: { transactionId: created.id },
+  });
+  expect((await totals())[0]).toMatchObject({
+    inserts: original[0]?.inserts,
+    links: original[0]?.links,
+  });
+  expect(sent).not.toContain("ledger.snapshot_balances");
+});
+
 test("[control:INBOX-ROLLBACK] a failed final read rolls back insert and attachment and discards all callbacks", async () => {
   const input = await document();
   const before = await totals();

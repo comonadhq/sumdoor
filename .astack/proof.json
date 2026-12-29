@@ -135,6 +135,11 @@
       "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
     },
     {
+      "path": "apps/api/src/services/notifications/read-contracts.ts",
+      "obligation": "INBOX-FACTS",
+      "modelRefs": ["Atomic", "Authorised"]
+    },
+    {
       "path": "apps/api/src/trpc/routers/inbox.ts",
       "obligation": "INBOX-CREATE",
       "modelRefs": [
@@ -847,7 +852,9 @@
         "modelAction": "SetBlock"
       }
     ],
-    "omitted": ["Tests check the four transports, database visibility and email content."]
+    "omitted": [
+      "Tests check the four transports, database visibility, email content and Undo after unmatch."
+    ]
   },
   "model": {
     "module": "formal/b19-s6-inbox-ui/InboxUI.tla",

@@ -436,8 +436,7 @@ test("[control:MATCH-BASE-FACTS] both saved snapshots must agree even when nativ
   expect(await visible()).toMatchObject({ suggestions: [] });
 });
 
-test("unmatch after manual creation releases the original suggestion", async () => {
-  const { id, transactionId, spaceId } = await proposedReceipt();
+async function createDirect(id: string, spaceId: string) {
   const { account } = await createAccount(db, spaceId, {
     name: "Cash",
     kind: "cash",
@@ -445,24 +444,182 @@ test("unmatch after manual creation releases the original suggestion", async () 
     currency: "EUR",
     manual: true,
   });
-  const created = dataOf(
-    await doors.call(
-      "rest",
-      call("inbox.createTransaction", {
-        id,
-        accountId: account.id,
-        amountMinor: -125,
-        currency: "EUR",
-        bookedDate: "2026-10-31",
-        description: "Pencil",
-      }),
-    ),
-  );
-  expect(created).toMatchObject({ accountId: account.id });
+  const input = {
+    id,
+    accountId: account.id,
+    amountMinor: -125,
+    currency: "EUR",
+    bookedDate: "2026-10-31",
+    description: "Pencil",
+  };
+  const create = async () => {
+    const created = dataOf(await doors.call("rest", call("inbox.createTransaction", input)));
+    expect(created).toMatchObject({ accountId: account.id });
+    return z.object({ id: z.guid() }).parse(created).id;
+  };
+  return { create, transactionId: await create() };
+}
+
+async function unmatchDirect(date: string | null = null) {
+  const { spaceId, document } = await fixture();
+  const id = await document({ amountMinor: null, currency: null, date });
+  const { create, transactionId } = await createDirect(id, spaceId);
+  const removed = dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
+  expect(removed).toMatchObject({ inboxItemId: id, transactionId, suggestionId: null });
+  const audit = await one(id, "receipt_unmatched");
+  expect(audit.payload).toMatchObject({ inboxItemId: id, transactionId, suggestionId: null });
+  const compete = () => document({ amountMinor: 125, merchantGuess: "Pencil", date: "2026-10-31" });
+  return { id, spaceId, transactionId, audit, create, compete };
+}
+
+test.each(["missing_amount", "missing_date"])(
+  "direct unmatch restores the link once with %s and no possible suggestion",
+  async (reason) => {
+    const { id, spaceId, transactionId, audit } = await unmatchDirect(
+      reason === "missing_date" ? null : "2026-10-31",
+    );
+    expect(dataOf(await doors.call("rest", start(id)))).toMatchObject({
+      link: null,
+      suggestions: [],
+      unavailableReason: reason,
+    });
+    expect(refusalOf(await undo(audit.id, other.jwt)).code).toBe("FORBIDDEN");
+    const request = call("activities.undo", { id: audit.id });
+    const answer = await doors.confirmed("rest", request);
+    expect(audit.undo).not.toBeNull();
+    expect(dataOf(answer)).toEqual({ id: audit.id, type: "receipt_unmatched" });
+    const links = await db.select().from(attachments).where(eq(attachments.inboxItemId, id));
+    expect(links).toMatchObject([{ spaceId, transactionId, inboxItemId: id }]);
+    const attachmentId = links[0]?.id;
+    for (const door of DOORS) {
+      expect(dataOf(await doors.call(door, call("inbox.get", { id })))).toMatchObject({
+        status: "matched",
+        link: { transactionId, attachmentId },
+        suggestions: [],
+      });
+      expect(
+        dataOf(await doors.call(door, call("transactions.get", { id: transactionId }))),
+      ).toMatchObject({
+        attachments: [{ id: attachmentId, inboxItemId: id }],
+      });
+    }
+    const written = await db
+      .select()
+      .from(activities)
+      .where(
+        and(
+          eq(activities.spaceId, spaceId),
+          eq(activities.correlationId, request.requestId),
+          eq(activities.band, "audit"),
+        ),
+      );
+    expect(written.map((row) => row.type).sort()).toEqual([
+      "activity_undone",
+      "receipt_matched",
+      "transaction_updated",
+    ]);
+    expect(written.every((row) => row.undo === null)).toBe(true);
+    expect((await one(id, "receipt_matched")).payload).toMatchObject({
+      inboxItemId: id,
+      transactionId,
+      attachmentId,
+      suggestionId: null,
+      lineItems: [{ name: "Synthetic" }],
+    });
+    expect(refusalOf(await undo(audit.id)).reason).toBe("already_undone");
+  },
+);
+
+test.each([
+  "matched",
+  "unmatched again",
+  "archived",
+  "deleted",
+  "removed transaction",
+  "deleted transaction",
+  "linked transaction",
+] as const)("direct unmatch refuses stale Undo for %s", async (state) => {
+  const { id, transactionId, audit, create, compete } = await unmatchDirect();
+  switch (state) {
+    case "matched":
+      await create();
+      break;
+    case "unmatched again":
+      await create();
+      dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
+      break;
+    case "archived":
+      await db.update(inboxItems).set({ status: "archived" }).where(eq(inboxItems.id, id));
+      break;
+    case "deleted":
+      await db.delete(inboxItems).where(eq(inboxItems.id, id));
+      break;
+    case "removed transaction":
+      await db
+        .update(transactions)
+        .set({ removedAt: "2026-10-31T00:00:00Z" })
+        .where(eq(transactions.id, transactionId));
+      break;
+    case "deleted transaction":
+      await db.delete(transactions).where(eq(transactions.id, transactionId));
+      break;
+    case "linked transaction": {
+      const otherId = await compete();
+      const [proposal] = MATCH_READ.parse(
+        dataOf(await doors.call("rest", start(otherId))),
+      ).suggestions;
+      if (!proposal) throw new Error("Missing proposal");
+      expect(
+        dataOf(
+          await doors.call(
+            "rest",
+            call("inbox.confirmMatch", { id: otherId, suggestionId: proposal.id }),
+          ),
+        ),
+      ).toMatchObject({ transactionId });
+      break;
+    }
+    default: {
+      const unknown: never = state;
+      throw new Error(`Unexpected state ${unknown}`);
+    }
+  }
+  const links = () => db.select().from(attachments).where(eq(attachments.spaceId, owner.spaceId));
+  const before = await links();
+  expect(refusalOf(await undo(audit.id))).toMatchObject({ code: "CONFLICT", reason: "undo_stale" });
+  expect(await links()).toEqual(before);
+});
+
+test("direct unmatch Undo closes a competing receipt's only suggestion", async () => {
+  const { spaceId, transactionId, audit, compete } = await unmatchDirect();
+  const otherId = await compete();
+  expect(dataOf(await doors.call("rest", start(otherId)))).toMatchObject({
+    suggestions: [{ transactionId }],
+  });
+  dataOf(await undo(audit.id));
+  expect((await getInboxItem(db, spaceId, otherId))?.status).toBe("pending");
+  expect(
+    await db.select().from(suggestions).where(eq(suggestions.inboxItemId, otherId)),
+  ).toMatchObject([{ status: "expired", evidence: { supersededByConfirm: true } }]);
+});
+
+test("direct unmatch releases the original suggestion until Undo", async () => {
+  const { id, transactionId, spaceId } = await proposedReceipt();
+  const direct = await createDirect(id, spaceId);
   expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
   dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
   const fresh = MATCH_READ.parse(dataOf(await doors.call("rest", start(id))));
   expect(fresh.suggestions).toMatchObject([{ transactionId }]);
+  dataOf(await undo((await one(id, "receipt_unmatched")).id));
+  expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
+  expect(dataOf(await doors.call("rest", call("inbox.get", { id })))).toMatchObject({
+    status: "matched",
+    link: { transactionId: direct.transactionId },
+  });
+  expect(await db.select().from(suggestions).where(eq(suggestions.inboxItemId, id))).toMatchObject([
+    { status: "expired", evidence: { supersededByConfirm: true } },
+    { status: "expired", evidence: { supersededByConfirm: true } },
+  ]);
 });
 
 test("[control:MATCH-ALTERNATIVE] unmatch releases only the alternative that the owner never chose", async () => {
