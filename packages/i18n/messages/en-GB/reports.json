@@ -1,6 +1,6 @@
 {
   "flow": {
-    "accounts": "{covered} of {total} accounts synced.",
+    "accounts": "{covered} of {total, plural, one {# account} other {# accounts}} synced.",
     "allocation": "Allocation",
     "apply": "Apply dates",
     "cash": "Cash",

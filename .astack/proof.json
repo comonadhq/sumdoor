@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B15/S4 Flow navigation preserves report state and read-back",
-  "base": "92d7071ec4901f3d9520348056136d36fbce8d8d",
+  "base": "141634041520c3c0a55bde38304f2fcef97b6952",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -264,6 +264,16 @@
       "modelRefs": ["Category"]
     },
     {
+      "path": "apps/dashboard/src/proxy.test.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/proxy.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
       "path": "bun.lock",
       "obligation": "FLOW-NAVIGATION",
       "modelRefs": ["TypeOK", "Identity"]
@@ -352,6 +362,11 @@
       "path": "packages/i18n/messages/en-GB/transactions.json",
       "obligation": "FLOW-CATEGORY",
       "modelRefs": ["Category"]
+    },
+    {
+      "path": "packages/i18n/src/catalogue.test.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
     },
     {
       "path": "packages/i18n/src/namespaces.ts",
