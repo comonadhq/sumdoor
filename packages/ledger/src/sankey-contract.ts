@@ -152,6 +152,7 @@ export interface SankeyRow extends CandidateRow, SankeySplit {
   readonly exponent: number;
   readonly kind: TransferKind | "standard" | "adjustment" | "loan_interest" | "refund";
   readonly merchantId: string | null;
+  readonly merchantResolved?: boolean;
   readonly snapshot: FxSnapshot;
   readonly splits?: readonly SankeySplit[];
   readonly purchaseId?: string | null;

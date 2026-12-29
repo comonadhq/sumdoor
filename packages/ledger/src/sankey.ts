@@ -186,6 +186,7 @@ function allocation(
     band: flow,
     category: dimension(part.categoryId),
     merchant: row.merchantId === null ? null : dimension(row.merchantId),
+    unresolved: row.merchantResolved === false,
     ids,
   };
 }

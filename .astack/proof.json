@@ -139,6 +139,11 @@
       "modelRefs": ["Conservation", "OneResidual"]
     },
     {
+      "path": "packages/ledger/src/sankey.ts",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
+    },
+    {
       "path": "tooling/boundaries.test.ts",
       "obligation": "REPORT-SOURCE",
       "modelRefs": ["OwnSpace", "EligibleOnly"]

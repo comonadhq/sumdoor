@@ -58,7 +58,7 @@ async function project(
     source.rows.flatMap((row) => row.merchantId ?? []),
   );
   const rows = source.rows.map((row) =>
-    row.merchantId && !names.has(row.merchantId) ? { ...row, merchantId: null } : row,
+    row.merchantId && !names.has(row.merchantId) ? { ...row, merchantResolved: false } : row,
   );
   const report = buildSankey(
     { ...source, rows },
@@ -81,7 +81,13 @@ async function project(
     return name === undefined ? [] : [{ id, name }];
   });
   const sourceRevision = createHash("sha256")
-    .update(JSON.stringify([source.sourceRevision, categories, merchants]))
+    .update(
+      JSON.stringify([
+        source.sourceRevision,
+        categories,
+        [...names].sort(([a], [b]) => a.localeCompare(b)),
+      ]),
+    )
     .digest("hex");
   return SANKEY_REPORT.parse({ ...report, sourceRevision, categories, merchants });
 }

@@ -12,6 +12,7 @@ interface Categorised extends Amount {
   category: string;
   merchant: string | null;
   allocationClass?: boolean;
+  unresolved?: boolean;
 }
 
 interface CategoryRefund extends Amount {
@@ -53,9 +54,9 @@ function combine(key: string, parts: Amount[]): Part {
 }
 
 function merchantParts(rows: Categorised[], cap: number) {
-  const merchants = [...group(rows, (r) => r.merchant ?? "unresolved")].map(([key, items]) =>
-    combine(key, items),
-  );
+  const merchants = [
+    ...group(rows, (r) => (r.unresolved ? "unresolved" : (r.merchant ?? "unresolved"))),
+  ].map(([key, items]) => combine(key, items));
   const known = merchants
     .filter((m) => m.key !== "unresolved")
     .sort((a, b) => (a.amount === b.amount ? byKey(a, b) : a.amount > b.amount ? -1 : 1));

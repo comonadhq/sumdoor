@@ -220,5 +220,31 @@ test("I3b_sankey_balances [control:B15-NAMES] resolve only the Space override an
     expect(report.data.merchants).toEqual([{ id: merchantId, name: "Test Shop" }]);
     expect(report.data.nodes.find((n) => n.id.endsWith(":unresolved"))?.amountMinor).toBe(10);
     expect(report.data.summary?.spendMinor).toBe(40);
+    const shop = {
+      categoryId,
+      merchantId,
+      merchantSource: "exact",
+      merchantConfidence: 100,
+    } as const;
+    await insertInBase(stores.owner, space, {
+      ...shop,
+      bookedDate: "2026-09-28",
+      amountMinor: -60,
+    });
+    await insertInBase(stores.owner, space, {
+      ...shop,
+      bookedDate: "2026-10-31",
+      amountMinor: 50,
+      kind: "refund",
+      flowType: "refund",
+    });
+    const ownerRead = await api.transaction((tx) =>
+      inRole(tx, { role: "authenticated", userId: space.userId }, (db) =>
+        readSankey(db, spaceId, period),
+      ),
+    );
+    for (const read of [ownerRead, await readSankey(stores.jobs, spaceId, period)]) {
+      expect(read).toMatchObject({ data: { summary: { spendMinor: 10, refundsMinor: 20 } } });
+    }
   });
 });
