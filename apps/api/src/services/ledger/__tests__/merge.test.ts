@@ -618,3 +618,28 @@ test.each(["essential_regular", "uncategorised"] as const)(
     });
   },
 );
+
+test("a Merchant assignment carries its unlocked display name and Undo restores the previous name", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+    await db.update(tx).set({ displayName: "Old name" }).where(eq(tx.id, canonicalId));
+    await db
+      .update(tx)
+      .set({
+        ...merchant,
+        merchantSource: "user",
+        displayName: "New name",
+        lockedFields: ["merchant_id", "merchant_source", "merchant_confidence"],
+      })
+      .where(eq(tx.id, loserId));
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing assignment preview");
+    const expected = { merchantId: merchant.merchantId, displayName: "New name" };
+    expect(seen.result.survivingFields).toMatchObject(expected);
+    const confirmed = await merge(seen.result.effect);
+    const read = () => getTransactionById(db, space.spaceId, canonicalId);
+    expect(await read()).toMatchObject(expected);
+    await undo(confirmed.id);
+    expect(await read()).toMatchObject({ merchantId: null, displayName: "Old name" });
+  });
+});

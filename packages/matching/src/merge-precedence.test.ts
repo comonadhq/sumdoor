@@ -221,3 +221,22 @@ test("equal Splits with different property order produce no merge conflict", () 
   if (result.kind !== "merge") throw new Error("Missing plan");
   expect(result.conflicts.map(({ field }) => field)).toEqual(["rawDescription"]);
 });
+
+test.each([false, true])(
+  "a Merchant edit respects the survivor's display name lock (%s)",
+  (locked) => {
+    const keep = row("keep", {
+      merchantId: "old",
+      displayName: "Old name",
+      lockedFields: locked ? ["display_name"] : [],
+    });
+    const other = row("other", {
+      merchantId: "new",
+      displayName: "New name",
+      lockedFields: ["merchant_id", "merchant_source", "merchant_confidence"],
+    });
+    expect(planMerge(keep, other, keep.id)).toMatchObject({
+      survivingFields: { merchantId: "new", displayName: locked ? "Old name" : "New name" },
+    });
+  },
+);

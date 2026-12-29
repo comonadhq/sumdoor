@@ -179,7 +179,7 @@ export function planMerge(a: MergeRow, b: MergeRow, choice: string) {
       "flowTypeOverride",
       edited("flow_type_override", keep.flowTypeOverride === null),
     ),
-    displayName: pick("displayName", edited("display_name")),
+    displayName: pick("displayName", edited("display_name", merchant)),
     counterpartyName: pick("counterpartyName", edited("counterparty_name")),
     reconciledAt: pick("reconciledAt", edited("reconciled_at", keep.reconciledAt === null)),
     kind,
