@@ -41,6 +41,7 @@ import {
   lockPurchaseCredits,
   type RefundLocks,
   requireLocked,
+  withRefundRefusal,
 } from "./refund-history";
 import { classifyTransactions, refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
@@ -279,7 +280,9 @@ async function decide(
   if (!saved) throw new Error("Duplicate decision changed");
 }
 
-export async function dismissDuplicate(db: Db, spaceId: string, candidateId: string) {
+export const dismissDuplicate = withRefundRefusal(dismissCandidate);
+
+async function dismissCandidate(db: Db, spaceId: string, candidateId: string) {
   const candidate = await candidateById(db, spaceId, candidateId);
   if (candidate?.status !== "open") return missing;
   const pair = await lockPair(db, spaceId, candidate);
@@ -412,7 +415,9 @@ async function applyPlan(
   return [event, moved];
 }
 
-export async function confirmMerge(
+export const confirmMerge = withRefundRefusal(mergeCandidate);
+
+async function mergeCandidate(
   db: Db,
   spaceId: string,
   input: Input & { effect: string },
@@ -431,7 +436,9 @@ export async function confirmMerge(
   return { ...checked, events };
 }
 
-export async function checkMergeUndo(db: Db, spaceId: string, { payload, undo }: Change) {
+export const checkMergeUndo = withRefundRefusal(prepareUnmerge, UNDO_STALE);
+
+async function prepareUnmerge(db: Db, spaceId: string, { payload, undo }: Change) {
   const { candidateId, canonicalId, loserId } = payload;
   const candidate = await candidateById(db, spaceId, candidateId);
   if (candidate?.status !== "merged") return UNDO_STALE;
@@ -451,7 +458,9 @@ export async function checkMergeUndo(db: Db, spaceId: string, { payload, undo }:
 }
 
 type Prepared = Extract<Awaited<ReturnType<typeof checkMergeUndo>>, { ok: true }>["prepared"];
-export async function unmerge(
+export const unmerge = withRefundRefusal(restorePair, UNDO_STALE);
+
+async function restorePair(
   db: Db,
   spaceId: string,
   { payload: { canonicalId, loserId, candidateId } }: Change,

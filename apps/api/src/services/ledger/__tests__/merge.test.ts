@@ -510,3 +510,66 @@ test.each(["GBP", "EUR"])(
     });
   },
 );
+
+test.each(["confirm", "dismiss", "undo"])(
+  "%s refuses a credit committed while the purchase lock waits",
+  async (operation) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId, userId } = space;
+      const { canonicalId, input, preview, merge, hooks } = await fixture(space);
+      await db.update(tx).set(merchant).where(eq(tx.id, canonicalId));
+      const seen = await preview();
+      if (!seen.ok) throw new Error("Missing purchase");
+      const merged = operation === "undo" ? await merge(seen.result.effect) : null;
+      const held = Promise.withResolvers<void>();
+      const writer = Promise.withResolvers<number>();
+      const [credit, decision] = await Promise.allSettled([
+        db.transaction(async (holder) => {
+          await holder.execute(
+            sql`select id from public.transactions where id = ${canonicalId} for update`,
+          );
+          held.resolve();
+          const pid = await writer.promise;
+          const deadline = Date.now() + 3000;
+          for (;;) {
+            const [wait] = await holder.execute(
+              sql`select pg_backend_pid() = any(pg_blocking_pids(${pid}::int)) as blocked`,
+            );
+            if (wait?.blocked) break;
+            if (Date.now() > deadline) throw new Error("Decision did not wait for the purchase");
+            await Bun.sleep(5);
+          }
+          await insertInBase(holder, space, {
+            ...merchant,
+            amountMinor: 500,
+            bookedDate: "2026-10-31",
+          });
+        }),
+        owner(space, async (write) => {
+          const [backend] = await write.execute(sql`select pg_backend_pid() as pid`);
+          writer.resolve(Number(backend?.pid));
+          await held.promise;
+          if (merged)
+            return undoActivity(write, userPrincipal(userId, spaceId), merged.id, () => {}, hooks);
+          if (operation === "dismiss") return dismissDuplicate(write, spaceId, input.candidateId);
+          return confirmMerge(write, spaceId, { ...input, effect: seen.result.effect }, hooks);
+        }),
+      ]);
+      if (credit.status === "rejected") throw credit.reason;
+      if (merged) {
+        expect(decision).toMatchObject({
+          status: "rejected",
+          reason: { code: "CONFLICT", cause: { doorError: { reason: "undo_stale" } } },
+        });
+      } else {
+        expect(decision).toMatchObject({
+          status: "fulfilled",
+          value: { ok: false, refusal: { code: "CONFLICT", reason: "refund_inputs_changed" } },
+        });
+      }
+      expect(
+        await db.select().from(candidates).where(eq(candidates.id, input.candidateId)),
+      ).toMatchObject([{ status: merged ? "merged" : "open" }]);
+    });
+  },
+);
