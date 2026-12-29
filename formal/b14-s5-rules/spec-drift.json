@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b14-s5-rules/contract.md"
+  ],
+  "tests": [
+    "packages/categories/src/rules.test.ts",
+    "apps/api/src/services/enrichment/__tests__/rules.test.ts",
+    "apps/api/src/services/ledger/__tests__/rule-contracts.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B14-ORDER",
+      "controls": [
+        "B14-ORDER"
+      ]
+    },
+    {
+      "criterion": "B14-PROTECTED",
+      "controls": [
+        "B14-PROTECTED"
+      ]
+    },
+    {
+      "criterion": "B14-REVISION",
+      "controls": [
+        "B14-REVISION"
+      ]
+    },
+    {
+      "criterion": "B14-RUN",
+      "controls": [
+        "B14-RUN"
+      ]
+    },
+    {
+      "criterion": "B14-INVERSE",
+      "controls": [
+        "B14-INVERSE"
+      ]
+    }
+  ],
+  "exemptions": []
+}

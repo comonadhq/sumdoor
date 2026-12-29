@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import type { ActivityActor, DomainEvent } from "../services/emission";
+import { type ActivityActor, type DomainEvent, emit } from "../services/emission";
 import { markAuditRecorded, type WrittenFields } from "../services/platform/audit";
 import type { EntryDoor, Transaction } from "../trpc/context";
 import type { DispatchHooks } from "../trpc/init";
@@ -69,10 +69,17 @@ function logMutation(ctx: MutationContext, events: readonly DomainEvent[]) {
   );
 }
 
-type MutationDispatch = {
-  readonly event: DomainEvent;
+type RecordedDispatch = {
+  readonly recorded: true;
   readonly trigger: (hooks: DispatchHooks) => void;
+  readonly onFailure: () => void;
 };
+type MutationDispatch =
+  | RecordedDispatch
+  | {
+      readonly event: DomainEvent;
+      readonly trigger: (hooks: DispatchHooks) => void;
+    };
 
 // Source: ADR 0006 D6; B07 Contracts › Activity handler registry.
 export function afterMutation(
@@ -86,6 +93,17 @@ export function afterMutation(
     door: ctx.entryDoor,
     correlationId: ctx.requestId,
   };
+  if (dispatch && "recorded" in dispatch) {
+    dispatch.trigger({
+      emission: { envelope, events: [] },
+      onSuccess: () => logMutation(ctx, events),
+      onFailure: () => {
+        dispatch.onFailure();
+        logMutation(ctx, events);
+      },
+    });
+    return;
+  }
   if (events.length > 0) {
     ctx.emitAfterCommit(
       envelope,
@@ -129,4 +147,22 @@ export async function afterPrivilegedMutation(
   await ctx.db.execute(sql`select set_config('app.audit_actor_id', ${ctx.principal.userId}, true)`);
   await markAuditRecorded(ctx.db);
   afterMutation(ctx, events);
+}
+
+export async function recordMutation(
+  ctx: PrivilegedMutationContext,
+  events: readonly DomainEvent[],
+  dispatch: RecordedDispatch,
+) {
+  await emit(
+    ctx.db,
+    {
+      ...actorOf(ctx.principal),
+      spaceId: ctx.principal.spaceId,
+      door: ctx.entryDoor,
+      correlationId: ctx.requestId,
+    },
+    events.map((event) => withCredential(ctx.principal, event)),
+  );
+  afterMutation(ctx, events, dispatch);
 }

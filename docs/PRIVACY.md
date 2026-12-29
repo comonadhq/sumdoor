@@ -57,6 +57,8 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `wallets`, `accounts`, `account_balances_daily`, `valuations` | `space_life`, delete · export | B07/S1 |
 | `transactions` | `space_life`, delete · export | B07/S2 |
 | `transfers` | `space_life`, delete · export | B14/S1 |
+| `rules` | `space_life`, delete · export | B14/S5 |
+| `rule_runs` | `space_life`, delete · export | B14/S5 |
 | `transfer_suggestions` | `space_life`, delete · export | B14/S1 |
 | `rejected_transfers` | `space_life`, delete · export | B14/S1 |
 | `transaction_splits`, `tags`, `transaction_tags` | `space_life`, delete · export | B07/S3 |

@@ -16,7 +16,7 @@ import {
 } from "./config";
 import { DOOR_USAGE, type DoorFlag, type DoorUsage, GROUP_DESCRIPTIONS, kebab } from "./door-usage";
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
-import { type CliCommandEvent, requestRestDoor } from "./http";
+import { type CliCommandEvent, isMutation, requestRestDoor } from "./http";
 import { integerOption } from "./integer-flag";
 import { formatOutput, printableIndentedLines, resolveOutputMode } from "./output";
 
@@ -581,16 +581,22 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         const globals = readGlobalOptions(cmd);
         const fromStdin = globals.stdin === true ? await readStdinObject() : {};
         const input = flagInput(usage.flags, localOpts, fromStdin);
-        if (globals.dryRun && door.command.startsWith("import ") && "file" in input)
+        if (
+          globals.dryRun &&
+          isMutation(door) &&
+          door.command.startsWith("import ") &&
+          "file" in input
+        )
           input.file = "[redacted]";
         const request = doorRequest(door, input);
-        const staysOffline = globals.dryRun === true && door.method !== "GET" && !door.confirm;
+        const staysOffline = globals.dryRun === true && isMutation(door) && !door.confirm;
         const { token, apiUrl } = staysOffline
           ? { token: "", apiUrl: resolveApiUrl(globals) }
           : await resolveAuthenticated(globals);
         const data = await requestRestDoor({
           apiUrl,
           method: door.method,
+          readOnly: door.readOnly,
           ...request,
           token,
           confirm: door.confirm,

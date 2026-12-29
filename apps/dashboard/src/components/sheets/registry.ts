@@ -2,6 +2,7 @@ import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
 
 import { ACCOUNT_CREATE_SHEET, ACCOUNT_SHEET } from "../../lib/search-params/accounts";
+import { RULE_SHEET } from "../../lib/search-params/rules";
 import { AddDataSheetContent } from "../add-data/sheet";
 import { SheetLoading } from "./sheet-loading";
 
@@ -20,6 +21,11 @@ export const SHEETS: readonly SheetRegistration[] = [
   /* lane: spine */
   { id: "add-data", block: "B06", component: AddDataSheetContent },
   /* lane: A */
+  {
+    id: RULE_SHEET,
+    block: "B14",
+    component: dynamic(() => import("../rules/rule-sheet"), { ssr: false, loading: SheetLoading }),
+  },
   {
     id: ACCOUNT_SHEET,
     block: "B08",

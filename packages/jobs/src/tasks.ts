@@ -34,6 +34,13 @@ const SPINE_ROUTED_TASKS: readonly TaskId[] = ["fx.daily"];
 
 /* ═══ Lane A — ledger & rhythm (ADR 0005 D1) ═════════════════════════════════════════════════ */
 const LANE_A_TASK_DESCRIPTORS = {
+  "rules.apply": {
+    id: "rules.apply",
+    payload: TASK_PAYLOADS["rules.apply"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
   "ledger.detect_transfers": {
     id: "ledger.detect_transfers",
     payload: TASK_PAYLOADS["ledger.detect_transfers"],
@@ -61,6 +68,7 @@ const LANE_A_ROUTED_TASKS: readonly TaskId[] = [
   "ledger.snapshot_balances",
   "ledger.snapshot_balances_daily",
   "ledger.detect_transfers",
+  "rules.apply",
 ];
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */

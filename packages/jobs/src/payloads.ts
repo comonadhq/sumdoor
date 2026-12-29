@@ -152,6 +152,7 @@ const postedSource = {
   syncRunId: jobUuid().optional(),
 };
 const LANE_A_TASK_PAYLOADS = {
+  "rules.apply": z.strictObject({ spaceId: jobUuid(), ruleRunId: jobUuid() }),
   "ledger.detect_transfers": z
     .strictObject({ spaceId: jobUuid(), ...postedSource, to: jobCurrencyCode().optional() })
     .refine(

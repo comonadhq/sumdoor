@@ -1105,6 +1105,8 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.notification_deliveries.reason",
       "public.notification_deliveries.status",
       "public.notification_settings.channel",
+      "public.rule_runs.failure_code",
+      "public.rule_runs.status",
       "public.spaces.plan",
       "public.tax_rules.kind",
       "public.transaction_splits.flow_type",

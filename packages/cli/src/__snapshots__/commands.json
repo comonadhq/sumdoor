@@ -152,6 +152,7 @@
   },
   {
     "operationId": "imports.proposeMapping",
+    "readOnly": true,
     "command": "import propose-mapping",
     "method": "POST",
     "path": "/imports/mapping",
@@ -312,6 +313,42 @@
     "method": "GET",
     "path": "/reports/net-worth",
     "scope": "reports.read"
+  },
+  {
+    "operationId": "rules.applyRule",
+    "command": "rules apply-rule",
+    "method": "POST",
+    "path": "/rules/apply",
+    "scope": "rules.write"
+  },
+  {
+    "operationId": "rules.create",
+    "command": "rules create",
+    "method": "POST",
+    "path": "/rules",
+    "scope": "rules.write"
+  },
+  {
+    "operationId": "rules.list",
+    "command": "rules list",
+    "method": "GET",
+    "path": "/rules",
+    "scope": "rules.read"
+  },
+  {
+    "operationId": "rules.preview",
+    "command": "rules preview",
+    "method": "POST",
+    "path": "/rules/preview",
+    "scope": "rules.read",
+    "readOnly": true
+  },
+  {
+    "operationId": "rules.update",
+    "command": "rules update",
+    "method": "PATCH",
+    "path": "/rules/{id}",
+    "scope": "rules.write"
   },
   {
     "operationId": "search.global",

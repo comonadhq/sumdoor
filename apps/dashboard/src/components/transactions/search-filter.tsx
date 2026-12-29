@@ -46,7 +46,7 @@ import { type FilterPlaceProps, rowsAt, type TransactionPlaceRow } from "./regis
 const SEARCH_DEBOUNCE_MS = 200;
 const NO_ROWS: readonly never[] = [];
 
-const KIND_MESSAGE_KEYS = {
+export const KIND_MESSAGE_KEYS = {
   standard: "ledger.transactions.kind.standard",
   transfer: "ledger.transactions.kind.transfer",
   cc_payment: "ledger.transactions.kind.ccPayment",

@@ -11,7 +11,7 @@ export const jobRouter = router({
         tool: "job_status",
         title: "Read job status",
         description:
-          "Read an export, import or Base currency recompute by kind and id. For a completed export, each call issues a download link for up to 24 hours, until seven days after the request. Never share the link.",
+          "Read a rule_run, export, import or Base currency recompute by kind and id. For a completed export, each call issues a download link for up to 24 hours, until seven days after the request. Never share the link.",
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,

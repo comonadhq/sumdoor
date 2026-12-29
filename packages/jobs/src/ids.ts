@@ -6,6 +6,7 @@ export const LANE_A_TASK_IDS = [
   "ledger.snapshot_balances",
   "ledger.snapshot_balances_daily",
   "ledger.detect_transfers",
+  "rules.apply",
 ] as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */

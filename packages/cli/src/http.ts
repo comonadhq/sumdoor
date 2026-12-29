@@ -13,6 +13,7 @@ export type CliCommandEvent = Readonly<{
 
 export type RestRequestOptions = Readonly<{
   readonly apiUrl: string;
+  readonly readOnly?: boolean | undefined;
   readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   readonly path: string;
   readonly token: string;
@@ -26,6 +27,10 @@ export type RestRequestOptions = Readonly<{
   readonly commandName?: string | undefined;
   readonly onCommandEvent?: ((event: CliCommandEvent) => void) | undefined;
 }>;
+
+export function isMutation(request: Pick<RestRequestOptions, "method" | "readOnly">) {
+  return request.method !== "GET" && !request.readOnly;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -65,7 +70,7 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
   }
   const url = `${base}/v1${options.path}`;
 
-  const isPreview = options.dryRun === true && options.method !== "GET";
+  const isPreview = options.dryRun === true && isMutation(options);
   const preview = {
     dryRun: true,
     method: options.method,

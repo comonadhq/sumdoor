@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B19/S4b The extraction cascade preserves valid fields and invoice facts",
-  "base": "ce9af8ca8ad488d126a3c1106c87d3ddce48202d",
+  "base": "65981922b9fd943bd0e621a1b0c1fbf92b95fc87",
   "scope": [
     {
       "path": ".astack/proof.json",

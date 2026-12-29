@@ -79,6 +79,7 @@ describe("[control:B10-S3-PURITY] packages/categories is pure", () => {
       "hints.ts",
       "index.ts",
       "refund-hook.ts",
+      "rules.ts",
       "tree.ts",
     ]);
   });

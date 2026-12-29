@@ -73,6 +73,24 @@ const csvSignage = text("signage", "signage", "outflow_negative or outflow_posit
 const importId = text("id", "id", "Import batch id");
 const csvBatch = [importId, csvMapping, csvSignage];
 
+const ruleDetails: DoorFlag[] = [
+  text("name", "name", "Rule name"),
+  { field: "priority", flag: "priority", takes: "integer", description: "Evaluation order" },
+  text("effectiveFrom", "effective-from", "First Effective date"),
+  importJson("conditions", "Matching conditions in JSON"),
+  importJson("actions", "Changes in JSON"),
+  { field: "active", flag: "active", takes: "boolean", description: "Enable this Rule" },
+];
+const targets: DoorFlag[] = [
+  text("ruleId", "rule-id", "Saved Rule id"),
+  importJson("draft", "Draft Rule in JSON"),
+  {
+    field: "transactionIds",
+    flag: "transaction-ids",
+    takes: "text_list",
+    description: "Selected Transaction IDs",
+  },
+];
 const CATEGORY_ID = text("id", "id", "Category id");
 const CATEGORY_NAME = text("name", "name", "Category name");
 const CATEGORY_DETAILS = [
@@ -514,6 +532,40 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       }),
     },
   ],
+  [
+    "rules.list",
+    { description: "List Rules and read a run", flags: [text("runId", "run-id", "Rule run id")] },
+  ],
+  ["rules.create", { description: "Save a Rule", flags: ruleDetails }],
+  [
+    "rules.update",
+    { description: "Edit a Rule", flags: [text("id", "id", "Rule id"), ...ruleDetails] },
+  ],
+  [
+    "rules.preview",
+    {
+      description: "Preview a saved Rule or draft",
+      flags: [
+        ...targets,
+        text(
+          "similarToTransactionId",
+          "similar-to-transaction-id",
+          "Reserved for similarity search",
+        ),
+      ],
+    },
+  ],
+  [
+    "rules.applyRule",
+    {
+      description: "Apply a saved Rule or draft",
+      flags: [
+        ...targets,
+        text("previewRevision", "preview-revision", "Approved preview"),
+        text("mutationId", "mutation-id", "Request id"),
+      ],
+    },
+  ],
   ["imports.list", { description: "List Import batches", flags: [] }],
   ["imports.undo", { description: "Undo a completed Import batch", flags: [importId] }],
   [
@@ -584,7 +636,10 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     "job.status",
     {
       description: "Read the status of one job",
-      flags: [text("id", "id", "Job id"), text("kind", "kind", "export, import or recompute")],
+      flags: [
+        text("id", "id", "Job id"),
+        text("kind", "kind", "export, import, recompute or rule_run"),
+      ],
     },
   ],
   /* lane: C */
