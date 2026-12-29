@@ -18,10 +18,10 @@ import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { FIRST_LEDGER_DATE } from "../../lib/search-params/transactions";
-import { useTRPC } from "../../trpc/client";
+import { useRouterRefresh, useTRPC } from "../../trpc/client";
 import { Field } from "../accounts/field";
 import { LoadFailed } from "../accounts/load-failed";
 import { useMoneyFormat } from "../accounts/use-money-format";
@@ -103,11 +103,19 @@ function Result({ id, done }: { id: string; done: () => void }) {
       },
     ),
   );
+  const client = useQueryClient();
+  const refresh = useRouterRefresh();
+  const refreshed = useRef<string | null>(null);
+  const run = answer.data?.run;
+  useEffect(() => {
+    if (run?.status !== "completed" || refreshed.current === id) return;
+    refreshed.current = id;
+    void client.invalidateQueries(trpc.transactions.pathFilter()).then(() => refresh.request());
+  }, [client, id, refresh, run?.status, trpc]);
   if (answer.isError)
     return (
       <LoadFailed queries={[answer]} message={t("failure")} onRetry={() => void answer.refetch()} />
     );
-  const run = answer.data?.run;
   if (!run) return <Skeleton className="h-12" />;
   return (
     <div className="space-y-3" aria-live="polite">

@@ -10,12 +10,14 @@ const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
 import { focusManager, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
-import { createTRPCClient } from "@trpc/client";
+import { createTRPCClient, getUntypedClient } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createLoader } from "nuqs/server";
-import type { ReactNode, SetStateAction } from "react";
+import { act, type ReactNode, type SetStateAction } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -24,10 +26,12 @@ import {
   transactionsQuery,
 } from "../../lib/search-params/transactions";
 import { sanitizeTableSettings } from "../../lib/table-settings";
+import { createMountedRoot, createTestDom, DomEvent } from "../../test/dom";
 import * as trpc from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
 import { createRefreshQueue } from "../../trpc/refresh-queue";
+import { SimilarAction } from "../rules/similar-action";
 import {
   type BulkErrorState,
   type BulkRequestOrigin,
@@ -1208,4 +1212,107 @@ test("clearing a Split Category leaves the other line and both amounts and notes
     first,
     { ...second, categoryId: null },
   ]);
+});
+
+test("a completed similar Rule refreshes Transactions once after the pending run", async () => {
+  const queryClient = makeQueryClient();
+  const client = createTRPCClient<AppRouter>({ links: [] });
+  const api = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
+  queryClient.setQueryData([["profile", "get"], { type: "query" }], { locale: "en-GB" });
+  queryClient.setQueryData(api.profile.options.queryKey(), {
+    countries: [],
+    currencies: [{ code: "GBP", exponent: 2 }],
+  });
+  queryClient.setQueryData(api.rules.list.queryKey({}), { rules: [], run: null });
+  const source = {
+    ...transaction("source", { displayName: "Orchard" }),
+    notes: null,
+    tags: [],
+    attachments: [],
+    splits: [],
+    splitsStale: false,
+    transfer: null,
+    flowTypeOverride: null,
+  };
+  const match = { ...source, id: "match" };
+  queryClient.setQueryData(api.transactions.get.queryKey({ id: match.id }), match);
+  const runId = "run";
+  const query = spyOn(getUntypedClient(client), "query")
+    .mockResolvedValueOnce({ draftId: "draft", similarTransactions: [match] })
+    .mockResolvedValueOnce({
+      previewRevision: "revision",
+      affectedCount: 1,
+      changes: [match],
+      skipped: [],
+    })
+    .mockResolvedValueOnce({ run: { id: runId, status: "pending" } })
+    .mockResolvedValue({ run: { id: runId, status: "completed", affectedCount: 1 } });
+  const mutation = spyOn(getUntypedClient(client), "mutation").mockResolvedValue({
+    runId,
+    ruleId: "rule",
+  });
+  const invalidate = spyOn(queryClient, "invalidateQueries");
+  const routerRefresh = mock(() => {});
+  const queue = createRefreshQueue(routerRefresh);
+  const refresh = spyOn(trpc, "useRouterRefresh").mockReturnValue(queue);
+  const dom = createTestDom();
+  const container = dom.doc.createElement("div");
+  dom.doc.body?.appendChild(container);
+  const root = createMountedRoot(createRoot, container);
+  const tick = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  const click = async (word: string) => {
+    const node =
+      word === "checkbox"
+        ? dom.doc.querySelector('[role="checkbox"]')
+        : dom.doc.querySelectorAll("button").find((button) => button.textContent === word);
+    if (!node) throw new Error("Missing " + word + " in " + dom.doc.body?.textContent);
+    await act(async () => {
+      node.dispatchEvent(new DomEvent("click", { bubbles: true }));
+    });
+    await tick();
+  };
+  try {
+    await act(async () =>
+      root.render(
+        inCatalogue(
+          <QueryClientProvider client={queryClient}>
+            <trpc.TRPCProvider trpcClient={client} queryClient={queryClient}>
+              <SimilarAction transaction={source} />
+            </trpc.TRPCProvider>
+          </QueryClientProvider>,
+        ),
+      ),
+    );
+    await click(enGB.rules.similar);
+    await click(enGB.rules.find);
+    await click("checkbox");
+    await click(enGB.rules.similarReview);
+    await click(enGB.rules.similarConfirm);
+    await tick();
+    expect(mutation.mock.calls[0]?.[0]).toBe("rules.applyRule");
+    expect(dom.doc.body?.textContent).toContain(enGB.rules.pending);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(routerRefresh).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        await queryClient.refetchQueries(api.rules.list.queryFilter({ runId }));
+      });
+      await tick();
+      expect(dom.doc.body?.textContent).toContain(enGB.rules.completed);
+      expect(invalidate.mock.calls).toEqual([[api.transactions.pathFilter()]]);
+      expect(routerRefresh).toHaveBeenCalledTimes(1);
+      queue.committed();
+    }
+  } finally {
+    await act(async () => root.unmount());
+    dom.restore();
+    refresh.mockRestore();
+    invalidate.mockRestore();
+    mutation.mockRestore();
+    query.mockRestore();
+    queryClient.clear();
+  }
 });

@@ -329,6 +329,11 @@
       "modelRefs": ["TypeOK", "PairVisible"]
     },
     {
+      "path": "apps/dashboard/src/test/dom.ts",
+      "obligation": "B14-REVIEW",
+      "modelRefs": ["TypeOK", "ExactSelection"]
+    },
+    {
       "path": "docs/adr/0010-adr-process.md",
       "obligation": "B14-PAIR",
       "modelRefs": ["TypeOK", "PairVisible"]
