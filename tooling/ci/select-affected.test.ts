@@ -171,7 +171,9 @@ describe("affected test selection", () => {
     }
   });
 
-  test("[control:CI-AFFECTED-GRAPH] selects direct and transitive workspace importers on pull_request and skips DB when unaffected", () => {
+  const graphControl = "[control:CI-AFFECTED-GRAPH]";
+
+  test(`${graphControl} selects direct and transitive workspace importers on pull_request and skips DB when unaffected`, () => {
     const unitOnly = selectAffectedTests({
       event: "pull_request",
       changedFiles: ["packages/cache/src/lru.ts"],
@@ -220,7 +222,7 @@ describe("affected test selection", () => {
     [4, 1],
     [5, 5],
     [7, 6],
-  ] as const)("plans %i affected DB files across %i shards", (count, expected) => {
+  ] as const)(`${graphControl} plans %i affected DB files across %i shards`, (count, expected) => {
     const plan = buildTestPlan({
       mode: "affected",
       reason: "DB tests changed",
