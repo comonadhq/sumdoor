@@ -144,12 +144,16 @@ export function normaliseFingerprintDescription(
   return description.normalize("NFKC").toLowerCase().replace(WHITESPACE_OR_CONTROL, " ").trim();
 }
 
+export function isFingerprintAccountId(value: unknown): boolean {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
 /** Computes the tier-4 SHA-256 transaction fingerprint over accountId, amountMinor, currency and normalised description, or null when the description is empty or the amount is null (ADR 0014 D3). */
 export function fingerprint(input: FingerprintInput): TransactionFingerprint {
   if (typeof input !== "object" || input === null) {
     throw new FingerprintError("invalid_input", "fingerprint: input must be an object");
   }
-  if (typeof input.accountId !== "string" || !UUID_PATTERN.test(input.accountId)) {
+  if (!isFingerprintAccountId(input.accountId)) {
     throw new FingerprintError("invalid_account_id", "fingerprint: accountId must be a UUID");
   }
   if (input.amountMinor !== null && !Number.isSafeInteger(input.amountMinor)) {

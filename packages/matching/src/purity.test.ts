@@ -86,6 +86,8 @@ test.each([
   'import {SIGN} from "@sumdoor/db/vocabularies"',
   'import "@sumdoor/supabase"',
   'import "node:fs"',
+  'import rules from "../goldens/dedup/thresholds.json"',
+  'import("node:fs")',
   'export * from "@sumdoor/db"',
   'import "cross-fetch"',
   "fetch(url)",
