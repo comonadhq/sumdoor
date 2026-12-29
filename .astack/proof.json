@@ -1,207 +1,148 @@
 {
   "version": 1,
-  "change": "B19/S4b The extraction cascade preserves valid fields and invoice facts",
-  "base": "f5eb3cd44cc84148beb66db77080bfa5b91f0a65",
+  "change": "B19/S5 Score Inbox candidates and verify the frozen pairs",
+  "base": "993b0d052a4ea5b928f6ed4e6151bd8312861b2c",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "apps/api/fly.preview.toml",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
-    },
-    {
-      "path": "apps/api/fly.toml",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/__tests__/extraction.test.ts",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/__tests__/ingest.test.ts",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/env.ts",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/events.ts",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/extraction.ts",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/ingest.ts",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/jobs/ingest.ts",
-      "obligation": "CASCADE-ACCESS",
-      "modelRefs": ["OwnSpace"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/read-contracts.ts",
-      "obligation": "CASCADE-ACCESS",
-      "modelRefs": ["OwnSpace"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/receive.ts",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/inbox.ts",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
-    },
-    {
-      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
-      "obligation": "CASCADE-ACCESS",
-      "modelRefs": ["OwnSpace"]
+      "path": "bun.lock",
+      "obligation": "INBOX-EVAL",
+      "modelRefs": ["Reviewed"]
     },
     {
       "path": "docs/product/blocks/B19.md",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "docs/product/pending/alex-b19-s4b-extraction-cascade.md",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
+      "path": "docs/product/pending/alex-b19-s5-matching-scorer.md",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "formal/b19-s4b-extraction-cascade/ExtractionCascade.cfg",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
+      "path": "formal/b19-s5-matching-scorer/InboxScorer.cfg",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "formal/b19-s4b-extraction-cascade/ExtractionCascade.tla",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
+      "path": "formal/b19-s5-matching-scorer/InboxScorer.tla",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "formal/b19-s4b-extraction-cascade/contract.md",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
+      "path": "formal/b19-s5-matching-scorer/contract.md",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "formal/b19-s4b-extraction-cascade/spec-drift.json",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"]
+      "path": "formal/b19-s5-matching-scorer/spec-drift.json",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "packages/db/src/queries/inbox.ts",
-      "obligation": "CASCADE-ACCESS",
-      "modelRefs": ["OwnSpace"]
+      "path": "package.json",
+      "obligation": "INBOX-EVAL",
+      "modelRefs": ["Reviewed"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
+      "path": "packages/inbox/goldens/labels.json",
+      "obligation": "INBOX-EVAL",
+      "modelRefs": ["Reviewed"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "CASCADE-COMMIT",
-      "modelRefs": ["CommitOnce"]
+      "path": "packages/inbox/goldens/profile.json",
+      "obligation": "INBOX-EVAL",
+      "modelRefs": ["Reviewed"]
     },
     {
-      "path": "packages/documents/goldens/cascade-answers.json",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+      "path": "packages/inbox/package.json",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "packages/documents/goldens/cascade-labels.json",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+      "path": "packages/inbox/src/index.ts",
+      "obligation": "INBOX-ELIGIBILITY",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold"]
     },
     {
-      "path": "packages/documents/goldens/cascade-profile.json",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+      "path": "packages/inbox/src/score.test.ts",
+      "obligation": "INBOX-ELIGIBILITY",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold"]
     },
     {
-      "path": "packages/documents/package.json",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+      "path": "packages/inbox/src/score.ts",
+      "obligation": "INBOX-ELIGIBILITY",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold"]
     },
     {
-      "path": "packages/documents/src/cascade.test.ts",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+      "path": "packages/inbox/src/thresholds.ts",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "packages/documents/src/checks.ts",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+      "path": "packages/inbox/tsconfig.json",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "packages/documents/src/merge.ts",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "INBOX-SIGNALS",
+      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
     },
     {
-      "path": "packages/documents/src/quality.ts",
-      "obligation": "CASCADE-FIELDS",
-      "modelRefs": ["Threshold", "KeepValid", "Selective"]
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "INBOX-EVAL",
+      "modelRefs": ["Reviewed"]
+    },
+    {
+      "path": "tooling/eval/inbox.test.ts",
+      "obligation": "INBOX-EVAL",
+      "modelRefs": ["Reviewed"]
+    },
+    {
+      "path": "tooling/eval/inbox.ts",
+      "obligation": "INBOX-EVAL",
+      "modelRefs": ["Reviewed"]
+    },
+    {
+      "path": "tooling/package.json",
+      "obligation": "INBOX-EVAL",
+      "modelRefs": ["Reviewed"]
     }
   ],
   "domain": {
     "context": "Inbox and documents",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/inbox/extraction.ts",
-      "symbol": "extractInboxDocument"
+      "path": "packages/inbox/src/score.ts",
+      "symbol": "scoreMatch"
     },
-    "terms": ["Space", "Inbox item", "Minor units"],
+    "terms": ["Inbox item", "Match suggestion", "Transaction", "Minor units"],
     "invariants": [
       {
-        "name": "OwnSpace",
-        "modelRef": "OwnSpace"
+        "name": "Bounded",
+        "modelRef": "Bounded"
+      },
+      {
+        "name": "WithholdMissing",
+        "modelRef": "WithholdMissing"
       },
       {
         "name": "Threshold",
         "modelRef": "Threshold"
       },
       {
-        "name": "KeepValid",
-        "modelRef": "KeepValid"
-      },
-      {
-        "name": "Selective",
-        "modelRef": "Selective"
-      },
-      {
-        "name": "CommitOnce",
-        "modelRef": "CommitOnce"
+        "name": "Reviewed",
+        "modelRef": "Reviewed"
       }
     ],
     "adrs": [
@@ -211,8 +152,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b19-s4b-extraction-cascade/spec-drift.json",
-      "criteria": ["CASCADE-ACCESS", "CASCADE-FIELDS", "CASCADE-COMMIT"]
+      "matrix": "formal/b19-s5-matching-scorer/spec-drift.json",
+      "criteria": ["INBOX-SIGNALS", "INBOX-ELIGIBILITY", "INBOX-EVAL"]
     }
   },
   "category": {
@@ -221,34 +162,34 @@
     },
     "objects": [
       {
-        "name": "AnswerAndExponents",
+        "name": "MatchFacts",
         "link": {
-          "path": "packages/documents/src/quality.ts",
-          "symbol": "quality"
+          "path": "packages/inbox/src/score.ts",
+          "symbol": "scoreMatch"
         }
       },
       {
-        "name": "QualityScore",
+        "name": "ScoredPair",
         "link": {
-          "path": "packages/documents/src/quality.ts",
-          "symbol": "quality"
+          "path": "packages/inbox/src/score.ts",
+          "symbol": "scoreMatch"
         }
       }
     ],
     "arrows": [
       {
-        "name": "quality",
-        "from": "AnswerAndExponents",
-        "to": "QualityScore",
+        "name": "scoreMatch",
+        "from": "MatchFacts",
+        "to": "ScoredPair",
         "link": {
-          "path": "packages/documents/src/quality.ts",
-          "symbol": "quality"
+          "path": "packages/inbox/src/score.ts",
+          "symbol": "scoreMatch"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal typed fields, confidence and currency exponents yield the same score.",
+    "equality": "The same pair facts, snapshots, calibration and decline history yield the same signals and decision.",
     "laws": [
       {
         "law": "id-left",
@@ -291,135 +232,86 @@
         "reason": "The score uses no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/documents/src/cascade.test.ts"
+    "typedWitness": "packages/inbox/src/score.test.ts"
   },
   "abstraction": {
-    "hides": "The service checks ownership, scores typed answers, fills gaps and commits each result with its audit.",
+    "hides": "The scorer compares names, dates and minor units. It applies weights and returns evidence with the decision.",
     "callersKnow": [
-      "Supply the Space, Inbox item ID, transaction and Vault reader.",
-      "Retry a failure with the same IDs. Read the saved invoice in its Space."
+      "Supply the document and candidate facts for one Space.",
+      "Read a null match type as a withheld suggestion. Never attach automatically."
     ],
-    "deletionTest": "Each caller would have to merge competing answers, check the dates and prevent repeated publication.",
+    "deletionTest": "Each caller would have to compare the currencies and reproduce every curve and refusal.",
     "alternatives": [
       {
-        "name": "Use the last answer",
-        "rejectedBecause": "A later missing field could erase a valid amount."
+        "name": "Check only confidence",
+        "rejectedBecause": "A known Merchant with a missing rate can exceed the floor."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/extraction.ts",
-          "symbol": "extractInboxDocument"
+          "path": "packages/inbox/src/score.ts",
+          "symbol": "combine"
         },
-        "modelAction": "Extract"
+        "modelAction": "Score"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/extraction.ts",
-          "symbol": "cascade"
+          "path": "packages/inbox/src/score.ts",
+          "symbol": "scoreMatch"
         },
-        "modelAction": "Extract"
+        "modelAction": "Classify"
       },
       {
         "concrete": {
-          "path": "packages/documents/src/quality.ts",
-          "symbol": "quality"
+          "path": "packages/inbox/src/score.ts",
+          "symbol": "classifyMatch"
         },
-        "modelAction": "Extract"
+        "modelAction": "Classify"
       },
       {
         "concrete": {
-          "path": "packages/documents/src/merge.ts",
-          "symbol": "merge"
+          "path": "tooling/eval/inbox.ts",
+          "symbol": "evaluate"
         },
-        "modelAction": "Merge"
+        "modelAction": "Verify"
       },
       {
         "concrete": {
-          "path": "packages/documents/src/merge.ts",
-          "symbol": "retryFields"
+          "path": "tooling/eval/inbox.ts",
+          "symbol": "check"
         },
-        "modelAction": "Select"
-      },
-      {
-        "concrete": {
-          "path": "packages/documents/src/merge.ts",
-          "symbol": "merge"
-        },
-        "modelAction": "Retry"
-      },
-      {
-        "concrete": {
-          "path": "packages/documents/src/checks.ts",
-          "symbol": "checkFields"
-        },
-        "modelAction": "Check"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/extraction.ts",
-          "symbol": "failure"
-        },
-        "modelAction": "Refuse"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/extraction.ts",
-          "symbol": "persist"
-        },
-        "modelAction": "Commit"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/jobs/ingest.ts",
-          "symbol": "deliver"
-        },
-        "modelAction": "Publish"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/inbox.ts",
-          "symbol": "saveExtraction"
-        },
-        "modelAction": "Commit"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/jobs/ingest.ts",
-          "symbol": "run"
-        },
-        "modelAction": "Replay"
+        "modelAction": "Verify"
       }
     ],
     "omitted": [
-      "Tests check PDF timing, model selection, confidence, arithmetic, roles and the reviewed corpus."
+      "Tests cover the four signals, the order of ties, the purity rule, digest validation and exact metric values."
     ]
   },
   "model": {
-    "module": "formal/b19-s4b-extraction-cascade/ExtractionCascade.tla",
-    "config": "formal/b19-s4b-extraction-cascade/ExtractionCascade.cfg",
+    "module": "formal/b19-s5-matching-scorer/InboxScorer.tla",
+    "config": "formal/b19-s5-matching-scorer/InboxScorer.cfg",
     "dependencies": [],
     "bounds": [
-      "One document, one field, one key, two ownership outcomes, scores 69 and 70 and three candidate states."
+      "One pair, 13 rounded scores, three penalties, three floors and both values of availability, label and profile integrity."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "OwnSpace", "Threshold", "KeepValid", "Selective", "CommitOnce"],
+    "invariants": ["TypeOK", "Bounded", "WithholdMissing", "Threshold", "Reviewed"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b19-s4b-extraction-cascade/ExtractionCascade.tla",
-    "action": "Merge",
-    "original": "  /\\ value' = IF candidate = \"valid\" THEN candidate ELSE value",
-    "replacement": "  /\\ value' = candidate",
-    "defect": "The second pass erases a valid field with a missing or invalid value.",
+    "file": "formal/b19-s5-matching-scorer/InboxScorer.tla",
+    "action": "Classify",
+    "original": "  /\\ proposal' = IF available /\\ confidence >= floor",
+    "replacement": "  /\\ proposal' = IF confidence >= floor",
+    "defect": "The scorer proposes a match even when a rate is missing.",
     "expect": {
       "kind": "invariant",
-      "name": "KeepValid"
+      "name": "WithholdMissing"
     }
   },
   "limits": [
-    "The model represents validity and omits individual amounts, dates and model accuracy.",
-    "One replay represents a race to commit. Tests check real transactions and independent Space reads."
+    "The model starts after weighting and rounding. Tests exercise each signal and the decline curve.",
+    "The model represents one pair and profile integrity as a flag. Replay verifies all 27 predictions and their order."
   ]
 }
