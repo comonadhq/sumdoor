@@ -236,6 +236,32 @@ describe("I3b_sankey_balances", () => {
     });
   });
 
+  test.each(["purchase", "prior refund"])(
+    "[control:B15-REFUND-PERIOD] February omits only current refunds when the %s lacks a rate",
+    (missing) => {
+      const purchase = row("p", -100, {
+        effectiveDate: "2026-01-05",
+        ...(missing === "purchase" ? { snapshot: ABSENT_FX_SNAPSHOT } : {}),
+      });
+      const refund = { kind: "refund", flowType: "refund", purchaseId: purchase.id } as const;
+      const prior = row("r1", 10, {
+        ...refund,
+        effectiveDate: "2026-01-10",
+        ...(missing === "prior refund" ? { currency: "EUR", snapshot: ABSENT_FX_SNAPSHOT } : {}),
+      });
+      const current = row("r2", 20, { ...refund, effectiveDate: "2026-02-10" });
+      const ok = row("ok", -50, { effectiveDate: february.from });
+      const report = project(facts([purchase, prior, current, ok], { period: february }));
+      expect(report.coverage).toMatchObject(
+        missing === "purchase"
+          ? { status: "partial", reasons: ["missing_rate"], countedRows: 1, omittedRows: 1 }
+          : { status: "complete", reasons: [], countedRows: 2, omittedRows: 0 },
+      );
+      expect(report).toEqual(project(facts([purchase, current, ok], { period: february })));
+      expect(report.summary?.spendMinor).toBe(missing === "purchase" ? 50 : 30);
+    },
+  );
+
   test("[control:B15-FEES] one real fee, one estimate and one principal reduction", () => {
     const months = syntheticMonths();
     const report = project(facts(months.rows, months));

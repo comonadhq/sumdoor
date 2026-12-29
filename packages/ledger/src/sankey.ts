@@ -317,7 +317,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
         continue;
       }
       if (converted === null) {
-        missing(row);
+        if (current) missing(row);
         continue;
       }
       if (!current) continue;
