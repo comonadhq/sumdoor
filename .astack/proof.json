@@ -232,6 +232,18 @@
       ]
     },
     {
+      "path": "docs/product/pending/alex-b14-s4-refunds-flow-type.md",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
       "path": "formal/b14-s4-refunds/Refunds.cfg",
       "obligation": "B14-HISTORY",
       "modelRefs": [
