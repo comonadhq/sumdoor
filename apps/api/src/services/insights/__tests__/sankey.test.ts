@@ -59,7 +59,7 @@ test.each(["accrual", "cash"] as const)(
       if (source.state !== "partial") throw new Error(source.state);
       const report = buildSankey(source.data, {
         held: source.data.coverage.heldIds.length,
-        noOriginalAmount: false,
+        estimateGaps: [],
       });
       const read = await readSankey(stores.jobs, spaceId, query);
       const coverage = { status: "not_available", countedRows: 0, omittedRows: 1 };
@@ -72,12 +72,17 @@ test.each(["accrual", "cash"] as const)(
   },
 );
 
-async function fxTransfer(space: MintedAccount, received: string) {
+async function fxTransfer(
+  space: MintedAccount,
+  received: string,
+  spread?: "missing" | "previous currency",
+) {
   const { spaceId } = space;
   const accountId = await mintAccount(stores.owner, spaceId, "USD");
   const outflowId = await insertInBase(stores.owner, space, {
     amountMinor: -100,
     bookedDate: period.to,
+    ...(spread && { originalAmountMinor: -100, originalCurrency: "EUR" }),
   });
   const inflowId = await insertRow(stores.owner, {
     spaceId,
@@ -85,12 +90,19 @@ async function fxTransfer(space: MintedAccount, received: string) {
     currency: "USD",
     bookedDate: received,
     amountMinor: 125,
+    ...(spread && { originalAmountMinor: 125, originalCurrency: "USD" }),
     baseCurrency: "EUR",
     baseAmountMinor: 100,
     fxRate: "0.8000000000",
     fxRateDate: received,
   });
   await stores.owner.transaction((db) => linkPair(db, spaceId, { outflowId, inflowId }));
+  if (spread) {
+    const previous = spread === "previous currency";
+    await stores.owner.execute(sql`update public.transfers
+      set fx_spread_minor = ${previous ? 2 : null}, fx_spread_currency = ${previous ? "GBP" : null}
+      where space_id = ${spaceId} and outflow_txn_id = ${outflowId}`);
+  }
   await completeHistory(spaceId);
 }
 
@@ -121,6 +133,81 @@ test("I3b_sankey_balances [control:B15-FX-DATE] only the outflow month reports m
     expect(await readSankey(stores.jobs, space.spaceId, november)).toMatchObject(
       completeIncome(500),
     );
+  });
+});
+
+test.each(["missing", "previous currency"] as const)(
+  "I3b_sankey_balances [control:B15-SPREAD] the rate gap stays in the outflow month (%s)",
+  async (spread) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const november = { from: "2026-11-01", to: "2026-11-30" };
+      await fxTransfer(space, november.from, spread);
+      await insertInBase(stores.owner, space, { amountMinor: 1000, flowType: "income" });
+      await insertInBase(stores.owner, space, {
+        bookedDate: november.from,
+        amountMinor: 500,
+        flowType: "income",
+      });
+      expect(await readSankey(stores.jobs, space.spaceId, november)).toMatchObject(
+        completeIncome(500),
+      );
+      expect(await readSankey(stores.jobs, space.spaceId, period)).toMatchObject({
+        state: "partial",
+        reason: "missing_rate",
+        data: {
+          coverage: {
+            status: "partial",
+            reasons: ["missing_rate"],
+            countedRows: 1,
+            omittedRows: 0,
+          },
+          summary: { incomeMinor: 1000, spendMinor: 0 },
+          impliedFxCostMinor: null,
+        },
+      });
+    });
+  },
+);
+
+test("I3b_sankey_balances [control:B15-SPREAD-ONLY] a missing spread alone has no contributing rows", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    await fxTransfer(space, period.to, "missing");
+    expect(await readSankey(stores.jobs, space.spaceId, period)).toMatchObject({
+      state: "not_available",
+      reason: "missing_rate",
+      coverage: {
+        status: "not_available",
+        reasons: ["missing_rate"],
+        countedRows: 0,
+        omittedRows: 0,
+      },
+    });
+  });
+});
+
+test("I3b_sankey_balances [control:B15-SPREAD-CLASS] a savings withdrawal counts with both estimate gaps", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { account } = await createAccount(stores.owner, space.spaceId, {
+      name: "Savings",
+      currency: space.currency,
+      kind: "savings",
+      classification: "asset",
+    });
+    await fxTransfer({ ...space, accountId: account.id }, period.to, "missing");
+    await fxTransfer(space, period.to);
+    expect(await readSankey(stores.jobs, space.spaceId, period)).toMatchObject({
+      state: "partial",
+      reason: "missing_rate",
+      data: {
+        coverage: {
+          status: "partial",
+          reasons: ["missing_rate", "no_original_amount"],
+          countedRows: 1,
+        },
+        summary: { fromSavingsCreditMinor: 100, spendMinor: 0 },
+        impliedFxCostMinor: null,
+      },
+    });
   });
 });
 

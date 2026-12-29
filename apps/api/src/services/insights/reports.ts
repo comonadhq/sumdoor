@@ -47,11 +47,12 @@ async function project(db: Db, spaceId: string, source: ReportData): Promise<Rep
     { ...source, rows },
     {
       held: source.coverage.heldIds.length,
-      noOriginalAmount: source.transfers.some(
-        ({ inPeriod, estimate }) =>
-          inPeriod &&
-          estimate.state === "not_available" &&
-          estimate.reason === "no_original_amount",
+      estimateGaps: source.transfers.flatMap(({ inPeriod, estimate }) =>
+        inPeriod &&
+        estimate.state === "not_available" &&
+        (estimate.reason === "no_original_amount" || estimate.reason === "missing_rate")
+          ? [estimate.reason]
+          : [],
       ),
     },
   );
@@ -116,11 +117,12 @@ export async function readSankey(
   const source = read.data;
   const data = await project(db, spaceId, source);
   const { coverage, currencySwitch } = data;
+  const missingRate = coverage.reasons.includes("missing_rate");
   const rates = baseCurrencyRead(
     data,
     {
       counted: coverage.countedRows,
-      leftOut: coverage.reasons.includes("missing_rate") ? coverage.omittedRows : 0,
+      leftOut: missingRate ? coverage.omittedRows : 0,
     },
     source.baseCurrencyRun,
   );
@@ -132,14 +134,13 @@ export async function readSankey(
   const incomplete = coverage.reasons.some(
     (gap) => gap === "statement_gap" || gap === "split_unavailable" || gap === "needs_review",
   );
-  const reason =
-    rates.state === "partial" || rates.state === "not_available"
-      ? rates.reason
-      : incomplete
-        ? "needs_review"
-        : coverage.reasons.includes("no_original_amount")
-          ? "no_original_amount"
-          : "history_shallow";
+  const reason = missingRate
+    ? "missing_rate"
+    : incomplete
+      ? "needs_review"
+      : coverage.reasons.includes("no_original_amount")
+        ? "no_original_amount"
+        : "history_shallow";
   const detail = coverage.reasons.join(", ") || reason;
   if (coverage.status === "not_available" || rates.state === "not_available")
     return {

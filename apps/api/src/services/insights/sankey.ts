@@ -6,7 +6,7 @@ export { SANKEY };
 
 export function buildSankey(
   query: SankeyQuery,
-  omissions?: { held: number; noOriginalAmount: boolean },
+  omissions?: { held: number; estimateGaps: readonly ("no_original_amount" | "missing_rate")[] },
 ) {
   const projection = projectSankeyReport({
     ...query,
@@ -14,12 +14,12 @@ export function buildSankey(
     topMerchantsPerCategory: query.topMerchantsPerCategory ?? 3,
   });
   const { coverage } = projection;
-  if (omissions && (omissions.held || omissions.noOriginalAmount)) {
+  if (omissions && (omissions.held || omissions.estimateGaps.length)) {
     coverage.omittedRows += omissions.held;
-    if (omissions.held) coverage.reasons.push("needs_review");
-    if (omissions.noOriginalAmount) coverage.reasons.push("no_original_amount");
-    coverage.reasons.sort();
-    if (coverage.omittedRows > 0 && coverage.countedRows === 0) {
+    const reasons = new Set([...coverage.reasons, ...omissions.estimateGaps]);
+    if (omissions.held) reasons.add("needs_review");
+    coverage.reasons = [...reasons].sort();
+    if (!coverage.countedRows && (coverage.omittedRows || reasons.has("missing_rate"))) {
       coverage.status = "not_available";
       projection.nodes = [];
       projection.links = [];
