@@ -70,6 +70,7 @@ export async function classifyTransactions(
   spaceId: string,
   ids: readonly string[],
   previous: readonly Previous[] = [],
+  userOverrideId?: string,
 ) {
   await holdSpaceBaseCurrency(db, spaceId);
   const sources = await transferRows(db, spaceId, inArray(t.id, [...ids]), { lock: true });
@@ -135,13 +136,22 @@ export async function classifyTransactions(
             daysSinceMerchantOutflow,
           });
     const valueFor = (part: Pick<Leg, "amountMinor" | "categoryId">) =>
-      lockedFields.includes("flow_type")
-        ? row.flowType
-        : derivedFlow(
-            { ...row, kind, amountMinor: part.amountMinor },
-            defaults.get(part.categoryId ?? "") ?? null,
-          );
-    const flowType = valueFor(row);
+      derivedFlow(
+        { ...row, kind, amountMinor: part.amountMinor },
+        defaults.get(part.categoryId ?? "") ?? null,
+      );
+    const locked = lockedFields.includes("flow_type");
+    const derived = valueFor(row);
+    const flowType = locked ? row.flowType : derived;
+    if (locked && row.id === userOverrideId && row.flowType !== derived) {
+      const edited = await updateTransactions(db, spaceId, {
+        ids: [row.id],
+        actor: "user",
+        patch: { flowType: derived },
+      });
+      if (!edited.ok) throw new Error("Missing locked Transaction");
+      events.push(...edited.events);
+    }
     if (row.kind !== kind || row.flowType !== flowType) {
       const written = await updateTransactions(db, spaceId, {
         ids: [row.id],

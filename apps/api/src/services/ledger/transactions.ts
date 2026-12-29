@@ -620,7 +620,10 @@ export async function updateTransaction(
     const edited = await updateTransactions(db, spaceId, { ids, patch, actor: "user" });
     if (!edited.ok) return refused({ code: "FORBIDDEN" });
     events.push(...edited.events);
-    if (recalculate) events.push(...(await classifyTransactions(db, spaceId, ids)));
+    if (recalculate) {
+      const userOverrideId = patch.flowTypeOverride !== undefined ? before.id : undefined;
+      events.push(...(await classifyTransactions(db, spaceId, ids, [], userOverrideId)));
+    }
   }
   if (tags !== undefined) {
     const names = await uniqueTagNamesToAdd(db, tags);
@@ -850,12 +853,10 @@ async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits:
     row.id,
     splits.map((split) => ({
       ...split,
-      flowType: row.lockedFields.includes("flow_type")
-        ? row.flowType
-        : derivedFlow(
-            { ...row, amountMinor: split.amountMinor },
-            defaults.get(split.categoryId?.toLowerCase() ?? "") ?? null,
-          ),
+      flowType: derivedFlow(
+        { ...row, amountMinor: split.amountMinor },
+        defaults.get(split.categoryId?.toLowerCase() ?? "") ?? null,
+      ),
     })),
   );
   if (!saved) return refused({ code: "FORBIDDEN" });

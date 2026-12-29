@@ -714,3 +714,59 @@ test.each([
     });
   },
 );
+
+test("I6_flow_type_precedence the User can set and clear an override on a locked Flow type", async () => {
+  await stores.withRolledBack(async (db) => {
+    const { spaceId, accountId, currency, categoryId } = await fixture(db);
+    const id = await insertRow(db, {
+      spaceId,
+      accountId,
+      currency,
+      categoryId,
+      flowType: "uncategorised",
+      lockedFields: ["flow_type"],
+    });
+    for (const flowTypeOverride of ["fees_interest", null] as const) {
+      expect(await updateTransaction(db, spaceId, { id, flowTypeOverride })).toMatchObject({
+        ok: true,
+        result: {
+          flowTypeOverride,
+          flowType: flowTypeOverride ?? "essential_regular",
+          lockedFields: ["flow_type", "flow_type_override"],
+        },
+      });
+    }
+  });
+});
+
+test("I6_flow_type_precedence a locked parent preserves each Split Flow type", async () => {
+  await stores.withRolledBack(async (db) => {
+    const { spaceId, accountId, currency, categoryId } = await fixture(db);
+    const id = await insertRow(db, { spaceId, accountId, currency, flowType: "fees_interest" });
+    const splits = [
+      { categoryId, amountMinor: -600 },
+      { categoryId: null, amountMinor: -400 },
+    ];
+    const saved = await splitTransaction(db, spaceId, { id, splits });
+    if (!saved.ok) throw new Error("Expected Splits");
+    await db
+      .update(transactions)
+      .set({ lockedFields: ["flow_type"], flowType: "fees_interest" })
+      .where(eq(transactions.id, id));
+    await classifyTransactions(db, spaceId, [id]);
+    expect(await getTransactionById(db, spaceId, id)).toMatchObject({
+      flowType: "fees_interest",
+      splits: saved.result.splits,
+    });
+    expect(await splitTransaction(db, spaceId, { id, splits })).toMatchObject({
+      ok: true,
+      result: {
+        flowType: "fees_interest",
+        splits: expect.arrayContaining([
+          expect.objectContaining({ categoryId, flowType: "essential_regular" }),
+          expect.objectContaining({ categoryId: null, flowType: "uncategorised" }),
+        ]),
+      },
+    });
+  });
+});
