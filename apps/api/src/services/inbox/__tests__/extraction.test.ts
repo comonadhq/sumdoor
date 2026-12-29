@@ -360,23 +360,25 @@ test.each([
   { model: modelId("opus-5.5"), expected: modelId("opus-5.5") },
   { model: modelId("haiku-12.3"), expected: modelId("haiku-12.3") },
   { model: modelId("sonnet-6"), expected: modelId("sonnet-6") },
-])("Gateway selects $expected for fast model '$model'", async ({ model, expected }) => {
+])("Gateway selects $expected for the fast model '$model'", async ({ model, expected }) => {
   const models: (string | null)[] = [];
   const stub = async (_: unknown, init: RequestInit = {}) => {
     models.push(new Headers(init.headers).get("ai-language-model-id"));
     return gatewayReply({ type: "receipt" });
   };
   const provider = inboxProvider(
-    { AI_GATEWAY_API_KEY: "synthetic", SUMDOOR_MODEL_FAST: model },
+    { AI_GATEWAY_API_KEY: "synthetic", SUMDOOR_MODEL_FAST: model, SUMDOOR_MODEL_SMART: model },
     Object.assign(stub, { preconnect: () => undefined }),
   );
   expect(provider).not.toBeNull();
-  await provider?.extract({
-    role: "fast",
-    schema: classificationSchema,
-    request: classifyRequest({ type: "text", text: "Synthetic receipt" }),
-  });
-  expect(models).toEqual([expected]);
+  for (const role of ["fast", "smart"] as const) {
+    await provider?.extract({
+      role,
+      schema: classificationSchema,
+      request: classifyRequest({ type: "text", text: "Synthetic receipt" }),
+    });
+  }
+  expect(models).toEqual([expected, model?.trim() || modelId("sonnet-5.5")]);
 });
 
 test.each([
