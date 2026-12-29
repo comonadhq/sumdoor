@@ -85,6 +85,15 @@ set local role sumdoor_service;
 select throws_ok('select pg_temp.suggest(1,2,1)', '23503', null, 'foreign Inbox item refused');
 select throws_ok('select pg_temp.suggest(1,1,2)', '23503', null, 'foreign Transaction refused');
 select pg_temp.suggest(1,1,1);
+select throws_ok(format('update %I set %I = %L::jsonb where space_id = (select space_id from people where who=1)',
+    relation, field, value),
+  '23514', null, field || ' refuses ' || value)
+  from (values ('inbox_items','auth_verdict'), ('inbox_items','extracted'), ('match_suggestions','evidence')) fields(relation, field)
+  cross join unnest(array['123','"str"','[]','null']) value;
+select lives_ok($$update inbox_items set auth_verdict = '{}', extracted = '{}' where id in (select doc from people)$$,
+  'authentication and extraction accept objects');
+select lives_ok($$update inbox_items set auth_verdict = null, extracted = null where id in (select doc from people)$$,
+  'authentication and extraction can be absent');
 select throws_ok('select pg_temp.suggest(1,1,1)', '23505', null, 'only one open suggestion per Transaction');
 select throws_ok(format('update match_suggestions set %I = %s where transaction_id in (select txn from people)', score, bad),
   '23514', null, score || ' rejects ' || bad)

@@ -12,7 +12,7 @@ create table public.match_suggestions (
   currency_score integer not null check (currency_score between 0 and 1000),
   confidence integer not null check (confidence between 0 and 1000),
   match_type text not null check (match_type in ('suggested', 'high_confidence')),
-  evidence jsonb not null,
+  evidence jsonb not null check (jsonb_typeof(evidence) = 'object'),
   status text not null default 'open' check (status in ('open', 'confirmed', 'declined', 'expired')),
   decided_at timestamptz,
   unique (space_id, id),
