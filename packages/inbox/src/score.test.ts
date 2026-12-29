@@ -183,6 +183,99 @@ test("[control:INBOX-MISSING] missing or incompatible snapshots withhold the pro
   }
 });
 
+test.each(["", "   ", "EU", "E1R", "EURO"])(
+  "invalid native currency '%s' supplies no currency match",
+  (currency) => {
+    expect(
+      scoreMatch({
+        ...receipt,
+        document: { ...receipt.document, currency },
+        transaction: { ...receipt.transaction, currency },
+      }),
+    ).toMatchObject({
+      currencyScore: 300,
+      amountScore: 0,
+      matchType: null,
+      evidence: {
+        amountBasis: "missing_amount",
+        document: { currency: null },
+        transaction: { currency: null },
+      },
+    });
+  },
+);
+
+test.each(["", "   ", "GB1"])("invalid base currency '%s' cannot supply a rate", (currency) => {
+  const base = { currency, exponent: 2, amountMinor: 10000 };
+  expect(
+    scoreMatch({
+      ...receipt,
+      document: { ...receipt.document, base },
+      transaction: { ...receipt.transaction, currency: "USD", base },
+    }),
+  ).toMatchObject({
+    currencyScore: 300,
+    amountScore: 0,
+    matchType: null,
+    evidence: {
+      amountBasis: "missing_rate",
+      missingRate: true,
+      document: { base: { currency: null } },
+      transaction: { base: { currency: null } },
+    },
+  });
+});
+
+test.each([
+  ["eur", "EUR"],
+  ["EUR", " eur "],
+] as const)("native codes '%s' and '%s' agree in scoring and evidence", (left, right) => {
+  expect(
+    scoreMatch({
+      ...receipt,
+      document: { ...receipt.document, currency: left },
+      transaction: { ...receipt.transaction, currency: right, knownMerchant: true },
+    }),
+  ).toMatchObject({
+    currencyScore: 1000,
+    confidence: 998,
+    evidence: {
+      amountBasis: "native",
+      document: { currency: "EUR" },
+      transaction: { currency: "EUR" },
+    },
+  });
+});
+
+test("a common base accepts mixed case and surrounding spaces", () => {
+  const pair = foreign(10000, 10000);
+  const base = { currency: " gbP ", exponent: 2, amountMinor: -10000 };
+  expect(scoreMatch({ ...pair, transaction: { ...pair.transaction, base } })).toMatchObject({
+    currencyScore: 700,
+    amountScore: 1000,
+    evidence: { amountBasis: "base", transaction: { base: { currency: "GBP" } } },
+  });
+});
+
+test.each([
+  [null, "EUR"],
+  ["EUR", null],
+  [" ", "EUR"],
+] as const)("a known Merchant uses ordinary weights for %s and %s", (left, right) => {
+  expect(
+    scoreMatch({
+      ...receipt,
+      document: { ...receipt.document, currency: left },
+      transaction: { ...receipt.transaction, currency: right, knownMerchant: true },
+    }),
+  ).toMatchObject({
+    currencyScore: 300,
+    confidence: 439,
+    matchType: null,
+    evidence: { amountBasis: "missing_amount" },
+  });
+});
+
 test.each([
   ["2026-07-01", 990],
   ["2026-06-28", 990],

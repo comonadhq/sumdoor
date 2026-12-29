@@ -106,21 +106,39 @@ function amountSignal(total: bigint, paid: bigint, large: boolean, same: boolean
   return vat ? Math.max(band, VAT_SCORE) : band;
 }
 
-function compareAmounts(document: Side, transaction: Side) {
+function normaliseCurrency(value: string | null) {
+  const code = value?.trim().toUpperCase();
+  return code && /^[A-Z]{3}$/.test(code) ? code : null;
+}
+
+function moneyAndDate(side: Side) {
+  return {
+    amountMinor: side.amountMinor,
+    currency: normaliseCurrency(side.currency),
+    base: side.base
+      ? ({ ...side.base, currency: normaliseCurrency(side.base.currency) } as const)
+      : null,
+    date: side.date,
+  };
+}
+
+type MoneyAndDate = ReturnType<typeof moneyAndDate>;
+
+function compareAmounts(document: MoneyAndDate, transaction: MoneyAndDate, same: boolean) {
   const a = document.base;
   const b = transaction.base;
-  const same = document.currency !== null && document.currency === transaction.currency;
   const common =
     a?.amountMinor != null &&
     b?.amountMinor != null &&
+    a.currency !== null &&
     a.currency === b.currency &&
     a.exponent === b.exponent;
   const currencyScore = same ? CURRENCY.same : common ? CURRENCY.commonBase : CURRENCY.other;
   if (
     document.amountMinor === null ||
     transaction.amountMinor === null ||
-    !document.currency ||
-    !transaction.currency
+    document.currency === null ||
+    transaction.currency === null
   ) {
     return { currencyScore, amountScore: 0, amountBasis: "missing_amount" } as const;
   }
@@ -209,15 +227,6 @@ export function classifyMatch(confidence: number, floor = SUGGESTED_FLOOR) {
   return confidence >= HIGH_CONFIDENCE ? ("high_confidence" as const) : ("suggested" as const);
 }
 
-function moneyAndDate(side: Side) {
-  return {
-    amountMinor: side.amountMinor,
-    currency: side.currency,
-    base: side.base ?? null,
-    date: side.date,
-  };
-}
-
 /** Supply dated snapshots and recent decisions for this normalised pair in one Space. A null matchType withholds the suggestion. */
 export function scoreMatch({ document, transaction, type, calibration }: MatchFacts) {
   const suggestedFloor = calibration?.suggestedFloor ?? SUGGESTED_FLOOR;
@@ -232,7 +241,10 @@ export function scoreMatch({ document, transaction, type, calibration }: MatchFa
     nameSignal(...normalisedNamePair),
     transaction.activeAlias ? NAME.alias : 0,
   );
-  const { amountScore, currencyScore, amountBasis } = compareAmounts(document, transaction);
+  const doc = moneyAndDate(document);
+  const txn = moneyAndDate(transaction);
+  const same = doc.currency !== null && doc.currency === txn.currency;
+  const { amountScore, currencyScore, amountBasis } = compareAmounts(doc, txn, same);
   const missingRate = amountBasis === "missing_rate";
   const days = paymentGap(document, transaction);
   const dateScore = dateSignal(type, days);
@@ -241,7 +253,7 @@ export function scoreMatch({ document, transaction, type, calibration }: MatchFa
   const penalty = declinePenalty(transaction.memory);
   const { confidence, boostFloor } = combine(
     signals,
-    knownMerchant && document.currency !== transaction.currency,
+    knownMerchant && doc.currency !== null && txn.currency !== null && !same,
     penalty,
   );
   return {
@@ -255,8 +267,8 @@ export function scoreMatch({ document, transaction, type, calibration }: MatchFa
     evidence: {
       normalisedNamePair,
       type,
-      document: moneyAndDate(document),
-      transaction: moneyAndDate(transaction),
+      document: doc,
+      transaction: txn,
       activeAlias: transaction.activeAlias ?? false,
       knownMerchant,
       days,
