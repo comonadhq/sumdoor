@@ -1,3 +1,5 @@
+import { roundHalfEven } from "@sumdoor/ledger/money";
+
 import { amountMinor } from "./extract";
 import {
   type Answer,
@@ -32,7 +34,7 @@ function exactRate(tax: bigint, subtotal: bigint) {
   return rest === 0n ? result : null;
 }
 
-function canonicalRate(rate: string) {
+function printedTax(subtotal: bigint, rate: string) {
   const point = rate.indexOf(".");
   const wholeEnd = point < 0 ? rate.length : point;
   let start = 0;
@@ -42,7 +44,9 @@ function canonicalRate(rate: string) {
     while (end > point + 1 && rate[end - 1] === "0") end--;
     if (end === point + 1) end = point;
   }
-  return rate.slice(start, end);
+  const digits = rate.slice(start, end).replace(".", "");
+  const scale = point < 0 || end === point ? 0 : end - point - 1;
+  return roundHalfEven(subtotal * BigInt(digits), 10n ** BigInt(scale));
 }
 
 export function checkFields(answer: Answer, exponents: Exponents) {
@@ -80,13 +84,13 @@ export function checkFields(answer: Answer, exponents: Exponents) {
       else if (subtotal + tax !== BigInt(fields.total)) flags.push("total");
       if (subtotal === 0n) {
         if (tax !== 0n || fields.taxRate !== null) flags.push("taxRate");
+      } else if (fields.taxRate !== null) {
+        if (printedTax(subtotal, fields.taxRate) !== tax) flags.push("taxRate");
       } else {
         const rate = exactRate(tax, subtotal);
-        if (fields.taxRate === null && rate !== null) {
+        if (rate !== null) {
           fields.taxRate = rate;
           repairs.push("taxRate");
-        } else if (fields.taxRate !== null && canonicalRate(fields.taxRate) !== rate) {
-          flags.push("taxRate");
         }
       }
     }
@@ -101,15 +105,11 @@ export function checkFields(answer: Answer, exponents: Exponents) {
     flags.push("dueDate");
   const missing = missingFields(fields);
   const values: Partial<Record<Field, unknown>> = answer;
-  const reasons = Object.fromEntries(
-    missing.map((key) => [
-      key,
-      values[key] == null
-        ? "missing"
-        : fields.currency === null && key !== "currency"
-          ? "unknown_currency"
-          : "invalid",
-    ]),
-  );
+  function reason(key: Field) {
+    if (values[key] == null) return "missing";
+    if (key === "lineItems" && !answer.lineItems?.length) return "invalid";
+    return fields.currency === null && key !== "currency" ? "unknown_currency" : "invalid";
+  }
+  const reasons = Object.fromEntries(missing.map((key) => [key, reason(key)]));
   return { fields, missing, reasons, repairs, flags };
 }

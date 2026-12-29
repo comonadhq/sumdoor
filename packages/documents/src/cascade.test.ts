@@ -245,3 +245,41 @@ test.each([NaN, -500, 500, Infinity, 99.5])(
     expect(score).toBeLessThan(70);
   },
 );
+
+test.each([
+  ["1.03", "0.21", "1.24", "0.20"],
+  ["1.05", "0.10", "1.15", "0.1"],
+  ["1.15", "0.12", "1.27", "0.1"],
+  ["1.05", "0.11", "1.16", "0.100000000000000000000001"],
+])("the printed rate on %s rounds to %s in minor units", (subtotal, tax, total, taxRate) => {
+  const invoice = { ...receipt, subtotal, tax, total, taxRate, lineItems: null };
+  expect(checkFields(invoice, exponents)).toMatchObject({
+    fields: { taxRate },
+    flags: [],
+    repairs: [],
+  });
+  expect(checkFields({ ...invoice, taxRate: null }, exponents)).toMatchObject({
+    fields: { taxRate: null },
+    repairs: [],
+  });
+});
+
+test("the printed tax rate on SYN-42 still conflicts with the tax", () => {
+  const input = {
+    ...receipt,
+    subtotal: "8",
+    tax: "1",
+    total: "9",
+    taxRate: "0.20",
+    lineItems: null,
+  };
+  expect(checkFields(input, exponents).flags).toEqual(["taxRate"]);
+});
+
+test("an empty line list is invalid with or without a known currency", () => {
+  for (const currency of ["GBP", "ZZZ"]) {
+    expect(checkFields({ ...receipt, currency, lineItems: [] }, exponents).reasons.lineItems).toBe(
+      "invalid",
+    );
+  }
+});
