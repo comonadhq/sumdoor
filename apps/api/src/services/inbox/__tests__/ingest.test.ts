@@ -12,8 +12,11 @@ import {
 } from "../../../__tests__/harness";
 import { asService } from "../../../api/roles";
 import type { Transaction } from "../../../trpc/context";
+import { currentInboxAddress } from "../../access/read-contracts";
+import { storeProviderCallback } from "../../connections/write-contracts";
 import { createJobDispatcher } from "../../jobs/dispatch";
-import { originalPath, saveOriginal, type Vault } from "../upload";
+import { ingest } from "../ingest";
+import { type Files, originalPath, saveOriginal, type Vault } from "../upload";
 
 const db = openDatabase();
 let user: MintedUser, spaceId: string;
@@ -26,6 +29,67 @@ afterAll(async () => {
   await db.$client.end();
 });
 const transact = <R>(work: (db: Transaction) => Promise<R>) => asService(db, "read write", work);
+
+async function withDelivery(run: (tx: Transaction, emailId: string) => Promise<void>) {
+  const done = new Error("discard test delivery");
+  await expect(
+    transact(async (tx) => {
+      const address = await currentInboxAddress(tx, spaceId);
+      if (!address) throw new Error("missing address");
+      const emailId = crypto.randomUUID();
+      await storeProviderCallback(tx, {
+        provider: "resend",
+        subjectRef: address.inboxSlug,
+        eventType: "email.received",
+        senderKey: emailId,
+        payload: {
+          type: "email.received",
+          data: {
+            email_id: emailId,
+            message_id: emailId,
+            from: "mail@example.test",
+            to: [address.inboxSlug + "@inbox.sumdoor.com"],
+          },
+        },
+      });
+      await run(tx, emailId);
+      throw done;
+    }),
+  ).rejects.toBe(done);
+}
+
+test("ingest checks the plain text byte bound again before storage", async () => {
+  await withDelivery(async (tx, emailId) => {
+    const stored: string[] = [];
+    const files: Files = {
+      maxBytes: 1000,
+      check: async () => null,
+      vault: {
+        read: async () => null,
+        store: async (path) => {
+          stored.push(path);
+        },
+        remove: async () => {},
+      },
+    };
+    await expect(
+      ingest(
+        (work) => tx.transaction(work),
+        { emailId },
+        {
+          key: "synthetic",
+          request: async (url) => {
+            if (url.endsWith(emailId)) return Response.json({ id: emailId, text: "££" });
+            files.maxBytes = 3;
+            return Response.json({ data: [] });
+          },
+        },
+        files,
+      ),
+    ).rejects.toThrow("Invalid document");
+    expect(stored).toEqual([]);
+  });
+});
 
 test("[control:INGEST-ROLLBACK] compensate a failed write and preserve a concurrent winner", async () => {
   const stored = new Map<string, Buffer>();

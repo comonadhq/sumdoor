@@ -50,6 +50,8 @@ export async function ingest(
   const { spaceId, sender, data } = accepted;
   const mail = await receiveEmail(emailId, { ...receiving, maxBytes: files.maxBytes });
   for await (const part of mail.files) {
+    if (part.mediaType === "text/plain" && part.bytes.length > files.maxBytes)
+      throw new Error("Invalid document");
     const file =
       part.mediaType === "text/plain" ? { ...part, ext: "txt" } : await files.check(part.bytes);
     if (!file || file.mediaType !== part.mediaType) throw new Error("Invalid document");

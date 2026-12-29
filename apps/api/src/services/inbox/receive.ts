@@ -190,7 +190,11 @@ export async function receiveEmail(
     }
     if (!found) {
       const text = preview(message);
-      if (text) yield { bytes: Buffer.from(text), mediaType: "text/plain" };
+      if (text) {
+        const bytes = Buffer.from(text);
+        if (bytes.length > maxBytes) throw new Error("Receive bound exceeded");
+        yield { bytes, mediaType: "text/plain" };
+      }
     }
   }
   return { verdict: verdictOf(message), files: documents() };

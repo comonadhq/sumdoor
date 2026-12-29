@@ -120,6 +120,18 @@ test.each([99_999, 100_000, 100_001])(
     expect(files.map((file) => file.bytes.length)).toEqual(size < 100_000 ? [3] : [3, size]);
   },
 );
+test("bound the UTF-8 preview after HTML entities expand", async () => {
+  const maxBytes = 1000;
+  const body = { id: emailId, html: "&nGt;".repeat(180) };
+  expect(Buffer.byteLength(JSON.stringify(body))).toBeLessThan(maxBytes);
+  const mail = await receiveEmail(emailId, {
+    ...options,
+    maxBytes,
+    request: async (address) => json(address.endsWith(emailId) ? body : { data: [] }),
+  });
+  await expect(mail.files.next()).rejects.toThrow("Receive bound exceeded");
+});
+
 test("keep plain preview text without remote resources, scripts, raw mail or untrusted results", async () => {
   const { files, verdict } = await read(async (address) => {
     if (address.endsWith(emailId))
