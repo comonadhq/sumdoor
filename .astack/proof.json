@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B19/S2 — Inbound callbacks are verified and stored once",
-  "base": "485ce063e875158b3ce5cd038165c2564f8ed821",
+  "base": "89b25ebaaa48dcf8da7c866c70c6fd5b4a1d39ab",
   "scope": [
     {
       "path": ".astack/proof.json",
