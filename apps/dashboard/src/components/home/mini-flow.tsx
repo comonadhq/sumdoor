@@ -1,4 +1,7 @@
+"use client";
+
 import { CHART_BAND_VARS } from "@sumdoor/ui/charts/palette";
+import { Skeleton } from "@sumdoor/ui/components/skeleton";
 
 import type { Graph } from "../../lib/search-params/flow";
 import { bands } from "../reports/flow-nodes";
@@ -38,9 +41,10 @@ function chartLayout(graph: Graph, total: number) {
   return { sources, sinks, links };
 }
 
-export function MiniFlow({ graph }: { graph: Graph }) {
+export function MiniFlow({ graph, hydrated }: { graph: Graph; hydrated: boolean }) {
   const total = graph.summary?.sourcesMinor;
   if (!total) return null;
+  if (!hydrated) return <Skeleton aria-hidden className="h-6 w-full md:h-24" />;
   const { sources, sinks, links } = chartLayout(graph, total);
   return (
     <>

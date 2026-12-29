@@ -91,6 +91,16 @@ async function accessible(page: Page) {
   expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
 }
 
+function expectServerChart(html: string, id: string) {
+  expect(html).toContain(`data-widget-id="${id}" style="height:280px"`);
+  const figure = html.match(new RegExp(`<figure data-report-id="${id}".*?</figure>`, "s"))?.[0];
+  expect(figure).toContain('data-slot="skeleton"');
+  expect(figure).toContain('data-slot="data-table-twin"');
+  expect(figure).not.toContain("<svg");
+  expect(figure).not.toContain('data-slot="band-bar"');
+  expect(figure).not.toContain('data-slot="report-bar"');
+}
+
 async function firstPaint(page: Page, ids: string[], spans: number[]) {
   const response = await page.goto("/");
   const html = (await response?.text()) ?? "";
@@ -124,16 +134,16 @@ test.describe("Home reports", { tag: "@lane:a" }, () => {
     const nodes = readBack(mintedUser.id);
     expect(nodes).toHaveLength(4);
     const chart = page.locator(money);
-    const mini = chart.locator('[data-slot="mini-flow"]');
+    const mini = chart.locator('svg[data-slot="mini-flow"]');
     const bar = chart.locator('[data-slot="band-bar"]');
     for (const theme of ["light", "dark"]) {
       await page.evaluate((value) => localStorage.setItem("theme", value), theme);
       const html = await firstPaint(page, defaults, [4, 8, 8, 4]);
-      expect(html).toContain('data-slot="mini-flow"');
+      expectServerChart(html, "money_flow");
       await expect(
         page.locator('[data-widget-id="net_worth"] [data-slot="net-worth-widget"]'),
       ).toContainText("£2,584.00");
-      expect(html).toContain('data-slot="data-table-twin"');
+      await expect(mini).toHaveCount(1);
       await expect(page.locator("html")).toHaveClass(new RegExp(theme));
       await expect(chart).toHaveCSS("height", "280px");
       await expect(chart).toContainText("1 Sept 2026 – 30 Sept 2026");
@@ -264,11 +274,14 @@ test.describe("Home reports", { tag: "@lane:a" }, () => {
       await activate("Done");
       const html = await firstPaint(page, ids, [8, 4, 12, 4, 4, 4, 4]);
       for (const id of ["money_flow", "cash_flow", "spending_by_category", "month_on_month"]) {
-        expect(html).toContain('data-widget-id="' + id + '" style="height:280px"');
+        expectServerChart(html, id);
         const card = page.locator('[data-widget-id="' + id + '"]');
         await expect(card.locator('[data-slot="data-table-twin"]')).toHaveCount(1);
+        await expect(card.locator('[data-slot="skeleton"]')).toHaveCount(0);
+        const marks =
+          id === "money_flow" ? 'svg[data-slot="mini-flow"]' : '[data-slot="report-bar"]';
+        await expect(card.locator(marks).first()).toBeAttached();
       }
-      expect(html.match(/data-slot="skeleton"/g)?.length).toBeGreaterThanOrEqual(4);
       await expect(page.locator('[data-widget-id="spending_by_category"]')).toContainText(
         "Groceries",
       );

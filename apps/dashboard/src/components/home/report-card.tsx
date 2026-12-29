@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 
 import { flowHref } from "../../lib/search-params/flow";
 import { useTRPC } from "../../trpc/client";
@@ -139,6 +140,8 @@ function useSeries(id: ReportWidgetId, current: Read, previous?: Read) {
   return rows;
 }
 
+const subscribeToNothing = () => () => {};
+
 function FiguresView({
   id,
   current,
@@ -150,6 +153,11 @@ function FiguresView({
 }) {
   const t = useTranslations();
   const locale = useLocale();
+  const hydrated = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
   const rows = useSeries(id, current, previous);
   const graph = "data" in current && "nodes" in current.data ? current.data : undefined;
   const max = rows.reduce((largest, row) => Math.max(largest, Math.abs(row.amountMinor)), 0);
@@ -168,9 +176,9 @@ function FiguresView({
         <p className="text-sm">{t("reports.sankey.empty")}</p>
       )}
       {rows.length > 0 && (
-        <figure aria-label={t("reports.flow.allocation")} className="space-y-2">
+        <figure data-report-id={id} aria-label={t("reports.flow.allocation")} className="space-y-2">
           <div className={graph ? "grid items-center gap-3 md:grid-cols-2" : undefined}>
-            {graph && <MiniFlow graph={graph} />}
+            {graph && <MiniFlow graph={graph} hydrated={hydrated} />}
             <ul className="space-y-1 text-xs">
               {rows.map((row, index) => (
                 <li key={row.id}>
@@ -196,13 +204,18 @@ function FiguresView({
                   </div>
                   {!graph && max > 0 && (
                     <div aria-hidden className="mt-1 h-1 bg-muted">
-                      <div
-                        className="h-full"
-                        style={{
-                          backgroundColor: seriesColor(index),
-                          width: (100 * Math.abs(row.amountMinor)) / max + "%",
-                        }}
-                      />
+                      {hydrated ? (
+                        <div
+                          data-slot="report-bar"
+                          className="h-full"
+                          style={{
+                            backgroundColor: seriesColor(index),
+                            width: (100 * Math.abs(row.amountMinor)) / max + "%",
+                          }}
+                        />
+                      ) : (
+                        <Skeleton className="h-full" />
+                      )}
                     </div>
                   )}
                 </li>
