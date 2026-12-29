@@ -10,6 +10,7 @@ import {
   fakeProvider,
   goldenSchema,
 } from "@sumdoor/llm";
+import { getResolvedPDFJS } from "unpdf";
 
 import {
   ADMIN_ID,
@@ -183,12 +184,90 @@ test.each(["other", "statement"] as const)(
   },
 );
 
-async function pdfWith(text: string) {
+async function pdfWith(text: string, pages = 1) {
   const pdf = await PDFDocument.create({ updateMetadata: false });
-  const page = pdf.addPage();
-  if (text) page.drawText(text);
+  for (let i = 0; i < pages; i++) {
+    const page = pdf.addPage();
+    if (text) page.drawText(text, { size: pages === 1 ? 12 : 0.1, y: 100 });
+  }
   return Buffer.from(await pdf.save());
 }
+
+test.each([
+  { width: 10, pages: 20, length: 219 },
+  { width: 6_000, pages: 17, length: 100_000 },
+])(
+  "PDF fallback stops after $pages pages at the first extraction bound",
+  async ({ width, pages, length }) => {
+    const bytes = await pdfWith("A".repeat(width), 24);
+    const { id } = await save(bytes, "application/pdf", "pdf");
+    const pdfjs = await getResolvedPDFJS();
+    const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
+    const pdf = await task.promise;
+    const load = spyOn(pdfjs, "getDocument").mockReturnValueOnce(task);
+    const page = spyOn(pdf, "getPage");
+    const lengths: number[] = [];
+    try {
+      await extractInboxDocument(transact, id, vault, {
+        extract: async ({ request }) => {
+          const part = request.parts[0];
+          if (part?.type === "text") lengths.push(part.text.length);
+          return { ok: false, refusal: "unavailable" };
+        },
+      });
+      expect(lengths).toEqual([length]);
+      expect(page).toHaveBeenCalledTimes(pages);
+      expect(task.destroyed).toBe(true);
+    } finally {
+      load.mockRestore();
+      page.mockRestore();
+      if (!task.destroyed) await task.destroy();
+    }
+  },
+);
+
+test("the PDF text deadline destroys the loading task and preserves the original", async () => {
+  const bytes = await pdfWith("Slow receipt");
+  const { id, original, item } = await save(bytes, "application/pdf", "pdf");
+  const pdfjs = await getResolvedPDFJS();
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
+  const pdf = await task.promise;
+  const first = await pdf.getPage(1);
+  const page = spyOn(pdf, "getPage").mockImplementationOnce(async () => {
+    await Bun.sleep(2_500);
+    return first;
+  });
+  const load = spyOn(pdfjs, "getDocument").mockReturnValueOnce(task);
+  const parts: string[] = [];
+  try {
+    const result = await extractInboxDocument(transact, id, vault, {
+      extract: async ({ request }) => {
+        for (const part of request.parts) parts.push(part.type);
+        return { ok: false, refusal: "unavailable" };
+      },
+    });
+    expect(result).toEqual({ kind: "processing", reason: "unavailable" });
+    expect(page).toHaveBeenCalledTimes(1);
+    expect(task.destroyed).toBe(true);
+    expect(parts).toEqual(["document"]);
+    expect(await transact((tx) => getInboxItem(tx, spaceId, id.inboxItemId))).toEqual(item);
+    expect(await vault.read(original)).toEqual(bytes);
+  } finally {
+    load.mockRestore();
+    page.mockRestore();
+    if (!task.destroyed) await task.destroy();
+  }
+});
+
+test("plain text originals are bounded on both fast calls", async () => {
+  const text = "R".repeat(100_000);
+  const { id } = await save(Buffer.from(text + " beyond the bound"));
+  const provider = fake({ type: "text", text }, receipt);
+  expect(await extractInboxDocument(transact, id, vault, provider)).toMatchObject({
+    kind: "extracted",
+    fields: { total: 462 },
+  });
+});
 
 test("[control:EXTRACT-PDF] a stalled PDF call retries once with the actual text layer over the Gateway", async () => {
   const text = "Invoice TEST-4";
