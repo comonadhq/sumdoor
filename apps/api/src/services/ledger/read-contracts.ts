@@ -8,7 +8,11 @@ import {
 } from "@sumdoor/db/queries/accounts";
 import { hasDailyBalance, listAccountBalances } from "@sumdoor/db/queries/balances";
 import type { Db } from "@sumdoor/db/queries/db";
-import { reportFacts, reportMinorUnits } from "@sumdoor/db/queries/report-rows";
+import {
+  cardPaymentsForRefunds,
+  reportFacts,
+  reportMinorUnits,
+} from "@sumdoor/db/queries/report-rows";
 import { ENRICHMENT_FIELDS, visibleTransactionsWhere } from "@sumdoor/db/queries/transactions";
 import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
 import { accounts, transactions, transactionSplits } from "@sumdoor/db/schema";
@@ -472,6 +476,20 @@ export async function reportRows(
   if (!facts) return { state: "empty" };
   const { all, selectedIds, pairs, starts } = facts;
   const matches = await purchasesFor(db, spaceId, [...all.values()]);
+  const purchasedFrom = new Map<string, string>();
+  if (basis === "cash") {
+    for (const [id, purchase] of matches) {
+      const { accountId, accountKind, effectiveDate } = purchase;
+      if (
+        !selectedIds.has(id) ||
+        accountKind !== "credit_card" ||
+        all.get(id)?.accountId !== accountId
+      )
+        continue;
+      const earliest = purchasedFrom.get(accountId);
+      if (!earliest || effectiveDate < earliest) purchasedFrom.set(accountId, effectiveDate);
+    }
+  }
   const purchases = new Map([...matches.values()].map((row) => [row.id, row]));
   const prior = (await creditsAfter(db, spaceId, [...purchases.values()], "match")).filter(
     (row) => row.effectiveDate < from && !all.has(row.id),
@@ -479,7 +497,16 @@ export async function reportRows(
   for (const [id, purchase] of await purchasesFor(db, spaceId, prior)) {
     if (purchases.has(purchase.id)) matches.set(id, purchase);
   }
-  const lineage = [...purchases.keys(), ...matches.keys()].filter((id) => !all.has(id));
+  const related = [...purchases.keys(), ...matches.keys()];
+  if (purchasedFrom.size) {
+    const loaded = new Set(pairs.map((pair) => pair.id));
+    for (const payment of await cardPaymentsForRefunds(db, spaceId, purchasedFrom, to)) {
+      if (loaded.has(payment.id)) continue;
+      pairs.push(payment);
+      related.push(payment.outflowTxnId, payment.inflowTxnId);
+    }
+  }
+  const lineage = related.filter((id) => !all.has(id));
   if (lineage.length) {
     for (const row of await transferRows(db, spaceId, inArray(transactions.id, lineage), guard))
       all.set(row.id, row);
@@ -583,6 +610,7 @@ export async function reportRows(
     rows.push(reportRow);
   }
   const projected: ReportPair[] = [];
+  const priorPaymentGaps = [];
   let unavailable: Reason | undefined;
   for (const {
     id,
@@ -611,6 +639,19 @@ export async function reportRows(
       if (inPeriod || (!out && selectedIds.has(inflowId))) {
         held.add(inPeriod ? outflowId : inflowId);
         unavailable = "needs_review";
+      } else if (
+        kind === "cc_payment" &&
+        out &&
+        incoming &&
+        out.effectiveDate < from &&
+        purchasedFrom.has(incoming.accountId) &&
+        (out.splitsStale || incoming.splitsStale)
+      ) {
+        priorPaymentGaps.push({
+          paymentId: outflowId,
+          accountId: incoming.accountId,
+          effectiveDate: out.effectiveDate,
+        });
       }
       continue;
     }
@@ -651,6 +692,7 @@ export async function reportRows(
     history,
     rows,
     transfers: projected,
+    ...(priorPaymentGaps.length ? { priorPaymentGaps } : {}),
     coverage,
     baseCurrencyRun: await baseCurrencyRun(db, spaceId),
   };

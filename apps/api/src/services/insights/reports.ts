@@ -127,7 +127,12 @@ export async function readSankey(
     source.baseCurrencyRun,
   );
   if (coverage.status === "complete") {
-    if (data.basis === "cash" && !coverage.countedRows && !source.transfers.length)
+    if (
+      data.basis === "cash" &&
+      !coverage.countedRows &&
+      !coverage.omittedRows &&
+      !source.transfers.some((pair) => pair.inPeriod)
+    )
       return {
         state: "empty",
         period: data.period,

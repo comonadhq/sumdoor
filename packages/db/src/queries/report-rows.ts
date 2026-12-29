@@ -18,6 +18,32 @@ export function reportMinorUnits(value: unknown) {
   }
 }
 
+export async function cardPaymentsForRefunds(
+  db: Db,
+  spaceId: string,
+  purchasedFrom: ReadonlyMap<string, string>,
+  to: string,
+) {
+  if (!purchasedFrom.size) return [];
+  const cards = [...purchasedFrom].map(([id, date]) => sql`(${id}::uuid, ${date}::date)`);
+  return transferPairs(
+    db,
+    spaceId,
+    and(
+      eq(transfers.kind, "cc_payment"),
+      sql`exists (
+        select 1 from public.transactions payer
+        join public.transactions card on card.space_id = payer.space_id
+        join (values ${sql.join(cards, sql`, `)}) as refunded(account_id, purchased_from)
+          on refunded.account_id = card.account_id
+        where payer.space_id = ${spaceId}
+          and payer.id = ${transfers.outflowTxnId} and card.id = ${transfers.inflowTxnId}
+          and payer.effective_date between refunded.purchased_from and ${to}::date
+      )`,
+    ),
+  );
+}
+
 export async function reportFacts(
   db: Db,
   spaceId: string,

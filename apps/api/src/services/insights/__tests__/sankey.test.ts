@@ -117,6 +117,178 @@ function completeIncome(incomeMinor: number) {
   };
 }
 
+const octoberCash = { ...period, basis: "cash" } as const;
+const statementGap = {
+  state: "not_available",
+  reason: "needs_review",
+  coverage: { reasons: ["statement_gap"], countedRows: 0, omittedRows: 1 },
+};
+
+async function cardPurchase(space: MintedAccount) {
+  const { spaceId, currency } = space;
+  const { account } = await createAccount(stores.owner, spaceId, {
+    name: "Card",
+    currency,
+    kind: "credit_card",
+    classification: "liability",
+  });
+  const card = { ...space, accountId: account.id };
+  const shop = {
+    merchantId: "b1800000-0000-4000-8000-000000000001",
+    merchantSource: "exact",
+    merchantConfidence: 100,
+  } as const;
+  await insertInBase(stores.owner, card, {
+    ...shop,
+    bookedDate: "2026-09-20",
+    amountMinor: -100,
+    flowType: "essential_regular",
+  });
+  await completeHistory(spaceId);
+  return {
+    refund: () =>
+      insertInBase(stores.owner, card, {
+        ...shop,
+        bookedDate: "2026-10-05",
+        amountMinor: 100,
+        kind: "refund",
+        flowType: "refund",
+      }),
+    async pay(bookedDate = "2026-09-25", received = bookedDate) {
+      const outflowId = await insertInBase(stores.owner, space, { bookedDate, amountMinor: -100 });
+      const inflowId = await insertInBase(stores.owner, card, {
+        bookedDate: received,
+        amountMinor: 100,
+      });
+      const linked = await stores.owner.transaction((db) =>
+        linkPair(db, spaceId, { outflowId, inflowId }),
+      );
+      expect(linked.payload).toMatchObject({ kind: "cc_payment" });
+      return { outflowId, inflowId };
+    },
+  };
+}
+
+test("I3_hidden_kinds_never_spend [control:B15-REFUND-GAP] a September payment leaves an October card refund without Statement evidence", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const card = await cardPurchase(space);
+    const payment = await card.pay();
+    await card.refund();
+    await api.transaction((tx) =>
+      inRole(tx, { role: "authenticated", userId: space.userId }, async (db) => {
+        expect(await readSankey(db, space.spaceId, octoberCash)).toMatchObject(statementGap);
+        expect(await reportRows(db, space.spaceId, octoberCash)).toMatchObject({
+          data: { transfers: [{ ...payment, kind: "cc_payment", inPeriod: false }] },
+        });
+      }),
+    );
+  });
+});
+
+test("I3b_sankey_balances [control:B15-REFUND-INCOME] a late September payment changes October coverage and the source revision", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const card = await cardPurchase(space);
+    await card.refund();
+    await insertInBase(stores.owner, space, { amountMinor: 1000, flowType: "income" });
+    const read = () => readSankey(stores.jobs, space.spaceId, octoberCash);
+    const unpaid = await read();
+    expect(unpaid).toMatchObject(completeIncome(1000));
+    if (unpaid.state !== "ready") throw new Error(unpaid.state);
+    const { outflowId } = await card.pay();
+    const paid = await read();
+    expect(paid).toMatchObject({
+      state: "partial",
+      data: {
+        coverage: { status: "partial", reasons: ["statement_gap"], countedRows: 1, omittedRows: 1 },
+        summary: { incomeMinor: 1000 },
+      },
+    });
+    if (paid.state !== "partial") throw new Error(paid.state);
+    expect(paid.data.sourceRevision).not.toBe(unpaid.data.sourceRevision);
+    expect(await read()).toEqual(paid);
+    await stores.owner.execute(sql`update public.transactions set splits_stale = true
+      where space_id = ${space.spaceId} and id = ${outflowId}`);
+    const stale = await read();
+    if (stale.state !== "partial") throw new Error(stale.state);
+    expect(stale.data.sourceRevision).not.toBe(paid.data.sourceRevision);
+    expect(stale.data.coverage).toEqual(paid.data.coverage);
+  });
+});
+
+test("I3_hidden_kinds_never_spend [control:B15-REFUND-UNPAID] a payment before the purchase leaves the refund fully absorbed", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const card = await cardPurchase(space);
+    await card.refund();
+    const read = () => readSankey(stores.jobs, space.spaceId, octoberCash);
+    expect(await read()).toMatchObject({ state: "empty" });
+    await card.pay("2026-09-10");
+    await card.pay(november.from);
+    expect(await read()).toMatchObject({ state: "empty" });
+    expect(await reportRows(stores.jobs, space.spaceId, octoberCash)).toMatchObject({
+      state: "ready",
+      data: { transfers: [] },
+    });
+    await insertInBase(stores.owner, space, { amountMinor: 1000, flowType: "income" });
+    expect(await read()).toMatchObject(completeIncome(1000));
+    await card.pay("2026-09-20");
+    expect(await read()).toMatchObject({
+      state: "partial",
+      data: { coverage: { reasons: ["statement_gap"], countedRows: 1, omittedRows: 1 } },
+    });
+  });
+});
+
+test.each(["outflowId", "inflowId"] as const)(
+  "I3_hidden_kinds_never_spend [control:B15-REFUND-STALE] a stale September %s affects only the matched October refund",
+  async (leg) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const card = await cardPurchase(space);
+      const payment = await card.pay();
+      await stores.owner.execute(sql`update public.transactions set splits_stale = true
+        where space_id = ${space.spaceId} and id = ${payment[leg]}`);
+      await insertInBase(stores.owner, space, { amountMinor: 1000, flowType: "income" });
+      const read = () => readSankey(stores.jobs, space.spaceId, octoberCash);
+      expect(await read()).toMatchObject(completeIncome(1000));
+      await card.refund();
+      expect(await read()).toMatchObject({
+        state: "partial",
+        data: { coverage: { reasons: ["statement_gap"], omittedRows: 1, countedRows: 1 } },
+      });
+      expect(await reportRows(stores.jobs, space.spaceId, octoberCash)).toMatchObject({
+        data: { coverage: { heldIds: [], omittedRows: 0 } },
+      });
+    });
+  },
+);
+
+test("I3b_sankey_balances [control:B15-REFUND-ACCRUAL] the October card refund stays on accrual after a September payment", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const card = await cardPurchase(space);
+    await card.pay();
+    await card.refund();
+    const query = { ...period, basis: "accrual" } as const;
+    expect(await readSankey(stores.jobs, space.spaceId, query)).toMatchObject({
+      state: "ready",
+      data: { summary: { refundsMinor: 100, keptInAccountsMinor: 100 } },
+    });
+    expect(await reportRows(stores.jobs, space.spaceId, query)).toMatchObject({
+      data: { transfers: [] },
+    });
+  });
+});
+
+test("I3_hidden_kinds_never_spend [control:B15-REFUND-EMPTY] a September payment credited in October leaves cash empty without a refund", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const card = await cardPurchase(space);
+    await card.pay("2026-09-30", period.from);
+    expect(await readSankey(stores.jobs, space.spaceId, octoberCash)).toMatchObject({
+      state: "empty",
+    });
+    await card.refund();
+    expect(await readSankey(stores.jobs, space.spaceId, octoberCash)).toMatchObject(statementGap);
+  });
+});
+
 async function staleTransfer(
   space: MintedAccount,
   kind: "transfer" | "cc_payment",

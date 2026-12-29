@@ -170,6 +170,11 @@ export type SankeyTransfer = Pick<
 export interface SankeyQuery extends z.infer<Schemas["query"]> {
   readonly rows: readonly SankeyRow[];
   readonly transfers?: readonly SankeyTransfer[];
+  readonly priorPaymentGaps?: readonly {
+    readonly paymentId: string;
+    readonly accountId: string;
+    readonly effectiveDate: string;
+  }[];
   readonly statements?: readonly {
     readonly paymentId: string;
     readonly purchaseIds: readonly string[];

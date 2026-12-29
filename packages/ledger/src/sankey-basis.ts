@@ -365,6 +365,11 @@ export function cashShares(
       purchase,
     })),
     ...payments.map((pair) => ({ date: pair.out.effectiveDate, key: "1:" + pair.out.id, pair })),
+    ...(query.priorPaymentGaps ?? []).map((gap) => ({
+      date: gap.effectiveDate,
+      key: "1:" + gap.paymentId,
+      gap,
+    })),
   ].sort((a, b) => {
     const left = a.date + a.key;
     const right = b.date + b.key;
@@ -401,6 +406,10 @@ export function cashShares(
   }
   for (const event of events) {
     if (event.date > query.period.to) break;
+    if ("gap" in event) {
+      lastGapByCard.set(event.gap.accountId, event.date);
+      continue;
+    }
     if ("credit" in event) {
       const { credit, purchase } = event;
       const onCard = isCardRefund(credit);
