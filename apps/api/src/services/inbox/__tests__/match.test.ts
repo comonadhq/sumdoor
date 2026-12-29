@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 
 import { createAttachment } from "@sumdoor/db/queries/attachments";
 import { createImportBatch } from "@sumdoor/db/queries/import-batches";
-import { getInboxItem, openSuggestionsForItem } from "@sumdoor/db/queries/inbox";
+import { getInboxItem, matchHistory, openSuggestionsForItem } from "@sumdoor/db/queries/inbox";
 import {
   activities,
   attachments,
@@ -22,13 +22,15 @@ import {
   type Person,
   refusalOf,
 } from "../../../__tests__/four-doors";
-import { openDatabase } from "../../../__tests__/harness";
+import { openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { rlsContextStatement } from "../../../api/roles";
 import { dispatchConsumers, type DomainEvent } from "../../emission";
 import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
 import { insertRow, mintAccount } from "../../ledger/__tests__/snapshot-fixture";
 import { defaultActivityRegistry } from "../../notifications/registry";
 import { run } from "../jobs/match";
+import { withInboxWrite } from "../match";
 import { MATCH_READ } from "../read-contracts";
 
 const stores = openRecomputeStores(2);
@@ -693,3 +695,51 @@ test.each([1100, 1000])(
     expect(rows).toEqual([{ inboxItemId: amountMinor === 1000 ? first : second, confidence: 998 }]);
   },
 );
+
+test("[control:MATCH-REASON] decline accepts at most 500 characters", async () => {
+  const { id, suggestionId } = await proposedReceipt();
+  const decline = (length: number) =>
+    doors.call(
+      "rest",
+      call("inbox.declineMatch", { id, suggestionId, reason: "a".repeat(length) }),
+    );
+  const answer = await decline(501);
+  expect(answer.ok).toBe(false);
+  expect(refusalOf(answer).code).toBe("BAD_REQUEST");
+  dataOf(await decline(500));
+});
+
+test.each(["callback", "statement"])(
+  "[control:MATCH-ROLE] a failed %s restores the caller role and preserves the error",
+  async (failure) => {
+    await api.transaction(async (tx) => {
+      await tx.execute(rlsContextStatement(userPrincipal(owner.user.id, owner.spaceId)));
+      const work = withInboxWrite(tx, owner.spaceId, async (write) => {
+        if (failure === "statement") return write.execute(sql`select 1 / 0`);
+        throw new Error("Failed Inbox write");
+      });
+      if (failure === "statement")
+        await expect(work).rejects.toMatchObject({ cause: { code: "22012" } });
+      else await expect(work).rejects.toThrow("Failed Inbox write");
+      const [role] = await tx.execute(sql`select current_user as name`);
+      expect(role?.name).toBe("authenticated");
+    });
+  },
+);
+
+test("[control:MATCH-INSTANT] calibration uses the latest instant across offsets", async () => {
+  const { spaceId, id, suggestionId, add } = await proposedReceipt();
+  const transactionId = await add();
+  dataOf(await doors.call("rest", start(id)));
+  const earlier = "2026-10-30T12:00:00+02:00";
+  const later = "2026-10-30T11:00:00Z";
+  await db
+    .update(suggestions)
+    .set({ evidence: { calibratedAt: earlier } })
+    .where(eq(suggestions.id, suggestionId));
+  await db
+    .update(suggestions)
+    .set({ evidence: { calibratedAt: later } })
+    .where(eq(suggestions.transactionId, transactionId));
+  expect((await matchHistory(db, spaceId, 90)).previous).toEqual({ calibratedAt: later });
+});

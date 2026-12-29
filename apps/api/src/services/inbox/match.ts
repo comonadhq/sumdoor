@@ -34,14 +34,18 @@ import {
   removedImportRows,
 } from "../ledger/read-contracts";
 
-export async function withInboxWrite<T>(db: Db, spaceId: string, work: () => Promise<T>) {
+export async function withInboxWrite<T>(db: Db, spaceId: string, work: (write: Db) => Promise<T>) {
   const [role] = await db.execute(sql`select current_user='authenticated' as scoped`);
-  if (!role?.scoped) return work();
+  if (!role?.scoped) return work(db);
   if (!(await spaceOwnerId(db, spaceId))) throw new Error("Space unavailable");
-  await db.execute(serviceContextStatement(null));
-  const result = await work();
-  await db.execute(sql`set local role authenticated`);
-  return result;
+  try {
+    return await db.transaction(async (write) => {
+      await write.execute(serviceContextStatement(null));
+      return work(write);
+    });
+  } finally {
+    await db.execute(sql`set local role authenticated`);
+  }
 }
 
 const checkpoint = z.object({

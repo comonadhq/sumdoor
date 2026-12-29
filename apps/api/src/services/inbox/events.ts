@@ -97,8 +97,8 @@ registerActivityConsumer({
       .object({ importBatchId: z.guid(), softDeletedIds: z.array(z.guid()) })
       .parse(event.payload);
     await runtime.transact((db) =>
-      withInboxWrite(db, spaceId, () =>
-        expireImport(db, spaceId, importBatchId, softDeletedIds, idempotencyKey),
+      withInboxWrite(db, spaceId, (write) =>
+        expireImport(write, spaceId, importBatchId, softDeletedIds, idempotencyKey),
       ),
     );
   },
@@ -115,9 +115,9 @@ registerActivityConsumer({
     const { spaceId } = envelope;
     const notices: Parameters<typeof emitNotice>[1][] = [];
     await runtime.transact((db) =>
-      withInboxWrite(db, spaceId, async () => {
-        const events = await match(db, spaceId, { source, restoreKey: idempotencyKey });
-        if (events?.length) await emit(db, envelope, events, (notice) => notices.push(notice));
+      withInboxWrite(db, spaceId, async (write) => {
+        const events = await match(write, spaceId, { source, restoreKey: idempotencyKey });
+        if (events?.length) await emit(write, envelope, events, (notice) => notices.push(notice));
       }),
     );
     if (notices.length)

@@ -182,8 +182,8 @@ export const inboxRouter = router({
     .output(MATCH_READ)
     .mutation(async ({ ctx, input }) => {
       const { spaceId } = ctx.principal;
-      const events = await withInboxWrite(ctx.db, spaceId, () =>
-        match(ctx.db, spaceId, { inboxItemId: input.id }),
+      const events = await withInboxWrite(ctx.db, spaceId, (tx) =>
+        match(tx, spaceId, { inboxItemId: input.id }),
       );
       if (!events) throw doorError({ code: "FORBIDDEN" });
       const row = await getInboxItem(ctx.db, spaceId, input.id);
@@ -233,6 +233,7 @@ export const inboxRouter = router({
           .string()
           .trim()
           .min(1)
+          .max(500)
           .refine((value) => !value.includes("\u0000"))
           .optional(),
       }),

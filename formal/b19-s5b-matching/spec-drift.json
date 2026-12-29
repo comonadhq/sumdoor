@@ -23,6 +23,7 @@
       "criterion": "MATCH-PROFILE",
       "controls": [
         "MATCH-FLOOR",
+        "MATCH-INSTANT",
         "MATCH-MEMORY"
       ]
     },
@@ -30,6 +31,8 @@
       "criterion": "MATCH-DECISION",
       "controls": [
         "MATCH-DOORS",
+        "MATCH-REASON",
+        "MATCH-ROLE",
         "MATCH-RACE",
         "MATCH-ACCESS",
         "MATCH-STALE",

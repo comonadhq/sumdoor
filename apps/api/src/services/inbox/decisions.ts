@@ -157,10 +157,16 @@ export async function decideMatch(
   input: Input,
   writers: InboxWriters,
 ) {
-  return withInboxWrite(db, spaceId, async () => {
-    const locked = await lockPair(db, spaceId, input, op === "unmatch" ? "confirmed" : "open", op);
+  return withInboxWrite(db, spaceId, async (write) => {
+    const locked = await lockPair(
+      write,
+      spaceId,
+      input,
+      op === "unmatch" ? "confirmed" : "open",
+      op,
+    );
     if (!locked.ok) return locked;
-    return apply(db, spaceId, op, locked.prepared, writers, input.reason);
+    return apply(write, spaceId, op, locked.prepared, writers, input.reason);
   });
 }
 
@@ -212,20 +218,20 @@ export function matchUndo(op: Action) {
           ? t("undo.decline")
           : t("undo.unmatch"),
     check: (db, spaceId, { undo }) =>
-      withInboxWrite(db, spaceId, () => checkInverse(db, spaceId, undo)),
+      withInboxWrite(db, spaceId, (write) => checkInverse(write, spaceId, undo)),
     inverse: async (db, spaceId, _change, { inboxWriters }, prepared) =>
-      withInboxWrite(db, spaceId, async () => {
+      withInboxWrite(db, spaceId, async (write) => {
         if (op === "decline") {
-          await db
+          await write
             .update(s)
             .set({ status: "open", decidedAt: null, evidence: sql`${s.evidence} - 'decisionId'` })
             .where(and(eq(s.spaceId, spaceId), eq(s.id, prepared.suggestion.id)));
-          await setMatchStatus(db, spaceId, prepared.item.id);
+          await setMatchStatus(write, spaceId, prepared.item.id);
           return { ok: true as const, events: [] };
         }
         if (!inboxWriters) return undoStale;
         const inverse = await apply(
-          db,
+          write,
           spaceId,
           op === "confirm" ? "unmatch" : "confirm",
           prepared,

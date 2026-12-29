@@ -332,7 +332,7 @@ export async function matchHistory(db: Db, spaceId: string, days: number) {
     .select({ evidence })
     .from(matchSuggestions)
     .where(and(eq(matchSuggestions.spaceId, spaceId), sql`${evidence} ? 'calibratedAt'`))
-    .orderBy(desc(sql`${evidence}->>'calibratedAt'`), desc(id))
+    .orderBy(desc(sql`(${evidence}->>'calibratedAt')::timestamptz`), desc(id))
     .limit(1);
   return { labels, previous: previous?.evidence };
 }
