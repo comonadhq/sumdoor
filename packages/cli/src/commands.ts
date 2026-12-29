@@ -6,6 +6,7 @@ export type CliCommandEntry = Readonly<{
   readonly path: string;
   readonly scope: string;
   readonly exactlyOneOf?: readonly [string, string];
+  readonly allowEmptyBody?: boolean;
   readonly confirm?: boolean | "conditional";
 }>;
 
@@ -219,6 +220,7 @@ export const CLI_COMMANDS = [
     method: "POST",
     path: "/activities/{id}/undo",
     scope: "notifications.write",
+    allowEmptyBody: true,
     confirm: true,
   },
 
@@ -266,6 +268,7 @@ export const CLI_COMMANDS = [
     method: "POST",
     path: "/imports/{id}/undo",
     scope: "transactions.write",
+    allowEmptyBody: true,
     confirm: true,
   },
   {
@@ -295,6 +298,7 @@ export const CLI_COMMANDS = [
     method: "POST",
     path: "/imports/{id}/confirm",
     scope: "transactions.write",
+    allowEmptyBody: true,
   },
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D8) ═════════════════════════════════ */
   {
