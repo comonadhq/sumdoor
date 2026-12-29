@@ -715,3 +715,6 @@ export async function ruleReferencesExist(
   return knownAccounts.length === accountIds.length && knownTags.length === tagIds.length;
 }
 export type RuleWriter = typeof import("./rule-changes").applyRuleChanges;
+
+export { projectRuleChanges } from "./rule-projection";
+export { RULE_DERIVED } from "./rule-result";

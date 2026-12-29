@@ -6,6 +6,8 @@ import {
 } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
+import { RULE_DERIVED } from "../ledger/read-contracts";
+
 const id = z.guid().toLowerCase();
 const ids = z
   .array(id)
@@ -102,6 +104,7 @@ const result = {
     z.object({
       id,
       actions: changes,
+      derived: RULE_DERIVED.optional(),
       splitFlows: z.array(z.object({ id, flowType: z.enum(FLOW_TYPES) })).optional(),
     }),
   ),

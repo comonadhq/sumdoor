@@ -1,19 +1,15 @@
-import {
-  deriveFlowType,
-  type FlowTypeInput,
-  isRefund,
-  type RefundInput,
-} from "@sumdoor/categories";
+import { type FlowTypeInput, type RefundInput } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
 import { type DomainEvent, joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
 import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import { replaceTransactionSplits } from "@sumdoor/db/queries/splits";
-import { type TransactionRow, updateTransactions } from "@sumdoor/db/queries/transactions";
+import { updateTransactions } from "@sumdoor/db/queries/transactions";
 import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
 import { transactions as t, transactionSplits } from "@sumdoor/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { categoriesByIds } from "../enrichment/read-contracts";
+import { derivedFlow, refundKind } from "./classification";
 import { resnapshotTransactions } from "./fx";
 import {
   creditsAfter,
@@ -24,31 +20,7 @@ import {
   requireLocked,
 } from "./refund-history";
 
-type Signals = Pick<
-  TransactionRow,
-  "flowTypeOverride" | "kind" | "providerCategory" | "providerMode" | "amountMinor"
->;
-
-export function derivedFlow(
-  row: Signals,
-  categoryFlowTypeDefault: FlowTypeInput["categoryFlowTypeDefault"],
-) {
-  return deriveFlowType({
-    flowTypeOverride: row.flowTypeOverride,
-    kind: row.kind,
-    providerCategory: row.providerCategory,
-    providerMode: row.providerMode,
-    series: null,
-    categoryFlowTypeDefault,
-    amountMinor: row.amountMinor ?? 0,
-  });
-}
-
-function refundKind(input: RefundInput): RefundInput["kind"] {
-  if (input.kind !== "standard" && input.kind !== "refund") return input.kind;
-  return isRefund(input) ? "refund" : "standard";
-}
-
+export { derivedFlow } from "./classification";
 export function initialClassification(
   amountMinor: number,
   accountClassification: RefundInput["accountClassification"],

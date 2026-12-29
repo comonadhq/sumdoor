@@ -143,7 +143,6 @@ export function ruleChangesFor(
   }
   if (actions.merchantId && actions.merchantId !== row.merchantId) {
     if (
-      row.merchantSource === "user" ||
       ["merchant_id", "merchant_source", "merchant_confidence"].some((key) => locks.includes(key))
     )
       blocked = true;

@@ -18,7 +18,12 @@ import type { z } from "zod";
 
 import { doorError } from "../../api/errors";
 import { type DomainEvent, emit } from "../emission";
-import { ruleCandidates, ruleReferencesExist, type RuleWriter } from "../ledger/read-contracts";
+import {
+  projectRuleChanges,
+  ruleCandidates,
+  ruleReferencesExist,
+  type RuleWriter,
+} from "../ledger/read-contracts";
 import { approvedMerchantsByIds } from "../platform/read-contracts";
 import { appliedEvent, ruleEnvelope } from "./jobs/apply";
 import { categoriesByIds } from "./read-contracts";
@@ -152,7 +157,11 @@ async function preview(
   );
   for (const category of await categoriesByIds(db, spaceId, splitCategories))
     defaults.set(category.id, category.flowTypeDefault);
-  const evaluated = evaluateRule(requested, ordered, targets, defaults);
+  const matches = evaluateRule(requested, ordered, targets, defaults);
+  const evaluated = {
+    ...matches,
+    changes: await projectRuleChanges(db, spaceId, targets, matches.changes, defaults),
+  };
   const previewRevision = digest([spaceId, requested.id, ordered, targets, evaluated]);
   return {
     requested,

@@ -7,17 +7,27 @@ import { addTransactionTags, removeTransactionTags } from "@sumdoor/db/queries/t
 import {
   lockVisibleTransactionsByIds,
   ruleTransactionRows,
+  TRANSACTION_FX_SNAPSHOT_COLUMNS,
   type UpdateTransactionNonFingerprintPatch,
   updateTransactions,
 } from "@sumdoor/db/queries/transactions";
-import { FLOW_TYPES, TRANSACTION_MERCHANT_SOURCES } from "@sumdoor/db/vocabularies";
+import {
+  FLOW_TYPES,
+  TRANSACTION_KINDS,
+  TRANSACTION_MERCHANT_SOURCES,
+} from "@sumdoor/db/vocabularies";
 import { USER_CONFIDENCE } from "@sumdoor/merchants";
 import { z } from "zod";
 
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { UNDO_STALE } from "./accounts";
+import { storedSnapshot } from "./fx";
+import { type ProjectedChange, projectRuleChanges } from "./rule-projection";
+import { RULE_SNAPSHOT } from "./rule-result";
 
 const fields = z.strictObject({
+  kind: z.enum(TRANSACTION_KINDS).optional(),
+  snapshot: RULE_SNAPSHOT.optional(),
   splitFlows: z
     .array(z.object({ id: z.guid(), flowType: z.enum(FLOW_TYPES).nullable() }))
     .optional(),
@@ -35,10 +45,11 @@ type Values = z.output<typeof fields>;
 type Row = Awaited<ReturnType<typeof ruleTransactionRows>>[number];
 
 function selected(row: Row, shape: Values): Values {
-  const { splitFlows, ...columns } = shape;
+  const { splitFlows, snapshot, ...columns } = shape;
   const selected = fields.parse(
     Object.fromEntries(Object.keys(columns).map((key) => [key, Reflect.get(row, key)])),
   );
+  if (snapshot) selected.snapshot = storedSnapshot(row);
   if (splitFlows)
     selected.splitFlows = row.splits
       .filter((part) => splitFlows.some((other) => other.id === part.id))
@@ -54,7 +65,7 @@ async function lockedRows(db: Db, spaceId: string, ids: string[]) {
 }
 
 async function write(db: Db, spaceId: string, row: Row, values: Values) {
-  const { tagIds, splitFlows, ...columns } = values;
+  const { tagIds, splitFlows, snapshot, ...columns } = values;
   const patch: UpdateTransactionNonFingerprintPatch = Object.fromEntries(
     Object.entries(columns).filter(([, value]) => value !== undefined),
   );
@@ -66,11 +77,11 @@ async function write(db: Db, spaceId: string, row: Row, values: Values) {
     if (!(await replaceTransactionSplits(db, spaceId, row.id, replacements)))
       throw new Error("Missing Rule Split");
   }
-  if (Object.keys(patch).length) {
+  if (snapshot || Object.keys(patch).length) {
     const saved = await updateTransactions(db, spaceId, {
       ids: [row.id],
       actor: "system",
-      patch,
+      patch: snapshot ? { ...patch, ...snapshot } : patch,
     });
     if (!saved.ok) throw new Error("Rule target unavailable");
   }
@@ -87,7 +98,7 @@ async function write(db: Db, spaceId: string, row: Row, values: Values) {
 export async function applyRuleChanges(
   db: Db,
   spaceId: string,
-  { changes, runId }: { runId: string; changes: readonly RuleChange[] },
+  { changes, runId }: { runId: string; changes: readonly ProjectedChange[] },
 ) {
   const ids = changes.map((change) => change.id);
   const rows = await lockedRows(db, spaceId, ids);
@@ -101,6 +112,7 @@ export async function applyRuleChanges(
   const defaults = new Map(categories.map((category) => [category.id, category.flowTypeDefault]));
   const applied: z.output<typeof inverse>[] = [];
   const skipped: RuleSkip[] = [];
+  const eligible: RuleChange[] = [];
   for (const row of rows) {
     const requested = byId.get(row.id);
     if (!requested) throw new Error("Missing Rule action");
@@ -109,9 +121,25 @@ export async function applyRuleChanges(
       skipped.push(change);
       continue;
     }
-    const { id, actions, splitFlows } = change;
+    eligible.push(change);
+  }
+  const projected = await projectRuleChanges(db, spaceId, rows, eligible, defaults);
+  const expectedChanges = new Map(changes.map((change) => [change.id, change]));
+  const rowById = new Map(rows.map((row) => [row.id, row]));
+  for (const { id, actions, splitFlows, derived } of projected) {
+    const row = rowById.get(id);
+    if (!row) throw new Error("Missing Rule target");
+    if (!isDeepStrictEqual(derived, expectedChanges.get(id)?.derived)) {
+      skipped.push({ id, reason: "no_match" });
+      continue;
+    }
     const { addTagIds, removeTagIds, merchantId, ...patch } = actions;
     const after: Values = { ...patch };
+    if (derived) {
+      if (derived.kind !== row.kind) after.kind = derived.kind;
+      if (!isDeepStrictEqual(derived.snapshot, storedSnapshot(row)))
+        after.snapshot = derived.snapshot;
+    }
     if (splitFlows) after.splitFlows = splitFlows;
     if (merchantId)
       Object.assign(after, {
@@ -173,6 +201,8 @@ export async function checkRuleChanges(db: Db, spaceId: string, data: unknown) {
         (row.flowTypeOverride !== null ||
           row.lockedFields.includes("flow_type") ||
           row.lockedFields.includes("flow_type_override"))) ||
+      (change.after.snapshot &&
+        TRANSACTION_FX_SNAPSHOT_COLUMNS.some((key) => row.lockedFields.includes(key))) ||
       (change.after.splitFlows && row.splitsStale)
     )
       return UNDO_STALE;
