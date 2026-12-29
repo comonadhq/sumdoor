@@ -3,16 +3,21 @@ import { describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 import * as browser from "@sumdoor/supabase/clients/browser";
+import * as amounts from "@sumdoor/ui/components/amount";
+import * as chips from "@sumdoor/ui/components/status-chip";
 
 const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
 import { focusManager, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
-import { createTRPCClient } from "@trpc/client";
+import { createTRPCClient, getUntypedClient } from "@trpc/client";
+import type { inferRouterOutputs } from "@trpc/server";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createLoader } from "nuqs/server";
-import type { ReactNode, SetStateAction } from "react";
+import { act, type ReactNode, type SetStateAction } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -21,10 +26,12 @@ import {
   transactionsQuery,
 } from "../../lib/search-params/transactions";
 import { sanitizeTableSettings } from "../../lib/table-settings";
+import { createMountedRoot, createTestDom, DomEvent } from "../../test/dom";
 import * as trpc from "../../trpc/client";
 import { apiLinks } from "../../trpc/links";
 import { makeQueryClient } from "../../trpc/query-client";
 import { createRefreshQueue } from "../../trpc/refresh-queue";
+import { SimilarAction } from "../rules/similar-action";
 import {
   type BulkErrorState,
   type BulkRequestOrigin,
@@ -40,7 +47,7 @@ import {
   sameSelectionBinding,
   sortedSelectionIds,
 } from "./bulk-bar";
-import type { Transaction, TransactionFigure } from "./door-types";
+import type { Transaction, TransactionDetail, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
 import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
 import { TransactionFiles } from "./transaction-files";
@@ -53,6 +60,8 @@ import {
 } from "./transactions-table";
 import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
 import { TransactionsView, useBulkRequests } from "./transactions-view";
+import { LegLink, orderedLegs, PairDetail, TransferBulk } from "./transfer-actions";
+import { TransferReview } from "./transfer-review";
 
 const FORMAT = {
   locale: "en-GB",
@@ -92,6 +101,7 @@ const transaction = (id: string, change: Partial<Transaction> = {}): Transaction
   fxRateDate: null,
   manual: true,
   synthetic: false,
+  transferId: null,
   ...change,
 });
 
@@ -113,6 +123,7 @@ function pageOf(
     }[];
     readonly tags?: readonly { readonly id: string; readonly name: string }[];
     readonly partial?: { readonly completeFrom?: string };
+    readonly suggestions?: inferRouterOutputs<AppRouter>["transfers"]["suggestions"];
     readonly initialSelection?: RowSelectionState;
     readonly initialBulkAlert?: string;
   } = {},
@@ -146,6 +157,7 @@ function pageOf(
   } else {
     client.setQueryData(key("transactions.list", query), read);
   }
+  if (extra.suggestions) client.setQueryData(key("transfers.suggestions"), extra.suggestions);
   client.setQueryData(key("accounts.list"), { state: "ready", data: extra.accounts ?? [] });
   client.setQueryData(
     key("tags.list"),
@@ -153,7 +165,7 @@ function pageOf(
       ? { state: "empty" }
       : { state: "ready", data: extra.tags ?? [] },
   );
-  client.setQueryData(key("profile.get"), { locale: "en-GB" });
+  client.setQueryData(key("profile.get"), { locale: "en-GB", space: { id: "owner" } });
   client.setQueryData(key("profile.options"), { currencies: [{ code: "GBP", exponent: 2 }] });
   const queue = createRefreshQueue(() => {});
   const refresh = spyOn(trpc, "useRouterRefresh").mockImplementation(() => queue);
@@ -250,6 +262,111 @@ const PLANTED = {
 const plantedIn = (html: string) =>
   Object.keys(PLANTED).filter((place) => html.includes(`data-planted="${place}"`));
 
+test("[control:B14-BULK] both selection orders give the same outflow and inflow", () => {
+  const out = transaction("out"),
+    incoming = transaction("in", { amountMinor: money(1250) });
+  expect(orderedLegs(incoming, out)).toEqual([out, incoming]);
+  expect(orderedLegs(out, incoming)).toEqual([out, incoming]);
+  const linked = pageOf(
+    [{ ...out, kind: "transfer", transferId: "pair" }],
+    TRANSACTION_PLACES,
+    "?transfer=true",
+  );
+  expect(linked).toContain('data-filter-chip="transfer"');
+  expect(linked).toContain("Linked transfers");
+});
+
+const incomingLeg = {
+  id: "in",
+  accountId: "reserve",
+  accountName: "Reserve",
+  effectiveDate: "2026-10-05",
+  amountMinor: 1250,
+  currency: "GBP",
+  description: "Deposit",
+};
+const outgoingLeg = { ...incomingLeg, id: "out", accountId: "current", amountMinor: -1250 };
+
+test("Transfer review shows the suggested card payment as a neutral Kind", () => {
+  const chip = spyOn(chips, "StatusChip");
+  try {
+    pageOf([], TRANSACTION_PLACES, "?view=review", {
+      suggestions: {
+        items: [
+          {
+            id: "proposal",
+            kind: "cc_payment",
+            score: "0.8500",
+            evidence: { exact_amount: true },
+            outgoing: outgoingLeg,
+            incoming: incomingLeg,
+          },
+        ],
+        unallocated: null,
+      },
+    });
+    const kind = chip.mock.calls.find(
+      ([props]) => props.word === enGB.ledger.transactions.kind.ccPayment,
+    );
+    expect(kind?.[0].variant).toBe("neutral");
+  } finally {
+    chip.mockRestore();
+  }
+});
+
+describe("Transfer money", () => {
+  const render = (child: ReactNode) =>
+    renderToStaticMarkup(inCatalogue(<NuqsTestingAdapter>{child}</NuqsTestingAdapter>));
+  const detail = (estimate: NonNullable<TransactionDetail["transfer"]>["estimate"]) =>
+    render(
+      <PairDetail
+        format={FORMAT}
+        pair={{
+          id: "pair",
+          kind: "transfer",
+          counterpart: incomingLeg,
+          fees: [{ ...outgoingLeg, id: "fee", amountMinor: -30, description: "Fee" }],
+          estimate,
+          fxSpreadMinor: estimate.state === "ready" ? estimate.data.amount.amountMinor : null,
+          fxSpreadCurrency: estimate.state === "ready" ? "GBP" : null,
+        }}
+      />,
+    );
+
+  test("a positive FX cost has no plus sign or inflow colour", () => {
+    const amount = spyOn(amounts, "Amount");
+    try {
+      const html = detail({
+        state: "ready",
+        data: { amount: { amountMinor: 248, currency: "GBP" } },
+      });
+      expect(html).toContain(enGB.ledger.transfer.cost);
+      expect(html).toContain('aria-hidden="true">£2.48</span>');
+      expect(amount.mock.calls.find(([props]) => props.amountMinor === 248)?.[0]).toMatchObject({
+        sign: "negative",
+        className: "text-foreground",
+      });
+      expect(html).not.toContain("text-inflow");
+    } finally {
+      amount.mockRestore();
+    }
+  });
+
+  test("an unavailable estimate has a chip with a reason popover and a distinct fee", () => {
+    const html = detail({ state: "not_available", reason: "missing_rate" });
+    expect(html).toContain('data-slot="popover-trigger"');
+    expect(html).toContain(enGB.status.notAvailable);
+    expect(html).toMatch(/data-slot="amount" class="[^"]*text-foreground"[^>]*><span[^>]*>-£0.30/);
+  });
+
+  for (const leg of [incomingLeg, outgoingLeg])
+    test(`the ${leg.id} leg uses the Transfer colour`, () => {
+      const html = render(<LegLink leg={leg} format={FORMAT} />);
+      expect(html).toMatch(/data-slot="amount" class="[^"]*text-muted-foreground"/);
+      expect(html).not.toContain("text-inflow");
+    });
+});
+
 describe("the places of /transactions", () => {
   const rows = [transaction("t1", { synthetic: true })];
 
@@ -261,6 +378,7 @@ describe("the places of /transactions", () => {
       attachments: [],
       splits: [],
       splitsStale: false,
+      transfer: null,
       flowTypeOverride: null,
     };
     const render = (places: readonly TransactionPlaceRow[]) =>
@@ -982,6 +1100,7 @@ test("[control:B09-S5-FOCUS] the sheet refreshes a stale Attachment link when th
     attachments: [{ id: "file", path, name: "receipt.pdf", kind: "receipt" as const }],
     splits: [],
     splitsStale: false,
+    transfer: null,
     flowTypeOverride: null,
   };
   const render = () =>
@@ -1047,6 +1166,7 @@ test("[control:B09-S5-ROWS] the sheet shows each saved Split with its Category, 
     tags: [],
     attachments: [],
     splitsStale: false,
+    transfer: null,
     flowTypeOverride: null,
     splits: [
       {
@@ -1093,4 +1213,282 @@ test("clearing a Split Category leaves the other line and both amounts and notes
     first,
     { ...second, categoryId: null },
   ]);
+});
+
+function actionDialog() {
+  const queryClient = makeQueryClient();
+  const client = createTRPCClient<AppRouter>({ links: [] });
+  const api = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
+  queryClient.setQueryData([["profile", "get"], { type: "query" }], {
+    locale: "en-GB",
+    space: { id: "owner" },
+  });
+  queryClient.setQueryData(api.profile.options.queryKey(), {
+    countries: [],
+    currencies: [{ code: "GBP", exponent: 2 }],
+  });
+  queryClient.setQueryData(api.rules.list.queryKey({}), { rules: [], run: null });
+  const source = {
+    ...transaction("source", { displayName: "Orchard" }),
+    notes: null,
+    tags: [],
+    attachments: [],
+    splits: [],
+    splitsStale: false,
+    transfer: null,
+    flowTypeOverride: null,
+  };
+  const match = { ...source, id: "match" };
+  queryClient.setQueryData(api.transactions.get.queryKey({ id: match.id }), match);
+  const runId = "run";
+  const query = spyOn(getUntypedClient(client), "query");
+  const mutation = spyOn(getUntypedClient(client), "mutation");
+  const invalidate = spyOn(queryClient, "invalidateQueries");
+  const routerRefresh = mock(() => {});
+  const queue = createRefreshQueue(routerRefresh);
+  const refresh = spyOn(trpc, "useRouterRefresh").mockReturnValue(queue);
+  const dom = createTestDom();
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Reflect.set(globalThis, "location", new URL("https://app.sumdoor.invalid/transactions"));
+  const container = dom.doc.createElement("div");
+  dom.doc.body?.appendChild(container);
+  const root = createMountedRoot(createRoot, container);
+  const tick = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  const click = async (word: string) => {
+    const node =
+      word === "checkbox"
+        ? dom.doc.querySelector('[role="checkbox"]')
+        : (dom.doc.querySelector('[role="dialog"]') ?? dom.doc)
+            .querySelectorAll("button")
+            .find((button) => button.textContent === word);
+    if (!node) throw new Error("Missing " + word + " in " + dom.doc.body?.textContent);
+    await act(async () => {
+      node.dispatchEvent(new DomEvent("click", { bubbles: true }));
+    });
+    await tick();
+  };
+  const render = async (child: ReactNode) => {
+    await act(async () =>
+      root.render(
+        inCatalogue(
+          <NuqsTestingAdapter>
+            <QueryClientProvider client={queryClient}>
+              <trpc.TRPCProvider trpcClient={client} queryClient={queryClient}>
+                {child}
+              </trpc.TRPCProvider>
+            </QueryClientProvider>
+          </NuqsTestingAdapter>,
+        ),
+      ),
+    );
+  };
+  async function close() {
+    await act(async () => root.unmount());
+    if (previousLocation) Object.defineProperty(globalThis, "location", previousLocation);
+    else Reflect.deleteProperty(globalThis, "location");
+    dom.restore();
+    refresh.mockRestore();
+    invalidate.mockRestore();
+    mutation.mockRestore();
+    query.mockRestore();
+    queryClient.clear();
+  }
+  const openSimilar = async () => {
+    await render(<SimilarAction transaction={source} />);
+    await click(enGB.rules.similar);
+  };
+  const checkAlert = (message: string) => {
+    const alert = dom.doc.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe(message);
+    expect(alert?.getAttribute("class") ?? "").toContain("text-destructive");
+  };
+  return {
+    queryClient,
+    api,
+    query,
+    mutation,
+    invalidate,
+    routerRefresh,
+    queue,
+    runId,
+    match,
+    click,
+    tick,
+    doc: dom.doc,
+    render,
+    openSimilar,
+    checkAlert,
+    close,
+  };
+}
+
+test("a completed similar Rule refreshes Transactions once after the pending run", async () => {
+  const {
+    queryClient,
+    api,
+    query,
+    mutation,
+    invalidate,
+    routerRefresh,
+    queue,
+    runId,
+    match,
+    click,
+    tick,
+    doc,
+    openSimilar,
+    close,
+  } = actionDialog();
+  query
+    .mockResolvedValueOnce({ draftId: "draft", similarTransactions: [match] })
+    .mockResolvedValueOnce({
+      previewRevision: "revision",
+      affectedCount: 1,
+      changes: [match],
+      skipped: [],
+    })
+    .mockResolvedValueOnce({ run: { id: runId, status: "pending" } })
+    .mockResolvedValue({ run: { id: runId, status: "completed", affectedCount: 1 } });
+  mutation.mockResolvedValue({
+    runId,
+    ruleId: "rule",
+  });
+  try {
+    await openSimilar();
+    await click(enGB.rules.find);
+    await click("checkbox");
+    await click(enGB.rules.similarReview);
+    await click(enGB.rules.similarConfirm);
+    await tick();
+    expect(mutation.mock.calls[0]?.[0]).toBe("rules.applyRule");
+    expect(doc.body?.textContent).toContain(enGB.rules.pending);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(routerRefresh).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        await queryClient.refetchQueries(api.rules.list.queryFilter({ runId }));
+      });
+      await tick();
+      expect(doc.body?.textContent).toContain(enGB.rules.completed);
+      expect(invalidate.mock.calls).toEqual([[api.transactions.pathFilter()]]);
+      expect(routerRefresh).toHaveBeenCalledTimes(1);
+      queue.committed();
+    }
+  } finally {
+    await close();
+  }
+});
+
+describe("Transfer and Rule feedback", () => {
+  test("a withdrawal alone has no suggestion heading or list", () => {
+    const html = pageOf([], TRANSACTION_PLACES, "?view=review", {
+      suggestions: { items: [], unallocated: outgoingLeg },
+    });
+    expect(html).toContain(enGB.ledger.transfer.cash);
+    expect(html).not.toContain(enGB.ledger.transfer.title);
+    expect(html).not.toContain('<ul class="space-y-3"></ul>');
+  });
+
+  test("a new draft follows the highest priority when the sequence has gaps", async () => {
+    const { queryClient, query, click, openSimilar, close } = actionDialog();
+    try {
+      queryClient.setQueryData([["rules", "list"], { input: {}, type: "query" }], {
+        rules: [{ priority: 7 }, { priority: 2 }],
+        run: null,
+      });
+      query.mockResolvedValue({ draftId: "draft", similarTransactions: [] });
+      await openSimilar();
+      await click(enGB.rules.find);
+      expect(query.mock.calls[0]?.[1]).toMatchObject({ draft: { priority: 8 } });
+    } finally {
+      await close();
+    }
+  });
+
+  test("the Rule dialog flags failures at discovery, preview, submission and completion", async () => {
+    const { query, mutation, click, tick, openSimilar, checkAlert, match, close } = actionDialog();
+    const failure = new Error("offline");
+    query
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({ draftId: "draft", similarTransactions: [match] })
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({
+        previewRevision: "revision",
+        affectedCount: 1,
+        changes: [match],
+        skipped: [],
+      })
+      .mockResolvedValueOnce({ run: { id: "run", status: "failed" } });
+    mutation.mockRejectedValueOnce(failure).mockResolvedValueOnce({ runId: "run", ruleId: "rule" });
+    try {
+      await openSimilar();
+      await click(enGB.rules.find);
+      checkAlert(enGB.rules.failure);
+      await click(enGB.rules.find);
+      await click("checkbox");
+      await click(enGB.rules.similarReview);
+      checkAlert(enGB.rules.selectionFailed);
+      await click(enGB.rules.similarReview);
+      await click(enGB.rules.similarConfirm);
+      checkAlert(enGB.rules.applyFailed);
+      await click(enGB.rules.similarConfirm);
+      await tick();
+      checkAlert(enGB.rules.failure);
+    } finally {
+      await close();
+    }
+  });
+
+  test("review flags a failed suggestion acceptance", async () => {
+    const { queryClient, api, render, click, mutation, checkAlert, close } = actionDialog();
+    try {
+      queryClient.setQueryData(api.transfers.suggestions.queryKey(), {
+        items: [
+          {
+            id: "proposal",
+            kind: "transfer",
+            outgoing: outgoingLeg,
+            incoming: incomingLeg,
+            score: "0.85",
+            evidence: {},
+          },
+        ],
+        unallocated: null,
+      });
+      mutation.mockRejectedValueOnce(new Error("offline"));
+      await render(<TransferReview />);
+      await click(enGB.ledger.transfer.accept);
+      checkAlert(enGB.ledger.transfer.failure);
+    } finally {
+      await close();
+    }
+  });
+
+  test("bulk confirmation flags a failed link", async () => {
+    const { render, click, mutation, checkAlert, close } = actionDialog();
+    try {
+      const rows = [
+        transaction("out"),
+        transaction("in", { accountId: "reserve", amountMinor: money(1250) }),
+      ];
+      mutation.mockRejectedValueOnce(new Error("offline"));
+      await render(
+        <TransferBulk
+          rows={rows}
+          ids={["out", "in"]}
+          disabled={false}
+          overCeiling={false}
+          onClearSelection={() => {}}
+        />,
+      );
+      await click(enGB.ledger.transfer.mark);
+      await click(enGB.ledger.transfer.mark);
+      checkAlert(enGB.ledger.transfer.failure);
+    } finally {
+      await close();
+    }
+  });
 });

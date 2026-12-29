@@ -391,6 +391,17 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       expect(stderr).toContain(error);
     });
 
+    test("Transfer flags keep false on the URL and unlink sends an empty body", async () => {
+      const list = await run(["tx", "list", "--transfer", "false"]);
+      expect(list.sent).toMatchObject([
+        { url: "https://api.sumdoor.test/v1/transactions?transfer=false", method: "GET" },
+      ]);
+      const unlink = await run(["transfers", "unlink", "--id", "pair"]);
+      expect(unlink.sent).toMatchObject([
+        { url: "https://api.sumdoor.test/v1/transfers/pair/unlink", method: "POST", body: "{}" },
+      ]);
+    });
+
     test("import confirm accepts an empty object and preserves explicit fields", async () => {
       const args = ["import", "confirm", "--id", "batch"];
       const url = "https://api.sumdoor.test/v1/imports/batch/confirm";

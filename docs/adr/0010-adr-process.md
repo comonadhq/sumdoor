@@ -140,6 +140,9 @@ The matrix in `formal/b19-s3-inbox-ingest/spec-drift.json` links each criterion 
 For B19/S4 (#442), `formal/b19-s4-documents-extract/Extraction.tla` and `formal/b19-s4-documents-extract/Extraction.cfg` check `TypeOK`, `OwnSpace`, `StopEarly`, `OneFallback`, `KeepOriginal` and `KnownScale`.
 The matrix in `formal/b19-s4-documents-extract/spec-drift.json` links each criterion to its tests.
 
+For B14/S6 (#398), `formal/b14-s6-transfers-similar/Review.tla` and `formal/b14-s6-transfers-similar/Review.cfg` check `TypeOK`, `PairVisible`, `RejectionRemembered`, `Estimate`, `ExactSelection` and `SpaceBound`.
+The criteria and tests are in `formal/b14-s6-transfers-similar/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -862,6 +865,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give equal results. The function defines no custom composition, functor or monad.
 > The typed witness is `packages/documents/src/extract.test.ts`.
 
+> **B14/S6 Transfer review (#398), 2026-12-29**
+> In `packages/ledger/src/transfers.ts`, `classifyTransferKind` maps the signed legs to a Kind.
+> Equal ordered legs give the same result. The classifier defines no custom composition, functor or monad.
+> The typed witness is `packages/ledger/src/transfers.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1469,6 +1477,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Read` represents the Space and path checks in `extractInboxDocument` and `readOriginal`.
 > `Classify` selects the archive or the first pass. `Fallback` uses the text layer. `Extract` models the result of `normalise`.
 > A read without the Space check violates `OwnSpace`. See `formal/b19-s4-documents-extract/contract.md` for the bounds.
+
+> **B14/S6 Transfer review (#398), 2026-12-29**
+> `Link`, `Unlink` and `Reject` represent `linkPair`, `unlink` and `reject`. `Discover` represents `similarTransactions`.
+> `Preview` represents `previewRule`. `Apply` and `Replay` represent the two outcomes of `applyRule` for a valid request.
+> Writing all candidates violates `ExactSelection`. See `formal/b14-s6-transfers-similar/contract.md` for the bounds.
 
 #### Verification
 

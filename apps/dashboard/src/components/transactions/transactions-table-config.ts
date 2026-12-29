@@ -22,7 +22,7 @@ export const TRANSACTIONS_TABLE_DEFAULTS: TableColumnDefaults = {
     base_amount: AMOUNT_COLUMN_MIN_WIDTH_PX,
     account: 136,
     category: 176,
-    status: 112,
+    status: 216,
   },
   nonHideableIds: new Set(["select", "date", "name", "amount"]),
   stickyIds: new Set(["select", "date", "name"]),

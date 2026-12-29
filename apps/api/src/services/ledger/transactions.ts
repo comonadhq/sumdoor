@@ -92,6 +92,7 @@ import {
 } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 import { prepareAttachmentRemoval } from "./transaction-attachments";
+import { TRANSFER_DETAIL, transferDetail } from "./transfer-reads";
 
 const ABSENT_AMOUNT = z.enum(["needs_review", "missing_rate", "no_original_amount"]);
 
@@ -135,11 +136,13 @@ export const TRANSACTION = z.object({
   fxRateDate: z.iso.date().nullable(),
   manual: z.boolean(),
   synthetic: z.boolean(),
+  transferId: z.guid().nullable(),
 });
 
 type Transaction = z.output<typeof TRANSACTION>;
 
 export const TRANSACTION_DETAIL = TRANSACTION.extend({
+  transfer: TRANSFER_DETAIL.nullable(),
   flowTypeOverride: z.enum(FLOW_TYPES).nullable(),
   notes: z.string().nullable(),
   splitsStale: z.boolean(),
@@ -199,6 +202,7 @@ const FILTER_SHAPE = {
   tagId: anyOf(z.guid()),
   importBatchId: z.guid().optional(),
   synthetic: z.boolean().optional(),
+  transfer: z.boolean().optional(),
   dateFrom: LEDGER_DATE.optional(),
   dateTo: LEDGER_DATE.optional(),
   amountMinMinor: z.int().optional(),
@@ -365,6 +369,7 @@ function transactionOf(
     fxRateDate: amountUnknown ? null : row.fxRateDate,
     manual: row.manual,
     synthetic: row.synthetic,
+    transferId: row.transferId,
   };
 }
 
@@ -553,6 +558,7 @@ async function detailOf(db: Db, spaceId: string, row: TransactionDetail) {
         ? (await merchantViews(db, spaceId, [row.merchantId])).get(row.merchantId)
         : undefined,
     ),
+    transfer: row.transferId ? await transferDetail(db, spaceId, row.transferId, row.id) : null,
     flowTypeOverride: row.flowTypeOverride,
     notes: row.notes,
     splitsStale: row.splitsStale,

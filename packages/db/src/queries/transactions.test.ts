@@ -731,6 +731,23 @@ describe("packages/db/src/queries/transactions.ts", () => {
         },
       ]);
 
+      const unlinked = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { transfer: false, accountId: [ownerAcc.accountId] },
+      });
+      expect(unlinked.items.map((r) => r.id)).toEqual([ownerSynthId, ownerRealId]);
+      expect(
+        (
+          await searchTransactions(tx, personas.owner.spaceId, {
+            query: token,
+            filters: { transfer: true },
+          })
+        ).items,
+      ).toEqual([]);
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: JSON.parse('{"transfer":"false"}'),
+        }),
+      ).rejects.toThrow("transfer must be a boolean");
       const ownerOnlySynth = await listTransactions(tx, personas.owner.spaceId, {
         filters: { synthetic: true },
         limit: 200,

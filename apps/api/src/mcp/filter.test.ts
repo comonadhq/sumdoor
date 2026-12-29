@@ -279,6 +279,12 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "profile_options",
     ]);
     for (const { scopes, disabledTools, expected } of [
+      { scopes: ["transfers.read"], disabledTools: [], expected: ["transfers_suggestions"] },
+      {
+        scopes: ["transfers.write"],
+        disabledTools: [],
+        expected: ["transfers_link_pair", "transfers_reject", "transfers_unlink"],
+      },
       { scopes: ["rules.read"], disabledTools: [], expected: ["rules_list", "rules_preview"] },
       {
         scopes: ["rules.write"],
@@ -358,10 +364,15 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "transactions_exclude",
       "transactions_get",
       "transactions_list",
+      "transactions_mark_transfer",
       "transactions_search",
       "transactions_split",
       "transactions_update",
       "transactions_update_bulk",
+      "transfers_link_pair",
+      "transfers_reject",
+      "transfers_suggestions",
+      "transfers_unlink",
       "wallets_list",
       "wallets_upsert",
     ]);

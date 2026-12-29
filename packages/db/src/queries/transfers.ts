@@ -63,6 +63,7 @@ export function transferRows(
       importBatchId: t.importBatchId,
       merchantId: t.merchantId,
       transferId: t.transferId,
+      accountName: accounts.name,
       accountKind: accounts.kind,
       classification: accounts.classification,
       institutionId: wallets.institutionId,

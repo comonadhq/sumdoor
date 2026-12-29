@@ -16,7 +16,7 @@ import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
 import { type DatedRate } from "@sumdoor/ledger/fx";
 import type { SankeyQuery, SankeyRow, SankeyTransfer } from "@sumdoor/ledger/sankey";
 import type { Read, Reason } from "@sumdoor/permissions/read";
-import { and, asc, between, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { baseCurrency as activeCurrency } from "../access/read-contracts";
@@ -426,7 +426,15 @@ type ReportData = Omit<SankeyQuery, "rows" | "transfers"> & {
   };
 };
 
-function estimateOf(pair: SankeyTransfer, out: Leg, incoming: Leg, code: string): Daily {
+export function estimateOf(
+  pair: Pick<SankeyTransfer, "fxSpreadCurrency" | "fxSpreadMinor">,
+  out: Leg,
+  incoming: Leg,
+  code: string | undefined,
+):
+  | { state: "empty" }
+  | { state: "not_available"; reason: "missing_rate" | "no_original_amount" }
+  | { state: "ready"; data: { amount: Amount } } {
   if (out.currency === incoming.currency) return { state: "empty" };
   if (pair.fxSpreadCurrency !== null && pair.fxSpreadCurrency !== code)
     return { state: "not_available", reason: "missing_rate" };
@@ -437,7 +445,7 @@ function estimateOf(pair: SankeyTransfer, out: Leg, incoming: Leg, code: string)
     !incoming.originalCurrency
   )
     return { state: "not_available", reason: "no_original_amount" };
-  if (pair.fxSpreadMinor === null || pair.fxSpreadCurrency !== code)
+  if (!code || pair.fxSpreadMinor === null || pair.fxSpreadCurrency !== code)
     return { state: "not_available", reason: "missing_rate" };
   return { state: "ready", data: { amount: { amountMinor: pair.fxSpreadMinor, currency: code } } };
 }
@@ -675,8 +683,44 @@ export async function reportRows(
   };
 }
 
-import { ruleTransactionRows } from "@sumdoor/db/queries/transactions";
+import {
+  ruleTransactionRows,
+  TRANSACTIONS_LIST_DEFAULT_LIMIT,
+} from "@sumdoor/db/queries/transactions";
 import { tags } from "@sumdoor/db/schema";
+
+export async function similarTransactions(
+  db: Db,
+  spaceId: string,
+  {
+    transactionId,
+    limit = TRANSACTIONS_LIST_DEFAULT_LIMIT,
+  }: { transactionId: string; limit?: number },
+) {
+  const visible = and(eq(transactions.spaceId, spaceId), visibleTransactionsWhere());
+  const [source] = await db
+    .select({ rawDescription: transactions.rawDescription })
+    .from(transactions)
+    .where(and(visible, eq(transactions.id, transactionId)));
+  if (!source) return null;
+  if (!source.rawDescription?.trim()) return [];
+  const description = source.rawDescription;
+  return db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        visible,
+        sql`${transactions.id} <> ${transactionId}`,
+        sql`${transactions.id} in (select * from private.search_transaction_ids(${spaceId}::uuid, 'trgm', ${description}))`,
+      ),
+    )
+    .orderBy(
+      desc(sql`extensions.word_similarity(${description}, ${transactions.rawDescription})`),
+      asc(transactions.id),
+    )
+    .limit(limit);
+}
 
 export async function ruleCandidates(
   db: Db,

@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/
 import { RadioGroup, RadioGroupItem } from "@sumdoor/ui/components/radio-group";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { useQueryStates } from "nuqs";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -33,6 +34,7 @@ import {
   TRANSACTION_KIND_VALUES,
   TRANSACTION_STATUS_VALUES,
   type TransactionKindValue,
+  TRANSACTIONS_PARAMS,
   type TransactionsParams,
   type TransactionsQuery,
 } from "../../lib/search-params/transactions";
@@ -673,10 +675,28 @@ export function PeriodPopover({
   );
 }
 
-function SyntheticPopover({
+export function TransferChip({ query }: FilterPlaceProps) {
+  const [, update] = useQueryStates(TRANSACTIONS_PARAMS);
+  const t = useTranslations("ledger.transactions.filter");
+  if (query.transfer === undefined) return null;
+  const text = query.transfer ? t("transferTrue") : t("transferFalse");
+  return (
+    <RemovableChip
+      filterKey="transfer"
+      valueKey={String(query.transfer)}
+      text={text}
+      removeAria={t("removeChip", { value: text })}
+      onRemove={() => void update({ transfer: null })}
+    />
+  );
+}
+
+function BooleanPopover({
+  field,
   value,
   onChange,
 }: {
+  readonly field: "synthetic" | "transfer";
   readonly value: boolean | null;
   readonly onChange: (next: boolean | null) => void;
 }) {
@@ -685,12 +705,16 @@ function SyntheticPopover({
   const selected = value === null ? "all" : value ? "true" : "false";
   const choices = [
     { key: "all", text: t("syntheticAll") },
-    { key: "true", text: t("syntheticTrue") },
-    { key: "false", text: t("syntheticFalse") },
+    { key: "true", text: field === "synthetic" ? t("syntheticTrue") : t("transferTrue") },
+    { key: "false", text: field === "synthetic" ? t("syntheticFalse") : t("transferFalse") },
   ] as const;
 
   return (
-    <FilterMenu filterKey="synthetic" title={t("synthetic")} count={value === null ? 0 : 1}>
+    <FilterMenu
+      filterKey={field}
+      title={field === "transfer" ? t("transfer") : t("synthetic")}
+      count={value === null ? 0 : 1}
+    >
       <RadioGroup
         value={selected}
         onValueChange={(next) => {
@@ -1018,9 +1042,16 @@ export function SearchFilter({
           />
         </FilterMenu>
 
-        <SyntheticPopover
+        <BooleanPopover
+          field="synthetic"
           value={params.synthetic}
           onChange={(synthetic) => onUpdate({ synthetic })}
+        />
+
+        <BooleanPopover
+          field="transfer"
+          value={params.transfer}
+          onChange={(transfer) => onUpdate({ transfer })}
         />
 
         <div data-slot="list-actions" className="ml-auto flex items-center gap-2">

@@ -85,15 +85,20 @@ function counts(values: readonly string[]) {
   return [...total];
 }
 
-function Summary({ entries, skipped }: { entries: Entry[]; skipped: Skip[] }) {
+export function useSkipReasons() {
   const t = useTranslations("rules");
-  const reasons = {
+  return {
     earlier_rule: t("earlierRule"),
     held: t("held"),
     locked: t("locked"),
     no_match: t("noMatch"),
     unchanged: t("unchanged"),
   };
+}
+
+function Summary({ entries, skipped }: { entries: Entry[]; skipped: Skip[] }) {
+  const t = useTranslations("rules");
+  const reasons = useSkipReasons();
   const skips = skipped.map((row) => ({ id: row.id, notes: [reasons[row.reason]] }));
   return (
     <>
