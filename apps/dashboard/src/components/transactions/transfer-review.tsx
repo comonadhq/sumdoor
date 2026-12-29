@@ -143,7 +143,7 @@ export function TransferReview() {
       {withdrawal ? (
         <div className="space-y-2 rounded-md border border-border p-4">
           <h3 className="font-medium">{t("cash")}</h3>
-          <LegLink leg={withdrawal} format={format} />
+          <LegLink leg={withdrawal} format={format} transfer={false} />
           <p className="text-muted-foreground">{t("cashHint")}</p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={dismiss}>

@@ -3,6 +3,7 @@ import { describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages, TRANSACTION_STATUSES } from "@sumdoor/i18n";
 import * as browser from "@sumdoor/supabase/clients/browser";
+import * as amounts from "@sumdoor/ui/components/amount";
 
 const leftOutStatus = TRANSACTION_STATUSES[2];
 if (leftOutStatus === undefined) throw new Error("TRANSACTION_STATUSES has no third value");
@@ -40,7 +41,7 @@ import {
   sameSelectionBinding,
   sortedSelectionIds,
 } from "./bulk-bar";
-import type { Transaction, TransactionFigure } from "./door-types";
+import type { Transaction, TransactionDetail, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
 import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
 import { TransactionFiles } from "./transaction-files";
@@ -53,7 +54,7 @@ import {
 } from "./transactions-table";
 import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
 import { TransactionsView, useBulkRequests } from "./transactions-view";
-import { orderedLegs } from "./transfer-actions";
+import { LegLink, orderedLegs, PairDetail } from "./transfer-actions";
 
 const FORMAT = {
   locale: "en-GB",
@@ -264,6 +265,70 @@ test("[control:B14-BULK] both selection orders give the same outflow and inflow"
   );
   expect(linked).toContain('data-filter-chip="transfer"');
   expect(linked).toContain("Linked transfers");
+});
+
+const incomingLeg = {
+  id: "in",
+  accountId: "reserve",
+  accountName: "Reserve",
+  effectiveDate: "2026-10-05",
+  amountMinor: 1250,
+  currency: "GBP",
+  description: "Deposit",
+};
+const outgoingLeg = { ...incomingLeg, id: "out", accountId: "current", amountMinor: -1250 };
+
+describe("Transfer money", () => {
+  const render = (child: ReactNode) =>
+    renderToStaticMarkup(inCatalogue(<NuqsTestingAdapter>{child}</NuqsTestingAdapter>));
+  const detail = (estimate: NonNullable<TransactionDetail["transfer"]>["estimate"]) =>
+    render(
+      <PairDetail
+        format={FORMAT}
+        pair={{
+          id: "pair",
+          kind: "transfer",
+          counterpart: incomingLeg,
+          fees: [{ ...outgoingLeg, id: "fee", amountMinor: -30, description: "Fee" }],
+          estimate,
+          fxSpreadMinor: estimate.state === "ready" ? estimate.data.amount.amountMinor : null,
+          fxSpreadCurrency: estimate.state === "ready" ? "GBP" : null,
+        }}
+      />,
+    );
+
+  test("a positive FX cost has no plus sign or inflow colour", () => {
+    const amount = spyOn(amounts, "Amount");
+    try {
+      const html = detail({
+        state: "ready",
+        data: { amount: { amountMinor: 248, currency: "GBP" } },
+      });
+      expect(html).toContain(enGB.ledger.transfer.cost);
+      expect(html).toContain('aria-hidden="true">£2.48</span>');
+      expect(amount.mock.calls.find(([props]) => props.amountMinor === 248)?.[0]).toMatchObject({
+        sign: "negative",
+        className: "text-foreground",
+      });
+      expect(html).not.toContain("text-inflow");
+    } finally {
+      amount.mockRestore();
+    }
+  });
+
+  test("an unavailable estimate has a chip with a reason popover and a distinct fee", () => {
+    const html = detail({ state: "not_available", reason: "missing_rate" });
+    expect(html).toContain('data-slot="popover-trigger"');
+    expect(html).toContain(enGB.status.notAvailable);
+    expect(html).toMatch(/data-slot="amount" class="[^"]*text-foreground"[^>]*><span[^>]*>-£0.30/);
+  });
+
+  for (const leg of [incomingLeg, outgoingLeg])
+    test(`the ${leg.id} leg uses the Transfer colour`, () => {
+      const html = render(<LegLink leg={leg} format={FORMAT} />);
+      expect(html).toMatch(/data-slot="amount" class="[^"]*text-muted-foreground"/);
+      expect(html).not.toContain("text-inflow");
+    });
 });
 
 describe("the places of /transactions", () => {

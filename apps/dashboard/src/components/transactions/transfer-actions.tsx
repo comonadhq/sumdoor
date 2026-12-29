@@ -1,5 +1,6 @@
 "use client";
 
+import { READ_REASON_MESSAGE_KEYS } from "@sumdoor/i18n";
 import { Button, buttonVariants } from "@sumdoor/ui/components/button";
 import {
   Dialog,
@@ -24,6 +25,7 @@ import { useTRPC } from "../../trpc/client";
 import { minorFromInput } from "../accounts/amount-input";
 import { Field, SelectField } from "../accounts/field";
 import { LoadFailed } from "../accounts/load-failed";
+import { MoneyOrNa } from "../accounts/money-or-na";
 import { type MoneyFormat, useMoneyFormat } from "../accounts/use-money-format";
 import { DateText, SignedMoney } from "./cells";
 import type { Transaction, TransactionDetail } from "./door-types";
@@ -44,7 +46,15 @@ export function TransferSignal({ transaction }: { transaction: Transaction }) {
   );
 }
 
-export function LegLink({ leg, format }: { leg: Leg; format: MoneyFormat }) {
+export function LegLink({
+  leg,
+  format,
+  transfer = true,
+}: {
+  leg: Leg;
+  format: MoneyFormat;
+  transfer?: boolean;
+}) {
   const [, open] = useQueryStates(TRANSACTION_SHEET_PARAMS);
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -61,13 +71,14 @@ export function LegLink({ leg, format }: { leg: Leg; format: MoneyFormat }) {
           <DateText date={leg.effectiveDate} locale={format.locale} />
         </div>
       </div>
-      <SignedMoney figure={{ state: "ready", data: leg }} format={format} />
+      <SignedMoney figure={{ state: "ready", data: leg }} format={format} muted={transfer} />
     </div>
   );
 }
 
 export function PairDetail({ pair, format }: { pair: Pair; format: MoneyFormat }) {
   const t = useTranslations("ledger.transfer");
+  const copy = useTranslations();
   return (
     <div className="space-y-3">
       <LegLink leg={pair.counterpart} format={format} />
@@ -77,14 +88,20 @@ export function PairDetail({ pair, format }: { pair: Pair; format: MoneyFormat }
           {pair.fees.map((fee) => (
             <div key={fee.id}>
               <p className="wrap-anywhere">{fee.description}</p>
-              <LegLink leg={fee} format={format} />
+              <LegLink leg={fee} format={format} transfer={false} />
             </div>
           ))}
           {pair.estimate.state !== "empty" ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>{t("cost")}</span>
-              <SignedMoney
+              <MoneyOrNa
                 format={format}
+                tone="quiet"
+                reason={
+                  pair.estimate.state === "not_available"
+                    ? copy(READ_REASON_MESSAGE_KEYS[pair.estimate.reason])
+                    : ""
+                }
                 figure={
                   pair.estimate.state === "ready"
                     ? { state: "ready", data: pair.estimate.data.amount }
@@ -212,7 +229,7 @@ function Confirmation({ action, done }: { action: Action; done: () => void }) {
         ? orderedLegs(action.first, action.second).map((row) => (
             <div key={row.id} className="flex items-center justify-between gap-2">
               <span className="wrap-anywhere">{row.accountName}</span>
-              <SignedMoney figure={row.amountMinor} format={format} />
+              <SignedMoney figure={row.amountMinor} format={format} muted />
             </div>
           ))
         : null}
