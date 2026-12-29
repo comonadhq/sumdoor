@@ -14,7 +14,14 @@ export const bands = [
 ] as const;
 export type Band = (typeof bands)[number];
 const bases = ["accrual", "cash"] as const;
-const reasons = ["missing_rate", "history_shallow", "statement_gap", "split_unavailable"] as const;
+const reasons = [
+  "missing_rate",
+  "history_shallow",
+  "statement_gap",
+  "split_unavailable",
+  "needs_review",
+  "no_original_amount",
+] as const;
 export type Gap = (typeof reasons)[number];
 
 export function validCurrency(code: unknown): boolean {

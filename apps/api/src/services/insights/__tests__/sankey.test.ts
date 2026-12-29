@@ -1,0 +1,224 @@
+import { afterAll, expect, test } from "bun:test";
+
+import { createAccount } from "@sumdoor/db/queries/accounts";
+import { inRole } from "@sumdoor/db/test/roles";
+import { sql } from "drizzle-orm";
+
+import { ADMIN_ID, openDatabase, OTHER_ID } from "../../../__tests__/harness";
+import { systemCategoryBySlug } from "../../enrichment/read-contracts";
+import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
+import { insertInBase } from "../../ledger/__tests__/recompute-fixture";
+import { insertRow } from "../../ledger/__tests__/snapshot-fixture";
+import { linkPair } from "../../ledger/transfers";
+import { readSankey } from "../read-contracts";
+
+const stores = openRecomputeStores(1);
+const api = openDatabase();
+const period = { from: "2026-10-01", to: "2026-10-31" };
+
+afterAll(async () => {
+  await stores.close();
+  await api.$client.end();
+});
+
+test("I3b_sankey_balances [control:B15-SPACE] only the owner and the addressed job read the report", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId, accountId } = space;
+    await stores.owner.execute(sql`update public.accounts set history_complete_from = '2026-10-01'
+      where space_id=${spaceId} and id=${accountId}`);
+    expect(await readSankey(stores.jobs, spaceId, period)).toMatchObject({ state: "empty" });
+    const purchase = await insertInBase(stores.owner, space, {
+      amountMinor: -120,
+      flowType: "essential_regular",
+    });
+    const original = await readSankey(stores.jobs, spaceId, period);
+    expect(original).toMatchObject({
+      state: "ready",
+      data: { basis: "accrual", summary: { spendMinor: 120, sourcesMinor: 120 } },
+    });
+    if (original.state !== "ready") throw new Error(original.state);
+    await stores.owner.execute(
+      sql`update public.spaces set settings='{"sankey_basis":"cash"}' where id=${spaceId}`,
+    );
+    await stores.owner.execute(sql`update public.transactions set locked_fields = array['flow_type']
+      where space_id=${spaceId} and id=${purchase}`);
+    const locked = await readSankey(stores.jobs, spaceId, { ...period, basis: "accrual" });
+    if (locked.state !== "ready") throw new Error(locked.state);
+    expect(locked.data.sourceRevision).not.toBe(original.data.sourceRevision);
+    expect(locked.data.summary).toEqual(original.data.summary);
+    expect(await readSankey(stores.jobs, spaceId, { ...period, basis: "accrual" })).toEqual(locked);
+    await insertRow(stores.owner, {
+      spaceId,
+      accountId,
+      currency: space.currency,
+      status: "needs_review",
+      amountMinor: null,
+    });
+    await insertInBase(stores.owner, space, { status: "excluded" });
+    await insertInBase(stores.owner, space, { removedAt: "2026-10-31T00:00:00Z" });
+    const expected = await readSankey(stores.jobs, spaceId, period);
+    expect(expected).toMatchObject({
+      state: "partial",
+      reason: "needs_review",
+      data: {
+        basis: "cash",
+        coverage: { countedRows: 1, omittedRows: 1 },
+        summary: { spendMinor: 120 },
+      },
+    });
+    for (const userId of [space.userId, OTHER_ID, ADMIN_ID]) {
+      await api.transaction((tx) =>
+        inRole(tx, { role: "authenticated", userId, aal: "aal2" }, async (db) => {
+          const result = await readSankey(db, spaceId, period);
+          if (userId === space.userId) expect(result).toEqual(expected);
+          else expect(result).toEqual({ state: "not_available", reason: "onboarding_incomplete" });
+        }),
+      );
+    }
+    expect(await readSankey(stores.jobs, crypto.randomUUID(), period)).toEqual({
+      state: "not_available",
+      reason: "onboarding_incomplete",
+    });
+  });
+});
+
+test("I3b_sankey_balances [control:B15-RATES] preserve history and switch status through missing and locked snapshots", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId, accountId, currency } = space;
+    await stores.owner.execute(
+      sql`update public.accounts set history_complete_from='2026-10-10' where id=${accountId} and space_id=${spaceId}`,
+    );
+    const current = await insertInBase(stores.owner, space, {
+      amountMinor: 250,
+      flowType: "income",
+    });
+    const read = () => readSankey(stores.jobs, spaceId, period);
+    expect(await read()).toMatchObject({
+      state: "partial",
+      reason: "history_shallow",
+      completeFrom: "2026-10-10",
+      data: { coverage: { accounts: 1, coveredAccounts: 0 }, summary: { incomeMinor: 250 } },
+    });
+    await insertRow(stores.owner, { spaceId, accountId, currency });
+    await insertInBase(stores.owner, space, {
+      baseCurrency: "GBP",
+      lockedFields: ["base_amount_minor"],
+    });
+    await stores.owner.execute(
+      sql`insert into public.base_currency_runs(space_id,from_currency,to_currency) values (${spaceId},'EUR','GBP')`,
+    );
+    expect(await read()).toMatchObject({
+      state: "partial",
+      reason: "missing_rate",
+      data: {
+        baseCurrency: { code: "EUR" },
+        currencySwitch: { status: "updating", to: "GBP" },
+        coverage: { countedRows: 1, omittedRows: 2, reasons: ["history_shallow", "missing_rate"] },
+        summary: { spendMinor: 0, incomeMinor: 250 },
+      },
+    });
+    await stores.owner.execute(
+      sql`update public.base_currency_runs set status='failed',finished_at=now() where space_id=${spaceId}`,
+    );
+    await stores.owner.execute(
+      sql`update public.transactions set status='excluded' where id=${current} and space_id=${spaceId}`,
+    );
+    const lost = await read();
+    expect(lost).toMatchObject({
+      state: "not_available",
+      reason: "missing_rate",
+      baseCurrency: { code: "EUR" },
+      coverage: { countedRows: 0, omittedRows: 2, completeFrom: "2026-10-10" },
+      currencySwitch: { status: "failed", to: "GBP" },
+    });
+    expect("data" in lost).toBe(false);
+  });
+});
+
+test("I3b_sankey_balances [control:B15-RANGE] #254 refuses an unsafe sum through the published read", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const income = (amountMinor: number) =>
+      insertInBase(stores.owner, space, { flowType: "income", amountMinor });
+    await income(Number.MAX_SAFE_INTEGER - 2);
+    await income(2);
+    expect(await readSankey(stores.jobs, space.spaceId, period)).toMatchObject({
+      data: { summary: { incomeMinor: 9007199254740991 } },
+    });
+    await income(2);
+    await expect(readSankey(stores.jobs, space.spaceId, period)).rejects.toThrow(
+      expect.objectContaining({ code: "out_of_range" }),
+    );
+  });
+});
+
+test("I3_hidden_kinds_never_spend [control:B15-EVIDENCE] a prior card purchase alone cannot identify a Statement", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId, currency } = space;
+    const { account } = await createAccount(stores.owner, spaceId, {
+      currency,
+      kind: "credit_card",
+      classification: "liability",
+      name: "Card",
+      manual: true,
+    });
+    const card = { ...space, accountId: account.id };
+    await insertInBase(stores.owner, card, {
+      bookedDate: "2026-09-30",
+      amountMinor: -90,
+      flowType: "essential_regular",
+    });
+    const outflowId = await insertInBase(stores.owner, space, { amountMinor: -45 });
+    const inflowId = await insertInBase(stores.owner, card, { amountMinor: 45 });
+    await stores.owner.transaction((db) => linkPair(db, spaceId, { outflowId, inflowId }));
+    const read = (basis: "cash" | "accrual") =>
+      readSankey(stores.jobs, spaceId, { ...period, basis });
+    expect(await read("accrual")).toMatchObject({
+      data: { summary: { spendMinor: 0, incomeMinor: 0 } },
+    });
+    expect(await read("cash")).toMatchObject({
+      state: "not_available",
+      reason: "needs_review",
+      detail: expect.stringContaining("statement_gap"),
+    });
+    await insertInBase(stores.owner, space, { amountMinor: -15, flowType: "fees_interest" });
+    expect(await read("cash")).toMatchObject({
+      state: "partial",
+      reason: "needs_review",
+      data: {
+        coverage: { reasons: expect.arrayContaining(["statement_gap"]) },
+        summary: { spendMinor: 15 },
+      },
+    });
+  });
+});
+
+test("I3b_sankey_balances [control:B15-NAMES] resolve only the Space override and preserve the unresolved share", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const categoryId = await systemCategoryBySlug(stores.owner, "cash");
+    const merchantId = "b1800000-0000-4000-8000-000000000001";
+    await insertInBase(stores.owner, space, {
+      amountMinor: -30,
+      categoryId,
+      merchantId,
+      merchantSource: "exact",
+      merchantConfidence: 100,
+    });
+    await insertInBase(stores.owner, space, { amountMinor: -10, categoryId });
+    await stores.owner
+      .execute(sql`insert into public.space_merchant_overrides (space_id,merchant_id,display_name)
+      values(${spaceId},${merchantId},'Test Shop')`);
+    const job = await readSankey(stores.jobs, spaceId, period);
+    expect(job).toMatchObject({ data: { summary: { spendMinor: 40 }, merchants: [] } });
+    const report = await api.transaction((tx) =>
+      inRole(tx, { role: "authenticated", userId: space.userId }, (db) =>
+        readSankey(db, spaceId, period),
+      ),
+    );
+    if (report.state !== "ready" && report.state !== "partial") throw new Error(report.state);
+    expect(report.data.categories.map((c) => c.id)).toEqual([categoryId]);
+    expect(report.data.merchants).toEqual([{ id: merchantId, name: "Test Shop" }]);
+    expect(report.data.nodes.find((n) => n.id.endsWith(":unresolved"))?.amountMinor).toBe(10);
+    expect(report.data.summary?.spendMinor).toBe(40);
+  });
+});
