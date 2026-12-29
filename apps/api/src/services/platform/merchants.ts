@@ -448,10 +448,8 @@ export async function mergeSourceFor(db: Db, { loserId, winnerId }: z.output<typ
   return winner ?? null;
 }
 
-export async function merge(ctx: Context, input: z.output<typeof MERGE>, helpers: Governance) {
-  const { loserId, winnerId } = input;
-  if (loserId === winnerId) throw doorError({ code: "BAD_REQUEST", reason: "same_merchant" });
-  const pair = await ctx.db
+async function lockMerge(db: Db, loserId: string, winnerId: string) {
+  const pair = await db
     .select({
       id: merchants.id,
       status: merchants.status,
@@ -464,7 +462,7 @@ export async function merge(ctx: Context, input: z.output<typeof MERGE>, helpers
     .for("update");
   const loser = pair.find((row) => row.id === loserId);
   if (!loser || pair.length !== 2) throw doorError({ code: "NOT_FOUND" });
-  const [prior] = await ctx.db
+  const [prior] = await db
     .select({ id: merchants.id })
     .from(merchants)
     .where(eq(merchants.mergedInto, loserId))
@@ -472,29 +470,40 @@ export async function merge(ctx: Context, input: z.output<typeof MERGE>, helpers
   if (prior || pair.some((row) => row.status !== "approved" || row.mergedInto))
     throw doorError({ code: "CONFLICT", reason: "invalid_merge" });
 
-  const rows = await mergeTransactions(ctx.db, loserId);
+  const rows = await mergeTransactions(db, loserId);
   const locked = new Map(rows.map((r) => [r.spaceId, r.lockedIds]));
   const spaces = new Set([
     ...locked.keys(),
-    ...(await mergePreferenceSpaces(ctx.db, loserId)),
-    ...(await merchantEvidenceSpaces(ctx.db, loserId)),
+    ...(await mergePreferenceSpaces(db, loserId)),
+    ...(await merchantEvidenceSpaces(db, loserId)),
   ]);
   const spaceCount = privateCount(spaces.size);
   const transactionCount = privateCount(rows.reduce((total, row) => total + row.count, 0));
-  ctx.confirmation.confirm(
-    `${t("governance.mergeEffect", { spaceCount })} ${t("governance.mergeRows", { transactionCount })}`,
-  );
+  return { loser, spaces, locked, spaceCount, transactionCount };
+}
 
-  const result = await auditedWrite(
+export async function merge(ctx: Context, input: z.output<typeof MERGE>, helpers: Governance) {
+  const { loserId, winnerId } = input;
+  if (loserId === winnerId) throw doorError({ code: "BAD_REQUEST", reason: "same_merchant" });
+  const { counts } = await auditedWrite(
     ctx,
     {
       targetKind: "merchant",
       targetId: loserId,
       spaceId: null,
-      before: { status: loser.status },
+      before: { status: "approved" },
       after: { status: "retired", mergedInto: winnerId },
     },
     async (db) => {
+      const { loser, spaces, locked, spaceCount, transactionCount } = await lockMerge(
+        db,
+        loserId,
+        winnerId,
+      );
+      ctx.confirmation.confirm(
+        `${t("governance.mergeEffect", { spaceCount })} ${t("governance.mergeRows", { transactionCount })}`,
+      );
+
       await db
         .update(merchants)
         .set({ status: "retired", mergedInto: winnerId, ...noLogo })
@@ -510,14 +519,18 @@ export async function merge(ctx: Context, input: z.output<typeof MERGE>, helpers
       if (loser.logoPath)
         cleanupAfterCommit(ctx, loserId, () => removePublic(helpers.publicLogoPath(loserId)));
       return {
-        spaceCount,
-        transactionCount,
-        aliasCount: privateCount(duplicates.count + moved.count + preferences.aliasCount),
-        overrideCount: privateCount(preferences.overrideCount),
-        submissionCount: privateCount(preferences.submissionCount),
+        spaces,
+        locked,
+        counts: {
+          spaceCount,
+          transactionCount,
+          aliasCount: privateCount(duplicates.count + moved.count + preferences.aliasCount),
+          overrideCount: privateCount(preferences.overrideCount),
+          submissionCount: privateCount(preferences.submissionCount),
+        },
       };
     },
-    () =>
+    ({ spaces, locked }) =>
       Array.from(spaces, (spaceId) => ({
         spaceId,
         events: [
@@ -533,5 +546,5 @@ export async function merge(ctx: Context, input: z.output<typeof MERGE>, helpers
   ctx.triggerAfterCommit("merchants.apply_merge", input, {
     idempotencyKey: `merchants.apply_merge:${loserId}`,
   });
-  return result;
+  return counts;
 }

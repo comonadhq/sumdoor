@@ -89,6 +89,16 @@ export async function assignmentMergeWinners(db: Db, activityId: string) {
   return new Map(pairs.map(({ loser_id, winner_id }) => [loser_id, winner_id]));
 }
 
+export async function lockRuleMerchants(db: Db, ids: readonly string[]) {
+  if (!ids.length) return true;
+  const [row] = await db.execute(sql`select private.lock_rule_merchants(
+    array[${sql.join(
+      ids.map((id) => sql`${id}`),
+      sql`,`,
+    )}]::uuid[]) as approved`);
+  return row?.approved === true;
+}
+
 export async function approvedMerchantsByIds(db: Db, ids: readonly string[]) {
   if (ids.length === 0) return [];
   return db

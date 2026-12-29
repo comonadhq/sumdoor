@@ -355,6 +355,7 @@ select results_eq(
             ('private.has_platform_capability(text)', 'authenticated,sumdoor_service'),
             ('private.is_aal2()', 'authenticated,sumdoor_service'),
             ('private.is_platform_admin()', 'authenticated,sumdoor_service'),
+            ('private.lock_rule_merchants(uuid[])', 'authenticated'),
             ('private.merchants_guard()', ''),
             ('private.owns_space(uuid)', 'authenticated'),
             ('private.platform_audit_append_only()', ''),

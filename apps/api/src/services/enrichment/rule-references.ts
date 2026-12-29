@@ -3,7 +3,7 @@ import type { rules } from "@sumdoor/db/schema";
 
 import { ruleReferencesExist } from "../ledger/read-contracts";
 import { mergedMerchantWinners } from "../notifications/read-contracts";
-import { approvedMerchantsByIds } from "../platform/read-contracts";
+import { approvedMerchantsByIds, lockRuleMerchants } from "../platform/read-contracts";
 import { categoriesByIds } from "./read-contracts";
 import { RULE, type SavedRule } from "./rule-contract";
 
@@ -44,6 +44,7 @@ export async function ruleReferences(
   db: Db,
   spaceId: string,
   { conditions, actions }: Pick<SavedRule, "conditions" | "actions">,
+  mode: "write" | "preview",
 ) {
   const refs = (field: string, ...extra: (string | undefined)[]) => [
     ...new Set([
@@ -56,10 +57,14 @@ export async function ruleReferences(
   const merchants = refs("merchantId", actions.merchantId);
   const categories = refs("categoryId", actions.categoryId);
   const tags = refs("tagId", ...(actions.addTagIds ?? []), ...(actions.removeTagIds ?? []));
+  const approved =
+    mode === "write"
+      ? await lockRuleMerchants(db, merchants)
+      : (await approvedMerchantsByIds(db, merchants)).length === merchants.length;
+  if (!approved) return null;
   const resolved = await categoriesByIds(db, spaceId, categories);
   if (
     resolved.length !== categories.length ||
-    (await approvedMerchantsByIds(db, merchants)).length !== merchants.length ||
     !(await ruleReferencesExist(db, spaceId, refs("accountId"), tags))
   )
     return null;

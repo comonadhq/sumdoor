@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 
 import { createAccount } from "@sumdoor/db/queries/accounts";
+import type { Db } from "@sumdoor/db/queries/db";
 import { listRollups } from "@sumdoor/db/queries/rollups";
 import {
   activities,
@@ -26,6 +27,7 @@ import {
   userPrincipal,
 } from "../../../__tests__/harness";
 import { withLocalTotpUser } from "../../../__tests__/local-totp";
+import { rlsContextStatement } from "../../../api/roles";
 import { router, superAdminProcedure } from "../../../trpc/init";
 import { rulesRouter } from "../../../trpc/routers/rules";
 import { ActivityConsumerFailureError } from "../../emission";
@@ -46,6 +48,7 @@ import { merge } from "../../platform/merchants";
 import { governance } from "../merchant-governance";
 import { mergePreferenceSpaces, preferenceSpaces } from "../read-contracts";
 import { RULE, RULE_PREVIEW_RESULT } from "../rule-contract";
+import { createRule } from "../rules";
 
 const api = openDatabase();
 const admin = openDatabase(loginAs("postgres", "postgres"));
@@ -71,14 +74,17 @@ test("the merge task takes exactly two scalar IDs", () => {
     expect(schema.safeParse(invalid).success).toBe(false);
 });
 
-async function retireAndQueue(input: ReturnType<typeof pair>) {
+async function retireAndQueue(
+  input: ReturnType<typeof pair>,
+  beforeCommit?: (db: Db) => Promise<void>,
+) {
   let spaceCount: number | string | undefined;
   await withLocalTotpUser("governance", async ({ id }) => {
     const spaceId = await spaceIdOf(api, id);
     const tasks: unknown[] = [];
     const caller = router({
-      queue: superAdminProcedure("governance").mutation(({ ctx }) =>
-        merge(
+      queue: superAdminProcedure("governance").mutation(async ({ ctx }) => {
+        const result = await merge(
           {
             ...ctx,
             confirmation: { ...ctx.confirmation, confirm: () => {} },
@@ -89,8 +95,10 @@ async function retireAndQueue(input: ReturnType<typeof pair>) {
           },
           input,
           governance,
-        ),
-      ),
+        );
+        await beforeCommit?.(ctx.db);
+        return result;
+      }),
     }).createCaller(contextFor(api, { kind: "user", userId: id, spaceId, aal: "aal2" }));
     const counts = await caller.queue();
     spaceCount = counts.spaceCount;
@@ -366,6 +374,76 @@ async function doorFixture(
 }
 
 const fruit = { name: "Fruit", effectiveFrom: "2026-01-01", priority: 0 };
+
+async function waitsOn(holder: Db, request: Promise<unknown>) {
+  const deadline = Date.now() + 5000;
+  const completed = request.then(() => false);
+  while (Date.now() < deadline) {
+    const [blocked] = await holder.execute(sql`select from pg_locks
+      where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`);
+    if (blocked) return true;
+    if (!(await Promise.race([completed, Bun.sleep(10).then(() => true)]))) return false;
+  }
+  throw new Error("No lock wait or completion");
+}
+
+test("concurrent Rule creation waits for a merge and refuses the retired Merchant", async () => {
+  await doorFixture(async (input, spaceId, call) => {
+    let pending: Promise<Answer> | undefined;
+    let blocked = false;
+    await retireAndQueue(input, async (db) => {
+      pending = call("rules.create", {
+        ...fruit,
+        conditions: merchant(input.loserId),
+        actions: display,
+      });
+      blocked = await waitsOn(db, pending);
+    });
+    const created = await pending;
+    const preview = created?.ok
+      ? await call("rules.preview", { ruleId: RULE.parse(created.data).id })
+      : null;
+    expect({ blocked, created, preview, audit: await mergedSpaces(input.loserId) }).toMatchObject({
+      blocked: true,
+      created: { status: 403, refusal: { code: "FORBIDDEN" } },
+      preview: null,
+      audit: [],
+    });
+    expect(await admin.select().from(rules).where(eq(rules.spaceId, spaceId))).toEqual([]);
+  });
+}, 15000);
+
+test("a concurrent Rule write that locks first brings its Space into the merge", async () => {
+  await fixture(async (input, { userId, spaceId }) => {
+    const principal = userPrincipal(userId, spaceId);
+    await admin.execute(sql`update public.users set onboarded_at = now() where id = ${userId}`);
+    const result = await api.transaction(async (db) => {
+      await db.execute(rlsContextStatement(principal));
+      const { rule } = await createRule(db, spaceId, {
+        ...fruit,
+        conditions: currency,
+        actions: { merchantId: input.loserId },
+      });
+      const merging = retireAndQueue(input);
+      return { ruleId: rule.id, blocked: await waitsOn(db, merging), merging };
+    });
+    await result.merging;
+    const caller = rulesRouter.createCaller(contextFor(api, principal));
+    const { rules: saved } = await caller.list({});
+    expect({
+      blocked: result.blocked,
+      audit: await mergedSpaces(input.loserId),
+      saved,
+    }).toMatchObject({
+      blocked: true,
+      audit: [spaceId],
+      saved: [{ actions: { merchantId: input.winnerId } }],
+    });
+    expect(await caller.preview({ ruleId: result.ruleId })).toMatchObject({
+      ruleId: result.ruleId,
+    });
+  });
+}, 15000);
 
 async function deleteRule(call: RuleCall, spaceId: string, id: string) {
   expect(dataOf(await call("rules.delete", { id }))).toEqual({ id });

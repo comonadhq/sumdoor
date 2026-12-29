@@ -294,7 +294,7 @@ export const ENRICHMENT_LANE_A_EVENT_REGISTRATIONS = [
           return staleRule;
         if (row.active) {
           const [rule] = await resolveRuleMerchants(db, spaceId, [ruleDefinition(row)]);
-          if (!rule || !(await ruleReferences(db, spaceId, rule))) return staleRule;
+          if (!rule || !(await ruleReferences(db, spaceId, rule, "write"))) return staleRule;
         }
         return { ok: true, prepared: row.id };
       },

@@ -55,8 +55,8 @@ export async function listRules(db: Db, spaceId: string, runId?: string) {
   return { rules: await currentRules(db, spaceId), run: run ?? null };
 }
 
-async function validate(db: Db, spaceId: string, rule: SavedRule) {
-  const defaults = await ruleReferences(db, spaceId, rule);
+async function validate(db: Db, spaceId: string, rule: SavedRule, mode: "preview" | "write") {
+  const defaults = await ruleReferences(db, spaceId, rule, mode);
   if (!defaults) throw forbidden();
   return defaults;
 }
@@ -78,7 +78,7 @@ async function insert(db: Db, spaceId: string, rule: SavedRule) {
 export async function createRule(db: Db, spaceId: string, input: z.output<typeof RULE_CREATE>) {
   await lockRuleOrder(db, spaceId);
   const rule = RULE.parse({ ...input, id: crypto.randomUUID(), active: input.active ?? true });
-  await validate(db, spaceId, rule);
+  await validate(db, spaceId, rule, "write");
   return { rule, events: [await insert(db, spaceId, rule)] };
 }
 export async function updateRule(db: Db, spaceId: string, input: z.output<typeof RULE_UPDATE>) {
@@ -100,7 +100,7 @@ export async function updateRule(db: Db, spaceId: string, input: z.output<typeof
     !isDeepStrictEqual(current.conditions, rule.conditions) ||
     !isDeepStrictEqual(current.actions, rule.actions)
   )
-    await validate(db, spaceId, rule);
+    await validate(db, spaceId, rule, "write");
   if (!fields.length) throw conflict("unchanged");
   await db
     .update(rules)
@@ -130,7 +130,12 @@ export async function deleteRule(
   return { event: "rule.deleted", keyParts: [id], payload: { ruleId: id }, undo: deletion };
 }
 
-async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREVIEW>) {
+async function preview(
+  db: Db,
+  spaceId: string,
+  input: z.output<typeof RULE_PREVIEW>,
+  mode: "preview" | "write" = "preview",
+) {
   const ordered = await currentRules(db, spaceId);
   const { draft, transactionIds } = input;
   let requested = ordered.find((rule) => rule.id === input.ruleId);
@@ -143,7 +148,7 @@ async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREV
   }
   if (!requested) throw forbidden();
   if (!requested.active) throw conflict("inactive_rule");
-  const defaults = await validate(db, spaceId, requested);
+  const defaults = await validate(db, spaceId, requested, mode);
   const candidates = await ruleCandidates(db, spaceId, {
     effectiveFrom: requested.effectiveFrom,
     ids: transactionIds,
@@ -219,7 +224,12 @@ export async function applyRule(db: Db, spaceId: string, input: z.output<typeof 
     if (prior.requestHash !== requestHash) throw conflict("mutation_reused");
     return { ruleId: prior.ruleId, runId: prior.id, events };
   }
-  const { requested, targets, result } = await preview(db, spaceId, input);
+  const { requested, targets, result } = await preview(
+    db,
+    spaceId,
+    input,
+    input.draft ? "write" : "preview",
+  );
   if (result.previewRevision !== previewRevision) throw conflict("stale_preview");
   const ruleId = requested.id;
   if (input.draft) events.push(await insert(db, spaceId, requested));
