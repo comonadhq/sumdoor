@@ -103,6 +103,14 @@ function netCategoryRefunds(spend: Categorised[], credits: CategoryRefund[], ref
     const amount = total(rows);
     if (amount > available) refunds.push({ amount: amount - available, ids: ids(rows) });
     if (!destinations.length) continue;
+    destinations.sort((a, b) => {
+      const order =
+        bands.findIndex((band) => band === a.band) - bands.findIndex((band) => band === b.band);
+      if (order) return order;
+      const left = a.merchant ?? "";
+      const right = b.merchant ?? "";
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
     const shares = allocate(
       safe(amount > available ? available : amount),
       destinations.map((row) => safe(row.amount)),

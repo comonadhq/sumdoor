@@ -388,6 +388,18 @@
       ]
     },
     {
+      "path": "packages/ledger/src/sankey.test.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
       "path": "packages/ledger/src/sankey.ts",
       "obligation": "B14-RATE",
       "modelRefs": [
