@@ -23,7 +23,12 @@ import { z } from "zod";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { UNDO_STALE } from "./accounts";
 import { storedSnapshot } from "./fx";
-import { type ProjectedChange, projectRuleChanges, ruleProjectionInputs } from "./rule-projection";
+import {
+  type ProjectedChange,
+  projectRuleChanges,
+  ruleCredits,
+  ruleProjectionInputs,
+} from "./rule-projection";
 import { RULE_SNAPSHOT } from "./rule-result";
 
 const fields = z.strictObject({
@@ -193,16 +198,83 @@ export async function applyRuleChanges(
   return { runId, appliedIds, skipped, undo: applied.length ? { rows: applied } : null };
 }
 
+function undoCredits(
+  db: Db,
+  spaceId: string,
+  rows: readonly Row[],
+  before: ReadonlyMap<string, Values>,
+) {
+  const merchants = new Map<string, string | null>();
+  for (const row of rows) {
+    const saved = before.get(row.id);
+    if (saved?.merchantId !== undefined) merchants.set(row.id, saved.merchantId);
+    else if (saved?.snapshot || saved?.kind) merchants.set(row.id, row.merchantId);
+  }
+  return ruleCredits(db, spaceId, rows, merchants);
+}
+
+async function refundsMatchUndo(
+  db: Db,
+  spaceId: string,
+  locked: readonly Row[],
+  before: ReadonlyMap<string, Values>,
+) {
+  const credits = await undoCredits(db, spaceId, locked, before);
+  const ids = new Set(locked.map((row) => row.id));
+  if (credits.dependent.some((row) => !ids.has(row.id))) return false;
+  const versions = locked.map((row) => {
+    const saved = before.get(row.id);
+    return saved?.categoryId === undefined ? row : { ...row, categoryId: saved.categoryId };
+  });
+  const categories = await categoriesByIds(
+    db,
+    spaceId,
+    versions.flatMap((row) => [
+      ...(row.categoryId ? [row.categoryId] : []),
+      ...row.splits.flatMap((part) => part.categoryId ?? []),
+    ]),
+  );
+  const defaults = new Map(categories.map((category) => [category.id, category.flowTypeDefault]));
+  const changes = await projectRuleChanges(db, spaceId, { ...credits, versions }, [], defaults);
+  const projected = new Map(changes.map((change) => [change.id, change]));
+  for (const row of locked) {
+    const saved = before.get(row.id);
+    const change = projected.get(row.id);
+    if (!saved) {
+      if (change) return false;
+      continue;
+    }
+    if (!change && !saved.kind && !saved.snapshot && row.kind !== "refund") continue;
+    if (
+      (change?.derived?.kind ?? row.kind) !== (saved.kind ?? row.kind) ||
+      (change?.actions.flowType ?? row.flowType) !== (saved.flowType ?? row.flowType) ||
+      !isDeepStrictEqual(
+        change?.derived?.snapshot ?? storedSnapshot(row),
+        saved.snapshot ?? storedSnapshot(row),
+      ) ||
+      !isDeepStrictEqual(change?.splitFlows, saved.splitFlows)
+    )
+      return false;
+  }
+  return true;
+}
+
 export async function checkRuleChanges(db: Db, spaceId: string, data: unknown) {
   const parsed = undo.safeParse(data);
   if (!parsed.success) return UNDO_STALE;
   const { rows } = parsed.data;
-  if (rows.some((row) => row.after.snapshot)) await holdSpaceBaseCurrency(db, spaceId);
-  const current = await lockedRows(
-    db,
-    spaceId,
-    rows.map((row) => row.id),
-  );
+  const checkRefunds = rows.some(({ after }) => after.snapshot || after.merchantId !== undefined);
+  const before = new Map(rows.map((row) => [row.id, row.before]));
+  const ids = new Set(before.keys());
+  if (checkRefunds) {
+    await holdSpaceBaseCurrency(db, spaceId);
+    const targets = await ruleTransactionRows(db, spaceId, { ids: [...ids] });
+    const credits = await undoCredits(db, spaceId, targets, before);
+    for (const id of credits.creditIds) ids.add(id);
+  }
+  const locked = await lockedRows(db, spaceId, [...ids].sort());
+  if (locked.length !== ids.size) return UNDO_STALE;
+  const current = locked.filter((row) => before.has(row.id));
   if (current.length !== rows.length) return UNDO_STALE;
   const prepared = [];
   for (const [index, row] of current.entries()) {
@@ -232,6 +304,7 @@ export async function checkRuleChanges(db: Db, spaceId: string, data: unknown) {
       return UNDO_STALE;
     prepared.push({ row, before: change.before });
   }
+  if (checkRefunds && !(await refundsMatchUndo(db, spaceId, locked, before))) return UNDO_STALE;
   return { ok: true as const, prepared };
 }
 export async function restoreRuleChanges(

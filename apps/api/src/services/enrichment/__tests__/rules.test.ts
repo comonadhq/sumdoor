@@ -443,7 +443,7 @@ const creditRate = {
 async function purchaseRule(
   db: Db,
   spaceId: string,
-  losesMatch: boolean,
+  creditAt: "from" | "to" | "later",
   lockedFields: string[] = [],
 ) {
   const from = crypto.randomUUID();
@@ -468,15 +468,23 @@ async function purchaseRule(
     amountMinor: -20000,
     baseAmountMinor: -16716,
   });
-  const credit = await insertRow(db, {
-    ...common,
-    merchantId: losesMatch ? from : to,
-    amountMinor: 10000,
-    kind: losesMatch ? "refund" : "standard",
-    flowType: losesMatch ? "refund" : "income",
-    ...(losesMatch ? purchaseRate : creditRate),
-    lockedFields,
-  });
+  const credit = crypto.randomUUID();
+  const addCredit = (
+    merchantId: string,
+    refund: boolean,
+    rate = refund ? purchaseRate : creditRate,
+  ) =>
+    insertRow(db, {
+      ...common,
+      id: credit,
+      merchantId,
+      amountMinor: 10000,
+      kind: refund ? "refund" : "standard",
+      flowType: refund ? "refund" : "income",
+      ...rate,
+      lockedFields,
+    });
+  if (creditAt !== "later") await addCredit(creditAt === "from" ? from : to, creditAt === "from");
   const input = { draft: { ...draft, actions: { merchantId: to } }, transactionIds: [purchase] };
   const read = async () => {
     const [row] = await budgetRows(db, spaceId, { transactionIds: [credit] });
@@ -503,16 +511,18 @@ async function purchaseRule(
   const undo = async () => {
     const [audit] = await db.select().from(activities).where(eq(activities.correlationId, runId));
     if (!audit) throw new Error("Missing Rule audit");
-    await undoActivity(
-      db,
-      { kind: "user", userId: personas.owner.userId, spaceId, aal: "aal1" },
-      audit.id,
-      () => {},
-      { requestId: crypto.randomUUID(), triggerAfterCommit: () => {} },
+    await db.transaction((tx) =>
+      undoActivity(
+        tx,
+        { kind: "user", userId: personas.owner.userId, spaceId, aal: "aal1" },
+        audit.id,
+        () => {},
+        { requestId: crypto.randomUUID(), triggerAfterCommit: () => {} },
+      ),
     );
     expect((await findRun(db, spaceId, runId))?.undo).toBeNull();
   };
-  return { preview, execute, undo, read, runId, from, to, purchase, credit };
+  return { preview, execute, undo, read, runId, from, to, purchase, credit, common, addCredit };
 }
 
 for (const direction of ["loses", "gains"] as const) {
@@ -520,7 +530,7 @@ for (const direction of ["loses", "gains"] as const) {
   test("purchase Merchant Rule " + direction + " a refund match in preview, run and Undo", () =>
     withOwner(async (db, spaceId) => {
       const { preview, execute, undo, read, runId, from, to, purchase, credit } =
-        await purchaseRule(db, spaceId, loses);
+        await purchaseRule(db, spaceId, loses ? "from" : "to");
       const refund = {
         kind: "refund",
         flowType: "refund",
@@ -557,7 +567,7 @@ for (const direction of ["loses", "gains"] as const) {
         const { execute, read, runId, credit, purchase, preview } = await purchaseRule(
           db,
           spaceId,
-          loses,
+          loses ? "from" : "to",
         );
         const before = await read();
         await db
@@ -586,7 +596,7 @@ for (const direction of ["loses", "gains"] as const) {
 for (const lock of ["kind", "flow_type", ...TRANSACTION_FX_SNAPSHOT_COLUMNS])
   test("purchase Merchant Rule respects the dependent credit lock on " + lock, () =>
     withOwner(async (db, spaceId) => {
-      const { execute, read, undo, to, preview, credit } = await purchaseRule(db, spaceId, true, [
+      const { execute, read, undo, to, preview, credit } = await purchaseRule(db, spaceId, "from", [
         lock,
       ]);
       const before = await read();
@@ -610,7 +620,7 @@ for (const lock of ["kind", "flow_type", ...TRANSACTION_FX_SNAPSHOT_COLUMNS])
 
 test("a dependent credit in the selection counts once and keeps a distinct revision", () =>
   withOwner(async (db, spaceId) => {
-    const { purchase, credit, preview } = await purchaseRule(db, spaceId, true);
+    const { purchase, credit, preview } = await purchaseRule(db, spaceId, "from");
     const both = await previewRule(db, spaceId, {
       ruleId: draft.draftId,
       transactionIds: [credit, purchase],
@@ -622,7 +632,7 @@ test("a dependent credit in the selection counts once and keeps a distinct revis
 
 test("a credit edit between the worker preview and the row locks stops the entire Rule", () =>
   withOwner(async (db, spaceId) => {
-    const { credit, runId, execute, read } = await purchaseRule(db, spaceId, false);
+    const { credit, runId, execute, read } = await purchaseRule(db, spaceId, "to");
     const before = await read();
     await execute(async (tx, space, input) => {
       await tx
@@ -641,7 +651,7 @@ test("a credit edit between the worker preview and the row locks stops the entir
 
 test("a later lock on the credit prevents Undo from changing either Transaction", () =>
   withOwner(async (db, spaceId) => {
-    const { credit, execute, undo, read } = await purchaseRule(db, spaceId, false);
+    const { credit, execute, undo, read } = await purchaseRule(db, spaceId, "to");
     await execute();
     const after = await read();
     await db
@@ -650,4 +660,68 @@ test("a later lock on the credit prevents Undo from changing either Transaction"
       .where(eq(transactions.id, credit));
     await expect(undo()).rejects.toMatchObject({ cause: { doorError: { reason: "undo_stale" } } });
     expect(await read()).toEqual(after);
+  }));
+
+for (const arrival of ["credit at destination", "credit at source", "earlier purchase"] as const)
+  test("Rule Undo rejects a refund change after a new " + arrival, () =>
+    withOwner(async (db, spaceId) => {
+      const earlier = arrival === "earlier purchase";
+      const { execute, read, undo, runId, from, to, purchase, common, addCredit } =
+        await purchaseRule(db, spaceId, earlier ? "to" : "later");
+      expect(await execute()).toMatchObject({ affectedCount: earlier ? 2 : 1 });
+      if (earlier) {
+        await insertRow(db, {
+          ...common,
+          merchantId: to,
+          bookedDate: "2026-10-28",
+          amountMinor: -20000,
+        });
+      } else if (arrival === "credit at destination") await addCredit(to, true);
+      else await addCredit(from, false);
+      const after = await read();
+      const refund = arrival !== "credit at source";
+      expect(after).toEqual({
+        merchantId: to,
+        kind: refund ? "refund" : "standard",
+        flowType: refund ? "refund" : "income",
+        refundOfId: refund ? purchase : null,
+        snapshot: refund ? purchaseRate : creditRate,
+      });
+      const saved = await findRun(db, spaceId, runId);
+      await expect(undo()).rejects.toMatchObject({
+        cause: { doorError: { reason: "undo_stale" } },
+      });
+      expect(await read()).toEqual(after);
+      expect(await findRun(db, spaceId, runId)).toEqual(saved);
+    }),
+  );
+
+test("Rule Undo restores a purchase when no credit has arrived", () =>
+  withOwner(async (db, spaceId) => {
+    const { execute, undo, from, purchase } = await purchaseRule(db, spaceId, "later");
+    expect(await execute()).toMatchObject({ affectedCount: 1 });
+    await undo();
+    expect((await getTransactionById(db, spaceId, purchase))?.merchantId).toBe(from);
+  }));
+
+test("Rule Undo leaves a later credit on its own purchase", () =>
+  withOwner(async (db, spaceId) => {
+    const { execute, undo, read, common, addCredit, from, to } = await purchaseRule(
+      db,
+      spaceId,
+      "later",
+    );
+    expect(await execute()).toMatchObject({ affectedCount: 1 });
+    const other = await insertRow(db, {
+      ...common,
+      merchantId: to,
+      ...creditRate,
+      amountMinor: -10000,
+      baseAmountMinor: -8338,
+    });
+    await addCredit(to, true, creditRate);
+    const after = await read();
+    expect(after.refundOfId).toBe(other);
+    await undo();
+    expect(await read()).toEqual({ ...after, merchantId: from });
   }));

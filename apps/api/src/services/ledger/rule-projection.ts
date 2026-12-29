@@ -21,6 +21,25 @@ import type { RULE_DERIVED } from "./rule-result";
 export type ProjectedChange = RuleChange & { derived?: z.output<typeof RULE_DERIVED> };
 type Row = Awaited<ReturnType<typeof ruleTransactionRows>>[number];
 
+export async function ruleCredits(
+  db: Db,
+  spaceId: string,
+  rows: readonly Row[],
+  merchants: ReadonlyMap<string, string | null>,
+) {
+  const purchases = rows.filter(
+    (row) =>
+      merchants.has(row.id) &&
+      row.kind === "standard" &&
+      row.transferId === null &&
+      (row.amountMinor ?? 0) < 0,
+  );
+  const destinations = purchases.flatMap((row) => merchants.get(row.id) ?? []);
+  const dependent = await creditsAfter(db, spaceId, purchases, "classify", destinations);
+  const creditIds = new Set(dependent.map((row) => row.id));
+  return { merchants, dependent, creditIds };
+}
+
 export async function ruleProjectionInputs(
   db: Db,
   spaceId: string,
@@ -32,29 +51,22 @@ export async function ruleProjectionInputs(
       actions.merchantId ? [[id, actions.merchantId] as const] : [],
     ),
   );
-
-  const purchases = rows.filter(
-    (row) =>
-      merchants.has(row.id) &&
-      row.kind === "standard" &&
-      row.transferId === null &&
-      (row.amountMinor ?? 0) < 0,
-  );
-  const dependent = await creditsAfter(db, spaceId, purchases, "classify", [...merchants.values()]);
-  const creditIds = new Set(dependent.map((row) => row.id));
+  const credits = await ruleCredits(db, spaceId, rows, merchants);
   const known = new Set(rows.map((row) => row.id));
-  const ids = [...creditIds].filter((id) => !known.has(id));
+  const ids = [...credits.creditIds].filter((id) => !known.has(id));
   const dependencies = ids.length ? await ruleTransactionRows(db, spaceId, { ids }) : [];
   const versions = dependencies.length
     ? [...rows, ...dependencies].sort((a, b) => a.id.localeCompare(b.id))
     : rows;
-  return { versions, dependencies, merchants, dependent, creditIds };
+  return { versions, dependencies, ...credits };
 }
+
+type ProjectionInputs = Awaited<ReturnType<typeof ruleCredits>> & { versions: readonly Row[] };
 
 export async function projectRuleChanges(
   db: Db,
   spaceId: string,
-  { versions, merchants, dependent, creditIds }: Awaited<ReturnType<typeof ruleProjectionInputs>>,
+  { versions, merchants, dependent, creditIds }: ProjectionInputs,
   changes: readonly RuleChange[],
   defaults: ReadonlyMap<string, CategoryFlowTypeDefault | null>,
 ): Promise<ProjectedChange[]> {
@@ -69,7 +81,7 @@ export async function projectRuleChanges(
   const legs = await transferRows(db, spaceId, inArray(transactions.id, [...merchants.keys()]));
   const projected = legs.map((row) => ({
     ...row,
-    merchantId: merchants.get(row.id) ?? row.merchantId,
+    merchantId: merchants.get(row.id) ?? null,
   }));
   const byId = new Map([...dependent, ...projected].map((row) => [row.id, row]));
   const history = await historyFor(

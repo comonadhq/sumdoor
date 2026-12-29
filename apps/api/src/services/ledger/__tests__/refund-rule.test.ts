@@ -817,6 +817,7 @@ test.each([
   "split",
   "merchant",
   "rule",
+  "Rule Undo",
   "link",
   "detect",
 ] as const)(
@@ -896,6 +897,19 @@ test.each([
                   return detectTransfers(tx, spaceId, { transactionId: purchase });
                 case "merchant":
                   return assign(tx, spaceId, purchase);
+                case "Rule Undo": {
+                  const result = await checkRuleChanges(tx, spaceId, {
+                    rows: [
+                      {
+                        id: purchase,
+                        before: { merchantId: null },
+                        after: { merchantId: merchant.merchantId },
+                      },
+                    ],
+                  });
+                  expect(result).toMatchObject({ ok: false, refusal: { reason: "undo_stale" } });
+                  return result;
+                }
                 case "rule": {
                   const input = merchantRule(merchant.merchantId, purchase);
                   const { previewRevision } = await previewRule(tx, spaceId, input);
