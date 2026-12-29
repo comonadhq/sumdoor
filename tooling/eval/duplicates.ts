@@ -79,6 +79,7 @@ export function evaluateDuplicates(dir = goldens) {
   const { cases } = z
     .strictObject({ cases: z.array(example).min(1) })
     .parse(readJson(join(dir, "goldens.json")));
+  if (!cases.some((pair) => pair.tier === null)) throw new Error("missing negative control pair");
   const histories = readHistories();
   const failures: number[] = [];
   const results = cases.map((c, index) => {

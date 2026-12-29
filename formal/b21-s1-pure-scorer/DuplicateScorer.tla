@@ -57,7 +57,7 @@ Score ==
 Assign ==
   /\ step = "scored"
   /\ decision' = IF forward.tier \in Review THEN "proposal"
-                 ELSE IF forward.tier \in Carry
+                 ELSE IF forward.tier \in Carry \/ (forward.tier \in Identity /\ pending # "posted")
                       THEN IF rival = "equal" \/ growth # 0 THEN "review" ELSE "link"
                  ELSE IF forward.tier \in Identity THEN "identity" ELSE "refusal"
   /\ step' = "done"
@@ -86,10 +86,11 @@ Symmetry == step # "start" =>
   /\ forward = backward
   /\ (forward.tier \in Review => forward.pair = <<1,2>>)
 Separation == step = "done" =>
-  /\ ((decision = "proposal") = (forward.tier \in Review))
-  /\ ((decision = "identity") = (forward.tier \in Identity))
-  /\ ((decision = "link") = (forward.tier \in Carry /\ growth = 0 /\ rival = "weaker"))
-  /\ ((decision = "review") = (forward.tier \in Carry /\ (growth # 0 \/ rival = "equal")))
-  /\ ((decision = "refusal") = (forward.tier = "refusal"))
+  LET match == pending # "posted" /\ forward.tier \in (Identity \cup Carry)
+  IN /\ ((decision = "proposal") = (forward.tier \in Review))
+     /\ ((decision = "identity") = (forward.tier \in Identity /\ pending = "posted"))
+     /\ ((decision = "link") = (match /\ growth = 0 /\ rival = "weaker"))
+     /\ ((decision = "review") = (match /\ (growth # 0 \/ rival = "equal")))
+     /\ ((decision = "refusal") = (forward.tier = "refusal"))
 Completion == <>(step = "done")
 ====

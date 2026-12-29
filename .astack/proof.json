@@ -40,6 +40,11 @@
       ]
     },
     {
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "B21-ORDER",
+      "modelRefs": ["Completion"]
+    },
+    {
       "path": "docs/product/blocks/B21.md",
       "obligation": "B21-ORDER",
       "modelRefs": [
@@ -79,6 +84,11 @@
       "path": "package.json",
       "obligation": "B21-EVAL",
       "modelRefs": ["ReviewFloor", "Symmetry"]
+    },
+    {
+      "path": "packages/ledger/src/fingerprint.ts",
+      "obligation": "B21-ORDER",
+      "modelRefs": ["Isolation", "Precedence"]
     },
     {
       "path": "packages/matching/goldens/dedup/thresholds.json",
@@ -123,6 +133,11 @@
       "path": "tooling/boundaries.test.ts",
       "obligation": "B21-PURE",
       "modelRefs": ["Symmetry"]
+    },
+    {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "B21-EVAL",
+      "modelRefs": ["ReviewFloor", "Symmetry"]
     },
     {
       "path": "tooling/eval/duplicates.ts",

@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { pairKey } from "@sumdoor/ledger/candidates";
 
@@ -7,6 +10,7 @@ import {
   readHistories,
   readThresholds,
 } from "../../../tooling/eval/duplicates";
+import goldens from "../goldens/dedup/goldens.json";
 import {
   assignPendingLinks,
   type DuplicateRefusal,
@@ -224,6 +228,18 @@ test("[control:P8-DUPLICATES] both tiers meet their independent precision and re
   });
 });
 
+test("the duplicate evaluation requires a negative control pair", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sumdoor-duplicates-"));
+  try {
+    const cases = goldens.cases.filter((pair) => pair.tier !== null);
+    writeFileSync(join(dir, "goldens.json"), JSON.stringify({ cases }));
+    writeFileSync(join(dir, "thresholds.json"), JSON.stringify(rules));
+    expect(() => evaluateDuplicates(dir)).toThrow("missing negative control pair");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("I18 replays all eight T10 histories and abstains when the descriptor is empty", () => {
   let matched = 0;
   let missing = 0;
@@ -423,6 +439,31 @@ describe("[control:B21-PENDING] pending links", () => {
 });
 
 describe("[control:B21-ASSIGN] one-to-one assignment", () => {
+  test("pending identity matches require review for changed amounts and ties", () => {
+    for (const [tier, fields] of [
+      [1, { provider: "plaid", providerTxnId: "stable" }],
+      [1.5, { bankRefSupported: true, providerBankRef: "ref" }],
+    ] as const) {
+      const a = { ...pending, ...fields };
+      const b = { ...posted, ...fields };
+      expect(assignPendingLinks([a, b], rules)).toMatchObject({
+        links: [{ tier, pendingId: "a", postedId: "b" }],
+        review: [],
+      });
+      expect(assignPendingLinks([a, { ...b, amountMinor: -625 }], rules)).toMatchObject({
+        links: [],
+        review: [{ tier, reason: "amount_changed" }],
+      });
+      expect(assignPendingLinks([a, b, { ...b, id: "c" }], rules)).toMatchObject({
+        links: [],
+        review: [
+          { tier, postedId: "b", reason: "tie" },
+          { tier, postedId: "c", reason: "tie" },
+        ],
+      });
+    }
+  });
+
   test("rank by descriptor, amount difference and Effective date before reserving both rows", () => {
     const near = { ...posted, effectiveDate: pending.effectiveDate };
     const tip = { ...near, id: "c", amountMinor: -501 };
