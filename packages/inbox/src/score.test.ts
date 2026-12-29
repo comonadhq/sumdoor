@@ -96,14 +96,20 @@ test.each([
   },
 );
 
-test.each([10500, 10700, 11000, 11900, 12000, 12100, 12300])(
-  "VAT at gross %i works in either direction",
-  (gross) => {
-    expect(amount(10000, gross)).toBe(880);
-    expect(amount(-gross, 10000)).toBe(880);
-    expect(amount(10000, gross + 1)).not.toBe(880);
-  },
-);
+test.each([
+  [10500, 850, 600],
+  [10700, 600, 600],
+  [11000, 600, 300],
+  [11900, 300, 300],
+  [12000, 300, 0],
+  [12100, 0, 0],
+  [12300, 0, 0],
+] as const)("VAT at gross %i works in either direction", (gross, below, above) => {
+  expect(amount(10000, gross)).toBe(880);
+  expect(amount(-gross, 10000)).toBe(880);
+  expect(amount(10000, gross - 1)).toBe(below);
+  expect(amount(10000, gross + 1)).toBe(above);
+});
 
 test("magnitudes stay exact at the safe integer boundary and missing totals are distinct", () => {
   expect(amount(8900000000000000, 8989000000000000)).toBe(980);
@@ -158,6 +164,8 @@ test("[control:INBOX-MISSING] missing or incompatible snapshots withhold the pro
   const pair = foreign(10000, 10000);
   for (const base of [
     undefined,
+    null,
+    { currency: "GBP", exponent: 2, amountMinor: null },
     { currency: "JPY", exponent: 2, amountMinor: 10000 },
     { currency: "GBP", exponent: 0, amountMinor: 10000 },
   ]) {
@@ -356,4 +364,16 @@ test("missing totals stay unavailable and invalid memory cannot raise a score", 
       },
     }),
   ).toThrow(RangeError);
+});
+
+test("a fresh decline reduces an exact match to a suggestion", () => {
+  expect(
+    scoreMatch({
+      ...receipt,
+      transaction: {
+        ...receipt.transaction,
+        memory: { daysSinceDecline: 0, confirmationsSince: 1 },
+      },
+    }),
+  ).toMatchObject({ confidence: 648, matchType: "suggested", evidence: { declinePenalty: 350 } });
 });

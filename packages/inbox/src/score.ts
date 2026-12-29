@@ -38,8 +38,8 @@ interface Side {
   readonly base?: {
     readonly currency: string;
     readonly exponent: number;
-    readonly amountMinor: number;
-  };
+    readonly amountMinor: number | null;
+  } | null;
 }
 
 interface DeclineMemory {
@@ -110,7 +110,11 @@ function compareAmounts(document: Side, transaction: Side) {
   const a = document.base;
   const b = transaction.base;
   const same = document.currency !== null && document.currency === transaction.currency;
-  const common = a && b && a.currency === b.currency && a.exponent === b.exponent;
+  const common =
+    a?.amountMinor != null &&
+    b?.amountMinor != null &&
+    a.currency === b.currency &&
+    a.exponent === b.exponent;
   const currencyScore = same ? CURRENCY.same : common ? CURRENCY.commonBase : CURRENCY.other;
   if (
     document.amountMinor === null ||
