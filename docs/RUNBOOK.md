@@ -322,7 +322,7 @@ Until B35, en-GB is the only released copy locale and this section is a plan; B3
 1. **Domains:** verify `sumdoor.com`; add `mail.sumdoor.com` with region Ireland (`eu-west-1`) and open and click tracking off — a region cannot be changed later without deleting and re-adding the domain; `mail.sumdoor.com` is the only sending domain (SPF, DKIM, DMARC; also the Supabase Auth SMTP sender; notices go from `notifications@mail.sumdoor.com`, ADR 0019); `inbox.sumdoor.com` is the receiving domain — add the MX record Resend's receiving page shows at the **lowest** priority, nothing else on that subdomain.
 2. **Apple relay:** in Apple Developer → Certificates, Identifiers & Profiles → Sign in with Apple for Email Communication, register `mail.sumdoor.com`, Resend's return-path subdomain, `notifications@mail.sumdoor.com` and `auth@mail.sumdoor.com`, so mail reaches Users who signed in with Apple's private relay address.
 3. **Addresses:** one per Space, `{slug}@inbox.sumdoor.com`, random and rotatable (`spaces.inbox_slug`, `inbox_slug_rotated_at`, door `inbox_rotate_address`); the old slug stops matching the moment it rotates. Catch-all routing on the subdomain is what R5 measures first.
-4. **Inbound webhook:** one webhook URL, `https://api.sumdoor.com/webhook/resend-inbound`, event `email.received`, signing secret → `RESEND_WEBHOOK_SECRET`. The event is **metadata-only**: the handler verifies the Svix headers (`svix-id`, `svix-timestamp`, `svix-signature`) over the raw body, maps `to` → Space by slug, is idempotent on `message_id`, stores the SPF/DKIM verdict, writes `provider_webhooks`, answers 200 on drop, and enqueues `inbox.ingest` — which fetches the body with `emails.receiving.get` and the files with `attachments.list` (signed URLs expire → retry on 403 with backoff), applies the size cap and mime allow-list, skips non-PDF files under 100 KB, SSRF-allow-lists Resend hosts only, and uploads to `vault/{space}/inbox/` through the api's Storage door (Trigger never holds the Storage key).
+4. Configure `https://api.sumdoor.com/webhook/resend-inbound` for `email.received`. Set `RESEND_WEBHOOK_SECRET` and the separate `RESEND_RECEIVING_API_KEY` on Fly. The API authenticates the raw body with the Svix signature. It stores the callback once per `message_id` before it starts `inbox.ingest`. Fly skips non-PDF files below 100 KB. It saves each original in the Vault and records the SPF and DKIM verdict on the Inbox item.
 5. **Delivery events (B29):** a second webhook, `https://api.sumdoor.com/webhook/resend-events`, for `email.bounced`, `email.complained` and `email.suppressed`, with its own signing secret → `RESEND_EVENTS_WEBHOOK_SECRET`; a bounce, complaint or suppression pauses that Space's email (`email_paused`, ADR 0019 D8).
 6. **Limits (R5)** — fill in with the measured values and date; until measured the adapter assumes the smaller of the two columns:
 
@@ -341,6 +341,29 @@ Until B35, en-GB is the only released copy locale and this section is a plan; B3
 10. **Local:** with `RESEND_API_KEY` unset, notification mail goes by SMTP to Mailpit — `http://127.0.0.1:54824` on the default stack, each lane's `mailpit` port on a lane stack.
 
 Resend keeps account data and logs in the US whatever the sending region (DZ-81; `NOTICE.md` §2.3), so subjects and minimal bodies carry no personal or financial data (ADR 0019 D7).
+
+### Recover an Inbox delivery
+
+1. Use the Resend email UUID (`data.email_id`) to find the run. Keep only IDs in run data and logs. Never copy mail, addresses, hashes or signed URLs into a retry.
+2. For HTTP 503, examine the reason code. Restore the Fly secrets or the failed service first. On Fly, look for the saved callback with `resendCallbackByEmailId` from Connections. If none exists, request another signed delivery from Resend.
+3. HTTP 200 can mean a repeat or a refusal. Invalid signatures and unknown or retired addresses produce no work. A blocked sender leaves only a callback. Do not replay a refusal.
+4. If dispatch failed after commit, another callback cannot start the job. Run `inbox.ingest` with only `{"emailId":"<email UUID>"}`. Use the same input after a partial failure. For an upload, use only `spaceId` and `inboxItemId`. For mail, Fly requires an active address and a sender outside the blocklist. If Resend returns HTTP 403 on a file download, Fly requests a fresh URL once.
+5. Read each document with `inbox.get`. Expect one original per file and one `inbox_received` Activity per new document. If extraction failed, the row stays in `processing`. Restore Gateway access before the next attempt. A retry must preserve earlier decisions.
+
+### Retry file removal
+
+- For `unmatch_required`, the owner must first use `inbox.unmatch`. After a Storage failure, keep the row. Restore Storage access and repeat `inbox.delete` with fresh confirmation. The API removes previews before the original. Look for the `inbox_deleted` audit Activity. Make sure the row is gone.
+- For Space erasure, run `eraseSpaceDocuments(spaceId)` again on Fly. It removes all files under the Space prefix through the Storage API. Never delete Storage rows with SQL. B31 sets `files_done_at` only after the prefix is empty. Only the B31 saga can proceed to the Auth deletion and Space cascade. Leave address reservations intact.
+
+### Monitor the daily Inbox sweep
+
+At 00:00 UTC, `inbox.no_match_sweep` runs when `SUMDOOR_CRONS_ENABLED=true`.
+Examine the Trigger run and the `inbox_no_match` audit Activities.
+Only `pending` rows at least 90 days old change to `no_match`.
+Each transaction locks up to 100 rows and skips locks that another writer holds.
+
+After a failure, restore database access. Repeat the task with `{}` or let the next daily run take the remaining rows.
+The sweep preserves the originals. B31 applies retention.
 
 ## §billing — Stripe (B34, DZ-79, ADR 0020)
 
