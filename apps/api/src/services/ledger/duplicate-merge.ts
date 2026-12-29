@@ -44,7 +44,7 @@ import {
 } from "./refund-history";
 import { classifyTransactions, refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
-import { canonicalMove, isProviderFee, moveCanonical } from "./transfers";
+import { canonicalMove, isProviderFee, moveCanonical, refreshOutflowRate } from "./transfers";
 import { moveLedgerAttachments, withLedgerWrite } from "./write-contracts";
 
 const missing = { ok: false, refusal: { code: "FORBIDDEN" } } as const;
@@ -339,6 +339,10 @@ async function applyPlan(
     attachments: movedLinks.attachments,
   });
   await db.update(t).set(edits.parse(survivingFields)).where(transaction(spaceId, canonicalId));
+  const outflow = state.pairs.find((pair) => pair.outflowTxnId === canonicalId);
+  const kept = state.rows.find((row) => row.id === canonicalId);
+  if (outflow && kept && kept.effectiveDate !== (survivingFields.authorizedDate ?? kept.bookedDate))
+    await refreshOutflowRate(db, spaceId, outflow, locked);
   await db.update(t).set({ recurringSeriesId: null }).where(transaction(spaceId, loserId));
   if (loserValues.tags.length) {
     await db

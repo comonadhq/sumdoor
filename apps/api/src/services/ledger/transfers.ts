@@ -138,6 +138,18 @@ async function lockedPairs(
   return { pairs, rows, locked };
 }
 
+export async function refreshOutflowRate(db: Db, spaceId: string, pair: Pair, locked: RefundLocks) {
+  const rows = byId(await transferRows(db, spaceId, inArray(t.id, pairIds(pair))));
+  requireLocked(locked, [...rows.values()]);
+  const rate = datedPairs(db, await holdBaseCurrency(db, spaceId));
+  const { outflowTxnId, inflowTxnId, feeTxnIds } = pair;
+  const values = await spread(rate, rows, outflowTxnId, inflowTxnId, feeTxnIds);
+  await db
+    .update(p)
+    .set({ ...values, fxRateDate: requireLeg(rows, outflowTxnId).effectiveDate })
+    .where(pairWhere(spaceId, pair.id));
+}
+
 export async function rebuildSpreads(db: Db, spaceId: string, to: string) {
   const base = await holdBaseCurrency(db, spaceId);
   if (base?.code !== to) return 0;

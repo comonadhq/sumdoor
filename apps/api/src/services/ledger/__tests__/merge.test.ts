@@ -454,3 +454,59 @@ test("a moved purchase date rechecks the previous refund window in both directio
     });
   });
 });
+
+test.each(["GBP", "EUR"])(
+  "a changed outflow date refreshes the %s Transfer spread until Undo",
+  async (currency) => {
+    await stores.withCommittedSpace("GBP", "GBP", async (space) => {
+      const { spaceId } = space;
+      const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+      await db
+        .update(tx)
+        .set({ originalCurrency: "GBP", originalAmountMinor: -1000 })
+        .where(eq(tx.id, canonicalId));
+      await db
+        .update(tx)
+        .set({
+          authorizedDate: "2026-10-28",
+          fxRateDate: "2026-10-28",
+          lockedFields: ["authorized_date"],
+        })
+        .where(eq(tx.id, loserId));
+      const amountMinor = currency === "GBP" ? 1000 : 1180;
+      const accountId = await mintAccount(db, spaceId, currency);
+      const inflowId = await insertInBase(
+        db,
+        { spaceId, accountId, currency },
+        {
+          amountMinor,
+          originalAmountMinor: amountMinor,
+          originalCurrency: currency,
+        },
+      );
+      await db.transaction((write) =>
+        linkPair(write, spaceId, { outflowId: canonicalId, inflowId }),
+      );
+      const fxSpreadCurrency = currency === "GBP" ? null : "GBP";
+      const original = {
+        outflowTxnId: canonicalId,
+        fxRateDate: "2026-10-30",
+        fxSpreadMinor: currency === "GBP" ? null : 16,
+        fxSpreadCurrency,
+      };
+      expect(await transferPairs(db, spaceId)).toMatchObject([original]);
+      const seen = await preview();
+      if (!seen.ok) throw new Error("Missing outflow preview");
+      const confirmed = await merge(seen.result.effect);
+      expect(await transferPairs(db, spaceId)).toMatchObject([
+        {
+          fxRateDate: "2026-10-28",
+          fxSpreadMinor: currency === "GBP" ? null : 11,
+          fxSpreadCurrency,
+        },
+      ]);
+      await undo(confirmed.id);
+      expect(await transferPairs(db, spaceId)).toMatchObject([original]);
+    });
+  },
+);
