@@ -214,7 +214,8 @@ test("[control:INGEST-JOB] inline and routed runs use the same IDs and productio
   const routed = createJobDispatcher({
     database: db,
     env: { NODE_ENV: "production", TRIGGER_SECRET_KEY: "synthetic" },
-    triggerSender: async (id, payload) => {
+    triggerSender: async (id, payload, options) => {
+      expect(options).toBeUndefined();
       calls.push([id, payload]);
       return { mode: "trigger", runId: "synthetic-run", taskId: id };
     },
