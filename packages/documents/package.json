@@ -1,0 +1,26 @@
+{
+  "name": "@sumdoor/documents",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./classify": "./src/classify.ts",
+    "./schemas": "./src/schemas.ts",
+    "./extract": "./src/extract.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@sumdoor/ledger": "workspace:*",
+    "@sumdoor/llm": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@sumdoor/tsconfig": "workspace:*",
+    "@types/bun": "catalog:"
+  }
+}

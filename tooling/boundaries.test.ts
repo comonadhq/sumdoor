@@ -776,6 +776,9 @@ const BARE_NODE_IO_MODULES = new Set([
 const FORBIDDEN_PACKAGES = [
   "@sumdoor/supabase",
   "@sumdoor/banking",
+  "@sumdoor/llm/gateway",
+  "@ai-sdk/",
+  "ai",
   "@sumdoor/api",
   "@sumdoor/dashboard",
   "@sumdoor/website",
@@ -2629,6 +2632,19 @@ export const q = (db: Db) => db.insert(map).values([]);`,
 
   test("[control:B16b-PURE] pure-packages-have-no-io covers packages/notifications", () => {
     expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/notifications/src"))).toEqual([]);
+  });
+
+  test("[control:B19-PURE] pure-packages-have-no-io covers packages/documents", () => {
+    expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/documents/src"))).toEqual([]);
+    const planted = plantFiles("sumdoor-documents-client-", {
+      "extract.ts": 'import { gatewayProvider } from "@sumdoor/llm/gateway";',
+    });
+    expect(checkPurePackageHasNoIo(planted)).toEqual([
+      'extract.ts: forbidden import "@sumdoor/llm/gateway" in pure package',
+    ]);
+    expect(readFileSync(CONTEXT_MAP, "utf8")).toContain(
+      "`packages/merchants` · B18, `packages/documents` · B19",
+    );
   });
 
   test("[control:B18-PURE] pure-packages-have-no-io covers packages/merchants", () => {

@@ -1,0 +1,79 @@
+[
+  {
+    "id": "paper",
+    "text": "Receipt. Synthetic Kiosk A. 2026-10-01. Paper 3.00, ink 7.00. Subtotal 10.00. Tax 20% 2.00. Paid GBP 12.00.",
+    "expected": {
+      "type": "receipt",
+      "merchant": "Synthetic Kiosk A",
+      "date": "2026-10-01",
+      "currency": "GBP",
+      "total": 1200,
+      "subtotal": 1000,
+      "tax": 200,
+      "taxRate": "0.20",
+      "lineItems": [
+        { "name": "Paper", "amountMinor": 300 },
+        { "name": "ink", "amountMinor": 700 }
+      ]
+    }
+  },
+  {
+    "id": "ticket",
+    "text": "Receipt. Synthetic Booth B. Total paid JPY 725. Date unreadable.",
+    "expected": {
+      "type": "receipt",
+      "merchant": "Synthetic Booth B",
+      "date": null,
+      "currency": "JPY",
+      "total": 725,
+      "subtotal": null,
+      "tax": null,
+      "taxRate": null,
+      "lineItems": null
+    }
+  },
+  {
+    "id": "repair",
+    "text": "Invoice TEST-3 from Synthetic Workshop C. Issued 2026-09-01. Due 2026-09-30. Repair 8.750. Subtotal 8.750. Tax 0.875 (10%). Total BHD 9.625.",
+    "expected": {
+      "type": "invoice",
+      "issuer": "Synthetic Workshop C",
+      "invoiceDate": "2026-09-01",
+      "dueDate": "2026-09-30",
+      "invoiceNumber": "TEST-3",
+      "currency": "BHD",
+      "total": 9625,
+      "subtotal": 8750,
+      "tax": 875,
+      "taxRate": "0.10",
+      "lineItems": [{ "name": "Repair", "amountMinor": 8750 }]
+    }
+  },
+  {
+    "id": "supply",
+    "text": "Invoice. Synthetic Supply D. Issued 2026-10-08. EUR. Total unreadable. No due date.",
+    "expected": {
+      "type": "invoice",
+      "issuer": "Synthetic Supply D",
+      "invoiceDate": "2026-10-08",
+      "dueDate": null,
+      "invoiceNumber": null,
+      "currency": "EUR",
+      "total": null,
+      "subtotal": null,
+      "tax": null,
+      "taxRate": null,
+      "lineItems": null
+    }
+  },
+  {
+    "id": "monthly",
+    "text": "Monthly bank statement. September 2026. Closing balance USD 125.00.",
+    "expected": { "type": "statement" }
+  },
+  {
+    "id": "hours",
+    "text": "Opening hours. Monday to Friday 09:00 to 17:00.",
+    "expected": { "type": "other" }
+  }
+]

@@ -7,6 +7,7 @@ primary_region = "lhr"
 [env]
   NODE_ENV = "production"
   PORT = "3502"
+  SUMDOOR_MODEL_FAST = "anthropic/claude-haiku-5.5"
 
 [processes]
   web = "bun apps/api/src/index.ts"
