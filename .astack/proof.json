@@ -1,98 +1,473 @@
 {
   "version": 1,
-  "change": "S0 private Space broadcasts send row IDs for Attachments and explicit key delivery (#439)",
-  "base": "ca9c130a5b2732f11cb5e5c1384b9c49d61e6bfc",
+  "change": "B14/S4 — Kind and refund derivation preserve spend (#396)",
+  "base": "1f883566b3084ac0b54753e91ea1530627e128a7",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/events.ts",
+      "obligation": "B14-LOCK",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-job.test.ts",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/refund-rule.test.ts",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/fx.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-undo.ts",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import.ts",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/merchant-patches.ts",
+      "obligation": "B14-LOCK",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/refund-history.ts",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/refunds.ts",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "B14-LOCK",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transfers.ts",
+      "obligation": "B14-LOCK",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-s0-realtime-key-only.md",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "formal/s0-realtime-key-only/Broadcast.cfg",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
+      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "formal/s0-realtime-key-only/Broadcast.tla",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B14-LOCK",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "formal/s0-realtime-key-only/contract.md",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
+      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "formal/s0-realtime-key-only/spec-drift.json",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
+      "path": "docs/product/blocks/B14.md",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261229000400_realtime_key_only.sql",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
+      "path": "docs/product/pending/alex-b14-s4-refunds-flow-type.md",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "packages/supabase/supabase/schemas/09_realtime.sql",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
+      "path": "formal/b14-s4-refunds/Refunds.cfg",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "packages/supabase/supabase/tests/attachments.test.sql",
-      "obligation": "RT-PAYLOAD",
-      "modelRefs": ["KeyOnly"]
+      "path": "formal/b14-s4-refunds/Refunds.tla",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "packages/supabase/supabase/tests/realtime.test.sql",
-      "obligation": "RT-VALIDATE",
-      "modelRefs": ["FailClosed", "KeyOnly", "SpacePrivacy"]
+      "path": "formal/b14-s4-refunds/contract.md",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "tooling/stack/schema-drift.fixture.ts",
-      "obligation": "RT-SOURCE",
-      "modelRefs": ["SingleSource"]
+      "path": "formal/b14-s4-refunds/spec-drift.json",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     },
     {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "RT-SOURCE",
-      "modelRefs": ["SingleSource"]
+      "path": "packages/db/src/queries/fx_snapshots.test.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/db/src/queries/fx_snapshots.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/db/src/queries/transfers.ts",
+      "obligation": "B14-LOCK",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/ledger/package.json",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/ledger/src/refunds.test.ts",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/ledger/src/refunds.ts",
+      "obligation": "B14-HISTORY",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/ledger/src/sankey-basis.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/ledger/src/sankey-contract.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/ledger/src/sankey-graph.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/ledger/src/sankey.test.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/ledger/src/sankey.ts",
+      "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
     }
   ],
   "domain": {
-    "context": "Access and tenancy",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/supabase/supabase/schemas/09_realtime.sql",
-      "symbol": "broadcast_space_change"
+      "path": "apps/api/src/services/ledger/refunds.ts",
+      "symbol": "classifyTransactions"
     },
-    "terms": ["Space", "Attachment", "Realtime"],
+    "terms": ["Space", "Account", "Transaction", "Kind", "Split", "Transfer"],
     "invariants": [
       {
-        "name": "SingleSource",
-        "modelRef": "SingleSource"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "FailClosed",
-        "modelRef": "FailClosed"
+        "name": "KindPolicy",
+        "modelRef": "KindPolicy"
       },
       {
-        "name": "KeyOnly",
-        "modelRef": "KeyOnly"
+        "name": "SplitPolicy",
+        "modelRef": "SplitPolicy"
       },
       {
-        "name": "SpacePrivacy",
-        "modelRef": "SpacePrivacy"
+        "name": "RateOwnership",
+        "modelRef": "RateOwnership"
+      },
+      {
+        "name": "LockPreserved",
+        "modelRef": "LockPreserved"
+      },
+      {
+        "name": "ReplaySafe",
+        "modelRef": "ReplaySafe"
       }
     ],
     "adrs": [
@@ -102,8 +477,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-realtime-key-only/spec-drift.json",
-      "criteria": ["RT-VALIDATE", "RT-PAYLOAD", "RT-SOURCE"]
+      "matrix": "formal/b14-s4-refunds/spec-drift.json",
+      "criteria": ["B14-HISTORY", "B14-LOCK", "B14-RATE"]
     }
   },
   "category": {
@@ -112,148 +487,168 @@
     },
     "objects": [
       {
-        "name": "MigrationStatements",
+        "name": "CreditAndHistory",
         "link": {
-          "path": "tooling/supabase-layout.test.ts",
-          "symbol": "realtimeAmendments"
+          "path": "packages/ledger/src/refunds.ts",
+          "symbol": "refundHistory"
         }
       },
       {
-        "name": "DeclarationReplacements",
+        "name": "PurchaseSelection",
         "link": {
-          "path": "tooling/supabase-layout.test.ts",
-          "symbol": "realtimeAmendments"
+          "path": "packages/ledger/src/refunds.ts",
+          "symbol": "refundHistory"
         }
       }
     ],
     "arrows": [
       {
-        "name": "realtimeAmendments",
-        "from": "MigrationStatements",
-        "to": "DeclarationReplacements",
+        "name": "refundHistory",
         "link": {
-          "path": "tooling/supabase-layout.test.ts",
-          "symbol": "realtimeAmendments"
+          "path": "packages/ledger/src/refunds.ts",
+          "symbol": "refundHistory"
         },
-        "effects": []
+        "effects": [],
+        "from": "CreditAndHistory",
+        "to": "PurchaseSelection"
       }
     ],
     "composites": [],
-    "equality": "Equal SQL statements in the same order produce the same declaration map or the same rejection.",
+    "equality": "Equal credit and purchase facts give the same age and purchase ID in any input order.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The declaration map has no custom composition, functor or monad."
+        "reason": "The purchase selector defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The declaration map has no custom composition, functor or monad."
+        "reason": "The purchase selector defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The declaration map has no custom composition, functor or monad."
+        "reason": "The purchase selector defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The declaration map has no custom composition, functor or monad."
+        "reason": "The purchase selector defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The declaration map has no custom composition, functor or monad."
+        "reason": "The purchase selector defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The declaration map has no custom composition, functor or monad."
+        "reason": "The purchase selector defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The declaration map has no custom composition, functor or monad."
+        "reason": "The purchase selector defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The declaration map has no custom composition, functor or monad."
+        "reason": "The purchase selector defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/supabase-layout.test.ts"
+    "typedWitness": "packages/ledger/src/refunds.test.ts"
   },
   "abstraction": {
-    "hides": "The trigger checks the mode, selects the row images and sends a private message. The layout check compares the last replacement at its original declaration.",
+    "hides": "Ledger selects a purchase and derives Kind and Flow type under the locks of the caller. The snapshot writer uses the same selection.",
     "callersKnow": [
-      "Name the Space column first. Pass id second for key delivery.",
-      "Attachments always use key delivery. Clients read the row through a Door."
+      "Supply a Space and visible Transaction IDs.",
+      "Use the same transaction for a change and its derived fields."
     ],
-    "deletionTest": "Without the shared trigger each caller would have to enforce private routing and decide which fields to disclose.",
+    "deletionTest": "Removing the purchase input lets a refund use the credit date rate.",
     "alternatives": [
       {
-        "name": "A second declaration in the Inbox schema",
-        "rejectedBecause": "A later file could overwrite the shared trigger during replay."
+        "name": "Store a purchase ID",
+        "rejectedBecause": "A Merchant correction can invalidate a stored match."
+      },
+      {
+        "name": "Wait for the purchase Account during a switch",
+        "rejectedBecause": "The refund child can run first."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/supabase-layout.test.ts",
-          "symbol": "realtimeAmendments"
+          "path": "apps/api/src/services/ledger/refunds.ts",
+          "symbol": "classifyTransactions"
         },
-        "modelAction": "CheckLayout"
+        "modelAction": "Apply"
       },
       {
         "concrete": {
-          "path": "tooling/supabase-layout.test.ts",
-          "symbol": "checkSchemas"
+          "path": "apps/api/src/services/ledger/merchant-patches.ts",
+          "symbol": "writeMerchantPatches"
         },
-        "modelAction": "CheckLayout"
+        "modelAction": "Apply"
       },
       {
         "concrete": {
-          "path": "packages/supabase/supabase/schemas/09_realtime.sql",
-          "symbol": "broadcast_space_change"
+          "path": "apps/api/src/services/ledger/transfers.ts",
+          "symbol": "writeLeg"
         },
-        "modelAction": "Validate"
+        "modelAction": "Apply"
       },
       {
         "concrete": {
-          "path": "packages/supabase/supabase/schemas/09_realtime.sql",
-          "symbol": "broadcast_space_change"
+          "path": "apps/api/src/services/ledger/fx.ts",
+          "symbol": "fillAbsentSnapshots"
         },
-        "modelAction": "Send"
+        "modelAction": "Apply"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/fx.ts",
+          "symbol": "recomputeSnapshots"
+        },
+        "modelAction": "Apply"
       }
     ],
-    "omitted": ["Database tests check the actual JSON, role grants, SQL errors and private topic."]
+    "omitted": [
+      "Tests check exact dates, currency conversion, Category sums, Split IDs and access across Spaces."
+    ]
   },
   "model": {
-    "module": "formal/s0-realtime-key-only/Broadcast.tla",
-    "config": "formal/s0-realtime-key-only/Broadcast.cfg",
+    "module": "formal/b14-s4-refunds/Refunds.tla",
+    "config": "formal/b14-s4-refunds/Refunds.cfg",
     "dependencies": [],
     "bounds": [
-      "One change on one of three tables. The model covers three operations, four argument forms, two key shapes and three Space states.",
-      "Two possible declaration owners, two versions each of the function body and comment, and a public revoke flag."
+      "One credit, one purchase and one Split. Four history classes describe the available evidence.",
+      "Two Base currencies and an available or absent purchase rate. A lock protects the complete snapshot."
     ],
     "fairness": [],
-    "invariants": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"],
+    "invariants": [
+      "TypeOK",
+      "KindPolicy",
+      "SplitPolicy",
+      "RateOwnership",
+      "LockPreserved",
+      "ReplaySafe"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-realtime-key-only/Broadcast.tla",
-    "action": "Validate",
-    "original": "request.mode \\in {\"ids\", \"extra\"}",
-    "replacement": "request.mode = \"extra\"",
-    "defect": "An unknown mode reaches delivery instead of raising 22023.",
+    "file": "formal/b14-s4-refunds/Refunds.tla",
+    "action": "Apply",
+    "original": "  /\\ snapshot' = Rate(h, pair, target, ready)",
+    "replacement": "  /\\ snapshot' = IF locked THEN Frozen ELSE <<target, \"credit\">>",
+    "defect": "Using the credit date for a matched refund breaks purchase rate reuse.",
     "expect": {
       "kind": "invariant",
-      "name": "FailClosed"
+      "name": "RateOwnership"
     }
   },
   "limits": [
-    "One invocation represents one row. The model omits transport errors, message UUIDs and concurrent updates.",
-    "The layout check models SQL equality as a version match. The source tests change the actual statements."
+    "The model treats a write as one atomic change. Integration tests cover rollback and distinct Account chunks.",
+    "The model uses rate identities. The tests check the amount in minor units and the FX difference."
   ]
 }

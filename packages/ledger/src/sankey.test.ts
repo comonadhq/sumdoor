@@ -2101,3 +2101,21 @@ describe("M8 invalid links and amounts", () => {
     expect(() => projectSankeyReport(query([refund], { basis }))).toThrow(RangeError);
   });
 });
+
+describe("An unmatched Category refund assigns the last minor unit in a fixed order", () => {
+  const refund = row("r", 1, { kind: "refund", flowType: "refund", merchantId: null });
+  test("equal amounts at two Merchants", () => {
+    const first = row("p1", -100, { merchantId: "m1" });
+    const second = row("p2", -100, { merchantId: "m2" });
+    const report = projectSankeyReport(query([first, second, refund]));
+    expect(report.summary?.spendMinor).toBe(199);
+    expect(projectSankeyReport(query([second, first, refund]))).toEqual(report);
+  });
+  test("equal amounts in two bands", () => {
+    const essential = row("p1", -100, { flowType: "essential_regular" });
+    const discretionary = row("p2", -100, { flowType: "discretionary_irregular" });
+    const report = projectSankeyReport(query([essential, discretionary, refund]));
+    expect(report.summary?.spendMinor).toBe(199);
+    expect(projectSankeyReport(query([discretionary, essential, refund]))).toEqual(report);
+  });
+});

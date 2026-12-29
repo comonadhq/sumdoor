@@ -149,7 +149,11 @@ export function refundValues(purchase: SankeyRow, base: SankeyQuery["baseCurrenc
       else value = Math.max(value, unpaid.base);
     }
     creditedBase += value;
-    return { value, fxDelta: snapshot === null ? null : BigInt(snapshot) - BigInt(value) };
+    const fxDelta =
+      snapshot === null || row.refundFxDeltaMinor === null
+        ? null
+        : BigInt(snapshot) + BigInt(row.refundFxDeltaMinor ?? 0) - BigInt(value);
+    return { value, fxDelta };
   };
 }
 

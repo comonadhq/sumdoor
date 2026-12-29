@@ -122,6 +122,9 @@ Each file goes to one shard in its pool. `formal/s0-ci-shard-scaling/spec-drift.
 For S0 (#439), `formal/s0-realtime-key-only/Broadcast.tla` and `formal/s0-realtime-key-only/Broadcast.cfg` check `SingleSource`, `FailClosed`, `KeyOnly` and `SpacePrivacy`.
 The criteria and tests are in `formal/s0-realtime-key-only/spec-drift.json`.
 
+For B14/S4 (#396), `formal/b14-s4-refunds/Refunds.tla` and `formal/b14-s4-refunds/Refunds.cfg` check `TypeOK`, `KindPolicy`, `SplitPolicy`, `RateOwnership`, `LockPreserved` and `ReplaySafe`.
+The criteria and tests are in `formal/b14-s4-refunds/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -814,6 +817,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > In `tooling/supabase-layout.test.ts`, `realtimeAmendments` maps migration statements to replacements for the function and its comment.
 > Equal statements in the same order give equal replacements or the same refusal. The function defines no custom composition, functor or monad.
 
+> **B14/S4 Refunds (#396), 2026-12-29**
+> In `packages/ledger/src/refunds.ts`, `refundHistory` maps a credit and Merchant history to the age of the last outflow and a purchase.
+> Equal inputs in any order give the same age and purchase ID. The function defines no custom composition, functor or monad.
+> The typed witness is `packages/ledger/src/refunds.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1391,6 +1399,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `CheckLayout` models the owner test in `checkSchemas` and the migration as in `realtimeAmendments`.
 > `Validate` and `Send` model the argument checks and row images in `broadcast_space_change`.
 > If the trigger accepts `ids`, the `FailClosed` check fails. See `formal/s0-realtime-key-only/contract.md` for the bounds.
+
+> **B14/S4 Refunds (#396), 2026-12-29**
+> `Apply` models `classifyTransactions` after `writeMerchantPatches` or `writeLeg`, and the rate choice in `fillAbsentSnapshots` and `recomputeSnapshots`.
+> Applying the credit rate to a match violates `RateOwnership`. ADR 0012 D4 and ADR 0013 D4–D5 govern the rule.
+> See `formal/b14-s4-refunds/contract.md` for the bounds.
 
 #### Verification
 

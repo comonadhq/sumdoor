@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { deriveFlowType } from "@sumdoor/categories";
 import {
   type AccountRow,
   getAccountById,
@@ -48,7 +47,6 @@ import {
   ATTACHMENT_KINDS,
   CATEGORY_COLOURS,
   FLOW_TYPES,
-  type FlowType,
   TRANSACTION_KINDS,
   TRANSACTION_STATUSES,
 } from "@sumdoor/db/vocabularies";
@@ -79,7 +77,19 @@ import {
   UNDO_STALE,
   withNullUndo,
 } from "./accounts";
-import { snapshotBase } from "./fx";
+import { snapshotBase, storedSnapshot } from "./fx";
+import {
+  lockPurchaseCredits,
+  purchasesFor,
+  type RefundLocks,
+  withRefundRefusal,
+} from "./refund-history";
+import {
+  classifyTransactions,
+  derivedFlow,
+  initialClassification,
+  refreshPurchaseCredits,
+} from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 import { prepareAttachmentRemoval } from "./transaction-attachments";
 
@@ -564,24 +574,6 @@ async function detailOf(db: Db, spaceId: string, row: TransactionDetail) {
   };
 }
 
-export function derivedFlow(
-  row: Pick<
-    TransactionRow,
-    "flowTypeOverride" | "kind" | "providerCategory" | "providerMode" | "amountMinor"
-  >,
-  categoryFlowTypeDefault: ResolvedCategory["flowTypeDefault"],
-) {
-  return deriveFlowType({
-    flowTypeOverride: row.flowTypeOverride,
-    kind: row.kind,
-    providerCategory: row.providerCategory,
-    providerMode: row.providerMode,
-    series: null,
-    categoryFlowTypeDefault,
-    amountMinor: row.amountMinor ?? 0,
-  });
-}
-
 async function ensureTags(
   db: Db,
   spaceId: string,
@@ -606,7 +598,9 @@ function unchangedEvent({ id, lockedFields }: TransactionRow): DomainEvent {
   };
 }
 
-export async function updateTransaction(
+export const updateTransaction = withRefundRefusal(editTransaction);
+
+async function editTransaction(
   db: Db,
   spaceId: string,
   { id, tags, ...patch }: z.output<typeof TRANSACTIONS_UPDATE>,
@@ -614,13 +608,13 @@ export async function updateTransaction(
   | { ok: true; result: z.output<typeof TRANSACTION_DETAIL>; events: readonly DomainEvent[] }
   | Refused
 > {
+  await holdSpaceBaseCurrency(db, spaceId);
+  const recalculate = patch.categoryId !== undefined || patch.flowTypeOverride !== undefined;
+  const refundLocks = recalculate ? await lockPurchaseCredits(db, spaceId, [id]) : undefined;
   const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
   if (!locked.ok) return refused({ code: "FORBIDDEN" });
   const [before] = locked.rows;
-  const recalculate = patch.categoryId !== undefined || patch.flowTypeOverride !== undefined;
-  const categoryId = patch.categoryId === undefined ? before.categoryId : patch.categoryId;
-  const [category] =
-    recalculate && categoryId !== null ? await categoriesByIds(db, spaceId, [categoryId]) : [];
+  const [category] = patch.categoryId ? await categoriesByIds(db, spaceId, [patch.categoryId]) : [];
   if (patch.categoryId != null && category === undefined) {
     return refused({
       code: "BAD_REQUEST",
@@ -634,26 +628,11 @@ export async function updateTransaction(
     const edited = await updateTransactions(db, spaceId, { ids, patch, actor: "user" });
     if (!edited.ok) return refused({ code: "FORBIDDEN" });
     events.push(...edited.events);
-    const row = edited.items[0]?.transaction ?? before;
-    if (patch.flowTypeOverride !== undefined) {
-      const splits = await listSplitsByTransaction(db, spaceId, row.id);
-      if (splits.length > 0) {
-        const updated = await writeSplits(db, spaceId, row, splits);
-        if (!updated.ok) return updated;
-        events.push(...updated.events);
-      }
-    }
-    if (recalculate && !row.lockedFields.includes("flow_type")) {
-      const flowType = derivedFlow(row, category?.flowTypeDefault ?? null);
-      if (flowType !== row.flowType) {
-        const derived = await updateTransactions(db, spaceId, {
-          ids,
-          patch: { flowType },
-          actor: "system",
-        });
-        if (!derived.ok) return refused({ code: "FORBIDDEN" });
-        events.push(...derived.events);
-      }
+    if (refundLocks) {
+      const userOverrideId = patch.flowTypeOverride !== undefined ? before.id : undefined;
+      events.push(
+        ...(await classifyTransactions(db, spaceId, ids, { locked: refundLocks, userOverrideId })),
+      );
     }
   }
   if (tags !== undefined) {
@@ -673,12 +652,13 @@ export async function updateTransaction(
   };
 }
 
-export async function updateTransactionsBulk(
+export const updateTransactionsBulk = withRefundRefusal(editTransactionsBulk);
+
+async function editTransactionsBulk(
   db: Db,
   spaceId: string,
   input: TransactionsUpdateBulkInput,
 ): Promise<TransactionsBulkWritten> {
-  let categoryFlowTypeDefault: ResolvedCategory["flowTypeDefault"] = null;
   if (input.categoryId !== undefined && input.categoryId !== null) {
     const resolved = await categoriesByIds(db, spaceId, [input.categoryId]);
     const category = resolved[0];
@@ -688,10 +668,12 @@ export async function updateTransactionsBulk(
         reason: "categoryId: no Category of this Space has this id",
       });
     }
-    categoryFlowTypeDefault = category.flowTypeDefault;
   }
 
+  await holdSpaceBaseCurrency(db, spaceId);
   const uniqueIds = uniqueNormalizedIds(input.ids);
+  const refundLocks =
+    input.categoryId !== undefined ? await lockPurchaseCredits(db, spaceId, uniqueIds) : undefined;
   const locked = await lockVisibleTransactionsByIds(db, spaceId, uniqueIds);
   if (!locked.ok) return refused({ code: "FORBIDDEN" });
 
@@ -723,31 +705,9 @@ export async function updateTransactionsBulk(
       }
     }
 
-    const byDerivedFlowType = new Map<FlowType, [string, ...string[]]>();
-    for (const { transaction: row } of categoryUpdated.items) {
-      if (row.flowTypeOverride !== null || row.lockedFields.includes("flow_type")) continue;
-      const derived = derivedFlow(row, categoryFlowTypeDefault);
-      if (derived === row.flowType) continue;
-      const group = byDerivedFlowType.get(derived);
-      if (group === undefined) {
-        byDerivedFlowType.set(derived, [row.id]);
-      } else {
-        group.push(row.id);
-      }
-    }
-
-    for (const [flowType, groupIds] of byDerivedFlowType) {
-      const flowUpdated = await updateTransactions(db, spaceId, {
-        ids: groupIds,
-        patch: { flowType },
-        actor: "system",
-      });
-      if (!flowUpdated.ok) return refused({ code: "FORBIDDEN" });
-      rawEvents.push(...flowUpdated.events);
-      for (const item of flowUpdated.items) {
-        if (item.updatedFields.length > 0) changedIds.add(item.transaction.id);
-      }
-    }
+    const derived = await classifyTransactions(db, spaceId, uniqueIds, { locked: refundLocks });
+    rawEvents.push(...derived);
+    for (const change of derived) changedIds.add(change.keyParts[0]);
   }
 
   if (namesToAdd.length > 0) {
@@ -782,13 +742,17 @@ export async function updateTransactionsBulk(
   return { ok: true, result: { updatedIds, count: updatedIds.length }, events };
 }
 
-export async function excludeTransactions(
+export const excludeTransactions = withRefundRefusal(setTransactionExclusion);
+
+async function setTransactionExclusion(
   db: Db,
   spaceId: string,
   input: TransactionsExcludeInput,
   hooks: WriteHooks,
 ): Promise<TransactionsBulkWritten> {
+  await holdSpaceBaseCurrency(db, spaceId);
   const uniqueIds = uniqueNormalizedIds(input.ids);
+  const refundLocks = await lockPurchaseCredits(db, spaceId, uniqueIds);
   const locked = await lockVisibleTransactionsByIds(db, spaceId, uniqueIds);
   if (!locked.ok) return refused({ code: "FORBIDDEN" });
 
@@ -809,17 +773,26 @@ export async function excludeTransactions(
 
   await triggerSnapshot(db, spaceId, hooks);
   const updatedIds = updated.items.map((item) => item.transaction.id);
-  return { ok: true, result: { updatedIds, count: updatedIds.length }, events: updated.events };
+  const derived = await refreshPurchaseCredits(db, spaceId, updatedIds, refundLocks);
+  return {
+    ok: true,
+    result: { updatedIds, count: updatedIds.length },
+    events: joinTransactionUpdatedEvents([...updated.events, ...derived]),
+  };
 }
 
-export async function deleteTransactions(
+export const deleteTransactions = withRefundRefusal(deleteTransactionRows);
+
+async function deleteTransactionRows(
   db: Db,
   spaceId: string,
   input: TransactionsDeleteInput,
   confirm: (effect: string) => void,
   hooks: WriteHooks,
 ): Promise<TransactionsDeleted> {
+  await holdSpaceBaseCurrency(db, spaceId);
   const uniqueIds = uniqueNormalizedIds(input.ids);
+  const refundLocks = await lockPurchaseCredits(db, spaceId, uniqueIds);
   const removed = await removeTransactions(db, spaceId, { ids: uniqueIds });
   if (!removed.ok) {
     switch (removed.reason) {
@@ -859,7 +832,8 @@ export async function deleteTransactions(
   confirm(effect);
   await triggerSnapshot(db, spaceId, hooks);
   const removedIds = removed.items.map((item) => item.transaction.id);
-  return { ok: true, result: { removedIds, count }, events: removed.events };
+  const derived = await refreshPurchaseCredits(db, spaceId, removedIds, refundLocks);
+  return { ok: true, result: { removedIds, count }, events: [...removed.events, ...derived] };
 }
 
 export const TRANSACTIONS_SPLIT = TRANSACTIONS_GET.extend({
@@ -909,11 +883,15 @@ async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits:
   return { ok: true as const, events: saved.events };
 }
 
-export async function splitTransaction(
+export const splitTransaction = withRefundRefusal(replaceSplits);
+
+async function replaceSplits(
   db: Db,
   spaceId: string,
   { id, splits }: z.output<typeof TRANSACTIONS_SPLIT>,
 ) {
+  await holdSpaceBaseCurrency(db, spaceId);
+  const refundLocks = await lockPurchaseCredits(db, spaceId, [id]);
   const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
   if (!locked.ok) return refused({ code: "FORBIDDEN" });
   const [row] = locked.rows;
@@ -940,6 +918,7 @@ export async function splitTransaction(
     if (!fresh.ok) return refused({ code: "FORBIDDEN" });
     events.push(...fresh.events);
   }
+  events.push(...(await classifyTransactions(db, spaceId, [id], { locked: refundLocks })));
   const result = await getTransaction(db, spaceId, row.id);
   if (!result) return refused({ code: "FORBIDDEN" });
   return {
@@ -990,14 +969,9 @@ export async function createTransaction(
       reason: "categoryId: no Category of this Space has this id",
     });
   const lockedFields = initialLocks(categoryId, notes);
-  const flowType = derivedFlow(
-    {
-      flowTypeOverride: null,
-      kind: "standard",
-      providerCategory: null,
-      providerMode: null,
-      amountMinor,
-    },
+  const { kind, flowType } = initialClassification(
+    amountMinor,
+    account.classification,
     category?.flowTypeDefault ?? null,
   );
   const money = { amountMinor, currency, bookedDate, authorizedDate: null };
@@ -1023,6 +997,7 @@ export async function createTransaction(
       providerTxnId: null,
       displayName: null,
       fingerprint: fingerprint(input),
+      kind,
       flowType,
       lockedFields,
     },
@@ -1069,10 +1044,28 @@ export const POSTED_UNDO = z
 
 type PostedUndo = z.output<typeof POSTED_UNDO>;
 
-function beforeEnrichment(row: TransactionDetail) {
+async function beforeEnrichment(db: Db, spaceId: string, row: TransactionDetail) {
   const assigned = row.lockedFields.includes("category_id");
+  let original = row;
+  if (row.kind === "refund" && row.amountMinor !== null && row.amountMinor > 0) {
+    const account = await getAccountById(db, spaceId, row.accountId);
+    if (!account) return null;
+    const purchase = (await purchasesFor(db, spaceId, [row])).get(row.id);
+    if (purchase) {
+      const current = await snapshotBase(db, spaceId, {
+        ...row,
+        purchase: { currency: purchase.currency, ...storedSnapshot(purchase) },
+      });
+      if (!isDeepStrictEqual(storedSnapshot(row), current)) return null;
+    }
+    original = {
+      ...row,
+      ...initialClassification(row.amountMinor, account.classification, null),
+      ...(purchase ? await snapshotBase(db, spaceId, row) : {}),
+    };
+  }
   return {
-    ...row,
+    ...original,
     merchantId: null,
     merchantSource: null,
     merchantConfidence: null,
@@ -1081,12 +1074,16 @@ function beforeEnrichment(row: TransactionDetail) {
     countrySource: null,
     countryConfidence: null,
     categoryId: assigned ? row.categoryId : null,
-    flowType: assigned ? row.flowType : derivedFlow(row, null),
+    flowType: assigned ? original.flowType : derivedFlow(original, null),
   };
 }
 
-export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }: PostedUndo) {
+export const checkPostedUndo = withRefundRefusal(preparePostedUndo);
+
+async function preparePostedUndo(db: Db, spaceId: string, { undo, payload }: PostedUndo) {
+  await holdSpaceBaseCurrency(db, spaceId);
   const [id] = undo.ids;
+  const refundLocks = await lockPurchaseCredits(db, spaceId, [id]);
   const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
   if (!locked.ok) return UNDO_STALE;
   const row = await getTransactionById(db, spaceId, id);
@@ -1103,14 +1100,16 @@ export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }
   )
     return UNDO_STALE;
   if (undo.afterDigest !== undefined) {
-    if (
-      creationDigest(row) !== undo.afterDigest &&
-      (row.merchantSource === null ||
+    if (creationDigest(row) !== undo.afterDigest) {
+      if (
+        row.merchantSource === null ||
         row.merchantSource === "user" ||
-        creationDigest(beforeEnrichment(row)) !== undo.afterDigest ||
-        !(await hasRowActivity(db, spaceId, id, ["transactions_enriched"])))
-    )
-      return UNDO_STALE;
+        !(await hasRowActivity(db, spaceId, id, ["transactions_enriched"]))
+      )
+        return UNDO_STALE;
+      const original = await beforeEnrichment(db, spaceId, row);
+      if (!original || creationDigest(original) !== undo.afterDigest) return UNDO_STALE;
+    }
   } else {
     if (
       row.kind !== "standard" ||
@@ -1123,14 +1122,23 @@ export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }
     )
       return UNDO_STALE;
   }
-  return { ok: true as const, prepared: null };
+  return { ok: true as const, prepared: refundLocks };
 }
 
-export async function undoPosted(db: Db, spaceId: string, { undo }: PostedUndo, hooks: WriteHooks) {
+export const undoPosted = withRefundRefusal(removePostedTransaction);
+
+async function removePostedTransaction(
+  db: Db,
+  spaceId: string,
+  { undo }: PostedUndo,
+  hooks: WriteHooks,
+  refundLocks: RefundLocks,
+) {
   const removed = await removeTransactions(db, spaceId, { ids: undo.ids });
   if (!removed.ok) return UNDO_STALE;
+  const derived = await refreshPurchaseCredits(db, spaceId, undo.ids, refundLocks);
   await triggerSnapshot(db, spaceId, hooks);
-  return { ok: true as const, events: withNullUndo(removed.events) };
+  return { ok: true as const, events: [...withNullUndo(removed.events), ...derived] };
 }
 
 const LOCKS = z.array(z.string());
@@ -1213,12 +1221,15 @@ export function transactionUndoEffect({ undo }: TransactionUndo) {
     : t("transactions.undoEffect", { id: undo.transactionId });
 }
 
-export async function checkTransactionUndo(
-  db: Db,
-  spaceId: string,
-  { undo, payload }: TransactionUndo,
-) {
+export const checkTransactionUndo = withRefundRefusal(prepareTransactionUndo);
+
+async function prepareTransactionUndo(db: Db, spaceId: string, { undo, payload }: TransactionUndo) {
+  await holdSpaceBaseCurrency(db, spaceId);
   const { transactionId: id, columns, splits, tags, attachments } = undo;
+  const refundLocks =
+    columns?.before.status !== undefined || columns?.before.removed_at !== undefined
+      ? await lockPurchaseCredits(db, spaceId, [id])
+      : undefined;
   const row = await lockTransactionForRestore(
     db,
     spaceId,
@@ -1232,7 +1243,7 @@ export async function checkTransactionUndo(
     if (!removal.ok) return removal.refusal.code === "FORBIDDEN" ? UNDO_STALE : removal;
     if (removal.file.path !== expected.path || removal.file.kind !== expected.kind)
       return UNDO_STALE;
-    return { ok: true as const, prepared: removal.remove };
+    return { ok: true as const, prepared: { removeFile: removal.remove, refundLocks } };
   }
   const ids = splitCategoryIds(splits?.before ?? []);
   if (columns?.before.category_id) ids.add(columns.before.category_id.toLowerCase());
@@ -1252,15 +1263,20 @@ export async function checkTransactionUndo(
     if (!expected || !isDeepStrictEqual(new Set(current.map((tag) => tag.id)), new Set(expected)))
       return UNDO_STALE;
   }
-  return { ok: true as const, prepared: null };
+  return { ok: true as const, prepared: { removeFile: null, refundLocks } };
 }
 
-export async function revertTransaction(
+export const revertTransaction = withRefundRefusal(restoreTransactionChanges);
+
+async function restoreTransactionChanges(
   db: Db,
   spaceId: string,
   { undo, payload }: TransactionUndo,
   hooks: WriteHooks,
-  removeFile: (() => Promise<unknown>) | null,
+  {
+    removeFile,
+    refundLocks,
+  }: { removeFile: (() => Promise<unknown>) | null; refundLocks?: RefundLocks },
 ) {
   const { transactionId: id, columns, splits, tags } = undo;
   const before = restoreValues(columns?.before, payload.lockedFields);
@@ -1307,8 +1323,11 @@ export async function revertTransaction(
       }
     }
   }
-  if (before.status !== undefined || before.removedAt !== undefined)
+  const derived = [];
+  if (refundLocks) {
+    derived.push(...(await refreshPurchaseCredits(db, spaceId, [id], refundLocks)));
     await triggerSnapshot(db, spaceId, hooks);
+  }
   const diff = payload.diff.map(({ field, old, new: value }) => ({ field, old: value, new: old }));
   return {
     ok: true as const,
@@ -1319,6 +1338,7 @@ export async function revertTransaction(
         payload: { transactionId: id, diff, lockedFields: before.lockedFields },
         undo: null,
       },
+      ...derived,
     ],
   };
 }

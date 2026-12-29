@@ -1,6 +1,9 @@
 import type { Db } from "@sumdoor/db/queries/db";
+import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
+import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import {
   applyMerchantProposals,
+  ENRICHMENT_FIELDS,
   type EnrichmentRow,
   lockTransactionForRestore,
   lockVisibleTransactionsByIds,
@@ -9,19 +12,58 @@ import {
   restoreTransaction,
   updateTransactions,
 } from "@sumdoor/db/queries/transactions";
+import { transactions } from "@sumdoor/db/schema";
 import {
   FLOW_TYPES,
   TRANSACTION_COUNTRY_SOURCES,
   TRANSACTION_MERCHANT_SOURCES,
 } from "@sumdoor/db/vocabularies";
 import { USER_CONFIDENCE } from "@sumdoor/merchants";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { refused, UNDO_STALE } from "./accounts";
-import type { MerchantWriter } from "./read-contracts";
+import { lockPurchaseCredits, type RefundLocks, withRefundRefusal } from "./refund-history";
+import { classifyTransactions } from "./refunds";
 
-export const writeMerchantPatches: MerchantWriter = (db, spaceId, proposals) =>
-  applyMerchantProposals(db, spaceId, proposals);
+export async function writeMerchantPatches(
+  db: Db,
+  spaceId: string,
+  proposals: readonly MerchantProposal[],
+  previous: readonly EnrichmentRow[] = [],
+  locks?: RefundLocks,
+) {
+  await holdSpaceBaseCurrency(db, spaceId);
+  const inputs = proposals.map(({ expected }) => expected);
+  const ids = inputs.map((row) => row.id);
+  const locked =
+    locks ??
+    (await lockPurchaseCredits(db, spaceId, ids, [
+      ...proposals.flatMap(({ patch }) => patch.merchantId ?? []),
+      ...previous.flatMap((row) => row.merchantId ?? []),
+    ]));
+  const saved = await applyMerchantProposals(db, spaceId, proposals);
+  if (!saved.ok || saved.staleIds.length) return saved;
+  const derived = await classifyTransactions(db, spaceId, ids, {
+    locked,
+    previous: [...inputs, ...previous],
+  });
+  if (!derived.length) return saved;
+  const changed = new Set([
+    ...saved.changed.map((row) => row.id),
+    ...derived.map((event) => event.keyParts[0]),
+  ]);
+  const final = await db
+    .select(ENRICHMENT_FIELDS)
+    .from(transactions)
+    .where(and(eq(transactions.spaceId, spaceId), inArray(transactions.id, [...changed])))
+    .orderBy(transactions.id);
+  const events = joinTransactionUpdatedEvents([...saved.events, ...derived]).map((event) => ({
+    ...event,
+    undo: null,
+  }));
+  return { ...saved, changed: final, events };
+}
 
 const snapshot = z.object({
   merchantId: z.guid().nullable(),
@@ -40,15 +82,43 @@ export const ASSIGNMENT_ROWS = z
   .min(1);
 type AssignmentRows = z.output<typeof ASSIGNMENT_ROWS>;
 
-export async function checkAssignmentRows(db: Db, spaceId: string, rows: AssignmentRows) {
-  for (const row of rows)
-    if (!(await lockTransactionForRestore(db, spaceId, row.id, row.after))) return UNDO_STALE;
-  return { ok: true as const, prepared: null };
+function lockAssignmentRows(db: Db, spaceId: string, rows: AssignmentRows) {
+  return lockPurchaseCredits(
+    db,
+    spaceId,
+    rows.map((row) => row.id),
+    rows.flatMap((row) => row.before.merchantId ?? []),
+  );
 }
 
-export async function restoreAssignmentRows(db: Db, spaceId: string, rows: AssignmentRows) {
+export const checkAssignmentRows = withRefundRefusal(prepareAssignmentUndo);
+
+async function prepareAssignmentUndo(db: Db, spaceId: string, rows: AssignmentRows) {
+  await holdSpaceBaseCurrency(db, spaceId);
+  const locked = await lockAssignmentRows(db, spaceId, rows);
+  for (const row of rows)
+    if (!(await lockTransactionForRestore(db, spaceId, row.id, row.after))) return UNDO_STALE;
+  return { ok: true as const, prepared: locked };
+}
+
+export const restoreAssignmentRows = withRefundRefusal(restoreAssignment);
+
+async function restoreAssignment(
+  db: Db,
+  spaceId: string,
+  rows: AssignmentRows,
+  scope?: RefundLocks,
+) {
+  await holdSpaceBaseCurrency(db, spaceId);
+  const locked = scope ?? (await lockAssignmentRows(db, spaceId, rows));
   for (const row of rows)
     if (!(await restoreTransaction(db, spaceId, row.id, row.after, row.before))) return UNDO_STALE;
+  await classifyTransactions(
+    db,
+    spaceId,
+    rows.map((row) => row.id),
+    { locked, previous: rows.map(({ id, after }) => ({ id, merchantId: after.merchantId })) },
+  );
   return { ok: true as const, events: [] };
 }
 
@@ -81,7 +151,9 @@ export async function suggestName(
   return { ok: true as const, displayName: saved.items[0].transaction.displayName };
 }
 
-export async function assignRows(
+export const assignRows = withRefundRefusal(assignMerchantToRows);
+
+async function assignMerchantToRows(
   db: Db,
   spaceId: string,
   source: EnrichmentRow,
@@ -89,10 +161,10 @@ export async function assignRows(
   similar: readonly EnrichmentRow[],
   derive: (rows: EnrichmentRow[]) => Promise<MerchantProposal[]>,
 ) {
-  const lock = await lockVisibleTransactionsByIds(db, spaceId, [
-    source.id,
-    ...similar.map((r) => r.id),
-  ]);
+  await holdSpaceBaseCurrency(db, spaceId);
+  const ids = [source.id, ...similar.map((r) => r.id)] as const;
+  const locked = await lockPurchaseCredits(db, spaceId, ids, [merchantId]);
+  const lock = await lockVisibleTransactionsByIds(db, spaceId, ids);
   if (!lock.ok) return refused({ code: "FORBIDDEN" });
   const expected = new Map([source, ...similar].map((row) => [row.id, row]));
   const before = new Map<string, z.output<typeof snapshot>>();
@@ -116,7 +188,7 @@ export async function assignRows(
     if (!saved.ok) return refused({ code: "FORBIDDEN" });
     rows.push(saved.items[0].transaction);
   }
-  const result = await writeMerchantPatches(db, spaceId, await derive(rows));
+  const result = await writeMerchantPatches(db, spaceId, await derive(rows), [source], locked);
   if (!result.ok || result.staleIds.length)
     return refused({ code: "CONFLICT", reason: "assignment_changed" });
   const updated = new Map(result.changed.map((row) => [row.id, row]));

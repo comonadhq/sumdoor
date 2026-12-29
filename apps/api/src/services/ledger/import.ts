@@ -19,6 +19,8 @@ import {
   serializeImport,
   storeImportMapping,
 } from "@sumdoor/db/queries/imports";
+import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
+import { transactions } from "@sumdoor/db/schema";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import {
   batchMapping,
@@ -34,6 +36,7 @@ import {
 } from "@sumdoor/import";
 import { fingerprint } from "@sumdoor/ledger/fingerprint";
 import type { ExtractionProvider } from "@sumdoor/llm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { doorError } from "../../api/errors";
@@ -54,6 +57,8 @@ import {
 } from "./import-contract";
 import { matchesPreset, proposeMapping as propose } from "./import-mapping";
 import { downloadImport, importPath, uploadImport } from "./import-storage";
+import { lockPurchaseCredits, refundRefusal } from "./refund-history";
+import { refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
 export { importSpace } from "@sumdoor/db/queries/imports";
@@ -336,13 +341,20 @@ export function reviewImportRows(rows: readonly unknown[]) {
   return { softDeletedIds, keptForReview };
 }
 
-export async function undoImport(
+export function undoImport(...args: Parameters<typeof undoBatch>) {
+  return undoBatch(...args).catch((error: unknown) => {
+    throw doorError(refundRefusal(error).refusal);
+  });
+}
+
+async function undoBatch(
   db: Db,
   spaceId: string,
   id: string,
   confirmEffect: (effect: string) => void,
   hooks: WriteHooks,
 ) {
+  await holdSpaceBaseCurrency(db, spaceId);
   const batch = await getImportBatchById(db, spaceId, id);
   if (!batch) throw forbidden();
   if (batch.undoneAt !== null) throw conflict("already_undone");
@@ -351,8 +363,18 @@ export async function undoImport(
   const undoneAt = new Date(Date.now()).toISOString();
   if (!(await claimImportUndo(db, spaceId, batch.id, undoneAt))) throw conflict("already_undone");
 
+  const targets = await db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(and(eq(transactions.spaceId, spaceId), eq(transactions.importBatchId, batch.id)));
+  const locked = await lockPurchaseCredits(
+    db,
+    spaceId,
+    targets.map((row) => row.id),
+  );
   const rows = await markImportRows(db, spaceId, batch.id, undoneAt);
   const { softDeletedIds, keptForReview } = reviewImportRows(rows);
+  const derived = await refreshPurchaseCredits(db, spaceId, softDeletedIds, locked);
   await triggerSnapshot(db, spaceId, hooks);
   const event: DomainEvent = {
     event: "import.undone",
@@ -371,6 +393,6 @@ export async function undoImport(
   };
   return {
     result: { id: batch.id, undone_at: undoneAt, softDeletedIds, keptForReview },
-    events: [event],
+    events: [event, ...derived],
   };
 }
