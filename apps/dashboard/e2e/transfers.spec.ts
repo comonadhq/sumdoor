@@ -6,6 +6,7 @@ import { expect, type Page } from "@playwright/test";
 import { z } from "zod";
 
 import { lane } from "./lane";
+import { readBack } from "./ledger-readback";
 import { runPsql, signInWithLink, test } from "./sign-in";
 
 const stack = lane();
@@ -18,6 +19,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 async function capture(page: Page, state: string, other = false) {
   const prefix = "transactions" + (other ? "--as-other" : "") + "--state-" + state;
   await page.evaluate(() => document.fonts.ready);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   for (const theme of ["light", "dark"]) {
     await page.evaluate((value) => {
       localStorage.setItem("theme", value);
@@ -25,7 +27,7 @@ async function capture(page: Page, state: string, other = false) {
       document.documentElement.classList.add(value);
       document.documentElement.style.colorScheme = value;
     }, theme);
-    for (const width of [1440, 390]) {
+    for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const drawer = page.locator('[data-slot="drawer-content"]');
       if (await drawer.isVisible())
@@ -39,14 +41,18 @@ async function capture(page: Page, state: string, other = false) {
           prefix + " " + theme + " " + width,
         )
         .toEqual([]);
+      const path = join(
+        import.meta.dirname,
+        "screens",
+        prefix + "__" + theme + "__" + width + ".png",
+      );
       const bytes = await page.screenshot({
-        path: join(import.meta.dirname, "screens", prefix + "__" + theme + "__" + width + ".png"),
+        ...(process.env.SUMDOOR_CAPTURE_SCREENS === "0" ? {} : { path }),
         animations: "disabled",
       });
       expect(bytes.length).toBeLessThanOrEqual(300000);
     }
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 test.describe("Transfers", { tag: "@lane:a" }, () => {
@@ -149,6 +155,24 @@ test.describe("Transfers", { tag: "@lane:a" }, () => {
     await expect(dialog).toHaveCount(0);
     await expect(rows(page)).toHaveCount(0);
 
+    await page.goto("/transactions?transfer=true");
+    await row(page, 4).getByRole("checkbox").click();
+    await bulk.getByRole("button", { name: "Not a transfer" }).click();
+    await dialog.getByRole("button", { name: "Not a transfer" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(2);
+    const ids = readBack({
+      kind: "replay",
+      userId: mintedUser.id,
+      ids: [id(5), id(4), id(6), id(7)],
+    });
+    expect(ids).toEqual([id(5), id(4)]);
+    await page.goto("/transactions?view=review");
+    await expect(page.getByText("There are no transfers to review.")).toBeVisible();
+    await page.goto("/transactions?q=Reserve%20deposit&transfer=false");
+    await expect(rows(page)).toHaveCount(2);
+    expect(await visible()).toEqual(ids);
+
     await page.goto("/transactions?q=Orchard");
     await row(page, 9).getByTestId("table-row-open").click();
     const similar = button(page, "Apply to similar");
@@ -156,6 +180,7 @@ test.describe("Transfers", { tag: "@lane:a" }, () => {
     await dialog.getByLabel("New nice name").fill("Bakery");
     await button(page, "Find similar transactions").click();
     await expect(dialog).toContainText("AI found 2 similar");
+    await expect(dialog.getByRole("checkbox")).toHaveCount(2);
     const selected = dialog.getByRole("checkbox").first();
     await selected.focus();
     await page.keyboard.press("Space");

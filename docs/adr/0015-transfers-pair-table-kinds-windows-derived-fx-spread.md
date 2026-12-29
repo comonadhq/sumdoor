@@ -1,14 +1,26 @@
 # 0015 — A transfer is a pair of legs in `transfers` with a kind, matched inside type-specific windows; its FX spread is a derived column at the outflow's effective date and never a transaction; rejected pairs are remembered; a one-sided transfer gets a synthetic mirror
 
-- **Status:** Proposed · lands B14
+- **Status:** Accepted · B14
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
 - **Implements:** D3 (one Account per currency; Wallets; FX at transaction date), D28 (card payment = transfer `cc_payment`), D42 (only same-class moves and card payments hidden), D45 (Revolut/Wise pockets in fixtures); binding corrections — derived `fx_spread_minor`, kinds, typed windows, rejected-pair memory, cash withdrawal, synthetic mirrors
 - **Amended:** 2026-10-08 by DZ-72 — Context evidence restated without reference to another codebase; the `method` values are listed as Sumdoor's own; no decision changed
 - **Amended by:** 0017 — budget effect of Transfers (D1; DZ-73)
 - **Builds on:** 0003 (minor units), 0012 (`effective_date`, FX rates), 0014 (identity, supersession)
-- **Landed:** in part · B14 — B14/S1 (#687) stores the §D1 pair and checks both links at commit. It stores the §D3 score, signals and review state and the §D5 refusal by ordered Transaction IDs (DS-234). B14/S2 (#690) implements §D2 Kind and cash decisions, §D3 scoring and §D4 spread arithmetic in `@sumdoor/ledger/transfers` (DS-235). Both P8 precision and recall reached 100% on 29 labelled pairs. B14/S3 (#693, DS-236) writes both links under lock (§D1–D3), rebuilds the spread at the outflow Effective date (§D4), moves refusal keys with canonical IDs (§D5) and replaces mirrors (§D6). B14/S4 (DS-237) applies §D2 to both legs and their Splits. Unlink tests each credit for a refund again. B14/S6 (DS-239) exposes the review Doors for suggestions and pairs (§D1–D3), reads the spread and fees (§D4) and remembers rejection (§D5). B14/S7 (DS-240) completes the §D7 Door family. Tests link all six Kinds and compare both legs, fees, status, evidence and the FX estimate on all four Doors.
+- **Landed:** B14 — B14/S1 (#687) stores the §D1 pair and checks both links at commit. It stores the §D3 score, signals and review state and the §D5 refusal by ordered Transaction IDs (DS-234). B14/S2 (#690) implements §D2 Kind and cash decisions, §D3 scoring and §D4 spread arithmetic in `@sumdoor/ledger/transfers` (DS-235). Both P8 precision and recall reached 100% on 29 labelled pairs. B14/S3 (#693, DS-236) writes both links under lock (§D1–D3), rebuilds the spread at the outflow Effective date (§D4), moves refusal keys with canonical IDs (§D5) and replaces mirrors (§D6). B14/S4 (DS-237) applies §D2 to both legs and their Splits. Unlink tests each credit for a refund again. B14/S6 (DS-239) exposes the review Doors for suggestions and pairs (§D1–D3), reads the spread and fees (§D4) and remembers rejection (§D5). B14/S7 (DS-240) completes the §D7 Door family. Tests link all six Kinds and compare both legs, fees, status, evidence and the FX estimate on all four Doors. B14/S8 (DS-321) tests §D1 to §D7 through replay and dashboard reads.
 - **Context:** Ledger
+
+> **Note 2026-12-29, B14/S8. Evidence for the B14 stamp.** PR #687 (`225a1f21`) checks both legs at commit (§D1).
+> PR #690 (`99326690`) tests the Kinds and windows (§D2 and §D3). The P8 suite in `packages/ledger/src/transfers.test.ts` matched all 29 results.
+> Precision and recall each reached 15/15 against a 95% minimum.
+> PR #693 (`be0b2741`) stores the spread, moves refusals and replaces mirrors (§D4 to §D6).
+> PR #698 (`b1779459`) derives refunds. PR #703 (`65981922`) preserves locks during Rule runs.
+> PR #708 (`35b1b3c1`) adds review actions. PR #710 (`d73b36fe`) completes the four Doors (§D7).
+> PR #713 (`89d57914`, DS-321) checks replay against 12 synthetic monthly statements. All 12 matched to the penny.
+> The Revolut spread was 248 pence. The Wise spread was 158 pence after the fee at the outflow rate.
+> Both arrival orders kept the same three Transactions. Without the original amount the estimate stayed unavailable.
+> The mirror added 1000 minor units to the Account balance. Only the real replacement entered the Provider inputs.
+> After rejection and replay, the review queue stayed empty. All four Doors returned the same IDs as the dashboard.
 
 > **Note 2026-10-21, B03/S1 — forbidden words reworded.** The `forbidden-words` leg of `docs:check` refuses these words in docs prose (`docs/product/glossary.md` §Forbidden words). This record read `is excluded from the spread's own total`, `` `fee_txn_ids` entry ``, `excluded from reconciliation` and `Double-entry ledger`. It now reads `is left out of the spread's own total`, `` `fee_txn_ids` item ``, `left out of reconciliation` and `Debit-and-credit ledger`. The quoted decision sentence keeps its words, with `excluded` in a code span. No decision changed. Source: B03/S1, PR #296, the `forbidden-words` leg.
 

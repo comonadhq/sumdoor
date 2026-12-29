@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B19/S5b Preserve decisions and floors when either side arrives",
-  "base": "5b0c140ea4440d9561a707afb69469fceba3d435",
+  "base": "c013cd42b95c3fd5dc3755b8deab074dae8cab04",
   "scope": [
     {
       "path": ".astack/proof.json",
