@@ -8,6 +8,7 @@ import { activities, inboxItems, transactions } from "@sumdoor/db/schema";
 import { classificationSchema, classifyRequest, extractRequest } from "@sumdoor/documents";
 import { retryFields, smartRequest } from "@sumdoor/documents/merge";
 import { answers, quality, SMART_THRESHOLD } from "@sumdoor/documents/quality";
+import type { ChildSpec } from "@sumdoor/jobs";
 import {
   type ExtractionPart,
   type ExtractionProvider,
@@ -35,12 +36,19 @@ import {
 } from "../../../__tests__/harness";
 import { asService, rlsContextStatement } from "../../../api/roles";
 import type { WithServiceTransaction } from "../../../trpc/init";
+import { ActivityConsumerFailureError } from "../../emission";
+import {
+  createGuardedExplicitContext,
+  createRecordedTransaction,
+  type JobChildWaiter,
+} from "../../jobs/context";
 import { jpeg, lossless, png } from "../../ledger/__tests__/attachment-fixtures";
 import { attachmentStorage } from "../../ledger/transaction-attachments";
 import { registerActivityConsumer } from "../../notifications/events";
 import { inboxProvider } from "../env";
 import { extractInboxDocument } from "../extraction";
 import { ingest } from "../ingest";
+import { run as runIngest } from "../jobs/ingest";
 import { invoiceGroup, invoicesForBackfill } from "../read-contracts";
 import { receiveEmail } from "../receive";
 import { originalPath } from "../upload";
@@ -657,6 +665,94 @@ const audit = (inboxItemId: string) =>
   );
 const uploadFiles = { vault, maxBytes: 1024, check: async () => null };
 
+function runUpload(
+  id: { spaceId: string; inboxItemId: string },
+  provider: ExtractionProvider,
+  triggerChildrenAndWait: JobChildWaiter = async () => {
+    throw new Error("Unexpected child");
+  },
+) {
+  return runIngest(
+    id,
+    createGuardedExplicitContext({
+      correlationId: crypto.randomUUID(),
+      runTransaction: createRecordedTransaction({ transact: job, correlationId: id.inboxItemId }),
+      signal: new AbortController().signal,
+      log: { info: () => {}, error: () => {} },
+      triggerTask: async () => {
+        throw new Error("Unexpected task");
+      },
+      triggerChildrenAndWait,
+      callApi: async (procedure, input) => {
+        expect([procedure, input]).toEqual(["inbox.ingestEmail", id]);
+        const result = await ingest(transact, id, undefined, uploadFiles, provider);
+        expect(result).toEqual({ spaceId: id.spaceId, itemIds: [id.inboxItemId] });
+        return result;
+      },
+    }),
+  );
+}
+
+test.each(["success", "retry", "standalone"])(
+  "receipt.extracted sends only IDs to inbox.match after commit on %s",
+  async (scenario) => {
+    const text = "Synthetic match " + scenario;
+    const { id } = await save(Buffer.from(text));
+    const source = fake({ type: "text", text }, receipt);
+    const roles: string[] = [];
+    const provider: ExtractionProvider = {
+      extract(call) {
+        roles.push(call.role);
+        return source.extract(call);
+      },
+    };
+    const children: ChildSpec[] = [];
+    const wait: JobChildWaiter = async (batch) => {
+      children.push(...batch);
+      expect((await read(id.inboxItemId))?.status).toBe("pending");
+      expect(await audit(id.inboxItemId)).toHaveLength(1);
+      if (scenario === "retry" && children.length === 1) throw new Error("Temporary failure");
+      return {
+        outcomes: [{ entityId: spaceId, ok: true, runId: "match", output: id }],
+        failedEntityIds: [],
+      };
+    };
+    const stop = registerActivityConsumer({
+      event: "receipt.extracted",
+      kind: "task",
+      id: "inbox.match",
+      payload: ({ envelope, event }) => ({
+        spaceId: envelope.spaceId,
+        inboxItemId: event.payload.inboxItemId,
+      }),
+    });
+    try {
+      if (scenario === "retry") {
+        await expect(runUpload(id, provider, wait)).rejects.toBeInstanceOf(
+          ActivityConsumerFailureError,
+        );
+        expect(children).toHaveLength(1);
+      }
+      if (scenario === "standalone")
+        await extractInboxDocument(transact, id, vault, provider, { triggerChildrenAndWait: wait });
+      else await runUpload(id, provider, wait);
+      const [first] = children;
+      if (!first) throw new Error("Missing child task");
+      expect(first).toEqual({
+        entityId: spaceId,
+        id: "inbox.match",
+        payload: id,
+        idempotencyKey: expect.stringMatching(/^inbox\.match:[a-f0-9-]+:[a-f0-9]{64}$/),
+      });
+      expect(children).toEqual(scenario === "retry" ? [first, first] : [first]);
+      expect(roles).toEqual(["fast", "fast", "smart", "smart"]);
+      expect(await audit(id.inboxItemId)).toHaveLength(1);
+    } finally {
+      stop();
+    }
+  },
+);
+
 test("[control:CASCADE-PROFILE] the actual ingest path meets every frozen field minimum", async () => {
   const predictions = new Map<string, Record<string, unknown>>();
   const seen: unknown[] = [];
@@ -679,7 +775,7 @@ test("[control:CASCADE-PROFILE] the actual ingest path meets every frozen field 
           return replay.extract(call);
         },
       };
-      await ingest(transact, id, undefined, uploadFiles, provider);
+      await runUpload(id, provider);
       await ingest(transact, id, undefined, uploadFiles, provider);
       expect(roles).toEqual(
         key === "restore" ? ["fast", "fast", "smart", "smart"] : ["fast", "fast"],

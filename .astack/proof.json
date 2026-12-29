@@ -59,6 +59,11 @@
       "modelRefs": ["OwnSpace"]
     },
     {
+      "path": "apps/api/src/trpc/routers/inbox.ts",
+      "obligation": "CASCADE-COMMIT",
+      "modelRefs": ["CommitOnce"]
+    },
+    {
       "path": "docs/DEPLOYMENT.md",
       "obligation": "CASCADE-FIELDS",
       "modelRefs": ["Threshold", "KeepValid", "Selective"]
@@ -362,8 +367,8 @@
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/extraction.ts",
-          "symbol": "persist"
+          "path": "apps/api/src/services/inbox/jobs/ingest.ts",
+          "symbol": "deliver"
         },
         "modelAction": "Publish"
       },
@@ -376,8 +381,8 @@
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/extraction.ts",
-          "symbol": "extractInboxDocument"
+          "path": "apps/api/src/services/inbox/jobs/ingest.ts",
+          "symbol": "run"
         },
         "modelAction": "Replay"
       }

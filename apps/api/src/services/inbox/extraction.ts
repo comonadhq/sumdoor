@@ -20,9 +20,11 @@ import type { PDFDocumentLoadingTask } from "unpdf/pdfjs";
 import { z } from "zod";
 
 import type { WithServiceTransaction } from "../../trpc/init";
+import { emit } from "../emission";
 import { merchantGuess } from "../enrichment/read-contracts";
-import { createRecordedTransaction } from "../jobs/context";
+import { createRecordedTransaction, type JobChildWaiter } from "../jobs/context";
 import { inboxProvider } from "./env";
+import { receiptEnvelope, receiptEvent } from "./jobs/ingest";
 import { originalPath, type Vault } from "./upload";
 
 const mediaTypes = new Map([
@@ -189,10 +191,13 @@ async function cascade(
   return { kind: "extracted", score, ...checkFields(answer, exponents) } as const;
 }
 
+type Delivery = "worker" | { triggerChildrenAndWait?: JobChildWaiter };
+
 async function persist(
   transact: WithServiceTransaction,
   { spaceId, inboxItemId }: Identity,
   result: Extract<Awaited<ReturnType<typeof cascade>>, { kind: "extracted" }>,
+  delivery: Delivery,
 ) {
   const { fields, missing, reasons, repairs, flags, score } = result;
   const { type, lineItems, total, currency } = fields;
@@ -200,7 +205,11 @@ async function persist(
   const dueDate = fields.type === "invoice" ? fields.dueDate : null;
   const descriptor = fields.type === "invoice" ? fields.issuer : fields.merchant;
   const amount = total !== null && currency ? { amountMinor: total, currency } : null;
-  const record = createRecordedTransaction({ transact, correlationId: inboxItemId });
+  const record = createRecordedTransaction({
+    transact,
+    correlationId: inboxItemId,
+    ...(delivery === "worker" ? {} : delivery),
+  });
   return record(async (db, recordEvents) => {
     const evidence = await merchantGuess(db, spaceId, descriptor ?? "");
     const guess = evidence.resolved ? evidence.canonicalName : null;
@@ -213,9 +222,10 @@ async function persist(
       score,
       merchantEvidence: evidence,
     };
-    const saved = await saveExtraction(db, spaceId, inboxItemId, {
+    const extractedHash = createHash("sha256").update(JSON.stringify(extracted)).digest("hex");
+    const values = {
       type,
-      extracted,
+      extracted: { ...extracted, extractedHash },
       lineItems,
       amountMinor: amount?.amountMinor ?? null,
       currency: amount?.currency ?? null,
@@ -223,25 +233,13 @@ async function persist(
       dueDate,
       merchantGuess: guess,
       productNames: lineItems?.map((line) => line.name).join(" ") || null,
-    });
+    };
+    const saved = await saveExtraction(db, spaceId, inboxItemId, values);
     if (!saved) return { kind: "skipped" } as const;
-    const hash = createHash("sha256").update(JSON.stringify(extracted)).digest("hex");
-    recordEvents(spaceId, [
-      {
-        event: "receipt.extracted",
-        keyParts: [inboxItemId, hash],
-        undo: null,
-        payload: {
-          inboxItemId,
-          type,
-          ...(amount && { amount }),
-          ...(date && { date }),
-          ...(dueDate && { dueDate }),
-          ...(guess && { merchantGuess: guess }),
-          lineItems,
-        },
-      },
-    ]);
+    const events = [receiptEvent({ ...values, id: inboxItemId }, extractedHash)];
+    if (delivery === "worker")
+      await emit(db, receiptEnvelope(spaceId, inboxItemId), events, () => {});
+    else recordEvents(spaceId, events);
     return result;
   });
 }
@@ -251,6 +249,7 @@ export async function extractInboxDocument(
   { spaceId, inboxItemId }: Identity,
   vault: Pick<Vault, "read">,
   provider: ExtractionProvider | null = inboxProvider(),
+  delivery: Delivery = {},
 ) {
   const row = await transact((db) => getInboxItem(db, spaceId, inboxItemId));
   if (row?.status !== "processing") return { kind: "skipped" } as const;
@@ -290,7 +289,7 @@ export async function extractInboxDocument(
       const exponents = new Map(units.map((unit) => [unit.code, unit.exponent]));
       const result = await cascade(ask, type, exponents).catch(() => failure("unavailable"));
       if (result.kind === "processing") return result;
-      return persist(transact, { spaceId, inboxItemId }, result);
+      return persist(transact, { spaceId, inboxItemId }, result, delivery);
     }
     default: {
       const unknown: never = type;

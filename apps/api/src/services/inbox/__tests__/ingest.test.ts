@@ -206,7 +206,9 @@ test("[control:INGEST-JOB] inline and routed runs use the same IDs and productio
     env: {},
     callApi: async (procedure, payload) => {
       calls.push([procedure, payload]);
-      return payload;
+      return typeof payload === "object" && payload && "inboxItemId" in payload
+        ? { spaceId, itemIds: [payload.inboxItemId] }
+        : null;
     },
   });
   const routed = createJobDispatcher({
@@ -298,8 +300,8 @@ test("[control:CASCADE-MAIL] replay the email ID after a failed smart call witho
       { status: "processing", source: "email", amountMinor: null },
     ]);
     fail = false;
-    await retry();
-    await retry();
+    const delivery = await retry();
+    expect(await retry()).toEqual(delivery);
     expect(writes).toBe(1);
     const saved = await rows();
     expect(saved).toMatchObject([
@@ -307,6 +309,7 @@ test("[control:CASCADE-MAIL] replay the email ID after a failed smart call witho
     ]);
     const [item] = saved;
     if (!item) throw new Error("Missing invoice");
+    expect(delivery).toEqual({ spaceId, itemIds: [item.id] });
     expect(
       await tx
         .select({ type: activities.type })

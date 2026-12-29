@@ -223,11 +223,33 @@ export function invoiceGroup(db: Db, spaceId: string, invoiceNumber: string) {
     .orderBy(asc(id));
 }
 
-export async function processingInboxItem(db: Db, spaceId: string, inboxItemId: string) {
-  const { id, status } = inboxItems;
+export async function inboxDelivery(db: Db, spaceId: string, inboxItemId: string) {
+  const {
+    id,
+    status,
+    type,
+    amountMinor,
+    currency,
+    date,
+    dueDate,
+    merchantGuess,
+    lineItems,
+    extracted,
+  } = inboxItems;
   const [row] = await db
-    .select({ id })
+    .select({
+      id,
+      status,
+      type,
+      amountMinor,
+      currency,
+      date,
+      dueDate,
+      merchantGuess,
+      lineItems,
+      extractedHash: sql<string | null>`${extracted} ->> 'extractedHash'`,
+    })
     .from(inboxItems)
-    .where(and(eq(inboxItems.spaceId, spaceId), eq(id, inboxItemId), eq(status, "processing")));
-  return row !== undefined;
+    .where(and(eq(inboxItems.spaceId, spaceId), eq(id, inboxItemId)));
+  return row;
 }

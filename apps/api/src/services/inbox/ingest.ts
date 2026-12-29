@@ -43,6 +43,7 @@ export async function ingest(
       { spaceId, inboxItemId },
       files.vault,
       provider,
+      "worker",
     );
     if (result.kind !== "processing") return;
     if (
@@ -62,11 +63,12 @@ export async function ingest(
       !(await transact((db) => getInboxItem(db, spaceId, inboxItemId)))
     )
       throw new Error("Missing Inbox item");
-    return extract(spaceId, inboxItemId);
+    await extract(spaceId, inboxItemId);
+    return { spaceId, itemIds: [inboxItemId] };
   }
   const emailId = input.emailId;
   const accepted = await transact((db) => delivery(db, emailId));
-  if (!accepted) return;
+  if (!accepted) return null;
   if (!receiving) throw new Error("Receiving unavailable");
   const { spaceId, sender, data } = accepted;
   const mail = await receiveEmail(emailId, { ...receiving, maxBytes: files.maxBytes });
@@ -103,7 +105,7 @@ export async function ingest(
           ]);
         return saved.id;
       });
-      if (!current) return;
+      if (!current) return null;
       ids.add(current);
     } catch (error) {
       if (rollback) {
@@ -119,4 +121,5 @@ export async function ingest(
     }
   }
   for (const id of ids) await extract(spaceId, id);
+  return { spaceId, itemIds: [...ids] };
 }
