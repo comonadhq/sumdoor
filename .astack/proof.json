@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B15/S4 Flow navigation preserves report state and read-back",
-  "base": "141634041520c3c0a55bde38304f2fcef97b6952",
+  "base": "e442b1e9b70d4da13741853b3e6b02bf27047a74",
   "scope": [
     {
       "path": ".astack/proof.json",

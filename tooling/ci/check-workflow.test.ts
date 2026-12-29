@@ -18,7 +18,8 @@ describe("[control:CI-PARALLEL-CHECK] check.yml parallel workflow contract", () 
   test.each([
     ["unit", 3],
     ["db", 4],
-  ] as const)("rejects the old %s shard count in the completeness step", (pool, previous) => {
+    ["db", 6],
+  ] as const)("rejects the old %s shard count of %i in the completeness step", (pool, previous) => {
     const yaml = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8");
     const drift = yaml.replace(new RegExp(`--${pool}-shards \\d+`), `--${pool}-shards ${previous}`);
     expect(verifyCheckWorkflow(drift)).toEqual({
