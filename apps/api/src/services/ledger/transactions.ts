@@ -78,7 +78,12 @@ import {
   withNullUndo,
 } from "./accounts";
 import { snapshotBase, storedSnapshot } from "./fx";
-import { lockPurchaseCredits, purchasesFor, type RefundLocks } from "./refund-history";
+import {
+  lockPurchaseCredits,
+  purchasesFor,
+  type RefundLocks,
+  withRefundRefusal,
+} from "./refund-history";
 import {
   classifyTransactions,
   derivedFlow,
@@ -593,7 +598,9 @@ function unchangedEvent({ id, lockedFields }: TransactionRow): DomainEvent {
   };
 }
 
-export async function updateTransaction(
+export const updateTransaction = withRefundRefusal(editTransaction);
+
+async function editTransaction(
   db: Db,
   spaceId: string,
   { id, tags, ...patch }: z.output<typeof TRANSACTIONS_UPDATE>,
@@ -645,7 +652,9 @@ export async function updateTransaction(
   };
 }
 
-export async function updateTransactionsBulk(
+export const updateTransactionsBulk = withRefundRefusal(editTransactionsBulk);
+
+async function editTransactionsBulk(
   db: Db,
   spaceId: string,
   input: TransactionsUpdateBulkInput,
@@ -733,7 +742,9 @@ export async function updateTransactionsBulk(
   return { ok: true, result: { updatedIds, count: updatedIds.length }, events };
 }
 
-export async function excludeTransactions(
+export const excludeTransactions = withRefundRefusal(setTransactionExclusion);
+
+async function setTransactionExclusion(
   db: Db,
   spaceId: string,
   input: TransactionsExcludeInput,
@@ -770,7 +781,9 @@ export async function excludeTransactions(
   };
 }
 
-export async function deleteTransactions(
+export const deleteTransactions = withRefundRefusal(deleteTransactionRows);
+
+async function deleteTransactionRows(
   db: Db,
   spaceId: string,
   input: TransactionsDeleteInput,
@@ -870,7 +883,9 @@ async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits:
   return { ok: true as const, events: saved.events };
 }
 
-export async function splitTransaction(
+export const splitTransaction = withRefundRefusal(replaceSplits);
+
+async function replaceSplits(
   db: Db,
   spaceId: string,
   { id, splits }: z.output<typeof TRANSACTIONS_SPLIT>,
@@ -1063,7 +1078,9 @@ async function beforeEnrichment(db: Db, spaceId: string, row: TransactionDetail)
   };
 }
 
-export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }: PostedUndo) {
+export const checkPostedUndo = withRefundRefusal(preparePostedUndo);
+
+async function preparePostedUndo(db: Db, spaceId: string, { undo, payload }: PostedUndo) {
   await holdSpaceBaseCurrency(db, spaceId);
   const [id] = undo.ids;
   const refundLocks = await lockPurchaseCredits(db, spaceId, [id]);
@@ -1108,7 +1125,9 @@ export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }
   return { ok: true as const, prepared: refundLocks };
 }
 
-export async function undoPosted(
+export const undoPosted = withRefundRefusal(removePostedTransaction);
+
+async function removePostedTransaction(
   db: Db,
   spaceId: string,
   { undo }: PostedUndo,
@@ -1202,11 +1221,9 @@ export function transactionUndoEffect({ undo }: TransactionUndo) {
     : t("transactions.undoEffect", { id: undo.transactionId });
 }
 
-export async function checkTransactionUndo(
-  db: Db,
-  spaceId: string,
-  { undo, payload }: TransactionUndo,
-) {
+export const checkTransactionUndo = withRefundRefusal(prepareTransactionUndo);
+
+async function prepareTransactionUndo(db: Db, spaceId: string, { undo, payload }: TransactionUndo) {
   await holdSpaceBaseCurrency(db, spaceId);
   const { transactionId: id, columns, splits, tags, attachments } = undo;
   const refundLocks =
@@ -1249,7 +1266,9 @@ export async function checkTransactionUndo(
   return { ok: true as const, prepared: { removeFile: null, refundLocks } };
 }
 
-export async function revertTransaction(
+export const revertTransaction = withRefundRefusal(restoreTransactionChanges);
+
+async function restoreTransactionChanges(
   db: Db,
   spaceId: string,
   { undo, payload }: TransactionUndo,

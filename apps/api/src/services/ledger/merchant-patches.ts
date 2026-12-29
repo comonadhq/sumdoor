@@ -23,7 +23,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { refused, UNDO_STALE } from "./accounts";
-import { lockPurchaseCredits, type RefundLocks } from "./refund-history";
+import { lockPurchaseCredits, type RefundLocks, withRefundRefusal } from "./refund-history";
 import { classifyTransactions } from "./refunds";
 
 export async function writeMerchantPatches(
@@ -91,7 +91,9 @@ function lockAssignmentRows(db: Db, spaceId: string, rows: AssignmentRows) {
   );
 }
 
-export async function checkAssignmentRows(db: Db, spaceId: string, rows: AssignmentRows) {
+export const checkAssignmentRows = withRefundRefusal(prepareAssignmentUndo);
+
+async function prepareAssignmentUndo(db: Db, spaceId: string, rows: AssignmentRows) {
   await holdSpaceBaseCurrency(db, spaceId);
   const locked = await lockAssignmentRows(db, spaceId, rows);
   for (const row of rows)
@@ -99,7 +101,9 @@ export async function checkAssignmentRows(db: Db, spaceId: string, rows: Assignm
   return { ok: true as const, prepared: locked };
 }
 
-export async function restoreAssignmentRows(
+export const restoreAssignmentRows = withRefundRefusal(restoreAssignment);
+
+async function restoreAssignment(
   db: Db,
   spaceId: string,
   rows: AssignmentRows,
@@ -147,7 +151,9 @@ export async function suggestName(
   return { ok: true as const, displayName: saved.items[0].transaction.displayName };
 }
 
-export async function assignRows(
+export const assignRows = withRefundRefusal(assignMerchantToRows);
+
+async function assignMerchantToRows(
   db: Db,
   spaceId: string,
   source: EnrichmentRow,

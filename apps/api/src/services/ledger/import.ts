@@ -57,7 +57,7 @@ import {
 } from "./import-contract";
 import { matchesPreset, proposeMapping as propose } from "./import-mapping";
 import { downloadImport, importPath, uploadImport } from "./import-storage";
-import { lockPurchaseCredits } from "./refund-history";
+import { lockPurchaseCredits, refundRefusal } from "./refund-history";
 import { refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
@@ -341,7 +341,13 @@ export function reviewImportRows(rows: readonly unknown[]) {
   return { softDeletedIds, keptForReview };
 }
 
-export async function undoImport(
+export function undoImport(...args: Parameters<typeof undoBatch>) {
+  return undoBatch(...args).catch((error: unknown) => {
+    throw doorError(refundRefusal(error).refusal);
+  });
+}
+
+async function undoBatch(
   db: Db,
   spaceId: string,
   id: string,

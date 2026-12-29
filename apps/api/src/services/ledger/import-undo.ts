@@ -6,7 +6,7 @@ import type { z } from "zod";
 
 import { UNDO_STALE } from "./accounts";
 import type { IMPORT_UNDO } from "./import-contract";
-import { lockPurchaseCredits } from "./refund-history";
+import { lockPurchaseCredits, withRefundRefusal } from "./refund-history";
 import { refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
@@ -17,12 +17,9 @@ export async function checkImportUndo(db: Db, spaceId: string, { undo }: ImportC
   return { ok: true as const, prepared: null };
 }
 
-export async function restoreImport(
-  db: Db,
-  spaceId: string,
-  { undo }: ImportChange,
-  hooks: WriteHooks,
-) {
+export const restoreImport = withRefundRefusal(restoreBatch);
+
+async function restoreBatch(db: Db, spaceId: string, { undo }: ImportChange, hooks: WriteHooks) {
   await holdSpaceBaseCurrency(db, spaceId);
   const { importBatchId, undoneAt, transactionIds } = undo;
   const locked = await lockPurchaseCredits(db, spaceId, transactionIds);

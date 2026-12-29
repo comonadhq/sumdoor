@@ -6,8 +6,6 @@ import { transactions as t } from "@sumdoor/db/schema";
 import { PURCHASE_WINDOW_DAYS, refundHistory } from "@sumdoor/ledger/refunds";
 import { and, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 
-import { doorError } from "../../api/errors";
-
 type Target = Pick<
   Leg,
   "id" | "merchantId" | "effectiveDate" | "currency" | "amountMinor" | "kind"
@@ -106,9 +104,29 @@ export async function creditsAfter(
 
 export type RefundLocks = ReadonlySet<string>;
 
+export class RefundInputsChangedError extends Error {
+  readonly code = "CONFLICT" as const;
+  readonly reason = "refund_inputs_changed" as const;
+
+  constructor() {
+    super("refund_inputs_changed");
+    this.name = "RefundInputsChangedError";
+  }
+}
+
 export function requireLocked(locked: RefundLocks, rows: readonly { id: string }[]) {
-  if (rows.some((row) => !locked.has(row.id)))
-    throw doorError({ code: "CONFLICT", reason: "refund_inputs_changed" });
+  if (rows.some((row) => !locked.has(row.id))) throw new RefundInputsChangedError();
+}
+
+export function refundRefusal(error: unknown) {
+  if (!(error instanceof RefundInputsChangedError)) throw error;
+  return { ok: false, refusal: { code: error.code, reason: error.reason } } as const;
+}
+
+export function withRefundRefusal<Args extends unknown[], Result extends { ok: boolean }>(
+  write: (...args: Args) => Promise<Result>,
+) {
+  return (...args: Args) => write(...args).catch(refundRefusal);
 }
 
 export async function lockRefundInputs(

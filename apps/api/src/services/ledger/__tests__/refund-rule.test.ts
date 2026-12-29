@@ -25,6 +25,7 @@ import {
   writeMerchantPatches,
 } from "../merchant-patches";
 import { budgetRows, enrichmentRows, reportRows } from "../read-contracts";
+import * as refundHistory from "../refund-history";
 import { classifyTransactions } from "../refunds";
 import {
   checkPostedUndo,
@@ -56,6 +57,37 @@ const merchant = {
   merchantConfidence: 100,
 };
 const hooks = { requestId: crypto.randomUUID(), triggerAfterCommit: () => {} };
+
+test("refund locks reject a credit that appears after the purchase was locked", () => {
+  const locked = new Set(["purchase"]);
+  const purchase = { id: "purchase" };
+  refundHistory.requireLocked(locked, [purchase]);
+  try {
+    refundHistory.requireLocked(locked, [purchase, { id: "credit" }]);
+  } catch (error) {
+    expect(error).toMatchObject({ code: "CONFLICT", reason: "refund_inputs_changed" });
+    expect(error).toBeInstanceOf(refundHistory.RefundInputsChangedError);
+    return;
+  }
+  throw new Error("Expected a conflict for the unlocked credit");
+});
+
+test("refund locks turn only a changed input into a write refusal", async () => {
+  const write = refundHistory.withRefundRefusal(async (locked: Set<string>) => {
+    refundHistory.requireLocked(locked, [{ id: "credit" }]);
+    return { ok: true } as const;
+  });
+  expect(await write(new Set())).toEqual({
+    ok: false,
+    refusal: { code: "CONFLICT", reason: "refund_inputs_changed" },
+  });
+  expect(await write(new Set(["credit"]))).toEqual({ ok: true });
+  const failure = new Error("Unexpected write failure");
+  const fail = refundHistory.withRefundRefusal(async () => {
+    throw failure;
+  });
+  await expect(fail()).rejects.toBe(failure);
+});
 
 async function fixture(db: Db) {
   const [rent] = await db

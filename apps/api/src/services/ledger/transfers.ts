@@ -41,7 +41,13 @@ import { z } from "zod";
 import { systemCategoryBySlug } from "../enrichment/read-contracts";
 import { lookupRate } from "../fx/rate-read";
 import { holdBaseCurrency, resnapshotTransactions, snapshotBase } from "./fx";
-import { lockPurchaseCredits, type RefundLocks, requireLocked } from "./refund-history";
+import {
+  lockPurchaseCredits,
+  type RefundLocks,
+  refundRefusal,
+  requireLocked,
+  withRefundRefusal,
+} from "./refund-history";
 import { classifyTransactions, refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
@@ -880,7 +886,9 @@ export async function reject(
 }
 
 const stale = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
-export async function checkTransferUndo(db: Db, spaceId: string, { undo }: TransferUndo) {
+export const checkTransferUndo = withRefundRefusal(prepareTransferUndo);
+
+async function prepareTransferUndo(db: Db, spaceId: string, { undo }: TransferUndo) {
   const base = await holdBaseCurrency(db, spaceId);
   const [a, b] = undo.op === "reopen" ? [undo.aId, undo.bId] : [undo.outflowId, undo.inflowId];
   const ids = undo.op === "reopen" ? [a, b] : [a, b, ...undo.feeTxnIds];
@@ -955,7 +963,14 @@ export async function checkTransferUndo(db: Db, spaceId: string, { undo }: Trans
   return { ok: true, prepared: { base, locked } } as const;
 }
 
-export async function undoTransfer(
+export function undoTransfer(...args: Parameters<typeof applyTransferUndo>) {
+  return applyTransferUndo(...args).catch((error: unknown) => ({
+    ...refundRefusal(error),
+    events: [] as const,
+  }));
+}
+
+async function applyTransferUndo(
   db: Db,
   spaceId: string,
   { undo }: TransferUndo,
