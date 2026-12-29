@@ -1,0 +1,175 @@
+{
+  "kind": "synthetic-matching",
+  "thresholdVersion": 1,
+  "reviewer": "independent-reviewer:orchestrator-2026-12-29",
+  "corpusSha256": "621af403b0ed29fa76ed2e32e45ff1443bca5c48421c922b8e3f2524f27ab96d",
+  "minima": {
+    "precision": 1000,
+    "recall": 1000,
+    "f1": 1000
+  },
+  "predictions": [
+    {
+      "documentId": "competition",
+      "transactionId": "exact",
+      "confidence": 998,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "competition",
+      "transactionId": "other-total",
+      "confidence": 498,
+      "matchType": null
+    },
+    {
+      "documentId": "competition",
+      "transactionId": "other-name",
+      "confidence": 457,
+      "matchType": null
+    },
+    {
+      "documentId": "joined",
+      "transactionId": "split",
+      "confidence": 998,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "containment",
+      "transactionId": "terminal",
+      "confidence": 962,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "prefix",
+      "transactionId": "abbreviation",
+      "confidence": 914,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "alias",
+      "transactionId": "active",
+      "confidence": 929,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "alias",
+      "transactionId": "inactive",
+      "confidence": 424,
+      "matchType": null
+    },
+    {
+      "documentId": "tax",
+      "transactionId": "gross",
+      "confidence": 938,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "tax",
+      "transactionId": "unrelated",
+      "confidence": 498,
+      "matchType": null
+    },
+    {
+      "documentId": "receipt-delay",
+      "transactionId": "bank-delay",
+      "confidence": 998,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "receipt-delay",
+      "transactionId": "late",
+      "confidence": 507,
+      "matchType": null
+    },
+    {
+      "documentId": "receipt-first",
+      "transactionId": "ten-days",
+      "confidence": 962,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "invoice",
+      "transactionId": "net-30",
+      "confidence": 975,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "invoice",
+      "transactionId": "stale",
+      "confidence": 507,
+      "matchType": null
+    },
+    {
+      "documentId": "advance",
+      "transactionId": "advance",
+      "confidence": 962,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "large-fx",
+      "transactionId": "close",
+      "confidence": 964,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "large-fx",
+      "transactionId": "no-fx",
+      "confidence": 604,
+      "matchType": null
+    },
+    {
+      "documentId": "large-fx",
+      "transactionId": "far",
+      "confidence": 472,
+      "matchType": null
+    },
+    {
+      "documentId": "small-fx",
+      "transactionId": "converted",
+      "confidence": 772,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "missing-fx",
+      "transactionId": "no-fx",
+      "confidence": 439,
+      "matchType": null
+    },
+    {
+      "documentId": "decline-fresh",
+      "transactionId": "fresh",
+      "confidence": 529,
+      "matchType": null
+    },
+    {
+      "documentId": "decline-decayed",
+      "transactionId": "decayed",
+      "confidence": 840,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "decline-cancelled",
+      "transactionId": "cancelled",
+      "confidence": 879,
+      "matchType": "high_confidence"
+    },
+    {
+      "documentId": "ties",
+      "transactionId": "a",
+      "confidence": 457,
+      "matchType": null
+    },
+    {
+      "documentId": "ties",
+      "transactionId": "z",
+      "confidence": 457,
+      "matchType": null
+    },
+    {
+      "documentId": "unknown-name",
+      "transactionId": "same-total",
+      "confidence": 457,
+      "matchType": null
+    }
+  ]
+}

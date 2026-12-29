@@ -1,0 +1,475 @@
+[
+  {
+    "id": "competition",
+    "type": "receipt",
+    "document": {
+      "name": "Écho Pixel Ltd.",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "other-name",
+        "match": false,
+        "name": "Mosaic Drum",
+        "amountMinor": -10000,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      },
+      {
+        "id": "other-total",
+        "match": false,
+        "name": "Echo Pixel",
+        "amountMinor": -14000,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      },
+      {
+        "id": "exact",
+        "match": true,
+        "name": "ECHO PIXEL",
+        "amountMinor": -10000,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "joined",
+    "type": "receipt",
+    "document": {
+      "name": "ElevenLabs",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "split",
+        "match": true,
+        "name": "Eleven Labs",
+        "amountMinor": -10000,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "containment",
+    "type": "receipt",
+    "document": {
+      "name": "Quartz Kite",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "terminal",
+        "match": true,
+        "name": "Card Quartz Kite Terminal",
+        "amountMinor": -10100,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "prefix",
+    "type": "receipt",
+    "document": {
+      "name": "Orbit Forge",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "abbreviation",
+        "match": true,
+        "name": "Orbi Tools",
+        "amountMinor": -10200,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "alias",
+    "type": "receipt",
+    "document": {
+      "name": "Plume Box",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "active",
+        "match": true,
+        "name": "PB Outlet",
+        "amountMinor": -10500,
+        "date": "2026-07-01",
+        "currency": "EUR",
+        "activeAlias": true
+      },
+      {
+        "id": "inactive",
+        "match": false,
+        "name": "PB Outlet",
+        "amountMinor": -10500,
+        "date": "2026-07-01",
+        "currency": "EUR",
+        "activeAlias": false
+      }
+    ]
+  },
+  {
+    "id": "tax",
+    "type": "receipt",
+    "document": {
+      "name": "Mint Loom",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "gross",
+        "match": true,
+        "name": "Mint Loom",
+        "amountMinor": -12000,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      },
+      {
+        "id": "unrelated",
+        "match": false,
+        "name": "Mint Loom",
+        "amountMinor": -12500,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "receipt-delay",
+    "type": "receipt",
+    "document": {
+      "name": "Lime Coil",
+      "amountMinor": 10000,
+      "date": "2026-10-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "bank-delay",
+        "match": true,
+        "name": "Lime Coil",
+        "amountMinor": -10000,
+        "date": "2026-09-24",
+        "currency": "EUR"
+      },
+      {
+        "id": "late",
+        "match": false,
+        "name": "Lime Coil",
+        "amountMinor": -10000,
+        "date": "2026-10-12",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "receipt-first",
+    "type": "receipt",
+    "document": {
+      "name": "Pine Dial",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "ten-days",
+        "match": true,
+        "name": "Pine Dial",
+        "amountMinor": -10000,
+        "date": "2026-07-11",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "invoice",
+    "type": "invoice",
+    "document": {
+      "name": "Wave Hat",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "net-30",
+        "match": true,
+        "name": "Wave Hat",
+        "amountMinor": -10000,
+        "date": "2026-08-03",
+        "currency": "EUR"
+      },
+      {
+        "id": "stale",
+        "match": false,
+        "name": "Wave Hat",
+        "amountMinor": -10000,
+        "date": "2026-10-03",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "advance",
+    "type": "invoice",
+    "document": {
+      "name": "Silk Tap",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "advance",
+        "match": true,
+        "name": "Silk Tap",
+        "amountMinor": -10000,
+        "date": "2026-06-20",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "large-fx",
+    "type": "receipt",
+    "document": {
+      "name": "Mist Line",
+      "amountMinor": 120000,
+      "date": "2026-07-01",
+      "currency": "EUR",
+      "base": {
+        "currency": "GBP",
+        "exponent": 2,
+        "amountMinor": 100000
+      }
+    },
+    "candidates": [
+      {
+        "id": "close",
+        "match": true,
+        "name": "Mist Line",
+        "amountMinor": -131000,
+        "date": "2026-07-01",
+        "currency": "USD",
+        "base": {
+          "currency": "GBP",
+          "exponent": 2,
+          "amountMinor": -100500
+        },
+        "knownMerchant": true
+      },
+      {
+        "id": "far",
+        "match": false,
+        "name": "Mist Line",
+        "amountMinor": -146000,
+        "date": "2026-07-01",
+        "currency": "USD",
+        "base": {
+          "currency": "GBP",
+          "exponent": 2,
+          "amountMinor": -111000
+        }
+      },
+      {
+        "id": "no-fx",
+        "match": false,
+        "name": "Mist Line",
+        "amountMinor": -120000,
+        "date": "2026-07-01",
+        "currency": "USD",
+        "knownMerchant": true
+      }
+    ]
+  },
+  {
+    "id": "small-fx",
+    "type": "receipt",
+    "document": {
+      "name": "Ember Tack",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR",
+      "base": {
+        "currency": "GBP",
+        "exponent": 2,
+        "amountMinor": 8200
+      }
+    },
+    "candidates": [
+      {
+        "id": "converted",
+        "match": true,
+        "name": "Ember Tack",
+        "amountMinor": -9500,
+        "date": "2026-07-01",
+        "currency": "USD",
+        "base": {
+          "currency": "GBP",
+          "exponent": 2,
+          "amountMinor": -8692
+        }
+      }
+    ]
+  },
+  {
+    "id": "missing-fx",
+    "type": "receipt",
+    "document": {
+      "name": "Coral Star",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "no-fx",
+        "match": false,
+        "name": "Coral Star",
+        "amountMinor": -10000,
+        "date": "2026-07-01",
+        "currency": "USD"
+      }
+    ]
+  },
+  {
+    "id": "decline-fresh",
+    "type": "receipt",
+    "document": {
+      "name": "Pebble Wire",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "fresh",
+        "match": false,
+        "name": "Pebb Workshop",
+        "amountMinor": -10500,
+        "date": "2026-07-01",
+        "currency": "EUR",
+        "memory": {
+          "daysSinceDecline": 0,
+          "confirmationsSince": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "decline-decayed",
+    "type": "receipt",
+    "document": {
+      "name": "Pebble Wire",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "decayed",
+        "match": true,
+        "name": "Pebb Workshop",
+        "amountMinor": -10500,
+        "date": "2026-07-01",
+        "currency": "EUR",
+        "memory": {
+          "daysSinceDecline": 40,
+          "confirmationsSince": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "decline-cancelled",
+    "type": "receipt",
+    "document": {
+      "name": "Pebble Wire",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "cancelled",
+        "match": true,
+        "name": "Pebb Workshop",
+        "amountMinor": -10500,
+        "date": "2026-07-01",
+        "currency": "EUR",
+        "memory": {
+          "daysSinceDecline": 1,
+          "confirmationsSince": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "ties",
+    "type": "receipt",
+    "document": {
+      "name": "Slate Bell",
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "z",
+        "match": false,
+        "name": "Mist Drum",
+        "amountMinor": -10000,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      },
+      {
+        "id": "a",
+        "match": false,
+        "name": "Mint Loom",
+        "amountMinor": -10000,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      }
+    ]
+  },
+  {
+    "id": "unknown-name",
+    "type": "receipt",
+    "document": {
+      "name": null,
+      "amountMinor": 10000,
+      "date": "2026-07-01",
+      "currency": "EUR"
+    },
+    "candidates": [
+      {
+        "id": "same-total",
+        "match": false,
+        "name": "Plume Box",
+        "amountMinor": -10000,
+        "date": "2026-07-01",
+        "currency": "EUR"
+      }
+    ]
+  }
+]

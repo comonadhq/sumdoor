@@ -14,6 +14,7 @@
     "@sumdoor/cli": "workspace:*",
     "@sumdoor/db": "workspace:*",
     "@sumdoor/i18n": "workspace:*",
+    "@sumdoor/inbox": "workspace:*",
     "@sumdoor/ledger": "workspace:*",
     "@sumdoor/permissions": "workspace:*",
     "@sumdoor/supabase": "workspace:*",
