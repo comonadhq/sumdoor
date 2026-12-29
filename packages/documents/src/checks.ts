@@ -32,6 +32,19 @@ function exactRate(tax: bigint, subtotal: bigint) {
   return rest === 0n ? result : null;
 }
 
+function canonicalRate(rate: string) {
+  const point = rate.indexOf(".");
+  const wholeEnd = point < 0 ? rate.length : point;
+  let start = 0;
+  while (start + 1 < wholeEnd && rate[start] === "0") start++;
+  let end = rate.length;
+  if (point >= 0) {
+    while (end > point + 1 && rate[end - 1] === "0") end--;
+    if (end === point + 1) end = point;
+  }
+  return rate.slice(start, end);
+}
+
 export function checkFields(answer: Answer, exponents: Exponents) {
   const fields = fieldsOf(answer, exponents);
   const repairs: Field[] = [];
@@ -72,12 +85,8 @@ export function checkFields(answer: Answer, exponents: Exponents) {
         if (fields.taxRate === null && rate !== null) {
           fields.taxRate = rate;
           repairs.push("taxRate");
-        } else if (fields.taxRate !== null) {
-          const printed = fields.taxRate
-            .replace(/^0+(?=\d)/, "")
-            .replace(/(\.\d*?)0+$/, "$1")
-            .replace(/\.$/, "");
-          if (printed !== rate) flags.push("taxRate");
+        } else if (fields.taxRate !== null && canonicalRate(fields.taxRate) !== rate) {
+          flags.push("taxRate");
         }
       }
     }

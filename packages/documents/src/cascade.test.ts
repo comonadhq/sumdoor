@@ -149,3 +149,16 @@ test("[control:CASCADE-CHECK] exact arithmetic repairs only deterministic missin
     repairs: [],
   });
 });
+
+test("the tax check compares padded decimals without changing the printed rate", () => {
+  for (const taxRate of ["000.2000", "0.2" + "0".repeat(10000)]) {
+    expect(checkFields({ ...receipt, taxRate }, exponents)).toMatchObject({
+      fields: { taxRate },
+      repairs: [],
+      flags: [],
+    });
+  }
+  expect(
+    checkFields({ ...receipt, tax: "10", taxRate: "010.00", total: "11" }, exponents).flags,
+  ).toEqual([]);
+});
