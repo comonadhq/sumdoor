@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 private Space broadcasts send row IDs for Attachments and explicit key delivery (#439)",
-  "base": "6d3698dcd3e29ae6288e3c3166050f0aa92f9a44",
+  "base": "ca9c130a5b2732f11cb5e5c1384b9c49d61e6bfc",
   "scope": [
     {
       "path": ".astack/proof.json",

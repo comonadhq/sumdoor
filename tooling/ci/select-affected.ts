@@ -6,6 +6,8 @@ import { gitEnv } from "../never-name";
 import { baseRef } from "../proof-scope";
 import {
   classifyPool,
+  DEFAULT_DB_SHARDS,
+  DEFAULT_UNIT_SHARDS,
   discoverRunnableTestFiles,
   groupFilesByWorkspace,
   ROOT,
@@ -605,7 +607,12 @@ export function selectAffectedTests(input: SelectionInput): SelectionVerdict {
   };
 }
 
-export function shardCountFor(files: readonly string[], maxShards: number): number {
+export function shardCountFor(
+  files: readonly string[],
+  maxShards: number,
+  mode: TestPlanFile["mode"],
+): number {
+  if (mode === "full") return maxShards;
   if (files.length === 0) return 0;
   if (files.length <= 4) return 1;
   return Math.min(maxShards, files.length);
@@ -614,8 +621,6 @@ export function shardCountFor(files: readonly string[], maxShards: number): numb
 export function buildTestPlan(
   verdict: Exclude<SelectionVerdict, { readonly mode: "error" }>,
 ): TestPlanFile {
-  const unitShardCount = verdict.mode === "full" ? 3 : shardCountFor(verdict.unitFiles, 3);
-  const dbShardCount = verdict.mode === "full" ? 4 : shardCountFor(verdict.dbFiles, 4);
   return {
     version: 1,
     mode: verdict.mode,
@@ -623,8 +628,8 @@ export function buildTestPlan(
     unitFiles: verdict.unitFiles,
     dbFiles: verdict.dbFiles,
     runDbIntegrity: verdict.runDbIntegrity,
-    unitShardCount,
-    dbShardCount,
+    unitShardCount: shardCountFor(verdict.unitFiles, DEFAULT_UNIT_SHARDS, verdict.mode),
+    dbShardCount: shardCountFor(verdict.dbFiles, DEFAULT_DB_SHARDS, verdict.mode),
   };
 }
 

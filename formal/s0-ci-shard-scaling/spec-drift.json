@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-ci-shard-scaling/contract.md"],
+  "tests": [
+    "tooling/ci/select-affected.test.ts",
+    "tooling/ci/check-workflow.test.ts",
+    "tooling/ci/shard-tests.test.ts"
+  ],
+  "links": [
+    { "criterion": "DS407-PLAN", "controls": ["CI-AFFECTED-FULL", "CI-AFFECTED-GRAPH"] },
+    { "criterion": "DS407-COUNTS", "controls": ["CI-PARALLEL-CHECK", "CI-SHARD-COMPLETE"] },
+    { "criterion": "DS407-PARTITION", "controls": ["CI-SHARD-COMPLETE"] }
+  ],
+  "exemptions": [
+    { "control": "CI-AFFECTED-GUARD", "kind": "shared", "reason": "This control checks source files without tests." },
+    { "control": "CI-AFFECTED-SIDE-EFFECT", "kind": "shared", "reason": "This control checks import edges." },
+    { "control": "S553-UNIT", "kind": "shared", "reason": "This control checks router selection." },
+    { "control": "P8-CI", "kind": "shared", "reason": "This control selects Transfer and duplicate tests." },
+    { "control": "P10-CI", "kind": "shared", "reason": "This control selects Sankey tests." }
+  ]
+}

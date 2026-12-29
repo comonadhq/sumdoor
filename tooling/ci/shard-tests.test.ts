@@ -1,11 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
   assignShards,
   classifyPool,
+  DEFAULT_DB_SHARDS,
   DEFAULT_TIMINGS_PATH,
+  DEFAULT_UNIT_SHARDS,
   discoverRunnableTestFiles,
   estimateWeightMs,
   groupFilesByWorkspace,
@@ -17,23 +20,25 @@ import {
   verifyShardCompleteness,
 } from "./shard-tests";
 
-describe("duration-balanced test sharding", () => {
-  test("[control:CI-SHARD-COMPLETE] greedy LPT assigns every real runnable test file exactly once with balanced weights", () => {
+describe("[control:CI-SHARD-COMPLETE] duration-balanced test sharding", () => {
+  test("greedy LPT assigns every real runnable test file exactly once with balanced weights", () => {
     const allFiles = discoverRunnableTestFiles(ROOT);
     expect(allFiles.length).toBeGreaterThanOrEqual(170);
 
     const timings = parseTimingsFile(readFileSync(resolve(ROOT, DEFAULT_TIMINGS_PATH), "utf8"));
     const sizes: Record<string, number> = {};
-    for (const file of allFiles) sizes[file] = 1000;
+    for (const file of allFiles) sizes[file] = statSync(resolve(ROOT, file)).size;
 
     const unitFiles = allFiles.filter((file) => classifyPool(file) === "unit");
     const dbFiles = allFiles.filter((file) => classifyPool(file) === "db");
     expect(unitFiles.length).toBeGreaterThan(50);
     expect(dbFiles.length).toBeGreaterThan(50);
 
-    const unitPlan = assignShards("unit", unitFiles, 3, timings.timingsMs, sizes);
-    const dbPlan = assignShards("db", dbFiles, 4, timings.timingsMs, sizes);
+    const unitPlan = assignShards("unit", unitFiles, DEFAULT_UNIT_SHARDS, timings.timingsMs, sizes);
+    const dbPlan = assignShards("db", dbFiles, DEFAULT_DB_SHARDS, timings.timingsMs, sizes);
 
+    expect(unitPlan.shards).toHaveLength(DEFAULT_UNIT_SHARDS);
+    expect(dbPlan.shards).toHaveLength(DEFAULT_DB_SHARDS);
     expect(verifyShardCompleteness(allFiles, [...unitPlan.shards, ...dbPlan.shards])).toEqual({
       ok: true,
       totalFiles: allFiles.length,
@@ -44,6 +49,30 @@ describe("duration-balanced test sharding", () => {
       const max = Math.max(...plan.weightsMs);
       expect((max - mean) / mean).toBeLessThanOrEqual(0.15);
     }
+  });
+
+  test("the default and explicit completeness checks cover the same inventory", () => {
+    const check = (...flags: string[]) =>
+      execFileSync(
+        process.execPath,
+        ["tooling/ci/shard-tests.ts", "--check-completeness", ...flags],
+        {
+          cwd: ROOT,
+          encoding: "utf8",
+        },
+      );
+    const explicit = check(
+      "--unit-shards",
+      String(DEFAULT_UNIT_SHARDS),
+      "--db-shards",
+      String(DEFAULT_DB_SHARDS),
+    );
+    const files = discoverRunnableTestFiles();
+    const units = files.filter((file) => classifyPool(file) === "unit").length;
+    expect(explicit.split("\n")[0]).toBe(
+      `shard completeness ok: ${files.length} files (${units} unit across 4 shards, ${files.length - units} db across 6 shards)`,
+    );
+    expect(check()).toBe(explicit);
   });
 
   test("falls back to file size * 0.05 for unrecorded files and balances longest first", () => {
