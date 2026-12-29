@@ -313,6 +313,14 @@
     "scope": "merchants.read"
   },
   {
+    "operationId": "merchants.merge",
+    "command": "merchants merge",
+    "method": "POST",
+    "path": "/merchants/merge",
+    "scope": "merchants.admin",
+    "confirm": true
+  },
+  {
     "operationId": "merchants.override",
     "command": "merchants override",
     "method": "POST",

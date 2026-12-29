@@ -4,6 +4,7 @@ import { TASK_IDS } from "@sumdoor/jobs";
 import { resourceCatalog } from "@trigger.dev/core/v3";
 
 import { applyTask } from "./enrichment/apply";
+import { applyMergeTask } from "./enrichment/apply-merge";
 import { enrichTask } from "./enrichment/enrich";
 import { reResolveTask } from "./enrichment/re-resolve";
 import { fxDailyTask } from "./fx/daily";
@@ -56,6 +57,7 @@ test("each registered task id has one Trigger task that carries it (ADR 0005 D1)
     recomputeBaseAccountTask,
     exportTask,
     enrichTask,
+    applyMergeTask,
     reResolveTask,
     ingestTask,
     matchTask,

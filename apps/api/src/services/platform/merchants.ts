@@ -10,7 +10,7 @@ import {
   validMerchantText,
   validProposedName,
 } from "@sumdoor/merchants";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Confirmation } from "../../api/confirm";
@@ -19,8 +19,13 @@ import { captureUnhandledException } from "../../instrument";
 import type { Transaction } from "../../trpc/context";
 import type { OnAfterCommit, TriggerAfterCommit } from "../../trpc/init";
 import type { DomainEvent, SpaceEvents } from "../emission";
-import { type Governance, merchantStorage, preferenceSpaces } from "../enrichment/read-contracts";
-import { merchantSpaces } from "../ledger/read-contracts";
+import {
+  duplicateAliasIds,
+  type Governance,
+  merchantStorage,
+  preferenceSpaces,
+} from "../enrichment/read-contracts";
+import { merchantSpaces, mergeTransactions } from "../ledger/read-contracts";
 import { auditedWrite, type SuperAdminContext } from "./audit";
 import { privateCount } from "./merchant-review";
 
@@ -82,6 +87,18 @@ export const UPDATE = target
       return (!!canonicalName || domain !== undefined) && rights.every((v) => v === undefined);
     return (file === undefined || uploadPath === undefined) && rights.every((v) => v !== undefined);
   });
+export const MERGE = z.strictObject({
+  loserId: z.uuid().toLowerCase(),
+  winnerId: z.uuid().toLowerCase(),
+});
+const count = z.union([z.literal(t("governance.floor")), z.int().min(3)]);
+export const MERGED = z.strictObject({
+  spaceCount: count,
+  transactionCount: count,
+  aliasCount: count,
+  overrideCount: count,
+  submissionCount: count,
+});
 export const RETIRE = target.extend({ reason: z.enum(["invalid", "erasure"]) });
 export const TAKEDOWN = target.extend({ lifted: z.boolean() });
 export const DECISION = z.object({
@@ -412,4 +429,103 @@ export async function takedown(
       if (!replaced) await removePublic(helpers.publicLogoPath(merchantId));
     });
   return { merchantId, status: "approved" as const, takedown: !lifted };
+}
+
+export async function mergeSourceFor(db: Db, { loserId, winnerId }: z.output<typeof MERGE>) {
+  const [winner] = await db
+    .select({ canonicalName: merchants.canonicalName })
+    .from(merchants)
+    .where(
+      and(
+        eq(merchants.id, winnerId),
+        eq(merchants.status, "approved"),
+        sql`exists (select from public.merchants loser where loser.id = ${loserId}
+        and loser.status = 'retired' and loser.merged_into = ${winnerId})`,
+      ),
+    );
+  return winner ?? null;
+}
+
+export async function merge(ctx: Context, input: z.output<typeof MERGE>, helpers: Governance) {
+  const { loserId, winnerId } = input;
+  if (loserId === winnerId) throw doorError({ code: "BAD_REQUEST", reason: "same_merchant" });
+  const pair = await ctx.db
+    .select({
+      id: merchants.id,
+      status: merchants.status,
+      mergedInto: merchants.mergedInto,
+      logoPath: merchants.logoPath,
+    })
+    .from(merchants)
+    .where(inArray(merchants.id, [loserId, winnerId]))
+    .orderBy(merchants.id)
+    .for("update");
+  const loser = pair.find((row) => row.id === loserId);
+  if (!loser || pair.length !== 2) throw doorError({ code: "NOT_FOUND" });
+  const [prior] = await ctx.db
+    .select({ id: merchants.id })
+    .from(merchants)
+    .where(eq(merchants.mergedInto, loserId))
+    .limit(1);
+  if (prior || pair.some((row) => row.status !== "approved" || row.mergedInto))
+    throw doorError({ code: "CONFLICT", reason: "invalid_merge" });
+
+  const rows = await mergeTransactions(ctx.db, loserId);
+  const locked = new Map(rows.map((r) => [r.spaceId, r.lockedIds]));
+  const spaces = new Set([...locked.keys(), ...(await preferenceSpaces(ctx.db, loserId))]);
+  const spaceCount = privateCount(spaces.size);
+  const transactionCount = privateCount(rows.reduce((total, row) => total + row.count, 0));
+  ctx.confirmation.confirm(
+    `${t("governance.mergeEffect", { spaceCount })} ${t("governance.mergeRows", { transactionCount })}`,
+  );
+
+  const result = await auditedWrite(
+    ctx,
+    {
+      targetKind: "merchant",
+      targetId: loserId,
+      spaceId: null,
+      before: { status: loser.status },
+      after: { status: "retired", mergedInto: winnerId },
+    },
+    async (db) => {
+      await db
+        .update(merchants)
+        .set({ status: "retired", mergedInto: winnerId, ...noLogo })
+        .where(eq(merchants.id, loserId));
+      const duplicates = await db.execute(sql`delete from public.merchant_aliases
+        where scope = 'global' and space_id is null and merchant_id = ${loserId}
+        and id in (${duplicateAliasIds(loserId, winnerId, "global")})`);
+      const moved =
+        await db.execute(sql`update public.merchant_aliases set merchant_id = ${winnerId}
+        where scope = 'global' and space_id is null and merchant_id = ${loserId}`);
+      const preferences = await helpers.mergePreferences(db, loserId, winnerId, ctx.onRollback);
+      cleanupAfterCommit(ctx, loserId, preferences.cleanup);
+      if (loser.logoPath)
+        cleanupAfterCommit(ctx, loserId, () => removePublic(helpers.publicLogoPath(loserId)));
+      return {
+        spaceCount,
+        transactionCount,
+        aliasCount: privateCount(duplicates.count + moved.count + preferences.aliasCount),
+        overrideCount: privateCount(preferences.overrideCount),
+        submissionCount: privateCount(preferences.submissionCount),
+      };
+    },
+    () =>
+      Array.from(spaces, (spaceId) => ({
+        spaceId,
+        events: [
+          {
+            event: "merchant.merged",
+            keyParts: [loserId],
+            payload: { loserId, winnerId, skippedTransactionIds: locked.get(spaceId) ?? [] },
+            undo: null,
+          },
+        ],
+      })),
+  );
+  ctx.triggerAfterCommit("merchants.apply_merge", input, {
+    idempotencyKey: `merchants.apply_merge:${loserId}`,
+  });
+  return result;
 }

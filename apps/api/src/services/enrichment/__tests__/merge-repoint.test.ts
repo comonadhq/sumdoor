@@ -1,0 +1,245 @@
+import { afterAll, expect, test } from "bun:test";
+
+import {
+  activities,
+  inboxItems,
+  matchSuggestions,
+  merchants,
+  transactions,
+} from "@sumdoor/db/schema";
+import { TASK_PAYLOADS } from "@sumdoor/jobs";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { contextFor, loginAs, openDatabase, spaceIdOf } from "../../../__tests__/harness";
+import { withLocalTotpUser } from "../../../__tests__/local-totp";
+import { router, superAdminProcedure } from "../../../trpc/init";
+import { createInlineExplicitContext } from "../../jobs/context";
+import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
+import { runMerge } from "../../jobs/enrichment";
+import { mintAccount, mintSpace } from "../../ledger/__tests__/snapshot-fixture";
+import { merge } from "../../platform/merchants";
+import { governance } from "../merchant-governance";
+
+const api = openDatabase();
+const admin = openDatabase(loginAs("postgres", "postgres"));
+const jobs = jobDispatcherOf(api);
+afterAll(async () => {
+  await api.$client.end();
+  await admin.$client.end();
+});
+
+const pair = () => ({ loserId: crypto.randomUUID(), winnerId: crypto.randomUUID() });
+
+test("the merge task takes exactly two scalar IDs", () => {
+  const payload = pair();
+  const schema = TASK_PAYLOADS["merchants.apply_merge"];
+  expect(schema.parse(payload)).toEqual(payload);
+  for (const invalid of [
+    { ...payload, spaceId: crypto.randomUUID() },
+    { ...payload, locked: [] },
+    { ...payload, winnerId: [payload.winnerId] },
+    { loserId: payload.loserId },
+    { ...payload, loserId: "private" },
+  ])
+    expect(schema.safeParse(invalid).success).toBe(false);
+});
+
+async function retireAndQueue(input: ReturnType<typeof pair>) {
+  await withLocalTotpUser("governance", async ({ id }) => {
+    const spaceId = await spaceIdOf(api, id);
+    const tasks: unknown[] = [];
+    const caller = router({
+      queue: superAdminProcedure("governance").mutation(({ ctx }) =>
+        merge(
+          {
+            ...ctx,
+            confirmation: { ...ctx.confirmation, confirm: () => {} },
+            triggerAfterCommit: (task, payload) =>
+              ctx.onAfterCommit(() => {
+                tasks.push({ task, payload });
+              }),
+          },
+          input,
+          governance,
+        ),
+      ),
+    }).createCaller(contextFor(api, { kind: "user", userId: id, spaceId, aal: "aal2" }));
+    const counts = await caller.queue();
+    expect(counts.spaceCount).toBe("fewer than 3");
+    expect(tasks).toEqual([{ task: "merchants.apply_merge", payload: input }]);
+  });
+}
+
+async function payments(spaceId: string, merchantId: string, count: number) {
+  const accountId = await mintAccount(admin, spaceId, "EUR");
+  const ids = Array.from({ length: count }, () => crypto.randomUUID()).sort();
+  const locked = ids.at(-1);
+  if (!locked) throw new Error("Empty fixture");
+  await admin.insert(transactions).values(
+    ids.map((id) => ({
+      id,
+      spaceId,
+      accountId,
+      merchantId,
+      merchantSource: "normalized" as const,
+      merchantConfidence: 90,
+      rawDescription: "Synthetic Orchard",
+      lockedFields: id === locked ? ["merchant_id"] : [],
+      bookedDate: "2026-10-30",
+      amountMinor: -1000,
+      currency: "EUR",
+      status: "posted" as const,
+    })),
+  );
+  return { locked, movable: ids.slice(0, -1) };
+}
+
+async function fixture(
+  run: (input: ReturnType<typeof pair>, spaceId: string, other: string) => Promise<void>,
+) {
+  const input = pair();
+  const first = await mintSpace(admin, "EUR");
+  const second = await mintSpace(admin, "EUR");
+  try {
+    await admin.insert(merchants).values(
+      Object.values(input).map((id) => ({
+        id,
+        slug: id,
+        canonicalName: "Synthetic Orchard",
+        status: "approved" as const,
+      })),
+    );
+    await run(input, first.spaceId, second.spaceId);
+  } finally {
+    await admin.execute(sql`delete from auth.users where id in (${first.userId},${second.userId})`);
+    await admin.delete(merchants).where(inArray(merchants.id, Object.values(input)));
+  }
+}
+
+test("[control:B18-REPOINT] resume after 500 changes, isolate locks and replay without writes or events", async () => {
+  await fixture(async (input, spaceId, other) => {
+    const { loserId, winnerId } = input;
+    const { locked, movable } = await payments(spaceId, loserId, 502);
+    const foreign = await payments(other, loserId, 1);
+    const state = async () =>
+      admin
+        .select({
+          id: transactions.id,
+          merchantId: transactions.merchantId,
+          version: sql<string>`xmin::text`,
+        })
+        .from(transactions)
+        .where(inArray(transactions.spaceId, [spaceId, other]))
+        .orderBy(transactions.id);
+    const history = async () =>
+      admin
+        .select()
+        .from(activities)
+        .where(
+          and(
+            inArray(activities.spaceId, [spaceId, other]),
+            inArray(activities.type, ["merchant_merged", "transactions_enriched"]),
+          ),
+        )
+        .orderBy(activities.id);
+    const initial = await state();
+    await jobs.dispatchNow("merchants.apply_merge", input);
+    expect(await state()).toEqual(initial);
+    await retireAndQueue(input);
+    const reports = await history();
+    expect(reports.map((r) => r.spaceId).sort()).toEqual([spaceId, other].sort());
+    for (const report of reports) {
+      expect(report).toMatchObject({
+        type: "merchant_merged",
+        actorKind: "platform",
+        actorId: null,
+        undo: null,
+        dedupKey: loserId,
+        payload: {
+          ...input,
+          skippedTransactionIds: [report.spaceId === spaceId ? locked : foreign.locked],
+        },
+      });
+    }
+    await jobs.dispatchNow("merchants.apply_merge", { loserId, winnerId: crypto.randomUUID() });
+    expect(await state()).toEqual(initial);
+    const stop = new AbortController();
+    const ctx = createInlineExplicitContext({
+      database: api,
+      correlationId: crypto.randomUUID(),
+      signal: stop.signal,
+      log: { info: () => {}, error: () => {} },
+      callApi: (procedure, payload) => callInline(api, procedure, payload),
+      triggerTask: async () => {
+        throw new Error("Unexpected task");
+      },
+      triggerChildrenAndWait: jobs.triggerChildrenAndWait,
+    });
+    await expect(
+      runMerge(input, {
+        ...ctx,
+        withTransaction: async (work) => {
+          const result = await ctx.withTransaction(work);
+          if ((await history()).length > 2) stop.abort(new Error("Interrupted"));
+          return result;
+        },
+      }),
+    ).rejects.toThrow("Interrupted");
+    const first = (await state()).filter((r) => r.merchantId === winnerId);
+    expect(first.map((r) => r.id)).toEqual(movable.slice(0, 500));
+    await jobs.dispatchNow("merchants.apply_merge", input);
+    const final = await state();
+    expect(final.filter((r) => r.merchantId === winnerId).slice(0, 500)).toEqual(first);
+    expect(final.filter((r) => r.merchantId === loserId)).toEqual(
+      initial.filter((r) => r.id === locked || r.id === foreign.locked),
+    );
+    const log = await history();
+    expect(log.filter((a) => a.type === "merchant_merged")).toEqual(reports);
+    const pages = log
+      .filter((a) => a.type === "transactions_enriched")
+      .map((a) => {
+        expect(a.spaceId).toBe(spaceId);
+        return z.object({ transactionIds: z.array(z.guid()) }).parse(a.payload).transactionIds;
+      });
+    expect(pages.map((ids) => ids.length).sort()).toEqual([1, 500]);
+    expect(pages.flat().sort()).toEqual(movable);
+    await jobs.dispatchNow("merchants.apply_merge", input);
+    expect(await state()).toEqual(final);
+    expect(await history()).toEqual(log);
+  });
+}, 60000);
+
+test("[control:B18-EVIDENCE] Inbox keeps the original receipt evidence and recognises the winner", async () => {
+  await fixture(async (input, spaceId) => {
+    const { movable } = await payments(spaceId, input.loserId, 2);
+    const inboxItemId = crypto.randomUUID();
+    const extracted = { merchantEvidence: { merchantId: input.loserId, source: "normalized" } };
+    await admin.insert(inboxItems).values({
+      id: inboxItemId,
+      spaceId,
+      source: "upload",
+      type: "receipt",
+      filePaths: [spaceId + "/inbox/" + crypto.randomUUID() + ".pdf"],
+      date: "2026-10-30",
+      currency: "EUR",
+      amountMinor: 1000,
+      merchantGuess: "Synthetic Orchard",
+      status: "pending",
+      extracted,
+    });
+    await retireAndQueue(input);
+    await jobs.dispatchNow("merchants.apply_merge", input);
+    await jobs.dispatchNow("inbox.match", { spaceId, inboxItemId });
+    const matches = await admin
+      .select()
+      .from(matchSuggestions)
+      .where(eq(matchSuggestions.inboxItemId, inboxItemId));
+    expect(matches.find((row) => row.transactionId === movable[0])?.evidence).toMatchObject({
+      knownMerchant: true,
+      activeAlias: true,
+    });
+    const [receipt] = await admin.select().from(inboxItems).where(eq(inboxItems.id, inboxItemId));
+    expect(receipt?.extracted).toEqual(extracted);
+  });
+}, 15000);

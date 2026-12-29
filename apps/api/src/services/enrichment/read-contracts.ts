@@ -446,6 +446,20 @@ export async function preferenceSpaces(db: Db, merchantId: string) {
   return [...aliases, ...overrides].flatMap(({ spaceId }) => (spaceId ? [spaceId] : []));
 }
 
+export const MERGE_PROCEDURE = "merchants.mergeSource";
+export const mergeSource = z.object({ canonicalName: z.string() }).nullable();
+
+export function duplicateAliasIds(loserId: string, winnerId: string, scope: "space" | "global") {
+  return sql`select id from (
+    select id, row_number() over (
+      partition by space_id, kind, pattern, provider, country
+      order by (merchant_id = ${winnerId}) desc, weight desc, id
+    ) as position
+    from public.merchant_aliases
+    where scope = ${scope} and merchant_id in (${loserId}, ${winnerId})
+  ) ranked where position > 1`;
+}
+
 export const DECISION_PROCEDURE = "merchants.resolutionSource";
 export const resolutionSource = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("skip") }),

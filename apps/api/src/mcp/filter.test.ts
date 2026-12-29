@@ -363,6 +363,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "merchants_approve",
       "merchants_assign",
       "merchants_get",
+      "merchants_merge",
       "merchants_override",
       "merchants_reject",
       "merchants_retire",

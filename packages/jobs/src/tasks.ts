@@ -133,6 +133,13 @@ const LANE_C_TASK_DESCRIPTORS = {
     transactionMode: "explicit",
     usesDb: true,
   },
+  "merchants.apply_merge": {
+    id: "merchants.apply_merge",
+    payload: TASK_PAYLOADS["merchants.apply_merge"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
   "merchants.re_resolve": {
     id: "merchants.re_resolve",
     payload: TASK_PAYLOADS["merchants.re_resolve"],
@@ -191,6 +198,7 @@ const LANE_C_ROUTED_TASKS: readonly TaskId[] = [
   "ledger.recompute_base_account",
   "ledger.export",
   "ledger.enrich",
+  "merchants.apply_merge",
   "merchants.re_resolve",
   "inbox.ingest",
   "inbox.match",

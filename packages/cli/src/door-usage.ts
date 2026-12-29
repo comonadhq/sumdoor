@@ -373,6 +373,16 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     },
   ],
   [
+    "merchants.merge",
+    {
+      description: "Merge two approved Merchants",
+      flags: flagsOf({
+        loserId: textFlag("Merchant ID to retire"),
+        winnerId: textFlag("Merchant ID to keep"),
+      }),
+    },
+  ],
+  [
     "merchants.takedown",
     {
       description: "Hide Merchant logos or lift a takedown",

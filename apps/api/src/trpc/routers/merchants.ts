@@ -16,6 +16,7 @@ import {
   candidateResult,
   MERCHANT,
   merchantCandidates,
+  mergeSource,
   resolutionSource,
   resolutionSourceFor,
   searchMerchants,
@@ -28,6 +29,10 @@ import {
   approve,
   CHANGE,
   DECISION,
+  MERGE,
+  merge,
+  MERGED,
+  mergeSourceFor,
   REJECT,
   reject,
   RETIRE,
@@ -272,6 +277,23 @@ export const merchantsRouter = router({
     .input(RETIRE)
     .output(CHANGE)
     .mutation(({ ctx, input }) => retire(ctx, input, governance)),
+  merge: superAdminProcedure("governance")
+    .meta({
+      rest: { method: "POST", path: "/merchants/merge", summary: "Merge two approved Merchants" },
+      mcp: {
+        tool: "merchants_merge",
+        title: "Merge two approved Merchants",
+        description: `Permanently retire loserId into winnerId and move unlocked matches. Existing winner preferences take priority. ${decision}`,
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        confirm: true,
+      },
+      scope: "merchants.admin",
+    })
+    .input(MERGE)
+    .output(MERGED)
+    .mutation(({ ctx, input }) => merge(ctx, input, governance)),
   takedown: superAdminProcedure("governance")
     .meta({
       rest: {
@@ -293,6 +315,10 @@ export const merchantsRouter = router({
     .input(TAKEDOWN)
     .output(CHANGE)
     .mutation(({ ctx, input }) => takedown(ctx, input, governance)),
+  mergeSource: internalProcedure
+    .input(TASK_PAYLOADS["merchants.apply_merge"])
+    .output(mergeSource)
+    .mutation(({ ctx, input }) => mergeSourceFor(ctx.db, input)),
   resolutionSource: internalProcedure
     .input(TASK_PAYLOADS["merchants.re_resolve"])
     .output(resolutionSource)

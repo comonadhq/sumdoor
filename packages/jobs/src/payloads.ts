@@ -230,6 +230,7 @@ const LANE_C_TASK_PAYLOADS = {
         ? spaceId !== undefined && inboxItemId !== undefined
         : spaceId === undefined && inboxItemId === undefined,
     ),
+  "merchants.apply_merge": z.strictObject({ loserId: jobUuid(), winnerId: jobUuid() }),
   "merchants.re_resolve": z
     .strictObject({ merchantId: jobUuid().optional(), submissionId: jobUuid().optional() })
     .refine(

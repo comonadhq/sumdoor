@@ -546,6 +546,14 @@ export const CLI_COMMANDS = [
     confirm: true,
   },
   {
+    operationId: "merchants.merge",
+    command: "merchants merge",
+    method: "POST",
+    path: "/merchants/merge",
+    scope: "merchants.admin",
+    confirm: true,
+  },
+  {
     operationId: "merchants.takedown",
     command: "merchants takedown",
     method: "POST",

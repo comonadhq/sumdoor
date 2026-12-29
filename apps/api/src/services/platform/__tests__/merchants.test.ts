@@ -34,7 +34,7 @@ import { writeMerchantPatches } from "../../ledger/merchant-patches";
 import { RESOLUTION_BATCH_SIZE } from "../../ledger/read-contracts";
 import { auditedWrite, openAuditCount } from "../audit";
 import { privateCount, REVIEWED } from "../merchant-review";
-import { APPROVE, takedown, UPDATE } from "../merchants";
+import { APPROVE, merge, takedown, UPDATE } from "../merchants";
 
 const db = openDatabase();
 const admin = openDatabase(loginAs("postgres", "postgres"));
@@ -152,6 +152,7 @@ const inputs = {
   update: { merchantId: fixtureId, canonicalName: "Rowan Mill" },
   retire: { merchantId: fixtureId, reason: "invalid" },
   takedown: { merchantId: fixtureId, lifted: false },
+  merge: { loserId: fixtureId, winnerId: crypto.randomUUID() },
 };
 test("[control:B18-GUARDS] every governance Door refuses AAL1, an owner, a support admin, a key and OAuth", async () => {
   await withLocalTotpUser("governance", async ({ token }) =>
@@ -1206,3 +1207,272 @@ test("a missing or decided submission fails before confirmation", async () => {
     ]);
   });
 });
+
+test("[control:B18-MERGE] four Doors confirm a counts-only merge and read back the retired loser", async () => {
+  await withLocalTotpUser("governance", async ({ id, enrolTotp }) => {
+    const bearer = await enrolTotp();
+    for (const door of DOORS) {
+      const loserId = await approvedMerchant("Old Pier");
+      const winnerId = await approvedMerchant("New Pier");
+      const input = { loserId, winnerId };
+      const command = { procedure: "merchants.merge", bearer, input };
+      const spaceId = owner.spaceId;
+      await admin
+        .insert(spaceMerchantOverrides)
+        .values({ spaceId, merchantId: loserId, displayName: "Hidden pier" });
+      const transactionId = await payment(owner, "Pier");
+      await admin
+        .update(transactions)
+        .set({ merchantId: loserId, merchantSource: "exact", merchantConfidence: 95 })
+        .where(eq(transactions.id, transactionId));
+      const challenge = await doors.call(door, command);
+      expect(refusalOf(challenge)).toMatchObject({ code: "CONFIRM_REQUIRED" });
+      if (challenge.ok) throw new Error("Missing challenge");
+      for (const secret of [spaceId, "Hidden pier", transactionId, id])
+        expect(challenge.text).not.toContain(secret);
+      expect(challenge.refusal.reason).toContain("fewer than 3");
+      expect((await directoryRow(loserId))?.status).toBe("approved");
+      const hidden = "fewer than 3";
+      expect(dataOf(await doors.confirmed(door, command))).toEqual({
+        spaceCount: hidden,
+        transactionCount: hidden,
+        aliasCount: hidden,
+        overrideCount: hidden,
+        submissionCount: hidden,
+      });
+      const queue = REVIEWED.parse(
+        dataOf(
+          await doors.call(door, {
+            procedure: "merchants.reviewQueue",
+            bearer,
+            input: { view: "directory" },
+          }),
+        ),
+      );
+      expect(queue.directory.find((m) => m.id === loserId)?.status).toBe("retired");
+      expect(queue.directory.find((m) => m.id === winnerId)?.status).toBe("approved");
+      expect(await read(transactionId)).toMatchObject({
+        merchantId: winnerId,
+        merchantSource: "exact",
+        merchantConfidence: 95,
+        displayName: "Hidden pier",
+      });
+      const audit = await admin
+        .select()
+        .from(platformAuditInPrivate)
+        .where(
+          and(
+            eq(platformAuditInPrivate.targetId, loserId),
+            eq(platformAuditInPrivate.door, command.procedure),
+          ),
+        );
+      expect(audit).toMatchObject([
+        { adminId: id, spaceId: null, after: { status: "retired", mergedInto: winnerId } },
+      ]);
+      expect(JSON.stringify(audit)).not.toContain("Hidden pier");
+      expect(refusalOf(await doors.call(door, command)).code).toBe("CONFLICT");
+    }
+  });
+}, 30000);
+
+test("[control:B18-TARGET] self, invalid targets, reverse merges and moving an existing winner cannot change a merge", async () => {
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    const bearer = await enrolTotp();
+    const first = await approvedMerchant("Grove");
+    const second = await approvedMerchant("Orchard");
+    const third = await approvedMerchant("Garden");
+    const call = (loserId: string, winnerId: string) => ({
+      procedure: "merchants.merge",
+      bearer,
+      input: { loserId, winnerId },
+    });
+    expect(refusalOf(await doors.call("rest", call(first, first.toUpperCase()))).code).toBe(
+      "BAD_REQUEST",
+    );
+    for (const status of ["pending", "rejected", "retired"] as const) {
+      const id = crypto.randomUUID();
+      created.push(id);
+      await admin.insert(merchants).values({ id, slug: id, canonicalName: "Inactive", status });
+      for (const command of [call(id, first), call(first, id)])
+        expect(refusalOf(await doors.call("rest", command)).code).toBe("CONFLICT");
+    }
+    dataOf(await doors.confirmed("rest", call(first, second)));
+    for (const command of [
+      call(second, first),
+      call(first, third),
+      call(third, first),
+      call(second, third),
+    ])
+      expect(refusalOf(await doors.call("rest", command)).code).toBe("CONFLICT");
+    expect(
+      refusalOf(
+        await doors.call("rest", {
+          procedure: "merchants.update",
+          bearer,
+          input: { merchantId: first, canonicalName: "Return" },
+        }),
+      ).code,
+    ).toBe("NOT_FOUND");
+    expect(await directoryRow(first)).toMatchObject({ status: "retired", mergedInto: second });
+    expect(await directoryRow(second)).toMatchObject({ status: "approved", mergedInto: null });
+  });
+}, 20000);
+
+test("[control:B18-LOGOS] merge keeps winner aliases and logos, copies the private WebP and rolls back cleanly", async () => {
+  const loserId = await approvedMerchant("Blue Library");
+  const winnerId = await approvedMerchant("Green Library");
+  const vault = merchantStorage().from("vault");
+  const paths = new Set<string>();
+  const original = async (spaceId: string, merchantId: string, displayName: string) => {
+    const logoPath = `${spaceId}/merchant-logos/${merchantId}/${crypto.randomUUID()}.webp`;
+    const file = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64");
+    expect((await vault.upload(logoPath, file, { contentType: "image/webp" })).error).toBeNull();
+    paths.add(logoPath);
+    await admin
+      .insert(spaceMerchantOverrides)
+      .values({ spaceId, merchantId, displayName, logoPath });
+    return logoPath;
+  };
+  const bytes = async (path: string) => {
+    const file = await vault.download(path);
+    return file.data ? Buffer.from(await file.data.arrayBuffer()) : null;
+  };
+  try {
+    const keep = await original(owner.spaceId, winnerId, "Keep");
+    const discard = await original(owner.spaceId, loserId, "Discard");
+    const move = await original(other.spaceId, loserId, "Move");
+    const content = await bytes(move);
+    expect(content?.toString("ascii", 8, 12)).toBe("WEBP");
+    for (const spaceId of [null, owner.spaceId]) {
+      const alias = {
+        spaceId,
+        scope: spaceId ? ("space" as const) : ("global" as const),
+        provider: spaceId ? ("manual" as const) : null,
+        kind: "exact" as const,
+        pattern: "Library",
+      };
+      await admin.insert(merchantAliases).values([
+        { ...alias, merchantId: winnerId, weight: 1 },
+        { ...alias, merchantId: loserId, weight: 10 },
+        { ...alias, merchantId: loserId, weight: 3, country: "IE" },
+        { ...alias, merchantId: loserId, weight: 2, country: "IE" },
+      ]);
+    }
+    await admin.insert(merchantAliases).values({
+      spaceId: third.spaceId,
+      scope: "space",
+      provider: "manual",
+      kind: "exact",
+      pattern: "Library",
+      merchantId: loserId,
+      weight: 4,
+    });
+    const submissionId = crypto.randomUUID();
+    await admin.insert(merchantSubmissions).values({
+      id: submissionId,
+      spaceId: owner.spaceId,
+      kind: "correction",
+      merchantId: loserId,
+      descriptor: "library",
+      proposedName: "Blue Library",
+    });
+    await withLocalTotpUser("governance", async ({ id, enrolTotp }) => {
+      const spaceId = await spaceIdOf(db, id);
+      const input = { loserId, winnerId };
+      let temporary = "";
+      let verifiedCopy = false;
+      const caller = router({
+        rollback: superAdminProcedure("governance").mutation(async ({ ctx }) => {
+          await merge(
+            { ...ctx, confirmation: { ...ctx.confirmation, confirm: () => {} } },
+            input,
+            governance,
+          );
+          const [copy] = await ctx.db
+            .select()
+            .from(spaceMerchantOverrides)
+            .where(
+              and(
+                eq(spaceMerchantOverrides.spaceId, other.spaceId),
+                eq(spaceMerchantOverrides.merchantId, winnerId),
+              ),
+            );
+          if (!copy?.logoPath) throw new Error("No copy");
+          temporary = copy.logoPath;
+          paths.add(temporary);
+          expect(await bytes(temporary)).toEqual(content);
+          expect(await bytes(move)).toEqual(content);
+          expect(await bytes(discard)).toEqual(content);
+          verifiedCopy = true;
+          await ctx.db.execute(sql`select 1/0`);
+        }),
+      }).createCaller(contextFor(db, { kind: "user", userId: id, spaceId, aal: "aal2" }));
+      await expect(caller.rollback()).rejects.toThrow("Internal error");
+      expect(verifiedCopy).toBe(true);
+      expect(temporary).toContain(winnerId);
+      expect(await bytes(temporary)).toBeNull();
+      for (const path of [keep, discard, move]) expect(await bytes(path)).toEqual(content);
+      expect((await directoryRow(loserId))?.status).toBe("approved");
+      const merged = () =>
+        admin
+          .select()
+          .from(activities)
+          .where(and(eq(activities.type, "merchant_merged"), eq(activities.dedupKey, loserId)));
+      expect(await merged()).toHaveLength(0);
+      const result = dataOf(
+        await doors.confirmed("rest", {
+          bearer: await enrolTotp(),
+          procedure: "merchants.merge",
+          input,
+        }),
+      );
+      expect(result).toMatchObject({ aliasCount: 7, spaceCount: 3, overrideCount: "fewer than 3" });
+      const rows = await admin
+        .select()
+        .from(spaceMerchantOverrides)
+        .where(inArray(spaceMerchantOverrides.merchantId, [winnerId, loserId]));
+      expect(rows).toHaveLength(2);
+      expect(rows.find((r) => r.spaceId === owner.spaceId)).toMatchObject({
+        merchantId: winnerId,
+        displayName: "Keep",
+        logoPath: keep,
+      });
+      const moved = rows.find((r) => r.spaceId === other.spaceId);
+      expect(moved).toMatchObject({ merchantId: winnerId, displayName: "Move" });
+      if (!moved?.logoPath) throw new Error("Missing winner logo");
+      paths.add(moved.logoPath);
+      expect(moved.logoPath).toStartWith(`${other.spaceId}/merchant-logos/${winnerId}/`);
+      expect(await bytes(moved.logoPath)).toEqual(content);
+      expect(await bytes(keep)).toEqual(content);
+      for (const stale of [move, discard]) expect(await bytes(stale)).toBeNull();
+      const aliases = await admin
+        .select()
+        .from(merchantAliases)
+        .where(inArray(merchantAliases.merchantId, [winnerId, loserId]));
+      expect(aliases.map((a) => a.weight).sort()).toEqual([1, 1, 3, 3, 4]);
+      expect(aliases.every((a) => a.merchantId === winnerId)).toBe(true);
+      expect(
+        (
+          await admin
+            .select()
+            .from(merchantSubmissions)
+            .where(eq(merchantSubmissions.id, submissionId))
+        )[0]?.merchantId,
+      ).toBe(winnerId);
+      const audit = await merged();
+      expect(audit.map((a) => a.spaceId).sort()).toEqual(
+        [owner.spaceId, other.spaceId, third.spaceId].sort(),
+      );
+      for (const row of audit)
+        expect(row).toMatchObject({
+          band: "audit",
+          actorKind: "platform",
+          actorId: null,
+          undo: null,
+          payload: { loserId, winnerId, skippedTransactionIds: [] },
+        });
+    });
+  } finally {
+    if (paths.size) await vault.remove([...paths]);
+  }
+}, 30000);

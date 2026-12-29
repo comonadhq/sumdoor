@@ -106,3 +106,20 @@ export async function latestUnmatchedAttachment(
     .limit(1);
   return last?.attachmentId;
 }
+
+export async function mergedMerchantWinner(db: Db, spaceId: string, loserId: string) {
+  const [row] = await db
+    .select({ winnerId: sql<string>`${activities.payload}->>'winnerId'` })
+    .from(activities)
+    .where(
+      and(
+        eq(activities.spaceId, spaceId),
+        eq(activities.band, "audit"),
+        eq(activities.type, "merchant_merged"),
+        eq(activities.actorKind, "platform"),
+        eq(activities.dedupKey, loserId),
+      ),
+    )
+    .limit(1);
+  return row?.winnerId;
+}

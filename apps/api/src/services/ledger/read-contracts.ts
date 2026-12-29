@@ -13,7 +13,11 @@ import {
   reportFacts,
   reportMinorUnits,
 } from "@sumdoor/db/queries/report-rows";
-import { ENRICHMENT_FIELDS, visibleTransactionsWhere } from "@sumdoor/db/queries/transactions";
+import {
+  ENRICHMENT_FIELDS,
+  MERCHANT_COLUMNS,
+  visibleTransactionsWhere,
+} from "@sumdoor/db/queries/transactions";
 import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
 import { accounts, importBatches, transactions, transactionSplits } from "@sumdoor/db/schema";
 import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
@@ -212,6 +216,24 @@ export function correctionSource(db: Db, spaceId: string, id: string) {
     .where(
       and(eq(transactions.spaceId, spaceId), eq(transactions.id, id), visibleTransactionsWhere()),
     );
+}
+
+export async function mergeTransactions(db: Db, loserId: string) {
+  const locked = sql`${transactions.lockedFields} && array[${sql.join(
+    MERCHANT_COLUMNS.map((name) => sql`${name}`),
+    sql`,`,
+  )}]::text[]`;
+  return db
+    .select({
+      spaceId: transactions.spaceId,
+      count: sql<number>`count(*)::int`,
+      lockedIds: sql<
+        string[]
+      >`coalesce(array_agg(${transactions.id} order by ${transactions.id}) filter (where ${locked}), '{}')`,
+    })
+    .from(transactions)
+    .where(and(eq(transactions.merchantId, loserId), visibleTransactionsWhere()))
+    .groupBy(transactions.spaceId);
 }
 
 export async function merchantSpaces(db: Db, merchantId?: string) {

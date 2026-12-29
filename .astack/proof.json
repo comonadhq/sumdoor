@@ -1,187 +1,255 @@
 {
   "version": 1,
-  "change": "B15/S3 Both Sankey renderers honour one accessible contract",
-  "base": "a2b3310907659278b9edc1fbf39af0e97db23148",
+  "change": "B18/S9 Merchant merge preserves every dependent reference",
+  "base": "0691bcba204e76cc40bf3848f279cfb45abe8d35",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "apps/dashboard/e2e/design-gallery.spec.ts",
-      "obligation": "FLOW-FOCUS",
-      "modelRefs": ["Roving"]
+      "path": "apps/api/src/__tests__/ladder.test.ts",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "apps/dashboard/e2e/sankey-gallery.spec.ts",
-      "obligation": "FLOW-FOCUS",
-      "modelRefs": ["Roving"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/design-system__dark__1440.png",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/design-system__dark__390.png",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "apps/api/src/services/enrichment/__tests__/merge-repoint.test.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/design-system__light__1440.png",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "apps/api/src/services/enrichment/jobs/apply-merge.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/design-system__light__390.png",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "apps/api/src/services/enrichment/merchant-governance.ts",
+      "obligation": "MERGE-STATE",
+      "modelRefs": ["Storage", "Retirement"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "apps/api/src/services/enrichment/read-contracts.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
     },
     {
-      "path": "apps/dashboard/src/components/design-system/sankey-gallery.tsx",
-      "obligation": "FLOW-FOCUS",
-      "modelRefs": ["Roving"]
+      "path": "apps/api/src/services/inbox/match.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/enrichment.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/read-contracts.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/platform/__tests__/merchants.test.ts",
+      "obligation": "MERGE-STATE",
+      "modelRefs": ["Storage", "Retirement"]
+    },
+    {
+      "path": "apps/api/src/services/platform/events.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/platform/merchants.ts",
+      "obligation": "MERGE-STATE",
+      "modelRefs": ["Storage", "Retirement"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/merchants.ts",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/enrichment/apply-merge.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "obligation": "MERGE-STATE",
+      "modelRefs": ["Storage", "Retirement"]
     },
     {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "MERGE-STATE",
+      "modelRefs": ["Storage", "Retirement"]
     },
     {
-      "path": "docs/product/pending/alex-b15-s3-sankey-renderers.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
     },
     {
-      "path": "formal/b15-s3-sankey/Chart.cfg",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "formal/b18-s9-merchant-merge/Merge.cfg",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "formal/b15-s3-sankey/Chart.tla",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "formal/b18-s9-merchant-merge/Merge.tla",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "formal/b15-s3-sankey/contract.md",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "formal/b18-s9-merchant-merge/contract.md",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "formal/b15-s3-sankey/spec-drift.json",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "formal/b18-s9-merchant-merge/spec-drift.json",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/reports.json",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "packages/ui/package.json",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "packages/ui/src/charts/chart-shell.tsx",
-      "obligation": "FLOW-PRIVACY",
-      "modelRefs": ["Privacy", "Parity"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
-      "path": "packages/ui/src/charts/charts.test.tsx",
-      "obligation": "FLOW-PRIVACY",
-      "modelRefs": ["Privacy", "Parity"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
     },
     {
-      "path": "packages/ui/src/charts/data-table-twin.tsx",
-      "obligation": "FLOW-PRIVACY",
-      "modelRefs": ["Privacy", "Parity"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
     },
     {
-      "path": "packages/ui/src/sankey.test.tsx",
-      "obligation": "FLOW-PRIVACY",
-      "modelRefs": ["Privacy", "Parity"]
+      "path": "packages/i18n/messages/en-GB/ui/c.json",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
     },
     {
-      "path": "packages/ui/src/sankey/index.tsx",
-      "obligation": "FLOW-FOCUS",
-      "modelRefs": ["Roving"]
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
     },
     {
-      "path": "packages/ui/src/sankey/layouts.tsx",
-      "obligation": "FLOW-MOTION",
-      "modelRefs": ["Motion"]
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
     },
     {
-      "path": "packages/ui/src/sankey/view.ts",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
     },
     {
-      "path": "packages/ui/src/styles/classes.test.ts",
-      "obligation": "FLOW-DATA",
-      "modelRefs": ["TypeOK", "Parity"]
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     }
   ],
   "domain": {
-    "context": "Insights and reports",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ui/src/sankey/view.ts",
-      "symbol": "flowSeries"
+      "path": "apps/api/src/services/platform/merchants.ts",
+      "symbol": "merge"
     },
-    "terms": ["Sankey", "Allocation band", "Minor units"],
+    "terms": ["Merchant", "Space", "Transaction", "Platform Admin"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "Authority",
+        "modelRef": "Authority"
+      },
+      {
+        "name": "Retirement",
+        "modelRef": "Retirement"
       },
       {
         "name": "Privacy",
         "modelRef": "Privacy"
       },
       {
-        "name": "Parity",
-        "modelRef": "Parity"
+        "name": "Storage",
+        "modelRef": "Storage"
       },
       {
-        "name": "Roving",
-        "modelRef": "Roving"
+        "name": "Isolation",
+        "modelRef": "Isolation"
       },
       {
-        "name": "Motion",
-        "modelRef": "Motion"
+        "name": "Locks",
+        "modelRef": "Locks"
+      },
+      {
+        "name": "Replay",
+        "modelRef": "Replay"
       }
     ],
     "adrs": [
@@ -191,8 +259,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b15-s3-sankey/spec-drift.json",
-      "criteria": ["FLOW-DATA", "FLOW-PRIVACY", "FLOW-FOCUS", "FLOW-MOTION"]
+      "matrix": "formal/b18-s9-merchant-merge/spec-drift.json",
+      "criteria": ["MERGE-AUTH", "MERGE-PRIVATE", "MERGE-STATE", "MERGE-REPLAY"]
     }
   },
   "category": {
@@ -201,145 +269,150 @@
     },
     "objects": [
       {
-        "name": "SankeyInput",
+        "name": "AffectedCount",
         "link": {
-          "path": "packages/ui/src/sankey/view.ts",
-          "symbol": "flowSeries"
+          "path": "apps/api/src/services/platform/merchant-review.ts",
+          "symbol": "privateCount"
         }
       },
       {
-        "name": "ChartRows",
+        "name": "VisibleCount",
         "link": {
-          "path": "packages/ui/src/sankey/view.ts",
-          "symbol": "flowSeries"
+          "path": "apps/api/src/services/platform/merchant-review.ts",
+          "symbol": "privateCount"
         }
       }
     ],
     "arrows": [
       {
-        "name": "flowSeries",
+        "name": "privateCount",
+        "from": "AffectedCount",
+        "to": "VisibleCount",
         "link": {
-          "path": "packages/ui/src/sankey/view.ts",
-          "symbol": "flowSeries"
+          "path": "apps/api/src/services/platform/merchant-review.ts",
+          "symbol": "privateCount"
         },
-        "effects": [],
-        "from": "SankeyInput",
-        "to": "ChartRows"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same graph, words, point descriptions and mask produce identical ordered rows.",
+    "equality": "The same count of Spaces or rows gives the same number or the same privacy message.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The count function defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ui/src/sankey.test.tsx"
+    "typedWitness": "apps/api/src/services/platform/__tests__/merchants.test.ts"
   },
   "abstraction": {
-    "hides": "One projection sets the labels, amounts and drill targets for both layouts and the table.",
+    "hides": "The audited decision owns retirement and preferences. The Ledger writer protects assignments and records changes in each batch.",
     "callersKnow": [
-      "Pass the netted graph and translated words.",
-      "Supply drill targets and respond to the selected point."
+      "Supply two approved Merchant IDs and confirm the decision.",
+      "A retry uses the original pair."
     ],
-    "deletionTest": "Each layout would have to mask the same fields, keep one Tab stop and select the same target.",
+    "deletionTest": "Each caller would need to check the pair, protect locks and suppress duplicate events.",
     "alternatives": [
       {
-        "name": "Independent tables",
-        "rejectedBecause": "The table and the graph could disclose different amounts."
+        "name": "One update for all Transactions",
+        "rejectedBecause": "A single write bypasses the Ledger checks and cannot resume between Spaces."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ui/src/sankey/index.tsx",
-          "symbol": "Chart"
+          "path": "apps/api/src/services/platform/merchants.ts",
+          "symbol": "merge"
         },
-        "modelAction": "Hydrate"
+        "modelAction": "Review"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/sankey/index.tsx",
-          "symbol": "useMask"
+          "path": "apps/api/src/services/enrichment/merchant-governance.ts",
+          "symbol": "mergePreferences"
         },
-        "modelAction": "Toggle"
+        "modelAction": "Prepare"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/sankey/view.ts",
-          "symbol": "nextStop"
+          "path": "apps/api/src/services/platform/audit.ts",
+          "symbol": "auditedWrite"
         },
-        "modelAction": "Navigate"
+        "modelAction": "Commit"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/sankey/layouts.tsx",
-          "symbol": "PrimaryLayout"
+          "path": "apps/api/src/services/enrichment/jobs/apply-merge.ts",
+          "symbol": "applyMerge"
         },
-        "modelAction": "Period"
+        "modelAction": "Batch"
       }
     ],
-    "omitted": ["Browser checks compare both layouts, labels, table rows and colours."]
+    "omitted": [
+      "Database tests check the UUID lock order, the actual page size and the Storage paths."
+    ]
   },
   "model": {
-    "module": "formal/b15-s3-sankey/Chart.tla",
-    "config": "formal/b15-s3-sankey/Chart.cfg",
+    "module": "formal/b18-s9-merchant-merge/Merge.tla",
+    "config": "formal/b18-s9-merchant-merge/Merge.cfg",
     "dependencies": [],
-    "bounds": ["Two renderers, two nodes, one link, two mask states and two motion preferences."],
+    "bounds": [
+      "Six principals, four target states, three Spaces and four rows in three pages. Every lock subset and both confirmation and preference choices are possible."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "Privacy", "Parity", "Roving", "Motion"],
+    "invariants": ["Authority", "Retirement", "Privacy", "Storage", "Isolation", "Locks", "Replay"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b15-s3-sankey/Chart.tla",
-    "action": "Toggle",
-    "original": "  /\\ twin' = hidden",
-    "replacement": "  /\\ twin' = TRUE",
-    "defect": "The table exposes an amount after the mask shortcut hides it.",
+    "file": "formal/b18-s9-merchant-merge/Merge.tla",
+    "action": "Batch",
+    "original": "         fresh == (page \\cap Source) \\ (moved \\cup locked)",
+    "replacement": "         fresh == (page \\cap Source) \\ moved",
+    "defect": "A retry overwrites an assignment that the owner locked.",
     "expect": {
       "kind": "invariant",
-      "name": "Privacy"
+      "name": "Locks"
     }
   },
   "limits": [
-    "The model represents visible amounts with a Boolean. The tests check exact values and translated names.",
-    "The model covers motion choices. Browser tests check path identity and the overlap of layers."
+    "The model uses two rows for a full page. The integration test interrupts a real job after 500 writes.",
+    "The model allows repeated restarts. It checks completion when all pages run and assumes no progress during an outage.",
+    "The Storage state covers one private logo. The tests exercise both collision and copy in a single transaction."
   ]
 }
