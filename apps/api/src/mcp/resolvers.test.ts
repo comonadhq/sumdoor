@@ -3,7 +3,7 @@ import { expect, expectTypeOf, test } from "bun:test";
 import type { Database } from "@sumdoor/db";
 
 import type { ApiKeyPrincipal } from "../api/resolve-principal";
-import { composeAccountArgumentMaps, withResolvedAccount } from "./resolvers";
+import { accountArgumentMap, composeAccountArgumentMaps, withResolvedAccount } from "./resolvers";
 
 const principal: ApiKeyPrincipal = {
   kind: "api_key",
@@ -78,6 +78,17 @@ for (const [tool, argument] of Object.values(laneMaps).flatMap((lane) => [...lan
       argumentByTool,
     );
     expect(byId).toEqual({ [argument]: savings.id });
+  });
+}
+
+for (const argument of ["id", "accountId"]) {
+  test(`one lane cannot repeat inbox_create_transaction with ${argument}`, () => {
+    expect(() =>
+      accountArgumentMap([
+        ["inbox_create_transaction", "accountId"],
+        ["inbox_create_transaction", argument],
+      ]),
+    ).toThrow("Duplicate MCP Account argument for inbox_create_transaction");
   });
 }
 

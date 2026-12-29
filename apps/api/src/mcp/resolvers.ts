@@ -52,11 +52,22 @@ export function resolveNameOrId(
   });
 }
 
+export function accountArgumentMap(
+  entries: readonly (readonly [string, string])[] = [],
+): ReadonlyMap<string, string> {
+  const result = new Map<string, string>();
+  for (const [tool, argument] of entries) {
+    if (result.has(tool)) throw new Error(`Duplicate MCP Account argument for ${tool}`);
+    result.set(tool, argument);
+  }
+  return result;
+}
+
 /* ═══ Spine (stack lane ops) — Access · Platform; B01–B06, B34 and spine PRs (ADR 0011 D5) ═══ */
-const SPINE_ACCOUNT_ARGUMENTS: ReadonlyMap<string, string> = new Map();
+const SPINE_ACCOUNT_ARGUMENTS = accountArgumentMap();
 
 /* ═══ Lane A — ledger & rhythm (ADR 0011 D5) ══════════════════════════════════════════════════ */
-const LANE_A_ACCOUNT_ARGUMENTS: ReadonlyMap<string, string> = new Map([
+const LANE_A_ACCOUNT_ARGUMENTS = accountArgumentMap([
   ["accounts_get", "id"],
   ["accounts_update", "id"],
   ["accounts_valuations", "id"],
@@ -65,10 +76,10 @@ const LANE_A_ACCOUNT_ARGUMENTS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /* ═══ Lane B — connections & budgets (ADR 0011 D5) ════════════════════════════════════════════ */
-const LANE_B_ACCOUNT_ARGUMENTS: ReadonlyMap<string, string> = new Map();
+const LANE_B_ACCOUNT_ARGUMENTS = accountArgumentMap();
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0011 D5) ═══════════════════════════════════ */
-const LANE_C_ACCOUNT_ARGUMENTS: ReadonlyMap<string, string> = new Map();
+const LANE_C_ACCOUNT_ARGUMENTS = accountArgumentMap();
 
 export function composeAccountArgumentMaps({
   spine = SPINE_ACCOUNT_ARGUMENTS,
@@ -76,14 +87,7 @@ export function composeAccountArgumentMaps({
   laneB = LANE_B_ACCOUNT_ARGUMENTS,
   laneC = LANE_C_ACCOUNT_ARGUMENTS,
 } = {}): ReadonlyMap<string, string> {
-  const result = new Map<string, string>();
-  for (const lane of [spine, laneA, laneB, laneC]) {
-    for (const [tool, argument] of lane) {
-      if (result.has(tool)) throw new Error(`Duplicate MCP Account argument for ${tool}`);
-      result.set(tool, argument);
-    }
-  }
-  return result;
+  return accountArgumentMap([...spine, ...laneA, ...laneB, ...laneC]);
 }
 
 const ACCOUNT_ARGUMENT_OF_TOOL = composeAccountArgumentMaps();
