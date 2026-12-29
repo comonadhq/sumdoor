@@ -136,6 +136,27 @@ export const CLI_COMMANDS = [
     scope: "reports.read",
   },
   {
+    operationId: "reports.fixedVsVariable",
+    command: "reports fixed-vs-variable",
+    method: "GET",
+    path: "/reports/fixed-vs-variable",
+    scope: "reports.read",
+  },
+  {
+    operationId: "reports.savingsRate",
+    command: "reports savings-rate",
+    method: "GET",
+    path: "/reports/savings-rate",
+    scope: "reports.read",
+  },
+  {
+    operationId: "reports.feesAndInterest",
+    command: "reports fees-and-interest",
+    method: "GET",
+    path: "/reports/fees-and-interest",
+    scope: "reports.read",
+  },
+  {
     operationId: "reports.netWorth",
     command: "reports net-worth",
     method: "GET",

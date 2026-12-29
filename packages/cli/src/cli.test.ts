@@ -317,6 +317,34 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       return { exitCode, sent, stdout: stdout.join(""), stderr: stderr.join("") };
     }
 
+    test.each(["fixed-vs-variable", "savings-rate", "fees-and-interest"])(
+      "reports %s sends the inclusive period and basis",
+      async (command) => {
+        const result = await run([
+          "reports",
+          command,
+          "--period",
+          "custom",
+          "--from",
+          "2026-03-05",
+          "--to",
+          "2026-03-19",
+          "--basis",
+          "cash",
+          "--json",
+        ]);
+        expect(result.exitCode).toBe(EXIT_CODES.OK);
+        expect(result.sent).toEqual([
+          {
+            url: `https://api.sumdoor.test/v1/reports/${command}?period=custom&from=2026-03-05&to=2026-03-19&basis=cash`,
+            method: "GET",
+            body: undefined,
+            token: null,
+          },
+        ]);
+      },
+    );
+
     test("Rules dry runs send a draft only for preview and keep it out of the URL", async () => {
       const stdin = JSON.stringify({ draft: { name: "Fare" } });
       const preview = await run(["rules", "preview", "--stdin", "--dry-run", "--json"], { stdin });

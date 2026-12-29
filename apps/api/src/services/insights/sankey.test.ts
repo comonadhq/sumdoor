@@ -15,6 +15,7 @@ import {
   pair,
   row,
 } from "./__tests__/report-fixture";
+import { reportFigures, SAVINGS_RATE } from "./reports";
 import { buildSankey, SANKEY } from "./sankey";
 
 const columns = { source: 0, band: 1, category: 2, merchant: 3 };
@@ -173,6 +174,39 @@ describe("I3b_sankey_balances", () => {
       expect(report.summary).toEqual(summary);
       expect(report.impliedFxCostMinor).toBe(impliedFxCostMinor);
       expect(report.coverage.status).toBe("complete");
+      if (!summary) throw new Error("Missing P10 figures");
+      const read = {
+        state: "ready" as const,
+        data: { ...report, categories: [], merchants: [], sourceRevision: "a".repeat(64) },
+      };
+      const context = { period, basis, baseCurrency, coverage: report.coverage };
+      const { bands, incomeMinor, spendMinor } = summary;
+      expect(reportFigures(read, "fixedVsVariable")).toMatchObject({
+        data: {
+          ...context,
+          summary: {
+            fixedMinor: bands.essential_regular,
+            variableMinor: bands.discretionary_irregular,
+            feesAndInterestMinor: bands.fees_interest,
+          },
+        },
+      });
+      expect(reportFigures(read, "savingsRate")).toMatchObject({
+        data: {
+          ...context,
+          summary: {
+            numeratorMinor: incomeMinor - spendMinor,
+            denominatorMinor: incomeMinor,
+            rateState: "ready",
+          },
+        },
+      });
+      expect(reportFigures(read, "feesAndInterest")).toMatchObject({
+        data: {
+          ...context,
+          summary: { feesAndInterestMinor: bands.fees_interest, impliedFxCostMinor },
+        },
+      });
     }
     const whole = project(
       facts(months.rows, { ...months, period: { from: january.from, to: "2026-04-30" } }),
@@ -180,6 +214,30 @@ describe("I3b_sankey_balances", () => {
     expect(whole.summary).toMatchObject({
       fromSavingsCreditMinor: 0,
       keptInAccountsMinor: 1437786,
+    });
+  });
+
+  test.each([0, -60, 180])("[control:S6-RATE] excess refunds stay out of income %i", (income) => {
+    const report = project(
+      facts([
+        ...(income ? [row("salary", income, { flowType: "income" })] : []),
+        row("return", 210, { kind: "refund", flowType: "refund" }),
+        row("fee", -45, { flowType: "fees_interest", categoryId: "fees" }),
+      ]),
+    );
+    expect(report.summary?.refundsMinor).toBe(210);
+    const data = { ...report, categories: [], merchants: [], sourceRevision: "a".repeat(64) };
+    expect(
+      SAVINGS_RATE.parse(reportFigures({ state: "ready", data }, "savingsRate")),
+    ).toMatchObject({
+      state: "ready",
+      data: {
+        summary: {
+          numeratorMinor: income - 45,
+          denominatorMinor: income,
+          rateState: income > 0 ? "ready" : "not_available",
+        },
+      },
     });
   });
 
