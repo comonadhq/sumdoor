@@ -98,6 +98,11 @@ function magnitude(value: number | null) {
   return BigInt(Math.abs(value));
 }
 
+function validateExponent(exponent: number) {
+  if (!Number.isSafeInteger(exponent) || exponent < 0 || exponent > MAX_EXPONENT)
+    throw new RangeError("Invalid currency exponent");
+}
+
 function amountSignal(total: bigint, paid: bigint, large: boolean, same: boolean) {
   if (total === paid) return SCALE;
   const [low, high] = total < paid ? [total, paid] : [paid, total];
@@ -133,6 +138,8 @@ function compareAmounts(document: MoneyAndDate, transaction: MoneyAndDate, same:
   const b = transaction.base;
   const baseTotal = a && magnitude(a.amountMinor);
   const basePaid = b && magnitude(b.amountMinor);
+  if (a !== null) validateExponent(a.exponent);
+  if (b !== null) validateExponent(b.exponent);
   const common =
     a !== null &&
     b !== null &&
@@ -155,8 +162,6 @@ function compareAmounts(document: MoneyAndDate, transaction: MoneyAndDate, same:
     return { currencyScore, amountScore, amountBasis: "native" } as const;
   }
   if (!common) return { currencyScore, amountScore: 0, amountBasis: "missing_rate" } as const;
-  if (!Number.isSafeInteger(a.exponent) || a.exponent < 0 || a.exponent > MAX_EXPONENT)
-    throw new RangeError("Invalid currency exponent");
   const large = baseTotal >= LARGE_BASE_MAJOR * 10n ** BigInt(a.exponent);
   const amountScore = amountSignal(baseTotal, basePaid, large, false);
   return { currencyScore, amountScore, amountBasis: large ? "large_base" : "base" } as const;

@@ -162,6 +162,42 @@ test("evidence rejects invalid minor units in an unused snapshot", () => {
   );
 });
 
+const invalidExponents = [-1, 19, 1.5, NaN, Infinity, -Infinity];
+
+test.each(invalidExponents)(
+  "reject exponent %p on both snapshots even without a currency",
+  (exponent) => {
+    const pair = foreign(10000, 10000, exponent);
+    expect(() => scoreMatch(pair)).toThrow(new RangeError("Invalid currency exponent"));
+    expect(() => scoreMatch({ ...pair, document: { ...pair.document, currency: null } })).toThrow(
+      new RangeError("Invalid currency exponent"),
+    );
+  },
+);
+
+for (const side of ["document", "transaction"] as const) {
+  const other = side === "document" ? "transaction" : "document";
+  const pair = foreign(10000, 10000);
+  const base = { currency: "GBP", amountMinor: 10000 };
+  for (const [scenario, facts, snapshot] of [
+    ["native amounts", receipt, base],
+    ["valid opposite snapshot", pair, base],
+    ["absent opposite snapshot", { ...pair, [other]: { ...pair[other], base: null } }, base],
+    ["different base currencies", pair, { ...base, currency: "JPY" }],
+    ["blank base currency", pair, { ...base, currency: " " }],
+    ["missing currency", { ...pair, [side]: { ...pair[side], currency: null } }, base],
+    ["missing amount", { ...pair, [side]: { ...pair[side], amountMinor: null } }, base],
+    ["missing base amount", pair, { ...base, amountMinor: null }],
+  ] as const) {
+    test.each(invalidExponents)(`reject ${side} exponent %p (${scenario})`, (exponent) => {
+      const input = { ...facts[side], base: { ...snapshot, exponent } };
+      expect(() => scoreMatch({ ...facts, [side]: input })).toThrow(
+        new RangeError("Invalid currency exponent"),
+      );
+    });
+  }
+}
+
 test.each([
   [99999, 100999, 950],
   [99999, 100998, 980],
@@ -188,6 +224,7 @@ test.each([
 test("the large sum cutoff follows the currency exponent", () => {
   expect(scoreMatch(foreign(1000, 1010, 0)).amountScore).toBe(950);
   expect(scoreMatch(foreign(1000, 1010, 3)).amountScore).toBe(980);
+  expect(scoreMatch(foreign(1000, 1010, 18)).amountScore).toBe(980);
 });
 
 test("[control:INBOX-MISSING] missing or incompatible snapshots withhold the proposal even above the floor", () => {
