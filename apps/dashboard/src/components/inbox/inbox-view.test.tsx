@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import type { AppRouter } from "@sumdoor/api/trpc";
 import { enGB, selectClientMessages } from "@sumdoor/i18n";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
+import { focusRingInset } from "@sumdoor/ui/lib/utils";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createTRPCClient } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
@@ -73,4 +74,9 @@ test.each(["pending", "suggested"] as const)("%s has a warning chip", (status) =
     <StatusChip word={enGB.inbox.status[status]} variant="warning" tone="quiet" />,
   );
   expect(renderRow(status)).toContain(chip);
+});
+
+test("the Inbox row draws the shared focus outline inside the button", () => {
+  const button = renderRow("pending").match(/<li><button[^>]*>/)?.[0];
+  expect(button).toContain(focusRingInset);
 });

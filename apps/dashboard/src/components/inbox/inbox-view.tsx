@@ -5,6 +5,7 @@ import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import { FileTextIcon, ReceiptIcon } from "@sumdoor/ui/components/icons";
 import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { StatusChip, type StatusChipProps } from "@sumdoor/ui/components/status-chip";
+import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
@@ -132,7 +133,10 @@ export function InboxView({ spaceId }: { readonly spaceId: string }) {
                       <li key={item.id}>
                         <Button
                           unstyled
-                          className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 py-4 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[auto_1fr_auto_8rem]"
+                          className={cn(
+                            "grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 py-4 text-left hover:bg-muted sm:grid-cols-[auto_1fr_auto_8rem]",
+                            focusRingInset,
+                          )}
                           onClick={() => open(item.id)}
                         >
                           <Icon size="nav" className="text-muted-foreground" />
