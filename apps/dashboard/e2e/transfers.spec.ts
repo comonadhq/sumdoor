@@ -41,8 +41,13 @@ async function capture(page: Page, state: string, other = false) {
           prefix + " " + theme + " " + width,
         )
         .toEqual([]);
+      const path = join(
+        import.meta.dirname,
+        "screens",
+        prefix + "__" + theme + "__" + width + ".png",
+      );
       const bytes = await page.screenshot({
-        path: join(import.meta.dirname, "screens", prefix + "__" + theme + "__" + width + ".png"),
+        ...(process.env.SUMDOOR_CAPTURE_SCREENS === "0" ? {} : { path }),
         animations: "disabled",
       });
       expect(bytes.length).toBeLessThanOrEqual(300000);

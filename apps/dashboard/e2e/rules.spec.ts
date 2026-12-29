@@ -30,8 +30,13 @@ async function capture(page: Page, prefix: string) {
           .poll(() => drawer.evaluate((node) => Math.round(node.getBoundingClientRect().right)))
           .toBe(width);
       }
+      const path = join(
+        import.meta.dirname,
+        "screens",
+        prefix + "__" + theme + "__" + width + ".png",
+      );
       const bytes = await page.screenshot({
-        path: join(import.meta.dirname, "screens", prefix + "__" + theme + "__" + width + ".png"),
+        ...(process.env.SUMDOOR_CAPTURE_SCREENS === "0" ? {} : { path }),
         animations: "disabled",
       });
       expect(bytes.length).toBeLessThanOrEqual(300000);
