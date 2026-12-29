@@ -134,6 +134,11 @@
       "modelRefs": ["Privacy", "Isolation"]
     },
     {
+      "path": "docs/product/pending/alex-b18-s9-merchant-merge.md",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
       "path": "formal/b18-s9-merchant-merge/Merge.cfg",
       "obligation": "MERGE-AUTH",
       "modelRefs": ["Authority", "Privacy"]
