@@ -29,6 +29,11 @@
       "modelRefs": ["TypeOK", "PairVisibility"]
     },
     {
+      "path": "apps/api/src/api/confirm.test.ts",
+      "obligation": "S7-DELETE",
+      "modelRefs": ["TypeOK", "ConfirmOnce", "SameDeletion"]
+    },
+    {
       "path": "apps/api/src/api/confirm.ts",
       "obligation": "S7-DELETE",
       "modelRefs": ["TypeOK", "ConfirmOnce", "SameDeletion"]
