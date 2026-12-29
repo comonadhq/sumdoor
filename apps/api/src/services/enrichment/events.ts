@@ -75,9 +75,17 @@ import {
   restoreAssignmentRows,
   restoredTransaction,
 } from "../ledger/events";
-import { IMPORT_RESTORED } from "../ledger/read-contracts";
+import {
+  IMPORT_RESTORED,
+  MERCHANT_COLUMNS,
+  RESOLUTION_BATCH_SIZE,
+  resolutionRows,
+} from "../ledger/read-contracts";
 import { registerActivityConsumer } from "../notifications/events";
+import { assignmentMergeWinners } from "../platform/read-contracts";
 import { ALIAS_CHANGE, checkAlias, restoreAlias } from "./aliases";
+import { enrichedEvent } from "./enrich";
+import { merchantDisplayNames } from "./read-contracts";
 const tMerchants = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
 const staleAlias = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
@@ -106,13 +114,42 @@ export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
       }),
       effect: ({ undo }) => tMerchants("merchants.undo", { count: undo.rows.length }),
       check: async (db, spaceId, { id, payload, undo }) => {
+        const winners = await assignmentMergeWinners(db, id);
         if (!(await checkAlias(db, spaceId, undo.alias, id, payload.alias?.revision)))
           return staleAlias;
-        return checkAssignmentRows(db, spaceId, undo.rows);
+        const names = await merchantDisplayNames(db, spaceId, [...winners.values()]);
+        const rows = undo.rows.map((row) => {
+          const { before } = row;
+          const merchantId = before.merchantId && winners.get(before.merchantId);
+          if (!merchantId || MERCHANT_COLUMNS.some((key) => before.lockedFields.includes(key)))
+            return row;
+          const displayName = before.lockedFields.includes("display_name")
+            ? before.displayName
+            : names.get(merchantId);
+          if (displayName === undefined) throw new Error("Missing merge winner");
+          return { ...row, before: { ...before, merchantId, displayName } };
+        });
+        const checked = await checkAssignmentRows(db, spaceId, rows);
+        if (!checked.ok) return checked;
+        return { ok: true, prepared: { rows, winners, locked: checked.prepared } };
       },
-      inverse: async (db, spaceId, { undo }, _hooks, locked) => {
-        if (undo.alias) await restoreAlias(db, spaceId, undo.alias);
-        return restoreAssignmentRows(db, spaceId, undo.rows, locked);
+      inverse: async (db, spaceId, { id, undo }, { requestId }, { rows, winners, locked }) => {
+        if (undo.alias) await restoreAlias(db, spaceId, undo.alias, winners);
+        const restored = await restoreAssignmentRows(db, spaceId, rows, locked);
+        if (!restored.ok || !winners.size) return restored;
+        const changed = rows
+          .filter(
+            ({ before, after }) =>
+              before.merchantId !== after.merchantId || before.displayName !== after.displayName,
+          )
+          .map((row) => row.id);
+        const events = [];
+        for (let i = 0; i < changed.length; i += RESOLUTION_BATCH_SIZE) {
+          const transactionIds = changed.slice(i, i + RESOLUTION_BATCH_SIZE);
+          const page = await resolutionRows(db, spaceId, { transactionIds });
+          events.push(enrichedEvent([id, requestId], page));
+        }
+        return { ok: true, events };
       },
     }),
     activities: [{ type: "merchant_assigned", band: "audit", priority: 4 }],

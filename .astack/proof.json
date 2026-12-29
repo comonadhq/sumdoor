@@ -39,6 +39,16 @@
       "modelRefs": ["Locks", "Replay"]
     },
     {
+      "path": "apps/api/src/services/enrichment/aliases.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/enrich.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
       "path": "apps/api/src/services/enrichment/events.ts",
       "obligation": "MERGE-PRIVATE",
       "modelRefs": ["Privacy", "Isolation"]
@@ -137,6 +147,11 @@
       "path": "apps/api/src/services/platform/merchants.ts",
       "obligation": "MERGE-STATE",
       "modelRefs": ["Storage", "Retirement"]
+    },
+    {
+      "path": "apps/api/src/services/platform/read-contracts.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
     },
     {
       "path": "apps/api/src/trpc/routers/merchants.ts",
@@ -252,6 +267,21 @@
       "path": "packages/permissions/src/portal-only.ts",
       "obligation": "MERGE-AUTH",
       "modelRefs": ["Authority", "Privacy"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261229213000_assignment_merge_winners.sql",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/39_assignment_merge_winners.sql",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/merchants.test.sql",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
     },
     {
       "path": "tooling/parity/report.md",

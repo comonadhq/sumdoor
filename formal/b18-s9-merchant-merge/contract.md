@@ -32,6 +32,9 @@ Remove the lock check from `Batch`. The negative control must violate `Locks`.
 Restore the check. Compare the state counts with the original run.
 The live tests interrupt the job after 500 writes and check the last row and replay.
 They also cover Rule order on locked rows, open corrections, receipt matches after Unmatch and restored Imports.
+After single and bulk deletions, the tests verify the restored Transaction, the Space audit and both monthly rollups.
+Assignment tests cover a merge while the Transaction and alias point to another Merchant.
+The database tests check that only the owner can read the merge pairs for that assignment.
 
 The model counts writes and events. The database test covers delivery after commit.
 It stops the rollup after the last write. A retry rebuilds both bases with the same delivery key.

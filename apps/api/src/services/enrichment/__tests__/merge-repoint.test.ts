@@ -6,9 +6,11 @@ import {
   activities,
   inboxItems,
   matchSuggestions,
+  merchantAliases,
   merchants,
   merchantSubmissions,
   rules,
+  spaceMerchantOverrides,
   transactions,
 } from "@sumdoor/db/schema";
 import { type ChildSpec, TASK_PAYLOADS } from "@sumdoor/jobs";
@@ -744,6 +746,100 @@ test("a note edit and its Undo leave Merchant resolution to the merge job", asyn
     expect(await merchantRows(spaceId)).toMatchObject([{ id, merchantId: input.winnerId }]);
   });
 }, 15000);
+
+test.each(["unlocked", "merchant_id", "display_name", "winner alias", "retirement"] as const)(
+  "assignment Undo restores the Transaction and alias without a Space merge Activity (%s)",
+  async (mode) => {
+    await doorFixture(async (input, spaceId, call, otherId) => {
+      const { loserId, winnerId } = input;
+      const accountId = await mintAccount(admin, spaceId, "EUR");
+      const pattern = "orchard lane";
+      const lockedFields = mode === "merchant_id" || mode === "display_name" ? [mode] : [];
+      const id = await insertInBase(
+        admin,
+        { accountId, spaceId, currency: "EUR" },
+        {
+          manual: true,
+          rawDescription: pattern,
+          merchantId: loserId,
+          merchantSource: "normalized",
+          merchantConfidence: 90,
+          displayName: "Old Orchard",
+          lockedFields,
+        },
+      );
+      const alias = {
+        id: crypto.randomUUID(),
+        merchantId: loserId,
+        spaceId,
+        kind: "normalized" as const,
+        pattern,
+        weight: 100,
+        provider: "manual" as const,
+        country: "DE",
+        scope: "space" as const,
+      };
+      const aliases = () =>
+        admin
+          .select({ id: merchantAliases.id, merchantId: merchantAliases.merchantId })
+          .from(merchantAliases)
+          .where(eq(merchantAliases.spaceId, spaceId));
+      await admin.insert(merchantAliases).values(alias);
+      dataOf(await call("merchants.assign", { transactionId: id, merchantId: otherId }));
+      expect(await merchantRows(spaceId)).toMatchObject([{ id, merchantId: otherId }]);
+      expect(await aliases()).toEqual([{ id: alias.id, merchantId: otherId }]);
+      const groups = async () => (await listRollups(admin, spaceId)).map((row) => row.merchantId);
+      if (mode === "unlocked") {
+        await admin.execute(
+          sql`update public.accounts set history_complete_from = '2026-01-01' where id = ${accountId}`,
+        );
+        await jobs.dispatchNow("analytics.rollup", { spaceId });
+        expect(await groups()).toEqual([otherId, otherId]);
+      }
+      const [assignment] = await admin
+        .select({ id: activities.id })
+        .from(activities)
+        .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "merchant_assigned")));
+      if (!assignment) throw new Error("Missing Merchant assignment");
+
+      if (mode === "retirement") {
+        await admin.update(merchants).set({ status: "retired" }).where(eq(merchants.id, loserId));
+      } else {
+        await retireAndQueue(input);
+        await jobs.dispatchNow("merchants.apply_merge", input);
+      }
+      expect(await mergedSpaces(loserId)).toEqual([]);
+      const aliasId = mode === "winner alias" ? crypto.randomUUID() : alias.id;
+      if (mode === "winner alias") {
+        await admin.insert(merchantAliases).values({ ...alias, id: aliasId, merchantId: winnerId });
+        await admin
+          .insert(spaceMerchantOverrides)
+          .values({ spaceId, merchantId: winnerId, displayName: "Local Orchard" });
+      }
+      expect(dataOf(await call("activities.undo", assignment))).toEqual({
+        ...assignment,
+        type: "merchant_assigned",
+      });
+      const target = mode === "retirement" ? loserId : winnerId;
+      const winnerName = mode === "winner alias" ? "Local Orchard" : "Synthetic Orchard";
+      const restored = await merchantRows(spaceId);
+      expect({ restored, aliases: await aliases() }).toEqual({
+        restored: [
+          {
+            id,
+            merchantId: mode === "merchant_id" ? loserId : target,
+            displayName: lockedFields.length || mode === "retirement" ? "Old Orchard" : winnerName,
+            lockedFields,
+            removedAt: null,
+          },
+        ],
+        aliases: [{ id: aliasId, merchantId: target }],
+      });
+      if (mode === "unlocked") expect(await groups()).toEqual([winnerId, winnerId]);
+    });
+  },
+  15000,
+);
 
 function transactionEdits(spaceId: string) {
   return admin

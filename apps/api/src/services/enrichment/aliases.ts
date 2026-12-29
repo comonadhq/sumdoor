@@ -76,11 +76,26 @@ export async function checkAlias(
   return !(await hasLaterAliasAssignment(db, spaceId, activityId, alias.id, revision));
 }
 
-export async function restoreAlias(db: Db, spaceId: string, alias: AliasChange) {
+export async function restoreAlias(
+  db: Db,
+  spaceId: string,
+  alias: AliasChange,
+  winners: ReadonlyMap<string, string>,
+) {
+  const winner = alias.before && winners.get(alias.before);
+  if (winner) {
+    const removed = await db.execute(sql`delete from public.merchant_aliases a
+      using public.merchant_aliases w
+      where a.space_id = ${spaceId} and a.id = ${alias.id}
+        and w.space_id = a.space_id and w.id <> a.id and w.merchant_id = ${winner}
+        and w.kind = a.kind and w.pattern = a.pattern and w.provider = a.provider
+        and w.country is not distinct from a.country`);
+    if (removed.count) return;
+  }
   if (alias.before)
     await db
       .update(merchantAliases)
-      .set({ merchantId: alias.before })
+      .set({ merchantId: winner ?? alias.before })
       .where(and(eq(merchantAliases.spaceId, spaceId), eq(merchantAliases.id, alias.id)));
   else
     await db

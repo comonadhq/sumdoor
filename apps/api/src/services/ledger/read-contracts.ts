@@ -272,6 +272,7 @@ export function resolutionRows(
   filter: {
     merchantId?: string;
     transactionId?: string;
+    transactionIds?: string[];
     displayName?: string;
     restored?: RestoredImport;
   },
@@ -286,6 +287,7 @@ export function resolutionRows(
         visibleTransactionsWhere(),
         filter.merchantId ? eq(transactions.merchantId, filter.merchantId) : undefined,
         filter.transactionId ? eq(transactions.id, filter.transactionId) : undefined,
+        filter.transactionIds ? inArray(transactions.id, filter.transactionIds) : undefined,
         filter.displayName ? eq(transactions.displayName, filter.displayName) : undefined,
         filter.restored
           ? and(
