@@ -6,8 +6,16 @@ import {
   getAttachmentById,
   listAttachmentsByTransaction,
 } from "@sumdoor/db/queries/attachments";
-import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "@sumdoor/db/test/roles";
+import { inboxItems, transactions } from "@sumdoor/db/schema";
+import {
+  inRole,
+  openRoleTestDb,
+  type RoleTestDb,
+  type SeededPersonas,
+} from "@sumdoor/db/test/roles";
+import { eq } from "drizzle-orm";
 
+import { databaseRefusalOf } from "../../../api/sqlstate";
 import { inboxAttachmentSource } from "../../inbox/read-contracts";
 import { prepareAttachmentRemoval } from "../transaction-attachments";
 import { linkInboxAttachment, unlinkInboxAttachment } from "../write-contracts";
@@ -125,5 +133,62 @@ test("unlink returns the canonical Inbox ID when the caller uses uppercase", asy
       inboxItemId: linked.inboxItemId.toUpperCase(),
     });
     expect(removed?.inboxItemId).toBe(linked.inboxItemId);
+  });
+});
+
+test("a duplicate Inbox link violates the unique index for the document", async () => {
+  const { spaceId } = personas.owner;
+  await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+    expect(await linkInboxAttachment(db, spaceId, pair)).not.toBeNull();
+    const refusal = await linkInboxAttachment(db, spaceId, pair).catch(databaseRefusalOf);
+    expect(refusal).toEqual({ sqlstate: "23505", constraint: "attachments_one_inbox_link" });
+  });
+});
+
+test("hidden Transactions cannot receive an Inbox link", async () => {
+  const { spaceId } = personas.owner;
+  const kept = "00000000-0000-4000-8003-000000000101";
+  for (const hidden of [
+    { removedAt: "2026-12-29T00:00:00Z" },
+    { mergedIntoId: kept },
+    { supersededById: kept },
+  ]) {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+      await db.update(transactions).set(hidden).where(eq(transactions.id, transactionId));
+      expect(await linkInboxAttachment(db, spaceId, pair)).toBeNull();
+    });
+  }
+});
+
+test("unclassified and other documents cannot supply an Attachment", async () => {
+  const { spaceId } = personas.owner;
+  await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+    for (const state of [
+      { type: null, status: "processing" },
+      { type: "other", status: "archived" },
+    ] as const) {
+      await db.update(inboxItems).set(state).where(eq(inboxItems.id, inboxItemId));
+      expect(await linkInboxAttachment(db, spaceId, pair)).toBeNull();
+    }
+  });
+});
+
+test("the owner cannot lock a linked Attachment for manual removal", async () => {
+  const { spaceId, userId } = personas.owner;
+  await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+    const linked = await linkInboxAttachment(db, spaceId, pair);
+    if (!linked) throw new Error("expected an Inbox link");
+    const { attachmentId } = linked;
+    await inRole(db, { role: "authenticated", userId }, async (owner) => {
+      expect((await getAttachmentById(owner, spaceId, attachmentId))?.inboxItemId).toBe(
+        inboxItemId,
+      );
+      expect(await getAttachmentById(owner, spaceId, attachmentId, { lock: true })).toBeNull();
+      expect(await prepareAttachmentRemoval(owner, spaceId, transactionId, attachmentId)).toEqual({
+        ok: false,
+        refusal: { code: "FORBIDDEN" },
+      });
+    });
+    expect((await getAttachmentById(db, spaceId, attachmentId))?.inboxItemId).toBe(inboxItemId);
   });
 });
