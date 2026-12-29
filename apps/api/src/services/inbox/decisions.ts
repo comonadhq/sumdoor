@@ -76,7 +76,11 @@ async function lockPair(
   if (!suggestion && action === "unmatch" && item.status === "matched")
     return { ...stale, directItemId: item.id };
   if (!suggestion || choices.length !== 1 || suggestion.status !== status) return stale;
-  const { transactionId } = suggestion;
+  const transactionId =
+    action === "unmatch"
+      ? (await inboxLink(db, spaceId, item.id))?.transactionId
+      : suggestion.transactionId;
+  if (!transactionId) return stale;
   await lockInboxTransactions(db, spaceId, [transactionId]);
   const link = await inboxLink(db, spaceId, item.id, status === "confirmed" ? "lock" : "any");
   if (status === "confirmed") {
@@ -96,7 +100,10 @@ async function lockPair(
       .for("update");
     if (other && other.id !== suggestion.id) return stale;
   }
-  return { ok: true, prepared: { item, suggestion, link } } as const;
+  return {
+    ok: true,
+    prepared: { item, suggestion: { ...suggestion, transactionId }, link },
+  } as const;
 }
 
 export async function expireCompetingSuggestions(
@@ -130,6 +137,7 @@ async function mark(db: Db, spaceId: string, change: Decision) {
   await db
     .update(s)
     .set({
+      transactionId,
       status: expectedStatus[op],
       decidedAt: sql`clock_timestamp()`,
       evidence: sql`${s.evidence} || jsonb_build_object('decisionId',${decisionId}::text)`,

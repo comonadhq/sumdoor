@@ -16,6 +16,7 @@ import {
   transferRows,
 } from "@sumdoor/db/queries/transfers";
 import {
+  attachments,
   rejectedTransfers as refusals,
   transactions as t,
   transfers as p,
@@ -552,6 +553,10 @@ export async function moveCanonical(
   await classifyTransactions(db, spaceId, [next.id], { locked });
   await refreshPurchaseCredits(db, spaceId, [from], locked);
   await moveRejections(db, spaceId, from, to);
+  await db
+    .update(attachments)
+    .set({ transactionId: to })
+    .where(and(eq(attachments.spaceId, spaceId), eq(attachments.transactionId, from)));
   await db
     .update(suggestions)
     .set({ status: "rejected" })
