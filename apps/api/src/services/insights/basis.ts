@@ -1,3 +1,4 @@
+import { defaultClassification } from "@sumdoor/ledger/accounts";
 import { type SankeyQuery, sankeySchemas } from "@sumdoor/ledger/sankey";
 import { z } from "zod";
 
@@ -37,8 +38,21 @@ export function resolvePeriod(input: unknown, today: string, preference: SankeyQ
   return { from, to: date.parse(start.toISOString().slice(0, 10)), basis: selected };
 }
 
-export function statementEvidence({ basis, rows, statements }: SankeyQuery) {
+export function statementEvidence({ basis, rows, transfers, statements }: SankeyQuery) {
   if (basis === "accrual" || !statements?.length) return [];
-  const payers = new Set(rows.filter((row) => row.accountKind === "checking").map((row) => row.id));
-  return statements.filter(({ paymentId }) => payers.has(paymentId));
+  const payments = new Set(
+    transfers?.filter((pair) => pair.kind === "cc_payment").map((pair) => pair.outflowId),
+  );
+  const payers = new Set<string>();
+  for (const row of rows) {
+    if (
+      payments.has(row.id) &&
+      (row.classification ?? defaultClassification(row.accountKind)) === "asset"
+    )
+      payers.add(row.id);
+  }
+  for (const { paymentId } of statements) {
+    if (!payers.has(paymentId)) throw new RangeError("orphan Statement");
+  }
+  return statements;
 }

@@ -48,6 +48,43 @@ describe("I3_hidden_kinds_never_spend", () => {
   ];
   const transfers = [pair("pay", "paid", { kind: "cc_payment" })];
   const statements = [{ paymentId: "pay", purchaseIds: ["b", "a"] }];
+
+  test.each(["ewallet", "savings"])(
+    "[control:B15-PAYER] a payment from %s settles the purchase on cash",
+    (accountKind) => {
+      const query = facts(
+        [
+          row("purchase", -100, card),
+          row("pay", -100, { accountKind, kind: "cc_payment", effectiveDate: february.from }),
+          row("paid", 100, { ...card, kind: "cc_payment", effectiveDate: february.from }),
+        ],
+        {
+          basis: "cash",
+          period: february,
+          transfers,
+          statements: [{ paymentId: "pay", purchaseIds: ["purchase"] }],
+        },
+      );
+      expect(buildSankey(query)).toMatchObject({
+        coverage: { status: "complete", reasons: [], countedRows: 1, omittedRows: 0 },
+        summary: { spendMinor: 100, incomeMinor: 0 },
+      });
+    },
+  );
+
+  test.each(["absent", "paid", "unlinked"])(
+    "[control:B15-ORPHAN] reject a Statement without a payment outflow (%s)",
+    (paymentId) => {
+      const query = facts([...rows, row("unlinked", -25)], {
+        basis: "cash",
+        period: february,
+        transfers,
+        statements: [{ paymentId, purchaseIds: ["a"] }],
+      });
+      expect(() => buildSankey(query)).toThrow("orphan Statement");
+    },
+  );
+
   test("[control:B15-CASH] only the payer date and explicit purchases determine a partial payment", () => {
     const query = facts(rows, { transfers, statements });
     expect(buildSankey(query).summary?.spendMinor).toBe(300);

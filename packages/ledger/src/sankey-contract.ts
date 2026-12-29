@@ -1,5 +1,6 @@
 import type { z } from "zod";
 
+import type { AccountClassification } from "./accounts";
 import { calendarDay, type CandidateRow } from "./candidates";
 import type { FxSnapshot } from "./fx";
 import { MAX_EXPONENT, MIN_EXPONENT } from "./money/errors";
@@ -149,6 +150,7 @@ export interface SankeySplit {
 export interface SankeyRow extends CandidateRow, SankeySplit {
   readonly amountMinor: number;
   readonly accountKind: string;
+  readonly classification?: AccountClassification;
   readonly exponent: number;
   readonly kind: TransferKind | "standard" | "adjustment" | "loan_interest" | "refund";
   readonly merchantId: string | null;
