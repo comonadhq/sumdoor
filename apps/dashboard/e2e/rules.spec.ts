@@ -14,6 +14,7 @@ const other = "other@sumdoor.localhost";
 
 async function capture(page: Page, prefix: string) {
   await page.evaluate(() => document.fonts.ready);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   for (const theme of ["light", "dark"]) {
     await page.evaluate((value) => {
       document.documentElement.classList.remove("light", "dark");
@@ -21,7 +22,7 @@ async function capture(page: Page, prefix: string) {
       document.documentElement.style.colorScheme = value;
     }, theme);
     if (prefix.startsWith("settings-rules")) await accessible(page);
-    for (const width of [1440, 390]) {
+    for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const drawer = page.locator('[data-slot="drawer-content"]');
       if (await drawer.isVisible()) {
@@ -36,7 +37,6 @@ async function capture(page: Page, prefix: string) {
       expect(bytes.length).toBeLessThanOrEqual(300000);
     }
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
 }
 async function accessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();

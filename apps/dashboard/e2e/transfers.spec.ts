@@ -19,6 +19,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 async function capture(page: Page, state: string, other = false) {
   const prefix = "transactions" + (other ? "--as-other" : "") + "--state-" + state;
   await page.evaluate(() => document.fonts.ready);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   for (const theme of ["light", "dark"]) {
     await page.evaluate((value) => {
       localStorage.setItem("theme", value);
@@ -26,7 +27,7 @@ async function capture(page: Page, state: string, other = false) {
       document.documentElement.classList.add(value);
       document.documentElement.style.colorScheme = value;
     }, theme);
-    for (const width of [1440, 390]) {
+    for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const drawer = page.locator('[data-slot="drawer-content"]');
       if (await drawer.isVisible())
@@ -47,7 +48,6 @@ async function capture(page: Page, state: string, other = false) {
       expect(bytes.length).toBeLessThanOrEqual(300000);
     }
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 test.describe("Transfers", { tag: "@lane:a" }, () => {
