@@ -152,12 +152,34 @@ registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS)
 
 import { LANE_B_ACTIVITY_TYPES, type LaneBActivityType } from "@sumdoor/db/vocabularies";
 
+import { checkMergeUndo, MERGE_UNDO, unmerge } from "./duplicate-merge";
 import { IMPORT_UNDO } from "./import-contract";
 import { checkImportUndo, restoreImport } from "./import-undo";
 
 const tImports = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "imports" });
 
 export const LEDGER_LANE_B_EVENT_REGISTRATIONS = [
+  {
+    event: "duplicate.merged",
+    includeCorrelationIdInKey: true,
+    handler: defineUndo({
+      requiredScope: "transactions.write",
+      schema: MERGE_UNDO,
+      check: checkMergeUndo,
+      inverse: unmerge,
+      effect: () => t("duplicates.undoEffect"),
+    }),
+    activities: [{ type: "duplicate_merged", band: "audit", priority: 4 }],
+  },
+  {
+    event: "duplicate.dismissed",
+    activities: [{ type: "duplicate_dismissed", band: "audit", priority: 4 }],
+  },
+  {
+    event: "transaction.canonical_moved",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "transaction_canonical_moved", band: "audit", priority: 4 }],
+  },
   {
     event: "duplicate.found",
     activities: [{ type: "duplicate_found", band: "notify", priority: 3 }],

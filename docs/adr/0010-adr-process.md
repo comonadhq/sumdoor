@@ -189,6 +189,9 @@ The matrix in `formal/b15-s6-reports/spec-drift.json` links each criterion to it
 For B21/S3 (#728), `formal/b21-s3-duplicate-candidates/StatementOverlap.tla` and `formal/b21-s3-duplicate-candidates/StatementOverlap.cfg` check read access, current evidence, replay and history notices.
 The matrix in `formal/b21-s3-duplicate-candidates/spec-drift.json` links each criterion to its tests.
 
+For B21/S4 (#729), `formal/b21-s4-confirmed-merge/ConfirmedMerge.tla` and `formal/b21-s4-confirmed-merge/ConfirmedMerge.cfg` cover access, the preview, the original receipt and one Undo.
+The matrix in `formal/b21-s4-confirmed-merge/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -990,6 +993,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The same rows and rules give the same evidence. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/services/ledger/__tests__/duplicates.test.ts`.
 
+> **Note 2026-12-29, B21/S4, merge precedence (#729)**
+> In `packages/matching/src/merge.ts`, `planMerge` maps two rows and the User's choice to a plan or a refusal.
+> The same inputs give the same survivor, conflicts and links. The function defines no custom composition, functor or monad.
+> The typed witness is `packages/matching/src/merge-precedence.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1674,6 +1682,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > **Note 2026-12-29, B21/S3, statement evidence (#728)**
 > `Preview` represents `statementOverlaps`. `Detect` represents the committed lookup and insert in `detectDuplicates`.
 > A retry that opens a dismissed pair violates `DecisionMemory`. See `formal/b21-s3-duplicate-candidates/contract.md` for the bounds.
+
+> **Note 2026-12-29, B21/S4, confirmed merge (#729)**
+> `Preview` represents `previewMerge`. `Confirm` covers the locked check and write in `confirmMerge`. `Undo` represents `checkMergeUndo` and `unmerge`.
+> A short Attachment move must roll back the whole merge. See `formal/b21-s4-confirmed-merge/contract.md` for the bounds.
 
 #### Verification
 

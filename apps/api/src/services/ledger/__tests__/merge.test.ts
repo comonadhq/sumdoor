@@ -1,0 +1,456 @@
+import { afterAll, expect, test } from "bun:test";
+
+import { getTransactionById } from "@sumdoor/db/queries/transactions";
+import { transferPairs } from "@sumdoor/db/queries/transfers";
+import {
+  duplicateCandidates as candidates,
+  rejectedTransfers,
+  tags,
+  transactions as tx,
+  transactionSplits as splits,
+  transactionTags,
+} from "@sumdoor/db/schema";
+import { orderedIds } from "@sumdoor/ledger/candidates";
+import { eq, sql } from "drizzle-orm";
+
+import { openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { rlsContextStatement } from "../../../api/roles";
+import { emit } from "../../emission";
+import { undoActivity } from "../../notifications/undo";
+import { confirmMerge, detectDuplicates, dismissDuplicate, previewMerge } from "../duplicates";
+import { linkPair } from "../transfers";
+import { openRecomputeStores } from "./recompute-commits";
+import { insertInBase, type MintedAccount } from "./recompute-fixture";
+import { mintAccount } from "./snapshot-fixture";
+
+const stores = openRecomputeStores(3);
+const db = stores.owner;
+const api = openDatabase();
+afterAll(async () => {
+  await stores.close();
+  await api.$client.end();
+});
+function owner<T>(
+  { userId, spaceId }: MintedAccount,
+  work: (db: Parameters<typeof previewMerge>[0]) => Promise<T>,
+) {
+  return api.transaction(async (write) => {
+    await write.execute(rlsContextStatement(userPrincipal(userId, spaceId)));
+    return work(write);
+  });
+}
+async function propose(
+  spaceId: string,
+  one: string,
+  two: string,
+  status: "open" | "dismissed" = "open",
+) {
+  const [aId, bId] = orderedIds(one, two);
+  const [candidate] = await db
+    .insert(candidates)
+    .values({ spaceId, aId, bId, status, tier: 4, score: 1, evidence: { sameAmount: true } })
+    .returning();
+  if (!candidate) throw new Error("Missing proposal");
+  return candidate.id;
+}
+async function fixture(space: MintedAccount) {
+  const { spaceId, userId } = space;
+  const canonicalId = await insertInBase(db, space, {
+    providerTxnId: "p",
+    rawDescription: "Shop",
+    notes: "keep",
+    lockedFields: ["notes"],
+  });
+  const loserId = await insertInBase(db, space, {
+    rawDescription: "Shop",
+    notes: "old",
+    lockedFields: ["notes", "display_name"],
+    displayName: "Chosen",
+    flowTypeOverride: "essential_regular",
+  });
+  const candidateId = await propose(spaceId, canonicalId, loserId);
+  const input = { candidateId, choice: canonicalId };
+  const calls: string[] = [];
+  const hooks = {
+    requestId: crypto.randomUUID(),
+    triggerAfterCommit: (id: string) => {
+      calls.push(id);
+    },
+  };
+  const preview = () => owner(space, (write) => previewMerge(write, spaceId, input));
+  const merge = async (effect: string) =>
+    owner(space, async (write) => {
+      const outcome = await confirmMerge(write, spaceId, { ...input, effect }, hooks);
+      expect(await write.execute(sql`select current_user as role`)).toMatchObject([
+        { role: "authenticated" },
+      ]);
+      if (!outcome.ok) throw new Error(outcome.refusal.code);
+      const [event] = await emit(
+        write,
+        {
+          spaceId,
+          actorKind: "user",
+          actorId: userId,
+          door: "trpc",
+          correlationId: crypto.randomUUID(),
+        },
+        outcome.events,
+      );
+      if (!event?.activityId) throw new Error("Missing audit");
+      return { ...outcome, id: event.activityId };
+    });
+  const undo = (id: string) =>
+    owner(space, (write) =>
+      undoActivity(write, userPrincipal(userId, spaceId), id, () => {}, hooks),
+    );
+  return { input, canonicalId, loserId, preview, merge, undo, calls, hooks };
+}
+
+test("[control:B21-INVERSE] I20_merge_precedence and I14_no_resurrection keep the preview, inverse and refusal keys together", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { canonicalId, loserId, preview, merge, undo, calls } = await fixture(space);
+    const peer = await insertInBase(db, space);
+    await propose(spaceId, peer, loserId, "dismissed");
+    const collision = await propose(spaceId, peer, canonicalId);
+    const decision = () => db.select().from(candidates).where(eq(candidates.id, collision));
+    const tagId = crypto.randomUUID();
+    await db.insert(tags).values({ id: tagId, spaceId, name: "Test" });
+    await db
+      .insert(transactionTags)
+      .values([canonicalId, loserId].map((transactionId) => ({ tagId, transactionId, spaceId })));
+    await db.insert(splits).values({
+      transactionId: loserId,
+      spaceId,
+      currency: "EUR",
+      amountMinor: -1000,
+      note: "All",
+    });
+    const read = (id: string) => getTransactionById(db, spaceId, id);
+    const before = await Promise.all([read(canonicalId), read(loserId)]);
+    const first = await preview();
+    if (!first.ok) throw new Error("Missing preview");
+    const confirmed = await merge(first.result.effect);
+    expect(confirmed.result).toEqual(first.result);
+    expect(await decision()).toMatchObject([{ status: "dismissed" }]);
+    expect(
+      await db.select().from(candidates).where(eq(candidates.id, confirmed.result.candidateId)),
+    ).toMatchObject([
+      {
+        status: "merged",
+        evidence: {
+          sameAmount: true,
+          merge: { loserValues: first.result.loserValues, conflicts: first.result.conflicts },
+        },
+      },
+    ]);
+    const { survivingFields } = confirmed.result;
+    const saved = await read(canonicalId);
+    expect({ ...saved, feeOf: null, tags: saved?.tags.map((tag) => tag.id) }).toMatchObject(
+      survivingFields,
+    );
+    expect(await read(loserId)).toBeNull();
+    expect(await db.select().from(tx).where(eq(tx.id, loserId))).toMatchObject([
+      { mergedIntoId: canonicalId },
+    ]);
+    expect(confirmed.events.map((e) => e.event)).toEqual([
+      "duplicate.merged",
+      "transaction.canonical_moved",
+    ]);
+    expect(await preview()).toEqual({ ok: false, refusal: { code: "FORBIDDEN" } });
+    const restored = await undo(confirmed.id);
+    expect(restored.result.type).toBe("duplicate_merged");
+    expect(await decision()).toMatchObject([{ status: "open" }]);
+    expect(await Promise.all([read(canonicalId), read(loserId)])).toEqual(before);
+    await expect(undo(confirmed.id)).rejects.toThrow();
+    const again = await preview();
+    if (!again.ok) throw new Error("Missing restored pair");
+    const second = await merge(again.result.effect);
+    await db.update(tx).set({ notes: "edited" }).where(eq(tx.id, canonicalId));
+    await db.update(tx).set({ notes: "keep" }).where(eq(tx.id, canonicalId));
+    await expect(undo(second.id)).rejects.toThrow("Conflict");
+    expect(await read(loserId)).toBeNull();
+    expect(calls).toEqual(Array(3).fill("ledger.snapshot_balances"));
+  });
+});
+
+test("[control:B21-OWNER] a foreign pair and a changed effect leave both rows and decisions untouched", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { input, loserId, canonicalId, preview, hooks } = await fixture(space);
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing preview");
+    const confirmed = { ...input, effect: seen.result.effect };
+    await stores.withCommittedSpace("EUR", "EUR", async (other) => {
+      for (const id of [other.spaceId, spaceId]) {
+        await owner(other, async (write) => {
+          const refused = { ok: false, refusal: { code: "FORBIDDEN" } } as const;
+          expect(await previewMerge(write, id, input)).toEqual(refused);
+          expect(await confirmMerge(write, id, confirmed, hooks)).toEqual(refused);
+          expect(await dismissDuplicate(write, id, input.candidateId)).toEqual(refused);
+        });
+      }
+    });
+    await db.update(tx).set({ notes: "New" }).where(eq(tx.id, loserId));
+    expect(await owner(space, (write) => confirmMerge(write, spaceId, confirmed, hooks))).toEqual({
+      ok: false,
+      refusal: { code: "CONFLICT", reason: "stale_merge" },
+    });
+    expect(await getTransactionById(db, spaceId, canonicalId)).toMatchObject({
+      notes: "keep",
+      displayName: null,
+    });
+    expect(await getTransactionById(db, spaceId, loserId)).toMatchObject({ notes: "New" });
+    const dismiss = () =>
+      owner(space, (write) => dismissDuplicate(write, spaceId, input.candidateId));
+    expect(await dismiss()).toMatchObject({ ok: true, events: [{ event: "duplicate.dismissed" }] });
+    expect(await dismiss()).toEqual({ ok: false, refusal: { code: "FORBIDDEN" } });
+    expect(await preview()).toEqual({ ok: false, refusal: { code: "FORBIDDEN" } });
+  });
+});
+
+test("[control:B21-ATOMIC] a short Attachment update rolls back the pair and restores the caller role", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { input, canonicalId, loserId, preview, hooks } = await fixture(space);
+    const files =
+      await db.execute(sql`insert into public.attachments (space_id,transaction_id,path,kind)
+     values (${spaceId},${loserId},'synthetic-a.pdf','receipt'),(${spaceId},${loserId},'synthetic-b.pdf','receipt') returning id`);
+    await db.execute(sql`create function public.b21_skip_file() returns trigger language plpgsql as
+     'begin if old.path = ''synthetic-b.pdf'' and current_setting(''b21.test'',true) = old.space_id::text then return null; end if; return new; end'`);
+    try {
+      await db.execute(
+        sql`create trigger b21_skip_file before update on public.attachments for each row execute function public.b21_skip_file()`,
+      );
+      const seen = await preview();
+      if (!seen.ok) throw new Error("Missing preview");
+      await owner(space, async (write) => {
+        await write.execute(sql`select set_config('b21.test',${spaceId},true)`);
+        await expect(
+          confirmMerge(write, spaceId, { ...input, effect: seen.result.effect }, hooks),
+        ).rejects.toThrow("Incomplete canonical Attachment move");
+        expect(await write.execute(sql`select current_user as role`)).toMatchObject([
+          { role: "authenticated" },
+        ]);
+        expect(
+          (await getTransactionById(write, spaceId, loserId))?.attachments
+            .map((file) => file.id)
+            .sort(),
+        ).toEqual(files.map((file) => String(file.id)).sort());
+        expect(await getTransactionById(write, spaceId, canonicalId)).toMatchObject({
+          displayName: null,
+          attachments: [],
+        });
+        expect(await previewMerge(write, spaceId, input)).toEqual(seen);
+      });
+    } finally {
+      await db.execute(sql`drop function public.b21_skip_file() cascade`);
+    }
+  });
+});
+
+test.each(["leg", "fee"])(
+  "[control:B21-LINK] the %s and rejection memory follow the survivor and return together",
+  async (mode) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId } = space;
+      const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+      const incoming = await mintAccount(db, spaceId, "EUR");
+      const inflowId = await insertInBase(
+        db,
+        { ...space, accountId: incoming },
+        { amountMinor: 1000 },
+      );
+      const peer = await insertInBase(db, { ...space, accountId: incoming }, { amountMinor: 1000 });
+      const outflowId = mode === "leg" ? loserId : await insertInBase(db, space);
+      if (mode === "fee") {
+        for (const id of [canonicalId, loserId])
+          await db
+            .update(tx)
+            .set({
+              providerTxnId: id,
+              method: "fee",
+              providerMode: "fee",
+              flowType: "fees_interest",
+              flowTypeOverride: null,
+            })
+            .where(eq(tx.id, id));
+      }
+      await db.transaction((write) =>
+        linkPair(write, spaceId, {
+          outflowId,
+          inflowId,
+          feeTxnIds: mode === "fee" ? [loserId] : [],
+        }),
+      );
+      for (const id of [loserId, canonicalId]) {
+        const [aId, bId] = orderedIds(id, peer);
+        await db.insert(rejectedTransfers).values({ spaceId, aId, bId, reason: id });
+      }
+      const keys = () =>
+        db
+          .select()
+          .from(rejectedTransfers)
+          .where(eq(rejectedTransfers.spaceId, spaceId))
+          .orderBy(rejectedTransfers.id);
+      const before = await keys();
+      const first = await preview();
+      if (!first.ok) throw new Error("Missing pair");
+      const confirmed = await merge(first.result.effect);
+      const linked = (id: string) => (mode === "leg" ? { outflowTxnId: id } : { feeTxnIds: [id] });
+      expect(await transferPairs(db, spaceId)).toMatchObject([linked(canonicalId)]);
+      expect(await keys()).toEqual(before.filter((row) => row.reason === canonicalId));
+      await undo(confirmed.id);
+      expect(await transferPairs(db, spaceId)).toMatchObject([linked(loserId)]);
+      expect(await keys()).toEqual(before);
+    });
+  },
+);
+
+test("[control:B21-REPLAY] concurrent confirmations consume one open pair and keep the loser's other refusals", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { input, canonicalId, loserId, preview, hooks } = await fixture(space);
+    const dismissed = await insertInBase(db, space);
+    const refusedId = await propose(spaceId, loserId, dismissed, "dismissed");
+    const alternative = await insertInBase(db, space);
+    const otherId = await propose(spaceId, loserId, alternative);
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing preview");
+    const attempt = () =>
+      owner(space, (write) =>
+        confirmMerge(write, spaceId, { ...input, effect: seen.result.effect }, hooks),
+      );
+    const answers = await Promise.all([attempt(), attempt()]);
+    expect(answers.filter((result) => result.ok)).toHaveLength(1);
+    const [aId, bId] = orderedIds(canonicalId, dismissed);
+    expect(await db.select().from(candidates).where(eq(candidates.id, refusedId))).toMatchObject([
+      { aId, bId, status: "dismissed" },
+    ]);
+    expect(
+      (
+        await owner(space, (write) =>
+          previewMerge(write, spaceId, { candidateId: otherId, choice: loserId }),
+        )
+      ).ok,
+    ).toBe(false);
+    expect(
+      await stores.jobs.transaction((write) =>
+        detectDuplicates(write, spaceId, { transactionId: loserId }),
+      ),
+    ).toEqual([]);
+  });
+});
+
+const merchant = {
+  merchantId: "b1800000-0000-4000-8000-000000000001",
+  merchantSource: "exact" as const,
+  merchantConfidence: 100,
+};
+
+test("a carried Merchant edit previews the purchase rate and restores the original credit on Undo", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+    await insertInBase(db, space, { ...merchant, bookedDate: "2026-10-29" });
+    const credit = { amountMinor: 1000, baseAmountMinor: 1000 };
+    await db.update(tx).set(credit).where(eq(tx.id, canonicalId));
+    await db
+      .update(tx)
+      .set({ ...credit, ...merchant, lockedFields: ["merchant_id"] })
+      .where(eq(tx.id, loserId));
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing credit preview");
+    expect(seen.result.survivingFields).toMatchObject({ kind: "refund", fxRateDate: "2026-10-29" });
+    const confirmed = await merge(seen.result.effect);
+    expect(await getTransactionById(db, spaceId, canonicalId)).toMatchObject({
+      kind: "refund",
+      fxRateDate: "2026-10-29",
+    });
+    await undo(confirmed.id);
+    expect(await getTransactionById(db, spaceId, canonicalId)).toMatchObject({
+      merchantId: null,
+      kind: "standard",
+      fxRateDate: "2026-10-30",
+    });
+  });
+});
+
+test("a locked Merchant removal also rechecks credits for the previous Merchant", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+    await db.update(tx).set(merchant).where(eq(tx.id, canonicalId));
+    await db
+      .update(tx)
+      .set({ lockedFields: ["merchant_id"] })
+      .where(eq(tx.id, loserId));
+    const id = await insertInBase(db, space, { ...merchant, amountMinor: 500, kind: "refund" });
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing purchase preview");
+    const confirmed = await merge(seen.result.effect);
+    expect(await getTransactionById(db, spaceId, id)).toMatchObject({ kind: "standard" });
+    await undo(confirmed.id);
+    expect(await getTransactionById(db, spaceId, id)).toMatchObject({ kind: "refund" });
+  });
+});
+
+test("an edited authorisation date changes the snapshot date and Undo restores both", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+    await db
+      .update(tx)
+      .set({
+        authorizedDate: "2026-10-28",
+        fxRateDate: "2026-10-28",
+        lockedFields: ["authorized_date"],
+      })
+      .where(eq(tx.id, loserId));
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing date preview");
+    expect(seen.result.survivingFields).toMatchObject({
+      authorizedDate: "2026-10-28",
+      fxRateDate: "2026-10-28",
+    });
+    const confirmed = await merge(seen.result.effect);
+    const read = () => getTransactionById(db, spaceId, canonicalId);
+    expect(await read()).toMatchObject({ effectiveDate: "2026-10-28", bookedDate: "2026-10-30" });
+    await undo(confirmed.id);
+    expect(await read()).toMatchObject({
+      effectiveDate: "2026-10-30",
+      authorizedDate: null,
+      fxRateDate: "2026-10-30",
+    });
+  });
+});
+
+test("a moved purchase date rechecks the previous refund window in both directions", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+    await db
+      .update(tx)
+      .set({ ...merchant, authorizedDate: "2026-10-26", fxRateDate: "2026-10-26" })
+      .where(eq(tx.id, canonicalId));
+    await db
+      .update(tx)
+      .set({ lockedFields: ["authorized_date"] })
+      .where(eq(tx.id, loserId));
+    const id = await insertInBase(db, space, {
+      ...merchant,
+      bookedDate: "2026-10-27",
+      amountMinor: 500,
+      kind: "refund",
+    });
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing purchase preview");
+    const confirmed = await merge(seen.result.effect);
+    expect(await getTransactionById(db, spaceId, id)).toMatchObject({ kind: "standard" });
+    await undo(confirmed.id);
+    expect(await getTransactionById(db, spaceId, id)).toMatchObject({
+      kind: "refund",
+      fxRateDate: "2026-10-26",
+    });
+  });
+});

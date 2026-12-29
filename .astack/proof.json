@@ -1,383 +1,305 @@
 {
   "version": 1,
-  "change": "B21/S3 Statement preview and duplicate detection use the same evidence",
-  "base": "f6a71a7461fef6e436ec0a4e8a1408e1a73eb6cb",
+  "change": "B21/S4 A confirmed merge preserves edits and the original receipt",
+  "base": "fbbda88e12d9740c4263a130a3ef9e04ca5479f8",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B21-CURRENT",
+      "obligation": "B21-MOVE",
       "modelRefs": [
         "ReadOnly",
         "Isolation",
-        "DecisionMemory",
-        "FreshEvidence",
-        "LiveOnly",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
         "Completion"
       ]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
+      "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
+      "path": "apps/api/src/services/inbox/__tests__/pipeline.test.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B21-READ",
-      "modelRefs": ["ReadOnly", "Isolation"]
+      "path": "apps/api/src/services/inbox/decisions.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/api/src/__tests__/duplicate-doors.test.ts",
-      "obligation": "B21-READ",
-      "modelRefs": ["ReadOnly", "Isolation"]
+      "path": "apps/api/src/services/inbox/events.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/api/src/mcp/limits.test.ts",
-      "obligation": "B21-READ",
-      "modelRefs": ["ReadOnly", "Isolation"]
-    },
-    {
-      "path": "apps/api/src/mcp/limits.ts",
-      "obligation": "B21-READ",
-      "modelRefs": ["ReadOnly", "Isolation"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B21-READ",
-      "modelRefs": ["ReadOnly", "Isolation"]
+      "path": "apps/api/src/services/inbox/match.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
       "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
+      "path": "apps/api/src/services/insights/events.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly", "DecisionMemory"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/duplicates.test.ts",
-      "obligation": "B21-DECISION",
-      "modelRefs": ["DecisionMemory", "FreshEvidence"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/duplicates.ts",
-      "obligation": "B21-DECISION",
+      "path": "apps/api/src/services/ledger/__tests__/confirmed-merge.ts",
+      "obligation": "B21-MOVE",
       "modelRefs": [
         "ReadOnly",
         "Isolation",
-        "DecisionMemory",
-        "FreshEvidence",
-        "LiveOnly",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/import-undo.test.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/merge.test.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/duplicates.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
         "Completion"
       ]
     },
     {
       "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly", "DecisionMemory"]
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/api/src/services/ledger/import-contract.ts",
-      "obligation": "B21-READ",
-      "modelRefs": ["ReadOnly", "Isolation"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/import.ts",
-      "obligation": "B21-READ",
-      "modelRefs": ["ReadOnly", "Isolation"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/detect-duplicates.ts",
-      "obligation": "B21-DECISION",
-      "modelRefs": ["DecisionMemory", "FreshEvidence"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/jobs/import-csv.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/__tests__/emit-notice-deliveries.test.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly", "DecisionMemory"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/__tests__/unsubscribe.test.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/consumers.test.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly", "DecisionMemory"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly", "DecisionMemory"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/unsubscribe.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/imports.ts",
-      "obligation": "B21-READ",
-      "modelRefs": ["ReadOnly", "Isolation"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/detect-duplicates.ts",
-      "obligation": "B21-DECISION",
-      "modelRefs": ["DecisionMemory", "FreshEvidence"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/ledger/import-csv.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B21-CURRENT",
+      "path": "apps/api/src/services/ledger/fx.ts",
+      "obligation": "B21-MOVE",
       "modelRefs": [
         "ReadOnly",
         "Isolation",
-        "DecisionMemory",
-        "FreshEvidence",
-        "LiveOnly",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-undo.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/jobs/detect-transfers.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transfers.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/write-contracts.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
         "Completion"
       ]
     },
     {
       "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B21-DECISION",
-      "modelRefs": ["DecisionMemory", "FreshEvidence"]
-    },
-    {
-      "path": "docs/product/blocks/B21.md",
-      "obligation": "B21-CURRENT",
+      "obligation": "B21-MOVE",
       "modelRefs": [
         "ReadOnly",
         "Isolation",
-        "DecisionMemory",
-        "FreshEvidence",
-        "LiveOnly",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B21.md",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
         "Completion"
       ]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "docs/product/pending/alex-b21-s3-duplicate-candidates.md",
-      "obligation": "B21-DECISION",
-      "modelRefs": ["DecisionMemory", "FreshEvidence"]
-    },
-    {
-      "path": "formal/b21-s3-duplicate-candidates/StatementOverlap.cfg",
-      "obligation": "B21-CURRENT",
+      "path": "docs/product/pending/alex-b21-s4-confirmed-merge.md",
+      "obligation": "B21-MOVE",
       "modelRefs": [
         "ReadOnly",
         "Isolation",
-        "DecisionMemory",
-        "FreshEvidence",
-        "LiveOnly",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
         "Completion"
       ]
     },
     {
-      "path": "formal/b21-s3-duplicate-candidates/StatementOverlap.tla",
-      "obligation": "B21-CURRENT",
+      "path": "formal/b21-s4-confirmed-merge/ConfirmedMerge.cfg",
+      "obligation": "B21-MOVE",
       "modelRefs": [
         "ReadOnly",
         "Isolation",
-        "DecisionMemory",
-        "FreshEvidence",
-        "LiveOnly",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
         "Completion"
       ]
     },
     {
-      "path": "formal/b21-s3-duplicate-candidates/contract.md",
-      "obligation": "B21-CURRENT",
+      "path": "formal/b21-s4-confirmed-merge/ConfirmedMerge.tla",
+      "obligation": "B21-MOVE",
       "modelRefs": [
         "ReadOnly",
         "Isolation",
-        "DecisionMemory",
-        "FreshEvidence",
-        "LiveOnly",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
         "Completion"
       ]
     },
     {
-      "path": "formal/b21-s3-duplicate-candidates/spec-drift.json",
-      "obligation": "B21-CURRENT",
+      "path": "formal/b21-s4-confirmed-merge/contract.md",
+      "obligation": "B21-MOVE",
       "modelRefs": [
         "ReadOnly",
         "Isolation",
-        "DecisionMemory",
-        "FreshEvidence",
-        "LiveOnly",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
         "Completion"
       ]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B21-READ",
-      "modelRefs": ["ReadOnly", "Isolation"]
+      "path": "formal/b21-s4-confirmed-merge/spec-drift.json",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
       "path": "packages/db/src/queries/duplicates.ts",
-      "obligation": "B21-DECISION",
-      "modelRefs": ["DecisionMemory", "FreshEvidence"]
+      "obligation": "B21-ACCESS",
+      "modelRefs": ["Isolation", "FreshEffects"]
     },
     {
-      "path": "packages/db/src/queries/transactions.timing.test.ts",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
-    },
-    {
-      "path": "packages/db/src/schema/duplicate_candidates.ts",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
-    },
-    {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
+      "path": "packages/db/src/queries/imports.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/notifications.json",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly", "DecisionMemory"]
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
+      "path": "packages/matching/src/index.ts",
+      "obligation": "B21-FIELDS",
+      "modelRefs": ["ReadOnly", "FreshEffects"]
     },
     {
-      "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
+      "path": "packages/matching/src/merge-precedence.test.ts",
+      "obligation": "B21-FIELDS",
+      "modelRefs": ["ReadOnly", "FreshEffects"]
     },
     {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
-    },
-    {
-      "path": "packages/matching/package.json",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
-    },
-    {
-      "path": "packages/notifications/src/policy.test.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly", "DecisionMemory"]
-    },
-    {
-      "path": "packages/notifications/src/policy.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly", "DecisionMemory"]
-    },
-    {
-      "path": "packages/notifications/src/registry.ts",
-      "obligation": "B21-NEWS",
-      "modelRefs": ["LiveOnly", "DecisionMemory"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261229212000_duplicate_candidates.sql",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/45_duplicate_candidates.sql",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/b.sql",
-      "obligation": "B21-CURRENT",
-      "modelRefs": ["FreshEvidence", "Completion"]
+      "path": "packages/matching/src/merge.ts",
+      "obligation": "B21-FIELDS",
+      "modelRefs": ["ReadOnly", "FreshEffects"]
     },
     {
       "path": "packages/supabase/supabase/tests/duplicate_candidates.test.sql",
       "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "ReadOnly"]
+      "modelRefs": ["Isolation", "FreshEffects"]
     }
   ],
   "domain": {
-    "context": "Ledger \u2014 accounts, transactions, transfers, FX",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/duplicates.ts",
-      "symbol": "scoreOverlaps"
+      "path": "packages/matching/src/merge.ts",
+      "symbol": "planMerge"
     },
-    "terms": ["Duplicate candidate", "Transaction", "Account", "Space"],
+    "terms": ["Duplicate candidate", "Transaction", "Attachment", "Space"],
     "invariants": [
       {
         "name": "ReadOnly",
@@ -388,16 +310,16 @@
         "modelRef": "Isolation"
       },
       {
-        "name": "DecisionMemory",
-        "modelRef": "DecisionMemory"
+        "name": "OriginalReceipt",
+        "modelRef": "OriginalReceipt"
       },
       {
-        "name": "FreshEvidence",
-        "modelRef": "FreshEvidence"
+        "name": "FreshEffects",
+        "modelRef": "FreshEffects"
       },
       {
-        "name": "LiveOnly",
-        "modelRef": "LiveOnly"
+        "name": "SingleInverse",
+        "modelRef": "SingleInverse"
       }
     ],
     "adrs": [
@@ -407,8 +329,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b21-s3-duplicate-candidates/spec-drift.json",
-      "criteria": ["B21-READ", "B21-CURRENT", "B21-ACCESS", "B21-DECISION", "B21-NEWS"]
+      "matrix": "formal/b21-s4-confirmed-merge/spec-drift.json",
+      "criteria": ["B21-FIELDS", "B21-ACCESS", "B21-MOVE", "B21-UNDO"]
     }
   },
   "category": {
@@ -417,34 +339,34 @@
     },
     "objects": [
       {
-        "name": "StatementAndNeighbours",
+        "name": "PairAndChoice",
         "link": {
-          "path": "apps/api/src/services/ledger/duplicates.ts",
-          "symbol": "scoreOverlaps"
+          "path": "packages/matching/src/merge.ts",
+          "symbol": "planMerge"
         }
       },
       {
-        "name": "Proposals",
+        "name": "MergePlan",
         "link": {
-          "path": "apps/api/src/services/ledger/duplicates.ts",
-          "symbol": "scoreOverlaps"
+          "path": "packages/matching/src/merge.ts",
+          "symbol": "planMerge"
         }
       }
     ],
     "arrows": [
       {
-        "name": "scoreOverlaps",
-        "from": "StatementAndNeighbours",
-        "to": "Proposals",
+        "name": "planMerge",
+        "from": "PairAndChoice",
+        "to": "MergePlan",
         "link": {
-          "path": "apps/api/src/services/ledger/duplicates.ts",
-          "symbol": "scoreOverlaps"
+          "path": "packages/matching/src/merge.ts",
+          "symbol": "planMerge"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same ordered rows, neighbours and rules yield identical proposals and evidence.",
+    "equality": "Equal rows and the same choice yield the same survivor, conflicts and links.",
     "laws": [
       {
         "law": "id-left",
@@ -487,71 +409,78 @@
         "reason": "This projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/ledger/__tests__/duplicates.test.ts"
+    "typedWitness": "packages/matching/src/merge-precedence.test.ts"
   },
   "abstraction": {
-    "hides": "One lookup finds eligible neighbours by booked date and signed amount. The scorer returns evidence in statement order.",
+    "hides": "One plan orders the rows and selects the value of each field. One transaction moves the links.",
     "callersKnow": [
-      "Preview returns matches by line without writing to the Ledger.",
-      "Detection takes IDs and reads current rows after commit. It keeps a prior decision."
+      "Confirmation needs the preview effect for the open pair.",
+      "Undo requires the current versions and both write Scopes."
     ],
-    "deletionTest": "Separate lookups could disagree on the date window or reuse stale evidence after confirmation.",
+    "deletionTest": "Separate rules could confirm a different survivor or lose a receipt.",
     "alternatives": [
       {
-        "name": "Cache preview results",
-        "rejectedBecause": "A Transaction can change before confirmation."
+        "name": "Copy the receipt",
+        "rejectedBecause": "The original Attachment ID must survive."
       },
       {
-        "name": "Update on conflict",
-        "rejectedBecause": "A retry could reopen a dismissed pair."
+        "name": "Trust an earlier preview",
+        "rejectedBecause": "A later edit can change the winner."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/duplicates.ts",
-          "symbol": "statementOverlaps"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "previewMerge"
         },
         "modelAction": "Preview"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/duplicates.ts",
-          "symbol": "detectDuplicates"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "confirmMerge"
         },
-        "modelAction": "Detect"
+        "modelAction": "Confirm"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "unmerge"
+        },
+        "modelAction": "Undo"
       }
     ],
     "omitted": [
-      "Door tests compare the exact evidence and row counts.",
-      "Database tests cover grants, foreign keys and concurrent insert order."
+      "Tests compare the stored values and links on the owner and foreign paths.",
+      "The database orders concurrent attempts by row ID."
     ]
   },
   "model": {
-    "module": "formal/b21-s3-duplicate-candidates/StatementOverlap.tla",
-    "config": "formal/b21-s3-duplicate-candidates/StatementOverlap.cfg",
+    "module": "formal/b21-s4-confirmed-merge/ConfirmedMerge.tla",
+    "config": "formal/b21-s4-confirmed-merge/ConfirmedMerge.cfg",
     "dependencies": [],
     "bounds": [
-      "One pair with two independent results from no match, tier 4 or tier 5.",
-      "Five sources and four prior decisions. Two attempts can include a decision between them."
+      "One pair, two edit sources, two callers and one original receipt.",
+      "One confirmation and two Undo attempts. An edit can precede or follow confirmation."
     ],
-    "fairness": ["Weak fairness of Next requires both attempts to finish."],
-    "invariants": ["ReadOnly", "Isolation", "DecisionMemory", "FreshEvidence", "LiveOnly"],
+    "fairness": ["Weak fairness of Next requires the two attempts to finish."],
+    "invariants": ["ReadOnly", "Isolation", "OriginalReceipt", "FreshEffects", "SingleInverse"],
     "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b21-s3-duplicate-candidates/StatementOverlap.tla",
-    "action": "Detect",
-    "original": "decision = \"none\"",
-    "replacement": "decision # \"merged\"",
-    "defect": "Detection reopens a dismissed pair on retry.",
+    "file": "formal/b21-s4-confirmed-merge/ConfirmedMerge.tla",
+    "action": "Confirm",
+    "original": "owner /\\ edit # \"before\" /\\ complete",
+    "replacement": "owner /\\ edit # \"before\"",
+    "defect": "A short Attachment update commits the merge.",
     "expect": {
       "kind": "invariant",
-      "name": "DecisionMemory"
+      "name": "OriginalReceipt"
     }
   },
   "limits": [
-    "The unique constraint orders competing inserts. The model sees the resulting order.",
-    "Tiers stand for complete scorer results. Tests exercise the date boundaries, roles and daily combination key."
+    "The model sees a serial order of transactions. Tests check concurrent confirmation and role restoration.",
+    "One field represents the full merge plan. Tests cover Split sums, locks and rejection memory."
   ]
 }

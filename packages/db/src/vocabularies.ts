@@ -346,6 +346,9 @@ export const LANE_B_ACTIVITY_TYPES = [
   "import_restored",
   "notification_settings_changed",
   "duplicate_found",
+  "duplicate_merged",
+  "duplicate_dismissed",
+  "transaction_canonical_moved",
   "transaction_needs_review",
 ] as const;
 export type LaneBActivityType = (typeof LANE_B_ACTIVITY_TYPES)[number];

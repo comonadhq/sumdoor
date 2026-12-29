@@ -1,7 +1,11 @@
 import { createAttachment, deleteAttachment } from "@sumdoor/db/queries/attachments";
 import type { Db } from "@sumdoor/db/queries/db";
+import { attachments, transactions } from "@sumdoor/db/schema";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { serviceContextStatement } from "../../api/roles";
+import { spaceOwnerId } from "../access/read-contracts";
 import { inboxAttachmentSource } from "../inbox/read-contracts";
 import type { WriteHooks } from "./snapshot-trigger";
 import { createTransaction, getTransaction, TRANSACTIONS_CREATE } from "./transactions";
@@ -66,4 +70,61 @@ export async function createTransactionFromInbox(
   )
     throw new Error("Cannot read linked Transaction");
   return { ok: true as const, result, events: [...created.events, ...link.events] };
+}
+
+export async function withLedgerWrite<T>(db: Db, spaceId: string, work: (write: Db) => Promise<T>) {
+  const [role] = await db.execute(sql`select current_user as role`);
+  if (role?.role === "sumdoor_service" || role?.role === "sumdoor_jobs") return work(db);
+  if (role?.role !== "authenticated" || !(await spaceOwnerId(db, spaceId)))
+    throw new Error("Space unavailable");
+  try {
+    return await db.transaction(async (write) => {
+      await write.execute(serviceContextStatement(null));
+      return work(write);
+    });
+  } finally {
+    await db.execute(sql`set local role authenticated`);
+  }
+}
+
+export async function moveLedgerAttachments(
+  db: Db,
+  spaceId: string,
+  from: string,
+  to: string,
+  ids: readonly string[],
+) {
+  const pair = await db
+    .select({
+      id: transactions.id,
+      mergedIntoId: transactions.mergedIntoId,
+      supersededById: transactions.supersededById,
+    })
+    .from(transactions)
+    .where(and(eq(transactions.spaceId, spaceId), inArray(transactions.id, [from, to])))
+    .orderBy(transactions.id)
+    .for("update");
+  if (
+    pair.length !== 2 ||
+    !pair.some((row) => {
+      const target = row.id === from ? to : from;
+      return row.mergedIntoId === target || row.supersededById === target;
+    })
+  )
+    throw new Error("Invalid canonical pair");
+  return withLedgerWrite(db, spaceId, async (write) => {
+    const moved = await write
+      .update(attachments)
+      .set({ transactionId: to })
+      .where(
+        and(
+          eq(attachments.spaceId, spaceId),
+          eq(attachments.transactionId, from),
+          inArray(attachments.id, [...ids]),
+        ),
+      )
+      .returning({ id: attachments.id });
+    if (moved.length !== ids.length) throw new Error("Incomplete canonical Attachment move");
+    return moved;
+  });
 }
