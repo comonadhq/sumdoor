@@ -13,6 +13,7 @@ export const LANE_A_TASK_IDS = [
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
 export const LANE_B_TASK_IDS = [
   "ledger.import_csv",
+  "ledger.detect_duplicates",
   "notifications.dispatch",
   "notifications.deliver",
 ] as const;

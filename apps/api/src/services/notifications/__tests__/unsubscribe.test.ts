@@ -5,6 +5,7 @@ import { NOTIFICATION_DEFINITIONS, requireDefinition } from "@sumdoor/notificati
 
 import { unsubscribeHeaders } from "../transport";
 import {
+  canUnsubscribe,
   currentSubscriptionKeyVersion,
   signSubscription,
   verifySubscription,
@@ -71,6 +72,20 @@ test.each([0, -1])("version %i cannot sign or verify an email action", (v) => {
 test("a signed non-JSON email payload is invalid", () => {
   expect(verifySubscription(old, signedPayload("not JSON"))).toBeNull();
 });
+
+test.each(["duplicate_found", "transaction_needs_review"])(
+  "the in-app notice %s cannot authorise an email change",
+  (type) => {
+    const token = signSubscription(old, space, [type]);
+    const headers = unsubscribeHeaders(old, "https://api.example.test", space, [type]);
+    expect({
+      allowed: canUnsubscribe(type),
+      verified: verifySubscription(old, token) !== null,
+      headers: Object.keys(headers),
+    }).toEqual({ allowed: false, verified: false, headers: [] });
+    expect(verifySubscription(old, signSubscription(old, space, [...types, type]))).toBeNull();
+  },
+);
 
 test("[control:B16B-LOCK] no unsubscribe header or token authority for security or legal notices", () => {
   const original = new Map(NOTIFICATION_DEFINITIONS);

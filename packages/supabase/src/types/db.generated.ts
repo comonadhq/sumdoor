@@ -622,6 +622,67 @@ export type Database = {
         }
         Relationships: []
       }
+      duplicate_candidates: {
+        Row: {
+          a_id: string
+          b_id: string
+          created_at: string
+          evidence: Json
+          id: string
+          score: number
+          space_id: string
+          status: string
+          tier: number
+          updated_at: string
+        }
+        Insert: {
+          a_id: string
+          b_id: string
+          created_at?: string
+          evidence: Json
+          id?: string
+          score: number
+          space_id: string
+          status?: string
+          tier: number
+          updated_at?: string
+        }
+        Update: {
+          a_id?: string
+          b_id?: string
+          created_at?: string
+          evidence?: Json
+          id?: string
+          score?: number
+          space_id?: string
+          status?: string
+          tier?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "duplicate_candidates_space_id_a_id_fkey"
+            columns: ["space_id", "a_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "duplicate_candidates_space_id_b_id_fkey"
+            columns: ["space_id", "b_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "duplicate_candidates_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exports: {
         Row: {
           completed_at: string | null

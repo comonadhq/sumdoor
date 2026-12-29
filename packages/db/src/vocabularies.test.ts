@@ -14,6 +14,7 @@ import type {
   baseCurrencyRuns,
   categories,
   categoryMappings,
+  duplicateCandidates,
   exports,
   fxRates,
   importBatches,
@@ -79,6 +80,9 @@ import {
   type DeliveryDetail,
   type DeliveryReason,
   type DeliveryStatus,
+  type DUPLICATE_CANDIDATE_STATUSES,
+  type DUPLICATE_PROPOSAL_TIERS,
+  type DuplicateCandidateStatus,
   type EXPORT_DELIMITERS,
   type EXPORT_KINDS,
   type ExportDelimiter,
@@ -659,6 +663,8 @@ type ActivityTypesByLane = [
         "import_undone",
         "import_restored",
         "notification_settings_changed",
+        "duplicate_found",
+        "transaction_needs_review",
       ]
     >
   >,
@@ -1009,6 +1015,9 @@ type Static = [
       Exclude<TransactionKind, "standard" | "loan_interest" | "refund" | "adjustment">
     >
   >,
+  Held<Equal<typeof DUPLICATE_PROPOSAL_TIERS, readonly [3, 4, 5]>>,
+  Held<Equal<typeof DUPLICATE_CANDIDATE_STATUSES, readonly ["open", "merged", "dismissed"]>>,
+  Held<Equal<(typeof duplicateCandidates.$inferSelect)["status"], DuplicateCandidateStatus>>,
   Held<Equal<typeof TRANSFER_STATUSES, readonly ["auto", "confirmed"]>>,
   Held<Equal<TransferStatus, "auto" | "confirmed">>,
   Held<Equal<typeof TRANSFER_SUGGESTION_STATUSES, readonly ["open", "accepted", "rejected"]>>,
@@ -1065,9 +1074,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 177;
+    const held: Static["length"] = 180;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([177, [false, false]]);
+    expect([held, widened]).toEqual([180, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -1090,6 +1099,7 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.categories.flow_type_default",
       "public.category_mappings.match",
       "public.category_mappings.provider",
+      "public.duplicate_candidates.status",
       "public.exports.delimiter",
       "public.exports.kind",
       "public.exports.status",

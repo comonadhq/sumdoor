@@ -385,3 +385,23 @@ test("the daily Inbox sweep strips scheduler metadata before calling the handler
     }),
   ).toEqual({});
 });
+
+test("[control:B21-IDS] detection takes one posted source and no statement content", () => {
+  const schema = TASK_PAYLOADS["ledger.detect_duplicates"];
+  const spaceId = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  for (const key of ["transactionId", "importBatchId", "syncRunId"]) {
+    const payload = { spaceId, [key]: id };
+    expect(schema.parse(payload)).toEqual(payload);
+    expect(schema.safeParse({ ...payload, description: "AB" }).success).toBe(false);
+  }
+  for (const extra of [
+    {},
+    { transactionId: id, importBatchId: id },
+    { transactionId: "AB" },
+    { postedIds: [id] },
+    { to: "EUR" },
+  ]) {
+    expect(schema.safeParse({ spaceId, ...extra }).success).toBe(false);
+  }
+});

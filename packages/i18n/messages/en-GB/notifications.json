@@ -1,4 +1,11 @@
 {
+  "duplicates": {
+    "action": "Review matches",
+    "body": "Check the matching Transactions before you merge them.",
+    "preview": "Check the matches in Sumdoor.",
+    "subject": "You have matches to review",
+    "title": "Possible duplicates"
+  },
   "email": {
     "heading": "Sumdoor notices",
     "manage": "Manage notices",
@@ -12,5 +19,12 @@
     "restored": "Your usual email settings have been restored.",
     "title": "Email preferences",
     "undo": "Undo"
+  },
+  "review": {
+    "action": "Review Transactions",
+    "body": "Check the details of the Transactions that need your attention.",
+    "preview": "Check the details in Sumdoor.",
+    "subject": "You have Transactions to review",
+    "title": "Transactions need review"
   }
 }
