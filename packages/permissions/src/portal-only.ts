@@ -47,6 +47,13 @@ export const PORTAL_ONLY = [
   },
 
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D4) ═══════════════════════════════════ */
+  {
+    procedure: "documents.download",
+    kind: "binary_deviation",
+    reason:
+      "REST streams the original file. tRPC, MCP and the CLI receive a short-lived signed URL.",
+    lands: "B19",
+  },
   { procedure: "inbox.ingestEmail", kind: "portal_only", reason: "jobs → API only", lands: "B19" },
   {
     procedure: "merchants.resolutionSource",

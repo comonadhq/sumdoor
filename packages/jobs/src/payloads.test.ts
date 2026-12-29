@@ -375,3 +375,13 @@ test("[control:MATCH-SOURCE] a match task carries exactly one scalar source in a
   ])
     expect(schema.safeParse(payload).success).toBe(false);
 });
+
+test("the daily Inbox sweep strips scheduler metadata before calling the handler", () => {
+  expect(ROUTED_TASKS.has("inbox.no_match_sweep")).toBe(true);
+  expect(
+    TASK_PAYLOADS["inbox.no_match_sweep"].parse({
+      timestamp: new Date("2026-10-20"),
+      timezone: "UTC",
+    }),
+  ).toEqual({});
+});

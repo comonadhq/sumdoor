@@ -709,6 +709,31 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     },
   ],
   /* lane: C */
+  [
+    "inbox.delete",
+    {
+      description: "Delete an unmatched Inbox item and its files",
+      flags: [text("id", "id", "Inbox item ID")],
+    },
+  ],
+  [
+    "documents.list",
+    {
+      description: "List documents, newest first",
+      flags: flagsOf({
+        limit: wholeNumber("Rows to a page, from 1 to 200"),
+        after: textFlag("Last ID on the previous page"),
+      }),
+    },
+  ],
+  [
+    "documents.get",
+    { description: "Read document details", flags: [text("id", "id", "Inbox item ID")] },
+  ],
+  [
+    "documents.download",
+    { description: "Get a short-lived download URL", flags: [text("id", "id", "Inbox item ID")] },
+  ],
   ["inbox.address", { description: "Read the current Inbox address", flags: [] }],
   [
     "inbox.rotateAddress",

@@ -686,6 +686,8 @@ type ActivityTypesByLane = [
         "inbox_transaction_created",
         "inbox_sender_block_changed",
         "inbox_address_rotated",
+        "inbox_deleted",
+        "inbox_no_match",
       ]
     >
   >,

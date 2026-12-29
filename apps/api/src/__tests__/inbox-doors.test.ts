@@ -1,20 +1,27 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 
 import {
   activities,
   inboxBlocklist,
   inboxItems,
+  notificationDeliveries,
   providerWebhooksInPrivate,
 } from "@sumdoor/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { requireDefinition } from "@sumdoor/notifications/registry";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { CONFIRM_TOKEN_TTL_MS } from "../api/confirm";
 import { asService } from "../api/roles";
 import { createApp } from "../app";
 import { currentInboxAddress } from "../services/access/read-contracts";
 import { rotateInboxAddress } from "../services/access/write-contracts";
 import { storeProviderCallback } from "../services/connections/write-contracts";
+import * as documents from "../services/inbox/documents";
+import { run as sweep } from "../services/inbox/jobs/no-match-sweep";
+import { ownsDocumentPath } from "../services/inbox/read-contracts";
+import { createRecordedTransaction } from "../services/jobs/context";
 import { callInline } from "../services/jobs/dispatcher-of";
 import {
   gps,
@@ -25,6 +32,7 @@ import {
 } from "../services/ledger/__tests__/attachment-fixtures";
 import { receiptPdf } from "../services/ledger/__tests__/pdf-fixture";
 import { attachmentStorage } from "../services/ledger/transaction-attachments";
+import { mailpitDatabase } from "../services/notifications/__tests__/mailpit";
 import { appRouter } from "../trpc/routers/_app";
 import { dataOf, DOORS, type FourDoors, openFourDoors, type Person, refusalOf } from "./four-doors";
 import { ADMIN_ID, contextFor, loginAs, openDatabase, spaceIdOf, userPrincipal } from "./harness";
@@ -491,3 +499,531 @@ test("[control:INGEST-PREVIEW] the jobs-only Door stores safe HTML receipt text 
   if (!path) throw new Error("missing preview");
   expect((await vault.read(path))?.toString()).toBe("Tea & coffee");
 });
+
+const original = async (person: Person, status: "pending" | "matched" = "pending") => {
+  const id = crypto.randomUUID();
+  const path = person.spaceId + "/inbox/" + id + ".png";
+  await vault.store(path, { bytes: png, mediaType: "image/png", ext: "png" });
+  objects.add(path);
+  await admin.insert(inboxItems).values({
+    spaceId: person.spaceId,
+    id,
+    source: "upload",
+    filePaths: [path],
+    receivedAt: "2026-10-31T10:00:00.000Z",
+    type: "receipt",
+    status,
+  });
+  return { id, path };
+};
+
+test("[control:DOCUMENT-PATH] an Inbox path must stay inside the caller's Space", () => {
+  const prefix = owner.spaceId + "/inbox/";
+  expect(ownsDocumentPath(owner.spaceId, prefix + "preview/page.png")).toBe(true);
+  for (const path of [
+    other.spaceId + "/inbox/x",
+    prefix + "../x",
+    prefix + "%2e%2e/x",
+    prefix + "/x",
+    prefix + "x?token",
+    owner.spaceId + "/uploads/file",
+  ]) {
+    expect(ownsDocumentPath(owner.spaceId, path)).toBe(false);
+  }
+});
+
+test("[control:DOCUMENT-DOORS] the original has identical non-text bytes on REST and three signed reads", async () => {
+  await original(owner);
+  const { id } = await original(owner);
+  const page = await doors.cli(owner.jwt, ["inbox", "list-documents", "--limit", "1", "--json"]);
+  expect(page.exitCode).toBe(0);
+  const firstPage = list.parse(JSON.parse(page.stdout));
+  expect(firstPage.items).toHaveLength(1);
+  const first = firstPage.items[0];
+  if (!first) throw new Error("Missing document");
+  expect(firstPage.next).toBe(first.id);
+  const token = await doors.mintKey(owner, ["documents.read"]);
+  for (const door of DOORS) {
+    const get = { bearer: owner.jwt, procedure: "documents.get", input: { id } };
+    const detail = dataOf(await doors.call(door, get));
+    expect(detail).toMatchObject({ id, type: "receipt", status: "pending", amountMinor: null });
+    for (const key of ["filePaths", "sender", "subject", "messageId", "spaceId", "signedUrl"])
+      expect(detail).not.toHaveProperty(key);
+    const page = dataOf(
+      await doors.call(door, {
+        bearer: owner.jwt,
+        procedure: "documents.list",
+        input: { limit: 200 },
+      }),
+    );
+    expect(page).toMatchObject({ items: expect.arrayContaining([detail]) });
+    const request = { ...get, procedure: "documents.download" };
+    for (const bearer of [owner.jwt, token]) {
+      const answer = await doors.call(door, { ...request, bearer });
+      const file = dataOf(answer);
+      if (door === "rest") {
+        expect(file).toEqual(new Uint8Array(png));
+        if (!answer.ok) throw new Error("Expected file");
+        expect(answer.headers?.get("content-type")).toStartWith("image/png");
+        expect(answer.headers?.get("content-disposition")).toBe("attachment");
+        expect(answer.headers?.get("cache-control")).toBe("no-store");
+        expect(answer.headers?.get("x-content-type-options")).toBe("nosniff");
+      } else {
+        const { signedUrl } = z.object({ signedUrl: z.url() }).parse(file);
+        const response = await fetch(signedUrl);
+        expect(response.status).toBe(200);
+        expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(png));
+      }
+    }
+    for (const procedure of ["documents.get", "documents.download", "inbox.delete"]) {
+      const foreign = (id: string) =>
+        doors.call(door, { bearer: other.jwt, procedure, input: { id } });
+      const refusal = refusalOf(await foreign(id));
+      expect(refusal.code).toBe("FORBIDDEN");
+      expect(refusal).toEqual(refusalOf(await foreign(crypto.randomUUID())));
+    }
+    const foreign = list.parse(
+      dataOf(await doors.call(door, { bearer: other.jwt, procedure: "documents.list", input: {} })),
+    );
+    expect(foreign.items.some((item) => item.id === id)).toBe(false);
+    for (const bearer of [read, write]) {
+      for (const procedure of ["documents.list", "documents.get", "documents.download"])
+        expect(
+          refusalOf(
+            await doors.call(door, {
+              bearer,
+              procedure,
+              input: procedure === "documents.list" ? {} : { id },
+            }),
+          ).code,
+        ).toMatch(/SCOPE_REQUIRED|FORBIDDEN/);
+    }
+    for (const bearer of [read, token]) {
+      expect(
+        refusalOf(await doors.call(door, { bearer, procedure: "inbox.delete", input: { id } }))
+          .code,
+      ).toMatch(/SCOPE_REQUIRED|FORBIDDEN/);
+    }
+  }
+  const principal = userPrincipal(ADMIN_ID, await spaceIdOf(db, ADMIN_ID), "aal2");
+  const caller = appRouter.createCaller(contextFor(db, principal));
+  for (const get of [caller.documents.get, caller.documents.download, caller.inbox.delete]) {
+    await expect(get({ id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  }
+}, 30000);
+
+test("[control:INBOX-DELETE] only a confirmed unmatched item loses its objects and row on each Door", async () => {
+  const matched = await original(owner, "matched");
+  const mismatch = await original(owner);
+  for (const door of DOORS) {
+    const { id, path } = await original(owner);
+    const request = {
+      procedure: "inbox.delete",
+      bearer: owner.jwt,
+      input: { id },
+      requestId: crypto.randomUUID(),
+    };
+    const challenge = await doors.call(door, request);
+    expect(refusalOf(challenge)).toMatchObject({
+      code: "CONFIRM_REQUIRED",
+      reason: "Permanently delete this Inbox item and all its files?",
+    });
+    if (challenge.ok || !challenge.confirmToken) throw new Error("Missing challenge");
+    const replay = { ...request, confirmToken: challenge.confirmToken };
+    expect(refusalOf(await doors.call(door, { ...replay, input: { id: mismatch.id } })).code).toBe(
+      "CONFIRM_REQUIRED",
+    );
+    const clock = spyOn(Date, "now").mockReturnValue(Date.now() + CONFIRM_TOKEN_TTL_MS + 1);
+    try {
+      expect(refusalOf(await doors.call(door, replay)).code).toBe("CONFIRM_REQUIRED");
+    } finally {
+      clock.mockRestore();
+    }
+    expect(
+      refusalOf(await doors.call(door, { ...request, input: { id: matched.id } })).reason,
+    ).toBe("unmatch_required");
+    expect(await vault.read(matched.path)).toEqual(png);
+    expect(await vault.read(path)).toEqual(png);
+    expect(dataOf(await doors.confirmed(door, request))).toEqual({ inboxItemId: id });
+    expect(await vault.read(path)).toBeNull();
+    for (const reader of DOORS) {
+      expect(
+        refusalOf(await doors.call(reader, { ...request, procedure: "documents.get" })).code,
+      ).toBe("FORBIDDEN");
+    }
+    const deleted = await admin
+      .select()
+      .from(activities)
+      .where(
+        and(
+          eq(activities.spaceId, owner.spaceId),
+          eq(activities.type, "inbox_deleted"),
+          sql`${activities.payload}->>'inboxItemId'=${id}`,
+        ),
+      );
+    expect(deleted).toMatchObject([
+      { band: "audit", priority: 4, undo: null, payload: { inboxItemId: id } },
+    ]);
+  }
+}, 30000);
+
+test("[control:INBOX-RETRY] refuse foreign and shared paths before deletion, then retry after partial Storage failure", async () => {
+  const { id, path } = await original(owner);
+  const otherFile = await original(other);
+  const shared = await original(owner);
+  const request = { bearer: write, procedure: "inbox.delete", input: { id } };
+  const update = (filePaths: string[]) =>
+    admin.update(inboxItems).set({ filePaths }).where(eq(inboxItems.id, id));
+  for (const bad of [otherFile.path, shared.path, owner.spaceId + "/inbox/../uploads/forged"]) {
+    await update([path, bad]);
+    expect(
+      refusalOf(
+        await doors.call("rest", {
+          ...request,
+          bearer: owner.jwt,
+          procedure: "documents.download",
+        }),
+      ).code,
+    ).toBe("FORBIDDEN");
+    expect(refusalOf(await doors.call("rest", request)).code).toBe("FORBIDDEN");
+    expect(await vault.read(path)).toEqual(png);
+  }
+  const preview = path + ".preview";
+  await vault.store(preview, { bytes: png, mediaType: "image/png", ext: "png" });
+  objects.add(preview);
+  await update([path, preview]);
+  const remove = documents.removeDocumentFiles;
+  const fault = spyOn(documents, "removeDocumentFiles").mockImplementationOnce(async (paths) => {
+    await remove(paths.slice(0, 1));
+    throw new Error("Storage failure");
+  });
+  try {
+    expect(refusalOf(await doors.confirmed("rest", request)).code).toBe("SERVICE_UNAVAILABLE");
+  } finally {
+    fault.mockRestore();
+  }
+  expect((await rows()).find((item) => item.id === id)?.filePaths).toEqual([path, preview]);
+  expect(await vault.read(preview)).toBeNull();
+  expect(await vault.read(path)).toEqual(png);
+  expect(dataOf(await doors.confirmed("rest", request))).toEqual({ inboxItemId: id });
+  expect(await vault.read(path)).toBeNull();
+  expect(await vault.read(otherFile.path)).toEqual(png);
+  expect(await vault.read(shared.path)).toEqual(png);
+});
+
+test("[control:INBOX-ERASURE] Space cleanup removes nested objects and replays without touching a neighbour", async () => {
+  const person = await doors.mintPerson("erase-inbox", home);
+  try {
+    const { path } = await original(person);
+    const nested = person.spaceId + "/overrides/logos/a.png";
+    const neighbour = await original(owner);
+    await vault.store(nested, { bytes: png, mediaType: "image/png", ext: "png" });
+    objects.add(nested);
+    await documents.eraseSpaceDocuments(person.spaceId);
+    await documents.eraseSpaceDocuments(person.spaceId);
+    expect(await vault.read(path)).toBeNull();
+    expect(await vault.read(nested)).toBeNull();
+    expect(await vault.read(neighbour.path)).toEqual(png);
+  } finally {
+    await person.user.drop();
+  }
+});
+
+test("[control:INBOX-SWEEP] only pending items at least 90 days old change, once, under the job role", async () => {
+  const now = new Date("2025-07-30T00:00:00.000Z");
+  const cutoff = Date.parse("2025-05-01T00:00:00.000Z");
+  const cases = [
+    ["pending", 1, "pending"],
+    ["pending", 0, "no_match"],
+    ["pending", -1, "no_match"],
+    ["processing", -1, "processing"],
+    ["suggested", -1, "suggested"],
+    ["matched", -1, "matched"],
+    ["archived", -1, "archived"],
+    ["no_match", -1, "no_match"],
+  ] as const;
+  const inputs = cases.map(([status, offset, expected]) => ({
+    id: crypto.randomUUID(),
+    status,
+    expected,
+    receivedAt: new Date(cutoff + offset).toISOString(),
+  }));
+  const { spaceId } = owner;
+  await admin.insert(inboxItems).values(
+    inputs.map<typeof inboxItems.$inferInsert>(({ status, id, receivedAt }) => ({
+      spaceId,
+      id,
+      receivedAt,
+      status,
+      type: status === "processing" ? null : "receipt",
+      source: "upload",
+      filePaths: [spaceId + "/inbox/" + id + ".png"],
+    })),
+  );
+  const run = () =>
+    sweep(
+      {},
+      {
+        signal: new AbortController().signal,
+        withTransaction: createRecordedTransaction({
+          correlationId: crypto.randomUUID(),
+          transact: (work) => jobs.transaction(work),
+        }),
+      },
+      now,
+    );
+  const lockedId = inputs[2]?.id;
+  if (!lockedId) throw new Error("Missing lock fixture");
+  await admin.transaction(async (tx) => {
+    await tx.select().from(inboxItems).where(eq(inboxItems.id, lockedId)).for("update");
+    await run();
+    expect((await rows()).find((item) => item.id === lockedId)?.status).toBe("pending");
+  });
+  await run();
+  await run();
+  const items = await rows();
+  const history = await admin
+    .select()
+    .from(activities)
+    .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "inbox_no_match")));
+  expect(history).toHaveLength(2);
+  for (const { id, status, expected } of inputs) {
+    expect(items.find((item) => item.id === id)?.status).toBe(expected);
+    if (status !== expected)
+      expect(history).toContainEqual(
+        expect.objectContaining({
+          band: "audit",
+          priority: 4,
+          undo: null,
+          actorKind: "system",
+          door: "job",
+          payload: { inboxItemId: id },
+        }),
+      );
+  }
+});
+
+test("[control:INBOX-NOTICES] receipt and security channels match their event policies", () => {
+  expect(requireDefinition("receipt_match_suggested")).toMatchObject({
+    event: "receipt.match_suggested",
+    class: "service",
+    priority: 3,
+    email: "off",
+    push: "off",
+    combine: { wait: 1440 },
+    entityScope: "inbox.read",
+  });
+  expect(requireDefinition("receipt_matched")).toMatchObject({
+    event: "receipt.match_confirmed",
+    class: "service",
+    priority: 3,
+    email: "never",
+    push: "never",
+    combine: null,
+    entityScope: "inbox.read",
+  });
+  expect(requireDefinition("inbox_address_rotated")).toMatchObject({
+    event: "inbox.address_rotated",
+    class: "security",
+    priority: 2,
+    email: "locked_on",
+    push: "off",
+    combine: null,
+    entityScope: "inbox.read",
+  });
+});
+
+async function postReceipt(address: string) {
+  const key = Buffer.from("synthetic-inbound-key");
+  const emailId = crypto.randomUUID();
+  const messageId = "receipt-" + emailId;
+  keys.add("resend:" + messageId);
+  const app = createApp({
+    database: db,
+    router: appRouter,
+    env: {
+      RESEND_WEBHOOK_SECRET: "whsec_" + key.toString("base64"),
+      RESEND_RECEIVING_API_KEY: "synthetic",
+    },
+    dispatchInbox: async (id) =>
+      callInline(
+        db,
+        "inbox.ingestEmail",
+        { emailId: id },
+        {
+          key: "synthetic",
+          request: async (url) => {
+            if (url.endsWith(emailId))
+              return Response.json({ id, html: "<p>Synthetic receipt</p>" });
+            if (url.endsWith("/attachments")) return Response.json({ data: [] });
+            throw new Error("Unexpected receiving request");
+          },
+        },
+      ),
+  });
+  const body = JSON.stringify({
+    type: "email.received",
+    data: {
+      email_id: emailId,
+      message_id: messageId,
+      from: "receipt@example.test",
+      to: [address],
+    },
+  });
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = createHmac("sha256", key)
+    .update(`${emailId}.${timestamp}.${body}`)
+    .digest("base64");
+  const res = await app.request("/webhook/resend-inbound", {
+    method: "POST",
+    body,
+    headers: {
+      "content-type": "application/json",
+      "svix-id": emailId,
+      "svix-timestamp": String(timestamp),
+      "svix-signature": "v1," + signature,
+    },
+  });
+  expect(res.status).toBe(200);
+  const callbacks = await admin
+    .select({ id: providerWebhooksInPrivate.idempotencyKey })
+    .from(providerWebhooksInPrivate)
+    .where(eq(providerWebhooksInPrivate.idempotencyKey, "resend:" + messageId));
+  const documents = (await rows()).filter((row) => row.messageId === messageId);
+  return [callbacks.length, documents.length];
+}
+
+function expectPrivate(value: unknown, addresses: string[]) {
+  const encoded = JSON.stringify(value);
+  expect(encoded.includes("@inbox.sumdoor.com")).toBe(false);
+  for (const address of addresses) {
+    const [slug] = address.split("@");
+    if (!slug) throw new Error("Missing slug");
+    for (const part of [slug, address]) {
+      const digest = createHash("sha256").update(part).digest();
+      expect(
+        [part, digest.toString("hex"), digest.toString("base64")].some((s) => encoded.includes(s)),
+      ).toBe(false);
+    }
+  }
+}
+
+async function checkMailpit(ids: string[], addresses: string[]) {
+  const dbUrl = new URL(mailpitDatabase(process.env));
+  const origin = "http://127.0.0.1:" + (Number(dbUrl.port) + 2);
+  const key = crypto.randomUUID();
+  const app = createApp({
+    database: db,
+    router: appRouter,
+    env: {
+      INTERNAL_API_KEY: key,
+      SUMDOOR_EMAIL_LINK_SECRET: crypto.randomUUID(),
+      SMTP_URL: process.env.SMTP_URL,
+      SUMDOOR_APP_URL: "https://app.example.test",
+      SUMDOOR_API_URL: "https://api.example.test",
+    },
+  });
+  for (const deliveryId of ids) {
+    const response = await app.request("/trpc/notifications.send", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-internal-key": key },
+      body: JSON.stringify({ json: { deliveryId } }),
+    });
+    expect(response.status).toBe(200);
+  }
+  const [user] = await admin.execute(sql`select email from auth.users where id=${owner.user.id}`);
+  const search = new URL("/api/v1/search", origin);
+  search.searchParams.set("query", "to:" + z.email().parse(user?.email));
+  const { messages } = z
+    .object({ messages: z.array(z.object({ ID: z.string(), Subject: z.string() })) })
+    .parse(await (await fetch(search)).json());
+  const sent = messages.filter((message) => message.Subject === "Your Inbox address changed");
+  expect(sent).toHaveLength(ids.length);
+  for (const message of sent) {
+    const url = new URL("/api/v1/message/" + message.ID, origin);
+    const mail = await (await fetch(url)).json();
+    const headers = await (await fetch(url.href + "/headers")).json();
+    expect(headers).not.toHaveProperty("List-Unsubscribe");
+    expectPrivate([mail, headers], addresses);
+  }
+}
+
+test("[control:INBOX-ROTATION-MAIL] retirement stops delivery permanently and two locked notices omit both addresses", async () => {
+  const bearer = owner.jwt;
+  const address = z.object({ address: z.email() });
+  const current = async () =>
+    address.parse(dataOf(await doors.call("rest", { bearer, procedure: "inbox.address" }))).address;
+  const rotate = async () =>
+    address.parse(
+      dataOf(
+        await doors.confirmed("trpc", {
+          bearer,
+          procedure: "inbox.rotateAddress",
+          requestId: crypto.randomUUID(),
+        }),
+      ),
+    ).address;
+  const history = () =>
+    admin
+      .select()
+      .from(activities)
+      .where(
+        and(eq(activities.spaceId, owner.spaceId), eq(activities.type, "inbox_address_rotated")),
+      );
+  const old = await current();
+  const first = await rotate();
+  expect(await postReceipt(old)).toEqual([0, 0]);
+  expect(await postReceipt(first)).toEqual([1, 1]);
+  const audit = (await history()).find((row) => row.band === "audit");
+  if (!audit) throw new Error("Missing rotation audit");
+  for (const door of DOORS) {
+    expect(
+      refusalOf(
+        await doors.call(door, { bearer, procedure: "activities.undo", input: { id: audit.id } }),
+      ).reason,
+    ).toBe("not_undoable");
+  }
+  expect((await current()) === first).toBe(true);
+  const second = await rotate();
+  const addresses = [old, first, second];
+  expect(new Set(addresses).size).toBe(3);
+  expect(await postReceipt(first)).toEqual([0, 0]);
+  expect(await postReceipt(old)).toEqual([0, 0]);
+  const rotated = await history();
+  expect(rotated).toHaveLength(4);
+  const retained = await admin
+    .select()
+    .from(activities)
+    .where(eq(activities.spaceId, owner.spaceId));
+  const snapshots = await admin.execute(
+    sql`select * from private.platform_audit where space_id=${owner.spaceId} and door='inbox.rotateAddress'`,
+  );
+  expectPrivate([retained, snapshots], addresses);
+  expect(snapshots).toHaveLength(2);
+  expect(retained.filter((row) => row.type === "space_created").map((row) => row.payload)).toEqual([
+    {},
+  ]);
+  const notices = rotated.filter((row) => row.band === "notify");
+  expect(notices).toHaveLength(2);
+  for (const row of rotated) {
+    expect(row.undo).toBeNull();
+    expect(row.payload).toEqual({ rotatedAt: expect.any(String) });
+    expect(row.priority).toBe(row.band === "audit" ? 4 : 2);
+    expect(notices.filter((notice) => notice.dedupKey === row.dedupKey)).toHaveLength(1);
+  }
+  const deliveries = await admin
+    .select()
+    .from(notificationDeliveries)
+    .where(
+      inArray(
+        notificationDeliveries.activityId,
+        notices.map((notice) => notice.id),
+      ),
+    );
+  expect(deliveries.map((row) => row.channel)).toEqual(["email", "email"]);
+  if (process.env.SMTP_URL)
+    await checkMailpit(
+      deliveries.map((row) => row.id),
+      addresses,
+    );
+}, 30000);

@@ -11,6 +11,7 @@ import { addressOf, readAddress, rotationEffect } from "../../services/inbox/add
 import { SENDER_BLOCK, setSenderBlock } from "../../services/inbox/blocklist";
 import { createFromItem, INBOX_TRANSACTION_SCOPE } from "../../services/inbox/create-transaction";
 import { decideMatch, unmatchItem } from "../../services/inbox/decisions";
+import { deleteInboxItem } from "../../services/inbox/delete";
 import { ingest } from "../../services/inbox/ingest";
 import { ingestResult } from "../../services/inbox/jobs/ingest";
 import { match, withInboxWrite } from "../../services/inbox/match";
@@ -384,6 +385,37 @@ export const inboxRouter = router({
       if (!result.ok) throw doorError(result.refusal);
       afterMutation(ctx, result.events);
       return result.result;
+    }),
+  delete: spaceProcedure
+    .meta({
+      scope: "inbox.write",
+      rest: {
+        method: "DELETE",
+        path: "/inbox/{id}",
+        summary: "Delete an unmatched Inbox item and its files",
+      },
+      mcp: {
+        tool: "inbox_delete",
+        title: "Delete an Inbox item",
+        description:
+          "Permanently delete an unmatched Inbox item and its files. Requires a confirmToken.",
+        ...write,
+        destructiveHint: true,
+        confirm: true,
+      },
+    })
+    .input(z.strictObject({ id: z.guid() }))
+    .output(z.object({ inboxItemId: z.guid() }))
+    .mutation(async ({ ctx, input }) => {
+      const deleted = await deleteInboxItem(
+        ctx.db,
+        ctx.principal.spaceId,
+        input.id,
+        ctx.confirmation.confirm,
+      );
+      if (!deleted.ok) throw doorError(deleted.refusal);
+      afterMutation(ctx, deleted.events);
+      return deleted.result;
     }),
   ingestEmail: explicitInternalProcedure
     .input(TASK_PAYLOADS["inbox.ingest"])

@@ -1,6 +1,7 @@
 import type { Database } from "@sumdoor/db";
 import { callTRPCProcedure } from "@trpc/server";
 import { Hono } from "hono";
+import { z } from "zod";
 
 import { CONFIRM_TOKEN_HEADER, joinConfirmToken } from "../api/confirm";
 import { refusal } from "../api/errors";
@@ -43,6 +44,46 @@ function inputOf(door: Door, text: string, parts: Omit<RestParts, "body">): Rest
   return restInput(door, { ...parts, body });
 }
 
+const documentMediaType = z.enum([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "text/plain",
+]);
+
+async function streamFile(output: unknown, signal: AbortSignal) {
+  const file = z.object({ signedUrl: z.url() }).safeParse(output);
+  if (!file.success) return null;
+  try {
+    const url = new URL(file.data.signedUrl);
+    if (
+      url.origin !== new URL(process.env.SUPABASE_URL ?? "").origin ||
+      !url.pathname.startsWith("/storage/v1/object/sign/vault/")
+    )
+      return null;
+    const response = await fetch(url, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+      redirect: "error",
+    });
+    if (!response.ok || !response.body) {
+      await response.body?.cancel();
+      return null;
+    }
+    const mediaType = response.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase();
+    return new Response(response.body, {
+      headers: {
+        "Content-Type": documentMediaType.safeParse(mediaType).data ?? "application/octet-stream",
+        "Content-Disposition": "attachment",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
 export function v1Routes(deps: {
   readonly database: Database;
   readonly router: LadderRouter;
@@ -72,6 +113,7 @@ export function v1Routes(deps: {
         const input = canConfirm(door.mcp)
           ? joinConfirmToken(parsed.input, c.req.header(CONFIRM_TOKEN_HEADER))
           : parsed.input;
+        const entryDoor = entryDoorOf(c.req.header("sumdoor-door"));
         const output = await callTRPCProcedure({
           router: deps.router,
           path: door.path,
@@ -79,7 +121,7 @@ export function v1Routes(deps: {
           ctx: createContext({
             database: deps.database,
             requestId,
-            entryDoor: entryDoorOf(c.req.header("sumdoor-door")),
+            entryDoor,
             principal: c.get("principal"),
             request: c.req.raw,
             internalApiKey: undefined,
@@ -89,6 +131,15 @@ export function v1Routes(deps: {
           signal: c.req.raw.signal,
           batchIndex: 0,
         });
+        if (door.rest.binary) {
+          c.header("Cache-Control", "no-store");
+          if (entryDoor !== CLI_DOOR) {
+            const file = await streamFile(output, c.req.raw.signal);
+            if (file) return file;
+            const { status, body } = refusal({ code: "SERVICE_UNAVAILABLE" }, requestId);
+            return c.json(body, status);
+          }
+        }
         return c.json(output ?? null);
       },
     );

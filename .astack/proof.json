@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B15/S3 Both Sankey renderers honour one accessible contract",
-  "base": "4096dce98eb393e19970281f3d57fcd90025ec74",
+  "base": "a2b3310907659278b9edc1fbf39af0e97db23148",
   "scope": [
     {
       "path": ".astack/proof.json",
