@@ -32,6 +32,7 @@
         "MATCH-ACCESS",
         "MATCH-STALE",
         "MATCH-DECLINE-DRIFT",
+        "MATCH-VISIBLE",
         "MATCH-REFRESH",
         "MATCH-REASSIGN",
         "MATCH-EXPIRE"

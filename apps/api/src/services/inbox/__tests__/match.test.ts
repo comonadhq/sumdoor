@@ -627,3 +627,24 @@ test("[control:MATCH-MISSING] all Doors distinguish an absent conversion from a 
     });
   }
 });
+
+test("[control:MATCH-VISIBLE] exclusion keeps the link visible until unmatch", async () => {
+  const { id, suggestionId, spaceId, transactionId } = await proposedReceipt();
+  const original = (await getInboxItem(db, spaceId, id))?.filePaths;
+  const { attachmentId } = z
+    .object({ attachmentId: z.guid() })
+    .parse(dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId }))));
+  dataOf(
+    await doors.call(
+      "rest",
+      call("transactions.exclude", { ids: [transactionId], excluded: true }),
+    ),
+  );
+  const get = async () => dataOf(await doors.call("rest", call("inbox.get", { id })));
+  expect(await get()).toMatchObject({ status: "matched", link: { transactionId, attachmentId } });
+  dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
+  expect(await get()).toMatchObject({ status: "pending", link: null, suggestions: [] });
+  expect((await getInboxItem(db, spaceId, id))?.filePaths).toEqual(original);
+  expect(await db.select().from(attachments).where(eq(attachments.id, attachmentId))).toEqual([]);
+  expect(dataOf(await doors.call("rest", start(id)))).toMatchObject({ suggestions: [] });
+});

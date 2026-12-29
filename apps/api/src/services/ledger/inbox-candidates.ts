@@ -200,7 +200,10 @@ export async function inboxLink(
           ? undefined
           : inArray(
               attachments.transactionId,
-              db.select({ id: tx.id }).from(tx).where(posted(spaceId)),
+              db
+                .select({ id: tx.id })
+                .from(tx)
+                .where(and(eq(tx.spaceId, spaceId), visibleTransactionsWhere())),
             ),
       ),
     );
