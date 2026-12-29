@@ -65,7 +65,7 @@ export interface MatchFacts {
   };
 }
 
-function normalise(name: string | null) {
+export function normalise(name: string | null) {
   const tokens =
     (name ?? "")
       .normalize("NFKD")

@@ -1,5 +1,9 @@
+import { z } from "zod";
+
 import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
+import { holdsScope } from "../../api/scope";
+import { inboxSuggestions, SUGGESTION } from "../../services/inbox/read-contracts";
 import {
   ATTACHMENT_RESULT,
   attachTransaction,
@@ -205,11 +209,17 @@ export const transactionsRouter = router({
       },
       scope: "transactions.read",
     })
-    .output(TRANSACTION_DETAIL)
+    .output(TRANSACTION_DETAIL.extend({ suggestions: z.array(SUGGESTION).optional() }))
     .query(async ({ ctx, input }) => {
       const transaction = await getTransaction(ctx.db, ctx.principal.spaceId, input.id);
       if (transaction === null) throw doorError({ code: "FORBIDDEN" });
-      return transaction;
+      if (!holdsScope(ctx.principal, "inbox.read")) return transaction;
+      const suggestions = await inboxSuggestions(ctx.db, ctx.principal.spaceId, {
+        transactionId: input.id,
+      });
+      return suggestions.length || transaction.attachments.some((file) => file.inboxItemId)
+        ? { ...transaction, suggestions }
+        : transaction;
     }),
   update: rowScoped(TRANSACTIONS_UPDATE, spaceOfTransaction)
     .meta({

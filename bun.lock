@@ -29,6 +29,7 @@
         "@sumdoor/health": "workspace:*",
         "@sumdoor/i18n": "workspace:*",
         "@sumdoor/import": "workspace:*",
+        "@sumdoor/inbox": "workspace:*",
         "@sumdoor/jobs": "workspace:*",
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/llm": "workspace:*",

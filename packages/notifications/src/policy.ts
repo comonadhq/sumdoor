@@ -58,6 +58,7 @@ const transactionNotices = new Set([
   "envelope_overspent",
   "duplicate_found",
   "transaction_needs_review",
+  "receipt_match_suggested",
 ]);
 export type NoticeSource = {
   readonly origin: "live" | "import" | "first_sync" | "relink" | "base_currency_recompute";

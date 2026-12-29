@@ -5,8 +5,7 @@ import { z } from "zod";
 import { doorError } from "../../api/errors";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import { requireScope } from "../../api/scope";
-import type { TriggerAfterCommit } from "../../trpc/init";
-import type { DomainEvent } from "./events";
+import type { DomainEvent, UndoHooks } from "./events";
 import { defaultActivityRegistry } from "./registry";
 
 export const UNDO_INPUT = z.strictObject({ id: z.guid() });
@@ -22,7 +21,7 @@ export async function undoActivity(
   principal: SpacePrincipal,
   id: string,
   confirm: (effect: string) => void,
-  hooks: { requestId: string; triggerAfterCommit: TriggerAfterCommit },
+  hooks: UndoHooks,
 ) {
   const { spaceId } = principal;
   const audit = await undoSource(db, spaceId, id);

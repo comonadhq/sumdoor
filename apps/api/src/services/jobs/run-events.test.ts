@@ -263,6 +263,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
         "test.load": { ...ambientTask, id: "test.load" },
         "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
         "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
+        "inbox.match": { ...ambientTask, id: "inbox.match" },
       },
       bodies: {
         "test.load": {
@@ -283,6 +284,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
           transactionMode: "ambient",
           run: async () => {
             calls.push("enrich");
+          },
+        },
+        "inbox.match": {
+          transactionMode: "ambient",
+          run: async () => {
+            calls.push("match");
           },
         },
         "ledger.detect_transfers": {
@@ -313,7 +320,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
     expect(calls).toEqual(["enrich", "detect"]);
     expect((await attempt()).deduplicated).toBe(false);
     expect((await attempt()).deduplicated).toBe(true);
-    expect(calls).toEqual(["enrich", "detect", "detect"]);
+    expect(calls).toEqual(["enrich", "detect", "detect", "match"]);
     expect(await rowsOf("CHF")).toEqual(rows);
   });
 
@@ -329,6 +336,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
           "test.load": { ...ambientTask, id: "test.load" },
           "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
           "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
+          "inbox.match": { ...ambientTask, id: "inbox.match" },
         },
         bodies: {
           "test.load": {
@@ -343,6 +351,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
                   },
                 ]);
               }
+            },
+          },
+          "inbox.match": {
+            transactionMode: "ambient",
+            run: async (payload) => {
+              calls.push("match:" + PAYLOAD.parse(payload).spaceId);
             },
           },
           "ledger.detect_transfers": {
@@ -361,7 +375,14 @@ describe("a job commits audit Activities with its changes and writes notices aft
       });
       await dispatcher.dispatchNow("test.load", { spaceId });
       await dispatcher.dispatchNow("test.load", { spaceId });
-      expect(calls).toEqual([spaceId, "detect:" + spaceId, secondSpace, "detect:" + secondSpace]);
+      expect(calls).toEqual([
+        spaceId,
+        "detect:" + spaceId,
+        "match:" + spaceId,
+        secondSpace,
+        "detect:" + secondSpace,
+        "match:" + secondSpace,
+      ]);
     } finally {
       await second.drop();
     }

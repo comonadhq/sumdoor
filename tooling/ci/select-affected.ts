@@ -307,6 +307,10 @@ const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
     "tooling/lint/copy-literals.test.ts",
     "tooling/seed-reference.test.ts",
   ],
+  "packages/inbox/src/calibration.test.ts": [
+    "packages/inbox/src/score.test.ts",
+    "tooling/eval/inbox.test.ts",
+  ],
   "tooling/pg-tap.ts": ["tooling/pg-tap.test.ts"],
   "tooling/auth/sign-in-link.ts": [
     "tooling/scripts/dev-bootstrap.test.ts",

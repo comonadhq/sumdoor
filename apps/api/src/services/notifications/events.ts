@@ -18,7 +18,7 @@ import type { DoorError } from "../../api/errors";
 import type { TriggerAfterCommit } from "../../trpc/init";
 import { readNotificationPreferences, spaceOwnerId, timeZone } from "../access/read-contracts";
 import type { JobChildWaiter } from "../jobs/context";
-import type { DomainEvent, JsonObject } from "../ledger/events";
+import type { DomainEvent as LedgerEvent, JsonObject } from "../ledger/events";
 import {
   type ActivityConsumer,
   type ActivitySpec,
@@ -31,6 +31,8 @@ import {
   POSTED_EVENT,
   type RegisteredEvent,
 } from "./registry";
+
+type DomainEvent = LedgerEvent & { readonly noticeSource?: NoticeSource };
 
 export type {
   ActivityConsumer,
@@ -191,7 +193,11 @@ registerActivityEvents(LANE_B_ACTIVITY_TYPES, [
   },
 ]);
 
-type UndoHooks = { readonly requestId: string; readonly triggerAfterCommit: TriggerAfterCommit };
+export type UndoHooks = {
+  readonly inboxWriters?: import("../ledger/read-contracts").InboxWriters;
+  readonly requestId: string;
+  readonly triggerAfterCommit: TriggerAfterCommit;
+};
 type InverseResult =
   | { ok: true; events: readonly (DomainEvent & { undo: null })[] }
   | { ok: false; refusal: DoorError };
@@ -451,7 +457,10 @@ type PlannedActivity = {
   readonly groupId: string | null;
 } & (
   | (Extract<ActivitySpec, { band: "audit" }> & { readonly undo: JsonObject | null })
-  | (Extract<ActivitySpec, { band: "notify" }> & { readonly undo: null })
+  | (Extract<ActivitySpec, { band: "notify" }> & {
+      readonly undo: null;
+      readonly source?: NoticeSource;
+    })
 );
 
 function planActivities(
@@ -487,7 +496,14 @@ function planActivities(
       }
       seenKeys.add(batchKey);
       planned.push(
-        spec.band === "audit" ? { ...spec, ...data, undo } : { ...spec, ...data, undo: null },
+        spec.band === "audit"
+          ? { ...spec, ...data, undo }
+          : {
+              ...spec,
+              ...data,
+              undo: null,
+              ...(domainEvent.noticeSource && { source: domainEvent.noticeSource }),
+            },
       );
     }
   }
@@ -522,6 +538,7 @@ export async function emit(
       case "notify": {
         const notice: EmitNoticeInput = {
           ...envelope,
+          ...(item.source && { source: item.source }),
           type: item.type,
           priority: item.priority,
           dedupKey: item.dedupKey,

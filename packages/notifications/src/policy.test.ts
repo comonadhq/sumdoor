@@ -164,6 +164,7 @@ test("history never produces Transaction notices and large spend uses local cale
       "envelope_overspent",
       "duplicate_found",
       "transaction_needs_review",
+      "receipt_match_suggested",
     ])
       expect(isNews(type, { origin, effectiveDate: "2026-10-24" }, now, "Europe/London")).toBe(
         false,
@@ -171,6 +172,7 @@ test("history never produces Transaction notices and large spend uses local cale
     expect(isNews("import_completed", { origin }, now, "Europe/London")).toBe(true);
   }
   const fresh = { origin: "live", effectiveDate: "2026-10-21" } as const;
+  expect(isNews("receipt_match_suggested", fresh, now, "Europe/London")).toBe(true);
   expect(isNews("large_spend", fresh, now, "Europe/London")).toBe(true);
   expect(isNews("large_spend", fresh, now, "Asia/Kolkata")).toBe(false);
   expect(isNews("large_spend", { ...fresh, rateMissing: true }, now, "Europe/London")).toBe(false);

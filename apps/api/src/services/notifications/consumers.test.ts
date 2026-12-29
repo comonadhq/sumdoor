@@ -67,7 +67,8 @@ test.each([
   async ({ field, key, digest, expected }) => {
     const payload = { [field]: key };
     for (const id of [...expected].reverse()) {
-      if (id === "ledger.enrich" || id === "ledger.detect_transfers") continue;
+      if (id === "ledger.enrich" || id === "ledger.detect_transfers" || id === "inbox.match")
+        continue;
       remove.push(
         registerActivityConsumer({
           event: "transaction.posted",
@@ -108,7 +109,7 @@ test.each([
         {
           id,
           payload:
-            id === "ledger.enrich" || id === "ledger.detect_transfers"
+            id === "ledger.enrich" || id === "ledger.detect_transfers" || id === "inbox.match"
               ? { spaceId: envelope.spaceId, ...payload }
               : payload,
           entityId: "space-1",
@@ -161,6 +162,7 @@ test("a failed child stops its chain before broadcast and the next event still r
     "ledger.enrich",
     "ledger.enrich",
     "ledger.detect_transfers",
+    "inbox.match",
     "broadcast",
   ]);
   expect(failures).toEqual([
@@ -289,3 +291,29 @@ test.each(["importBatchId", "syncRunId"])(
     ]);
   },
 );
+
+test("Inbox matching rejects ambiguous posted Transaction sources", () => {
+  const event = "transaction.posted";
+  const consumer = defaultActivityRegistry
+    .consumersFor(event)
+    .find((row) => row.id === "inbox.match");
+  if (consumer?.kind !== "task") throw new Error("Missing match consumer");
+  const transactionId = crypto.randomUUID();
+  const importBatchId = crypto.randomUUID();
+  const syncRunId = crypto.randomUUID();
+  const sources: Record<string, string>[] = [
+    { transactionId, importBatchId },
+    { transactionId, syncRunId },
+    { importBatchId, syncRunId },
+    { transactionId, importBatchId, syncRunId },
+  ];
+  for (const payload of sources) {
+    expect(() =>
+      consumer.payload({
+        event: { event, keyParts: [transactionId], payload },
+        envelope,
+        idempotencyKey: "test",
+      }),
+    ).toThrow("Ambiguous posted Transaction source");
+  }
+});

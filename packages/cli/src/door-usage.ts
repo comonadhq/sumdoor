@@ -728,5 +728,31 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     },
   ],
   ["inbox.get", { description: "Read one Inbox item", flags: [text("id", "id", "Inbox item ID")] }],
+  [
+    "inbox.match",
+    { description: "Find matches", flags: flagsOf({ id: textFlag("Inbox item ID") }) },
+  ],
+  [
+    "inbox.confirmMatch",
+    {
+      description: "Confirm a match",
+      flags: flagsOf({ id: textFlag("Inbox item ID"), suggestionId: textFlag("Suggestion ID") }),
+    },
+  ],
+  [
+    "inbox.declineMatch",
+    {
+      description: "Decline a match",
+      flags: flagsOf({
+        id: textFlag("Inbox item ID"),
+        suggestionId: textFlag("Suggestion ID"),
+        reason: textFlag("Reason for declining"),
+      }),
+    },
+  ],
+  [
+    "inbox.unmatch",
+    { description: "Remove a match", flags: flagsOf({ id: textFlag("Inbox item ID") }) },
+  ],
   ["onboarding.get", { description: "Read onboarding progress", flags: [] }],
 ]);

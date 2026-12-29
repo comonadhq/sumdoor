@@ -1,153 +1,361 @@
 {
   "version": 1,
-  "change": "B19/S5 Score Inbox candidates and verify the frozen pairs",
-  "base": "d73b36fe737027741f9e95b4fa2747f0ae81a727",
+  "change": "B19/S5b Preserve decisions and floors when either side arrives",
+  "base": "c013cd42b95c3fd5dc3755b8deab074dae8cab04",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": ".github/workflows/production.yml",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/__tests__/inbox-doors.test.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/__tests__/extraction.test.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/__tests__/ingest.test.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
+      "obligation": "MATCH-CANDIDATES",
+      "modelRefs": ["EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/decisions.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly", "Alternatives"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/events.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/jobs/match.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/match.ts",
+      "obligation": "MATCH-PROFILE",
+      "modelRefs": ["Bounded", "Stable"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "MATCH-CANDIDATES",
+      "modelRefs": ["EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/run-events.test.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/inbox-read-contracts.test.ts",
+      "obligation": "MATCH-CANDIDATES",
+      "modelRefs": ["EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/inbox-candidates.ts",
+      "obligation": "MATCH-CANDIDATES",
+      "modelRefs": ["EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "MATCH-CANDIDATES",
+      "modelRefs": ["EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "MATCH-CANDIDATES",
+      "modelRefs": ["EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/consumers.test.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/undo.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/activities.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/inbox.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/transactions.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "apps/jobs/src/queues.test.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/inbox/match.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
     },
     {
       "path": "bun.lock",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
       "path": "docs/product/blocks/B19.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "docs/product/pending/alex-b19-s5-matching-scorer.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "docs/product/domain/model.md",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "formal/b19-s5-matching-scorer/InboxScorer.cfg",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "docs/product/pending/alex-b19-s5b-bidirectional-matching.md",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "formal/b19-s5-matching-scorer/InboxScorer.tla",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "formal/b19-s5b-matching/InboxMatching.cfg",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "formal/b19-s5-matching-scorer/contract.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "formal/b19-s5b-matching/InboxMatching.tla",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "formal/b19-s5-matching-scorer/spec-drift.json",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "formal/b19-s5b-matching/contract.md",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "package.json",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "formal/b19-s5b-matching/spec-drift.json",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "packages/inbox/goldens/labels.json",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "packages/inbox/goldens/profile.json",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     },
     {
-      "path": "packages/inbox/package.json",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "packages/db/src/queries/inbox.ts",
+      "obligation": "MATCH-PROFILE",
+      "modelRefs": ["Bounded", "Stable", "Alternatives"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/inbox.json",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "packages/i18n/src/namespaces.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "packages/inbox/src/calibration.test.ts",
+      "obligation": "MATCH-PROFILE",
+      "modelRefs": ["Bounded", "Stable"]
+    },
+    {
+      "path": "packages/inbox/src/calibration.ts",
+      "obligation": "MATCH-PROFILE",
+      "modelRefs": ["Bounded", "Stable"]
     },
     {
       "path": "packages/inbox/src/index.ts",
-      "obligation": "INBOX-ELIGIBILITY",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold"]
-    },
-    {
-      "path": "packages/inbox/src/score.test.ts",
-      "obligation": "INBOX-ELIGIBILITY",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold"]
+      "obligation": "MATCH-PROFILE",
+      "modelRefs": ["Bounded", "Stable"]
     },
     {
       "path": "packages/inbox/src/score.ts",
-      "obligation": "INBOX-ELIGIBILITY",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold"]
+      "obligation": "MATCH-PROFILE",
+      "modelRefs": ["Bounded", "Stable"]
     },
     {
       "path": "packages/inbox/src/thresholds.ts",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "obligation": "MATCH-PROFILE",
+      "modelRefs": ["Bounded", "Stable"]
     },
     {
-      "path": "packages/inbox/tsconfig.json",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
     },
     {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
     },
     {
-      "path": "tooling/eval/inbox.test.ts",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
     },
     {
-      "path": "tooling/eval/inbox.ts",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "packages/notifications/src/policy.test.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
     },
     {
-      "path": "tooling/package.json",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "packages/notifications/src/policy.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "packages/notifications/src/registry.ts",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "MATCH-PROFILE",
+      "modelRefs": ["Bounded", "Stable"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "MATCH-DECISION",
+      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
     }
   ],
   "domain": {
     "context": "Inbox and documents",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/inbox/src/score.ts",
-      "symbol": "scoreMatch"
+      "path": "apps/api/src/services/inbox/match.ts",
+      "symbol": "match"
     },
     "terms": ["Inbox item", "Match suggestion", "Transaction", "Minor units"],
     "invariants": [
+      {
+        "name": "ExplicitLink",
+        "modelRef": "ExplicitLink"
+      },
+      {
+        "name": "SingleLink",
+        "modelRef": "SingleLink"
+      },
+      {
+        "name": "Alternatives",
+        "modelRef": "Alternatives"
+      },
+      {
+        "name": "EligibleOnly",
+        "modelRef": "EligibleOnly"
+      },
       {
         "name": "Bounded",
         "modelRef": "Bounded"
       },
       {
-        "name": "WithholdMissing",
-        "modelRef": "WithholdMissing"
-      },
-      {
-        "name": "Threshold",
-        "modelRef": "Threshold"
-      },
-      {
-        "name": "Reviewed",
-        "modelRef": "Reviewed"
+        "name": "Stable",
+        "modelRef": "Stable"
       }
     ],
     "adrs": [
@@ -157,8 +365,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b19-s5-matching-scorer/spec-drift.json",
-      "criteria": ["INBOX-SIGNALS", "INBOX-ELIGIBILITY", "INBOX-EVAL"]
+      "matrix": "formal/b19-s5b-matching/spec-drift.json",
+      "criteria": ["MATCH-CANDIDATES", "MATCH-PROFILE", "MATCH-DECISION", "MATCH-REPLAY"]
     }
   },
   "category": {
@@ -167,156 +375,183 @@
     },
     "objects": [
       {
-        "name": "MatchFacts",
+        "name": "DecisionWindow",
         "link": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "scoreMatch"
+          "path": "packages/inbox/src/calibration.ts",
+          "symbol": "calibrate"
         }
       },
       {
-        "name": "ScoredPair",
+        "name": "Floors",
         "link": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "scoreMatch"
+          "path": "packages/inbox/src/calibration.ts",
+          "symbol": "calibrate"
         }
       }
     ],
     "arrows": [
       {
-        "name": "scoreMatch",
-        "from": "MatchFacts",
-        "to": "ScoredPair",
+        "name": "calibrate",
+        "from": "DecisionWindow",
+        "to": "Floors",
         "link": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "scoreMatch"
+          "path": "packages/inbox/src/calibration.ts",
+          "symbol": "calibrate"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same pair facts, snapshots, calibration and decline history yield the same signals and decision.",
+    "equality": "The same ordered labels and previous checkpoint yield the same floors and last decision ID.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "Calibration uses no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "Calibration uses no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "Calibration uses no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "Calibration uses no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "Calibration uses no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "Calibration uses no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "Calibration uses no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "Calibration uses no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/inbox/src/score.test.ts"
+    "typedWitness": "packages/inbox/src/calibration.test.ts"
   },
   "abstraction": {
-    "hides": "The scorer compares names, dates and minor units. It applies weights and returns evidence with the decision.",
+    "hides": "One service selects candidates, locks both sides and keeps the decision evidence for each Space.",
     "callersKnow": [
-      "Supply the document and candidate facts for one Space.",
-      "Read a null match type as a withheld suggestion. Never attach automatically."
+      "Supply the Space and one document or Ledger source.",
+      "Use an explicit decision to link a file."
     ],
-    "deletionTest": "Each caller would have to compare the currencies and reproduce every curve and refusal.",
+    "deletionTest": "Each arrival path would have to implement the candidate rules and the lock order.",
     "alternatives": [
       {
-        "name": "Check only confidence",
-        "rejectedBecause": "A known Merchant with a missing rate can exceed the floor."
+        "name": "Link above the upper floor",
+        "rejectedBecause": "High confidence does not establish permission to attach the file."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "combine"
+          "path": "packages/inbox/src/calibration.ts",
+          "symbol": "calibrate"
         },
-        "modelAction": "Score"
+        "modelAction": "Calibrate"
       },
       {
         "concrete": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "scoreMatch"
+          "path": "apps/api/src/services/inbox/match.ts",
+          "symbol": "match"
         },
-        "modelAction": "Classify"
+        "modelAction": "Suggest"
       },
       {
         "concrete": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "classifyMatch"
+          "path": "apps/api/src/services/inbox/match.ts",
+          "symbol": "match"
         },
-        "modelAction": "Classify"
+        "modelAction": "Restore"
       },
       {
         "concrete": {
-          "path": "tooling/eval/inbox.ts",
-          "symbol": "evaluate"
+          "path": "apps/api/src/services/inbox/match.ts",
+          "symbol": "expireImport"
         },
-        "modelAction": "Verify"
+        "modelAction": "Expire"
       },
       {
         "concrete": {
-          "path": "tooling/eval/inbox.ts",
-          "symbol": "check"
+          "path": "apps/api/src/services/inbox/decisions.ts",
+          "symbol": "decideMatch"
         },
-        "modelAction": "Verify"
+        "modelAction": "Confirm"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/decisions.ts",
+          "symbol": "apply"
+        },
+        "modelAction": "Unmatch"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/decisions.ts",
+          "symbol": "mark"
+        },
+        "modelAction": "Decline"
+      },
+      {
+        "concrete": {
+          "path": "packages/inbox/src/calibration.ts",
+          "symbol": "calibrate"
+        },
+        "modelAction": "Replay"
       }
     ],
-    "omitted": [
-      "Tests cover the four signals, the order of ties, the purity rule, digest validation and exact metric values."
-    ]
+    "omitted": ["Tests check SQL, time windows, the four Doors and durable Undo receipts."]
   },
   "model": {
-    "module": "formal/b19-s5-matching-scorer/InboxScorer.tla",
-    "config": "formal/b19-s5-matching-scorer/InboxScorer.cfg",
+    "module": "formal/b19-s5b-matching/InboxMatching.tla",
+    "config": "formal/b19-s5b-matching/InboxMatching.cfg",
     "dependencies": [],
     "bounds": [
-      "One pair, 13 rounded scores, three penalties, three floors and both values of availability, label and profile integrity."
+      "One document, two Transactions, four eligibility sets, 19 or 20 labels, three starting floors and two targets."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Bounded", "WithholdMissing", "Threshold", "Reviewed"],
+    "invariants": [
+      "TypeOK",
+      "ExplicitLink",
+      "SingleLink",
+      "Alternatives",
+      "EligibleOnly",
+      "Bounded",
+      "Stable"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b19-s5-matching-scorer/InboxScorer.tla",
-    "action": "Classify",
-    "original": "  /\\ proposal' = IF available /\\ confidence >= floor",
-    "replacement": "  /\\ proposal' = IF confidence >= floor",
-    "defect": "The scorer proposes a match even when a rate is missing.",
+    "file": "formal/b19-s5b-matching/InboxMatching.tla",
+    "action": "Suggest",
+    "original": "  /\\ links' = links",
+    "replacement": "  /\\ links' = {t}",
+    "defect": "The proposal attaches a file without a decision.",
     "expect": {
       "kind": "invariant",
-      "name": "WithholdMissing"
+      "name": "ExplicitLink"
     }
   },
   "limits": [
-    "The model starts after weighting and rounding. Tests exercise each signal, the 90-day invoice advance window and the decline curve.",
-    "The model represents one pair and profile integrity as a flag. Replay verifies all 27 predictions and their order."
+    "The model holds one decision window constant. The tests exercise a change in the number and order of decisions.",
+    "Eligibility represents both arrival orders. Database tests check access, value changes, concurrent decisions and Import replay."
   ]
 }
