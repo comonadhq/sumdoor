@@ -12,9 +12,9 @@ test("I5_locked_fields_survive a Rule patch and FX and fingerprint stay intact",
     const { owner, other } = await store.seededPersonas();
     await store.withRolledBackRole({ role: "authenticated", userId: owner.userId }, async (db) => {
       const id = "00000000-0000-4000-8146-000000000213";
-      const [before] = await ruleTransactionRows(db, owner.spaceId, "2025-11-01", [id]);
+      const [before] = await ruleTransactionRows(db, owner.spaceId, { ids: [id] });
       if (!before) throw new Error("Missing locked fare");
-      expect(await ruleTransactionRows(db, other.spaceId, "2025-11-01", [id])).toEqual([]);
+      expect(await ruleTransactionRows(db, other.spaceId, { ids: [id] })).toEqual([]);
       const [category] = await db
         .select({ id: categories.id })
         .from(categories)
@@ -26,7 +26,7 @@ test("I5_locked_fields_survive a Rule patch and FX and fingerprint stay intact",
         patch: { categoryId: category.id, displayName: "Paid fare" },
       });
       expect(result.ok).toBe(true);
-      expect(await ruleTransactionRows(db, owner.spaceId, "2025-11-01", [id])).toEqual([
+      expect(await ruleTransactionRows(db, owner.spaceId, { ids: [id] })).toEqual([
         { ...before, displayName: "Paid fare" },
       ]);
     });

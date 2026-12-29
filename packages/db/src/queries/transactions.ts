@@ -2484,8 +2484,7 @@ export async function applyMerchantProposals(
 export async function ruleTransactionRows(
   db: Db,
   spaceId: string,
-  effectiveFrom: string,
-  ids?: readonly string[],
+  selection: { effectiveFrom: string } | { ids: readonly string[] },
 ) {
   const candidates = await db
     .select()
@@ -2494,8 +2493,9 @@ export async function ruleTransactionRows(
       combineAnd([
         eq(transactions.spaceId, spaceId),
         visibleTransactionsWhere(),
-        gte(transactions.effectiveDate, effectiveFrom),
-        ...(ids ? [inArray(transactions.id, ids)] : []),
+        "ids" in selection
+          ? inArray(transactions.id, selection.ids)
+          : gte(transactions.effectiveDate, selection.effectiveFrom),
       ]),
     )
     .orderBy(asc(transactions.id));

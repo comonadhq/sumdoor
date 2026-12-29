@@ -12,6 +12,7 @@ import {
   runWhere,
 } from "@sumdoor/db/queries/rules";
 import { ruleRuns, rules } from "@sumdoor/db/schema";
+import { TRPCError } from "@trpc/server";
 import { and, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 
@@ -210,21 +211,36 @@ export async function run(
   await lockRuleOrder(db, spaceId);
   const current = await findRun(db, spaceId, ruleRunId, true);
   if (!current || current.status !== "running") throw forbidden();
-  const { result } = await preview(
-    db,
-    spaceId,
-    { ruleId: current.ruleId, transactionIds: current.targetIds },
-    true,
-  );
-  if (result.previewRevision !== current.previewRevision) {
+  const checked = await db
+    .transaction(async (tx) => {
+      const { result } = await preview(
+        tx,
+        spaceId,
+        { ruleId: current.ruleId, transactionIds: current.targetIds },
+        true,
+      );
+      if (result.previewRevision !== current.previewRevision) throw conflict("stale_preview");
+      const written = await writer(tx, spaceId, { runId: ruleRunId, changes: result.changes });
+      if (
+        written.skipped.length ||
+        !isDeepStrictEqual(
+          written.appliedIds,
+          result.changes.map((change) => change.id),
+        )
+      )
+        throw conflict("stale_preview");
+      return { result, ...written };
+    })
+    .catch((error: unknown) => {
+      if (error instanceof TRPCError && (error.code === "FORBIDDEN" || error.code === "CONFLICT"))
+        return null;
+      throw error;
+    });
+  if (!checked) {
     await failRuleRun(db, spaceId, ruleRunId, "stale_preview");
     return { ruleRunId, affectedCount: 0 };
   }
-  const { undo, appliedIds, skipped } = await writer(db, spaceId, {
-    runId: ruleRunId,
-    changes: result.changes,
-  });
-  if (skipped.length || appliedIds.length !== result.affectedCount) throw conflict("stale_preview");
+  const { result, undo, appliedIds } = checked;
   const actionCodes = [...new Set(result.changes.flatMap((change) => Object.keys(change.actions)))];
   const [completed] = await db
     .update(ruleRuns)

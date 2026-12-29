@@ -2,7 +2,15 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import { type Db } from "@sumdoor/db/queries/db";
 import { findRun } from "@sumdoor/db/queries/rules";
-import { activities, ruleRuns, rules, transactions } from "@sumdoor/db/schema";
+import {
+  accounts,
+  activities,
+  categories,
+  ruleRuns,
+  rules,
+  tags,
+  transactions,
+} from "@sumdoor/db/schema";
 import {
   inRole,
   openRoleTestDb,
@@ -316,3 +324,99 @@ test("a removed Rule still reserves its ID for drafts in the same Space", () =>
       previewRule(db, spaceId, { draft: { ...draft, draftId: ruleId } }),
     ).rejects.toMatchObject({ code: "CONFLICT", cause: { doorError: { reason: "draft_exists" } } });
   }));
+
+test("an explicit visible Transaction before the start date is not a match", () =>
+  withOwner(async (db, spaceId) => {
+    const preview = await previewRule(db, spaceId, {
+      ...selected,
+      draft: { ...draft, effectiveFrom: "2027-01-01" },
+    });
+    expect(preview).toMatchObject({ affectedCount: 0, skipped: [{ id, reason: "no_match" }] });
+  }));
+
+for (const mode of [
+  "inactive",
+  "deleted",
+  "category",
+  "account",
+  "tag",
+  "date",
+  "hidden",
+  "writer",
+] as const)
+  test("rules.run records stale_preview after drift: " + mode, () =>
+    withOwner(async (db, spaceId) => {
+      const ref = crypto.randomUUID();
+      if (mode === "category")
+        await db.insert(categories).values({ id: ref, spaceId, name: "Fare", slug: ref });
+      if (mode === "account")
+        await db
+          .insert(accounts)
+          .values({
+            id: ref,
+            spaceId,
+            name: "Fare",
+            currency: "GBP",
+            kind: "checking",
+            classification: "asset",
+            manual: true,
+          });
+      if (mode === "tag") await db.insert(tags).values({ id: ref, spaceId, name: "Test fare" });
+      const request = {
+        ...selected,
+        draft: {
+          ...draft,
+          conditions:
+            mode === "account"
+              ? { all: [{ field: "accountId" as const, values: [ref] }] }
+              : draft.conditions,
+          actions: {
+            ...draft.actions,
+            ...(mode === "tag"
+              ? { addTagIds: [ref] }
+              : mode === "category"
+                ? { categoryId: ref }
+                : {}),
+          },
+        },
+      };
+      const { previewRevision } = await previewRule(db, spaceId, request);
+      const { runId, ruleId } = await applyRule(db, spaceId, {
+        ...request,
+        previewRevision,
+        mutationId: crypto.randomUUID(),
+      });
+      if (mode === "inactive" || mode === "deleted")
+        await db
+          .update(rules)
+          .set(mode === "inactive" ? { active: false } : { deletedAt: new Date().toISOString() })
+          .where(and(eq(rules.spaceId, spaceId), eq(rules.id, ruleId)));
+      if (mode === "category") await db.delete(categories).where(eq(categories.id, ref));
+      if (mode === "account") await db.delete(accounts).where(eq(accounts.id, ref));
+      if (mode === "tag") await db.delete(tags).where(eq(tags.id, ref));
+      if (mode === "date" || mode === "hidden")
+        await db
+          .update(transactions)
+          .set(
+            mode === "date"
+              ? { authorizedDate: "2025-10-31" }
+              : { removedAt: new Date().toISOString() },
+          )
+          .where(eq(transactions.id, id));
+      const reply = await inRole(db, { role: "sumdoor_service" }, async (tx) => {
+        await tx.update(ruleRuns).set({ status: "running" }).where(eq(ruleRuns.id, runId));
+        return run(tx, { spaceId, ruleRunId: runId }, async (writerDb, space, input) => {
+          const result = await applyRuleChanges(writerDb, space, input);
+          return mode === "writer" ? { ...result, appliedIds: [] } : result;
+        });
+      });
+      expect(reply).toEqual({ ruleRunId: runId, affectedCount: 0 });
+      expect(await findRun(db, spaceId, runId)).toMatchObject({
+        status: "failed",
+        failureCode: "stale_preview",
+      });
+      expect(
+        (await db.select().from(transactions).where(eq(transactions.id, id)))[0]?.displayName,
+      ).toBeNull();
+    }),
+  );

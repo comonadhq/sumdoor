@@ -50,7 +50,7 @@ async function lockedRows(db: Db, spaceId: string, ids: string[]) {
   if (!first) return [];
   const locked = await lockVisibleTransactionsByIds(db, spaceId, [first, ...rest]);
   if (!locked.ok) return [];
-  return ruleTransactionRows(db, spaceId, "0001-01-01", ids);
+  return ruleTransactionRows(db, spaceId, { ids });
 }
 
 async function write(db: Db, spaceId: string, row: Row, values: Values) {

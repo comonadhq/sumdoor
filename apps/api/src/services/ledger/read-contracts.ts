@@ -695,7 +695,7 @@ export async function ruleCandidates(
     const locked = await lockVisibleTransactionsByIds(db, spaceId, [first, ...rest]);
     if (!locked.ok) return [];
   }
-  return ruleTransactionRows(db, spaceId, effectiveFrom, ids);
+  return ruleTransactionRows(db, spaceId, ids ? { ids } : { effectiveFrom });
 }
 
 export async function ruleReferencesExist(
