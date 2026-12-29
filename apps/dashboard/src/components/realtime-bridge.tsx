@@ -14,6 +14,16 @@ export function RealtimeBridge({ spaceId }: { readonly spaceId: string }) {
 
   const handleBroadcastEvent = useCallback(
     (event: SpaceBroadcastEvent) => {
+      if (event.table === "inbox_items" || event.table === "match_suggestions") {
+        void queryClient.invalidateQueries(trpc.inbox.list.pathFilter());
+        void queryClient.invalidateQueries(trpc.inbox.get.pathFilter());
+        void queryClient.invalidateQueries(trpc.transactions.get.pathFilter());
+        void queryClient.invalidateQueries(trpc.onboarding.get.pathFilter());
+      }
+      if (event.table === "inbox_blocklist")
+        void queryClient.invalidateQueries(trpc.inbox.list.pathFilter());
+      if (event.table === "spaces")
+        void queryClient.invalidateQueries(trpc.inbox.address.pathFilter());
       if (event.table === "merchants") {
         void queryClient.invalidateQueries(trpc.merchants.pathFilter());
         void queryClient.invalidateQueries(trpc.search.pathFilter());

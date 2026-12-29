@@ -72,6 +72,7 @@ test("[control:ONBOARDING-READ] all four Doors derive progress before and after 
       { id: "base_currency", required: true, state: "todo" },
       { id: "first_data", required: false, state: "todo" },
       { id: "ai_client", required: false, state: "todo" },
+      { id: "inbox_address", required: false, state: "todo" },
     ],
     bankConnect: disabled,
     checklistDismissedAt: null,
@@ -81,7 +82,7 @@ test("[control:ONBOARDING-READ] all four Doors derive progress before and after 
   dataOf(await save({ homeCountry: "GB" }));
   const country = await read(bearer);
   expect(country.requiredComplete).toBeFalse();
-  expect(country.steps.map((step) => step.state)).toEqual(["done", "todo", "todo", "todo"]);
+  expect(country.steps.map((step) => step.state)).toEqual(["done", "todo", "todo", "todo", "todo"]);
   expect(country.bankConnect).toEqual({
     ...disabled,
     detail: "Bank connections for United Kingdom are not enabled yet — import a CSV instead",
@@ -89,7 +90,7 @@ test("[control:ONBOARDING-READ] all four Doors derive progress before and after 
   dataOf(await save({ baseCurrency: "GBP" }));
   const ready = await read(bearer);
   expect(ready.requiredComplete).toBeTrue();
-  expect(ready.steps.map((step) => step.state)).toEqual(["done", "done", "todo", "todo"]);
+  expect(ready.steps.map((step) => step.state)).toEqual(["done", "done", "todo", "todo", "todo"]);
   dataOf(
     await doors.call("trpc", {
       bearer,
@@ -101,6 +102,7 @@ test("[control:ONBOARDING-READ] all four Doors derive progress before and after 
     "done",
     "done",
     "done",
+    "todo",
     "todo",
   ]);
 });
@@ -265,21 +267,38 @@ test("[control:ONBOARDING-PERSONAS] owner@ and other@ control their own list. pa
   }
 });
 
-test("[control:ONBOARDING-PROJECTION] the two optional facts never gate required completion", () => {
+test("[control:ONBOARDING-PROJECTION] optional facts never gate required completion", () => {
   const project: (facts: StepFacts) => Progress = progressOf;
   const flags = [false, true];
   for (const home_country of flags) {
     for (const base_currency of flags) {
       for (const first_data of flags) {
-        for (const ai_client of flags) {
-          const facts = { home_country, base_currency, first_data, ai_client };
-          const progress = project(facts);
-          expect(progress.requiredComplete).toBe(home_country && base_currency);
-          expect(Object.keys(facts)).toEqual(progress.steps.map(({ id }) => id));
-          for (const { id, state } of progress.steps)
-            expect(state).toBe(facts[id] ? "done" : "todo");
-        }
+        for (const ai_client of flags)
+          for (const inbox_address of flags) {
+            const facts = { home_country, base_currency, first_data, ai_client, inbox_address };
+            const progress = project(facts);
+            expect(progress.requiredComplete).toBe(home_country && base_currency);
+            expect(Object.keys(facts)).toEqual(progress.steps.map(({ id }) => id));
+            for (const { id, state } of progress.steps)
+              expect(state).toBe(facts[id] ? "done" : "todo");
+          }
       }
     }
   }
+});
+
+test("only a first email in this Space completes the Inbox step, including reuse of an upload", async () => {
+  const owner = await person(),
+    other = await person();
+  const state = async (user: Person) =>
+    (await read(user.jwt)).steps.find((step) => step.id === "inbox_address")?.state;
+  const id = crypto.randomUUID();
+  await asServiceRole(
+    database,
+    sql`insert into public.inbox_items(id,space_id,file_paths,source) values (${id},${owner.spaceId},array['receipt.png'],'upload')`,
+  );
+  expect(await state(owner)).toBe("todo");
+  await asServiceRole(database, sql`update public.inbox_items set source='email' where id=${id}`);
+  expect(await state(owner)).toBe("done");
+  expect(await state(other)).toBe("todo");
 });

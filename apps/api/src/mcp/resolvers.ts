@@ -79,7 +79,7 @@ const LANE_A_ACCOUNT_ARGUMENTS = accountArgumentMap([
 const LANE_B_ACCOUNT_ARGUMENTS = accountArgumentMap();
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0011 D5) ═══════════════════════════════════ */
-const LANE_C_ACCOUNT_ARGUMENTS = accountArgumentMap();
+const LANE_C_ACCOUNT_ARGUMENTS = accountArgumentMap([["inbox_create_transaction", "accountId"]]);
 
 export function composeAccountArgumentMaps({
   spine = SPINE_ACCOUNT_ARGUMENTS,

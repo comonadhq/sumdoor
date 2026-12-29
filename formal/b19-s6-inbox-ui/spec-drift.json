@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b19-s6-inbox-ui/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/inbox-actions.test.ts",
+    "apps/api/src/services/ledger/__tests__/inbox-write-contracts.test.ts",
+    "apps/dashboard/e2e/inbox.spec.ts"
+  ],
+  "links": [
+    {
+      "criterion": "INBOX-CREATE",
+      "controls": [
+        "INBOX-SCOPES",
+        "INBOX-ROLLBACK",
+        "INBOX-MANUAL",
+        "INBOX-CANONICAL",
+        "INBOX-FOREIGN",
+        "INBOX-CASH"
+      ]
+    },
+    {
+      "criterion": "INBOX-PRIVACY",
+      "controls": [
+        "INBOX-ROTATE",
+        "INBOX-SENDER",
+        "INBOX-ADMIN"
+      ]
+    },
+    {
+      "criterion": "INBOX-FACTS",
+      "controls": [
+        "INBOX-ADDRESS",
+        "INBOX-EMAIL",
+        "INBOX-PREVIEW",
+        "INBOX-EMPTY"
+      ]
+    }
+  ],
+  "exemptions": []
+}

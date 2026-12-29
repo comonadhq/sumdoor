@@ -27,5 +27,13 @@ export const OPTIONAL_ONBOARDING_STEPS: readonly OptionalOnboardingStep[] = [
         renderOptionalStep("ai_client"),
       ),
   },
+  {
+    id: "inbox_address",
+    block: "B19",
+    render: () =>
+      import("../get-started/render").then(({ renderOptionalStep }) =>
+        renderOptionalStep("inbox_address"),
+      ),
+  },
   /* lane: spine */
 ];

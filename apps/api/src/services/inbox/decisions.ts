@@ -56,6 +56,8 @@ async function lockPair(
     .for("update");
   const [suggestion] = choices;
   if (!suggestion && input.suggestionId) return missing;
+  if (!suggestion && action === "unmatch" && item.status === "matched")
+    return { ...stale, directItemId: item.id };
   if (!suggestion || choices.length !== 1 || suggestion.status !== status) return stale;
   const { transactionId } = suggestion;
   await lockInboxTransactions(db, spaceId, [transactionId]);
@@ -154,21 +156,38 @@ async function apply(
   };
 }
 
+export async function unmatchItem(db: Db, spaceId: string, input: Input, writers: InboxWriters) {
+  return withInboxWrite(db, spaceId, async (write) => {
+    const locked = await lockPair(write, spaceId, input, "confirmed", "unmatch");
+    if (locked.ok) return apply(write, spaceId, "unmatch", locked.prepared, writers);
+    if (!("directItemId" in locked)) return locked;
+    const inboxItemId = locked.directItemId;
+    const link = await inboxLink(write, spaceId, inboxItemId);
+    if (!link) return stale;
+    await lockInboxTransactions(write, spaceId, [link.transactionId]);
+    const pair = { inboxItemId, ...link };
+    const removed = await writers.unlinkInboxAttachment(write, spaceId, pair);
+    if (!removed) return stale;
+    await setMatchStatus(write, spaceId, inboxItemId);
+    const result = { ...pair, suggestionId: null };
+    const event: DomainEvent = {
+      event: "receipt.unmatched",
+      keyParts: [inboxItemId, link.transactionId, "receipt.unmatched"],
+      payload: result,
+    };
+    return { ok: true as const, result, events: [...removed.events, event] };
+  });
+}
+
 export async function decideMatch(
   db: Db,
   spaceId: string,
-  op: Action,
+  op: "confirm" | "decline",
   input: Input,
   writers: InboxWriters,
 ) {
   return withInboxWrite(db, spaceId, async (write) => {
-    const locked = await lockPair(
-      write,
-      spaceId,
-      input,
-      op === "unmatch" ? "confirmed" : "open",
-      op,
-    );
+    const locked = await lockPair(write, spaceId, input, "open", op);
     if (!locked.ok) return locked;
     return apply(write, spaceId, op, locked.prepared, writers, input.reason);
   });

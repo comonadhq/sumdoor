@@ -1,6 +1,14 @@
 import { z } from "zod";
 
-export const REALTIME_TABLES = ["spaces", "sync_runs", "base_currency_runs", "merchants"] as const;
+export const REALTIME_TABLES = [
+  "spaces",
+  "sync_runs",
+  "base_currency_runs",
+  "merchants",
+  "inbox_items",
+  "match_suggestions",
+  "inbox_blocklist",
+] as const;
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];
 
 export const REALTIME_OPS = ["INSERT", "UPDATE", "DELETE"] as const;

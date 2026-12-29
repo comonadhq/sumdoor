@@ -56,6 +56,10 @@
     "timezoneLabel": "Time zone",
     "title": "Choose your home country"
   },
+  "inboxAddress": {
+    "description": "Forward a receipt or invoice to this address and we’ll mark this step as done when it arrives.",
+    "title": "Set up your Inbox"
+  },
   "optional": "Optional",
   "skip": "Skip for now",
   "stepCounter": "Step {current} of {total}"
