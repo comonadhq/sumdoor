@@ -179,7 +179,7 @@ export async function resnapshotTransactions(
   const base = await holdBaseCurrency(db, spaceId);
   const { inputs: rows, candidates } = await lockRefundInputs(db, spaceId, ids, "edit");
   const found = new Set(rows.map((row) => row.id));
-  const missing = ids.filter((id) => !found.has(id));
+  const missing = ids.filter((id) => !found.has(id.toLowerCase()));
   if (missing.length > 0) {
     throw new RangeError(`the Space has no Transaction ${missing.join(", ")}`);
   }

@@ -149,7 +149,9 @@ export function purchaseInputs(db: Db, spaceId: string, ids: readonly string[]) 
       fxRateDate: t.fxRateDate,
     })
     .from(t)
-    .where(and(eq(t.spaceId, spaceId), inArray(t.id, [...ids])));
+    .where(
+      and(eq(t.spaceId, spaceId), inArray(t.id, [...new Set(ids.map((id) => id.toLowerCase()))])),
+    );
 }
 
 export async function lockPurchaseCredits(

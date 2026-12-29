@@ -92,13 +92,13 @@ export async function classifyTransactions(
       previous.flatMap((row) => row.merchantId ?? []),
     ));
   const sources = await transferRows(db, spaceId, inArray(t.id, [...ids]));
-  const prior = new Map(previous.map((row) => [row.id, row.merchantId]));
+  const prior = new Map(previous.map((row) => [row.id.toLowerCase(), row.merchantId]));
   const historyChanges = sources.flatMap((row) => {
     const old = prior.get(row.id);
     return old && old !== row.merchantId ? [row, { ...row, merchantId: old }] : [row];
   });
   const dependent = await creditsAfter(db, spaceId, historyChanges, "classify");
-  const targets = new Set(ids);
+  const targets = new Set(sources.map((row) => row.id));
   const extra = dependent.filter((row) => !targets.has(row.id));
   const rows = [...sources, ...extra];
   requireLocked(scope, rows);

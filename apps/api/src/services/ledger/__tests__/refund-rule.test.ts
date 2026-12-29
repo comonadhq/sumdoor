@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, spyOn, test } from "bun:test";
 
 import { createAccount } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
@@ -14,6 +14,7 @@ import { sqlstateOf } from "../../../api/errors";
 import { emit } from "../../emission";
 import { assignMerchant } from "../../enrichment/merchants";
 import { openFxStores } from "../../fx/__tests__/fx-store";
+import * as fx from "../fx";
 import { fillAbsentSnapshots, resnapshotTransactions } from "../fx";
 import { run as recompute } from "../jobs/recompute-base";
 import { run as retry } from "../jobs/retry-snapshots-space";
@@ -998,3 +999,34 @@ test("One retry fills hidden refunds in a chunk before their purchase", async ()
     expect(await retry({ spaceId }, ctx)).toEqual({ spaceId, filled: 0 });
   });
 }, 30000);
+
+test("Uppercase source IDs send each refund to the snapshot writer once", async () => {
+  await stores.withRolledBack(async (db) => {
+    const { spaceId, accountId, currency } = await fixture(db);
+    const row = { spaceId, accountId, currency, ...merchant };
+    const purchase = await insertRow(db, { ...row, bookedDate: dayBefore });
+    const credit = await insertRow(db, {
+      ...row,
+      id: "a" + crypto.randomUUID().slice(1),
+      amountMinor: 500,
+      flowType: "income",
+    });
+    await resnapshotTransactions(db, spaceId, [purchase]);
+    const writer = spyOn(fx, "resnapshotTransactions");
+    try {
+      const changes = await classifyTransactions(db, spaceId, [
+        purchase.toUpperCase(),
+        credit.toUpperCase(),
+      ]);
+      expect(writer.mock.calls.map((call) => call[2])).toEqual([[credit]]);
+      expect(changes.map((change) => change.keyParts[0])).toEqual([credit]);
+      expect(await storedSnapshot(db, credit)).toMatchObject({
+        fxRateDate: dayBefore,
+        baseAmountMinor: 418,
+      });
+    } finally {
+      writer.mockRestore();
+    }
+    expect(await resnapshotTransactions(db, spaceId, [credit.toUpperCase()])).toEqual([]);
+  });
+});
