@@ -418,10 +418,12 @@ type Move = "supersession" | "relink" | "merge" | "mirror";
 export async function moveCanonical(
   db: Db,
   spaceId: string,
-  from: string,
-  to: string,
+  fromId: string,
+  toId: string,
   change: Move,
 ) {
+  const from = fromId.toLowerCase();
+  const to = toId.toLowerCase();
   const base = await holdBaseCurrency(db, spaceId);
   const affected = await transferPairs(
     db,
@@ -541,14 +543,7 @@ async function competingPairs(rows: Leg[], rate: RateReader, usedFees: Set<strin
     .filter(hasAmount)
     .filter((row) => isCandidate(row) && !row.transferId && !row.lockedFields.includes("kind"));
   if (new Set(available.map((row) => row.accountId)).size < 2) return [];
-  const fees = available.filter(
-    (row) =>
-      !usedFees.has(row.id) &&
-      row.flowType === "fees_interest" &&
-      row.providerTxnId &&
-      !row.manual &&
-      (row.mode === "fee" || row.method === "fee"),
-  );
+  const fees = available.filter((row) => !usedFees.has(row.id) && isProviderFee(row));
   const incoming = available
     .filter((row) => row.amountMinor > 0)
     .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
@@ -567,15 +562,18 @@ async function competingPairs(rows: Leg[], rate: RateReader, usedFees: Set<strin
         continue;
       }
       if (leg.accountId === out.accountId) continue;
-      const charges = fees.filter(
-        (fee) =>
-          fee.accountId === out.accountId &&
-          fee.effectiveDate === out.effectiveDate &&
-          fee.currency === out.currency &&
-          (out.currency === leg.currency
-            ? -BigInt(fee.amountMinor) === -BigInt(out.amountMinor) - BigInt(leg.amountMinor)
-            : !!out.providerBankRef && out.providerBankRef === fee.providerBankRef),
-      );
+      const charges = fees.filter((fee) => {
+        const side = fee.accountId === out.accountId ? out : leg;
+        if (
+          fee.accountId !== side.accountId ||
+          fee.effectiveDate !== side.effectiveDate ||
+          fee.currency !== side.currency
+        )
+          return false;
+        return out.currency === leg.currency
+          ? -BigInt(fee.amountMinor) === -BigInt(out.amountMinor) - BigInt(leg.amountMinor)
+          : !!side.providerBankRef && side.providerBankRef === fee.providerBankRef;
+      });
       if (!charges.length) pairs.push(await rate(out, leg, []));
       else for (const fee of charges) pairs.push(await rate(out, leg, [fee]));
     }

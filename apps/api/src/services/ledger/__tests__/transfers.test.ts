@@ -3,7 +3,7 @@ import { afterAll, expect, test } from "bun:test";
 import { createAccount } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import { createImportBatch } from "@sumdoor/db/queries/import-batches";
-import { transferPairs } from "@sumdoor/db/queries/transfers";
+import { moveRejections, transferPairs } from "@sumdoor/db/queries/transfers";
 import { saveValuation } from "@sumdoor/db/queries/valuations";
 import {
   activities,
@@ -702,5 +702,132 @@ test("Cash reports retain the Cash node for a prior card ATM withdrawal", async 
       sankeyNode: "cash_unallocated",
     });
     expect(report.data.coverage.countedRows).toBe(2);
+  });
+});
+
+test.each(["source", "destination", "merge"])(
+  "Uppercase UUIDs keep the refusal in database order on %s",
+  async (input) => {
+    await rollback.withRolledBack(async (db) => {
+      const { spaceId } = await mintSpace(db, "EUR");
+      const account = {
+        spaceId,
+        accountId: await mintAccount(db, spaceId, "EUR"),
+        currency: "EUR",
+      };
+      const from = await insertInBase(db, account, { id: "c0000000-0000-4000-8000-000000000001" });
+      const to = await insertInBase(db, account, { id: "b0000000-0000-4000-8000-000000000002" });
+      const peer = await insertInBase(
+        db,
+        { ...account, accountId: await mintAccount(db, spaceId, "EUR") },
+        {
+          id: "a0000000-0000-4000-8000-000000000003",
+          amountMinor: 1000,
+        },
+      );
+      await db.insert(rejectedTransfers).values({ spaceId, aId: peer, bId: from });
+      if (input === "merge")
+        await moveCanonical(db, spaceId, from.toUpperCase(), to.toUpperCase(), "merge");
+      else
+        await moveRejections(
+          db,
+          spaceId,
+          input === "source" ? from.toUpperCase() : from,
+          input === "destination" ? to.toUpperCase() : to,
+        );
+      expect(
+        await db.select().from(rejectedTransfers).where(eq(rejectedTransfers.spaceId, spaceId)),
+      ).toMatchObject([{ aId: peer, bId: to }]);
+    });
+  },
+);
+
+test.each(["outflow", "inflow", "both", "wrong day"])(
+  "Provider fee discovery on %s",
+  async (side) => {
+    await rollback.withRolledBack(async (db) => {
+      const { spaceId } = await mintSpace(db, "EUR");
+      const source = { spaceId, accountId: await mintAccount(db, spaceId, "EUR"), currency: "EUR" };
+      const target = { ...source, accountId: await mintAccount(db, spaceId, "EUR") };
+      const bookedDate = "2026-11-01";
+      const outflowId = await insertInBase(db, source, { method: "transfer", amountMinor: -1200 });
+      const inflowId = await insertInBase(db, target, { bookedDate, amountMinor: 1000 });
+      const addFee = (account: typeof source, day: string) =>
+        insertInBase(db, account, {
+          amountMinor: -200,
+          bookedDate: day,
+          method: "fee",
+          flowType: "fees_interest",
+          providerTxnId: crypto.randomUUID(),
+        });
+      const fee =
+        side === "outflow"
+          ? await addFee(source, date)
+          : await addFee(target, side === "wrong day" ? date : bookedDate);
+      if (side === "both") await addFee(source, date);
+      const result = await detectTransfers(db, spaceId, { transactionId: inflowId });
+      if (side === "both" || side === "wrong day") {
+        expect(result.events.map((event) => event.event)).toEqual(
+          side === "both" ? ["transfer.suggested"] : [],
+        );
+        expect(await transferPairs(db, spaceId)).toEqual([]);
+      } else {
+        expect(await onlyPair(db, spaceId)).toMatchObject({
+          outflowTxnId: outflowId,
+          inflowTxnId: inflowId,
+          feeTxnIds: [fee],
+          evidence: { fee_explained: true },
+        });
+        expect((await detectTransfers(db, spaceId, { transactionId: outflowId })).events).toEqual(
+          [],
+        );
+      }
+      await db.execute(sql`set constraints all immediate`);
+    });
+  },
+);
+
+test("Provider fee discovery uses the incoming reference and the outflow FX date", async () => {
+  await rollback.withRolledBack(async (db) => {
+    const { spaceId } = await mintSpace(db, "GBP");
+    await db.execute(sql`insert into public.fx_rates(date,base,quote,rate,provider)
+      values(${date},'EUR','GBP',0.8800000000,'ecb') on conflict (date,base,quote) do update set rate=excluded.rate`);
+    const outflowId = await insertRow(db, {
+      spaceId,
+      accountId: await mintAccount(db, spaceId, "GBP"),
+      currency: "GBP",
+      amountMinor: -9000,
+      originalCurrency: "GBP",
+      originalAmountMinor: -9000,
+      method: "transfer",
+    });
+    const target = {
+      spaceId,
+      accountId: await mintAccount(db, spaceId, "EUR"),
+      currency: "EUR",
+      bookedDate: "2026-11-01",
+      providerBankRef: "incoming",
+    };
+    await insertRow(db, {
+      ...target,
+      amountMinor: 10000,
+      originalCurrency: "EUR",
+      originalAmountMinor: 10000,
+    });
+    const charge = {
+      ...target,
+      amountMinor: -100,
+      method: "fee",
+      flowType: "fees_interest",
+    } as const;
+    const fee = await insertRow(db, { ...charge, providerTxnId: "fee" });
+    await insertRow(db, { ...charge, providerTxnId: "other", providerBankRef: "unrelated" });
+    await detectTransfers(db, spaceId, { transactionId: outflowId });
+    expect(await onlyPair(db, spaceId)).toMatchObject({
+      feeTxnIds: [fee],
+      fxSpreadMinor: 112,
+      fxRateDate: date,
+    });
+    await db.execute(sql`set constraints all immediate`);
   });
 });

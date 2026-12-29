@@ -170,7 +170,9 @@ export async function hasMirrorChange(db: Db, spaceId: string, source: PostedSou
   return !!row;
 }
 
-export async function moveRejections(db: Db, spaceId: string, from: string, to: string) {
+export async function moveRejections(db: Db, spaceId: string, fromId: string, toId: string) {
+  const from = fromId.toLowerCase();
+  const to = toId.toLowerCase();
   const rows = await db
     .select()
     .from(rejectedTransfers)
