@@ -116,6 +116,9 @@ For S0 (#440), `formal/s0-provider-webhooks/Callbacks.tla` and `formal/s0-provid
 For B14/S3 (#395), `formal/b14-s3-transfer-detection/Detection.tla` and `formal/b14-s3-transfer-detection/Detection.cfg` check `TypeOK`, `ExactLinks`, `Canonical`, `KeptLeg`, `BalanceDelivery`, `SpreadOwnership` and `ReplaySafe`.
 The criteria and tests are in `formal/b14-s3-transfer-detection/spec-drift.json`.
 
+For DS-407 (#391), `formal/s0-ci-shard-scaling/ShardScaling.tla` and `formal/s0-ci-shard-scaling/ShardScaling.cfg` check that the workflow and full plan agree on four unit shards and six DB shards.
+Each file goes to one shard in its pool. `formal/s0-ci-shard-scaling/spec-drift.json` links the plan, workflow and inventory tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -133,7 +136,7 @@ It introduces no custom composition, functor, or monad.
 It uses structural equality and has no I/O effects.
 There is no custom composition or monadic carrier.
 `tooling/proof-adoption.test.ts` supplies the typed witness and executable controls.
-The law applicability entries remain in `.astack/proof.json`.
+`proof.json` records which laws apply.
 
 For the wave Windows, `checkBriefShape` maps `Docs` and a date to ordered diagnostics without effects.
 `tooling/docs-check.test.ts` is its existing compiled typed witness.
@@ -948,7 +951,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-11-30, S0 — Rollback to GitHub-hosted `ubuntu-latest` runners (supersedes the 2026-11-27 self-hosted runner note).**
 > Source: `formal/github-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
-> `checkHostedWorkflows` corresponds to `AdmitHosted` and `RejectOther`, preserving `AdmittedJobIsHosted` while rolling `.github/workflows/check.yml` and `.astack/actions/proof/action.yml` back to GitHub-hosted `ubuntu-latest` runners.
+> `checkHostedWorkflows` corresponds to `AdmitHosted` and `RejectOther`. The rollback preserves `AdmittedJobIsHosted`. Both `.github/workflows/check.yml` and its proof action run on GitHub-hosted `ubuntu-latest` runners.
 > `formal/github-hosted-runner/HostedRunner.tla`, `formal/github-hosted-runner/HostedRunner.cfg`, and `formal/github-hosted-runner/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
@@ -1372,6 +1375,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Link` and `Detach` model both pointers. `Move` carries the pair or refusal to the canonical ID. `UndoImport` protects the linked leg.
 > `Deliver` represents the balance child after commit. `Rebuild` requires an active target and a changed spread.
 > Omitting the credit pointer violates `ExactLinks`. See `formal/b14-s3-transfer-detection/contract.md` for the bounds.
+
+> **S0: CI shard counts (DS-407), 2026-12-29.**
+> `verifyCheckWorkflow` compares both flags with the counts from `buildTestPlan`. `CheckCounts` models this comparison.
+> `Assign` models one append in `assignShards`. Replacing the contents of a used shard loses a file and violates `NoOmissions`.
 
 #### Verification
 
