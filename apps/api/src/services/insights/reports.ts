@@ -128,7 +128,13 @@ export async function readSankey(
   );
   if (coverage.status === "complete") {
     if (data.basis === "cash" && !coverage.countedRows && !source.transfers.length)
-      return { state: "empty" };
+      return {
+        state: "empty",
+        period: data.period,
+        basis: data.basis,
+        baseCurrency: data.baseCurrency,
+        ...(currencySwitch ? { currencySwitch } : {}),
+      };
     return rates;
   }
   const incomplete = coverage.reasons.some(

@@ -11,7 +11,7 @@ import { insertInBase, type MintedAccount } from "../../ledger/__tests__/recompu
 import { insertRow, mintAccount } from "../../ledger/__tests__/snapshot-fixture";
 import { reportRows } from "../../ledger/read-contracts";
 import { linkPair } from "../../ledger/transfers";
-import { buildSankey, readSankey } from "../read-contracts";
+import { buildSankey, readSankey, type ReportRead } from "../read-contracts";
 
 const stores = openRecomputeStores(1);
 const api = openDatabase();
@@ -245,6 +245,40 @@ test.each(["with income", "alone"])(
     });
   },
 );
+
+test("I3_hidden_kinds_never_spend [control:B15-EMPTY-CASH] an unpaid card preserves the empty cash report during a switch", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId, currency } = space;
+    const { account } = await createAccount(stores.owner, spaceId, {
+      name: "Card",
+      currency,
+      kind: "credit_card",
+      classification: "liability",
+    });
+    await completeHistory(spaceId);
+    await stores.owner.execute(
+      sql`insert into public.base_currency_runs(space_id,from_currency,to_currency) values (${spaceId},'EUR','GBP')`,
+    );
+    const read = () => readSankey(stores.jobs, spaceId, { ...period, basis: "cash" });
+    const empty = {
+      state: "empty",
+      period,
+      basis: "cash",
+      baseCurrency: { code: currency, exponent: 2 },
+      currencySwitch: { status: "updating", to: "GBP" },
+    } satisfies ReportRead;
+    expect(await read()).toEqual(empty);
+    await insertInBase(
+      stores.owner,
+      { ...space, accountId: account.id },
+      {
+        amountMinor: -100,
+        flowType: "essential_regular",
+      },
+    );
+    expect(await read()).toEqual(empty);
+  });
+});
 
 test("I3_hidden_kinds_never_spend [control:B15-HIDDEN-FX] a same-class Transfer needs no snapshots", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
