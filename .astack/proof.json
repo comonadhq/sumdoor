@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B14/S5 — Rules preview and apply preserve protected fields (#397)",
-  "base": "89b25ebaaa48dcf8da7c866c70c6fd5b4a1d39ab",
+  "base": "6cb125a2331ec9d7cc5cd605d8b293a8f1ec7de2",
   "scope": [
     {
       "path": ".astack/proof.json",

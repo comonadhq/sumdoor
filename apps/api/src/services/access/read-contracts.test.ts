@@ -17,11 +17,14 @@ import type { SpacePrincipal } from "../../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../../api/roles";
 import {
   baseCurrency,
+  currentInboxAddress,
   homeCountry,
   readNotificationPreferences,
+  spaceForInboxSlug,
   spaceOwnerId,
   timeZone,
 } from "./read-contracts";
+import { rotateInboxAddress } from "./write-contracts";
 
 class RolledBack extends Error {}
 
@@ -180,4 +183,39 @@ test("[control:S551-OWNER-RLS] the caller can read the owner of a visible Space 
     await asService(database, "read only", (db) => spaceOwnerId(db, traveller.spaceId)),
     await asService(database, "read only", (db) => spaceOwnerId(db, crypto.randomUUID())),
   ]).toEqual([traveller.userId, null, traveller.userId, null]);
+});
+
+test("[control:INBOUND-CURRENT] only the current Inbox slug routes to its Space", async () => {
+  const current = await asUser(owner, (db) => currentInboxAddress(db, owner.spaceId));
+  if (!current) throw new Error("Missing owner's Inbox address");
+  const lookup = (db: Db) => spaceForInboxSlug(db, current.inboxSlug);
+  expect(await asUser(owner, lookup)).toEqual({
+    spaceId: owner.spaceId,
+    inboxSlug: current.inboxSlug,
+  });
+  expect(await asUser(newcomer, lookup)).toBeNull();
+  await expect(lookup(database)).rejects.toMatchObject({ cause: { code: "42501" } });
+
+  const { spaceId } = traveller;
+  await expect(
+    asService(database, "read write", async (tx) => {
+      const before = await currentInboxAddress(tx, spaceId);
+      if (!before) throw new Error("Missing Inbox address");
+      const { inboxSlug } = before;
+      expect(await spaceForInboxSlug(tx, ` ${inboxSlug.toUpperCase()} `)).toEqual({
+        spaceId,
+        inboxSlug,
+      });
+      const rotated = await rotateInboxAddress(tx, spaceId);
+      if (!rotated) throw new Error("Missing rotated address");
+      expect(await spaceForInboxSlug(tx, rotated.inboxSlug)).toEqual({
+        spaceId,
+        inboxSlug: rotated.inboxSlug,
+      });
+      for (const slug of [inboxSlug, "zzzzzzzzzz", "", " ", "iiiiiiiiii", `${inboxSlug}\0`]) {
+        expect(await spaceForInboxSlug(tx, slug)).toBeNull();
+      }
+      throw new RolledBack();
+    }),
+  ).rejects.toBeInstanceOf(RolledBack);
 });

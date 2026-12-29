@@ -131,6 +131,9 @@ The criteria and tests are in `formal/b14-s5-rules/spec-drift.json`.
 For B19/S1 (#439), `formal/b19-s1-inbox-schema/Inbox.tla` and `formal/b19-s1-inbox-schema/Inbox.cfg` check `TypeOK`, `StableIdentity`, `SameSpace`, `SingleLink` and `ManualUndo`.
 The matrix in `formal/b19-s1-inbox-schema/spec-drift.json` links each criterion to its tests.
 
+For B19/S2 (#440), `formal/b19-s2-inbound-webhook/Inbound.tla` and `formal/b19-s2-inbound-webhook/Inbound.cfg` check `TypeOK`, `VerifyFirst`, `CurrentOnly`, `StoreOnce`, `Response` and `CallbackOnly`.
+The matrix in `formal/b19-s2-inbound-webhook/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -838,6 +841,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares those three fields. This pure projection defines no custom composition, functor or monad.
 > The typed witness in `apps/api/src/services/ledger/__tests__/inbox-attachments.test.ts` checks the change and the manual inverse.
 
+> **Note 2026-12-29, B19/S2, Inbox callbacks (#440)**
+> In `apps/api/src/services/inbox/inbound.ts`, `parseInbound` maps verified bytes to metadata or a refusal.
+> Equal bytes give equal results. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/inbox/__tests__/inbound.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1431,6 +1439,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Link` and `Unlink` represent `linkInboxAttachment` and `unlinkInboxAttachment`. `Manual` represents the removal inverse in `createAttachment`.
 > `Propose` and `Decide` check the open pair constraint. A mutation that selects by message violates `StableIdentity`.
 > The bounds and database checks are in `formal/b19-s1-inbox-schema/contract.md`.
+
+> **Note 2026-12-29, B19/S2, Inbox callbacks (#440)**
+> `Verify` and `Parse` represent `verifySvix` and `parseInbound`. `Route` models `spaceForInboxSlug`. `Store` models the commit in `storeInbound`.
+> Routing on a reservation violates `CurrentOnly`. See `formal/b19-s2-inbound-webhook/contract.md` for the bounds.
 
 #### Verification
 

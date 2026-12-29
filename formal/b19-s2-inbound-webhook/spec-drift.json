@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b19-s2-inbound-webhook/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/rest/routers/webhooks/resend-inbound.test.ts",
+    "apps/api/src/services/inbox/__tests__/inbound.test.ts",
+    "apps/api/src/services/access/read-contracts.test.ts",
+    "tooling/boundaries.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "INBOUND-VERIFY",
+      "controls": [
+        "INBOUND-ENV",
+        "INBOUND-BOOT",
+        "INBOUND-SIZE",
+        "INBOUND-SIGNATURE",
+        "INBOUND-SVIX",
+        "INBOUND-METADATA",
+        "INBOUND-RETRY"
+      ]
+    },
+    {
+      "criterion": "INBOUND-ROUTE",
+      "controls": [
+        "INBOUND-CURRENT",
+        "INBOUND-AMBIGUOUS",
+        "INBOUND-DROP",
+        "CALLBACK-OWNER",
+        "B07-S8-CROSS-CONTEXT-MAP",
+        "B07-S8-CROSS-CONTEXT-TREE"
+      ]
+    },
+    {
+      "criterion": "INBOUND-STORE",
+      "controls": [
+        "INBOUND-ONCE",
+        "INBOUND-BLOCK",
+        "INBOUND-RETRY",
+        "INBOUND-PRIVATE",
+        "CALLBACK-WRITER",
+        "CALLBACK-OWNER"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B08-S2-KIND-CONTRACTS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B11-BOUNDARY",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B16b-PURE",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B18-OWNERSHIP",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "B18-PURE",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "INBOX-OWNERS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "P8-BOUNDARY",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-ADMIT",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-ASSIGNMENTS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-CONTRACTS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-DEFAULTS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-FIXTURES",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-LOADERS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-NAMESPACES",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-OWNER-RLS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-OWNERS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-PATHS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-QUERIES",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-SCOPES",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "S551-TABLES",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "T31-TIME-ZONE",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "T31-USER-ZONE",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    },
+    {
+      "control": "T42-ACCESS",
+      "kind": "shared",
+      "reason": "The Access and import suites also cover other contracts."
+    }
+  ]
+}
