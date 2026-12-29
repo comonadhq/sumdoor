@@ -11,6 +11,9 @@ import {
   type StepFacts,
 } from "../services/access/onboarding";
 import { PROFILE_OPTIONS } from "../services/access/profile";
+import { originalPath } from "../services/inbox/upload";
+import { receiptPdf } from "../services/ledger/__tests__/pdf-fixture";
+import { checkAttachment } from "../services/ledger/attachment-file";
 import { createCallerFactory } from "../trpc/init";
 import { appRouter } from "../trpc/routers/_app";
 import { dataOf, DOORS, type FourDoors, openFourDoors, type Person } from "./four-doors";
@@ -26,6 +29,7 @@ import {
   spaceIdOf,
   userPrincipal,
 } from "./harness";
+import { deliverInboxEmail } from "./inbox-email";
 
 const database = openDatabase();
 const home = { homeCountry: "GB", baseCurrency: "GBP" };
@@ -292,13 +296,22 @@ test("only a first email in this Space completes the Inbox step, including reuse
     other = await person();
   const state = async (user: Person) =>
     (await read(user.jwt)).steps.find((step) => step.id === "inbox_address")?.state;
-  const id = crypto.randomUUID();
+  const bytes = await receiptPdf("Paper receipt");
+  const file = await checkAttachment(bytes);
+  if (!file) throw new Error("Invalid receipt");
+  const path = originalPath(owner.spaceId, file);
   await asServiceRole(
     database,
-    sql`insert into public.inbox_items(id,space_id,file_paths,source) values (${id},${owner.spaceId},array['receipt.png'],'upload')`,
+    sql`insert into public.inbox_items(space_id,file_paths,source,status,type)
+        values (${owner.spaceId},array[${path}],'upload','pending','receipt')`,
   );
   expect(await state(owner)).toBe("todo");
-  await asServiceRole(database, sql`update public.inbox_items set source='email' where id=${id}`);
+  await deliverInboxEmail(owner.user.id, bytes);
+  const rows = await asServiceRole(
+    database,
+    sql`select source from public.inbox_items where space_id=${owner.spaceId}`,
+  );
+  expect(rows.map((row) => row.source)).toEqual(["email"]);
   expect(await state(owner)).toBe("done");
   expect(await state(other)).toBe("todo");
 });

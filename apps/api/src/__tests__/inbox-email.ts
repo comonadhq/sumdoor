@@ -7,7 +7,7 @@ import { callInline } from "../services/jobs/dispatcher-of";
 import { receiptPdf } from "../services/ledger/__tests__/pdf-fixture";
 import { DATABASE_URL, loginAs, openDatabase, spaceIdOf } from "./harness";
 
-async function deliver(userId: string, bytes: Buffer) {
+export async function deliverInboxEmail(userId: string, bytes: Buffer) {
   if (!["localhost", "127.0.0.1"].includes(new URL(DATABASE_URL).hostname))
     throw new Error("Expected local database");
   const db = openDatabase(loginAs("sumdoor_api", "sumdoor_api"));
@@ -66,6 +66,6 @@ async function deliver(userId: string, bytes: Buffer) {
 if (import.meta.main) {
   const bytes = await receiptPdf("Paper receipt");
   const id = process.argv[2];
-  if (id) await deliver(z.uuid().parse(id), bytes);
+  if (id) await deliverInboxEmail(z.uuid().parse(id), bytes);
   else process.stdout.write(bytes);
 }
