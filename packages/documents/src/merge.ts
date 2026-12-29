@@ -64,7 +64,7 @@ export function merge(
   const values: Partial<Record<Field, unknown>> = {};
   const weights: Partial<Record<Field, number>> = {};
   for (const field of fields) {
-    if (!Object.hasOwn(raw, field) || raw[field] === undefined) continue;
+    if (!Object.hasOwn(raw, field) || raw[field] == null) continue;
     const parsed = patch.shape[field].safeParse(raw[field]);
     const reported = "type" in next ? next.confidence?.[field] : undefined;
     const weight = confidencePercent.safeParse(reported === undefined ? 100 : reported);
@@ -75,6 +75,8 @@ export function merge(
   const candidate = answers[type].parse({ ...first, ...values });
   const incoming = fieldsOf(candidate, exponents);
   const invalid = new Set(missingFields(incoming));
+  const currencyConflict =
+    before.currency !== null && next.currency != null && before.currency !== next.currency;
   const changes: Partial<Record<Field, unknown>> = {};
   const confidence = { ...first.confidence };
   if (!before.currency && incoming.currency) {
@@ -86,11 +88,7 @@ export function merge(
   for (const field of fields) {
     const weight = weights[field];
     if (weight === undefined || invalid.has(field)) continue;
-    if (
-      before.currency &&
-      before.currency !== incoming.currency &&
-      ["total", "subtotal", "tax", "currency", "lineItems", "taxRate"].includes(field)
-    )
+    if (currencyConflict && ["total", "subtotal", "tax", "currency", "lineItems"].includes(field))
       continue;
     if (!missing.has(field) && (!("type" in next) || weight <= (first.confidence?.[field] ?? 100)))
       continue;

@@ -205,3 +205,32 @@ test.each(malformed)("a valid tax survives a malformed field %j", (bad) => {
     confidence: { merchant: 80, tax: bad.confidence?.tax ?? 100 },
   });
 });
+
+test.each([null, "EUR", "ZZZ", "bad"])(
+  "a second currency of %s governs money but leaves the tax rate independent",
+  (currency) => {
+    const units = new Map(exponents).set("EUR", 2);
+    const first = {
+      ...receipt,
+      total: null,
+      subtotal: null,
+      tax: null,
+      taxRate: null,
+      lineItems: null,
+      confidence: { currency: 80 },
+    };
+    expect(quality(first, units)).toBeLessThan(70);
+    const money = {
+      total: "12.00",
+      subtotal: "10.00",
+      tax: "2.00",
+      lineItems: [{ name: "paper", amount: "10.00" }],
+    };
+    const merged = merge(first, { ...receipt, currency, ...money, taxRate: "0.20" }, units);
+    expect(merged).toMatchObject({
+      ...first,
+      ...(currency === null ? money : {}),
+      taxRate: "0.20",
+    });
+  },
+);
