@@ -15,6 +15,7 @@ const status = {
   configuration: 503,
   missing_key: 503,
   storage: 503,
+  dispatch: 503,
   invalid_body: 200,
   signature: 200,
   media_type: 200,
@@ -47,7 +48,12 @@ async function readCallback(request: Request) {
   }
 }
 
-export function resendInbound(database: Database, secret: string | undefined, logger: Logger) {
+export function resendInbound(
+  database: Database,
+  secret: string | undefined,
+  logger: Logger,
+  dispatch: (emailId: string) => Promise<unknown>,
+) {
   const keys = inboundKeys(secret);
   if (!keys.length) logger.error({ sender: "resend", reason: "configuration" });
   const bindings = { spaceForInboxSlug, storeProviderCallback };
@@ -71,6 +77,13 @@ export function resendInbound(database: Database, secret: string | undefined, lo
       const result = await asService(database, "read write", (tx) =>
         storeInbound(tx, event, bindings),
       );
+      if (result === "stored") {
+        try {
+          await dispatch(event.payload.data.email_id);
+        } catch {
+          return reply("dispatch");
+        }
+      }
       return reply(result);
     } catch {
       return reply("storage");

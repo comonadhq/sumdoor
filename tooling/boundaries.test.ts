@@ -3450,6 +3450,14 @@ export const refs = [leak, x, y];`,
     });
   });
 
+  test("[control:INGEST-ENV] only the Fly mount reads the receiving key", () => {
+    expect(
+      applicationSources(REPO_ROOT).filter((file) =>
+        readFileSync(file, "utf8").includes("RESEND_RECEIVING_API_KEY"),
+      ),
+    ).toEqual([join(API_SRC_DIR, "app.ts")]);
+  });
+
   test("[control:INBOUND-ENV] only the Fly API mount reads the Resend webhook secret", () => {
     const readers = applicationSources(REPO_ROOT).filter((file) =>
       readFileSync(file, "utf8").includes("RESEND_WEBHOOK_SECRET"),

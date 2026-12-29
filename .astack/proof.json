@@ -1,127 +1,348 @@
 {
   "version": 1,
-  "change": "B19/S2 — Inbound callbacks are verified and stored once",
-  "base": "89b25ebaaa48dcf8da7c866c70c6fd5b4a1d39ab",
+  "change": "B19/S3 Ingest preserves originals and reuses documents",
+  "base": "b233e0c4e36c39b894f559e22aea9a467f510479",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/api/src/__tests__/attachment-doors.test.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/__tests__/inbox-doors.test.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/api/src/__tests__/ladder.test.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
       "path": "apps/api/src/app.ts",
-      "obligation": "INBOUND-VERIFY",
-      "modelRefs": ["VerifyFirst", "Response"]
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/index.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/api/src/rest/routers/mcp.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
       "path": "apps/api/src/rest/routers/webhooks/resend-inbound.test.ts",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
       "path": "apps/api/src/rest/routers/webhooks/resend-inbound.ts",
-      "obligation": "INBOUND-VERIFY",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "INBOUND-ROUTE",
-      "modelRefs": ["CurrentOnly"]
+      "path": "apps/api/src/services/emission.ts",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "INBOUND-ROUTE",
-      "modelRefs": ["CurrentOnly"]
+      "path": "apps/api/src/services/inbox/__tests__/ingest.test.ts",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
-      "path": "apps/api/src/services/inbox/__tests__/inbound.test.ts",
-      "obligation": "INBOUND-VERIFY",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "Response"]
+      "path": "apps/api/src/services/inbox/__tests__/receive.test.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
     },
     {
-      "path": "apps/api/src/services/inbox/env.ts",
-      "obligation": "INBOUND-VERIFY",
-      "modelRefs": ["VerifyFirst", "Response"]
+      "path": "apps/api/src/services/inbox/events.ts",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
       "path": "apps/api/src/services/inbox/inbound.ts",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/ingest.ts",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/jobs/ingest.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/receive.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/upload.ts",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatcher-of.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/attachment-file.test.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/pdf-fixture.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/attachment-file.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transaction-attachments.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/trpc/context.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/inbox.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "apps/jobs/src/queues.test.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/inbox/ingest.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
-      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
-      "obligation": "INBOUND-ROUTE",
-      "modelRefs": ["CurrentOnly"]
+      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
       "path": "docs/product/blocks/B19.md",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
-      "path": "docs/product/pending/alex-b19-s2-inbound-webhook.md",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
-      "path": "formal/b19-s2-inbound-webhook/Inbound.cfg",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "path": "docs/product/pending/alex-b19-s3-inbox-ingest.md",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
-      "path": "formal/b19-s2-inbound-webhook/Inbound.tla",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "path": "formal/b19-s3-inbox-ingest/Ingest.cfg",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
-      "path": "formal/b19-s2-inbound-webhook/contract.md",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "path": "formal/b19-s3-inbox-ingest/Ingest.tla",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
-      "path": "formal/b19-s2-inbound-webhook/spec-drift.json",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"]
+      "path": "formal/b19-s3-inbox-ingest/contract.md",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "formal/b19-s3-inbox-ingest/spec-drift.json",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "packages/db/src/queries/inbox.test.ts",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "packages/db/src/queries/inbox.ts",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "INGEST-IDENTITY",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "INBOUND-STORE",
-      "modelRefs": ["CurrentOnly", "StoreOnce", "CallbackOnly"]
+      "obligation": "INGEST-INPUT",
+      "modelRefs": ["CheckedFirst", "Provenance"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     }
   ],
   "domain": {
     "context": "Inbox and documents",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/inbox/inbound.ts",
-      "symbol": "storeInbound"
+      "path": "apps/api/src/services/inbox/upload.ts",
+      "symbol": "saveOriginal"
     },
     "terms": ["Space", "Inbox address", "Provider webhook", "Inbox item"],
     "invariants": [
       {
-        "name": "VerifyFirst",
-        "modelRef": "VerifyFirst"
+        "name": "CheckedFirst",
+        "modelRef": "CheckedFirst"
       },
       {
-        "name": "CurrentOnly",
-        "modelRef": "CurrentOnly"
+        "name": "Durable",
+        "modelRef": "Durable"
       },
       {
-        "name": "StoreOnce",
-        "modelRef": "StoreOnce"
+        "name": "Provenance",
+        "modelRef": "Provenance"
       },
       {
-        "name": "Response",
-        "modelRef": "Response"
-      },
-      {
-        "name": "CallbackOnly",
-        "modelRef": "CallbackOnly"
+        "name": "DistinctEvents",
+        "modelRef": "DistinctEvents"
       }
     ],
     "adrs": [
@@ -131,8 +352,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b19-s2-inbound-webhook/spec-drift.json",
-      "criteria": ["INBOUND-VERIFY", "INBOUND-ROUTE", "INBOUND-STORE"]
+      "matrix": "formal/b19-s3-inbox-ingest/spec-drift.json",
+      "criteria": ["INGEST-INPUT", "INGEST-IDENTITY", "INGEST-ACCESS"]
     }
   },
   "category": {
@@ -141,154 +362,154 @@
     },
     "objects": [
       {
-        "name": "VerifiedBytes",
+        "name": "CheckedDocument",
         "link": {
-          "path": "apps/api/src/services/inbox/inbound.ts",
-          "symbol": "parseInbound"
+          "path": "apps/api/src/services/inbox/upload.ts",
+          "symbol": "originalPath"
         }
       },
       {
-        "name": "InboundResult",
+        "name": "VaultPath",
         "link": {
-          "path": "apps/api/src/services/inbox/inbound.ts",
-          "symbol": "parseInbound"
+          "path": "apps/api/src/services/inbox/upload.ts",
+          "symbol": "originalPath"
         }
       }
     ],
     "arrows": [
       {
-        "name": "parseInbound",
-        "from": "VerifiedBytes",
-        "to": "InboundResult",
+        "name": "originalPath",
+        "from": "CheckedDocument",
+        "to": "VaultPath",
         "link": {
-          "path": "apps/api/src/services/inbox/inbound.ts",
-          "symbol": "parseInbound"
+          "path": "apps/api/src/services/inbox/upload.ts",
+          "symbol": "originalPath"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal byte sequences give the same callback metadata and route or the same refusal.",
+    "equality": "Equal checked bytes with the same type in the same Space give equal original paths.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Parsing is a pure function with no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Parsing is a pure function with no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Parsing is a pure function with no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Parsing is a pure function with no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Parsing is a pure function with no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Parsing is a pure function with no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Parsing is a pure function with no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Parsing is a pure function with no custom composition, functor or monad."
+        "reason": "The path function defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/inbox/__tests__/inbound.test.ts"
+    "typedWitness": "apps/api/src/services/inbox/__tests__/ingest.test.ts"
   },
   "abstraction": {
-    "hides": "The Fly mount bounds and authenticates bytes. Inbox validates metadata and classifies the commit. Access owns address assignment. Connections owns sender keys and persistence.",
+    "hides": "The service checks the file, serialises arrivals at one path and compensates failed writes after a fresh ownership check.",
     "callersKnow": [
-      "Supply the optional signing secrets and a database handle to the mount.",
-      "Only a new allowed callback can reach later work after commit."
+      "Bind Ledger file checks and supply the authorised Space.",
+      "Use the committed email ID to retry a partial delivery."
     ],
-    "deletionTest": "Without this handler each caller would have to reconstruct the verification order, recipient rule and retry policy.",
+    "deletionTest": "Without this boundary every channel must protect the first path, promote verified mail and compensate after rollback.",
     "alternatives": [
       {
-        "name": "Use the reservation table",
-        "rejectedBecause": "A retired address must never select a Space."
+        "name": "One key per message",
+        "rejectedBecause": "Two files can share a message."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/inbound.ts",
-          "symbol": "verifySvix"
+          "path": "apps/api/src/services/ledger/attachment-file.ts",
+          "symbol": "checkAttachment"
         },
-        "modelAction": "Verify"
+        "modelAction": "Check"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/inbound.ts",
-          "symbol": "parseInbound"
+          "path": "apps/api/src/services/inbox/ingest.ts",
+          "symbol": "ingest"
         },
-        "modelAction": "Parse"
+        "modelAction": "Check"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/read-contracts.ts",
-          "symbol": "spaceForInboxSlug"
-        },
-        "modelAction": "Route"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/inbound.ts",
-          "symbol": "storeInbound"
+          "path": "apps/api/src/services/inbox/upload.ts",
+          "symbol": "saveOriginal"
         },
         "modelAction": "Store"
       },
       {
         "concrete": {
-          "path": "apps/api/src/rest/routers/webhooks/resend-inbound.ts",
-          "symbol": "resendInbound"
+          "path": "apps/api/src/services/inbox/upload.ts",
+          "symbol": "saveOriginal"
         },
-        "modelAction": "Verify"
+        "modelAction": "Compensate"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/inbox.ts",
+          "symbol": "createOrReuseInboxItem"
+        },
+        "modelAction": "Commit"
       }
     ],
-    "omitted": [
-      "The tests cover the signature bytes, time window, metadata fields, role grants, secret location and import rules."
-    ]
+    "omitted": ["Role grants, file formats, network checks and timeouts are tested directly."]
   },
   "model": {
-    "module": "formal/b19-s2-inbound-webhook/Inbound.tla",
-    "config": "formal/b19-s2-inbound-webhook/Inbound.cfg",
+    "module": "formal/b19-s3-inbox-ingest/Ingest.tla",
+    "config": "formal/b19-s3-inbox-ingest/Ingest.cfg",
     "dependencies": [],
-    "bounds": ["Two concurrent attempts with twelve possible inputs each and two message keys."],
+    "bounds": [
+      "One Space, two documents, one upload, two files on one email and two rejected attempts."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "VerifyFirst", "CurrentOnly", "StoreOnce", "Response", "CallbackOnly"],
+    "invariants": ["TypeOK", "CheckedFirst", "Durable", "Provenance", "DistinctEvents"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b19-s2-inbound-webhook/Inbound.tla",
-    "action": "Route",
-    "original": "  /\\ IF Slug(i) = \"current\"",
-    "replacement": "  /\\ IF Slug(i) \\in Reservations",
-    "defect": "A retired address could still route mail through its reservation.",
+    "file": "formal/b19-s3-inbox-ingest/Ingest.tla",
+    "action": "Compensate",
+    "original": "  /\\ files' = IF d \\in Rows THEN files ELSE files \\ {d}",
+    "replacement": "  /\\ files' = files \\ {d}",
+    "defect": "Cleanup deletes an original after another arrival commits the row.",
     "expect": {
       "kind": "invariant",
-      "name": "CurrentOnly"
+      "name": "Durable"
     }
   },
   "limits": [
-    "The model treats each signature verdict as an input and observes the current address at lookup time.",
-    "One atomic commit represents the database conflict check and block lookup. The model stops before S3 fetch or dispatch."
+    "The model treats checked paths as distinct document identities and checks one Space.",
+    "A commit includes its audit intent. The model does not represent storage transport, dispatch latency or extraction."
   ]
 }

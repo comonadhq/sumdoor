@@ -18,19 +18,24 @@ import {
   MAX_ATTACHMENT_BYTES,
 } from "./attachment-file";
 
+export const attachmentFields = {
+  uploadPath: z.string().min(1).regex(/\S/).optional(),
+  file: z
+    .string()
+    .min(1)
+    .max(MAX_ATTACHMENT_BASE64_LENGTH)
+    .meta({ contentEncoding: "base64" })
+    .optional(),
+};
+export const oneAttachment = { oneOf: [{ required: ["file"] }, { required: ["uploadPath"] }] };
+
 export const TRANSACTIONS_ATTACH = z
   .strictObject({
     id: z.guid(),
-    uploadPath: z.string().min(1).regex(/\S/).optional(),
-    file: z
-      .string()
-      .min(1)
-      .max(MAX_ATTACHMENT_BASE64_LENGTH)
-      .meta({ contentEncoding: "base64" })
-      .optional(),
+    ...attachmentFields,
     kind: z.enum(ATTACHMENT_KINDS).default("receipt"),
   })
-  .meta({ oneOf: [{ required: ["file"] }, { required: ["uploadPath"] }] })
+  .meta(oneAttachment)
   .transform(({ id, kind, uploadPath, file }, ctx) => {
     if (uploadPath !== undefined && file === undefined) return { id, kind, uploadPath };
     if (uploadPath !== undefined || file === undefined) {
@@ -65,7 +70,7 @@ function childOf(path: string, prefix: string) {
   );
 }
 
-function attachmentStorage() {
+export function attachmentStorage() {
   const env = config.safeParse(process.env);
   if (!env.success) return null;
   const request = (path: string, init?: RequestInit) =>

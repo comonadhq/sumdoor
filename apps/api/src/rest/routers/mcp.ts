@@ -31,6 +31,7 @@ type McpEnv = Readonly<{
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const INLINE_FILES = new Map([
   ["transactions_attach", MAX_ATTACHMENT_BASE64_LENGTH],
+  ["inbox_upload", MAX_ATTACHMENT_BASE64_LENGTH],
   ["imports_propose_mapping", MAX_CSV_BASE64_LENGTH],
   ["imports_create", MAX_CSV_BASE64_LENGTH],
   ["merchants_override", LOGO_BASE64_MAX],

@@ -79,6 +79,7 @@ export type TriggerAfterCommit = <Id extends TaskId>(
 
 type CommitHooks = {
   readonly onRollback: OnAfterCommit;
+  readonly onRollbackInTransaction: (work: (db: Transaction) => Promise<void>) => void;
   readonly onAfterCommit: OnAfterCommit;
   readonly emitAfterCommit: EmitAfterCommit;
   readonly triggerAfterCommit: TriggerAfterCommit;
@@ -129,6 +130,13 @@ async function inTransaction<R extends { readonly ok: boolean }>(
       await db.execute(setup);
       const result = await run(db, {
         onRollback: (callback) => rollbackCallbacks.push(callback),
+        onRollbackInTransaction: (work) =>
+          rollbackCallbacks.push(() =>
+            database.transaction(async (fresh) => {
+              await fresh.execute(setup);
+              await work(fresh);
+            }),
+          ),
         onAfterCommit,
         emitAfterCommit,
         triggerAfterCommit,
@@ -140,7 +148,13 @@ async function inTransaction<R extends { readonly ok: boolean }>(
       return result;
     }, config);
   } catch (error) {
-    for (const undo of rollbackCallbacks.reverse()) await undo();
+    for (const undo of rollbackCallbacks.reverse()) {
+      try {
+        await undo();
+      } catch {
+        console.error(JSON.stringify({ level: "error", event: "rollback_callback_failed" }));
+      }
+    }
     if (failed.result !== undefined) return failed.result;
     throw error;
   }

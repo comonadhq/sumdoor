@@ -6,6 +6,7 @@ import { resourceCatalog } from "@trigger.dev/core/v3";
 import { enrichTask } from "./enrichment/enrich";
 import { reResolveTask } from "./enrichment/re-resolve";
 import { fxDailyTask } from "./fx/daily";
+import { ingestTask } from "./inbox/ingest";
 import { detectTransfersTask } from "./ledger/detect-transfers";
 import { exportTask } from "./ledger/export";
 import { importCsvTask } from "./ledger/import-csv";
@@ -50,6 +51,7 @@ test("each registered task id has one Trigger task that carries it (ADR 0005 D1)
     exportTask,
     enrichTask,
     reResolveTask,
+    ingestTask,
   ];
   expect(tasks.map(({ id }) => id)).toEqual([...TASK_IDS]);
 });

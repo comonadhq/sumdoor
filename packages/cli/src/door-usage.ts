@@ -87,6 +87,7 @@ const CATEGORY_DETAILS = [
 ];
 
 export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+  ["inbox", "Upload and read Inbox items"],
   ["merchants", "Find, correct, submit and review Merchants"],
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
@@ -587,5 +588,28 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     },
   ],
   /* lane: C */
+  [
+    "inbox.list",
+    {
+      description: "List Inbox items and blocked senders",
+      flags: flagsOf({
+        status: anyOf("Inbox status"),
+        source: textFlag("Arrival channel"),
+        limit: wholeNumber("Rows to a page, from 1 to 200"),
+        after: textFlag("Last ID on the previous page"),
+      }),
+    },
+  ],
+  [
+    "inbox.upload",
+    {
+      description: "Upload a document with either --file or --upload-path",
+      flags: flagsOf({
+        file: textFlag("Base64 PDF, PNG, JPEG or WebP up to 10 MiB"),
+        uploadPath: textFlag("Vault upload path"),
+      }),
+    },
+  ],
+  ["inbox.get", { description: "Read one Inbox item", flags: [text("id", "id", "Inbox item ID")] }],
   ["onboarding.get", { description: "Read onboarding progress", flags: [] }],
 ]);

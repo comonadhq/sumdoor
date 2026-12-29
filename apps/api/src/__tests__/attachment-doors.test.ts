@@ -15,7 +15,8 @@ import {
   png,
   taggedPng,
 } from "../services/ledger/__tests__/attachment-fixtures";
-import { MAX_ATTACHMENT_BYTES } from "../services/ledger/attachment-file";
+import { receiptPdf } from "../services/ledger/__tests__/pdf-fixture";
+import { checkAttachment, MAX_ATTACHMENT_BYTES } from "../services/ledger/attachment-file";
 import { ATTACHMENT_RESULT } from "../services/ledger/transaction-attachments";
 import { TRANSACTION_DETAIL } from "../services/ledger/transactions";
 import { createCallerFactory } from "../trpc/init";
@@ -459,12 +460,14 @@ test.each(["file", "uploadPath"])(
   "[control:B09-S5-FILES] each Door can attach via %s and confirm removal",
   async (source) => {
     const initial = await readAll();
-    const pdf = Buffer.from("%PDF-1.7\n% metadata\n%%EOF");
+    const pdf = await receiptPdf();
+    const expectedPdf = await checkAttachment(pdf);
+    if (!expectedPdf) throw new Error("missing PDF");
     const samples = {
       trpc: [gps, jpeg, "jpg", "image/jpeg"],
       rest: [lossless, lossless, "webp", "image/webp"],
       mcp: [taggedPng, png, "png", "image/png"],
-      cli: [pdf, pdf, "pdf", "application/pdf"],
+      cli: [pdf, expectedPdf.bytes, "pdf", "application/pdf"],
     } as const;
     for (const door of DOORS) {
       const [bytes, expected, ext, mediaType] = samples[door];
@@ -540,9 +543,9 @@ test.each(["uploadPath", "file"])(
 );
 
 test("all four Doors accept a 10 MiB PDF as base64", async () => {
-  const pdf = Buffer.alloc(MAX_ATTACHMENT_BYTES, 32);
-  pdf.write("%PDF-1.7\n");
-  pdf.write("%%EOF", pdf.length - 5);
+  const pdf = await receiptPdf("Receipt", MAX_ATTACHMENT_BYTES);
+  const cleaned = await checkAttachment(pdf);
+  if (!cleaned) throw new Error("missing PDF");
   const file = pdf.toString("base64");
   for (const door of DOORS) {
     const result = ATTACHMENT_RESULT.parse(
@@ -558,7 +561,7 @@ test("all four Doors accept a 10 MiB PDF as base64", async () => {
     const path = `${spaceId}/attachments/${result.attachmentId}.pdf`;
     paths.add(path);
     const stored = await object(path, owner);
-    expect(Buffer.from(await stored.arrayBuffer()).equals(pdf)).toBe(true);
+    expect(Buffer.from(await stored.arrayBuffer()).equals(cleaned.bytes)).toBe(true);
     expect(await removeAttachment(door, result.attachmentId)).toEqual(result);
   }
 }, 30000);

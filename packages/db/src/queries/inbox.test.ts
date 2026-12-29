@@ -113,3 +113,50 @@ test("[control:INBOX-READS] the sender and suggestion lookups require a Space un
     });
   });
 });
+
+test("[control:INGEST-PROMOTE] only the first email adds provenance and preserves the owner's work", async () => {
+  const { spaceId } = personas.owner;
+  await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+    const original = spaceId + "/inbox/receipt.pdf";
+    const first = await createOrReuseInboxItem(db, spaceId, { source: "upload", original });
+    const [before] = await db
+      .update(inboxItems)
+      .set({
+        type: "receipt",
+        status: "matched",
+        extracted: { test: true },
+        filePaths: [original, original + ".preview"],
+      })
+      .where(eq(inboxItems.id, first.item.id))
+      .returning();
+    const mail = {
+      original,
+      source: "email" as const,
+      messageId: "one",
+      sender: "a@example.test",
+      subject: "test",
+      authVerdict: { spf: "pass", dkim: "unknown" },
+    };
+    if (!before) throw new Error("missing upload");
+    const promoted = await createOrReuseInboxItem(db, spaceId, mail);
+    expect(promoted.outcome).toBe("promoted");
+    expect(promoted.item).toEqual({
+      ...before,
+      source: "email",
+      messageId: "one",
+      sender: mail.sender,
+      subject: mail.subject,
+      authVerdict: mail.authVerdict,
+    });
+    for (const input of [
+      { ...mail, messageId: "two" },
+      { original, source: "chat" },
+      { original, source: "mcp" },
+    ] as const) {
+      expect(await createOrReuseInboxItem(db, spaceId, input)).toEqual({
+        outcome: "reused",
+        item: promoted.item,
+      });
+    }
+  });
+});
