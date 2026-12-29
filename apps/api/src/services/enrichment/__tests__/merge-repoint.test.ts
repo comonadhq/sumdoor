@@ -233,24 +233,33 @@ test("[control:B18-REPOINT] resume after 500 changes, isolate locks and replay w
   });
 }, 60000);
 
+async function receiptFor(
+  spaceId: string,
+  merchantId: string,
+  status: "pending" | "suggested" | "archived" = "pending",
+) {
+  const inboxItemId = crypto.randomUUID();
+  const extracted = { merchantEvidence: { merchantId, source: "normalized" } };
+  await admin.insert(inboxItems).values({
+    id: inboxItemId,
+    spaceId,
+    source: "upload",
+    type: "receipt",
+    filePaths: [spaceId + "/inbox/" + crypto.randomUUID() + ".pdf"],
+    date: "2026-10-30",
+    currency: "EUR",
+    amountMinor: 1000,
+    merchantGuess: "Synthetic Orchard",
+    status,
+    extracted,
+  });
+  return { inboxItemId, extracted };
+}
+
 test("[control:B18-EVIDENCE] Inbox keeps the original receipt evidence and recognises the winner", async () => {
   await fixture(async (input, { spaceId }) => {
     const { movable } = await payments(spaceId, input.loserId, 2);
-    const inboxItemId = crypto.randomUUID();
-    const extracted = { merchantEvidence: { merchantId: input.loserId, source: "normalized" } };
-    await admin.insert(inboxItems).values({
-      id: inboxItemId,
-      spaceId,
-      source: "upload",
-      type: "receipt",
-      filePaths: [spaceId + "/inbox/" + crypto.randomUUID() + ".pdf"],
-      date: "2026-10-30",
-      currency: "EUR",
-      amountMinor: 1000,
-      merchantGuess: "Synthetic Orchard",
-      status: "pending",
-      extracted,
-    });
+    const { inboxItemId, extracted } = await receiptFor(spaceId, input.loserId);
     expect(await retireAndQueue(input)).toBe("fewer than 3");
     await jobs.dispatchNow("merchants.apply_merge", input);
     await jobs.dispatchNow("inbox.match", { spaceId, inboxItemId });
@@ -349,3 +358,36 @@ test("Rule-only Spaces can preview, update and apply Merchant conditions and act
     expect(await mergedSpaces(loserId)).toEqual(cases.map(({ owner }) => owner.spaceId).sort());
   });
 }, 30000);
+
+test("receipt-first Spaces match a later winner Transaction and archived receipts stay quiet", async () => {
+  await fixture(async (input, { spaceId }, suggested, archived) => {
+    const { loserId, winnerId } = input;
+    const { inboxItemId, extracted } = await receiptFor(spaceId, loserId);
+    await receiptFor(suggested.spaceId, loserId, "suggested");
+    await receiptFor(archived.spaceId, loserId, "archived");
+    await receiptFor(archived.spaceId, winnerId);
+    expect(await retireAndQueue(input)).toBe("fewer than 3");
+    const accountId = await mintAccount(admin, spaceId, "EUR");
+    const transactionId = await insertRow(admin, {
+      spaceId,
+      accountId,
+      currency: "EUR",
+      rawDescription: "POS 417",
+      merchantId: winnerId,
+      merchantSource: "normalized",
+      merchantConfidence: 90,
+    });
+    await jobs.dispatchNow("inbox.match", { spaceId, inboxItemId });
+    const [suggestion] = await admin
+      .select()
+      .from(matchSuggestions)
+      .where(eq(matchSuggestions.inboxItemId, inboxItemId));
+    expect(suggestion).toMatchObject({
+      transactionId,
+      evidence: { knownMerchant: true, activeAlias: true },
+    });
+    expect(await mergedSpaces(loserId)).toEqual([spaceId, suggested.spaceId].sort());
+    const [receipt] = await admin.select().from(inboxItems).where(eq(inboxItems.id, inboxItemId));
+    expect(receipt?.extracted).toEqual(extracted);
+  });
+}, 15000);

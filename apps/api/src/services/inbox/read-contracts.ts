@@ -7,11 +7,24 @@ import {
 } from "@sumdoor/db/queries/inbox";
 import { inboxItems } from "@sumdoor/db/schema";
 import { MATCH_TYPES } from "@sumdoor/db/vocabularies";
-import { and, arrayOverlaps, eq, ne } from "drizzle-orm";
+import { and, arrayOverlaps, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { inboxDocumentBase, inboxLink } from "../ledger/read-contracts";
 import { currentMatchFacts } from "./match";
+
+export async function merchantEvidenceSpaces(db: Db, merchantId: string) {
+  const rows = await db
+    .selectDistinct({ spaceId: inboxItems.spaceId })
+    .from(inboxItems)
+    .where(
+      and(
+        inArray(inboxItems.status, ["pending", "suggested"]),
+        sql`${inboxItems.extracted}->'merchantEvidence'->>'merchantId' = ${merchantId}`,
+      ),
+    );
+  return rows.map(({ spaceId }) => spaceId);
+}
 
 export async function hasEmailedItem(db: Db, spaceId: string) {
   const [item] = await db

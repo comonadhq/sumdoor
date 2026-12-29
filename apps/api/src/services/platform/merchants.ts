@@ -26,6 +26,7 @@ import {
   mergePreferenceSpaces,
   preferenceSpaces,
 } from "../enrichment/read-contracts";
+import { merchantEvidenceSpaces } from "../inbox/read-contracts";
 import { merchantSpaces, mergeTransactions } from "../ledger/read-contracts";
 import { auditedWrite, type SuperAdminContext } from "./audit";
 import { privateCount } from "./merchant-review";
@@ -473,7 +474,11 @@ export async function merge(ctx: Context, input: z.output<typeof MERGE>, helpers
 
   const rows = await mergeTransactions(ctx.db, loserId);
   const locked = new Map(rows.map((r) => [r.spaceId, r.lockedIds]));
-  const spaces = new Set([...locked.keys(), ...(await mergePreferenceSpaces(ctx.db, loserId))]);
+  const spaces = new Set([
+    ...locked.keys(),
+    ...(await mergePreferenceSpaces(ctx.db, loserId)),
+    ...(await merchantEvidenceSpaces(ctx.db, loserId)),
+  ]);
   const spaceCount = privateCount(spaces.size);
   const transactionCount = privateCount(rows.reduce((total, row) => total + row.count, 0));
   ctx.confirmation.confirm(
