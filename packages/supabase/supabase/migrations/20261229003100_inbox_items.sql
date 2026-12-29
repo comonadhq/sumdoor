@@ -112,51 +112,5 @@ revoke all on table public.inbox_items from public, anon, authenticated;
 grant select on table public.inbox_items to authenticated;
 grant select, insert, update, delete on table public.inbox_items to sumdoor_service, sumdoor_jobs;
 
--- Source: DS-88. The second argument opts a trigger into key-only delivery.
-create or replace function private.broadcast_space_change()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  space_column text := coalesce(tg_argv[0], 'space_id');
-  row_data jsonb;
-  space uuid;
-begin
-  if tg_op = 'DELETE' then
-    row_data := to_jsonb(old);
-  else
-    row_data := to_jsonb(new);
-  end if;
-  if not row_data ? space_column then
-    raise exception 'private.broadcast_space_change: %.% has no column %', tg_table_schema, tg_table_name, space_column
-      using errcode = '42703';
-  end if;
-  space := (row_data ->> space_column)::uuid;
-  if space is null or not exists (select 1 from public.spaces s where s.id = space) then
-    return null;
-  end if;
-  if tg_argv[1] = 'id' then
-    perform realtime.send(jsonb_build_object(
-      'schema', tg_table_schema, 'table', tg_table_name, 'operation', tg_op,
-      'record', case when tg_op <> 'DELETE' then jsonb_build_object('id', new.id) end,
-      'old_record', case when tg_op <> 'INSERT' then jsonb_build_object('id', old.id) end
-    ), tg_op, 'space:' || space::text, true);
-    return null;
-  end if;
-  if tg_table_schema = 'public' and tg_table_name = 'spaces' then
-    if tg_op <> 'DELETE' then new.inbox_slug := null; end if;
-    if tg_op <> 'INSERT' then old.inbox_slug := null; end if;
-  end if;
-  perform realtime.broadcast_changes(
-    'space:' || space::text, tg_op, tg_op, tg_table_name, tg_table_schema, new, old
-  );
-  return null;
-end;
-$$;
-
 create trigger inbox_items_broadcast after insert or update or delete on public.inbox_items
-  for each row execute function private.broadcast_space_change('space_id', 'id');
-create or replace trigger attachments_broadcast after insert or update or delete on public.attachments
   for each row execute function private.broadcast_space_change('space_id', 'id');
