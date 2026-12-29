@@ -42,6 +42,13 @@ const text = (field: string, flag: string, description: string): DoorFlag => ({
 
 const orNull = (flag: DoorFlag): DoorFlag => ({ ...flag, takes: "text_or_null" });
 
+const reportFlags = [
+  text("period", "period", "month, this_month, quarter, year or custom"),
+  text("from", "from", "First date or calendar period anchor"),
+  text("to", "to", "Last date, inclusive"),
+  text("basis", "basis", "accrual or cash"),
+];
+
 const ACCOUNT_ID = text("id", "id", "Account id");
 const KIND = text("kind", "kind", "Account kind, for example checking, savings or cash");
 const CLASSIFICATION = text("classification", "classification", "asset or liability");
@@ -288,13 +295,18 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     {
       description: "Read money flow in the Base currency",
       flags: [
-        text("period", "period", "Month, quarter, year or custom"),
-        text("from", "from", "First date or calendar period anchor"),
-        text("to", "to", "Last date, inclusive"),
-        text("basis", "basis", "accrual or cash"),
+        ...reportFlags,
         text("drill", "drill", "Link key from this report, requires transactions.read"),
       ],
     },
+  ],
+  [
+    "reports.cashFlow",
+    { description: "Compare cash flow in the Base currency", flags: reportFlags },
+  ],
+  [
+    "reports.spendingByCategory",
+    { description: "Compare spending by Category in the Base currency", flags: reportFlags },
   ],
   [
     "reports.netWorth",

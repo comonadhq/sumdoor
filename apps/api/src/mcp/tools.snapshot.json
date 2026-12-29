@@ -476,7 +476,7 @@
       "properties": {
         "period": {
           "type": "string",
-          "enum": ["month", "quarter", "year", "custom"]
+          "enum": ["month", "quarter", "year", "custom", "this_month"]
         },
         "from": {
           "type": "string",
@@ -508,6 +508,80 @@
     "confirm": false,
     "scope": "reports.read",
     "operationId": "reports.sankey"
+  },
+  {
+    "name": "reports_cash_flow",
+    "title": "Compare cash flow",
+    "description": "Read cash flow in Base currency minor units for the selected and previous periods. Defaults to the last complete month and the Space basis. Use this_month for month to date. State coverage separately for each period.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "type": "string",
+          "enum": ["month", "quarter", "year", "custom", "this_month"]
+        },
+        "from": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "to": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "basis": {
+          "type": "string",
+          "enum": ["accrual", "cash"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "reports.read",
+    "operationId": "reports.cashFlow"
+  },
+  {
+    "name": "reports_spending_by_category",
+    "title": "Compare spending by Category",
+    "description": "Read spending by Category in Base currency minor units for the selected and previous periods. Defaults to the last complete month and the Space basis. Use this_month for month to date. State coverage separately for each period.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "type": "string",
+          "enum": ["month", "quarter", "year", "custom", "this_month"]
+        },
+        "from": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "to": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "basis": {
+          "type": "string",
+          "enum": ["accrual", "cash"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "reports.read",
+    "operationId": "reports.spendingByCategory"
   },
   {
     "name": "reports_net_worth",

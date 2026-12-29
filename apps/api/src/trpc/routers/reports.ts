@@ -1,7 +1,16 @@
 import { doorError } from "../../api/errors";
 import { requireScope } from "../../api/scope";
 import { NET_WORTH_QUERY, NET_WORTH_READ, readNetWorth } from "../../services/insights/net-worth";
-import { FLOW_QUERY, FLOW_READ, readFlow } from "../../services/insights/reports";
+import {
+  CASH_FLOW,
+  COMPARISON_QUERY,
+  FLOW_QUERY,
+  FLOW_READ,
+  readCashFlow,
+  readFlow,
+  readSpendingByCategory,
+  SPENDING_BY_CATEGORY,
+} from "../../services/insights/reports";
 import { router, spaceProcedure } from "../init";
 
 export const reportsRouter = router({
@@ -27,6 +36,48 @@ export const reportsRouter = router({
       if (!answer) throw doorError({ code: "FORBIDDEN" });
       return answer;
     }),
+  cashFlow: spaceProcedure
+    .meta({
+      rest: {
+        method: "GET",
+        path: "/reports/cash-flow",
+        summary: "Compare cash flow across two periods",
+      },
+      mcp: {
+        tool: "reports_cash_flow",
+        title: "Compare cash flow",
+        description:
+          "Read cash flow in Base currency minor units for the selected and previous periods. Defaults to the last complete month and the Space basis. Use this_month for month to date. State coverage separately for each period.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "reports.read",
+    })
+    .input(COMPARISON_QUERY.default({}))
+    .output(CASH_FLOW)
+    .query(({ ctx, input }) => readCashFlow(ctx.db, ctx.principal.spaceId, input)),
+  spendingByCategory: spaceProcedure
+    .meta({
+      rest: {
+        method: "GET",
+        path: "/reports/spending-by-category",
+        summary: "Compare spending by Category across two periods",
+      },
+      mcp: {
+        tool: "reports_spending_by_category",
+        title: "Compare spending by Category",
+        description:
+          "Read spending by Category in Base currency minor units for the selected and previous periods. Defaults to the last complete month and the Space basis. Use this_month for month to date. State coverage separately for each period.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "reports.read",
+    })
+    .input(COMPARISON_QUERY.default({}))
+    .output(SPENDING_BY_CATEGORY)
+    .query(({ ctx, input }) => readSpendingByCategory(ctx.db, ctx.principal.spaceId, input)),
   netWorth: spaceProcedure
     .meta({
       rest: {

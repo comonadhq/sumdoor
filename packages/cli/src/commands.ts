@@ -122,6 +122,20 @@ export const CLI_COMMANDS = [
     scope: "reports.read",
   },
   {
+    operationId: "reports.cashFlow",
+    command: "reports cash-flow",
+    method: "GET",
+    path: "/reports/cash-flow",
+    scope: "reports.read",
+  },
+  {
+    operationId: "reports.spendingByCategory",
+    command: "reports spending-by-category",
+    method: "GET",
+    path: "/reports/spending-by-category",
+    scope: "reports.read",
+  },
+  {
     operationId: "reports.netWorth",
     command: "reports net-worth",
     method: "GET",

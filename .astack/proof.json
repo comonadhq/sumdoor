@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S9 Merchant merge preserves every dependent reference",
-  "base": "d2d4af44d2491a85a58f662cf3b0f2112c2d6e90",
+  "base": "5a757cc28b6bfa583e323a6da154e6f8dc56a00a",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -302,7 +302,7 @@
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "d2d4af44d2491a85a58f662cf3b0f2112c2d6e90",
+          "integratedAt": "5a757cc28b6bfa583e323a6da154e6f8dc56a00a",
           "proofRecord": "formal/b18-s9-merchant-merge/contract.md"
         }
       },
@@ -315,7 +315,7 @@
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "d2d4af44d2491a85a58f662cf3b0f2112c2d6e90",
+          "integratedAt": "5a757cc28b6bfa583e323a6da154e6f8dc56a00a",
           "proofRecord": "formal/b18-s9-merchant-merge/contract.md"
         }
       }

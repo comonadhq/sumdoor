@@ -180,6 +180,9 @@ The matrix in `formal/b21-s1-pure-scorer/spec-drift.json` links each criterion t
 For B21/S2 (#727), `formal/b21-s2-dedup-goldens/DuplicateEvaluation.tla` and `formal/b21-s2-dedup-goldens/DuplicateEvaluation.cfg` check `RejectInvalid`, `IndependentFloors`, `OnlyIds` and `ExitStatus`.
 The matrix in `formal/b21-s2-dedup-goldens/spec-drift.json` links each criterion to its tests.
 
+For B15/S5 (#405), `formal/b15-s5-home/Home.tla` and `formal/b15-s5-home/Home.cfg` cover the first render, device privacy and report isolation.
+The matrix in `formal/b15-s5-home/spec-drift.json` links the criteria to tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -966,6 +969,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The result is independent of pair order. The function has no effects and defines no custom composition, functor or monad.
 > The typed witness is `tooling/eval/duplicates.test.ts`.
 
+> **Note 2026-12-29, B15/S5, Home display choices (#405)**
+> In `apps/dashboard/src/lib/home-layout.ts`, `parseHomeLayout` maps device cookies and registered Widgets to display choices.
+> Equal inputs give the same order, widths, periods and visibility. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/dashboard/src/lib/home-layout.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1637,6 +1645,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Validate` represents `validateLabels`. `Measure` represents `measureTier`. `Report` models the case IDs from `evaluateDuplicates`.
 > Accepting either ratio alone violates `IndependentFloors`. See `formal/b21-s2-dedup-goldens/contract.md` for the bounds.
 
+> **Note 2026-12-29, B15/S5, Home reports (#405)**
+> `Visit` uses `parseHomeLayout`. `Hydrate` covers expiry in `HomeGrid`. `Choose` uses `layoutCookie` and `Reset` uses `defaultLayout`.
+> `Rebuild` represents a new pair of results from `reportFigures`. Each period keeps its own coverage.
+> See `formal/b15-s5-home/contract.md` for the criteria.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1691,6 +1704,9 @@ The model assumes authentic parsed history and correct London conversion.
 The normal ledger gate checks actual commit history separately.
 The negative control accepts every record and must violate `ExactConsistency`.
 The model proves selected finite validation safety only. It grants no readiness, Shipping, or merge authority.
+
+For B15/S5 (#405), let `Choose` save a layout while the device opts out. This must violate `Privacy`.
+Restore the guard and check that both positive runs visit the same states.
 
 ### D5 — Landed ledgers
 

@@ -52,3 +52,23 @@ describe("resolveHomeWidgets", () => {
     );
   });
 });
+
+test("one registration per report keeps the four defaults and exposes three optional cards", () => {
+  const all = resolveHomeWidgets();
+  expect(all.filter((row) => row.defaultOn).map((row) => [row.id, row.defaultSpan])).toEqual([
+    ["safe_to_spend", 4],
+    ["upcoming_bills", 8],
+    ["money_flow", 8],
+    ["net_worth", 4],
+  ]);
+  expect(all.filter((row) => !row.defaultOn).map((row) => row.id)).toEqual([
+    "cash_flow",
+    "spending_by_category",
+    "month_on_month",
+  ]);
+  for (const widget of all.filter((row) => row.block === "B15")) {
+    expect(widget.height).toBe(280);
+    expect(widget.render).toBeFunction();
+    expect(widget.door).toMatch(/^reports\./);
+  }
+});
