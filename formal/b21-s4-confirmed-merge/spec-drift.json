@@ -5,8 +5,8 @@
  "links":[
  {"criterion":"B21-FIELDS","controls":["B21-PLAN","B21-SUM","B21-INVERSE"]},
  {"criterion":"B21-ACCESS","controls":["B21-OWNER","B21-REPLAY","B21-PAIR","B21-GRANTS","B21-SEED"]},
- {"criterion":"B21-MOVE","controls":["B21-ATOMIC","B21-FILE","B21-LINK"]},
- {"criterion":"B21-UNDO","controls":["B21-INVERSE","B21-LINK"]}
+ {"criterion":"B21-MOVE","controls":["B21-ATOMIC","B21-FILE","B21-LINK","B21-SUGGESTIONS"]},
+ {"criterion":"B21-UNDO","controls":["B21-INVERSE","B21-LINK","B21-SUGGESTIONS"]}
  ],
  "exemptions":[]
 }

@@ -16,6 +16,21 @@
       ]
     },
     {
+      "path": "apps/api/src/services/enrichment/__tests__/events.test.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/__tests__/merge-repoint.test.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/events.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
       "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
       "obligation": "B21-MOVE",
       "modelRefs": ["OriginalReceipt", "SingleInverse"]
@@ -136,6 +151,16 @@
       "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/refund-history.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
       "path": "apps/api/src/services/ledger/transfers.ts",
       "obligation": "B21-MOVE",
       "modelRefs": ["OriginalReceipt", "SingleInverse"]
@@ -254,6 +279,11 @@
     {
       "path": "packages/db/src/queries/imports.ts",
       "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
+      "path": "packages/db/src/queries/transfers.ts",
+      "obligation": "B21-MOVE",
       "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {

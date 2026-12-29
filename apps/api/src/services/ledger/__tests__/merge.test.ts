@@ -11,6 +11,7 @@ import {
   transactions as tx,
   transactionSplits as splits,
   transactionTags,
+  transferSuggestions,
 } from "@sumdoor/db/schema";
 import { orderedIds } from "@sumdoor/ledger/candidates";
 import { eq, sql } from "drizzle-orm";
@@ -779,3 +780,42 @@ test.each([
     ]);
   });
 });
+
+test.each(["linked", "unlinked"])(
+  "[control:B21-SUGGESTIONS] Undo restores only open Transfer suggestions closed by the merge (%s)",
+  async (mode) => {
+    const linked = mode === "linked";
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId } = space;
+      const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+      const accountId = await mintAccount(db, spaceId, "EUR");
+      const incoming = () => insertInBase(db, { ...space, accountId }, { amountMinor: 1000 });
+      if (linked) {
+        const inflowId = await incoming();
+        await db.transaction((write) => linkPair(write, spaceId, { outflowId: loserId, inflowId }));
+      }
+      const [aId, bId] = orderedIds(canonicalId, await incoming());
+      const suggestion = { spaceId, aId, bId, kind: "transfer" as const, score: "0.8000" };
+      const id = crypto.randomUUID();
+      await db.insert(transferSuggestions).values([
+        { ...suggestion, id, status: "open" },
+        { ...suggestion, status: "rejected" },
+      ]);
+      const read = () =>
+        db
+          .select({ id: transferSuggestions.id, status: transferSuggestions.status })
+          .from(transferSuggestions)
+          .where(eq(transferSuggestions.spaceId, spaceId))
+          .orderBy(transferSuggestions.id);
+      const before = await read();
+      const seen = await preview();
+      if (!seen.ok) throw new Error("Missing Transfer preview");
+      const confirmed = await merge(seen.result.effect);
+      expect(await read()).toEqual(
+        linked ? before.map((row) => ({ ...row, status: "rejected" })) : before,
+      );
+      await undo(confirmed.id);
+      expect(await read()).toEqual(before);
+    });
+  },
+);

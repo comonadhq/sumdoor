@@ -343,7 +343,11 @@ async function applyPlan(
     ...state,
     decisions: state.decisions.filter((row) => row.status !== "merged"),
     suggestions: state.suggestions
-      .filter((row) => row.status === "open" && (row.aId === loserId || row.bId === loserId))
+      .filter(
+        (row) =>
+          row.status === "open" &&
+          (loserValues.transferId !== null || row.aId === loserId || row.bId === loserId),
+      )
       .map((row) => row.id),
     attachments: movedLinks.attachments,
   });

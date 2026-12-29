@@ -583,16 +583,7 @@ export async function moveCanonical(
         .where(onSource)
         .returning({ id: attachments.id });
   if (moved.length !== existing.length) throw new Error("Incomplete canonical Attachment move");
-  await db
-    .update(suggestions)
-    .set({ status: "rejected" })
-    .where(
-      and(
-        eq(suggestions.spaceId, spaceId),
-        eq(suggestions.status, "open"),
-        or(eq(suggestions.aId, from), eq(suggestions.bId, from)),
-      ),
-    );
+  await closeSuggestions(db, spaceId, from, prior.transferId ? to : undefined);
   return canonicalMove(to, from);
 }
 
