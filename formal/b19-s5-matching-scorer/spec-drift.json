@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b19-s5-matching-scorer/contract.md"
+  ],
+  "tests": [
+    "packages/inbox/src/score.test.ts",
+    "tooling/eval/inbox.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "INBOX-SIGNALS",
+      "controls": [
+        "INBOX-SCORE",
+        "INBOX-NAME",
+        "INBOX-AMOUNT",
+        "INBOX-FX",
+        "INBOX-RECEIPT",
+        "INBOX-INVOICE",
+        "INBOX-BOOST",
+        "INBOX-DECLINE",
+        "INBOX-ORDER"
+      ]
+    },
+    {
+      "criterion": "INBOX-ELIGIBILITY",
+      "controls": [
+        "INBOX-MISSING"
+      ]
+    },
+    {
+      "criterion": "INBOX-EVAL",
+      "controls": [
+        "INBOX-REPLAY",
+        "INBOX-REGRESSION",
+        "INBOX-PROFILE"
+      ]
+    }
+  ],
+  "exemptions": []
+}

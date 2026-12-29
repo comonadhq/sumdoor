@@ -1,0 +1,21 @@
+{
+  "name": "@sumdoor/inbox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@sumdoor/ledger": "workspace:*"
+  },
+  "devDependencies": {
+    "@sumdoor/tsconfig": "workspace:*",
+    "@types/bun": "catalog:"
+  }
+}

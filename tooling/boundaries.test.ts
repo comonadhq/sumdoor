@@ -2647,6 +2647,19 @@ export const q = (db: Db) => db.insert(map).values([]);`,
     );
   });
 
+  test("[control:B19-INBOX-PURE] pure-packages-have-no-io covers packages/inbox", () => {
+    expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/inbox/src"))).toEqual([]);
+    const planted = plantFiles("sumdoor-inbox-client-", {
+      "score.ts": 'import { readFileSync } from "node:fs";',
+    });
+    expect(checkPurePackageHasNoIo(planted)).toEqual([
+      'score.ts: forbidden Node runtime import "node:fs" in pure package',
+    ]);
+    expect(readFileSync(CONTEXT_MAP, "utf8")).toMatch(
+      /\| `pure-packages-have-no-io` \|[^\n]*documents,inbox,[^\n]*`packages\/merchants` · B18, `packages\/documents` · B19, `packages\/inbox` · B19/,
+    );
+  });
+
   test("[control:B18-PURE] pure-packages-have-no-io covers packages/merchants", () => {
     expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/merchants/src"))).toEqual([]);
     const planted = plantFiles("sumdoor-merchants-client-", {
