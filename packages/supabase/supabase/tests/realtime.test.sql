@@ -13,7 +13,7 @@ grant usage on schema extensions to sumdoor_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(28);
+select plan(33);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'realtime-owner@test.sumdoor.localhost'),
@@ -32,7 +32,7 @@ select ok(
   'broadcast_space_change is SECURITY DEFINER with an empty search_path'
 );
 select is_empty(
-  $$ select r from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
+  $$ select r from unnest(array['anon','authenticated','service_role','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
      where has_function_privilege(r, 'private.broadcast_space_change()', 'EXECUTE') $$,
   'broadcast_space_change is executable by no runtime role (a trigger)'
 );
@@ -191,6 +191,54 @@ create trigger realtime_probe_wired_wrong_broadcast after insert on public.realt
   for each row execute function private.broadcast_space_change();
 select throws_ok($$ insert into public.realtime_probe_wired_wrong values (1) $$, '42703', null,
   'a trigger argument naming a missing column raises instead of broadcasting nowhere');
+
+create table public.realtime_key_probe (id text primary key, space_id uuid, secret text);
+create trigger key_probe after insert or update or delete on public.realtime_key_probe
+  for each row execute function private.broadcast_space_change('space_id', 'id');
+insert into public.realtime_key_probe select 'before', space_id, 'private' from topic where who = 'owner';
+update public.realtime_key_probe set id = 'after', secret = 'changed';
+delete from public.realtime_key_probe;
+insert into public.realtime_key_probe values ('global', null, 'private');
+insert into public.realtime_key_probe select 'erased', space_id, 'private' from topic where who = 'other';
+select results_eq(
+  $$ select event, private, topic, payload ->> 'id' = id::text, payload - 'id'
+     from realtime.messages where payload ->> 'table' = 'realtime_key_probe' order by event $$,
+  $$ select op, true, name, true, jsonb_build_object(
+       'schema', 'public', 'table', 'realtime_key_probe', 'operation', op,
+       'record', current_key, 'old_record', previous_key)
+     from topic cross join (values
+       ('DELETE', null, '{"id":"after"}'::jsonb),
+       ('INSERT', '{"id":"before"}'::jsonb, null),
+       ('UPDATE', '{"id":"after"}'::jsonb, '{"id":"before"}'::jsonb)
+     ) changes(op, current_key, previous_key) where who = 'owner' order by op $$,
+  '[control:RT-KEYS] each private event carries the message ID and only the applicable row IDs'
+);
+
+create table public.realtime_bad_mode (id integer, space_id uuid, secret text);
+create trigger bad_mode after insert on public.realtime_bad_mode
+  for each row execute function private.broadcast_space_change('space_id', 'ids');
+select throws_ok(
+  $$ insert into public.realtime_bad_mode select 1, space_id, 'private' from topic where who = 'owner' $$,
+  '22023', null, '[control:RT-MODE] an unknown mode fails before delivery'
+);
+create or replace trigger bad_mode after insert on public.realtime_bad_mode
+  for each row execute function private.broadcast_space_change('space_id', 'id', 'extra');
+select throws_ok(
+  $$ insert into public.realtime_bad_mode select 2, space_id, 'private' from topic where who = 'owner' $$,
+  '22023', null, '[control:RT-ARGS] a third argument fails even with a valid mode'
+);
+alter table public.realtime_bad_mode drop column id;
+create or replace trigger bad_mode after insert on public.realtime_bad_mode
+  for each row execute function private.broadcast_space_change('space_id', 'id');
+select throws_ok(
+  $$ insert into public.realtime_bad_mode select space_id, 'private' from topic where who = 'owner' $$,
+  '42703', 'private.broadcast_space_change: public.realtime_bad_mode has no column id',
+  '[control:RT-ID] key delivery requires an id column'
+);
+select is_empty(
+  $$ select 1 from realtime.messages where payload ->> 'table' = 'realtime_bad_mode' $$,
+  '[control:RT-EMPTY] no invalid trigger writes a message'
+);
 
 select * from finish();
 rollback;

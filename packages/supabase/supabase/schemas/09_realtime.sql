@@ -1,10 +1,5 @@
 -- Context: Platform (shared kernel) · Block: B02/S3 · Band: 00–09 (spine)
--- Realtime is Broadcast-from-DB on private per-Space topics, never Postgres Changes (D46, ADR 0005
--- D1): an AFTER trigger on a Space table calls realtime.broadcast_changes() on the topic
--- `space:<space id>`, and the realtime.messages SELECT policy lets an authenticated User receive only
--- the topics of the Spaces they own, on a private channel. The trigger is attached to `spaces` here;
--- every later Space table attaches it in its own file. The file ends with the `updated_at` trigger
--- of private.platform_settings, which no earlier file can hold.
+-- ADR 0005 D1: each Space table attaches its own trigger for private Broadcast-from-DB.
 
 -- The topic's Space id is read from the column the trigger's first argument names (`space_id` when
 -- none is given; `id` for `spaces` itself). A row whose Space id is null (a global row) is not
@@ -27,9 +22,18 @@ set search_path = ''
 as $$
 declare
   space_column text := coalesce(tg_argv[0], 'space_id');
+  key_only boolean := tg_argv[1] = 'id' or (tg_table_schema = 'public' and tg_table_name = 'attachments');
   row_data jsonb;
   space uuid;
 begin
+  if tg_nargs > 2 then
+    raise exception 'private.broadcast_space_change: expected at most two arguments'
+      using errcode = '22023';
+  end if;
+  if tg_argv[1] is not null and tg_argv[1] <> 'id' then
+    raise exception 'private.broadcast_space_change: unsupported mode %', tg_argv[1]
+      using errcode = '22023';
+  end if;
   if tg_op = 'DELETE' then
     row_data := to_jsonb(old);
   else
@@ -39,8 +43,23 @@ begin
     raise exception 'private.broadcast_space_change: %.% has no column %', tg_table_schema, tg_table_name, space_column
       using errcode = '42703';
   end if;
+  if key_only and not row_data ? 'id' then
+    raise exception 'private.broadcast_space_change: %.% has no column id', tg_table_schema, tg_table_name
+      using errcode = '42703';
+  end if;
   space := (row_data ->> space_column)::uuid;
   if space is null or not exists (select 1 from public.spaces s where s.id = space) then
+    return null;
+  end if;
+  if key_only then
+    perform realtime.send(
+      jsonb_build_object(
+        'schema', tg_table_schema, 'table', tg_table_name, 'operation', tg_op,
+        'record', case when tg_op <> 'DELETE' then jsonb_build_object('id', to_jsonb(new) ->> 'id') end,
+        'old_record', case when tg_op <> 'INSERT' then jsonb_build_object('id', to_jsonb(old) ->> 'id') end
+      ),
+      tg_op, 'space:' || space::text, true
+    );
     return null;
   end if;
   if tg_table_schema = 'public' and tg_table_name = 'spaces' then
@@ -55,7 +74,7 @@ end;
 $$;
 
 comment on function private.broadcast_space_change() is
-  'AFTER row trigger: broadcasts the change on the private topic space:<space id> through realtime.broadcast_changes(); the first trigger argument names the Space id column (default space_id). Never Postgres Changes (D46).';
+  'AFTER row trigger on the private topic space:<space id>. The first argument names the Space column (default space_id). The optional second argument ''id'' sends only row IDs, as public.attachments always does. Other modes and extra arguments raise 22023. Never Postgres Changes (D46).';
 
 revoke all on function private.broadcast_space_change() from public;
 

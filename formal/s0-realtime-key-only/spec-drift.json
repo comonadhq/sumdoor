@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/s0-realtime-key-only/contract.md"
+  ],
+  "tests": [
+    "packages/supabase/supabase/tests/realtime.test.sql",
+    "packages/supabase/supabase/tests/attachments.test.sql",
+    "tooling/supabase-layout.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "RT-VALIDATE",
+      "controls": [
+        "RT-MODE",
+        "RT-ARGS",
+        "RT-ID",
+        "RT-EMPTY"
+      ]
+    },
+    {
+      "criterion": "RT-PAYLOAD",
+      "controls": [
+        "RT-KEYS",
+        "RT-ATTACHMENT"
+      ]
+    },
+    {
+      "criterion": "RT-SOURCE",
+      "controls": [
+        "RT-OWNER",
+        "RT-BODY",
+        "RT-COMMENT",
+        "RT-REVOKE"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B11-LAYOUT",
+      "kind": "shared",
+      "reason": "Import grants belong to B11."
+    },
+    {
+      "control": "T42-LAYOUT",
+      "kind": "shared",
+      "reason": "T42 checks the separate Space creation trigger."
+    }
+  ]
+}
