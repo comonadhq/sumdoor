@@ -59,7 +59,7 @@ afterAll(async () => {
   }
 });
 
-function mounted(config: string) {
+function mounted(config: string | undefined) {
   const logs: string[] = [];
   const app = createApp({
     database: api,
@@ -79,6 +79,28 @@ function mounted(config: string) {
   });
   return { app, logs };
 }
+
+const configurationError = {
+  sender: "resend",
+  reason: "configuration",
+  service: "api",
+  level: 50,
+  time: expect.any(String),
+};
+
+test.each([
+  ["missing", undefined],
+  ["blank", "   "],
+  ["malformed", "whsec_bad_secret_value"],
+] as const)("log one error at boot for a %s webhook secret", (_, config) => {
+  const { logs } = mounted(config);
+  if (config) expect(logs.join("")).not.toContain(config);
+  expect(logs.map((line) => JSON.parse(line))).toEqual([configurationError]);
+});
+
+test("a valid webhook secret produces no boot error", () => {
+  expect(mounted(secret).logs).toEqual([]);
+});
 
 function recordedEvent() {
   const id = crypto.randomUUID();
@@ -169,6 +191,7 @@ async function send(
   expect(response.status).toBe(status);
   expect(await response.text()).toBe("");
   expect(logs.map((line) => JSON.parse(line))).toEqual([
+    ...(reason === "configuration" ? [configurationError] : []),
     {
       sender: "resend",
       reason,
@@ -353,6 +376,7 @@ test("[control:INBOUND-BOOT] the API boots without the Fly secret and only the w
       "-e",
       `
       const { default: api } = await import("../../../index.ts");
+      console.log("ready");
       const health = await api.fetch(new Request("http://localhost/health"));
       const callback = await api.fetch(new Request("http://localhost${path}", {method: "POST"}));
       console.log(health.status, callback.status);
@@ -362,7 +386,11 @@ test("[control:INBOUND-BOOT] the API boots without the Fly secret and only the w
     env: { DATABASE_URL: loginAs("sumdoor_api", "sumdoor_api") },
   });
   expect(result.exitCode).toBe(0);
-  expect(result.stdout.toString().trim().split("\n").at(-1)).toBe("200 503");
+  const lines = result.stdout.toString().trim().split("\n");
+  expect(lines.at(-1)).toBe("200 503");
+  const ready = lines.indexOf("ready");
+  expect(ready).toBeGreaterThan(0);
+  expect(lines.slice(0, ready).map((line) => JSON.parse(line))).toContainEqual(configurationError);
 });
 
 test("[control:INBOUND-BLOCK] an address or domain block keeps just one verified callback", async () => {

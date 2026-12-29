@@ -49,6 +49,7 @@ async function readCallback(request: Request) {
 
 export function resendInbound(database: Database, secret: string | undefined, logger: Logger) {
   const keys = inboundKeys(secret);
+  if (!keys.length) logger.error({ sender: "resend", reason: "configuration" });
   const bindings = { spaceForInboxSlug, storeProviderCallback };
   return new Hono().post("/webhook/resend-inbound", async (c) => {
     function reply(reason: keyof typeof status) {
