@@ -1097,7 +1097,9 @@ test("[control:B09-S5-FOCUS] the sheet refreshes a stale Attachment link when th
     ...transaction("t1"),
     notes: null,
     tags: [],
-    attachments: [{ id: "file", path, name: "receipt.pdf", kind: "receipt" as const }],
+    attachments: [
+      { id: "file", inboxItemId: null, path, name: "receipt.pdf", kind: "receipt" as const },
+    ],
     splits: [],
     splitsStale: false,
     transfer: null,

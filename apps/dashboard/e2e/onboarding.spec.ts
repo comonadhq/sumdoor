@@ -255,6 +255,8 @@ async function skipOptionalSteps(page: Page) {
   await page.getByText("Skip for now").click();
   await expect(page).toHaveURL(/onboarding\?step=ai_client/);
   await page.getByText("Skip for now").click();
+  await expect(page).toHaveURL(/onboarding\?step=inbox_address/);
+  await page.getByText("Skip for now").click();
   await page.waitForURL("/", { waitUntil: "commit" });
 }
 
@@ -349,6 +351,8 @@ test.describe(
         await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
         expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(mcp);
         await page.getByText("Skip for now").click();
+        await expect(page).toHaveURL(/onboarding\?step=inbox_address/);
+        await page.getByText("Skip for now").click();
         await expect(page).toHaveURL("/");
         const checklist = page.locator('[data-widget-id="get_started"]');
         await expect(checklist.getByText("Connect an AI client")).toBeVisible();
@@ -395,16 +399,20 @@ test.describe(
         `insert into private.api_keys (space_id,user_id,name,hash,hint,scopes)
       select id,owner_id,'Focus test',gen_random_uuid()::text,'test',array['profile.read'] from public.spaces where owner_id = '${mintedUser.id}';
       insert into public.accounts(space_id,name,kind,classification,currency,manual)
-      select id,'Pocket','cash','asset','GBP',true from public.spaces where owner_id = '${mintedUser.id}'`,
+      select id,'Pocket','cash','asset','GBP',true from public.spaces where owner_id = '${mintedUser.id}';
+      insert into public.inbox_items(space_id,source,file_paths,status)
+      select id,'email',array[id || '/inbox/focus.pdf'],'processing' from public.spaces where owner_id = '${mintedUser.id}'`,
       );
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await expect(page.getByText("Done", { exact: true })).toBeVisible();
+      await page.getByText("Continue", { exact: true }).click();
+      await expect(page).toHaveURL(/onboarding\?step=inbox_address/);
       await page.getByText("Go to Home").click();
       await expect(page.getByText(HOME_TEXT)).toBeVisible();
       await expect(page.locator('[data-widget-id="get_started"]')).toHaveCount(0);
     });
 
-    test("the seeded other User sees their EUR Net worth and only the AI step", async ({
+    test("the seeded other User sees their EUR Net worth and the open AI and Inbox steps", async ({
       page,
     }) => {
       const email = "other@sumdoor.localhost";
@@ -412,12 +420,13 @@ test.describe(
       await expect(page.getByText(email, { exact: true })).toBeVisible();
       const list = page.locator('[data-widget-id="get_started"]');
       await expect(list.getByText("Connect an AI client")).toBeVisible();
+      await expect(list.getByText("Set up your Inbox")).toBeVisible();
       await expect(list.getByText("Add your first account")).toHaveCount(0);
-      await expect(page.locator('[data-slot="net-worth-widget"]')).toContainText("12.336,60 €");
+      await expect(page.locator('[data-slot="net-worth-widget"]')).toContainText("12.435,60 €");
       await checkSurface(page, "home--as-other");
     });
 
-    test("a new User sees both open steps and one onboarding read per empty transaction list", async ({
+    test("a new User sees all open steps and one onboarding read per empty transaction list", async ({
       page,
       mintedUser,
     }) => {
@@ -427,6 +436,7 @@ test.describe(
       const list = page.locator('[data-widget-id="get_started"]');
       await expect(list.getByText("Add your first account")).toBeVisible();
       await expect(list.getByText("Connect an AI client")).toBeVisible();
+      await expect(list.getByText("Set up your Inbox")).toBeVisible();
       await expect(page.locator('[data-slot="net-worth-widget"]')).toBeVisible();
       const reads: string[] = [];
       page.on("request", (request) => {

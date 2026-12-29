@@ -5,6 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Transaction } from "../../trpc/context";
+import { hasEmailedItem } from "../inbox/read-contracts";
 import { accountCount } from "../ledger/read-contracts";
 
 // Source: B09/S8, DZ-77. The order here is the order of the wizard.
@@ -13,6 +14,7 @@ const STEPS = [
   { id: "base_currency", block: "B06", required: true },
   { id: "first_data", block: "B09", required: false },
   { id: "ai_client", block: "B09", required: false },
+  { id: "inbox_address", block: "B19", required: false },
 ] as const;
 
 const CONNECT_COUNTRIES = z.object({
@@ -92,6 +94,7 @@ export async function readOnboarding(
     base_currency: row.baseCurrency !== null,
     first_data: (await accountCount(db, spaceId)) > 0,
     ai_client: row.activeClient,
+    inbox_address: await hasEmailedItem(db, spaceId),
   };
   return {
     state: "ready",

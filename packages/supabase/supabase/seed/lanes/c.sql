@@ -447,9 +447,12 @@ begin
     (invoice, owner_space, 'email', 'november@example.test', 'receipts@example.test', 'November files',
      '{"spf":"pass","dkim":"pass"}', '2025-11-05 09:00Z', array[owner_space || '/inbox/rent.pdf'],
      'invoice', null, 125000, 'GBP', '2025-11-01', 'Riverside Lettings', 'suggested'),
-    ('b1900000-0000-4000-8000-000000000003', other_space, 'upload', null, null, null, null,
-     '2025-11-06 09:00Z', array[other_space || '/inbox/coffee.pdf'],
-     null, null, null, null, null, null, 'processing')
+    ('b1900000-0000-4000-8000-000000000004', owner_space, 'upload', null, null, null, null,
+     '2026-10-25 09:00Z', array[owner_space || '/inbox/paper.png'],
+     'receipt', '[{"name":"Desk lamp"},{"name":"Notebook"}]', 9630, 'GBP', '2026-10-24', 'Paper and Pine Home', 'suggested'),
+    ('b1900000-0000-4000-8000-000000000005', owner_space, 'upload', null, null, null, null,
+     '2026-10-23 09:00Z', array[owner_space || '/inbox/market.png'],
+     'receipt', null, null, null, '2026-10-23', 'Field Market', 'pending')
   on conflict (id) do nothing;
 
   insert into public.match_suggestions
@@ -459,8 +462,22 @@ begin
     ('b1900000-0000-4000-8100-000000000001', owner_space, receipt, '00000000-0000-4000-8003-000000000901',
      1000, 1000, 990, 1000, 998, 'high_confidence', '{"names":["harbour coffee rooms","harbour coffee rooms"]}'),
     ('b1900000-0000-4000-8100-000000000002', owner_space, invoice, '00000000-0000-4000-8003-000000000101',
-     900, 1000, 990, 1000, 981, 'high_confidence', '{"names":["riverside lettings","riverside lettings rent"]}')
+     900, 1000, 990, 1000, 981, 'high_confidence', '{"names":["riverside lettings","riverside lettings rent"]}'),
+    ('b1900000-0000-4000-8100-000000000004', owner_space, 'b1900000-0000-4000-8000-000000000004', '00000000-0000-4000-8003-000000001212',
+     1000, 1000, 1000, 1000, 1000, 'high_confidence', '{"names":["paper and pine home","paper and pine home"]}')
   on conflict (id) do nothing;
+
+  update public.match_suggestions m set evidence = jsonb_build_object(
+    'normalisedNamePair', m.evidence -> 'names', 'type', i.type,
+    'document', jsonb_build_object('date', i.date, 'currency', i.currency, 'amountMinor', i.amount_minor,
+      'base', jsonb_build_object('currency', 'GBP', 'exponent', 2, 'amountMinor', i.amount_minor)),
+    'transaction', jsonb_build_object('date', t.effective_date, 'currency', t.currency, 'amountMinor', t.amount_minor,
+      'base', jsonb_build_object('currency', t.base_currency, 'exponent', 2, 'amountMinor', t.base_amount_minor))
+  )
+  from public.inbox_items i, public.transactions t
+  where m.space_id = owner_space and m.inbox_item_id = i.id and m.transaction_id = t.id
+    and m.id in ('b1900000-0000-4000-8100-000000000001', 'b1900000-0000-4000-8100-000000000002',
+                 'b1900000-0000-4000-8100-000000000004') and m.evidence ? 'names';
 
   insert into public.inbox_blocklist (id, space_id, sender_pattern, reason)
   values ('b1900000-0000-4000-8200-000000000001', owner_space, 'offers@example.test', 'Unwanted mail'),

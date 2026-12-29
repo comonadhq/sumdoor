@@ -168,12 +168,26 @@
     "confirm": true
   },
   {
+    "operationId": "inbox.address",
+    "command": "inbox address",
+    "method": "GET",
+    "path": "/inbox/address",
+    "scope": "inbox.read"
+  },
+  {
     "operationId": "inbox.confirmMatch",
     "command": "inbox confirm-match",
     "method": "POST",
     "path": "/inbox/{id}/confirm-match",
     "scope": "inbox.write",
     "confirm": false
+  },
+  {
+    "operationId": "inbox.createTransaction",
+    "command": "inbox create-transaction",
+    "method": "POST",
+    "path": "/inbox/{id}/create-transaction",
+    "scope": "inbox.write"
   },
   {
     "operationId": "inbox.declineMatch",
@@ -206,6 +220,22 @@
     "scope": "inbox.write",
     "allowEmptyBody": true,
     "confirm": false
+  },
+  {
+    "operationId": "inbox.rotateAddress",
+    "command": "inbox rotate-address",
+    "method": "POST",
+    "path": "/inbox/rotate-address",
+    "scope": "inbox.write",
+    "allowEmptyBody": true,
+    "confirm": true
+  },
+  {
+    "operationId": "inbox.setSenderBlock",
+    "command": "inbox set-sender-block",
+    "method": "PUT",
+    "path": "/inbox/sender-block",
+    "scope": "inbox.write"
   },
   {
     "operationId": "inbox.unmatch",

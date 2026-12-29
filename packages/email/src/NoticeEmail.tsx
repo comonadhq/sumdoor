@@ -20,6 +20,8 @@ function actionPath({ type, jobId }: Notice) {
     case "export_completed":
       if (!jobId) throw new Error("Missing export id");
       return `/transactions?sheet=export&id=${encodeURIComponent(jobId)}`;
+    case "inbox_address_rotated":
+      return "/inbox";
     case "api_key_created":
     case "oauth_client_authorised":
       return "/settings/developer";

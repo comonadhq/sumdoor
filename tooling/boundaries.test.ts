@@ -3590,7 +3590,15 @@ export const refs = [leak, x, y];`,
     const report = crossContextReport(SERVICES_DIR);
     expect(report.breaches).toEqual([]);
     expect(report.crossings).toContain("ledger/events.ts -> notifications/events");
-    expect(report.crossings).toContain("ledger/write-contracts.ts -> inbox/read-contracts");
+    expect(report.crossings).toEqual(
+      expect.arrayContaining([
+        "ledger/write-contracts.ts -> inbox/read-contracts",
+        "access/onboarding.ts -> inbox/read-contracts",
+        "inbox/address.ts -> access/read-contracts",
+        "inbox/create-transaction.ts -> ledger/read-contracts",
+        "ledger/transactions.ts -> notifications/read-contracts",
+      ]),
+    );
   });
 
   test("[control:T27-EMISSION-TREE] services/emission.ts imports the events.ts of Access, Ledger and Notifications & Audit, and Access and Platform import it", () => {

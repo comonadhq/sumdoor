@@ -145,6 +145,16 @@ const wholeNumber = (description: string): FlagSpec => ({
   takes: "integer",
 });
 
+const manualTransaction = {
+  accountId: textFlag("Manual Account id"),
+  amountMinor: wholeNumber("Signed amount in minor units"),
+  currency: textFlag("Account currency"),
+  bookedDate: textFlag("Booked date, YYYY-MM-DD"),
+  description: textFlag("Description"),
+  categoryId: textFlag("Category id"),
+  notes: textFlag("Notes"),
+};
+
 const booleanFlag = (description: string): FlagSpec => ({
   description,
   takes: "boolean",
@@ -446,13 +456,7 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     {
       description: "Add a Transaction by hand",
       flags: flagsOf({
-        accountId: textFlag("Manual Account id"),
-        amountMinor: wholeNumber("Signed amount in minor units"),
-        currency: textFlag("Account currency"),
-        bookedDate: textFlag("Booked date, YYYY-MM-DD"),
-        description: textFlag("Description"),
-        categoryId: textFlag("Category id"),
-        notes: textFlag("Notes"),
+        ...manualTransaction,
       }),
     },
   ],
@@ -705,6 +709,29 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     },
   ],
   /* lane: C */
+  ["inbox.address", { description: "Read the current Inbox address", flags: [] }],
+  [
+    "inbox.rotateAddress",
+    { description: "Permanently replace the current Inbox address", flags: [] },
+  ],
+  [
+    "inbox.createTransaction",
+    {
+      description: "Create a manual Transaction and link the Inbox original",
+      flags: flagsOf({ id: textFlag("Inbox item ID"), ...manualTransaction }),
+    },
+  ],
+  [
+    "inbox.setSenderBlock",
+    {
+      description: "Block or allow a sender",
+      flags: flagsOf({
+        senderPattern: textFlag("Email address or @domain"),
+        blocked: booleanFlag("Block this sender"),
+        reason: textFlag("Reason for blocking"),
+      }),
+    },
+  ],
   [
     "inbox.list",
     {

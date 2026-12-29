@@ -20,7 +20,7 @@ import { apiLinks } from "./links";
 import { makeQueryClient } from "./query-client";
 import { createRefreshQueue } from "./refresh-queue";
 
-export const { TRPCProvider, useTRPC } = createTRPCContext<AppRouter>();
+export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<AppRouter>();
 
 const RouterRefresh = createContext<Pick<
   ReturnType<typeof createRefreshQueue>,

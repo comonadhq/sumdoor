@@ -12,6 +12,8 @@ import { matchUndo } from "./decisions";
 import { expireImport, match, withInboxWrite } from "./match";
 
 export const MATCH_ACTIVITY_COPY = {
+  inbox_transaction_created: "inbox.activity.created",
+  inbox_sender_block_changed: "inbox.activity.sender",
   receipt_match_expired: "inbox.activity.expired",
   receipt_match_suggested: "inbox.activity.suggested",
   receipt_matched: "inbox.activity.matched",
@@ -20,6 +22,21 @@ export const MATCH_ACTIVITY_COPY = {
 } as const satisfies Record<string, MessageKey>;
 
 registerActivityEvents(LANE_C_ACTIVITY_TYPES, [
+  {
+    event: "inbox.transaction_created",
+    activities: [{ type: "inbox_transaction_created", band: "audit", priority: 4 }],
+  },
+  {
+    event: "inbox.sender_block_changed",
+    activities: [{ type: "inbox_sender_block_changed", band: "audit", priority: 4 }],
+  },
+  {
+    event: "inbox.address_rotated",
+    activities: [
+      { type: "inbox_address_rotated", band: "audit", priority: 4 },
+      { type: "inbox_address_rotated", band: "notify", priority: 2 },
+    ],
+  },
   {
     event: "inbox.received",
     includeCorrelationIdInKey: true,

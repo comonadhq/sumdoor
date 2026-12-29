@@ -1,16 +1,60 @@
 {
+  "aal": "Verify your identity with a second factor to replace this address.",
   "activity": {
+    "created": "You created a transaction from a document.",
     "declined": "You declined the suggestion.",
     "expired": "The match suggestion expired.",
     "matched": "You confirmed the match.",
+    "sender": "You changed your blocked senders.",
     "suggested": "Sumdoor suggested a match.",
     "unmatched": "You removed the link to the document."
   },
+  "address": "Inbox address",
+  "all": "All documents",
+  "allow": "Allow",
+  "block": "Block sender",
+  "busy": "Uploading…",
+  "cancel": "Cancel",
+  "clear": "Clear filters",
+  "confirm": "Confirm match",
+  "copied": "Copied",
+  "copy": "Copy address",
+  "copyFailed": "Select the address and copy it manually.",
+  "create": "Create transaction",
+  "createHint": "Enter a signed amount to create a transaction and attach this document.",
+  "dateUnknown": "Date unavailable",
+  "decline": "Decline",
+  "document": "Document",
+  "documents": "Documents",
+  "drop": "Drop a receipt or invoice here",
+  "due": "Due {date}",
+  "empty": "Forward receipts and invoices to {address}.",
+  "evidence": "The name matches by {name, number}%, the amount by {amount, number}%, the currency by {currency, number}% and the date by {date, number}%.",
+  "failed": "Could not save this change. Refresh your Inbox and try again.",
+  "filter": "Status",
+  "find": "Find matches",
+  "first": "First page",
+  "formats": "PDF, JPEG, PNG or WebP up to 10 MB",
+  "forward": "Forward receipts and invoices here to find matching transactions.",
+  "from": "From {sender}",
+  "loadError": "Could not load your Inbox.",
+  "missingAmount": "The document has no amount or currency to compare.",
+  "missingDate": "The document has no date to compare.",
+  "missingRate": "An exchange rate is missing for the document date.",
+  "next": "Next page",
+  "noResults": "Nothing matches these filters.",
   "notice": {
     "matched": {
       "action": "View match",
       "body": "The document is now attached to the transaction.",
       "title": "Match confirmed"
+    },
+    "rotated": {
+      "action": "Open Inbox",
+      "body": "Your old address no longer receives documents. If you did not make this change, secure your account now.",
+      "preview": "Check the security of your account if you did not request this change.",
+      "subject": "Your Inbox address changed",
+      "title": "Inbox address changed"
     },
     "suggested": {
       "action": "Review match",
@@ -20,9 +64,40 @@
       "title": "Possible match"
     }
   },
+  "openOriginal": "View original in Inbox",
+  "preview": "Document preview",
+  "previewError": "The original file is unavailable.",
+  "rotate": "Replace address",
+  "rotateEffect": "Replace your Inbox address? The old address will stop receiving mail permanently.",
+  "sender": "Email address or domain",
+  "senderError": "Check the address or domain and try again.",
+  "senderHint": "Enter a full address or a domain starting with @.",
+  "senders": "Blocked senders",
+  "status": {
+    "archived": "Archived",
+    "matched": "Matched",
+    "noMatch": "No match",
+    "pending": "Awaiting match",
+    "processing": "Processing",
+    "suggested": "Match suggested"
+  },
+  "suggestion": "{score, number}% match",
+  "summary": "{type} · {date}",
+  "title": "Inbox",
+  "type": {
+    "invoice": "Invoice",
+    "other": "Other document",
+    "receipt": "Receipt",
+    "statement": "Statement"
+  },
+  "unavailable": "Not available",
   "undo": {
     "confirm": "Remove the link and keep the original document in your Inbox.",
     "decline": "Reopen the declined suggestion.",
     "unmatch": "Attach the document to the transaction again."
-  }
+  },
+  "unmatch": "Unmatch",
+  "upload": "Upload document",
+  "uploadFailed": "Could not upload the document. Check its size and format and try again.",
+  "viewTransaction": "View transaction"
 }

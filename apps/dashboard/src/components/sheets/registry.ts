@@ -2,6 +2,7 @@ import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
 
 import { ACCOUNT_CREATE_SHEET, ACCOUNT_SHEET } from "../../lib/search-params/accounts";
+import { INBOX_CREATE, INBOX_PREVIEW } from "../../lib/search-params/inbox";
 import { RULE_SHEET } from "../../lib/search-params/rules";
 import { AddDataSheetContent } from "../add-data/sheet";
 import { SheetLoading } from "./sheet-loading";
@@ -63,6 +64,16 @@ export const SHEETS: readonly SheetRegistration[] = [
   },
   /* lane: B */
   /* lane: C */
+  {
+    id: INBOX_PREVIEW,
+    block: "B19",
+    component: dynamic(() => import("../inbox/preview"), { ssr: false, loading: SheetLoading }),
+  },
+  {
+    id: INBOX_CREATE,
+    block: "B19",
+    component: dynamic(() => import("../inbox/create"), { ssr: false, loading: SheetLoading }),
+  },
   {
     id: "export",
     block: "B09",

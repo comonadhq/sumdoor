@@ -799,6 +799,9 @@ export {
   removedImportRows,
 } from "./inbox-candidates";
 
+export type CreateTransactionFromInbox =
+  typeof import("./write-contracts").createTransactionFromInbox;
+
 export type InboxWriters = Pick<
   typeof import("./write-contracts"),
   "linkInboxAttachment" | "unlinkInboxAttachment"

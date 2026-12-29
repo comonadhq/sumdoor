@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
+import type { InboxDocument } from "../../lib/search-params/inbox";
 import { useTRPC } from "../../trpc/client";
 import { minorFromInput } from "../accounts/amount-input";
 import { Field, SelectField } from "../accounts/field";
@@ -16,25 +17,28 @@ import { LoadFailed } from "../accounts/load-failed";
 import { useMoneyFormat } from "../accounts/use-money-format";
 import { SheetLoading } from "../sheets/sheet-loading";
 import { DraftCategory } from "./draft-category";
-
 export default function CreateTransactionSheet() {
+  return <TransactionForm />;
+}
+
+export function TransactionForm({ document }: { readonly document?: InboxDocument }) {
+  const inbox = useTranslations();
   const t = useTranslations("ledger.transactions.create");
   const id = useId();
   const trpc = useTRPC();
   const { close, openCreateAccount } = useSheet();
   const accounts = useQuery(trpc.accounts.list.queryOptions());
   const { format, queries } = useMoneyFormat();
-  const create = useMutation(
-    trpc.transactions.create.mutationOptions({
-      onSuccess: async () => {
-        await close();
-      },
-    }),
-  );
+  const onSuccess = async () => {
+    await close();
+  };
+  const manualCreate = useMutation(trpc.transactions.create.mutationOptions({ onSuccess }));
+  const linkedCreate = useMutation(trpc.inbox.createTransaction.mutationOptions({ onSuccess }));
+  const create = document ? linkedCreate : manualCreate;
   const [accountId, chooseAccount] = useState<string | null>(null);
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(document?.merchantGuess ?? "");
   const [amount, setAmount] = useState("");
-  const [bookedDate, setBookedDate] = useState("");
+  const [bookedDate, setBookedDate] = useState(document?.date ?? "");
   const [categoryId, select] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const reads = [accounts, ...queries];
@@ -50,7 +54,9 @@ export default function CreateTransactionSheet() {
       </SheetHeader>
     );
   if (!accounts.data || !format) return <SheetLoading />;
-  const manual = accounts.data.data.filter((account) => account.manual);
+  const manual = accounts.data.data.filter(
+    (account) => account.manual && (!document?.currency || document.currency === account.currency),
+  );
   const account =
     manual.find((row) => row.id === accountId) ?? (manual.length === 1 ? manual[0] : undefined);
   const amountMinor = account
@@ -62,7 +68,9 @@ export default function CreateTransactionSheet() {
     <div data-slot="create-transaction-sheet" className="text-sm">
       <SheetHeader>
         <SheetTitle>{t("title")}</SheetTitle>
-        <SheetDescription>{manual.length ? t("intro") : t("none")}</SheetDescription>
+        <SheetDescription>
+          {manual.length ? (document ? inbox("inbox.createHint") : t("intro")) : t("none")}
+        </SheetDescription>
       </SheetHeader>
       {manual.length === 0 ? (
         <Button type="button" className="mx-6" onClick={() => void openCreateAccount()}>
@@ -73,8 +81,8 @@ export default function CreateTransactionSheet() {
           className="space-y-5 px-6 pb-6"
           onSubmit={(event) => {
             event.preventDefault();
-            if (canSave && account && amountMinor !== null)
-              create.mutate({
+            if (canSave && account && amountMinor !== null) {
+              const values = {
                 accountId: account.id,
                 currency: account.currency,
                 amountMinor,
@@ -82,7 +90,10 @@ export default function CreateTransactionSheet() {
                 bookedDate,
                 categoryId: categoryId ?? undefined,
                 notes: notes || undefined,
-              });
+              };
+              if (document) linkedCreate.mutate({ id: document.id, ...values });
+              else manualCreate.mutate(values);
+            }
           }}
         >
           <SelectField
@@ -113,6 +124,7 @@ export default function CreateTransactionSheet() {
               className="font-mono tabular-nums"
               value={amount}
               onChange={(event) => setAmount(event.currentTarget.value)}
+              aria-describedby={id + "-amount-hint"}
               aria-invalid={!!account && !!amount && amountMinor === null}
             />
           </Field>
@@ -158,7 +170,7 @@ export default function CreateTransactionSheet() {
               {t("cancel")}
             </Button>
             <Button type="submit" disabled={!canSave}>
-              {t("submit")}
+              {document ? inbox("inbox.create") : t("submit")}
             </Button>
           </div>
         </form>
