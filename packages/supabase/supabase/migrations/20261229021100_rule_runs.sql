@@ -22,6 +22,10 @@ create table public.rule_runs (
   unique (space_id, id),
   unique (space_id, mutation_id),
   foreign key (space_id, rule_id) references public.rules (space_id, id),
+  check (cardinality(applied_ids) = 0 or
+    (array_ndims(applied_ids) = 1 and array_position(applied_ids, null) is null)),
+  check (cardinality(action_codes) = 0 or
+    (array_ndims(action_codes) = 1 and array_position(action_codes, null) is null)),
   check (affected_count = cardinality(applied_ids)),
   check (case when status = 'failed' then failure_code is not null
     and failure_code in ('dispatch_failed', 'stale_preview', 'execution_failed', 'cancelled', 'aborted')

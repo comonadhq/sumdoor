@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
-select plan(22);
+select plan(29);
 create temp table fixture as
  select id as space_id, right(owner_id::text, 1) as who, json_build_object('sub',owner_id,'role','authenticated','aal','aal1')::text as claims,
  gen_random_uuid() as mutation_id,gen_random_uuid() as run_id,gen_random_uuid() as rule_id from spaces
@@ -33,7 +33,10 @@ select is_empty($$select t.id from transactions t join spaces s on s.id=t.space_
 set local role authenticated;
 select set_config('request.jwt.claims',(select claims from fixture where who='1'),true);
 insert into rules (space_id,id,name,priority,effective_from,conditions,actions)
- select space_id,rule_id,'Fare',1,'2026-10-01','{}','{}' from fixture where who='1';
+ select space_id,rule_id,'Fare',1,'2026-10-01','{"all":[{"field":"currency","values":["GBP"]}]}','{"displayName":"Fare"}' from fixture where who='1';
+select throws_ok($$update rules set conditions='{}'$$,'23514',null,'conditions require all');
+select throws_ok($$update rules set conditions='{"all":[]}'$$,'23514',null,'conditions require a predicate');
+select throws_ok($$update rules set actions='{}'$$,'23514',null,'a Rule requires an action');
 select throws_ok($$update rules set conditions='[]'$$,'23514',null,'conditions must be an object');
 select throws_ok($$update rules set actions='null'$$,'23514',null,'actions must be an object');
 select throws_ok($$update rules set name='  '$$,'23514',null,'name must be visible');
@@ -49,6 +52,15 @@ select is_empty($$select id from rules where id=(select rule_id from fixture whe
 select is_empty($$select id from rule_runs where id=(select run_id from fixture where who='1')$$,'other User cannot see the run');
 select throws_ok($$insert into rule_runs (space_id,rule_id,mutation_id,request_hash,preview_revision,target_ids,status)
  select space_id,(select rule_id from fixture where who='1'),mutation_id,'abc','revision','{}','pending' from fixture where who='2'$$,'23503',null,'no foreign Rule reference');
+set local role sumdoor_service;
+select throws_ok($$update rule_runs set applied_ids=array[[gen_random_uuid()]],affected_count=1
+ where id=(select run_id from fixture where who='1')$$,'23514',null,'applied IDs must be one dimensional');
+select throws_ok($$update rule_runs set applied_ids=array[null::uuid],affected_count=1
+ where id=(select run_id from fixture where who='1')$$,'23514',null,'applied IDs cannot contain null');
+select throws_ok($$update rule_runs set action_codes=array[['categoryId']]
+ where id=(select run_id from fixture where who='1')$$,'23514',null,'action codes must be one dimensional');
+select throws_ok($$update rule_runs set action_codes=array[null::text]
+ where id=(select run_id from fixture where who='1')$$,'23514',null,'action codes cannot contain null');
 set local role sumdoor_jobs;
 update rule_runs set status='running' where id=(select run_id from fixture where who='1');
 select throws_ok($$update rule_runs set status='failed' where id=(select run_id from fixture where who='1')$$,'23514',null,'failed runs require a bounded reason');

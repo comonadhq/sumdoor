@@ -7,8 +7,10 @@ create table public.rules (
   priority integer not null,
   active boolean not null default true,
   effective_from date not null,
-  conditions jsonb not null check (jsonb_typeof(conditions) = 'object'),
-  actions jsonb not null check (jsonb_typeof(actions) = 'object'),
+  conditions jsonb not null check (jsonb_typeof(conditions) = 'object'
+    and conditions ? 'all' and jsonb_typeof(conditions -> 'all') = 'array'
+    and jsonb_array_length(conditions -> 'all') > 0),
+  actions jsonb not null check (jsonb_typeof(actions) = 'object' and actions <> '{}'::jsonb),
   deleted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
