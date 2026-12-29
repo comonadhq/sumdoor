@@ -45,7 +45,7 @@ on conflict do nothing;
 
 -- Context: Ledger · Block: B21/S3 · Band: 45–49
 insert into public.accounts (id, space_id, name, kind, classification, currency, manual, history_complete_from)
-select f.account_id, s.id, 'Statement overlap', 'checking', 'asset', s.base_currency, true, '2026-10-20'
+select f.account_id, s.id, 'Statement overlap', 'checking', 'asset', s.base_currency, true, '2025-11-01'
 from (values
   ('00000000-0000-4000-8000-000000000001'::uuid, '00000000-0000-4000-8b21-000000000001'::uuid),
   ('00000000-0000-4000-8000-000000000002'::uuid, '00000000-0000-4000-8b21-000000000002'::uuid)
@@ -59,12 +59,12 @@ select ('00000000-0000-4000-8b21-' || lpad(f.n::text, 12, '0'))::uuid,
   f.amount, a.currency, 1, f.authorized,
   encode(sha256(convert_to(concat_ws(chr(31), a.id, f.amount, a.currency, lower(f.memo)), 'UTF8')), 'hex')
 from (values
-  (11, 1, -100, date '2026-10-23', date '2026-10-20', 'AB'),
-  (12, 1, -100, date '2026-10-26', date '2026-10-26', 'AB'),
-  (13, 1, -200, date '2026-10-26', date '2026-10-26', 'AB'),
-  (14, 1, -200, date '2026-10-29', date '2026-10-28', 'AB X'),
-  (21, 2, -100, date '2026-10-23', date '2026-10-20', 'AB'),
-  (22, 2, -100, date '2026-10-26', date '2026-10-26', 'AB')
+  (11, 1, -100, date '2026-01-15', date '2026-01-12', 'AB'),
+  (12, 1, -100, date '2026-01-18', date '2026-01-18', 'AB'),
+  (13, 1, -200, date '2026-01-18', date '2026-01-18', 'AB'),
+  (14, 1, -200, date '2026-01-21', date '2026-01-20', 'AB X'),
+  (21, 2, -100, date '2026-01-15', date '2026-01-12', 'AB'),
+  (22, 2, -100, date '2026-01-18', date '2026-01-18', 'AB')
 ) f(n, account_no, amount, booked, authorized, memo)
 join public.accounts a on a.id = ('00000000-0000-4000-8b21-' || lpad(f.account_no::text, 12, '0'))::uuid
 on conflict do nothing;
