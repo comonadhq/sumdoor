@@ -343,6 +343,7 @@ select results_eq(
             ('private.accounts_history_earlier_only()', ''),
             ('private.activities_append_only()', ''),
             ('private.allocate_inbox_slug()', ''),
+            ('private.assignment_merge_winners(uuid)', 'authenticated'),
             ('private.broadcast_merchant_takedown(uuid,uuid,boolean)', 'sumdoor_service'),
             ('private.broadcast_space_change()', ''),
             ('private.categories_lineage()', ''),
