@@ -1,0 +1,146 @@
+import { expect, test } from "bun:test";
+
+import { checkFields } from "./checks";
+import { merge, retryFields } from "./merge";
+import { answers, quality } from "./quality";
+
+const exponents = new Map([
+  ["GBP", 2],
+  ["JPY", 0],
+]);
+const receipt = answers.receipt.parse({
+  type: "receipt",
+  currency: "GBP",
+  merchant: "Synthetic A",
+  total: "1.20",
+  date: "2026-10-10",
+  subtotal: "1.00",
+  tax: "0.20",
+  taxRate: "0.2",
+  lineItems: [{ name: "paper", amount: "1.00" }],
+});
+
+test("[control:CASCADE-SCORE] critical fields carry 80 points and details carry 20", () => {
+  expect(quality(receipt, exponents)).toBe(100);
+  expect(quality({ ...receipt, merchant: null }, exponents)).toBe(80);
+  expect(quality({ ...receipt, total: null, tax: null, taxRate: null }, exponents)).toBe(70);
+  expect(
+    quality(
+      { ...receipt, total: null, tax: null, taxRate: null, confidence: { date: 95 } },
+      exponents,
+    ),
+  ).toBe(69);
+  expect(quality({ ...receipt, currency: "ZZZ" }, exponents)).toBe(45);
+});
+
+test("[control:CASCADE-MERGE] only valid higher confidence fields replace valid answers", () => {
+  const first = { ...receipt, confidence: { merchant: 70, total: 50, date: 80 } };
+  const second = {
+    ...receipt,
+    merchant: "Synthetic B",
+    date: null,
+    total: "9007199254740992",
+    confidence: { merchant: 75, date: 95, total: 95 },
+  };
+  const merged = merge(first, second, exponents);
+  expect(merged).toMatchObject({
+    ...first,
+    merchant: "Synthetic B",
+    confidence: { merchant: 75, total: 50, date: 80 },
+  });
+  expect(
+    merge(merged, { ...second, total: "1.25", confidence: { merchant: 70, total: 90 } }, exponents),
+  ).toMatchObject({ total: "1.25", merchant: "Synthetic B" });
+  expect(merge(first, { ...second, currency: "JPY", total: "425" }, exponents)).toMatchObject({
+    total: "1.20",
+    currency: "GBP",
+  });
+  expect(merge(first, { merchant: "Synthetic C" }, exponents)).toMatchObject({
+    merchant: "Synthetic A",
+  });
+  expect(merge({ ...receipt, currency: "ZZZ" }, { currency: "JPY" }, exponents)).toMatchObject({
+    currency: "JPY",
+    total: null,
+    subtotal: null,
+    tax: null,
+    lineItems: [{ name: "paper", amount: null }],
+  });
+  expect(retryFields(merged, exponents)).toBeNull();
+});
+
+test("[control:CASCADE-SELECT] retry asks for missing critical fields before invalid details", () => {
+  const partial = {
+    ...receipt,
+    date: null,
+    total: null,
+    lineItems: [{ name: "paper", amount: null }],
+  };
+  const retry = retryFields(partial, exponents);
+  if (!retry) throw new Error("Expected missing fields");
+  expect(Object.keys(retry.schema.shape)).toEqual(["total", "date", "lineItems"]);
+  expect(retry.schema.safeParse({ date: "2026-10-12", merchant: "Synthetic B" }).success).toBe(
+    false,
+  );
+  expect(retry.schema.safeParse({ date: "2026-02-30" }).success).toBe(false);
+  expect(checkFields(partial, exponents)).toMatchObject({
+    missing: ["date", "lineItems"],
+    reasons: { date: "missing", lineItems: "invalid" },
+    repairs: ["total"],
+    flags: [],
+  });
+});
+
+test("[control:CASCADE-CHECK] exact arithmetic repairs only deterministic missing values", () => {
+  expect(
+    checkFields(
+      { ...receipt, total: "9007199254740992", subtotal: null, taxRate: null },
+      exponents,
+    ),
+  ).toMatchObject({
+    fields: { total: 120, subtotal: 100, taxRate: "0.2" },
+    repairs: ["subtotal", "total", "taxRate"],
+    flags: [],
+  });
+  expect(checkFields({ ...receipt, tax: null }, exponents)).toMatchObject({
+    fields: { tax: 20 },
+    repairs: ["tax"],
+  });
+  expect(checkFields({ ...receipt, subtotal: null, total: "1.40" }, exponents)).toMatchObject({
+    fields: { subtotal: null, total: 140 },
+    repairs: [],
+    flags: ["subtotal"],
+  });
+  expect(
+    checkFields({ ...receipt, subtotal: "0", tax: "0", total: "0", lineItems: null }, exponents),
+  ).toMatchObject({
+    fields: { taxRate: "0.2" },
+    flags: ["taxRate"],
+    repairs: [],
+  });
+  expect(
+    checkFields(
+      { ...receipt, subtotal: "0.03", tax: "0.01", total: "0.04", taxRate: null, lineItems: null },
+      exponents,
+    ),
+  ).toMatchObject({
+    fields: { taxRate: null },
+    flags: [],
+    repairs: [],
+  });
+  expect(
+    checkFields(
+      {
+        ...receipt,
+        subtotal: "90071992547409.91",
+        tax: "1",
+        total: null,
+        lineItems: null,
+        taxRate: null,
+      },
+      exponents,
+    ),
+  ).toMatchObject({
+    fields: { total: null },
+    repairs: [],
+  });
+});

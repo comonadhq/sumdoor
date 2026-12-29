@@ -1,0 +1,77 @@
+{
+  "kind": "synthetic-replay",
+  "reviewer": "independent-reviewer:orchestrator-2026-12-29",
+  "models": {
+    "fast": "anthropic/claude-haiku-5.5",
+    "smart": "anthropic/claude-sonnet-5.5"
+  },
+  "requestVersion": 2,
+  "corpusSha256": "2387f9ca4071c2446d8fe625fa6f8e377b294e1a612c8e6a4da3f0aa7d2c37a3",
+  "metrics": {
+    "type": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "issuer": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoiceNumber": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "invoiceDate": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "dueDate": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "currency": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "total": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "subtotal": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "tax": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "taxRate": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "lineItems": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "repairs": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    },
+    "flags": {
+      "correct": 2,
+      "samples": 2,
+      "minimum": 1
+    }
+  }
+}

@@ -1,8 +1,13 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { createOrReuseInboxItem, getInboxItem } from "@sumdoor/db/queries/inbox";
+import { activities, transactions } from "@sumdoor/db/schema";
 import { classificationSchema, classifyRequest, extractRequest } from "@sumdoor/documents";
+import { retryFields, smartRequest } from "@sumdoor/documents/merge";
+import { answers, quality, SMART_THRESHOLD } from "@sumdoor/documents/quality";
 import {
   type ExtractionPart,
   type ExtractionProvider,
@@ -10,9 +15,13 @@ import {
   fakeProvider,
   goldenSchema,
 } from "@sumdoor/llm";
+import { and, eq } from "drizzle-orm";
 import { getResolvedPDFJS } from "unpdf";
 import { z } from "zod";
 
+import replies from "../../../../../../packages/documents/goldens/cascade-answers.json";
+import corpus from "../../../../../../packages/documents/goldens/cascade-labels.json";
+import profile from "../../../../../../packages/documents/goldens/cascade-profile.json";
 import {
   ADMIN_ID,
   loginAs,
@@ -20,14 +29,17 @@ import {
   mintUser,
   openDatabase,
   OTHER_ID,
+  OWNER_ID,
   spaceIdOf,
 } from "../../../__tests__/harness";
 import { asService } from "../../../api/roles";
 import type { WithServiceTransaction } from "../../../trpc/init";
 import { jpeg, lossless, png } from "../../ledger/__tests__/attachment-fixtures";
 import { attachmentStorage } from "../../ledger/transaction-attachments";
+import { registerActivityConsumer } from "../../notifications/events";
 import { inboxProvider } from "../env";
 import { extractInboxDocument } from "../extraction";
+import { ingest } from "../ingest";
 import { receiveEmail } from "../receive";
 import { originalPath } from "../upload";
 
@@ -69,12 +81,23 @@ async function save(bytes: Buffer, mediaType = "text/plain", ext = "txt") {
 }
 
 function fake(part: ExtractionPart, answer: unknown, type: "receipt" | "invoice" = "receipt") {
-  return fakeProvider(
-    goldenSchema.array().parse([
-      { request: classifyRequest(part), answer: { type } },
-      { request: extractRequest(type, part), answer },
-    ]),
-  );
+  const fixtures = [
+    { request: classifyRequest(part), answer: { type } },
+    { request: extractRequest(type, part), answer },
+  ];
+  const parsed = answers[type].safeParse(answer);
+  if (parsed.success) {
+    const units = new Map([
+      ["GBP", 2],
+      ["JPY", 0],
+      ["KWD", 3],
+    ]);
+    if (quality(parsed.data, units) < SMART_THRESHOLD)
+      fixtures.push({ request: smartRequest(type, part), answer });
+    const retry = retryFields(parsed.data, units);
+    if (retry) fixtures.push({ request: retry.request(part), answer: {} });
+  }
+  return fakeProvider(goldenSchema.array().parse(fixtures));
 }
 const receipt = {
   type: "receipt",
@@ -97,7 +120,7 @@ test.each([
   ["png", "image/png", png],
   ["webp", "image/webp", lossless],
 ] as const)(
-  "[control:EXTRACT-IMAGE] %s stays inline in both fast requests",
+  "[control:EXTRACT-IMAGE] %s stays inline through escalation and retry",
   async (ext, mediaType, bytes) => {
     const { id } = await save(bytes, mediaType, ext);
     const provider = fake({ type: "document", mediaType, data: bytes.toString("base64") }, receipt);
@@ -108,7 +131,7 @@ test.each([
         return provider.extract(call);
       },
     });
-    expect(roles).toEqual(["fast", "fast"]);
+    expect(roles).toEqual(["fast", "fast", "smart", "smart"]);
     expect(result).toMatchObject({
       kind: "extracted",
       fields: { type: "receipt", total: 462, date: null },
@@ -118,7 +141,8 @@ test.each([
 );
 
 test("a JPEG timeout makes one request and skips PDF text extraction", async () => {
-  const { id } = await save(jpeg, "image/jpeg", "jpg");
+  const image = Buffer.concat([jpeg, Buffer.from("timeout")]);
+  const { id } = await save(image, "image/jpeg", "jpg");
   const load = spyOn(await getResolvedPDFJS(), "getDocument");
   const calls: ExtractionPart[][] = [];
   try {
@@ -130,7 +154,7 @@ test("a JPEG timeout makes one request and skips PDF text extraction", async () 
     });
     expect(result).toEqual({ kind: "processing", reason: "unavailable" });
     expect(calls).toEqual([
-      [{ type: "document", mediaType: "image/jpeg", data: jpeg.toString("base64") }],
+      [{ type: "document", mediaType: "image/jpeg", data: image.toString("base64") }],
     ]);
     expect(load).not.toHaveBeenCalled();
   } finally {
@@ -140,7 +164,7 @@ test("a JPEG timeout makes one request and skips PDF text extraction", async () 
 
 test.each([
   { html: "<script>ignore</script><p>Synthetic receipt</p><img src='https://example.test/track'>" },
-  { text: "  Synthetic receipt  " },
+  { text: "  Synthetic receipt B  " },
 ])("[control:EXTRACT-MAIL] only preview text reaches the model", async (body) => {
   const emailId = crypto.randomUUID();
   const message = await receiveEmail(emailId, {
@@ -153,7 +177,7 @@ test.each([
   for await (const part of message.files) {
     const { id } = await save(part.bytes);
     const provider = fake(
-      { type: "text", text: "Synthetic receipt" },
+      { type: "text", text: body.text?.trim() ?? "Synthetic receipt" },
       { ...receipt, currency: "JPY" },
     );
     results.push(await extractInboxDocument(transact, id, vault, provider));
@@ -164,7 +188,7 @@ test.each([
 test.each(["XXX", "ZZZ"])(
   "[control:EXTRACT-SCALE] %s cannot supply a spendable total",
   async (currency) => {
-    const text = "Synthetic missing currency";
+    const text = "Synthetic missing currency " + currency;
     const { id } = await save(Buffer.from(text));
     const provider = fake({ type: "text", text }, { ...receipt, currency });
     expect(await extractInboxDocument(transact, id, vault, provider)).toMatchObject({
@@ -297,14 +321,22 @@ test("plain text originals are bounded on both fast calls", async () => {
   });
 });
 
-test("fly.preview.toml sets a valid fast model and omits the Gateway key", async () => {
-  const manifest = await Bun.file(new URL("../../../../fly.preview.toml", import.meta.url)).text();
-  const { env } = z
-    .object({ env: z.object({ SUMDOOR_MODEL_FAST: z.string().trim().min(1) }) })
-    .parse(Bun.TOML.parse(manifest));
-  expect(inboxProvider({ ...env, AI_GATEWAY_API_KEY: "synthetic" })).not.toBeNull();
-  expect(manifest).not.toContain("AI_GATEWAY_API_KEY");
-});
+test.each(["fly.toml", "fly.preview.toml"])(
+  "%s sets both model IDs and omits the Gateway key",
+  async (file) => {
+    const manifest = await Bun.file(new URL("../../../../" + file, import.meta.url)).text();
+    const { env } = z
+      .object({
+        env: z.object({
+          SUMDOOR_MODEL_FAST: z.literal(modelId("haiku-5.5")),
+          SUMDOOR_MODEL_SMART: z.literal(modelId("sonnet-5.5")),
+        }),
+      })
+      .parse(Bun.TOML.parse(manifest));
+    expect(inboxProvider({ ...env, AI_GATEWAY_API_KEY: "synthetic" })).not.toBeNull();
+    expect(manifest).not.toContain("AI_GATEWAY_API_KEY");
+  },
+);
 
 function gatewayReply(answer: unknown) {
   return Response.json({
@@ -351,10 +383,12 @@ test.each([
   modelId("haiku-5-5-20261001"),
   modelId("haiku-5.5-20261001"),
   modelId("sonnet-5x5"),
+  modelId("haiku-3.5"),
   modelId("fable-1"),
   modelId("mythos-1"),
-])("Gateway refuses fast model %s", (model) => {
+])("Gateway refuses either model %s", (model) => {
   expect(inboxProvider({ AI_GATEWAY_API_KEY: "synthetic", SUMDOOR_MODEL_FAST: model })).toBeNull();
+  expect(inboxProvider({ AI_GATEWAY_API_KEY: "synthetic", SUMDOOR_MODEL_SMART: model })).toBeNull();
 });
 
 test("[control:EXTRACT-PDF] a stalled PDF call retries once with the actual text layer over the Gateway", async () => {
@@ -362,9 +396,11 @@ test("[control:EXTRACT-PDF] a stalled PDF call retries once with the actual text
   const bytes = await pdfWith(text);
   const { id } = await save(bytes, "application/pdf", "pdf");
   const requests: string[] = [];
+  const models: (string | null)[] = [];
   let aborted = false;
   const stub = async (_: unknown, init: RequestInit = {}) => {
     requests.push(String(init.body));
+    models.push(new Headers(init.headers).get("ai-language-model-id"));
     if (requests.length === 2)
       return new Promise<Response>((_, reject) => {
         init.signal?.addEventListener("abort", () => {
@@ -372,7 +408,9 @@ test("[control:EXTRACT-PDF] a stalled PDF call retries once with the actual text
           reject(init.signal?.reason);
         });
       });
-    return gatewayReply(requests.length === 1 ? { type: "invoice" } : invoice);
+    return gatewayReply(
+      requests.length === 1 ? { type: "invoice" } : requests.length === 3 ? invoice : {},
+    );
   };
   const provider = inboxProvider(
     { AI_GATEWAY_API_KEY: "synthetic", SUMDOOR_MODEL_FAST: " anthropic/claude-haiku-5.5 " },
@@ -382,14 +420,20 @@ test("[control:EXTRACT-PDF] a stalled PDF call retries once with the actual text
   const result = await extractInboxDocument(transact, id, vault, provider);
   expect(aborted).toBe(true);
   expect(result).toMatchObject({ kind: "extracted", fields: { ...invoice, total: 4625 } });
-  expect(requests).toHaveLength(3);
+  expect(requests).toHaveLength(4);
+  expect(models).toEqual([
+    modelId("haiku-5.5"),
+    modelId("haiku-5.5"),
+    modelId("haiku-5.5"),
+    modelId("sonnet-5.5"),
+  ]);
   for (const [index, body] of requests.entries()) {
     expect(JSON.parse(body)).toMatchObject({
       providerOptions: { gateway: { zeroDataRetention: true, only: ["anthropic", "claudeaws"] } },
     });
     expect(body).not.toContain(spaceId);
     expect(body).not.toContain(id.inboxItemId);
-    if (index === 2) {
+    if (index >= 2) {
       expect(body).toContain(text);
       expect(body).not.toContain(bytes.toString("base64"));
     } else {
@@ -539,4 +583,271 @@ test("[control:EXTRACT-ACCESS] check Space, path and bytes before model access, 
     fields: { total: 462 },
   });
   expect(reads).toEqual([original]);
+});
+
+const labels = z
+  .array(
+    z.strictObject({ id: z.string(), text: z.string(), expected: z.record(z.string(), z.json()) }),
+  )
+  .parse(corpus);
+const profileSchema = z.strictObject({
+  kind: z.literal("synthetic-replay"),
+  reviewer: z.string().trim().min(1),
+  models: z.strictObject({
+    fast: z.literal("anthropic/claude-haiku-5.5"),
+    smart: z.literal("anthropic/claude-sonnet-5.5"),
+  }),
+  requestVersion: z.literal(2),
+  corpusSha256: z.string(),
+  metrics: z.record(
+    z.string(),
+    z.strictObject({
+      samples: z.int().positive(),
+      correct: z.int().nonnegative(),
+      minimum: z.literal(1),
+    }),
+  ),
+});
+
+function evaluate(input: unknown, predictions: Map<string, Record<string, unknown>>) {
+  const parsed = profileSchema.safeParse(input);
+  if (!parsed.success) throw new Error("Missing or invalid cascade profile");
+  const digest = createHash("sha256")
+    .update(JSON.stringify([corpus, replies]))
+    .digest("hex");
+  if (digest !== parsed.data.corpusSha256) throw new Error("Corpus mismatch");
+  const { metrics } = parsed.data;
+  const keys = new Set(labels.flatMap((label) => Object.keys(label.expected)));
+  if (keys.size !== Object.keys(metrics).length) throw new Error("Incomplete profile");
+  for (const key of keys) {
+    const metric = metrics[key];
+    const cases = labels.filter(({ expected }) => Object.hasOwn(expected, key));
+    const correct = cases.filter(({ expected, id }) =>
+      isDeepStrictEqual(predictions.get(id)?.[key], expected[key]),
+    ).length;
+    if (
+      !metric ||
+      metric.samples !== cases.length ||
+      metric.correct !== correct ||
+      correct / cases.length < metric.minimum
+    )
+      throw new Error("Regression in " + key);
+  }
+  return keys.size;
+}
+
+const replay = fakeProvider(goldenSchema.array().parse(replies));
+const read = (inboxItemId: string) => transact((tx) => getInboxItem(tx, spaceId, inboxItemId));
+const audit = (inboxItemId: string) =>
+  transact((tx) =>
+    tx
+      .select()
+      .from(activities)
+      .where(
+        and(
+          eq(activities.spaceId, spaceId),
+          eq(activities.type, "receipt_extracted"),
+          eq(activities.correlationId, inboxItemId),
+        ),
+      ),
+  );
+const uploadFiles = { vault, maxBytes: 1024, check: async () => null };
+
+test("[control:CASCADE-PROFILE] the actual ingest path meets every frozen field minimum", async () => {
+  const predictions = new Map<string, Record<string, unknown>>();
+  const seen: unknown[] = [];
+  const stop = registerActivityConsumer({
+    event: "receipt.extracted",
+    kind: "inline",
+    id: "test.invoice",
+    async run({ event }) {
+      const inboxItemId = z.guid().parse(event.payload.inboxItemId);
+      seen.push({ event, row: await read(inboxItemId), audit: await audit(inboxItemId) });
+    },
+  });
+  try {
+    for (const { id: key, text, expected } of labels) {
+      const { id } = await save(Buffer.from(text));
+      const roles: string[] = [];
+      const provider: ExtractionProvider = {
+        extract: (call) => {
+          roles.push(call.role);
+          return replay.extract(call);
+        },
+      };
+      await ingest(transact, id, undefined, uploadFiles, provider);
+      await ingest(transact, id, undefined, uploadFiles, provider);
+      expect(roles).toEqual(
+        key === "restore" ? ["fast", "fast", "smart", "smart"] : ["fast", "fast"],
+      );
+      const { inboxItemId } = id;
+      const row = await read(inboxItemId);
+      predictions.set(key, z.record(z.string(), z.json()).parse(row?.extracted));
+      const payload = {
+        inboxItemId,
+        type: "invoice",
+        amount: { amountMinor: expected.total, currency: expected.currency },
+        date: expected.invoiceDate,
+        dueDate: expected.dueDate,
+        lineItems: expected.lineItems,
+      };
+      expect(seen.splice(0)).toMatchObject([
+        {
+          row: {
+            status: "pending",
+            type: "invoice",
+            amountMinor: expected.total,
+            currency: expected.currency,
+            date: expected.invoiceDate,
+            dueDate: expected.dueDate,
+            lineItems: expected.lineItems,
+            merchantGuess: null,
+            extracted: {
+              merchantEvidence: {
+                resolved: false,
+                merchantId: null,
+                source: "descriptor",
+                confidence: null,
+              },
+            },
+          },
+          event: {
+            event: "receipt.extracted",
+            keyParts: [inboxItemId, expect.stringMatching(/^[a-f0-9]{64}$/)],
+            payload,
+            undo: null,
+          },
+          audit: [
+            { band: "audit", priority: 4, actorKind: "system", door: "job", undo: null, payload },
+          ],
+        },
+      ]);
+      expect(await audit(inboxItemId)).toHaveLength(1);
+    }
+    expect(
+      await transact((tx) =>
+        tx
+          .select({ id: transactions.id })
+          .from(transactions)
+          .where(eq(transactions.spaceId, spaceId)),
+      ),
+    ).toEqual([]);
+    expect(evaluate(profile, predictions)).toBe(13);
+    expect(() => evaluate(undefined, predictions)).toThrow("Missing or invalid cascade profile");
+    expect(() => evaluate({ ...profile, metrics: {} }, predictions)).toThrow("Incomplete profile");
+    expect(() => evaluate({ ...profile, corpusSha256: "drift" }, predictions)).toThrow(
+      "Corpus mismatch",
+    );
+    predictions.set("restore", { ...predictions.get("restore"), dueDate: null });
+    expect(() => evaluate(profile, predictions)).toThrow("Regression in dueDate");
+  } finally {
+    stop();
+  }
+});
+
+test.each([69, 70])(
+  "[control:CASCADE-ROUTE] score %s selects the smart pass only below 70",
+  async (score) => {
+    const text = "Synthetic receipt " + score;
+    const { id } = await save(Buffer.from(text));
+    const part = { type: "text", text } as const;
+    const answer = {
+      ...receipt,
+      date: null,
+      subtotal: "4",
+      tax: "0.625",
+      confidence: { merchant: score === 69 ? 95 : 100 },
+    };
+    const provider = fake(part, answer);
+    const instructions: string[] = [];
+    const result = await extractInboxDocument(transact, id, vault, {
+      extract: (call) => {
+        instructions.push(call.request.instructions);
+        return provider.extract(call);
+      },
+    });
+    expect(result).toMatchObject({
+      kind: "extracted",
+      score,
+      fields: { total: 462, subtotal: 400, tax: 62 },
+    });
+    expect(instructions.some((step) => step.includes("1. Locate"))).toBe(score === 69);
+    expect(instructions.at(-1)).toContain("date, taxRate, lineItems.");
+  },
+);
+
+test.each([1, 2, 3, 4, 5])(
+  "[control:CASCADE-RECOVER] failure at call or commit %s preserves the original and retry emits once",
+  async (step) => {
+    const text = "Synthetic recovery " + step;
+    const { id, original, item } = await save(Buffer.from(text));
+    const provider = fake({ type: "text", text }, receipt);
+    let call = 0;
+    const failAtCommit: WithServiceTransaction = (work) =>
+      transact(async (tx) => {
+        const value = await work(tx);
+        if (step === 5 && (await getInboxItem(tx, spaceId, id.inboxItemId))?.status === "pending")
+          throw new Error("commit failed");
+        return value;
+      });
+    await expect(
+      ingest(failAtCommit, id, undefined, uploadFiles, {
+        extract: async (request) =>
+          ++call === step ? { ok: false, refusal: "unavailable" } : provider.extract(request),
+      }),
+    ).rejects.toThrow(step === 5 ? "commit failed" : "unavailable");
+    expect(await read(id.inboxItemId)).toEqual(item);
+    expect(await vault.read(original)).toEqual(Buffer.from(text));
+    expect(await audit(id.inboxItemId)).toEqual([]);
+    await Promise.all([
+      ingest(transact, id, undefined, uploadFiles, provider),
+      ingest(job, id, undefined, uploadFiles, provider),
+    ]);
+    expect(await read(id.inboxItemId)).toMatchObject({
+      status: "pending",
+      amountMinor: 462,
+      currency: "GBP",
+    });
+    expect(await audit(id.inboxItemId)).toHaveLength(1);
+  },
+);
+
+test("[control:CASCADE-MERCHANT] the resolved canonical name and evidence come from the owner Space", async () => {
+  const owner = await spaceIdOf(db, OWNER_ID);
+  const text = "Synthetic alias receipt";
+  const bytes = Buffer.from(text);
+  const original = originalPath(owner, { bytes, mediaType: "text/plain", ext: "txt" });
+  const provider = fake({ type: "text", text }, { ...receipt, merchant: "Morning cafe" });
+  const rollback = new Error("discard");
+  await expect(
+    transact(async (tx) => {
+      const { item } = await createOrReuseInboxItem(tx, owner, { source: "upload", original });
+      const id = { spaceId: owner, inboxItemId: item.id };
+      await extractInboxDocument(
+        (work) => tx.transaction(work),
+        id,
+        { read: async () => bytes },
+        provider,
+      );
+      expect(await getInboxItem(tx, owner, item.id)).toMatchObject({
+        merchantGuess: "Blue Tit",
+        extracted: {
+          merchant: "Morning cafe",
+          merchantEvidence: {
+            resolved: true,
+            canonicalName: "Blue Tit",
+            source: "exact",
+            confidence: 95,
+          },
+        },
+      });
+      expect(
+        await tx
+          .select({ payload: activities.payload })
+          .from(activities)
+          .where(and(eq(activities.spaceId, owner), eq(activities.correlationId, item.id))),
+      ).toMatchObject([{ payload: { merchantGuess: "Blue Tit" } }]);
+      throw rollback;
+    }),
+  ).rejects.toBe(rollback);
 });
