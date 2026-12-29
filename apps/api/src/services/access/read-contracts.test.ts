@@ -186,6 +186,16 @@ test("[control:S551-OWNER-RLS] the caller can read the owner of a visible Space 
 });
 
 test("[control:INBOUND-CURRENT] only the current Inbox slug routes to its Space", async () => {
+  const current = await asUser(owner, (db) => currentInboxAddress(db, owner.spaceId));
+  if (!current) throw new Error("Missing owner's Inbox address");
+  const lookup = (db: Db) => spaceForInboxSlug(db, current.inboxSlug);
+  expect(await asUser(owner, lookup)).toEqual({
+    spaceId: owner.spaceId,
+    inboxSlug: current.inboxSlug,
+  });
+  expect(await asUser(newcomer, lookup)).toBeNull();
+  await expect(lookup(database)).rejects.toMatchObject({ cause: { code: "42501" } });
+
   const { spaceId } = traveller;
   await expect(
     asService(database, "read write", async (tx) => {
