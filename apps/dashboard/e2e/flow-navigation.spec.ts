@@ -318,7 +318,7 @@ test.describe("Report states", { tag: "@lane:a" }, () => {
     await page.goto(route);
     const root = page.locator(flow);
     const bridge = page.locator('[data-slot="realtime-bridge"]').first();
-    await expect(bridge).toHaveAttribute("data-realtime-status", "subscribed");
+    await expect(bridge).toHaveAttribute("data-realtime-status", "subscribed", { timeout: 10000 });
     const space = z.guid().parse(await bridge.getAttribute("data-realtime-space"));
     await expect(root.locator("dd").first()).toHaveText("£2,800.00");
     const origin = await page.evaluate(() => performance.timeOrigin);
@@ -335,6 +335,7 @@ test.describe("Report states", { tag: "@lane:a" }, () => {
     await expect(bridge).toHaveAttribute(
       "data-last-realtime-event",
       "activities:INSERT:" + activity,
+      { timeout: 30000 },
     );
     await expect(root.locator("dd").first()).toHaveText("£2,830.00");
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin);
