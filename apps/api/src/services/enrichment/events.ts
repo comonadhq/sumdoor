@@ -73,7 +73,7 @@ import { ASSIGNMENT_ROWS, checkAssignmentRows, restoreAssignmentRows } from "../
 import { registerActivityConsumer } from "../notifications/events";
 import { ALIAS_CHANGE, checkAlias, restoreAlias } from "./aliases";
 const tMerchants = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
-const stale = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
+const staleAlias = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
   {
     event: "merchant.submitted",
@@ -100,7 +100,8 @@ export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
       }),
       effect: ({ undo }) => tMerchants("merchants.undo", { count: undo.rows.length }),
       check: async (db, spaceId, { id, payload, undo }) => {
-        if (!(await checkAlias(db, spaceId, undo.alias, id, payload.alias?.revision))) return stale;
+        if (!(await checkAlias(db, spaceId, undo.alias, id, payload.alias?.revision)))
+          return staleAlias;
         return checkAssignmentRows(db, spaceId, undo.rows);
       },
       inverse: async (db, spaceId, { undo }, _hooks, locked) => {
@@ -167,6 +168,7 @@ import { RULE } from "./rule-contract";
 import { ruleReferences } from "./rule-references";
 
 const tRules = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "rules" });
+const staleRule = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 export const ENRICHMENT_LANE_A_EVENT_REGISTRATIONS = [
   { event: "rule.created", activities: [{ type: "rule_created", band: "audit", priority: 4 }] },
   {
@@ -210,16 +212,17 @@ export const ENRICHMENT_LANE_A_EVENT_REGISTRATIONS = [
       async check(db, spaceId, { payload, undo }) {
         const row = await lockRule(db, spaceId, payload.ruleId);
         if (!row || row.deletedAt !== undo.deletedAt || row.updatedAt !== undo.updatedAt)
-          return stale;
+          return staleRule;
         const refs = RULE.pick({ conditions: true, actions: true }).parse({
           conditions: row.conditions,
           actions: row.actions,
         });
-        if (row.active && !(await ruleReferences(db, spaceId, refs))) return stale;
+        if (row.active && !(await ruleReferences(db, spaceId, refs))) return staleRule;
         return { ok: true, prepared: row.id };
       },
       async inverse(db, spaceId, { undo }, _hooks, ruleId) {
-        if (!(await restoreRule(db, spaceId, ruleId, undo.deletedAt, undo.updatedAt))) return stale;
+        if (!(await restoreRule(db, spaceId, ruleId, undo.deletedAt, undo.updatedAt)))
+          return staleRule;
         return {
           ok: true,
           events: [{ event: "rule.restored", keyParts: [ruleId], payload: { ruleId }, undo: null }],
