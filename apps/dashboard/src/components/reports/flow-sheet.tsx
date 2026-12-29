@@ -13,7 +13,7 @@ import { calendarDate } from "../accounts/history-start";
 import { LoadFailed } from "../accounts/load-failed";
 import type { SheetProps } from "../sheets/registry";
 import { SheetLoading } from "../sheets/sheet-loading";
-import { useNodeName } from "./flow-chart";
+import { useNodeName } from "./flow-nodes";
 
 function residualCalculation(graph: Graph, locale: string, kept: boolean) {
   const currency = graph.baseCurrency;

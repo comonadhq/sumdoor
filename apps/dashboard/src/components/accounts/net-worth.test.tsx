@@ -180,7 +180,11 @@ describe("the net worth of the accounts page", () => {
 describe("the net_worth Widget", () => {
   test("is one row of B08 in its own slot of Home", () => {
     expect(WIDGET_REGISTRY.filter(({ id }) => id === "net_worth")).toHaveLength(1);
-    expect(resolveHomeWidgets().at(-1)).toMatchObject({
+    expect(
+      resolveHomeWidgets()
+        .filter((widget) => widget.defaultOn)
+        .at(-1),
+    ).toMatchObject({
       id: "net_worth",
       block: "B08",
       door: "reports.netWorth",
