@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/b15-s6-reports/contract.md"],
+  "tests": [
+    "apps/api/src/mcp/report-doors.test.ts",
+    "apps/api/src/mcp/sankey-limits.test.ts",
+    "apps/api/src/services/insights/sankey.test.ts",
+    "packages/mcp/stateless.test.ts"
+  ],
+  "links": [
+    {"criterion": "S6-READ", "controls": ["S6-DOORS","S6-GAPS","S6-RATE","B15-P10","B15-HIDDEN","B15-NET","B15-REFUND","B15-REFUND-PERIOD","B15-FEES","B15-SPLITS","B15-OVERFLOW"]},
+    {"criterion": "S6-ACCESS", "controls": ["S6-PROMPT","S6-ZONE","S6-PREFLIGHT","S6-PERSONAS","S6-INVALID","S6-SDK","MCP-stateless"]},
+    {"criterion": "S6-BALANCE", "controls": ["S6-FOLD","S6-CATEGORIES","S6-SUMMARY","S6-WIRE","B15-PROPERTY","B15-CYCLE","B15-TAIL"]}
+  ],
+  "exemptions": []
+}
