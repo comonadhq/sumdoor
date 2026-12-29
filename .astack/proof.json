@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S9 Merchant merge preserves every dependent reference",
-  "base": "0691bcba204e76cc40bf3848f279cfb45abe8d35",
+  "base": "141634041520c3c0a55bde38304f2fcef97b6952",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -29,6 +29,11 @@
       "modelRefs": ["Authority", "Privacy"]
     },
     {
+      "path": "apps/api/src/services/enrichment/__tests__/governance-output.test.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
       "path": "apps/api/src/services/enrichment/__tests__/merge-repoint.test.ts",
       "obligation": "MERGE-REPLAY",
       "modelRefs": ["Locks", "Replay"]
@@ -49,9 +54,19 @@
       "modelRefs": ["Privacy", "Isolation"]
     },
     {
+      "path": "apps/api/src/services/enrichment/rules.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
       "path": "apps/api/src/services/inbox/match.ts",
       "obligation": "MERGE-REPLAY",
       "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
     },
     {
       "path": "apps/api/src/services/jobs/dispatcher-of.ts",
@@ -112,16 +127,6 @@
       "path": "apps/jobs/src/trigger-context.test.ts",
       "obligation": "MERGE-REPLAY",
       "modelRefs": ["Locks", "Replay"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "MERGE-AUTH",
-      "modelRefs": ["Authority", "Privacy"]
-    },
-    {
-      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "MERGE-STATE",
-      "modelRefs": ["Storage", "Retirement"]
     },
     {
       "path": "docs/product/blocks/B18.md",
@@ -259,8 +264,30 @@
     ],
     "adrs": [
       {
-        "file": "docs/adr/0010-adr-process.md",
-        "decision": "D4"
+        "file": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+        "decision": "D6",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "92d7071ec4901f3d9520348056136d36fbce8d8d",
+          "proofRecord": "formal/b18-s9-merchant-merge/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+        "decision": "D8",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "92d7071ec4901f3d9520348056136d36fbce8d8d",
+          "proofRecord": "formal/b18-s9-merchant-merge/contract.md"
+        }
       }
     ],
     "controls": {

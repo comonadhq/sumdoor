@@ -241,6 +241,8 @@ test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] go
   const accept = crypto.randomUUID(),
     decline = crypto.randomUUID(),
     alias = crypto.randomUUID(),
+    loserId = crypto.randomUUID(),
+    winnerId = crypto.randomUUID(),
     erase = crypto.randomUUID();
   let merchantId: string | undefined;
   try {
@@ -254,15 +256,14 @@ test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] go
         evidence: "Hidden evidence",
       })),
     );
-    await admin.insert(merchants).values({
-      id: erase,
-      slug: erase,
-      canonicalName: "Maple Arcade",
-      status: "approved",
-    });
+    await admin.insert(merchants).values([
+      { id: erase, slug: erase, canonicalName: "Maple Arcade", status: "approved" },
+      { id: loserId, slug: loserId, canonicalName: "Old Arcade", status: "approved" },
+      { id: winnerId, slug: winnerId, canonicalName: "New Arcade", status: "approved" },
+    ]);
     await admin.insert(merchantAliases).values({
       id: alias,
-      merchantId: erase,
+      merchantId: loserId,
       spaceId,
       scope: "space",
       provider: "manual",
@@ -270,11 +271,10 @@ test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] go
       pattern: "Hidden alias",
       weight: 1,
     });
-    await admin.insert(spaceMerchantOverrides).values({
-      spaceId,
-      merchantId: erase,
-      displayName: "Hidden override",
-    });
+    await admin.insert(spaceMerchantOverrides).values([
+      { spaceId, merchantId: erase, displayName: "Hidden override" },
+      { spaceId, merchantId: loserId, displayName: "Hidden match" },
+    ]);
     await withLocalTotpUser("governance", async ({ id, enrolTotp }) => {
       const bearer = await enrolTotp();
       const checkPublic = (wire: string) => {
@@ -322,11 +322,14 @@ test("[control:I9b_directory_admits_space_data_by_submission_or_three_spaces] go
       await check("takedown", { merchantId, lifted: false });
       await check("takedown", { merchantId, lifted: true });
       await check("retire", { merchantId, reason: "invalid" });
+      await check("merge", { loserId, winnerId });
       await check("retire", { merchantId: erase, reason: "erasure" });
       for (const view of ["directory", "audit", "access"]) await check("reviewQueue", { view });
     });
   } finally {
     await person.user.drop();
+    await admin.delete(merchants).where(eq(merchants.id, loserId));
+    await admin.delete(merchants).where(eq(merchants.id, winnerId));
     await admin.delete(merchants).where(eq(merchants.id, erase));
     if (merchantId) {
       await admin.delete(merchantAliases).where(eq(merchantAliases.merchantId, merchantId));

@@ -410,15 +410,13 @@ test("only merge counts open correction submissions and reports each Space once"
       decidedAt: new Date().toISOString(),
     });
     expect(await mergePreferenceSpaces(admin, loserId)).toEqual([]);
-    await admin
-      .insert(merchantSubmissions)
-      .values(
-        [...spaces, first.spaceId].map((spaceId) => ({
-          ...correction,
-          spaceId,
-          descriptor: "orchard",
-        })),
-      );
+    await admin.insert(merchantSubmissions).values(
+      [...spaces, first.spaceId].map((spaceId) => ({
+        ...correction,
+        spaceId,
+        descriptor: "orchard",
+      })),
+    );
     expect(await preferenceSpaces(admin, loserId)).toEqual([]);
     const count = await retireAndQueue(input);
     const moved = await admin

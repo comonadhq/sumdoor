@@ -170,9 +170,6 @@ The matrix in `formal/b19-s7-retention/spec-drift.json` links each criterion to 
 For B15/S3 (#403), `formal/b15-s3-sankey/Chart.tla` and `formal/b15-s3-sankey/Chart.cfg` test `TypeOK`, `Privacy`, `Parity`, `Roving` and `Motion`.
 The matrix in `formal/b15-s3-sankey/spec-drift.json` links each criterion to its tests.
 
-For B18/S9 (#438), `formal/b18-s9-merchant-merge/Merge.tla` and `formal/b18-s9-merchant-merge/Merge.cfg` check `Authority`, `Retirement`, `Privacy`, `Storage`, `Isolation`, `Locks` and `Replay`.
-The matrix in `formal/b18-s9-merchant-merge/spec-drift.json` links each criterion to its tests.
-
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -1598,12 +1595,6 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Hydrate` adds the graph to the table. `Toggle` applies the mask to both. `Navigate` moves focus or changes the selection.
 > `Period` chooses the motion for a new graph. An exposed table value violates `Privacy`.
 > See `formal/b15-s3-sankey/contract.md` for the criteria.
-
-> **B18/S9 Merchant merge (#438), 2026-12-29**
-> `Review` represents the checks in `merge`. `Prepare` and `Rollback` cover private logo copies in `mergePreferences`.
-> `Commit` represents `auditedWrite` and its Space events. `Cleanup` removes old logos after commit.
-> `Batch` and `Restart` model `applyMerge`. A write to a locked row violates `Locks`.
-> See `formal/b18-s9-merchant-merge/contract.md` for the criteria.
 
 #### Verification
 
