@@ -682,7 +682,10 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       ],
     },
   ],
-  ["imports.preview", { description: "Preview an Import batch", flags: csvBatch }],
+  [
+    "imports.preview",
+    { description: "Preview an Import batch and statement overlaps by line", flags: csvBatch },
+  ],
   ["imports.confirm", { description: "Confirm an Import batch", flags: csvBatch }],
   [
     "categories.list",

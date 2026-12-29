@@ -142,7 +142,7 @@ export const importsRouter = router({
         tool: "imports_preview",
         title: "Preview a CSV batch",
         description:
-          "Check rows, invalid lines, repeats and batch status. Try a mapping or sign without saving changes.",
+          "Check rows, invalid lines, repeats, statement overlaps by line and batch status. Try a mapping or sign without saving changes.",
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,

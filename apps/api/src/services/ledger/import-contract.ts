@@ -94,6 +94,22 @@ export const PREVIEW = z.object({
     signageNeedsChoice: z.boolean(),
     choices: z.array(z.enum(["date_format", "decimal_separator", "signage"])),
     duplicateCount: z.int(),
+    overlaps: z
+      .array(
+        z.object({
+          line: z.int().positive(),
+          accountId: z.guid(),
+          transactionId: z.guid(),
+          tier: z.literal([4, 5]),
+          score: z.number().min(0).max(1),
+          evidence: z.object({
+            sameAmount: z.literal(true),
+            daysApart: z.int().nonnegative(),
+            descriptorSimilarity: z.number().min(0).max(1),
+          }),
+        }),
+      )
+      .optional(),
     omitted: z.array(z.object({ reason: z.enum(CURRENCY_REASONS), count: z.int() })),
   }),
 });

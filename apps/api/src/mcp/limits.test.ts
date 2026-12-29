@@ -555,3 +555,36 @@ test("batch identities survive even when the mapping alone exceeds the response 
     meta: { truncated: true, returnedItems: 1 },
   });
 });
+
+test("oversized statement evidence stays with the returned lines and keeps the batch ID", () => {
+  const id = crypto.randomUUID();
+  const rows = Array.from({ length: 300 }, (_, index) => ({ line: index + 2 }));
+  const overlaps = rows.slice(150).map(({ line }) => ({
+    line,
+    transactionId: crypto.randomUUID(),
+    evidence: { daysApart: 2, sameAmount: true, descriptorSimilarity: 1 },
+  }));
+  const preview = { state: "ready", data: { rows, invalid: [], overlaps } };
+  const result = truncateListResponse({ batches: [{ id, preview }] }, 1000);
+  expect(JSON.stringify(result).length).toBeLessThanOrEqual(1000);
+  expect(result).toMatchObject({
+    meta: { truncated: true },
+    batches: [{ id, preview: { data: { overlaps: [] } } }],
+  });
+  const standalone = truncateListResponse(
+    {
+      ...preview,
+      data: {
+        ...preview.data,
+        rows: [{ line: 152 }],
+        overlaps: overlaps.map((r) => ({ ...r, line: 152 })),
+      },
+    },
+    1000,
+  );
+  expect(JSON.stringify(standalone).length).toBeLessThanOrEqual(1000);
+  expect(standalone).toMatchObject({
+    meta: { truncated: true },
+    data: { rows: [{ line: 152 }], overlaps: expect.arrayContaining([overlaps[0]]) },
+  });
+});

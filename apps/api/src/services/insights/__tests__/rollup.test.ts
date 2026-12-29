@@ -396,6 +396,7 @@ test("[control:B15-REGISTRY] the real consumers dispatch only source IDs and kee
   expect(calls.map((c) => c.id)).toEqual([
     "ledger.enrich",
     "ledger.detect_transfers",
+    "ledger.detect_duplicates",
     "inbox.match",
     "analytics.rollup",
   ]);

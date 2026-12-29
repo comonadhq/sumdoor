@@ -33,6 +33,7 @@
         "@sumdoor/jobs": "workspace:*",
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/llm": "workspace:*",
+        "@sumdoor/matching": "workspace:*",
         "@sumdoor/mcp": "workspace:*",
         "@sumdoor/merchants": "workspace:*",
         "@sumdoor/notifications": "workspace:*",

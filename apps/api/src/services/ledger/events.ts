@@ -9,6 +9,7 @@ import { jobCurrencyCode } from "@sumdoor/jobs";
 import { z } from "zod";
 
 import {
+  type ConsumerInput,
   defineUndo,
   type EventRegistration,
   registerActivityConsumer,
@@ -158,6 +159,14 @@ const tImports = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "imp
 
 export const LEDGER_LANE_B_EVENT_REGISTRATIONS = [
   {
+    event: "duplicate.found",
+    activities: [{ type: "duplicate_found", band: "notify", priority: 3 }],
+  },
+  {
+    event: "transaction.needs_review",
+    activities: [{ type: "transaction_needs_review", band: "notify", priority: 3 }],
+  },
+  {
     event: "import.created",
     includeCorrelationIdInKey: true,
     activities: [{ type: "import_created", band: "audit", priority: 4 }],
@@ -212,29 +221,32 @@ export const LEDGER_LANE_C_EVENT_REGISTRATIONS = [
 
 registerActivityEvents(LANE_C_ACTIVITY_TYPES, LEDGER_LANE_C_EVENT_REGISTRATIONS);
 
-registerActivityConsumer({
-  event: "transaction.posted",
-  id: "ledger.detect_transfers",
-  kind: "task",
-  payload({ envelope: { spaceId }, event: { payload } }) {
-    const { transactionId, importBatchId, syncRunId, postedIds } = payload;
-    if (
-      [transactionId, importBatchId, syncRunId].filter((id) => id !== undefined).length > 1 ||
-      payload.to !== undefined
-    )
-      throw new Error("Ambiguous posted Transaction source");
-    if (importBatchId !== undefined)
-      return { spaceId, importBatchId: z.string().parse(importBatchId) };
-    if (syncRunId !== undefined) return { spaceId, syncRunId: z.string().parse(syncRunId) };
-    return {
-      spaceId,
-      transactionId:
-        transactionId === undefined
-          ? z.tuple([z.string()]).parse(postedIds)[0]
-          : z.string().parse(transactionId),
-    };
-  },
-});
+function postedSource({ envelope: { spaceId }, event: { payload } }: ConsumerInput) {
+  const { transactionId, importBatchId, syncRunId, postedIds } = payload;
+  if (
+    [transactionId, importBatchId, syncRunId].filter((id) => id !== undefined).length > 1 ||
+    payload.to !== undefined
+  )
+    throw new Error("Ambiguous posted Transaction source");
+  if (importBatchId !== undefined)
+    return { spaceId, importBatchId: z.string().parse(importBatchId) };
+  if (syncRunId !== undefined) return { spaceId, syncRunId: z.string().parse(syncRunId) };
+  return {
+    spaceId,
+    transactionId:
+      transactionId === undefined
+        ? z.tuple([z.string()]).parse(postedIds)[0]
+        : z.string().parse(transactionId),
+  };
+}
+
+for (const id of ["ledger.detect_transfers", "ledger.detect_duplicates"])
+  registerActivityConsumer({
+    event: "transaction.posted",
+    id,
+    kind: "task",
+    payload: postedSource,
+  });
 registerActivityConsumer({
   event: "base_currency.recomputed",
   id: "ledger.detect_transfers",

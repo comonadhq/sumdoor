@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B15/S7 The lane smoke proves CSV-to-report consistency",
-  "base": "f6a71a7461fef6e436ec0a4e8a1408e1a73eb6cb",
+  "base": "fbbda88e12d9740c4263a130a3ef9e04ca5479f8",
   "scope": [
     {
       "path": ".astack/proof.json",
