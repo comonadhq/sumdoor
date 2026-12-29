@@ -496,7 +496,7 @@ export async function reportRows(
     ? await (await import("../enrichment/read-contracts")).systemCategoryBySlug(db, "cash")
     : undefined;
   const rows: ReportRow[] = [];
-  const heldIds: string[] = [];
+  const held = new Set<string>();
   let missing = 0;
   const hidden: ReadonlySet<string> = new Set(TRANSFER_KINDS);
   for (const row of all.values()) {
@@ -522,7 +522,7 @@ export async function reportRows(
     const inPeriod = selectedIds.has(id);
     if (status === "excluded") continue;
     if (status === "needs_review" || row.splitsStale || amountMinor === null) {
-      if (inPeriod) heldIds.push(id);
+      if (inPeriod && !transferId) held.add(id);
       continue;
     }
     const snapshot = storedSnapshot(row);
@@ -597,6 +597,7 @@ export async function reportRows(
   } of pairs) {
     const out = all.get(outflowId),
       incoming = all.get(inflowId);
+    const inPeriod = selectedIds.has(outflowId);
     if (
       !out ||
       !incoming ||
@@ -607,12 +608,15 @@ export async function reportRows(
       out.status === "excluded" ||
       incoming.status === "excluded"
     ) {
-      unavailable = "needs_review";
+      if (inPeriod || (!out && selectedIds.has(inflowId))) {
+        held.add(inPeriod ? outflowId : inflowId);
+        unavailable = "needs_review";
+      }
       continue;
     }
     const pair = {
       id,
-      inPeriod: selectedIds.has(outflowId),
+      inPeriod,
       outflowId,
       inflowId,
       feeTxnIds,
@@ -632,6 +636,7 @@ export async function reportRows(
     coveredAccounts: known.filter((day) => day <= from).length,
     completeFrom: known.length === starts.length ? (known.at(-1) ?? null) : null,
   };
+  const heldIds = [...held].sort();
   const omittedRows = missing + heldIds.length;
   const coverage = {
     ...history,

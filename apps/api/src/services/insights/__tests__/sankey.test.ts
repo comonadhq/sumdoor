@@ -16,6 +16,7 @@ import { buildSankey, readSankey, type ReportRead } from "../read-contracts";
 const stores = openRecomputeStores(1);
 const api = openDatabase();
 const period = { from: "2026-10-01", to: "2026-10-31" };
+const november = { from: "2026-11-01", to: "2026-11-30" };
 
 afterAll(async () => {
   await stores.close();
@@ -116,9 +117,106 @@ function completeIncome(incomeMinor: number) {
   };
 }
 
+async function staleTransfer(
+  space: MintedAccount,
+  kind: "transfer" | "cc_payment",
+  stale: "outflow" | "inflow",
+) {
+  const { spaceId, currency } = space;
+  const payment = kind === "cc_payment";
+  const { account } = await createAccount(stores.owner, spaceId, {
+    name: payment ? "Card" : "Savings",
+    currency,
+    kind: payment ? "credit_card" : "savings",
+    classification: payment ? "liability" : "asset",
+  });
+  const other = { ...space, accountId: account.id };
+  if (payment)
+    await insertInBase(stores.owner, other, {
+      bookedDate: "2026-09-30",
+      amountMinor: -100,
+      flowType: "essential_regular",
+    });
+  const outflowId = await insertInBase(stores.owner, payment ? space : other, {
+    bookedDate: period.to,
+    amountMinor: -100,
+  });
+  const inflowId = await insertInBase(stores.owner, payment ? other : space, {
+    bookedDate: november.from,
+    amountMinor: 100,
+  });
+  const linked = await stores.owner.transaction((db) =>
+    linkPair(db, spaceId, { outflowId, inflowId }),
+  );
+  expect(linked.payload).toMatchObject({ kind });
+  await stores.owner.execute(sql`update public.transactions set splits_stale = true
+    where space_id = ${spaceId} and id = ${stale === "inflow" ? inflowId : outflowId}`);
+  await completeHistory(spaceId);
+  return outflowId;
+}
+
+test.each(["accrual", "cash"] as const)(
+  "I3b_sankey_balances [control:B15-STALE-ONLY] a stale November inflow makes October unavailable on %s",
+  async (basis) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      await staleTransfer(space, basis === "cash" ? "cc_payment" : "transfer", "inflow");
+      const read = await readSankey(stores.jobs, space.spaceId, { ...period, basis });
+      expect(read).toMatchObject({
+        state: "not_available",
+        reason: "needs_review",
+        coverage: { countedRows: 0, omittedRows: 1 },
+      });
+      expect("data" in read).toBe(false);
+    });
+  },
+);
+
+test("I3b_sankey_balances [control:B15-STALE-INCOME] a stale November inflow leaves October income partial", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const outflowId = await staleTransfer(space, "transfer", "inflow");
+    await insertInBase(stores.owner, space, { amountMinor: 1000, flowType: "income" });
+    const query = { ...period, basis: "accrual" } as const;
+    expect(await readSankey(stores.jobs, space.spaceId, query)).toMatchObject({
+      state: "partial",
+      reason: "needs_review",
+      data: {
+        coverage: { status: "partial", reasons: ["needs_review"], countedRows: 1, omittedRows: 1 },
+        summary: { incomeMinor: 1000 },
+      },
+    });
+    for (const to of [period.to, november.to]) {
+      expect(await reportRows(stores.jobs, space.spaceId, { ...query, to })).toMatchObject({
+        state: "partial",
+        data: { coverage: { heldIds: [outflowId], omittedRows: 1 } },
+      });
+    }
+  });
+});
+
+test("I3b_sankey_balances [control:B15-STALE-OUTFLOW] a stale October outflow leaves November complete", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    await staleTransfer(space, "transfer", "outflow");
+    await insertInBase(stores.owner, space, {
+      bookedDate: november.from,
+      amountMinor: 500,
+      flowType: "income",
+    });
+    const query = { ...november, basis: "accrual" } as const;
+    expect(await readSankey(stores.jobs, space.spaceId, query)).toMatchObject(completeIncome(500));
+    expect(await reportRows(stores.jobs, space.spaceId, query)).toMatchObject({
+      state: "ready",
+      data: { coverage: { heldIds: [], omittedRows: 0 } },
+    });
+    expect(await readSankey(stores.jobs, space.spaceId, period)).toMatchObject({
+      state: "not_available",
+      reason: "needs_review",
+      coverage: { countedRows: 0, omittedRows: 1 },
+    });
+  });
+});
+
 test("I3b_sankey_balances [control:B15-FX-DATE] only the outflow month reports missing original amounts", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
-    const november = { from: "2026-11-01", to: "2026-11-30" };
     await fxTransfer(space, november.from);
     await insertInBase(stores.owner, space, {
       bookedDate: november.from,
@@ -140,7 +238,6 @@ test.each(["missing", "previous currency"] as const)(
   "I3b_sankey_balances [control:B15-SPREAD] the rate gap stays in the outflow month (%s)",
   async (spread) => {
     await stores.withCommittedSpace("EUR", "EUR", async (space) => {
-      const november = { from: "2026-11-01", to: "2026-11-30" };
       await fxTransfer(space, november.from, spread);
       await insertInBase(stores.owner, space, { amountMinor: 1000, flowType: "income" });
       await insertInBase(stores.owner, space, {
