@@ -140,9 +140,24 @@ for (const door of DOORS)
       }),
     );
     expect(await stored()).toMatchObject({ name: null, linked: [] });
-    expect(await call("rules.update", { id: ruleId, active: false })).toMatchObject({
-      active: false,
-    });
+    if (door === "trpc") {
+      const update = (patch: Record<string, unknown>) =>
+        doors.call(door, {
+          procedure: "rules.update",
+          input: { id: ruleId, name: undefined, ...patch },
+          bearer,
+        });
+      const empty = await update({});
+      const changed = await update({ active: false });
+      expect([empty, changed]).toMatchObject([
+        { ok: false, status: 400, refusal: { code: "BAD_REQUEST" } },
+        { ok: true, data: { name: definition.name, active: false } },
+      ]);
+    } else {
+      expect(await call("rules.update", { id: ruleId, active: false })).toMatchObject({
+        active: false,
+      });
+    }
     const draft = { ...definition, draftId: crypto.randomUUID(), priority: 1 };
     const selected = { draft, transactionIds: [id] };
     const draftPreview = RULE_PREVIEW_RESULT.parse(await call("rules.preview", selected));

@@ -62,7 +62,9 @@ const definition = z.strictObject({
 export const RULE_CREATE = definition.extend({ active: z.boolean().optional() });
 export const RULE_UPDATE = RULE_CREATE.partial()
   .extend({ id })
-  .refine((value) => Object.keys(value).length > 1);
+  .refine((value) =>
+    Object.entries(value).some(([key, field]) => key !== "id" && field !== undefined),
+  );
 export const RULE = definition.extend({ id, active: z.boolean() });
 export type SavedRule = z.output<typeof RULE>;
 const draft = definition.extend({ draftId: id });

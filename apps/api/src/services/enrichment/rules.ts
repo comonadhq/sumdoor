@@ -95,7 +95,8 @@ export async function updateRule(db: Db, spaceId: string, input: z.output<typeof
     .for("update");
   if (!row) throw forbidden();
   const previous = definition(row);
-  const rule = RULE.parse({ ...previous, ...input });
+  const defined = Object.entries(input).filter(([, value]) => value !== undefined);
+  const rule = RULE.parse({ ...previous, ...Object.fromEntries(defined) });
   await validate(db, spaceId, rule);
   const { id, ...patch } = rule;
   const fields = Object.keys(patch).filter(
