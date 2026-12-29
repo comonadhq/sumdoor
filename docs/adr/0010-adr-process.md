@@ -134,6 +134,9 @@ The matrix in `formal/b19-s2-inbound-webhook/spec-drift.json` links each criteri
 For B19/S3 (#441), `formal/b19-s3-inbox-ingest/Ingest.tla` and `formal/b19-s3-inbox-ingest/Ingest.cfg` check `TypeOK`, `CheckedFirst`, `Durable`, `Provenance` and `DistinctEvents`.
 The matrix in `formal/b19-s3-inbox-ingest/spec-drift.json` links each criterion to its tests.
 
+For B19/S4 (#442), `formal/b19-s4-documents-extract/Extraction.tla` and `formal/b19-s4-documents-extract/Extraction.cfg` check `TypeOK`, `OwnSpace`, `StopEarly`, `OneFallback`, `KeepOriginal` and `KnownScale`.
+The matrix in `formal/b19-s4-documents-extract/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -846,6 +849,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give equal paths. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/services/inbox/__tests__/ingest.test.ts`.
 
+> **Note 2026-12-29, B19/S4, document amounts (#442)**
+> In `packages/documents/src/extract.ts`, `amountMinor` maps a decimal and an exponent to minor units or a missing value.
+> Equal inputs give equal results. The function defines no custom composition, functor or monad.
+> The typed witness is `packages/documents/src/extract.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1443,6 +1451,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Check` models `checkAttachment` and the route checks in `ingest`. `Store` and `Compensate` model the Vault operations in `saveOriginal`.
 > `Commit` models `createOrReuseInboxItem` and the event key. Removal of a committed file violates `Durable`.
 > The bounds are in `formal/b19-s3-inbox-ingest/contract.md`.
+
+> **Note 2026-12-29, B19/S4, classification (#442)**
+> `Read` represents the Space and path checks in `extractInboxDocument` and `readOriginal`.
+> `Classify` selects the archive or the first pass. `Fallback` uses the text layer. `Extract` models the result of `normalise`.
+> A read without the Space check violates `OwnSpace`. See `formal/b19-s4-documents-extract/contract.md` for the bounds.
 
 #### Verification
 
