@@ -192,6 +192,27 @@ async function expectUnstored(event: ReturnType<typeof recordedEvent>) {
   ).toEqual([]);
 }
 
+async function expectDelivery(fields: Record<string, unknown>, reason: "stored" | "invalid") {
+  const event = recordedEvent();
+  const payload = { ...event, data: { ...event.data, ...fields } };
+  const body = JSON.stringify(payload);
+  await send(body, signed(body), reason);
+  if (reason === "invalid") return expectUnstored(event);
+  const rows = await maintenance
+    .select({ subjectRef: callbacks.subjectRef, payload: callbacks.payload })
+    .from(callbacks)
+    .where(eq(callbacks.idempotencyKey, `resend:${event.data.message_id}`));
+  expect(rows).toEqual([{ subjectRef: slug, payload: JSON.parse(body) }]);
+}
+
+for (const field of ["cc", "bcc", "received_for"]) {
+  for (const to of [["reader@example.test"], [], undefined]) {
+    test(`store one callback for ${field} with to = ${JSON.stringify(to)}`, async () => {
+      await expectDelivery({ to, [field]: [`${slug}@inbox.sumdoor.com`] }, "stored");
+    });
+  }
+}
+
 test("[control:INBOUND-SIGNATURE] unsigned, stale and altered requests stop before parsing or database access", async () => {
   const event = recordedEvent();
   const body = JSON.stringify(event);
@@ -249,13 +270,20 @@ test("[control:INBOUND-DROP] invalid events, unknown slugs and retired addresses
   const otherId = await spaceIdOf(api, OTHER_ID);
   const other = await asService(api, "read only", (tx) => currentInboxAddress(tx, otherId));
   if (!other) throw new Error("Missing second Space");
+  const otherAddress = `${other.inboxSlug}@inbox.sumdoor.com`;
+  const fields = ["to", "cc", "bcc", "received_for"];
+  for (const [index, field] of fields.entries()) {
+    for (const next of fields.slice(index + 1)) {
+      await expectDelivery({ to: [], [field]: data.to, [next]: [otherAddress] }, "invalid");
+    }
+  }
+  await expectDelivery({ to: [] }, "invalid");
   for (const bad of [
     { ...event, type: "email.sent" },
     { ...event, data: { ...data, email_id: "invalid" } },
     { ...event, data: { ...data, from: "bad" } },
-    { ...event, data: { ...data, to: [] } },
     { ...event, data: { ...data, to: [`${slug}@inbox.sumdoor.com.example.test`] } },
-    { ...event, data: { ...data, to: [...data.to, `${other.inboxSlug}@inbox.sumdoor.com`] } },
+    { ...event, data: { ...data, to: [...data.to, otherAddress] } },
   ]) {
     const body = JSON.stringify(bad);
     await send(body, signed(body), "invalid");

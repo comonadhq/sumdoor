@@ -40,12 +40,33 @@ test("[control:INBOUND-METADATA] preserve the message key and omit unexpected bo
   expect(parseInbound(Buffer.from([0xff]))).toEqual({ kind: "invalid" });
 });
 
-test("[control:INBOUND-AMBIGUOUS] another Inbox address cannot select a second Space", () => {
+function parseEvent(fields: Record<string, unknown>) {
   const json = JSON.parse(body.toString());
-  for (const field of ["to", "cc", "bcc", "received_for"]) {
-    const data = { ...json.data, [field]: [...json.data.to, "123456789b@inbox.sumdoor.com"] };
-    expect(parseInbound(Buffer.from(JSON.stringify({ ...json, data })))).toEqual({
-      kind: "invalid",
+  return parseInbound(Buffer.from(JSON.stringify({ ...json, data: { ...json.data, ...fields } })));
+}
+
+const inbox = "123456789a@inbox.sumdoor.com";
+for (const field of ["cc", "bcc", "received_for"]) {
+  for (const to of [["reader@example.test"], [], undefined]) {
+    test(`route the only Inbox in ${field} with to = ${JSON.stringify(to)}`, () => {
+      expect(parseEvent({ to, [field]: [inbox] })).toMatchObject({
+        kind: "received",
+        slug: "123456789a",
+      });
     });
   }
+}
+
+test("[control:INBOUND-AMBIGUOUS] another Inbox address cannot select a second Space", () => {
+  const other = "123456789b@inbox.sumdoor.com";
+  const fields = ["to", "cc", "bcc", "received_for"];
+  for (const [index, field] of fields.entries()) {
+    expect(parseEvent({ to: [], [field]: [inbox, other] })).toEqual({ kind: "invalid" });
+    for (const next of fields.slice(index + 1)) {
+      expect(parseEvent({ to: [], [field]: [inbox], [next]: [other] })).toEqual({
+        kind: "invalid",
+      });
+    }
+  }
+  expect(parseEvent({ to: [] })).toEqual({ kind: "invalid" });
 });

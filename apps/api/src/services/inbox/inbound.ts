@@ -52,7 +52,7 @@ const received = z.object({
     created_at: z.string().optional(),
     message_id: z.unknown().optional(),
     from: z.string(),
-    to: z.array(z.string()).nonempty(),
+    to: z.array(z.string()).optional(),
     cc: z.array(z.string()).optional(),
     bcc: z.array(z.string()).optional(),
     received_for: z.array(z.string()).optional(),
@@ -76,8 +76,9 @@ function recipient(data: Metadata["data"]) {
       const [local, domain] = address.toLowerCase().split("@");
       if (local && domain === "inbox.sumdoor.com") slugs.add(local);
     }
-    if (slugs.size !== 1) return null;
+    if (slugs.size > 1) return null;
   }
+  if (slugs.size !== 1) return null;
   const [slug] = slugs;
   return slug;
 }
