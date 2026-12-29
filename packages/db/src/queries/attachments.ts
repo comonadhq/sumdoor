@@ -1,4 +1,4 @@
-import { asc, eq, type SQL, sql } from "drizzle-orm";
+import { asc, eq, isNull, type SQL, sql } from "drizzle-orm";
 
 import { attachments, transactions } from "../schema";
 import { ATTACHMENT_KINDS, type AttachmentKind } from "../vocabularies";
@@ -34,6 +34,7 @@ export type AttachmentRow = typeof attachments.$inferSelect;
 
 export type CreateAttachmentInput = {
   readonly id?: string;
+  readonly inboxItemId?: string | null;
   readonly transactionId: string;
   readonly path: string;
   readonly kind: AttachmentKind;
@@ -43,6 +44,7 @@ export type CreateAttachmentInput = {
 
 export type DeleteAttachmentOptions = {
   readonly transactionId?: string;
+  readonly inboxItemId?: string;
 };
 
 export type CreateAttachmentResult = {
@@ -206,6 +208,7 @@ export async function listAttachmentsByTransaction(
       id: attachments.id,
       spaceId: attachments.spaceId,
       transactionId: attachments.transactionId,
+      inboxItemId: attachments.inboxItemId,
       path: attachments.path,
       kind: attachments.kind,
       extracted: attachments.extracted,
@@ -243,6 +246,7 @@ export async function getAttachmentById(
       id: attachments.id,
       spaceId: attachments.spaceId,
       transactionId: attachments.transactionId,
+      inboxItemId: attachments.inboxItemId,
       path: attachments.path,
       kind: attachments.kind,
       extracted: attachments.extracted,
@@ -272,7 +276,7 @@ function toAttachmentSnapshot(row: AttachmentRow): TransactionAttachmentSnapshot
   return { id: row.id, path: row.path, kind: row.kind };
 }
 
-/** Attaches one Vault path row to a visible Transaction of a Space, returning its reversible `transaction.updated` event. */
+/** Attaches one Vault path row to a visible Transaction of a Space, returning its `transaction.updated` event. */
 export async function createAttachment(
   db: Db,
   spaceId: string,
@@ -301,6 +305,10 @@ export async function createAttachment(
       "attachments query: path must not contain NUL characters or unpaired UTF-16 surrogates",
     );
   }
+  const inboxItemId =
+    input.inboxItemId == null
+      ? null
+      : assertUuid(input.inboxItemId, "invalid_input", "inboxItemId");
   const validKind = assertAttachmentKind(input.kind);
   assertJsonSerializable(input.extracted, "extracted");
   assertJsonSerializable(input.lineItems, "lineItems");
@@ -326,6 +334,7 @@ export async function createAttachment(
     const baseValues = {
       spaceId: validSpaceId,
       transactionId: validTransactionId,
+      inboxItemId,
       path: input.path,
       kind: validKind,
       extracted: input.extracted === undefined ? null : input.extracted,
@@ -341,10 +350,13 @@ export async function createAttachment(
       transactionId: validTransactionId,
       diff: [{ field: "attachments", old: null, new: snapshot }],
       lockedFields: parent.lockedFields,
-      undo: {
-        transactionId: validTransactionId,
-        attachments: { remove: [snapshot] },
-      },
+      undo:
+        created.inboxItemId !== null
+          ? null
+          : {
+              transactionId: validTransactionId,
+              attachments: { remove: [snapshot] },
+            },
     });
     return { attachment: created, events: [event] };
   });
@@ -359,6 +371,7 @@ async function deleteScopedAttachmentInTx(
   spaceId: string,
   attachmentId: string,
   transactionId: string,
+  inboxItemId: string | null,
 ): Promise<DeleteAttachmentResult | null> {
   const [parent] = await tx
     .select({ id: transactions.id, lockedFields: transactions.lockedFields })
@@ -380,6 +393,9 @@ async function deleteScopedAttachmentInTx(
     eq(attachments.spaceId, spaceId),
     eq(attachments.id, attachmentId),
     eq(attachments.transactionId, transactionId),
+    inboxItemId === null
+      ? isNull(attachments.inboxItemId)
+      : eq(attachments.inboxItemId, inboxItemId),
   ]);
   const [existing] = await tx.select().from(attachments).where(predicate).for("update").limit(1);
   if (existing === undefined) {
@@ -420,9 +436,19 @@ export async function deleteAttachment(
       ? undefined
       : assertUuid(options.transactionId, "invalid_transaction_id", "transactionId");
 
+  const inboxItemId =
+    options.inboxItemId === undefined
+      ? null
+      : assertUuid(options.inboxItemId, "invalid_input", "inboxItemId");
   if (validTransactionId !== undefined) {
     return db.transaction((tx) =>
-      deleteScopedAttachmentInTx(tx, validSpaceId, validAttachmentId, validTransactionId),
+      deleteScopedAttachmentInTx(
+        tx,
+        validSpaceId,
+        validAttachmentId,
+        validTransactionId,
+        inboxItemId,
+      ),
     );
   }
 
@@ -447,6 +473,7 @@ export async function deleteAttachment(
         validSpaceId,
         validAttachmentId,
         found.transactionId,
+        inboxItemId,
       );
       if (deleted !== null) {
         return { outcome: "done", result: deleted };

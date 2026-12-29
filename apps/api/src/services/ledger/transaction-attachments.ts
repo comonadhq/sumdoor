@@ -206,6 +206,7 @@ export async function prepareAttachmentRemoval(
   const file = await getAttachmentById(db, spaceId, attachmentId, { lock: true });
   if (
     !file ||
+    file.inboxItemId !== null ||
     file.transactionId !== transactionId ||
     !childOf(file.path, `${spaceId}/attachments/`)
   )
