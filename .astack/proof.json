@@ -1,153 +1,177 @@
 {
   "version": 1,
-  "change": "B19/S5 Score Inbox candidates and verify the frozen pairs",
-  "base": "d73b36fe737027741f9e95b4fa2747f0ae81a727",
+  "change": "B15/S1 Report projections balance every returned graph",
+  "base": "c013cd42b95c3fd5dc3755b8deab074dae8cab04",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/read-contracts.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/insights/__tests__/report-fixture.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/insights/__tests__/sankey.test.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/insights/basis.test.ts",
+      "obligation": "REPORT-BASIS",
+      "modelRefs": ["EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/insights/basis.ts",
+      "obligation": "REPORT-BASIS",
+      "modelRefs": ["EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/insights/read-contracts.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/insights/reports.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/insights/sankey.test.ts",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
+    },
+    {
+      "path": "apps/api/src/services/insights/sankey.ts",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/fx.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "docs/product/blocks/B19.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "docs/product/pending/alex-b19-s5-matching-scorer.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "docs/product/pending/alex-b15-s1-report-projections.md",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "formal/b19-s5-matching-scorer/InboxScorer.cfg",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "formal/b15-s1-report-projections/ReportProjection.cfg",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "formal/b19-s5-matching-scorer/InboxScorer.tla",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "formal/b15-s1-report-projections/ReportProjection.tla",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "formal/b19-s5-matching-scorer/contract.md",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "formal/b15-s1-report-projections/contract.md",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "formal/b19-s5-matching-scorer/spec-drift.json",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "formal/b15-s1-report-projections/spec-drift.json",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "package.json",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "packages/db/src/queries/report-rows.test.ts",
+      "obligation": "REPORT-RANGE",
+      "modelRefs": ["Exact"]
     },
     {
-      "path": "packages/inbox/goldens/labels.json",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "packages/db/src/queries/report-rows.ts",
+      "obligation": "REPORT-RANGE",
+      "modelRefs": ["Exact"]
     },
     {
-      "path": "packages/inbox/goldens/profile.json",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "path": "packages/ledger/goldens/sankey/projections.json",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "packages/inbox/package.json",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "packages/ledger/src/sankey-basis.ts",
+      "obligation": "REPORT-BASIS",
+      "modelRefs": ["EligibleOnly"]
     },
     {
-      "path": "packages/inbox/src/index.ts",
-      "obligation": "INBOX-ELIGIBILITY",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold"]
+      "path": "packages/ledger/src/sankey-contract.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
-      "path": "packages/inbox/src/score.test.ts",
-      "obligation": "INBOX-ELIGIBILITY",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold"]
-    },
-    {
-      "path": "packages/inbox/src/score.ts",
-      "obligation": "INBOX-ELIGIBILITY",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold"]
-    },
-    {
-      "path": "packages/inbox/src/thresholds.ts",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
-    },
-    {
-      "path": "packages/inbox/tsconfig.json",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
+      "path": "packages/ledger/src/sankey-graph.ts",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "INBOX-SIGNALS",
-      "modelRefs": ["Bounded", "WithholdMissing", "Threshold", "Reviewed"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
-    },
-    {
-      "path": "tooling/eval/inbox.test.ts",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
-    },
-    {
-      "path": "tooling/eval/inbox.ts",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "INBOX-EVAL",
-      "modelRefs": ["Reviewed"]
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     }
   ],
   "domain": {
-    "context": "Inbox and documents",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/inbox/src/score.ts",
-      "symbol": "scoreMatch"
+      "path": "apps/api/src/services/insights/sankey.ts",
+      "symbol": "buildSankey"
     },
-    "terms": ["Inbox item", "Match suggestion", "Transaction", "Minor units"],
+    "terms": ["Sankey", "Space", "Transaction", "Flow type", "Minor units"],
     "invariants": [
       {
-        "name": "Bounded",
-        "modelRef": "Bounded"
+        "name": "OwnSpace",
+        "modelRef": "OwnSpace"
       },
       {
-        "name": "WithholdMissing",
-        "modelRef": "WithholdMissing"
+        "name": "EligibleOnly",
+        "modelRef": "EligibleOnly"
       },
       {
-        "name": "Threshold",
-        "modelRef": "Threshold"
+        "name": "Conservation",
+        "modelRef": "Conservation"
       },
       {
-        "name": "Reviewed",
-        "modelRef": "Reviewed"
+        "name": "OneResidual",
+        "modelRef": "OneResidual"
+      },
+      {
+        "name": "Exact",
+        "modelRef": "Exact"
       }
     ],
     "adrs": [
@@ -157,8 +181,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b19-s5-matching-scorer/spec-drift.json",
-      "criteria": ["INBOX-SIGNALS", "INBOX-ELIGIBILITY", "INBOX-EVAL"]
+      "matrix": "formal/b15-s1-report-projections/spec-drift.json",
+      "criteria": ["REPORT-SOURCE", "REPORT-BASIS", "REPORT-BALANCE", "REPORT-RANGE"]
     }
   },
   "category": {
@@ -167,156 +191,142 @@
     },
     "objects": [
       {
-        "name": "MatchFacts",
+        "name": "ReportFacts",
         "link": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "scoreMatch"
+          "path": "apps/api/src/services/insights/sankey.ts",
+          "symbol": "buildSankey"
         }
       },
       {
-        "name": "ScoredPair",
+        "name": "AllocationGraph",
         "link": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "scoreMatch"
+          "path": "apps/api/src/services/insights/sankey.ts",
+          "symbol": "buildSankey"
         }
       }
     ],
     "arrows": [
       {
-        "name": "scoreMatch",
-        "from": "MatchFacts",
-        "to": "ScoredPair",
+        "name": "buildSankey",
         "link": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "scoreMatch"
+          "path": "apps/api/src/services/insights/sankey.ts",
+          "symbol": "buildSankey"
         },
-        "effects": []
+        "effects": [],
+        "from": "ReportFacts",
+        "to": "AllocationGraph"
       }
     ],
     "composites": [],
-    "equality": "The same pair facts, snapshots, calibration and decline history yield the same signals and decision.",
+    "equality": "The same period, basis, ordered facts, coverage and evidence give the same nodes, links and summary.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The score uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/inbox/src/score.test.ts"
+    "typedWitness": "apps/api/src/services/insights/sankey.test.ts"
   },
   "abstraction": {
-    "hides": "The scorer compares names, dates and minor units. It applies weights and returns evidence with the decision.",
+    "hides": "The projection selects evidence, nets signed contributions and balances one period before it returns a graph.",
     "callersKnow": [
-      "Supply the document and candidate facts for one Space.",
-      "Read a null match type as a withheld suggestion. Never attach automatically."
+      "Use the published reads on the database handle for the Space.",
+      "Show the report coverage and keep the FX estimate separate."
     ],
-    "deletionTest": "Each caller would have to compare the currencies and reproduce every curve and refusal.",
+    "deletionTest": "Each caller would need the cash allocation rules and the same period residual.",
     "alternatives": [
       {
-        "name": "Check only confidence",
-        "rejectedBecause": "A known Merchant with a missing rate can exceed the floor."
+        "name": "Add monthly residuals",
+        "rejectedBecause": "A deficit in one month can cancel a surplus in another."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "combine"
+          "path": "apps/api/src/services/insights/basis.ts",
+          "symbol": "statementEvidence"
         },
-        "modelAction": "Score"
+        "modelAction": "SelectRows"
       },
       {
         "concrete": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "scoreMatch"
+          "path": "apps/api/src/services/insights/sankey.ts",
+          "symbol": "buildSankey"
         },
-        "modelAction": "Classify"
+        "modelAction": "Balance"
       },
       {
         "concrete": {
-          "path": "packages/inbox/src/score.ts",
-          "symbol": "classifyMatch"
+          "path": "apps/api/src/services/insights/reports.ts",
+          "symbol": "readSankey"
         },
-        "modelAction": "Classify"
-      },
-      {
-        "concrete": {
-          "path": "tooling/eval/inbox.ts",
-          "symbol": "evaluate"
-        },
-        "modelAction": "Verify"
-      },
-      {
-        "concrete": {
-          "path": "tooling/eval/inbox.ts",
-          "symbol": "check"
-        },
-        "modelAction": "Verify"
+        "modelAction": "Publish"
       }
     ],
     "omitted": [
-      "Tests cover the four signals, the order of ties, the purity rule, digest validation and exact metric values."
+      "Tests cover role grants, source revisions, cash shares, linked fees, the graph columns and each arithmetic bound."
     ]
   },
   "model": {
-    "module": "formal/b19-s5-matching-scorer/InboxScorer.tla",
-    "config": "formal/b19-s5-matching-scorer/InboxScorer.cfg",
+    "module": "formal/b15-s1-report-projections/ReportProjection.tla",
+    "config": "formal/b15-s1-report-projections/ReportProjection.cfg",
     "dependencies": [],
     "bounds": [
-      "One pair, 13 rounded scores, three penalties, three floors and both values of availability, label and profile integrity."
+      "One purchase and one refund. Three incomes, two costs, three credits, three signed class values and seven Boolean inputs. The maximum published amount is four."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Bounded", "WithholdMissing", "Threshold", "Reviewed"],
+    "invariants": ["TypeOK", "OwnSpace", "EligibleOnly", "Conservation", "OneResidual", "Exact"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b19-s5-matching-scorer/InboxScorer.tla",
-    "action": "Classify",
-    "original": "  /\\ proposal' = IF available /\\ confidence >= floor",
-    "replacement": "  /\\ proposal' = IF confidence >= floor",
-    "defect": "The scorer proposes a match even when a rate is missing.",
+    "file": "formal/b15-s1-report-projections/ReportProjection.tla",
+    "action": "Balance",
+    "original": "     IN /\\ draw' = Withdrawal + Positive(-residual)",
+    "replacement": "     IN /\\ draw' = Withdrawal",
+    "defect": "The source omits the deficit after class withdrawals.",
     "expect": {
       "kind": "invariant",
-      "name": "WithholdMissing"
+      "name": "Conservation"
     }
   },
   "limits": [
-    "The model starts after weighting and rounding. Tests exercise each signal, the 90-day invoice advance window and the decline curve.",
-    "The model represents one pair and profile integrity as a flag. Replay verifies all 27 predictions and their order."
+    "The model starts with a single net class amount. The property test checks every link and every node on larger ledgers.",
+    "The model scales the safe range to four units. PostgreSQL and service tests check the exact production bound."
   ]
 }

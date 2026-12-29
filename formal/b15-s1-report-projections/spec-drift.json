@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "specs": ["formal/b15-s1-report-projections/contract.md"],
+  "tests": [
+    "apps/api/src/services/insights/basis.test.ts",
+    "apps/api/src/services/insights/sankey.test.ts",
+    "apps/api/src/services/insights/__tests__/sankey.test.ts",
+    "packages/db/src/queries/report-rows.test.ts"
+  ],
+  "links": [
+    {"criterion":"REPORT-SOURCE","controls":["B15-SPACE","B15-NAMES","B15-RATES","B15-HIDDEN"]},
+    {"criterion":"REPORT-BASIS","controls":["B15-PERIOD","B15-CASH","B15-EVIDENCE"]},
+    {"criterion":"REPORT-BALANCE","controls":["B15-P10","B15-NET","B15-REFUND","B15-FEES","B15-SPLITS","B15-PROPERTY","B15-CYCLE","B15-TAIL"]},
+    {"criterion":"REPORT-RANGE","controls":["B15-SQL","B15-RANGE","B15-OVERFLOW"]}
+  ],
+  "exemptions": []
+}
