@@ -91,6 +91,23 @@ async function accessible(page: Page) {
   expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
 }
 
+async function capture(page: Page, mode: string, theme: string, width: number) {
+  await page.setViewportSize({
+    width,
+    height: await page.evaluate(() => document.documentElement.scrollHeight),
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await accessible(page);
+  const path = join(import.meta.dirname, "screens", mode + "__" + theme + "__" + width + ".png");
+  const png = await page.screenshot({
+    ...(process.env.SUMDOOR_CAPTURE_SCREENS === "1" ? { path } : {}),
+    animations: "disabled",
+    fullPage: true,
+  });
+  expect(png.length).toBeGreaterThan(10000);
+  expect(png.length).toBeLessThanOrEqual(300000);
+}
+
 function expectServerChart(html: string, id: string) {
   expect(html).toContain(`data-widget-id="${id}" style="height:280px"`);
   const figure = html.match(new RegExp(`<figure data-report-id="${id}".*?</figure>`, "s"))?.[0];
@@ -175,30 +192,39 @@ test.describe("Home reports", { tag: "@lane:a" }, () => {
         await chart.locator("summary").click();
         for (const mode of ["home", "home--state-customise"]) {
           if (mode !== "home") await button(page, "Customise").click();
-          await page.setViewportSize({
-            width,
-            height: await page.evaluate(() => document.documentElement.scrollHeight),
-          });
-          await page.evaluate(() => window.scrollTo(0, 0));
-          await accessible(page);
-          const path = join(
-            import.meta.dirname,
-            "screens",
-            mode + "__" + theme + "__" + width + ".png",
-          );
-          const png = await page.screenshot({
-            ...(process.env.SUMDOOR_CAPTURE_SCREENS === "1" ? { path } : {}),
-            animations: "disabled",
-            fullPage: true,
-          });
-          expect(png.length).toBeGreaterThan(10000);
-          expect(png.length).toBeLessThanOrEqual(300000);
+          await capture(page, mode, theme, width);
           if (mode !== "home") await button(page, "Done").click();
         }
       }
     }
     expect(errors).toEqual([]);
   });
+
+  test("[control:HOME-CHART] the other User sees their own reports in the default layout", async ({
+    page,
+  }) => {
+    const errors = errorsOn(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signInWithLink(stack, page, "other@sumdoor.localhost");
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => localStorage.setItem("theme", value), theme);
+      await firstPaint(page, defaults, [4, 8, 8, 4]);
+      await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+      await expect(button(page, "Customise")).toBeVisible();
+      await expect(page.locator(money).locator("[data-state]")).toBeVisible();
+      await expect(page.locator(money)).not.toContainText("Lands in B15");
+      await expect(
+        page.locator('[data-widget-id="net_worth"] [data-slot="net-worth-widget"]'),
+      ).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+        await capture(page, "home--as-other", theme, width);
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+
   for (const method of ["keyboard", "pointer"] as const) {
     test(`[control:HOME-EDIT] ${method} can arrange, hide, restore, add and reset cards`, async ({
       page,
