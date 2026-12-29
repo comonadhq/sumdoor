@@ -120,6 +120,57 @@ test.each([99_999, 100_000, 100_001])(
     expect(files.map((file) => file.bytes.length)).toEqual(size < 100_000 ? [3] : [3, size]);
   },
 );
+test.each([
+  ["Application/PDF", "application/pdf", 3],
+  ["application/pdf; name=receipt.pdf", "application/pdf", 3],
+  ["IMAGE/JPEG; charset=binary", "image/jpeg", 100_000],
+] as const)(
+  "normalise %s before the size check and download",
+  async (content_type, mediaType, size) => {
+    const { files } = await read(async (address) => {
+      if (address.endsWith(emailId)) return json(message);
+      if (address.includes("/attachments")) return json({ data: [{ ...pdf, content_type, size }] });
+      return new Response(Buffer.alloc(size), { headers: { "content-type": mediaType } });
+    });
+    expect(files.map((file) => file.mediaType)).toEqual([mediaType]);
+  },
+);
+
+test.each([
+  [
+    { spf: " PASS ", dkim: "FAIL" },
+    { spf: "pass", dkim: "fail" },
+  ],
+  [{}, { spf: "pass", dkim: "fail" }],
+  [{ spf: "fail" }, { spf: "fail", dkim: "fail" }],
+  [{ dkim: " Pass " }, { spf: "pass", dkim: "pass" }],
+] as const)(
+  "use trusted headers for each missing verdict in %j",
+  async (authentication, expected) => {
+    const { verdict } = await receiveEmail(emailId, {
+      ...options,
+      request: async () => json({ ...message, authentication }),
+    });
+    expect(verdict).toEqual(expected);
+  },
+);
+
+test.each([
+  ["dkim=pass header.d=amazon.co.uk; dkim=pass header.d=amazonses.com", "pass"],
+  ["dkim=fail; dkim=fail", "fail"],
+  ["dkim=pass; dkim=fail", "unknown"],
+] as const)("require agreement across trusted DKIM results for %s", async (checks, dkim) => {
+  const { verdict } = await receiveEmail(emailId, {
+    ...options,
+    request: async () =>
+      json({
+        id: emailId,
+        headers: { "Authentication-Results": "mx.resend.com; spf=pass; " + checks },
+      }),
+  });
+  expect(verdict).toEqual({ spf: "pass", dkim });
+});
+
 test("bound the UTF-8 preview after HTML entities expand", async () => {
   const maxBytes = 1000;
   const body = { id: emailId, html: "&nGt;".repeat(180) };

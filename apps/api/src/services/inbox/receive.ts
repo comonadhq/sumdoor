@@ -10,6 +10,10 @@ const types = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp
 
 export type RequestFile = (url: string, init: RequestInit) => Promise<Response>;
 
+function mediaTypeOf(value: string) {
+  return value.split(";")[0]?.trim().toLowerCase() ?? "";
+}
+
 const mail = z.object({
   id: z.uuid(),
   text: z.string().nullish(),
@@ -23,7 +27,7 @@ const page = z.object({
     z.object({
       id: z.string().min(1),
       size: z.int().nonnegative(),
-      content_type: z.string(),
+      content_type: z.string().transform(mediaTypeOf),
       download_url: z.string(),
     }),
   ),
@@ -36,17 +40,18 @@ function verdictOf(message: z.infer<typeof mail>) {
   );
   const [host, ...checks] =
     results.length === 1 ? (results[0]?.[1].toLowerCase().split(";") ?? []) : [];
+  function headerResult(key: "spf" | "dkim") {
+    if (host?.trim() !== "mx.resend.com" && host?.trim() !== "resend.com") return undefined;
+    const values = checks
+      .map((part) => part.trim())
+      .filter((part) => part.startsWith(key + "="))
+      .map((part) => part.slice(key.length + 1).split(/\s/)[0]);
+    if (key === "spf" && values.length !== 1) return undefined;
+    const [first] = values;
+    return values.every((value) => value === first) ? first : undefined;
+  }
   function result(key: "spf" | "dkim") {
-    const reported = message.authentication?.[key];
-    const trusted = host?.trim() === "mx.resend.com" || host?.trim() === "resend.com";
-    const clauses = trusted
-      ? checks.map((part) => part.trim()).filter((part) => part.startsWith(key + "="))
-      : [];
-    const value = message.authentication
-      ? reported
-      : clauses.length === 1
-        ? clauses[0]?.split(/[=\s]/)[1]
-        : null;
+    const value = message.authentication?.[key]?.trim().toLowerCase() ?? headerResult(key);
     return value && /^(pass|fail|softfail|neutral|none|temperror|permerror)$/.test(value)
       ? value
       : "unknown";
@@ -85,7 +90,7 @@ function preview(body: z.infer<typeof mail>) {
 }
 
 async function readBody(response: Response, type: string, bound: number) {
-  const mime = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  const mime = mediaTypeOf(response.headers.get("content-type") ?? "");
   if (
     response.status !== 200 ||
     !response.body ||
