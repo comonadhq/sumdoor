@@ -438,6 +438,24 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       ]);
     });
 
+    test.each(["match", "unmatch", "decline-match"])(
+      "[control:MATCH-CLI] %s sends the ID alone",
+      async (verb) => {
+        const args = ["inbox", verb, "--id", "doc"];
+        const url = "https://api.sumdoor.test/v1/inbox/doc/" + verb;
+        expect((await run(args)).sent).toEqual([{ url, method: "POST", body: "{}", token: null }]);
+        if (verb === "decline-match")
+          expect((await run([...args, "--reason", "different purchase"])).sent).toEqual([
+            {
+              url,
+              method: "POST",
+              body: JSON.stringify({ reason: "different purchase" }),
+              token: null,
+            },
+          ]);
+      },
+    );
+
     test("import confirm accepts an empty object and preserves explicit fields", async () => {
       const args = ["import", "confirm", "--id", "batch"];
       const url = "https://api.sumdoor.test/v1/imports/batch/confirm";

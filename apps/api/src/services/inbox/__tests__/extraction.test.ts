@@ -52,11 +52,12 @@ import {
   type InternalApiCaller,
   type JobChildWaiter,
 } from "../../jobs/context";
+import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { jpeg, lossless, png } from "../../ledger/__tests__/attachment-fixtures";
 import { attachmentStorage } from "../../ledger/transaction-attachments";
 import { registerActivityConsumer } from "../../notifications/events";
 import { inboxProvider } from "../env";
-import { extractInboxDocument } from "../extraction";
+import { extractInboxDocument as extract } from "../extraction";
 import { ingest, type Receiving } from "../ingest";
 import { run as runIngest } from "../jobs/ingest";
 import { invoiceGroup, invoicesForBackfill } from "../read-contracts";
@@ -64,6 +65,18 @@ import { receiveEmail } from "../receive";
 import { type Files, originalPath, type Vault } from "../upload";
 
 const db = openDatabase();
+const { triggerChildrenAndWait: waitForMatch } = jobDispatcherOf(db);
+function extractInboxDocument(
+  ...[transact, id, storage, provider, delivery]: Parameters<typeof extract>
+) {
+  return extract(
+    transact,
+    id,
+    storage,
+    provider,
+    delivery ?? { triggerChildrenAndWait: waitForMatch },
+  );
+}
 const maintenance = openDatabase(loginAs("postgres", "postgres"));
 const callbackKeys: string[] = [];
 const jobs = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
@@ -694,9 +707,7 @@ const uploadFiles: Files = { vault, maxBytes: 1024, check: async () => null };
 function workerContext(
   correlationId: string,
   callApi: InternalApiCaller,
-  triggerChildrenAndWait: JobChildWaiter = async () => {
-    throw new Error("Unexpected child");
-  },
+  triggerChildrenAndWait: JobChildWaiter = waitForMatch,
 ) {
   return createGuardedExplicitContext({
     correlationId,
@@ -728,18 +739,6 @@ function runUpload(
   return runIngest(id, workerContext(id.inboxItemId, callApi, options.triggerChildrenAndWait));
 }
 
-function registerMatch() {
-  return registerActivityConsumer({
-    event: "receipt.extracted",
-    kind: "task",
-    id: "inbox.match",
-    payload: ({ envelope, event }) => ({
-      spaceId: envelope.spaceId,
-      inboxItemId: event.payload.inboxItemId,
-    }),
-  });
-}
-
 test.each(["success", "retry", "standalone"])(
   "receipt.extracted sends only IDs to inbox.match after commit on %s",
   async (scenario) => {
@@ -764,31 +763,27 @@ test.each(["success", "retry", "standalone"])(
         failedEntityIds: [],
       };
     };
-    const stop = registerMatch();
-    try {
-      if (scenario === "retry") {
-        await expect(
-          runUpload(id, provider, { triggerChildrenAndWait: wait }),
-        ).rejects.toBeInstanceOf(ActivityConsumerFailureError);
-        expect(children).toHaveLength(1);
-      }
-      if (scenario === "standalone")
-        await extractInboxDocument(transact, id, vault, provider, { triggerChildrenAndWait: wait });
-      else await runUpload(id, provider, { triggerChildrenAndWait: wait });
-      const [first] = children;
-      if (!first) throw new Error("Missing child task");
-      expect(first).toEqual({
-        entityId: spaceId,
-        id: "inbox.match",
-        payload: id,
-        idempotencyKey: expect.stringMatching(/^inbox\.match:[a-f0-9-]+:[a-f0-9]{64}$/),
-      });
-      expect(children).toEqual(scenario === "retry" ? [first, first] : [first]);
-      expect(roles).toEqual(["fast", "fast", "smart", "smart"]);
-      expect(await audit(id.inboxItemId)).toHaveLength(1);
-    } finally {
-      stop();
+
+    if (scenario === "retry") {
+      await expect(
+        runUpload(id, provider, { triggerChildrenAndWait: wait }),
+      ).rejects.toBeInstanceOf(ActivityConsumerFailureError);
+      expect(children).toHaveLength(1);
     }
+    if (scenario === "standalone")
+      await extractInboxDocument(transact, id, vault, provider, { triggerChildrenAndWait: wait });
+    else await runUpload(id, provider, { triggerChildrenAndWait: wait });
+    const [first] = children;
+    if (!first) throw new Error("Missing child task");
+    expect(first).toEqual({
+      entityId: spaceId,
+      id: "inbox.match",
+      payload: id,
+      idempotencyKey: expect.stringMatching(/^inbox\.match:[a-f0-9-]+:[a-f0-9]{64}$/),
+    });
+    expect(children).toEqual(scenario === "retry" ? [first, first] : [first]);
+    expect(roles).toEqual(["fast", "fast", "smart", "smart"]);
+    expect(await audit(id.inboxItemId)).toHaveLength(1);
   },
 );
 
@@ -912,7 +907,6 @@ test.each([
       return result;
     };
     const runEmail = () => runIngest({ emailId }, workerContext(emailId, callApi, wait));
-    const stopTask = registerMatch();
     const stopInline = registerActivityConsumer({
       event: "receipt.extracted",
       kind: "inline",
@@ -981,7 +975,6 @@ test.each([
       for (const id of ids) expect(await audit(id)).toHaveLength(1);
     } finally {
       stopInline();
-      stopTask();
     }
   },
 );

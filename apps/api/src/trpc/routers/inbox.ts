@@ -5,9 +5,16 @@ import { z } from "zod";
 import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
 import { spaceOwnerId } from "../../services/access/read-contracts";
+import { decideMatch } from "../../services/inbox/decisions";
 import { ingest } from "../../services/inbox/ingest";
 import { ingestResult } from "../../services/inbox/jobs/ingest";
-import { getInboxItem, listInbox } from "../../services/inbox/read-contracts";
+import { match, withInboxWrite } from "../../services/inbox/match";
+import {
+  getInboxItem,
+  inboxMatchRead,
+  listInbox,
+  MATCH_READ,
+} from "../../services/inbox/read-contracts";
 import { prepareUpload, saveOriginal } from "../../services/inbox/upload";
 import {
   checkAttachment,
@@ -19,6 +26,7 @@ import {
   attachmentStorage,
   oneAttachment,
 } from "../../services/ledger/transaction-attachments";
+import { linkInboxAttachment, unlinkInboxAttachment } from "../../services/ledger/write-contracts";
 import { explicitInternalProcedure, router, spaceProcedure } from "../init";
 
 const item = z.object({
@@ -55,6 +63,19 @@ function files() {
   if (!vault) throw doorError({ code: "SERVICE_UNAVAILABLE" });
   return { vault, check: checkAttachment, maxBytes: MAX_ATTACHMENT_BYTES };
 }
+const write = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  confirm: false,
+  idempotentHint: false,
+};
+const decisionResult = z.object({
+  inboxItemId: z.guid(),
+  transactionId: z.guid(),
+  attachmentId: z.guid().nullable(),
+  suggestionId: z.guid(),
+});
+const writers = { linkInboxAttachment, unlinkInboxAttachment };
 export const inboxRouter = router({
   list: spaceProcedure
     .meta({
@@ -139,11 +160,108 @@ export const inboxRouter = router({
       },
     })
     .input(z.strictObject({ id: z.guid() }))
-    .output(item)
+    .output(item.extend(MATCH_READ.shape))
     .query(async ({ ctx, input }) => {
       const row = await getInboxItem(ctx.db, ctx.principal.spaceId, input.id);
       if (!row) throw doorError({ code: "FORBIDDEN" });
-      return item.parse(row);
+      return { ...item.parse(row), ...(await inboxMatchRead(ctx.db, ctx.principal.spaceId, row)) };
+    }),
+  match: spaceProcedure
+    .meta({
+      scope: "inbox.write",
+      rest: { method: "POST", path: "/inbox/{id}/match", summary: "Find matches" },
+      mcp: {
+        tool: "inbox_match",
+        title: "Find matches",
+        description:
+          "Find possible transactions for a receipt or invoice. This never attaches the document.",
+        ...write,
+      },
+    })
+    .input(z.strictObject({ id: z.guid() }))
+    .output(MATCH_READ)
+    .mutation(async ({ ctx, input }) => {
+      const { spaceId } = ctx.principal;
+      const events = await withInboxWrite(ctx.db, spaceId, () =>
+        match(ctx.db, spaceId, { inboxItemId: input.id }),
+      );
+      if (!events) throw doorError({ code: "NOT_FOUND" });
+      const row = await getInboxItem(ctx.db, spaceId, input.id);
+      if (!row) throw doorError({ code: "NOT_FOUND" });
+      if (row.status !== "pending" && row.status !== "suggested")
+        throw doorError({ code: "CONFLICT", reason: "stale_match" });
+      afterMutation(ctx, events);
+      return inboxMatchRead(ctx.db, spaceId, row);
+    }),
+  confirmMatch: spaceProcedure
+    .meta({
+      scope: "inbox.write",
+      rest: { method: "POST", path: "/inbox/{id}/confirm-match", summary: "Confirm a match" },
+      mcp: {
+        tool: "inbox_confirm_match",
+        title: "Confirm a match",
+        description:
+          "Attach the document to the transaction in the open suggestion. Use the suggestion ID from inbox_get.",
+        ...write,
+      },
+    })
+    .input(z.strictObject({ id: z.guid(), suggestionId: z.guid() }))
+    .output(decisionResult)
+    .mutation(async ({ ctx, input }) => {
+      const result = await decideMatch(ctx.db, ctx.principal.spaceId, "confirm", input, writers);
+      if (!result.ok) throw doorError(result.refusal);
+      afterMutation(ctx, result.events);
+      return result.result;
+    }),
+  declineMatch: spaceProcedure
+    .meta({
+      scope: "inbox.write",
+      rest: { method: "POST", path: "/inbox/{id}/decline-match", summary: "Decline a match" },
+      mcp: {
+        tool: "inbox_decline_match",
+        title: "Decline a match",
+        description:
+          "Decline an open suggestion without blocking the sender. Supply a suggestion ID when several are open.",
+        ...write,
+      },
+    })
+    .input(
+      z.strictObject({
+        id: z.guid(),
+        suggestionId: z.guid().optional(),
+        reason: z
+          .string()
+          .trim()
+          .min(1)
+          .refine((value) => !value.includes("\u0000"))
+          .optional(),
+      }),
+    )
+    .output(decisionResult)
+    .mutation(async ({ ctx, input }) => {
+      const result = await decideMatch(ctx.db, ctx.principal.spaceId, "decline", input, writers);
+      if (!result.ok) throw doorError(result.refusal);
+      afterMutation(ctx, result.events);
+      return result.result;
+    }),
+  unmatch: spaceProcedure
+    .meta({
+      scope: "inbox.write",
+      rest: { method: "POST", path: "/inbox/{id}/unmatch", summary: "Remove a match" },
+      mcp: {
+        tool: "inbox_unmatch",
+        title: "Remove a match",
+        description: "Remove the confirmed link while keeping the original document in the Inbox.",
+        ...write,
+      },
+    })
+    .input(z.strictObject({ id: z.guid() }))
+    .output(decisionResult)
+    .mutation(async ({ ctx, input }) => {
+      const result = await decideMatch(ctx.db, ctx.principal.spaceId, "unmatch", input, writers);
+      if (!result.ok) throw doorError(result.refusal);
+      afterMutation(ctx, result.events);
+      return result.result;
     }),
   ingestEmail: explicitInternalProcedure
     .input(TASK_PAYLOADS["inbox.ingest"])

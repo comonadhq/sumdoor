@@ -191,7 +191,11 @@ registerActivityEvents(LANE_B_ACTIVITY_TYPES, [
   },
 ]);
 
-type UndoHooks = { readonly requestId: string; readonly triggerAfterCommit: TriggerAfterCommit };
+export type UndoHooks = {
+  readonly inboxWriters?: import("../ledger/read-contracts").InboxWriters;
+  readonly requestId: string;
+  readonly triggerAfterCommit: TriggerAfterCommit;
+};
 type InverseResult =
   | { ok: true; events: readonly (DomainEvent & { undo: null })[] }
   | { ok: false; refusal: DoorError };

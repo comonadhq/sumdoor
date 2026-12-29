@@ -321,3 +321,29 @@ test("[control:INGEST-IDS] ingest accepts only an email ID or an owned Inbox ite
     expect(task.safeParse(input).success).toBe(false);
   }
 });
+
+test("[control:MATCH-SOURCE] a match task carries exactly one scalar source in a Space", () => {
+  const schema = TASK_PAYLOADS["inbox.match"];
+  const spaceId = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  expect(ROUTED_TASKS.has("inbox.match")).toBe(true);
+  for (const key of ["transactionId", "inboxItemId", "importBatchId", "syncRunId"]) {
+    const input = { spaceId, [key]: id };
+    expect(schema.parse(input)).toEqual(input);
+    for (const extra of [
+      { postedIds: [id] },
+      { restoredIds: [id] },
+      { name: "private" },
+      { [key]: [id] },
+      { [key]: "bad" },
+    ])
+      expect(schema.safeParse({ ...input, ...extra }).success).toBe(false);
+  }
+  for (const payload of [
+    { spaceId },
+    { transactionId: id },
+    { spaceId, inboxItemId: id, transactionId: id },
+    { spaceId, syncRunId: id, importBatchId: id },
+  ])
+    expect(schema.safeParse(payload).success).toBe(false);
+});

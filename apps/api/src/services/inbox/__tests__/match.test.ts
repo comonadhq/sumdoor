@@ -1,0 +1,531 @@
+import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
+
+import { createImportBatch } from "@sumdoor/db/queries/import-batches";
+import { getInboxItem, openSuggestionsForItem } from "@sumdoor/db/queries/inbox";
+import {
+  activities,
+  attachments,
+  inboxBlocklist,
+  inboxItems,
+  matchSuggestions as suggestions,
+  transactions,
+} from "@sumdoor/db/schema";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+  dataOf,
+  DOORS,
+  type FourDoors,
+  openFourDoors,
+  type Person,
+  refusalOf,
+} from "../../../__tests__/four-doors";
+import {
+  ADMIN_ID,
+  contextFor,
+  openDatabase,
+  spaceIdOf,
+  userPrincipal,
+} from "../../../__tests__/harness";
+import { appRouter } from "../../../trpc/routers/_app";
+import { dispatchConsumers, type DomainEvent } from "../../emission";
+import { jobDispatcherOf } from "../../jobs/dispatcher-of";
+import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
+import { insertRow, mintAccount } from "../../ledger/__tests__/snapshot-fixture";
+import { defaultActivityRegistry } from "../../notifications/registry";
+import { run } from "../jobs/match";
+import { MATCH_READ } from "../read-contracts";
+
+const stores = openRecomputeStores(2);
+const db = stores.owner;
+const api = openDatabase();
+let doors: FourDoors, owner: Person, other: Person, bearer: string, reader: string;
+const home = { homeCountry: "IE", baseCurrency: "EUR" };
+beforeEach(async () => {
+  doors = await openFourDoors(api);
+  owner = await doors.mintPerson("match", home);
+  other = await doors.mintPerson("foreign", home);
+  bearer = await doors.mintKey(owner, [
+    "transactions.read",
+    "transactions.write",
+    "inbox.read",
+    "inbox.write",
+    "notifications.write",
+  ]);
+  reader = await doors.mintKey(owner, ["inbox.read"]);
+});
+afterEach(async () => {
+  await owner?.user.drop();
+  await other?.user.drop();
+  await doors?.close();
+});
+afterAll(async () => {
+  await stores.close();
+  await api.$client.end();
+});
+
+async function fixture(person = owner) {
+  const { spaceId } = person;
+  const currency = "EUR";
+  const accountId = await mintAccount(db, spaceId, currency);
+  const name = "Synthetic Mill";
+  const amountMinor = 1000;
+  const add = async (fields: Partial<typeof transactions.$inferInsert> = {}) =>
+    insertRow(db, {
+      spaceId,
+      accountId,
+      currency,
+      amountMinor: -amountMinor,
+      rawDescription: name,
+      ...fields,
+    });
+  const document = async (fields: Partial<typeof inboxItems.$inferInsert> = {}) => {
+    const [row] = await db
+      .insert(inboxItems)
+      .values({
+        spaceId,
+        source: "upload",
+        type: "receipt",
+        filePaths: [spaceId + "/inbox/" + crypto.randomUUID() + ".pdf"],
+        date: "2026-10-30",
+        currency,
+        amountMinor,
+        merchantGuess: name,
+        status: "pending",
+        lineItems: [{ name: "Synthetic" }],
+        ...fields,
+      })
+      .returning();
+    if (!row) throw new Error("Missing receipt");
+    return row.id;
+  };
+  return { spaceId, accountId, add, document };
+}
+const call = (procedure: string, input: Record<string, unknown>, token = bearer) => ({
+  bearer: token,
+  procedure,
+  input,
+  requestId: crypto.randomUUID(),
+});
+const start = (id: string) => call("inbox.match", { id });
+const audit = async (id: string, type: string, band: "audit" | "notify" = "audit") =>
+  db
+    .select()
+    .from(activities)
+    .where(
+      and(
+        eq(activities.spaceId, owner.spaceId),
+        eq(activities.type, type),
+        eq(activities.band, band),
+        sql`${activities.payload}->>'inboxItemId'=${id}`,
+      ),
+    );
+async function one(id: string, type: string, band: "audit" | "notify" = "audit") {
+  const rows = await audit(id, type, band);
+  expect(rows).toHaveLength(1);
+  if (!rows[0]) throw new Error("Missing Activity");
+  return rows[0];
+}
+const undo = (id: string, token = bearer) =>
+  doors.confirmed("rest", call("activities.undo", { id }, token));
+
+test.each(DOORS)(
+  "[control:MATCH-DOORS] %s returns the same proposal, link and original on every Door",
+  async (door) => {
+    const { add, document, spaceId } = await fixture();
+    const id = await document();
+    const transactionId = await add({ lockedFields: ["notes"], notes: "Retain" });
+    const proposals = MATCH_READ.parse(dataOf(await doors.call(door, start(id))));
+    const [best] = proposals.suggestions;
+    if (!best) throw new Error("Missing proposal");
+    expect(best).toMatchObject({
+      transactionId,
+      confidence: 998,
+      matchType: "high_confidence",
+      evidence: { suggestedFloor: 600, autoMatchFloor: 900, lastDecisionId: null },
+    });
+    expect(proposals.link).toBeNull();
+    expect(dataOf(await doors.call(door, start(id)))).toEqual(proposals);
+    const read = async (link: string | null) => {
+      for (const otherDoor of DOORS) {
+        const inbox = dataOf(await doors.call(otherDoor, call("inbox.get", { id })));
+        const transaction = dataOf(
+          await doors.call(otherDoor, call("transactions.get", { id: transactionId })),
+        );
+        const suggestions = link ? [] : [best];
+        expect(inbox).toMatchObject({
+          status: link ? "matched" : "suggested",
+          suggestions,
+          link: link ? { transactionId, attachmentId: link } : null,
+        });
+        expect(transaction).toMatchObject({
+          suggestions,
+          lockedFields: ["notes"],
+          notes: "Retain",
+          attachments: link ? [{ inboxItemId: id, id: link }] : [],
+        });
+      }
+    };
+    await read(null);
+    const input = { id, suggestionId: best.id };
+    const decline = call(
+      "inbox.declineMatch",
+      door === "cli" ? { id } : { ...input, reason: "different receipt" },
+    );
+    dataOf(await doors.call(door, decline));
+    expect((await getInboxItem(db, spaceId, id))?.status).toBe("pending");
+    expect(
+      await db.select().from(inboxBlocklist).where(eq(inboxBlocklist.spaceId, spaceId)),
+    ).toEqual([]);
+    expect(dataOf(await doors.call(door, start(id)))).toMatchObject({ suggestions: [] });
+    const declined = await one(id, "receipt_match_declined");
+    dataOf(await undo(declined.id));
+    expect(refusalOf(await undo(declined.id)).reason).toBe("already_undone");
+    const confirm = call("inbox.confirmMatch", input);
+    const { attachmentId } = z
+      .object({ attachmentId: z.guid() })
+      .parse(dataOf(await doors.call(door, confirm)));
+    await read(attachmentId);
+    expect(refusalOf(await doors.call("rest", confirm)).code).toBe("CONFLICT");
+    const confirmed = await one(id, "receipt_matched");
+    const notice = await one(id, "receipt_matched", "notify");
+    expect(notice.undo).toBeNull();
+    expect(refusalOf(await undo(notice.id)).code).toBe("FORBIDDEN");
+    expect(refusalOf(await undo(confirmed.id, other.jwt)).code).toBe("FORBIDDEN");
+    expect((await one(id, "receipt_match_suggested", "notify")).priority).toBe(3);
+    const original = (await getInboxItem(db, spaceId, id))?.filePaths;
+    dataOf(await doors.call(door, call("inbox.unmatch", { id })));
+    expect(await getInboxItem(db, spaceId, id)).toMatchObject({
+      filePaths: original,
+      status: "pending",
+    });
+    expect(refusalOf(await undo(confirmed.id)).reason).toBe("undo_stale");
+    const removed = await one(id, "receipt_unmatched");
+    dataOf(await undo(removed.id));
+    expect(refusalOf(await undo(removed.id)).reason).toBe("already_undone");
+    expect(refusalOf(await undo(confirmed.id)).reason).toBe("undo_stale");
+    expect((await getInboxItem(db, spaceId, id))?.status).toBe("matched");
+    expect(await audit(id, "receipt_matched", "notify")).toHaveLength(1);
+  },
+  30000,
+);
+
+test("[control:MATCH-STALE] a changed amount invalidates the proposal before confirmation", async () => {
+  const { spaceId, add, document } = await fixture();
+  const id = await document();
+  const transactionId = await add();
+  await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
+  const [row] = await openSuggestionsForItem(db, spaceId, id);
+  if (!row) throw new Error("Missing proposal");
+  await db
+    .update(transactions)
+    .set({ amountMinor: -25000 })
+    .where(eq(transactions.id, transactionId));
+  const request = call("inbox.confirmMatch", { id, suggestionId: row.id });
+  expect(refusalOf(await doors.call("rest", request)).code).toBe("CONFLICT");
+  expect(await audit(id, "receipt_matched")).toEqual([]);
+  expect(await db.select().from(attachments).where(eq(attachments.inboxItemId, id))).toEqual([]);
+});
+
+test("[control:MATCH-RACE] only one confirmation wins and only the audit can undo it", async () => {
+  const { add, document, spaceId } = await fixture();
+  const id = await document();
+  const transactionId = await add();
+  await add();
+  const { suggestions: open } = MATCH_READ.parse(dataOf(await doors.call("rest", start(id))));
+  expect(open).toHaveLength(2);
+  const results = await Promise.all(
+    open.map((row) => doors.call("rest", call("inbox.confirmMatch", { id, suggestionId: row.id }))),
+  );
+  expect(results.map((r) => r.ok).sort()).toEqual([false, true]);
+  expect(await db.select().from(attachments).where(eq(attachments.inboxItemId, id))).toHaveLength(
+    1,
+  );
+  expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
+  const confirmed = await one(id, "receipt_matched");
+  dataOf(await undo(confirmed.id));
+  expect(refusalOf(await undo(confirmed.id)).reason).toBe("already_undone");
+  await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
+  expect((await getInboxItem(db, spaceId, id))?.status).toBe("pending");
+  expect(await db.select().from(attachments).where(eq(attachments.inboxItemId, id))).toHaveLength(
+    0,
+  );
+});
+
+test("[control:MATCH-ACCESS] deny foreign pairs, a Platform Admin and read-only writes", async () => {
+  const { spaceId, add, document } = await fixture();
+  const id = await document();
+  const transactionId = await add();
+  await run({ spaceId: other.spaceId, inboxItemId: id }, stores.jobContext(crypto.randomUUID()));
+  expect(await openSuggestionsForItem(db, spaceId, id)).toHaveLength(0);
+  await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
+  const [row] = await openSuggestionsForItem(db, spaceId, id);
+  if (!row) throw new Error("Missing reverse match");
+  const input = { id, suggestionId: row.id };
+  for (const door of DOORS) {
+    for (const [name, args] of [
+      ["match", { id }],
+      ["confirmMatch", input],
+      ["declineMatch", input],
+      ["unmatch", { id }],
+    ] as const)
+      expect(refusalOf(await doors.call(door, call("inbox." + name, args, reader))).code).toMatch(
+        /SCOPE_REQUIRED|FORBIDDEN/,
+      );
+    expect(
+      refusalOf(await doors.call(door, call("inbox.confirmMatch", input, other.jwt))).code,
+    ).toBe("NOT_FOUND");
+  }
+  const principal = userPrincipal(ADMIN_ID, await spaceIdOf(api, ADMIN_ID), "aal2");
+  const admin = appRouter.createCaller(contextFor(api, principal));
+  await expect(admin.inbox.confirmMatch(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await db
+    .update(transactions)
+    .set({ removedAt: "2026-10-31T00:00:00Z" })
+    .where(eq(transactions.id, transactionId));
+  expect(refusalOf(await doors.call("rest", call("inbox.confirmMatch", input))).code).toBe(
+    "CONFLICT",
+  );
+  expect(dataOf(await doors.call("rest", call("inbox.get", { id })))).toMatchObject({
+    suggestions: [],
+  });
+});
+
+test("[control:MATCH-IMPORT] undo expires only removed rows and restore rechecks them once per cycle", async () => {
+  const { spaceId, accountId, document, add } = await fixture();
+  const batch = await createImportBatch(db, spaceId, {
+    accountId,
+    source: "csv",
+    signage: "outflow_negative",
+    status: "completed",
+    fileSha256: "b".repeat(64),
+  });
+  if (!batch) throw new Error("Missing batch");
+  const importBatchId = batch.id;
+  const id = await document();
+  const removed = await add({ importBatchId });
+  const kept = await add({ importBatchId, lockedFields: ["notes"] });
+  const earlier = await document({ date: "2026-02-10" });
+  const solo = await add({ importBatchId, bookedDate: "2026-02-10" });
+  await run({ spaceId, importBatchId }, stores.jobContext(crypto.randomUUID()));
+  const rows = () => db.select().from(suggestions).where(eq(suggestions.inboxItemId, id));
+  expect(await rows()).toHaveLength(2);
+  const replay = async (source: typeof activities.$inferSelect, event: string) => {
+    const payload = z.record(z.string(), z.json()).parse(source.payload);
+    const events: DomainEvent[] = [{ event, keyParts: [importBatchId], payload }];
+    expect(
+      await dispatchConsumers(
+        { spaceId, actorKind: "system", correlationId: source.correlationId, door: "job" },
+        events,
+        {
+          transact: (work) => stores.jobs.transaction(work),
+          log: { error: () => {}, info: () => {} },
+          triggerChildrenAndWait: jobDispatcherOf(api).triggerChildrenAndWait,
+        },
+      ),
+    ).toEqual([]);
+  };
+  for (const count of [3, 4]) {
+    const action = call("imports.undo", { id: importBatchId });
+    dataOf(await doors.confirmed("rest", action));
+    const find = async (type: string, requestId: string) => {
+      const [row] = await db
+        .select()
+        .from(activities)
+        .where(
+          and(
+            eq(activities.spaceId, spaceId),
+            eq(activities.correlationId, requestId),
+            eq(activities.type, type),
+          ),
+        );
+      if (!row) throw new Error("Missing Import activity");
+      return row;
+    };
+    const source = await find("import_undone", action.requestId);
+    await replay(source, "import.undone");
+    expect((await rows()).filter((r) => r.status === "open").map((r) => r.transactionId)).toEqual([
+      kept,
+    ]);
+    expect((await getInboxItem(db, spaceId, id))?.status).toBe("suggested");
+    expect((await getInboxItem(db, spaceId, earlier))?.status).toBe("pending");
+    expect(await openSuggestionsForItem(db, spaceId, earlier)).toEqual([]);
+    const restore = call("activities.undo", { id: source.id });
+    dataOf(await doors.confirmed("rest", restore));
+    const restored = await find("import_restored", restore.requestId);
+    await replay(restored, "import.restored");
+    await replay(source, "import.undone");
+    expect((await getInboxItem(db, spaceId, earlier))?.status).toBe("suggested");
+    expect(await openSuggestionsForItem(db, spaceId, earlier)).toMatchObject([
+      { transactionId: solo },
+    ]);
+    expect(await rows()).toHaveLength(count);
+    expect(
+      (await rows())
+        .filter((r) => r.status === "open")
+        .map((r) => r.transactionId)
+        .sort(),
+    ).toEqual([kept, removed].sort());
+    if (count === 4) {
+      dataOf(await doors.call("rest", call("inbox.declineMatch", { id: earlier })));
+      const later = await document({ date: "2026-02-10" });
+      await replay(restored, "import.restored");
+      expect(await openSuggestionsForItem(db, spaceId, later)).toEqual([]);
+    }
+  }
+  expect(await audit(id, "receipt_match_suggested", "notify")).toHaveLength(2);
+  expect(await audit(earlier, "receipt_match_suggested", "notify")).toHaveLength(1);
+});
+
+test("[control:MATCH-MEMORY] the Space remembers decisions across documents and reuses a calibrated window", async () => {
+  const { spaceId, add, document } = await fixture();
+  const runFor = async (id: string, transactionId: string) => {
+    await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
+    const [row] = await openSuggestionsForItem(db, spaceId, id);
+    if (!row) throw new Error("Missing proposal");
+    return row;
+  };
+  const historyId = await document({ merchantGuess: "Lime Works Ltd" });
+  const history = await add({ rawDescription: "Lime Works" });
+  const historyRow = await runFor(historyId, history);
+  dataOf(await doors.call("rest", call("inbox.declineMatch", { id: historyId })));
+  const namePair = async () => {
+    const id = await document({ merchantGuess: "Lime Works" });
+    const transactionId = await add({ rawDescription: "Lime Works Inc" });
+    await run({ spaceId, inboxItemId: id }, stores.jobContext(crypto.randomUUID()));
+    const row = (await openSuggestionsForItem(db, spaceId, id)).find(
+      (r) => r.transactionId === transactionId,
+    );
+    if (!row) throw new Error("Missing proposal");
+    return { id, row };
+  };
+  for (const confirmationsSince of [0, 1, 2]) {
+    const { id, row } = await namePair();
+    expect(row.evidence).toMatchObject({
+      normalisedNamePair: ["lime works", "lime works"],
+      declinePenalty: confirmationsSince === 2 ? 0 : 350,
+      memory: { daysSinceDecline: 0, confirmationsSince },
+    });
+    dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId: row.id })));
+  }
+  const { decidedAt } = await db
+    .select()
+    .from(suggestions)
+    .where(eq(suggestions.id, historyRow.id))
+    .then((rows) => z.object({ decidedAt: z.string() }).parse(rows[0]));
+  const labels = await Promise.all(
+    Array.from({ length: 16 }, async () => ({
+      spaceId,
+      inboxItemId: historyId,
+      transactionId: await add({ rawDescription: "Separate" }),
+      nameScore: 700,
+      dateScore: 700,
+      amountScore: 700,
+      currencyScore: 700,
+      confidence: 700,
+      status: "declined" as const,
+      matchType: "suggested" as const,
+      decidedAt,
+      evidence: {},
+    })),
+  );
+  await db.insert(suggestions).values(labels.slice(0, 15));
+  const propose = async () => {
+    const id = await document();
+    await add();
+    await run({ spaceId, inboxItemId: id }, stores.jobContext(crypto.randomUUID()));
+    const [proposal] = await openSuggestionsForItem(db, spaceId, id);
+    return proposal?.evidence;
+  };
+  expect(await propose()).toMatchObject({ suggestedFloor: 600, autoMatchFloor: 900 });
+  const last = labels.at(-1);
+  if (!last) throw new Error("Missing label");
+  await db.insert(suggestions).values(last);
+  const twenty = await propose();
+  expect(twenty).toMatchObject({ suggestedFloor: 630, autoMatchFloor: 930 });
+  const repeat = await propose();
+  expect(repeat).toMatchObject({ suggestedFloor: 630, autoMatchFloor: 930 });
+  await db
+    .update(suggestions)
+    .set({ decidedAt: "2025-01-01T00:00:00Z" })
+    .where(eq(suggestions.transactionId, last.transactionId));
+  expect(await propose()).toMatchObject({ suggestedFloor: 600, autoMatchFloor: 900 });
+}, 30000);
+
+test("[control:MATCH-RECOVERY] a failed child is retried with the same key and committed proposals stay unique", async () => {
+  const { spaceId, add, document } = await fixture();
+  const inboxItemId = await document();
+  const transactionId = await add();
+  const importBatchId = crypto.randomUUID();
+  const syncRunId = crypto.randomUUID();
+  const event = "transaction.posted";
+
+  const consumer = defaultActivityRegistry.consumersFor(event).find((c) => c.id === "inbox.match");
+  if (consumer?.kind !== "task") throw new Error("Missing match consumer");
+  const envelope = {
+    spaceId,
+    correlationId: crypto.randomUUID(),
+    actorKind: "system",
+    door: "job",
+  } as const;
+  for (const [payload, expected] of [
+    [{ transactionId }, { transactionId }],
+    [{ postedIds: [transactionId] }, { transactionId }],
+    [{ importBatchId, postedIds: [transactionId] }, { importBatchId }],
+    [{ importBatchId, postedIds: [transactionId, crypto.randomUUID()] }, { importBatchId }],
+    [{ syncRunId, postedIds: [transactionId] }, { syncRunId }],
+  ] as const) {
+    expect(
+      consumer.payload({
+        event: { event, keyParts: [transactionId], payload },
+        envelope,
+        idempotencyKey: "test",
+      }),
+    ).toEqual({ spaceId, ...expected });
+  }
+  const keys: string[] = [];
+  const deliver = () =>
+    dispatchConsumers(
+      envelope,
+      [{ event: "receipt.extracted", keyParts: [inboxItemId, "hash"], payload: { inboxItemId } }],
+      {
+        transact: (work) => stores.jobs.transaction(work),
+        log: { error: () => {}, info: () => {} },
+        triggerChildrenAndWait: async (children) => {
+          const [child] = children;
+          if (!child?.idempotencyKey) throw new Error("Missing key");
+          keys.push(child.idempotencyKey);
+          if (keys.length === 1) throw new Error("Dispatch unavailable");
+          return jobDispatcherOf(api).triggerChildrenAndWait(children);
+        },
+      },
+    );
+  expect(await deliver()).toHaveLength(1);
+  expect(await deliver()).toEqual([]);
+  expect(await deliver()).toEqual([]);
+  expect(new Set(keys).size).toBe(1);
+  expect(await one(inboxItemId, "receipt_match_suggested", "notify")).toMatchObject({
+    priority: 3,
+    undo: null,
+  });
+  expect(await openSuggestionsForItem(db, spaceId, inboxItemId)).toHaveLength(1);
+});
+
+test("[control:MATCH-MISSING] all Doors distinguish an absent conversion from a zero amount", async () => {
+  const { document, add } = await fixture();
+  const date = "1900-01-01";
+  const id = await document({ currency: "USD", date });
+  await add({ bookedDate: date });
+  for (const door of DOORS) {
+    expect(dataOf(await doors.call(door, start(id)))).toEqual({
+      link: null,
+      suggestions: [],
+      unavailableReason: "missing_rate",
+    });
+    expect(dataOf(await doors.call(door, call("inbox.get", { id })))).toMatchObject({
+      status: "pending",
+      unavailableReason: "missing_rate",
+    });
+  }
+});

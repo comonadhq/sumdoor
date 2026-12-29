@@ -1,6 +1,22 @@
 import { LANE_C_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
+import type { MessageKey } from "@sumdoor/i18n";
+import { z } from "zod";
 
-import { registerActivityEvents } from "../notifications/events";
+import {
+  emit,
+  emitNotice,
+  registerActivityConsumer,
+  registerActivityEvents,
+} from "../notifications/events";
+import { matchUndo } from "./decisions";
+import { expireImport, match, withInboxWrite } from "./match";
+
+export const MATCH_ACTIVITY_COPY = {
+  receipt_match_suggested: "inbox.activity.suggested",
+  receipt_matched: "inbox.activity.matched",
+  receipt_match_declined: "inbox.activity.declined",
+  receipt_unmatched: "inbox.activity.unmatched",
+} as const satisfies Record<string, MessageKey>;
 
 registerActivityEvents(LANE_C_ACTIVITY_TYPES, [
   {
@@ -12,4 +28,99 @@ registerActivityEvents(LANE_C_ACTIVITY_TYPES, [
     event: "receipt.extracted",
     activities: [{ type: "receipt_extracted", band: "audit", priority: 4 }],
   },
+  {
+    event: "receipt.match_suggested",
+    activities: [
+      { type: "receipt_match_suggested", band: "audit", priority: 4 },
+      { type: "receipt_match_suggested", band: "notify", priority: 3 },
+    ],
+  },
+  {
+    event: "receipt.match_confirmed",
+    handler: matchUndo("confirm"),
+    activities: [
+      { type: "receipt_matched", band: "audit", priority: 4 },
+      { type: "receipt_matched", band: "notify", priority: 3 },
+    ],
+  },
+  {
+    event: "receipt.match_declined",
+    handler: matchUndo("decline"),
+    activities: [{ type: "receipt_match_declined", band: "audit", priority: 4 }],
+  },
+  {
+    event: "receipt.unmatched",
+    handler: matchUndo("unmatch"),
+    activities: [{ type: "receipt_unmatched", band: "audit", priority: 4 }],
+  },
 ]);
+
+registerActivityConsumer({
+  event: "receipt.extracted",
+  id: "inbox.match",
+  kind: "task",
+  payload: ({ envelope, event }) => ({
+    spaceId: envelope.spaceId,
+    inboxItemId: z.guid().parse(event.payload.inboxItemId),
+  }),
+});
+
+registerActivityConsumer({
+  event: "transaction.posted",
+  id: "inbox.match",
+  kind: "task",
+  payload({ envelope: { spaceId }, event: { payload } }) {
+    const { importBatchId, syncRunId, transactionId, postedIds } = payload;
+    if (importBatchId !== undefined)
+      return { spaceId, importBatchId: z.string().parse(importBatchId) };
+    if (syncRunId !== undefined) return { spaceId, syncRunId: z.string().parse(syncRunId) };
+    return {
+      spaceId,
+      transactionId: z
+        .string()
+        .parse(
+          transactionId ??
+            (Array.isArray(postedIds) && postedIds.length === 1 ? postedIds[0] : undefined),
+        ),
+    };
+  },
+});
+
+registerActivityConsumer({
+  event: "import.undone",
+  id: "inbox.match",
+  kind: "inline",
+  async run({ envelope: { spaceId }, event, idempotencyKey }, runtime) {
+    const { importBatchId, softDeletedIds } = z
+      .object({ importBatchId: z.guid(), softDeletedIds: z.array(z.guid()) })
+      .parse(event.payload);
+    await runtime.transact((db) =>
+      withInboxWrite(db, spaceId, () =>
+        expireImport(db, spaceId, importBatchId, softDeletedIds, idempotencyKey),
+      ),
+    );
+  },
+});
+
+registerActivityConsumer({
+  event: "import.restored",
+  id: "inbox.match",
+  kind: "inline",
+  async run({ envelope, event, idempotencyKey }, runtime) {
+    const source = z
+      .object({ importBatchId: z.guid(), restoredIds: z.array(z.guid()) })
+      .parse(event.payload);
+    const { spaceId } = envelope;
+    const notices: Parameters<typeof emitNotice>[1][] = [];
+    await runtime.transact((db) =>
+      withInboxWrite(db, spaceId, async () => {
+        const events = await match(db, spaceId, { source, restoreKey: idempotencyKey });
+        if (events?.length) await emit(db, envelope, events, (notice) => notices.push(notice));
+      }),
+    );
+    if (notices.length)
+      await runtime.transact(async (db) => {
+        for (const notice of notices) await emitNotice(db, notice);
+      });
+  },
+});

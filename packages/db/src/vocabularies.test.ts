@@ -677,6 +677,10 @@ type ActivityTypesByLane = [
         "merchant_updated",
         "inbox_received",
         "receipt_extracted",
+        "receipt_match_suggested",
+        "receipt_matched",
+        "receipt_match_declined",
+        "receipt_unmatched",
       ]
     >
   >,

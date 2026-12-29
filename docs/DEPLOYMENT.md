@@ -230,6 +230,10 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 
 ### 5.3 Trigger.dev project `sumdoor` (environments `prod`, `staging`)
 
+The `inbox.match` job uses `DATABASE_URL` as `sumdoor_jobs` on the shared database queue.
+It receives `spaceId` and one of `inboxItemId`, `transactionId`, `importBatchId` or `syncRunId`.
+It reads the document and Transaction facts in the database and returns only `spaceId`. W5 owns the Sync run lookup.
+
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
 | `DATABASE_URL` | Yes | Yes | No | Trigger env: the session pooler URL (IPv4) as **`sumdoor_jobs`** | in-run upserts through `packages/db`; per-run pool `max: 1` | B04 |

@@ -67,7 +67,8 @@ test.each([
   async ({ field, key, digest, expected }) => {
     const payload = { [field]: key };
     for (const id of [...expected].reverse()) {
-      if (id === "ledger.enrich" || id === "ledger.detect_transfers") continue;
+      if (id === "ledger.enrich" || id === "ledger.detect_transfers" || id === "inbox.match")
+        continue;
       remove.push(
         registerActivityConsumer({
           event: "transaction.posted",
@@ -108,7 +109,7 @@ test.each([
         {
           id,
           payload:
-            id === "ledger.enrich" || id === "ledger.detect_transfers"
+            id === "ledger.enrich" || id === "ledger.detect_transfers" || id === "inbox.match"
               ? { spaceId: envelope.spaceId, ...payload }
               : payload,
           entityId: "space-1",
@@ -161,6 +162,7 @@ test("a failed child stops its chain before broadcast and the next event still r
     "ledger.enrich",
     "ledger.enrich",
     "ledger.detect_transfers",
+    "inbox.match",
     "broadcast",
   ]);
   expect(failures).toEqual([

@@ -72,3 +72,21 @@ export const STALE_FACTOR = 650;
 export const DECLINE = { days: 45, cap: 350, cancelAfter: 2 };
 export const CALIBRATED_FLOOR = { min: 550, max: 850 };
 export const MAX_EXPONENT = 18;
+
+export const CALIBRATION = {
+  days: 90,
+  minimum: 20,
+  step: 30,
+  offset: 300,
+  autoMin: 880,
+  autoMax: 950,
+};
+export const CANDIDATES = {
+  before: 90,
+  receipt: 30,
+  invoice: 123,
+  similarity: 0.3,
+  limit: 30,
+  native: { units: 1, percent: 25 },
+  base: { units: 50, percent: 15 },
+};
