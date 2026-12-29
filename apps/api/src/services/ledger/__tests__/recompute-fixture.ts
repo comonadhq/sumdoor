@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import type { Transaction } from "../../../trpc/context";
 import { jobContextIn } from "../../fx/__tests__/fx-store";
 import type { ExplicitJobContext, JobLogEntry } from "../../jobs/context";
+import { INLINE_BODIES } from "../../jobs/inline-bodies";
 import { run as detectTransfers } from "../jobs/detect-transfers";
 import { run as runRecomputeAccount } from "../jobs/recompute-base-account";
 import { insertRow, mintAccount, mintSpace } from "./snapshot-fixture";
@@ -26,6 +27,12 @@ export async function childOutcome(
 ): Promise<ChildOutcome> {
   const { entityId } = child;
   try {
+    if (child.id === "analytics.rollup") {
+      const output = await ctx.withTransaction((db, recordEvents) =>
+        INLINE_BODIES["analytics.rollup"].run(child.payload, { ...ctx, db, recordEvents }),
+      );
+      return { entityId, ok: true, output, runId: "run_child" };
+    }
     if (child.id === "ledger.detect_transfers") {
       const output = await detectTransfers(
         TASK_PAYLOADS["ledger.detect_transfers"].parse(child.payload),

@@ -1353,6 +1353,73 @@ export type Database = {
           },
         ]
       }
+      rollups_monthly: {
+        Row: {
+          basis: string
+          category_id: string | null
+          count: number
+          currency: string
+          expense_minor: number
+          flow_type: string
+          import_batch_id: string | null
+          income_minor: number
+          merchant_id: string | null
+          month: string
+          source_revision: string
+          space_id: string
+        }
+        Insert: {
+          basis: string
+          category_id?: string | null
+          count: number
+          currency: string
+          expense_minor: number
+          flow_type: string
+          import_batch_id?: string | null
+          income_minor: number
+          merchant_id?: string | null
+          month: string
+          source_revision: string
+          space_id: string
+        }
+        Update: {
+          basis?: string
+          category_id?: string | null
+          count?: number
+          currency?: string
+          expense_minor?: number
+          flow_type?: string
+          import_batch_id?: string | null
+          income_minor?: number
+          merchant_id?: string | null
+          month?: string
+          source_revision?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rollups_monthly_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "rollups_monthly_import_batch_fkey"
+            columns: ["space_id", "import_batch_id"]
+            isOneToOne: false
+            referencedRelation: "import_batches"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "rollups_monthly_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rule_runs: {
         Row: {
           action_codes: string[]

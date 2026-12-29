@@ -204,6 +204,7 @@ describe("I14_no_resurrection", () => {
     expect([...new Set(removed)].sort()).toEqual([
       "attachments.ts: attachments",
       "balances.ts: accountBalancesDaily",
+      "rollups.ts: monthly",
       "splits.ts: transactionSplits",
       "tags.ts: transactionTags",
       "transfers.ts: rejectedTransfers",

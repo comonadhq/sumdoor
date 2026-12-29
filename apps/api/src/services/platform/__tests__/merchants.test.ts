@@ -579,7 +579,7 @@ function resolutionContext() {
     log: { info: () => {}, error: () => {} },
     callApi: (procedure, input) => callInline(db, procedure, input),
     triggerTask: unused,
-    triggerChildrenAndWait: unused,
+    triggerChildrenAndWait: jobDispatcherOf(db).triggerChildrenAndWait,
   });
 }
 

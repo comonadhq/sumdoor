@@ -31,6 +31,7 @@ import type {
   platformAuditInPrivate,
   providerCredentialsInPrivate,
   providerWebhooksInPrivate,
+  rollupsMonthly,
   spaces,
   taxRules,
   transactions,
@@ -1023,6 +1024,8 @@ type Static = [
   Held<
     Equal<(typeof transactions.$inferSelect)["countrySource"], TransactionCountrySources | null>
   >,
+  Held<Equal<(typeof rollupsMonthly.$inferSelect)["basis"], "accrual" | "cash">>,
+  Held<Equal<(typeof rollupsMonthly.$inferSelect)["flowType"], FlowTypes>>,
   Held<Equal<(typeof transactionSplits.$inferSelect)["flowType"], FlowTypes | null>>,
   Held<Equal<(typeof attachments.$inferSelect)["kind"], AttachmentKinds>>,
   Held<Equal<(typeof importBatches.$inferSelect)["source"], ImportBatchSources>>,
@@ -1060,9 +1063,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 175;
+    const held: Static["length"] = 177;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([175, [false, false]]);
+    expect([held, widened]).toEqual([177, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -1114,6 +1117,8 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.notification_deliveries.reason",
       "public.notification_deliveries.status",
       "public.notification_settings.channel",
+      "public.rollups_monthly.basis",
+      "public.rollups_monthly.flow_type",
       "public.rule_runs.failure_code",
       "public.rule_runs.status",
       "public.spaces.plan",
@@ -1139,6 +1144,11 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("pairs and suggestions use the same six Transfer Kinds", () => {
     expect(VOCABULARY_COLUMNS.get("public.transfers.kind")).toBe(TRANSFER_KINDS);
     expect(VOCABULARY_COLUMNS.get("public.transfer_suggestions.kind")).toBe(TRANSFER_KINDS);
+  });
+
+  test("Monthly groups use the Transaction bands and publish a rebuild Activity", () => {
+    expect(VOCABULARY_COLUMNS.get("public.rollups_monthly.flow_type")).toBe(FLOW_TYPES);
+    expect(LANE_A_ACTIVITY_TYPES).toContain("rollup_rebuilt");
   });
 
   test("[control:B07-S2-VOCABULARIES] FLOW_TYPES and TRANSACTION_KINDS share single canonical tuples on transactions", () => {

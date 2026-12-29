@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "specs": ["formal/b15-s2-rollups/contract.md"],
+  "tests": ["apps/api/src/services/insights/__tests__/rollup.test.ts"],
+  "links": [
+    {"criterion":"MONTH-READ","controls":["B15-REUSE","B15-FRESH","B15-COVERAGE"]},
+    {"criterion":"MONTH-WRITE","controls":["B15-ATOMIC","B15-BATCH","B15-SWITCH-RACE","B15-BOUNDS"]},
+    {"criterion":"MONTH-EVENT","controls":["B15-REGISTRY"]},
+    {"criterion":"MONTH-RANGE","controls":["B15-RANGE-ROLLUP"]}
+  ],
+  "exemptions": []
+}

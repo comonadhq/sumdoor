@@ -1,695 +1,317 @@
 {
   "version": 1,
-  "change": "B19/S6 Show the same Inbox facts on each Door and in onboarding",
-  "base": "e0ff3e42ea78c01062a042be6b3c6d9b213eb252",
+  "change": "B15/S2 Rollups preserve the derive-on-read answer",
+  "base": "8e4025747e90773ad7a120200c8b28fabe04c3ad",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/package.json",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/__tests__/attachment-doors.test.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/src/services/emission.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/src/services/enrichment/__tests__/category-undo.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/__tests__/inbox-actions.test.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
+      "path": "apps/api/src/services/enrichment/__tests__/enrich.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/__tests__/inbox-email.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
+      "path": "apps/api/src/services/enrichment/__tests__/rules.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/__tests__/onboarding.test.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
+      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/__tests__/openapi.snapshot.test.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "path": "apps/api/src/services/insights/events.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/src/services/insights/jobs/rollup.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/mcp/resolvers.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/src/services/insights/monthly.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/src/services/insights/reports.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/access/onboarding.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
+      "path": "apps/api/src/services/insights/sankey.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/services/inbox/address.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "path": "apps/api/src/services/jobs/run-events.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/services/inbox/blocklist.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/services/inbox/create-transaction.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/decisions.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/events.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/read-contracts.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/inbox-write-contracts.test.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/src/services/notifications/consumers.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/services/ledger/write-contracts.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/services/notifications/read-contracts.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["Atomic", "Authorised"]
+      "path": "apps/api/src/services/notifications/registry.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/trpc/routers/inbox.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
+      "path": "apps/api/src/services/platform/__tests__/merchants.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/inbox-market.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/jobs/src/tasks/insights/rollup.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/inbox-paper.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/dashboard/e2e/inbox.spec.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/dashboard/e2e/onboarding.spec.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other__dark__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other__dark__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other__light__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other__light__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--as-other__dark__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--as-other__dark__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--as-other__light__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--as-other__light__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-create__dark__1440.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-create__dark__390.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-create__light__1440.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-create__light__390.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-missing__dark__1440.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-missing__dark__390.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-missing__light__1440.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-missing__light__390.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-suggestion__dark__1440.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-suggestion__dark__390.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-suggestion__light__1440.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox--state-suggestion__light__390.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox__dark__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox__dark__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox__light__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/inbox__light__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-inbox_address--as-other__dark__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-inbox_address--as-other__dark__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-inbox_address--as-other__light__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-inbox_address--as-other__light__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-inbox_address__dark__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-inbox_address__dark__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-inbox_address__light__1440.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-inbox_address__light__390.png",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-inbox__dark__1440.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-inbox__dark__390.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-inbox__light__1440.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-inbox__light__390.png",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/inbox/page.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/checklist.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/optional-step.test.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/optional-step.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/get-started/render.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/inbox/address.tsx",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
-    },
-    {
-      "path": "apps/dashboard/src/components/inbox/create.tsx",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/src/components/inbox/inbox-view.test.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/inbox/inbox-view.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/inbox/preview.test.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/inbox/preview.tsx",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/src/components/inbox/senders.test.tsx",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
-    },
-    {
-      "path": "apps/dashboard/src/components/inbox/senders.tsx",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
-    },
-    {
-      "path": "apps/dashboard/src/components/inbox/upload.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/onboarding/registry.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/realtime-bridge.tsx",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/sheets/registry.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/create-transaction-sheet.tsx",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transaction-files.tsx",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/inbox.test.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/inbox.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
-    },
-    {
-      "path": "apps/dashboard/src/trpc/client.tsx",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
-    },
-    {
-      "path": "apps/dashboard/src/trpc/links.test.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
-    },
-    {
-      "path": "apps/dashboard/src/trpc/links.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "path": "docs/PRIVACY.md",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "docs/product/blocks/B19.md",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
+      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+    },
+    {
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "docs/product/pending/alex-b19-s6-inbox-onboarding-ui.md",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
+      "path": "docs/product/domain/model.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "formal/b19-s6-inbox-ui/InboxUI.cfg",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
+      "path": "docs/product/pending/alex-b15-s2-rollups.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "formal/b19-s6-inbox-ui/InboxUI.tla",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
+      "path": "formal/b15-s2-rollups/Rollup.cfg",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "formal/b19-s6-inbox-ui/contract.md",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
+      "path": "formal/b15-s2-rollups/Rollup.tla",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "formal/b19-s6-inbox-ui/spec-drift.json",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
+      "path": "formal/b15-s2-rollups/contract.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "formal/b15-s2-rollups/spec-drift.json",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "packages/db/src/queries/rollups.ts",
+      "obligation": "MONTH-RANGE",
+      "modelRefs": ["TypeOK"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/db/src/schema/rollups.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
-      "path": "packages/email/src/NoticeEmail.tsx",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "packages/email/src/__tests__/subject.test.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/inbox.json",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/onboarding.json",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "packages/notifications/src/registry.ts",
-      "obligation": "INBOX-PRIVACY",
-      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+      "path": "packages/ledger/src/sankey.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "packages/supabase/src/realtime.ts",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
-      "path": "packages/supabase/supabase/seed/lanes/c.sql",
-      "obligation": "INBOX-FACTS",
-      "modelRefs": ["EmailOnly", "Atomic"]
+      "path": "packages/supabase/supabase/migrations/20261229141000_rollups.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/60_rollups.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/a.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/purpose.test.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/retention.test.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/rollups.test.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": [
-        "Authorised",
-        "Atomic",
-        "AfterCommit",
-        "OwnerOnly",
-        "PrivateRotation",
-        "SenderPrivacy",
-        "EmailOnly"
-      ]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "INBOX-CREATE",
-      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     }
   ],
   "domain": {
-    "context": "Inbox and documents",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/inbox/create-transaction.ts",
-      "symbol": "createFromItem"
+      "path": "apps/api/src/services/insights/monthly.ts",
+      "symbol": "monthGroups"
     },
-    "terms": ["Inbox item", "Attachment", "Transaction", "Account", "Space"],
+    "terms": ["Sankey", "Space", "Transaction", "Flow type", "Minor units"],
     "invariants": [
       {
-        "name": "Authorised",
-        "modelRef": "Authorised"
+        "name": "OwnSpace",
+        "modelRef": "OwnSpace"
+      },
+      {
+        "name": "Fresh",
+        "modelRef": "Fresh"
+      },
+      {
+        "name": "Equivalent",
+        "modelRef": "Equivalent"
       },
       {
         "name": "Atomic",
         "modelRef": "Atomic"
       },
       {
-        "name": "AfterCommit",
-        "modelRef": "AfterCommit"
-      },
-      {
-        "name": "OwnerOnly",
-        "modelRef": "OwnerOnly"
-      },
-      {
-        "name": "PrivateRotation",
-        "modelRef": "PrivateRotation"
-      },
-      {
-        "name": "SenderPrivacy",
-        "modelRef": "SenderPrivacy"
-      },
-      {
-        "name": "EmailOnly",
-        "modelRef": "EmailOnly"
+        "name": "Retry",
+        "modelRef": "Retry"
       }
     ],
     "adrs": [
@@ -699,8 +321,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b19-s6-inbox-ui/spec-drift.json",
-      "criteria": ["INBOX-CREATE", "INBOX-PRIVACY", "INBOX-FACTS"]
+      "matrix": "formal/b15-s2-rollups/spec-drift.json",
+      "criteria": ["MONTH-READ", "MONTH-WRITE", "MONTH-EVENT", "MONTH-RANGE"]
     }
   },
   "category": {
@@ -709,186 +331,133 @@
     },
     "objects": [
       {
-        "name": "StepFacts",
+        "name": "MonthlyFacts",
         "link": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "progressOf"
+          "path": "apps/api/src/services/insights/monthly.ts",
+          "symbol": "monthGroups"
         }
       },
       {
-        "name": "Progress",
+        "name": "MonthlyContributions",
         "link": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "progressOf"
+          "path": "apps/api/src/services/insights/monthly.ts",
+          "symbol": "monthGroups"
         }
       }
     ],
     "arrows": [
       {
-        "name": "progressOf",
-        "from": "StepFacts",
-        "to": "Progress",
+        "name": "monthGroups",
         "link": {
-          "path": "apps/api/src/services/access/onboarding.ts",
-          "symbol": "progressOf"
+          "path": "apps/api/src/services/insights/monthly.ts",
+          "symbol": "monthGroups"
         },
-        "effects": []
+        "effects": [],
+        "from": "MonthlyFacts",
+        "to": "MonthlyContributions"
       }
     ],
     "composites": [],
-    "equality": "The same Space facts yield the same ordered steps and required completion.",
+    "equality": "One basis, Base currency and ordered set of source facts gives identical signed groups.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The projection uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The projection uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The projection uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The projection uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The projection uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The projection uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The projection uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The projection uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/onboarding.test.ts"
+    "typedWitness": "apps/api/src/services/insights/__tests__/rollup.test.ts"
   },
   "abstraction": {
-    "hides": "The Inbox locks the document. Ledger creates a manual Transaction and reads it again after the link.",
+    "hides": "Insights retains signed groups and verifies the revision before it balances the selected period.",
     "callersKnow": [
-      "Supply both write Scopes and a signed amount in the Account currency.",
-      "Only the owner can confirm rotation at AAL2."
+      "Supply a Space and an inclusive period.",
+      "Request reuse only for complete months."
     ],
-    "deletionTest": "Each Door would have to check eligibility, write the link and select the correct detail.",
+    "deletionTest": "Callers would need to check the scope, coverage, basis, currency and freshness of each group.",
     "alternatives": [
       {
-        "name": "Use the initial Ledger response",
-        "rejectedBecause": "The first read precedes the link and omits the original."
+        "name": "Use the display revision",
+        "rejectedBecause": "The job cannot read Merchant names that the User sees."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/write-contracts.ts",
-          "symbol": "createTransactionFromInbox"
+          "path": "apps/api/src/services/insights/monthly.ts",
+          "symbol": "cachedContributions"
         },
-        "modelAction": "Insert"
+        "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/write-contracts.ts",
-          "symbol": "linkInboxAttachment"
+          "path": "apps/api/src/services/insights/jobs/rollup.ts",
+          "symbol": "run"
         },
-        "modelAction": "Link"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/create-transaction.ts",
-          "symbol": "createFromItem"
-        },
-        "modelAction": "ReadAndCommit"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/write-contracts.ts",
-          "symbol": "createTransactionFromInbox"
-        },
-        "modelAction": "Rollback"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/transactions.ts",
-          "symbol": "createTransaction"
-        },
-        "modelAction": "Dispatch"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/write-contracts.ts",
-          "symbol": "rotateInboxAddress"
-        },
-        "modelAction": "Rotate"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/read-contracts.ts",
-          "symbol": "hasEmailedItem"
-        },
-        "modelAction": "Receive"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/blocklist.ts",
-          "symbol": "setSenderBlock"
-        },
-        "modelAction": "SetBlock"
+        "modelAction": "Replace"
       }
     ],
     "omitted": [
-      "Tests check the four transports, database visibility, email content and Undo after unmatch."
+      "Database tests check grants, the lock and transaction rollback. Report tests compare the complete JSON."
     ]
   },
   "model": {
-    "module": "formal/b19-s6-inbox-ui/InboxUI.tla",
-    "config": "formal/b19-s6-inbox-ui/InboxUI.cfg",
+    "module": "formal/b15-s2-rollups/Rollup.tla",
+    "config": "formal/b15-s2-rollups/Rollup.cfg",
     "dependencies": [],
-    "bounds": [
-      "One document, four Scope sets, two eligibility states, eight authority sets and up to two rotations."
-    ],
+    "bounds": ["Two source revisions, three initial states, seven Boolean facts and two attempts."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "Authorised",
-      "Atomic",
-      "AfterCommit",
-      "OwnerOnly",
-      "PrivateRotation",
-      "SenderPrivacy",
-      "EmailOnly"
-    ],
+    "invariants": ["TypeOK", "OwnSpace", "Fresh", "Equivalent", "Atomic", "Retry"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b19-s6-inbox-ui/InboxUI.tla",
-    "action": "Insert",
-    "original": "  /\\ rights = Both",
-    "replacement": "  /\\ rights # {}",
-    "defect": "One Scope alone permits a write.",
+    "file": "formal/b15-s2-rollups/Rollup.tla",
+    "action": "Read",
+    "original": "  /\\ LET hit == Eligible /\\ Current",
+    "replacement": "  /\\ LET hit == Eligible",
+    "defect": "A stale or missing group passes the read guard.",
     "expect": {
       "kind": "invariant",
-      "name": "Authorised"
+      "name": "Fresh"
     }
   },
   "limits": [
-    "The model treats the Account checks and the signed amount as one eligibility fact. Tests check each refusal separately.",
-    "A timestamp stands for each committed rotation. Tests check the address change and the audit fields."
+    "The two revisions stand for different exact amounts. Service tests exercise the safe integer bound and graph IDs.",
+    "The model orders attempts by the Space lock. Database tests race the two job roles."
   ]
 }

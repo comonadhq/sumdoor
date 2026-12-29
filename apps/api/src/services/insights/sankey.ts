@@ -7,12 +7,16 @@ export { SANKEY };
 export function buildSankey(
   query: SankeyQuery,
   omissions?: { held: number; estimateGaps: readonly ("no_original_amount" | "missing_rate")[] },
+  contributions?: Parameters<typeof projectSankeyReport>[1],
 ) {
-  const projection = projectSankeyReport({
-    ...query,
-    statements: statementEvidence(query),
-    topMerchantsPerCategory: query.topMerchantsPerCategory ?? 3,
-  });
+  const projection = projectSankeyReport(
+    {
+      ...query,
+      statements: statementEvidence(query),
+      topMerchantsPerCategory: query.topMerchantsPerCategory ?? 3,
+    },
+    contributions,
+  );
   const { coverage } = projection;
   if (omissions && (omissions.held || omissions.estimateGaps.length)) {
     coverage.omittedRows += omissions.held;

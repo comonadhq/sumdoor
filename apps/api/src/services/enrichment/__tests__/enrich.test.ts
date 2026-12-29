@@ -131,6 +131,7 @@ function context(database = api) {
     log: { info: (line) => logs.push(line), error: (line) => logs.push(line) },
     callApi: (procedure, input) => callInline(api, procedure, input),
     runTransaction: createRecordedTransaction<Transaction>({
+      triggerChildrenAndWait: jobDispatcherOf(api).triggerChildrenAndWait,
       correlationId,
       transact: async (work) => {
         inTransaction = true;

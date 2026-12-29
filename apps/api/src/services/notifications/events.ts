@@ -17,7 +17,6 @@ import { z } from "zod";
 import type { DoorError } from "../../api/errors";
 import type { TriggerAfterCommit } from "../../trpc/init";
 import { readNotificationPreferences, spaceOwnerId, timeZone } from "../access/read-contracts";
-import type { JobChildWaiter } from "../jobs/context";
 import type { DomainEvent as LedgerEvent, JsonObject } from "../ledger/events";
 import {
   type ActivityConsumer,
@@ -291,16 +290,14 @@ export class ActivityConsumerFailureError extends Error {
   }
 }
 
-type ConsumerRuntime = ConsumerInlineRuntime & { readonly triggerChildrenAndWait: JobChildWaiter };
-
 async function runConsumer(
   consumer: ActivityConsumer,
   input: ConsumerInput,
-  runtime: ConsumerRuntime,
+  runtime: ConsumerInlineRuntime,
 ): Promise<void> {
   switch (consumer.kind) {
     case "inline":
-      return consumer.run(input, { transact: runtime.transact, log: runtime.log });
+      return consumer.run(input, runtime);
     case "task": {
       const summary = await runtime.triggerChildrenAndWait([
         {
@@ -324,7 +321,7 @@ async function runConsumer(
 export async function dispatchConsumers(
   envelope: ActivityEnvelope,
   events: readonly DomainEvent[],
-  runtime: ConsumerRuntime,
+  runtime: ConsumerInlineRuntime,
 ): Promise<readonly ConsumerFailure[]> {
   const failures: ConsumerFailure[] = [];
   for (const event of events) {
